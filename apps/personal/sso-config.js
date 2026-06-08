@@ -3,6 +3,5 @@
  * Ver sso-config.example.js para instrucciones.
  */
 var ALAS_SSO_CONFIG = {
-  secret: 'REDACTED_SECRET',
   launcherUrl: 'https://launcher-tawny.vercel.app',
 };
