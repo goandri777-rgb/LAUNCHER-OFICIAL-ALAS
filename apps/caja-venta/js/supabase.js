@@ -151,6 +151,17 @@
     return normalizeText(value).toUpperCase();
   }
 
+  // Clasificación de almacén IGUAL que el badge (renderAlmacenBadge):
+  //  - exactamente FABRICA        → 'FABRICA'
+  //  - vacío                      → '' (desconocido, no cuenta en ningún almacén)
+  //  - cualquier otro valor       → 'DEPOSITO' (mixto/variante/código, como el badge)
+  function almClass(value) {
+    var a = almUpper(value);
+    if (a === 'FABRICA') return 'FABRICA';
+    if (!a) return '';
+    return 'DEPOSITO';
+  }
+
   function normalizePedidoEstado(value) {
     var estado = normalizeText(value);
     if (estado === 'entregado' || estado === 'terminado' || estado === 'completado') return 'contabilizado';
@@ -627,7 +638,7 @@
       data.forEach(function (p) {
         var est = p.estado || '';
         var c = p.cliente || '';
-        var alm = almUpper(p.almacen);
+        var alm = almClass(p.almacen);
         if (!clientMapByEstado[est]) clientMapByEstado[est] = {};
         if (!clientMapByEstado[est][c]) clientMapByEstado[est][c] = { hasFabrica: false, hasDeposito: false };
         if (alm === 'FABRICA') clientMapByEstado[est][c].hasFabrica = true;
@@ -966,7 +977,7 @@
       var panelClientMap = {};
       scopePedidos.forEach(function (p) {
         var c = p.cliente || '';
-        var alm = almUpper(p.almacen);
+        var alm = almClass(p.almacen);
         if (!panelClientMap[c]) panelClientMap[c] = { hasFabrica: false, hasDeposito: false };
         if (alm === 'FABRICA') panelClientMap[c].hasFabrica = true;
         else if (alm === 'DEPOSITO') panelClientMap[c].hasDeposito = true;
@@ -1181,5 +1192,5 @@
   }
 
   hookAcuseAPI();
-  try { console.log('%c[ALAS Pedidos] supabase.js v20260706-3 cargado (DIAG activo)', 'color:#0B5F8D;font-weight:bold'); } catch (_) {}
+  try { console.log('%c[ALAS Pedidos] supabase.js v20260706-4 cargado (DIAG activo)', 'color:#0B5F8D;font-weight:bold'); } catch (_) {}
 })();
