@@ -484,7 +484,7 @@
         anulado: 'anulados'
       };
       (data || []).forEach(function (p) {
-        var key = keys[p.estado];
+        var key = keys[normalizePedidoEstado(p.estado)];
         if (key) r[key]++;
       });
       return r;
@@ -604,7 +604,11 @@
       var trendRaw = data;
 
       // Normalizar fechas (handles ISO, DD/MM/YYYY, DD.MM.YYYY, Excel serials)
-      data.forEach(function (p) { p.fecha = formatearFecha(p.fecha); });
+      // y estado (null/vacío/variantes → canónico) para que el KPI cuente igual que la tabla.
+      data.forEach(function (p) {
+        p.fecha = formatearFecha(p.fecha);
+        p.estado = normalizePedidoEstado(p.estado);
+      });
 
       // Client-side month filter — por fecha EFECTIVA según estado
       // (contabilizado/facturado cuentan en el mes en que se hizo la acción)
@@ -869,10 +873,11 @@
   // (DB 'facturado' = UI Contabilizado → fecha_contabilizado ; DB 'contabilizado' = UI Facturado → fecha_facturado)
   // Devuelve 'YYYY-MM-DD' en hora de Paraguay (UTC-3) para las fechas de acción (ISO/UTC).
   function fechaEfectivaEstado(p) {
+    var est = normalizePedidoEstado(p.estado);
     var iso = null;
-    if (p.estado === 'facturado')          iso = p.fecha_contabilizado;
-    else if (p.estado === 'contabilizado') iso = p.fecha_facturado || p.fecha_contabilizado;
-    else if (p.estado === 'anulado')       iso = p.fecha_anulado;
+    if (est === 'facturado')          iso = p.fecha_contabilizado;
+    else if (est === 'contabilizado') iso = p.fecha_facturado || p.fecha_contabilizado;
+    else if (est === 'anulado')       iso = p.fecha_anulado;
     if (iso) {
       var d = new Date(iso);
       if (!isNaN(d.getTime())) {
