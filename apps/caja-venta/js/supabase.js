@@ -26,6 +26,23 @@
     return r && r.length ? r[0] : null;
   }
 
+  // Trae TODAS las filas paginando (Supabase/PostgREST corta en 1000 por request).
+  // Requiere un ORDER estable en qs para que la paginación sea consistente.
+  async function getAllRows(table, qs) {
+    var PAGE = 1000;
+    var all = [];
+    var offset = 0;
+    // Tope de seguridad para no colgar (50k filas)
+    for (var i = 0; i < 50; i++) {
+      var page = await get(table, qs + '&limit=' + PAGE + '&offset=' + offset);
+      if (!page || !page.length) break;
+      all = all.concat(page);
+      if (page.length < PAGE) break;
+      offset += PAGE;
+    }
+    return all;
+  }
+
   // Batch fetch: field=in.(v1,v2,...) — chunked para evitar URLs muy largas
   async function getIn(table, field, values) {
     if (!values.length) return [];
@@ -435,7 +452,7 @@
       // so we normalize client-side via formatearFecha before comparing.
     }
     try {
-      var data = await get('pedidos', qs);
+      var data = await getAllRows('pedidos', qs);
       if (filters && (filters.fecha || filters.fechaDesde || filters.fechaHasta)) {
         data = (data || []).filter(function (p) {
           // Filtra por la fecha EFECTIVA del estado (acción para contabilizado/facturado/anulado)
@@ -614,7 +631,7 @@
       // Always fetch ALL data — dates may be stored in non-ISO formats (DD.MM.YYYY, etc.)
       // so we normalize client-side via formatearFecha before any filtering.
       var results = await Promise.all([
-        get('pedidos', 'select=entrega,estado,fecha,cliente,vendedor,almacen,monto,fecha_contabilizado,fecha_facturado,fecha_anulado'),
+        getAllRows('pedidos', 'select=entrega,estado,fecha,cliente,vendedor,almacen,monto,fecha_contabilizado,fecha_facturado,fecha_anulado&order=entrega.asc.nullslast'),
         Promise.resolve(null)
       ]);
       var data     = results[0] || [];
@@ -1207,5 +1224,5 @@
   }
 
   hookAcuseAPI();
-  try { console.log('%c[ALAS Pedidos] supabase.js v20260706-5 cargado (DIAG en pantalla)', 'color:#0B5F8D;font-weight:bold'); } catch (_) {}
+  try { console.log('%c[ALAS Pedidos] supabase.js v20260706-6 cargado (paginado + DIAG)', 'color:#0B5F8D;font-weight:bold'); } catch (_) {}
 })();
