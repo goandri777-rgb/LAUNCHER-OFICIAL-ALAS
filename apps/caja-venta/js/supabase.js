@@ -145,6 +145,12 @@
       .toLowerCase();
   }
 
+  // Almacén normalizado (sin acentos, mayúsculas) para comparar 'DEPOSITO'/'FABRICA'
+  // aunque venga como 'Depósito', 'depósito', etc. Reutiliza normalizeText (quita acentos).
+  function almUpper(value) {
+    return normalizeText(value).toUpperCase();
+  }
+
   function normalizePedidoEstado(value) {
     var estado = normalizeText(value);
     if (estado === 'entregado' || estado === 'terminado' || estado === 'completado') return 'contabilizado';
@@ -621,7 +627,7 @@
       data.forEach(function (p) {
         var est = p.estado || '';
         var c = p.cliente || '';
-        var alm = (p.almacen || '').toUpperCase();
+        var alm = almUpper(p.almacen);
         if (!clientMapByEstado[est]) clientMapByEstado[est] = {};
         if (!clientMapByEstado[est][c]) clientMapByEstado[est][c] = { hasFabrica: false, hasDeposito: false };
         if (alm === 'FABRICA') clientMapByEstado[est][c].hasFabrica = true;
@@ -946,7 +952,7 @@
       var panelClientMap = {};
       scopePedidos.forEach(function (p) {
         var c = p.cliente || '';
-        var alm = (p.almacen || '').toUpperCase();
+        var alm = almUpper(p.almacen);
         if (!panelClientMap[c]) panelClientMap[c] = { hasFabrica: false, hasDeposito: false };
         if (alm === 'FABRICA') panelClientMap[c].hasFabrica = true;
         else if (alm === 'DEPOSITO') panelClientMap[c].hasDeposito = true;
@@ -1148,4 +1154,5 @@
   }
 
   hookAcuseAPI();
+  try { console.log('%c[ALAS Pedidos] supabase.js v20260706-2 cargado', 'color:#0B5F8D;font-weight:bold'); } catch (_) {}
 })();
