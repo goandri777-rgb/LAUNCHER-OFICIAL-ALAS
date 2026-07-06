@@ -603,7 +603,7 @@
       // Always fetch ALL data — dates may be stored in non-ISO formats (DD.MM.YYYY, etc.)
       // so we normalize client-side via formatearFecha before any filtering.
       var results = await Promise.all([
-        get('pedidos', 'select=estado,fecha,cliente,vendedor,almacen,monto,fecha_contabilizado,fecha_facturado,fecha_anulado'),
+        get('pedidos', 'select=entrega,estado,fecha,cliente,vendedor,almacen,monto,fecha_contabilizado,fecha_facturado,fecha_anulado'),
         Promise.resolve(null)
       ]);
       var data     = results[0] || [];
@@ -643,6 +643,20 @@
       if (almacen === 'FABRICA' || almacen === 'DEPOSITO') {
         kpiData = data.filter(function (p) { return matchesAlmacen(p, almacen); });
       }
+
+      try {
+        var _cnt = function (arr, est) { return arr.filter(function (p) { return p.estado === est; }).length; };
+        var _dist = function (arr, est) { var s = {}; arr.forEach(function (p) { if (p.estado === est) s[p.entrega] = 1; }); return Object.keys(s).length; };
+        console.log('[DIAG getSummary]', {
+          scope: scope, inicio: inicio, fin: fin, almacen: almacen,
+          fetched: (results[0] || []).length,
+          postFecha_total: data.length,
+          postFecha: { pend: _cnt(data, 'pendiente'), contab_DBfacturado: _cnt(data, 'facturado'), factur_DBcontabilizado: _cnt(data, 'contabilizado'), anul: _cnt(data, 'anulado') },
+          postAlmacen_total: kpiData.length,
+          postAlmacen: { pend: _cnt(kpiData, 'pendiente'), contab_DBfacturado: _cnt(kpiData, 'facturado'), factur_DBcontabilizado: _cnt(kpiData, 'contabilizado'), anul: _cnt(kpiData, 'anulado') },
+          entregasDistintas_postAlmacen: { pend: _dist(kpiData, 'pendiente'), contab_DBfacturado: _dist(kpiData, 'facturado') }
+        });
+      } catch (_e) {}
 
       // ── KPIs ──
       var kpis = {
@@ -978,6 +992,19 @@
     }
 
     var total = pedidos.length;
+
+    try {
+      var _cntE = {}; var _rowE = {};
+      pedidos.forEach(function (p) {
+        var e = normalizePedidoEstado(p.estado);
+        _rowE[e] = (_rowE[e] || 0) + 1;
+        if (!_cntE[e]) _cntE[e] = {};
+        _cntE[e][p.entrega] = 1;
+      });
+      var _distE = {}; Object.keys(_cntE).forEach(function (e) { _distE[e] = Object.keys(_cntE[e]).length; });
+      console.log('[DIAG panel]', { almacen: params.almacen, kpiEstado: params.kpiEstado, fechaDesde: params.fechaDesde, fechaHasta: params.fechaHasta, totalFilas: total, filasPorEstado: _rowE, entregasDistintasPorEstado: _distE });
+    } catch (_e) {}
+
     var offset = Math.max(Number(params.offset || 0) || 0, 0);
     var requestedLimit = Number(params.limit || 0) || 0;
     var limit = requestedLimit > 0 ? requestedLimit : total;
@@ -1154,5 +1181,5 @@
   }
 
   hookAcuseAPI();
-  try { console.log('%c[ALAS Pedidos] supabase.js v20260706-2 cargado', 'color:#0B5F8D;font-weight:bold'); } catch (_) {}
+  try { console.log('%c[ALAS Pedidos] supabase.js v20260706-3 cargado (DIAG activo)', 'color:#0B5F8D;font-weight:bold'); } catch (_) {}
 })();
