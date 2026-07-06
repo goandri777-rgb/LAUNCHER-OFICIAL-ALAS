@@ -672,35 +672,6 @@
         kpiData = data.filter(function (p) { return matchesAlmacen(p, almacen); });
       }
 
-      try {
-        var _cnt = function (arr, est) { return arr.filter(function (p) { return p.estado === est; }).length; };
-        var _dist = function (arr, est) { var s = {}; arr.forEach(function (p) { if (p.estado === est) s[p.entrega] = 1; }); return Object.keys(s).length; };
-        var _diag = {
-          scope: scope, inicio: inicio, fin: fin, almacen: almacen,
-          fetched: (results[0] || []).length,
-          postFecha_total: data.length,
-          postFecha: { pend: _cnt(data, 'pendiente'), contab_DBfacturado: _cnt(data, 'facturado'), factur_DBcontabilizado: _cnt(data, 'contabilizado'), anul: _cnt(data, 'anulado') },
-          postAlmacen_total: kpiData.length,
-          postAlmacen: { pend: _cnt(kpiData, 'pendiente'), contab_DBfacturado: _cnt(kpiData, 'facturado'), factur_DBcontabilizado: _cnt(kpiData, 'contabilizado'), anul: _cnt(kpiData, 'anulado') },
-          entregasDistintas_postAlmacen: { pend: _dist(kpiData, 'pendiente'), contab_DBfacturado: _dist(kpiData, 'facturado') }
-        };
-        console.log('[DIAG getSummary]', _diag);
-        window.__KPI_DIAG = _diag;
-        var _txt = 'KPI DIAG  almacen=' + almacen + '  mes ' + inicio + '..' + fin + '  fetched=' + _diag.fetched
-          + '\nANTES almacen  → pend=' + _diag.postFecha.pend + '  contab(DBfact)=' + _diag.postFecha.contab_DBfacturado + '  factur(DBcont)=' + _diag.postFecha.factur_DBcontabilizado + '  anul=' + _diag.postFecha.anul
-          + '\nDESPUES almacen→ pend=' + _diag.postAlmacen.pend + '  contab(DBfact)=' + _diag.postAlmacen.contab_DBfacturado + '  factur(DBcont)=' + _diag.postAlmacen.factur_DBcontabilizado + '  anul=' + _diag.postAlmacen.anul;
-        var _d = document.getElementById('__kpidiag');
-        if (!_d) {
-          _d = document.createElement('div');
-          _d.id = '__kpidiag';
-          _d.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:99999;background:#0B5F8D;color:#fff;font:11px/1.4 monospace;padding:8px 10px;border-radius:8px;max-width:92vw;white-space:pre;box-shadow:0 4px 16px rgba(0,0,0,.3);cursor:pointer';
-          _d.title = 'Click para ocultar';
-          _d.onclick = function () { _d.remove(); };
-          if (document.body) document.body.appendChild(_d);
-        }
-        _d.textContent = _txt;
-      } catch (_e) {}
-
       // ── KPIs ──
       var kpis = {
         pendientes: 0, entregados: 0, en_transito: 0, anulados: 0, acuses: 0, total: 0,
@@ -1035,19 +1006,6 @@
     }
 
     var total = pedidos.length;
-
-    try {
-      var _cntE = {}; var _rowE = {};
-      pedidos.forEach(function (p) {
-        var e = normalizePedidoEstado(p.estado);
-        _rowE[e] = (_rowE[e] || 0) + 1;
-        if (!_cntE[e]) _cntE[e] = {};
-        _cntE[e][p.entrega] = 1;
-      });
-      var _distE = {}; Object.keys(_cntE).forEach(function (e) { _distE[e] = Object.keys(_cntE[e]).length; });
-      console.log('[DIAG panel]', { almacen: params.almacen, kpiEstado: params.kpiEstado, fechaDesde: params.fechaDesde, fechaHasta: params.fechaHasta, totalFilas: total, filasPorEstado: _rowE, entregasDistintasPorEstado: _distE });
-    } catch (_e) {}
-
     var offset = Math.max(Number(params.offset || 0) || 0, 0);
     var requestedLimit = Number(params.limit || 0) || 0;
     var limit = requestedLimit > 0 ? requestedLimit : total;
@@ -1224,5 +1182,4 @@
   }
 
   hookAcuseAPI();
-  try { console.log('%c[ALAS Pedidos] supabase.js v20260706-6 cargado (paginado + DIAG)', 'color:#0B5F8D;font-weight:bold'); } catch (_) {}
 })();
