@@ -658,7 +658,7 @@
       try {
         var _cnt = function (arr, est) { return arr.filter(function (p) { return p.estado === est; }).length; };
         var _dist = function (arr, est) { var s = {}; arr.forEach(function (p) { if (p.estado === est) s[p.entrega] = 1; }); return Object.keys(s).length; };
-        console.log('[DIAG getSummary]', {
+        var _diag = {
           scope: scope, inicio: inicio, fin: fin, almacen: almacen,
           fetched: (results[0] || []).length,
           postFecha_total: data.length,
@@ -666,7 +666,22 @@
           postAlmacen_total: kpiData.length,
           postAlmacen: { pend: _cnt(kpiData, 'pendiente'), contab_DBfacturado: _cnt(kpiData, 'facturado'), factur_DBcontabilizado: _cnt(kpiData, 'contabilizado'), anul: _cnt(kpiData, 'anulado') },
           entregasDistintas_postAlmacen: { pend: _dist(kpiData, 'pendiente'), contab_DBfacturado: _dist(kpiData, 'facturado') }
-        });
+        };
+        console.log('[DIAG getSummary]', _diag);
+        window.__KPI_DIAG = _diag;
+        var _txt = 'KPI DIAG  almacen=' + almacen + '  mes ' + inicio + '..' + fin + '  fetched=' + _diag.fetched
+          + '\nANTES almacen  → pend=' + _diag.postFecha.pend + '  contab(DBfact)=' + _diag.postFecha.contab_DBfacturado + '  factur(DBcont)=' + _diag.postFecha.factur_DBcontabilizado + '  anul=' + _diag.postFecha.anul
+          + '\nDESPUES almacen→ pend=' + _diag.postAlmacen.pend + '  contab(DBfact)=' + _diag.postAlmacen.contab_DBfacturado + '  factur(DBcont)=' + _diag.postAlmacen.factur_DBcontabilizado + '  anul=' + _diag.postAlmacen.anul;
+        var _d = document.getElementById('__kpidiag');
+        if (!_d) {
+          _d = document.createElement('div');
+          _d.id = '__kpidiag';
+          _d.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:99999;background:#0B5F8D;color:#fff;font:11px/1.4 monospace;padding:8px 10px;border-radius:8px;max-width:92vw;white-space:pre;box-shadow:0 4px 16px rgba(0,0,0,.3);cursor:pointer';
+          _d.title = 'Click para ocultar';
+          _d.onclick = function () { _d.remove(); };
+          if (document.body) document.body.appendChild(_d);
+        }
+        _d.textContent = _txt;
       } catch (_e) {}
 
       // ── KPIs ──
@@ -1192,5 +1207,5 @@
   }
 
   hookAcuseAPI();
-  try { console.log('%c[ALAS Pedidos] supabase.js v20260706-4 cargado (DIAG activo)', 'color:#0B5F8D;font-weight:bold'); } catch (_) {}
+  try { console.log('%c[ALAS Pedidos] supabase.js v20260706-5 cargado (DIAG en pantalla)', 'color:#0B5F8D;font-weight:bold'); } catch (_) {}
 })();
