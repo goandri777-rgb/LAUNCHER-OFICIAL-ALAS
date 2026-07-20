@@ -322,6 +322,11 @@
     try {
       // Mostrar dashboard de inmediato (skeleton visible antes del primer API call)
       void showView('dashboard');
+      // Entrada en cascada de las tarjetas KPI (solo primera carga)
+      if (window.gsap) {
+        const kpiCards = document.querySelectorAll('.kpi-card');
+        if (kpiCards.length) gsap.from(kpiCards, { opacity: 0, y: 16, duration: 0.42, stagger: 0.05, ease: 'power3.out', clearProps: 'all' });
+      }
       // Alinear mes antes que loadPanel (panelMonth debe estar seteado)
       await alignInitialPeriodsToData();
       // Cargar todo en paralelo: reducción de ~2 roundtrips a 1
@@ -5691,7 +5696,10 @@
         if (items.length > _cvNotifCount) {
           _cvNotifCount = items.length;
           const badge = document.getElementById('cvNotifBadge');
-          if (badge) { badge.textContent = String(_cvNotifCount); badge.style.display = 'flex'; }
+          if (badge) {
+            badge.textContent = String(_cvNotifCount); badge.style.display = 'flex';
+            if (window.gsap) gsap.fromTo(badge, { scale: 0.4 }, { scale: 1, duration: 0.45, ease: 'back.out(2.6)', clearProps: 'transform' });
+          }
           _cvNotifSound();
         }
       } catch (_) {}
@@ -5750,6 +5758,8 @@
           '</div>' +
         '</div>';
       }).join('');
+      // Entrada en cascada de los items (patrón Control de Facturas)
+      if (window.gsap) gsap.from(body.querySelectorAll('.cv-notif-item'), { opacity: 0, x: -10, duration: 0.26, stagger: 0.03, ease: 'power2.out', clearProps: 'all' });
     }).catch(function () { body.innerHTML = '<div class="cv-notif-empty">Error al cargar</div>'; });
   };
 
