@@ -39,9 +39,6 @@ begin
   if p_fecha_emision is null then
     raise exception 'La fecha de emisión es obligatoria.' using errcode = '22023';
   end if;
-  if p_repartidor_id is null then
-    raise exception 'El repartidor es obligatorio.' using errcode = '22023';
-  end if;
   if p_detalles is null or jsonb_typeof(p_detalles) <> 'array' or jsonb_array_length(p_detalles) = 0 then
     raise exception 'El acuse debe incluir al menos una mercadería.' using errcode = '22023';
   end if;
@@ -53,11 +50,13 @@ begin
     raise exception 'El cliente % no existe en el catálogo.', p_cod_cliente using errcode = '23503';
   end if;
 
-  select r.* into v_repartidor
-    from repartidores r
-   where r.id = p_repartidor_id and r.activo = true;
-  if not found then
-    raise exception 'El repartidor seleccionado no existe o está inactivo.' using errcode = '23503';
+  if p_repartidor_id is not null then
+    select r.* into v_repartidor
+      from repartidores r
+     where r.id = p_repartidor_id and r.activo = true;
+    if not found then
+      raise exception 'El repartidor seleccionado no existe o está inactivo.' using errcode = '23503';
+    end if;
   end if;
 
   v_estado := case lower(btrim(coalesce(p_estado, '')))
@@ -170,4 +169,4 @@ revoke all on function guardar_acuse_atomico(bigint, text, text, date, date, big
 grant execute on function guardar_acuse_atomico(bigint, text, text, date, date, bigint, text, text, jsonb) to anon, authenticated;
 
 comment on function guardar_acuse_atomico(bigint, text, text, date, date, bigint, text, text, jsonb)
-  is 'Crea o actualiza un acuse completo de forma transaccional y toma los datos maestros desde los catálogos.';
+  is 'Crea o actualiza un acuse completo de forma transaccional, con repartidor opcional, y toma los datos maestros desde los catálogos.';
