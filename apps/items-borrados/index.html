@@ -69,6 +69,7 @@
   <link rel="stylesheet" href="alas-motion.css">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="modelo-visual.css">
+  <link rel="stylesheet" href="module-switch.css">
   <script>
     /* Si hay token SSO en la URL o sesión guardada, ocultar el login
        preventivamente para evitar flash mientras se verifica el token. */
@@ -261,6 +262,22 @@
   </div><!-- /layout#appMain -->
   </div><!-- /alas-root -->
 
+  <!-- Selector de módulo (arriba al centro): Items Borrados | Productividad -->
+  <div id="moduleSwitch" class="module-switch" role="tablist" aria-label="Cambiar de módulo">
+    <span class="module-switch__pill" aria-hidden="true"></span>
+    <button type="button" role="tab" class="module-switch__btn" data-mod="items" aria-selected="true" title="Items Borrados">
+      <svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+      <span>Items Borrados</span>
+    </button>
+    <button type="button" role="tab" class="module-switch__btn" data-mod="picking" aria-selected="false" title="Productividad">
+      <svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      <span>Productividad</span>
+    </button>
+  </div>
+  <div id="pickingPane" class="picking-pane">
+    <iframe id="pickingFrame" title="Productividad Picking" allow="fullscreen" allowfullscreen></iframe>
+  </div>
+
   <div class="modal-overlay" id="formatoHojaModal" style="display:none" onclick="if(event.target===this)closeFormatoHoja()">
     <div class="modal-box" onclick="event.stopPropagation()" style="max-width:520px">
       <div class="modal-head">
@@ -442,6 +459,7 @@
   <script defer src="app.js"></script>
   <script defer src="alas-bypass.js"></script>
   <script defer src="sort-fix.js"></script>
+  <script defer src="module-switch.js"></script>
 
   <!-- ── Global Tooltip para botones de acción en tabla ───────────── -->
   <style>
