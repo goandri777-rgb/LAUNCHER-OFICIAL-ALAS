@@ -271,16 +271,12 @@
   function etapasCelda(p) {
     var e = etapasDe(p), cls = e.n === 7 ? 'ok' : e.n >= 5 ? 'warn' : 'bad';
     var tit = e.n === 7 ? 'Pasó las 7 etapas' : 'Falta: ' + e.faltan.join(', ');
-    return '<td class="r et-c" title="' + esc(tit) + '"><span class="et-n ' + cls + '"><i>' + e.ok.map(function (x) { return '<b' + (x ? ' class="on"' : '') + '></b>'; }).join('') + '</i>' + e.n + '/7</span></td>';
+    return '<td class="r et-c" title="' + esc(tit) + '"><span class="et-n ' + cls + '">' + e.n + '/7</span></td>';
   }
   function animarEtapas(cont) {
     if (!GS || !cont) return;
     var filas = qa('.et-n', cont).slice(0, 22);
-    filas.forEach(function (e, k) {
-      var segs = qa('i b.on', e), num = e.lastChild;
-      gsap.fromTo(segs, { scaleY: 0, transformOrigin: '50% 100%' }, { scaleY: 1, duration: .32, stagger: .045, delay: .25 + k * .03, ease: 'back.out(2.2)', clearProps: 'transform' });
-      if (e.classList.contains('ok')) gsap.fromTo(e, { '--glow': 0 }, { '--glow': 1, duration: .5, delay: .6 + k * .03, yoyo: true, repeat: 1, ease: 'power1.inOut' });
-    });
+    gsap.fromTo(filas, { opacity: 0, scale: .7 }, { opacity: 1, scale: 1, duration: .4, stagger: .03, delay: .2, ease: 'back.out(2.4)', clearProps: 'transform,opacity' });
   }
   function enScope(o) {
     if (SCOPE === 'fer') return o.p.almacen === 'LDAL';
@@ -915,7 +911,7 @@
       }
       q('#znRows').innerHTML = visibles.map(function (d) { return '<div class="zn-grp' + (ZN.abierto === d.clave ? ' open' : '') + '">' + fila(d, false) + '<div class="zn-sub"></div></div>'; }).join('');
       crecer(qa('#znRows .zn-bar span'), { anim: animar !== false, delay: .1, stagger: .025 });
-      if (GS && animar !== false) gsap.from(qa('#znRows .zn-row').slice(0, 14), { opacity: 0, x: -10, duration: .32, stagger: .03, ease: 'power2.out', clearProps: 'transform,opacity' });
+      if (GS && animar !== false) { gsap.fromTo(qa('#znRows .zn-row').slice(0, 14), { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: .5, stagger: .04, ease: 'power3.out', clearProps: 'transform,opacity' }); gsap.from(qa('#znRows .zn-dico').slice(0, 14), { scale: 0, rotation: -20, duration: .45, stagger: .04, delay: .1, ease: 'back.out(2.4)', clearProps: 'transform' }); }
       qa('#znRows .zn-row[data-dep]').forEach(function (r) {
         r.addEventListener('mouseenter', function () { if (mapApi) mapApi.foco(r.dataset.dep); });
         r.addEventListener('mouseleave', function () { if (mapApi) mapApi.foco(null); });
@@ -955,9 +951,11 @@
       });
       var barras = qa('.zn-bar span', box);
       if (!GS || animar === false) { barras.forEach(function (s) { s.style.width = s.dataset.w + '%'; }); box.style.height = 'auto'; return; }
-      gsap.fromTo(box, { height: 0 }, { height: 'auto', duration: .42, ease: 'power3.out', overwrite: true });
+      gsap.killTweensOf(box); box.style.height = 'auto';
+      gsap.fromTo(box, { clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0 0 0% 0)', duration: .5, ease: 'expo.out', clearProps: 'clipPath' });
       var vis = qa('.zn-subh, .zn-row', box).slice(0, 10);       // solo lo que se ve se anima
-      gsap.from(vis, { opacity: 0, y: -6, duration: .28, stagger: .03, delay: .06, ease: 'power2.out', clearProps: 'transform,opacity' });
+      gsap.fromTo(vis, { opacity: 0, y: -10 }, { opacity: 1, y: 0, duration: .42, stagger: .035, delay: .05, ease: 'power3.out', clearProps: 'transform,opacity' });
+      gsap.from(qa('.zn-cico', box).slice(0, 9), { scale: 0, duration: .4, stagger: .035, delay: .12, ease: 'back.out(2.6)', clearProps: 'transform' });
       crecer(barras.slice(9), { anim: false });
       crecer(barras.slice(0, 9), { delay: .15, stagger: .03, dur: .6 });
     }
@@ -975,12 +973,12 @@
         if (g === grp) return;
         g.classList.remove('open'); var b = q('.zn-sub', g);
         var arriba = g.compareDocumentPosition(grp) & Node.DOCUMENT_POSITION_FOLLOWING;
-        if (GS) gsap.to(b, { height: 0, duration: .3, ease: 'power2.inOut', overwrite: true, onUpdate: arriba ? fijar : null, onComplete: function () { b.innerHTML = ''; if (arriba) fijar(); } });
+        if (GS) { gsap.killTweensOf(b); b.style.height = '0'; b.innerHTML = ''; if (arriba) fijar(); }
         else { b.innerHTML = ''; b.style.height = '0'; if (arriba) fijar(); }
       });
       if (abierto) {
         grp.classList.remove('open'); ZN.abierto = null; var b2 = q('.zn-sub', grp);
-        if (GS) gsap.to(b2, { height: 0, duration: .3, ease: 'power2.in', onComplete: function () { b2.innerHTML = ''; } }); else { b2.innerHTML = ''; b2.style.height = '0'; }
+        if (GS) { gsap.killTweensOf(b2); gsap.to(b2, { clipPath: 'inset(0 0 100% 0)', duration: .28, ease: 'power3.in', onComplete: function () { b2.style.height = '0'; b2.innerHTML = ''; gsap.set(b2, { clearProps: 'clipPath' }); } }); } else { b2.innerHTML = ''; b2.style.height = '0'; }
       } else {
         grp.classList.add('open'); ZN.abierto = dep; llenarSub(grp, dep, true);
         // si la fila quedó muy abajo, se acerca suave al inicio de la tabla para ver sus ciudades
@@ -997,7 +995,7 @@
         if (!GS) return;
         qa('#znRows .zn-grp').forEach(function (g, i) {
           var k = q('.zn-row', g).dataset.dep, dy = (antes[k] || 0) - g.getBoundingClientRect().top;
-          if (Math.abs(dy) > 1) gsap.from(g, { y: dy, duration: .6, delay: i * .012, ease: 'power3.inOut', clearProps: 'transform' });
+          if (Math.abs(dy) > 1) gsap.from(g, { y: dy, duration: .7, delay: Math.min(i, 12) * .015, ease: 'expo.inOut', force3D: true, clearProps: 'transform' });
         });
       });
     });
@@ -1863,8 +1861,7 @@
       };
       if (!(set && set.length === 1)) quitarDistritos(true);
       if (GS && anim) {
-        var mapa = svg.closest('.zn-map__box');
-        gsap.to(svg, { attr: { viewBox: str }, duration: .7, delay: .1, ease: 'power3.inOut', overwrite: true, onStart: function () { mapa.classList.add('zooming'); }, onComplete: function () { mapa.classList.remove('zooming'); alTerminar(); } });
+        zoomFlip(vb, .75, .05, alTerminar);
       } else { svg.setAttribute('viewBox', str); alTerminar(); }
     }
     var fw = q('#znMFilW');
@@ -1972,7 +1969,7 @@
     if (GS && entrada !== false) {
       // colores finales de una vez; la caja del mapa entra como una sola capa (la mueve la placa de video)
       qa('.pm-d', svg).forEach(function (p) { p.setAttribute('fill', colorDe(p.dataset.k)); });
-      gsap.fromTo(box, { opacity: 0, y: 14, scale: .985 }, { opacity: 1, y: 0, scale: 1, duration: .55, ease: 'power3.out', force3D: true, clearProps: 'transform,opacity,willChange', onStart: function () { box.style.willChange = 'transform,opacity'; } });
+      gsap.fromTo(box, { opacity: 0, scale: .97, clipPath: 'circle(18% at 62% 62%)' }, { opacity: 1, scale: 1, clipPath: 'circle(85% at 62% 62%)', duration: .85, ease: 'power3.out', force3D: true, clearProps: 'transform,opacity,clipPath,willChange', onStart: function () { box.style.willChange = 'transform,opacity'; } });
       gsap.from(qa('.pm-t', svg), { opacity: 0, duration: .35, stagger: .025, delay: .45, ease: 'power1.out', clearProps: 'opacity' });
     } else {
       qa('.pm-d', svg).forEach(function (p) { p.setAttribute('fill', colorDe(p.dataset.k)); });
@@ -2038,7 +2035,8 @@
           if (DR.grupos[n]) p.addEventListener('click', function () { seleccionarDistrito(n); });
         });
         // una sola capa que aparece (más liviano que animar cada distrito)
-        if (GS) { gsap.fromTo(g, { opacity: 0 }, { opacity: 1, duration: .4, ease: 'power2.out', clearProps: 'opacity' }); var dlab = q('.pm-dl', g); gsap.fromTo(dlab, { opacity: 0 }, { opacity: 1, duration: .3, delay: .25, ease: 'power1.out', clearProps: 'opacity' }); }
+        // sin fundido de la capa: cambiar la opacidad dentro del SVG obliga a repintar todo el mapa en cada cuadro
+        if (GS) { var dlab = q('.pm-dl', g); gsap.fromTo(dlab, { opacity: 0 }, { opacity: 1, duration: .25, ease: 'power1.out', clearProps: 'opacity' }); }
         pintarCrumb();
         requestAnimationFrame(function () { panelDistritos(true); requestAnimationFrame(function () { if (ZN._alDrill) ZN._alDrill(k, null); }); });
         if (ZN._pendDist) { var pd = ZN._pendDist; ZN._pendDist = null; setTimeout(function () { seleccionarDistrito(pd); }, GS ? 350 : 0); }
@@ -2086,12 +2084,33 @@
         if (GS) gsap.to(tip, { opacity: 0, duration: .15, onComplete: function () { tip.hidden = true; } }); else tip.hidden = true;
       }, 120);
     }
+    // Mueve la cámara del mapa de su viewBox actual a "vb" sin redibujar el SVG en cada cuadro
+    var _flip = null;
+    function zoomFlip(vb, dur, delay, alFin) {
+      var mapa = svg.closest('.zn-map__box');
+      if (_flip) { _flip.progress(1); _flip = null; }
+      var cur = (svg.getAttribute('viewBox') || '').split(/\s+/).map(Number);
+      var rw = svg.clientWidth || svg.getBoundingClientRect().width, rh = svg.clientHeight || svg.getBoundingClientRect().height;
+      var fijar = function () { svg.setAttribute('viewBox', vb.map(function (v) { return v.toFixed(1); }).join(' ')); };
+      if (!GS || cur.length !== 4 || !rw || !rh) { fijar(); if (alFin) alFin(); return; }
+      var k0 = Math.min(rw / cur[2], rh / cur[3]), k1 = Math.min(rw / vb[2], rh / vb[3]), sc = k1 / k0;
+      var dx = (vb[0] + vb[2] / 2 - (cur[0] + cur[2] / 2)) * k0, dy = (vb[1] + vb[3] / 2 - (cur[1] + cur[3] / 2)) * k0;
+      if (Math.abs(sc - 1) < .002 && Math.abs(dx) < .5 && Math.abs(dy) < .5) { fijar(); if (alFin) alFin(); return; }
+      mapa.classList.add('zooming');
+      svg.style.willChange = 'transform'; svg.style.transformOrigin = '50% 50%';
+      _flip = gsap.fromTo(svg, { x: 0, y: 0, scale: 1 }, { x: -dx * sc, y: -dy * sc, scale: sc, duration: dur, delay: delay || 0, ease: 'power3.inOut', force3D: true,
+        onComplete: function () {
+          _flip = null;
+          fijar(); gsap.set(svg, { clearProps: 'transform' }); svg.style.willChange = '';
+          mapa.classList.remove('zooming');
+          if (alFin) alFin();
+        } });
+    }
     function zoomA(vb, alFin) {
       var str = vb.map(function (v) { return v.toFixed(1); }).join(' '), mapa = svg.closest('.zn-map__box');
       ZOOM = vb[2] / VB0[2];
       var fin = function () { svg.style.setProperty('--z', ZOOM); if (alFin) alFin(); };
-      if (GS) gsap.to(svg, { attr: { viewBox: str }, duration: .7, ease: 'power3.inOut', overwrite: true, onStart: function () { mapa.classList.add('zooming'); }, onComplete: function () { mapa.classList.remove('zooming'); fin(); } });
-      else { svg.setAttribute('viewBox', str); fin(); }
+      zoomFlip(vb, .75, 0, fin);
     }
     function seleccionarDistrito(n) {
       if (!DR.g || !DR.grupos[n]) return;

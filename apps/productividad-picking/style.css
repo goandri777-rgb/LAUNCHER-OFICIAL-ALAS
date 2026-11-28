@@ -2346,7 +2346,20 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--alas-bg);color:va
 .mm-b,.mm-st{transform-box:fill-box}
 @media (prefers-reduced-motion:reduce){.det-tbl tr:hover .et-n i b.on{animation:none}}
 /* panel más ancho cuando se ve un distrito */
-@media(min-width:1181px){#znMap{transition:grid-template-columns .45s cubic-bezier(.2,.8,.2,1)}}
+@media(min-width:1181px){#znMap{transition:none}}
 @media(min-width:1501px){#znMap.dist-on{grid-template-columns:minmax(0,1fr) 330px}}
 @media(min-width:1181px) and (max-width:1500px){#znMap.dist-on{grid-template-columns:minmax(0,1fr) 280px}}
 #znMap.dist-on .zd-pct span{font-size:36px}
+
+/* Animaciones más fluidas: chevron, filas y cajas del mapa */
+.zn-chev{transition:transform .45s cubic-bezier(.16,1,.3,1),color .2s}
+.zn-grp > .zn-row[data-dep]{transition:background .25s,box-shadow .25s,transform .2s}
+.zn-grp > .zn-row[data-dep]:active{transform:scale(.995)}
+.zn-di{transition:background .2s,transform .2s}
+.zn-di:hover{transform:translateX(2px)}
+.pm-tip{transition:none}
+.zooming .pm-t,.zooming .pm-dl{opacity:.0;transition:opacity .12s}
+@media (prefers-reduced-motion:reduce){.zn-chev,.zn-di{transition:none}}
+.et-n{display:inline-block;min-width:38px;padding:2px 8px;border-radius:999px;text-align:center;font-size:12px}
+.et-n.ok{background:#DCFCE7;color:#15803D;text-shadow:none}.et-n.warn{background:#FEF3C7;color:#B45309}.et-n.bad{background:#FEE2E2;color:#B91C1C}
+.drill .pm-g,.drill .pm-ext{transition:none}
