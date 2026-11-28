@@ -196,7 +196,7 @@
     MONTHS = Array.from(set).sort();
     if (!CUR || MONTHS.indexOf(CUR) < 0) CUR = MONTHS[MONTHS.length - 1] || null;
   }
-  var COLS = 'doc_vtas,fecha_carga,clase_doc,cond_exp,region_cod,region_nombre,departamento,zona,cliente_cod,cliente_nombre,vendedor_cod,vendedor_nombre,n_lineas,n_completas,n_sin_entrega,monto_pedido,n_entregas,n_entregadas,n_no_entregado,almacen,ts_factura,ts_creacion,ts_control,ts_transporte,ts_entrega,ult_etapa';
+  var COLS = 'doc_vtas,fecha_carga,clase_doc,cond_exp,region_cod,region_nombre,departamento,zona,cliente_cod,cliente_nombre,vendedor_cod,vendedor_nombre,n_lineas,n_completas,n_sin_entrega,monto_pedido,n_entregas,n_entregadas,n_no_entregado,almacen,ts_factura,ts_creacion,ts_control,ts_empaque,ts_transporte,ts_entrega,ult_etapa';
   // Caché por mes: { rows, mot, evs }. Se llena en la precarga inicial; cargarBase la vacía.
   var MCACHE = {}, INFL = {}, GEN = 0;
   async function cargarMes(alProg) {
@@ -261,6 +261,18 @@
     return fallos;
   }
 
+  // Etapas del pedido: las 7 de la línea de tiempo de la ficha (entregado = todas sus entregas llegaron)
+  var ETAPAS = ['Pedido cargado', 'Entrega creada', 'Control', 'Empaque', 'Factura', 'Sale en transporte', 'Entregado al cliente'];
+  function etapasDe(p) {
+    var ok = [!!p.fecha_carga, !!p.ts_creacion, !!p.ts_control, !!p.ts_empaque, !!p.ts_factura, !!p.ts_transporte, +p.n_entregas > 0 && +p.n_entregadas >= +p.n_entregas];
+    var n = ok.filter(Boolean).length, faltan = ETAPAS.filter(function (e, i) { return !ok[i]; });
+    return { n: n, ok: ok, faltan: faltan };
+  }
+  function etapasCelda(p) {
+    var e = etapasDe(p), cls = e.n === 7 ? 'ok' : e.n >= 5 ? 'warn' : 'bad';
+    var tit = e.n === 7 ? 'Pasó las 7 etapas' : 'Falta: ' + e.faltan.join(', ');
+    return '<td class="r et-c" title="' + esc(tit) + '"><span class="et-n ' + cls + '"><i>' + e.ok.map(function (x) { return '<b' + (x ? ' class="on"' : '') + '></b>'; }).join('') + '</i>' + e.n + '/7</span></td>';
+  }
   function enScope(o) {
     if (SCOPE === 'fer') return o.p.almacen === 'LDAL';
     if (SCOPE === 'hie') return o.p.almacen === 'LDFA';
@@ -2096,7 +2108,7 @@
       var f = lista(), vis = f.slice(0, KPI.limit);
       EXPORT_DET = f;
       q('#kpTabla').innerHTML = !f.length ? '<div class="ot-soon" style="padding:50px">No hay pedidos en esta pestaña.</div>' :
-        '<table class="ot-tbl det-tbl"><thead><tr><th>Pedido</th><th>Carga</th><th>Cliente</th><th>Vendedor</th><th>Destino</th><th class="r">' + (ES ? 'En esta etapa' : 'Artículos') + '</th><th class="r">Tiempo / plazo</th><th>Estado</th></tr></thead><tbody>' +
+        '<table class="ot-tbl det-tbl"><thead><tr><th>Pedido</th><th>Carga</th><th>Cliente</th><th>Vendedor</th><th>Destino</th><th class="r">' + (ES ? 'En esta etapa' : 'Artículos') + '</th>' + (ES ? '' : '<th class="r">Etapas</th>') + '<th class="r">Tiempo / plazo</th><th>Estado</th></tr></thead><tbody>' +
         vis.map(function (o) {
           var tE = ES ? o.tramos[def.etapa] : null, mE = def.med || 0;
           var p = o.p, tarde = o.ciclo != null && o.ciclo > o.sla;
@@ -2104,7 +2116,7 @@
             '<td class="cli" title="' + esc(p.cliente_nombre) + '">' + esc(p.cliente_nombre || p.cliente_cod || '—') + '</td><td class="ven">' + esc(p.vendedor_nombre || '—') + '</td>' +
             '<td class="des">' + esc(p.region_nombre || p.departamento) + '<small>' + esc(p.departamento) + '</small></td>' +
             (ES ? '<td class="r"><span class="et-t ' + (tE > mE * 2 ? 'bad' : tE > mE ? 'warn' : 'ok') + '">' + tiempo(tE, true) + '</span></td>'
-                : '<td class="r' + (p.n_completas < p.n_lineas ? ' warnt' : '') + '">' + nf(p.n_completas) + '/' + nf(p.n_lineas) + '</td>') +
+                : '<td class="r' + (p.n_completas < p.n_lineas ? ' warnt' : '') + '">' + nf(p.n_completas) + '/' + nf(p.n_lineas) + '</td>' + etapasCelda(p)) +
             '<td class="r"><b class="' + (tarde ? 'badt' : '') + '">' + (o.ciclo == null ? '—' : tiempo(o.ciclo, true)) + '</b><small> de ' + plazo(o.sla) + '</small></td>' +
             '<td>' + estadoChip(o) + '</td></tr>';
         }).join('') + '</tbody></table>' +
@@ -2418,7 +2430,7 @@
       var vis = f.slice(0, DET.limit);
       q('#detTabla').innerHTML = !f.length ? '<div class="ot-soon" style="padding:50px">No hay pedidos con estos filtros.</div>' :
         '<table class="ot-tbl det-tbl"><thead><tr>' + th('pedido', 'Pedido') + th('fecha', 'Carga') + th('cliente', 'Cliente') + th('vendedor', 'Vendedor') + th('destino', 'Destino') +
-          th('alm', 'Alm.') + th('entregas', 'Entregas', 'r') + th('articulos', 'Artículos', 'r') + thDoble + th('estado', 'Estado') + '</tr></thead><tbody>' +
+          th('alm', 'Alm.') + th('entregas', 'Entregas', 'r') + th('articulos', 'Artículos', 'r') + '<th class="r">Etapas</th>' + thDoble + th('estado', 'Estado') + '</tr></thead><tbody>' +
         vis.map(function (o) {
           var p = o.p, tarde = o.ciclo != null && o.ciclo > o.sla;
           return '<tr data-doc="' + esc(p.doc_vtas) + '" tabindex="0"' + (MK && MK[p.doc_vtas] ? ' class="det-hl"' : '') + '><td class="b">' + esc(p.doc_vtas) + '</td><td>' + fechaHora(p.fecha_carga) + '</td>' +
@@ -2427,7 +2439,7 @@
             '<td class="des" title="' + esc((p.region_nombre || '') + ' · ' + p.departamento) + '">' + esc(p.region_nombre || p.departamento) + '<small>' + esc(p.departamento) + '</small></td>' +
             '<td>' + esc(p.almacen || '—') + '</td>' +
             '<td class="r">' + nf(p.n_entregadas) + '/' + nf(p.n_entregas) + '</td>' +
-            '<td class="r' + (p.n_completas < p.n_lineas ? ' warnt' : '') + '">' + nf(p.n_completas) + '/' + nf(p.n_lineas) + '</td>' +
+            '<td class="r' + (p.n_completas < p.n_lineas ? ' warnt' : '') + '">' + nf(p.n_completas) + '/' + nf(p.n_lineas) + '</td>' + etapasCelda(p) +
             '<td class="r"><b class="' + (tarde ? 'badt' : '') + '">' + (o.ciclo == null ? '—' : tiempo(o.ciclo, true)) + '</b><small> de ' + plazo(o.sla) + '</small></td>' +
             '<td>' + estadoChip(o) + '</td></tr>';
         }).join('') + '</tbody></table>' +
