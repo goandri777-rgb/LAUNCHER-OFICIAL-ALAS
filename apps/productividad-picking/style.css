@@ -2249,3 +2249,21 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--alas-bg);color:va
   .zn-stack--duo .zn-chips{max-width:100%}
 }
 @media(min-width:1181px) and (max-width:1500px){.zn-stack--duo .meta.gap::after{content:"";display:none}.zn-stack--duo .zn-chips{gap:4px}}
+/* Botones País / Volver: más grandes y destacados */
+.zn-dl-h{align-items:center;margin-bottom:10px}
+.zn-dl-back{height:32px;padding:0 14px 0 9px;gap:5px;border:0;border-radius:999px;background:linear-gradient(135deg,#0A4578,#1472BE);color:#fff;font-size:12.5px;font-weight:800;box-shadow:0 8px 16px -8px rgba(11,79,138,.7);transition:transform .15s,box-shadow .15s,filter .15s}
+.zn-dl-back svg{width:16px;height:16px;stroke-width:2.6}
+.zn-dl-back:hover{background:linear-gradient(135deg,#0A4578,#1472BE);filter:brightness(1.1);transform:translateY(-1px);box-shadow:0 10px 20px -8px rgba(11,79,138,.8)}
+.zn-dl-back:active{transform:translateY(0) scale(.97)}
+.zn-dl-back:focus-visible{outline:2px solid #93C5FD;outline-offset:2px}
+
+/* Detalle: pedidos resaltados al llegar desde "¿Quiénes vendieron en…?" */
+.det-tbl tr.det-hl{background:#EAF3FC}
+.det-tbl tr.det-hl td:first-child{box-shadow:inset 4px 0 0 #1466B0;color:#0B4F8A}
+.det-tbl tr.det-hl:hover{background:#DCEBFA}
+.det-tbl tr.det-hl:focus{outline:2px solid #93C5FD;outline-offset:-2px}
+.det-marca{display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:10px 12px 10px 14px;border-radius:12px;background:linear-gradient(135deg,#EFF6FF,#E0EEFB);border:1px solid #CFE2F6;font-size:12.5px;color:#334155}
+.det-marca i{flex:none;width:8px;height:8px;border-radius:50%;background:#1466B0;box-shadow:0 0 0 4px rgba(20,102,176,.18)}
+.det-marca b{color:#0B3E6E}
+.det-marca button{margin-left:auto;height:28px;padding:0 12px;border-radius:999px;border:1px solid #CFE2F6;background:#fff;color:#0B4F8A;font-size:11.5px;font-weight:800;cursor:pointer}
+.det-marca button:hover{background:#F5F9FE}

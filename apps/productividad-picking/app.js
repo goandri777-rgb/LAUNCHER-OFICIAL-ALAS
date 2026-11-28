@@ -1098,7 +1098,7 @@
       if (GS && animar !== false) gsap.from(qa('#vcRows .zn-row').slice(0, 20), { opacity: 0, x: -10, duration: .3, stagger: .025, ease: 'power2.out', clearProps: 'transform,opacity' });
       qa('#vcRows .vc-row').forEach(function (r) {
         var go = function () {
-          DET.q = DET.estado = DET.zona = DET.depto = DET.vend = DET.cond = ''; DET.limit = 200;
+          DET.q = DET.estado = DET.zona = DET.depto = DET.vend = DET.cond = ''; DET.limit = 200; DET.marca = null;
           if (VC.tipo === 'vend') DET.vend = r.dataset.k; else DET.q = r.dataset.k;
           ir('detalle');
         };
@@ -2100,7 +2100,7 @@
         vis.map(function (o) {
           var tE = ES ? o.tramos[def.etapa] : null, mE = def.med || 0;
           var p = o.p, tarde = o.ciclo != null && o.ciclo > o.sla;
-          return '<tr data-doc="' + esc(p.doc_vtas) + '" tabindex="0"><td class="b">' + esc(p.doc_vtas) + '</td><td>' + fechaHora(p.fecha_carga) + '</td>' +
+          return '<tr data-doc="' + esc(p.doc_vtas) + '" tabindex="0"' + '><td class="b">' + esc(p.doc_vtas) + '</td><td>' + fechaHora(p.fecha_carga) + '</td>' +
             '<td class="cli" title="' + esc(p.cliente_nombre) + '">' + esc(p.cliente_nombre || p.cliente_cod || '—') + '</td><td class="ven">' + esc(p.vendedor_nombre || '—') + '</td>' +
             '<td class="des">' + esc(p.region_nombre || p.departamento) + '<small>' + esc(p.departamento) + '</small></td>' +
             (ES ? '<td class="r"><span class="et-t ' + (tE > mE * 2 ? 'bad' : tE > mE ? 'warn' : 'ok') + '">' + tiempo(tE, true) + '</span></td>'
@@ -2261,6 +2261,8 @@
         var go = function () {
           cerrar(function () {
             DET.q = filtro.city || ''; DET.estado = ''; DET.zona = ''; DET.cond = ''; DET.depto = filtro.dep || ''; DET.vend = tr.dataset.v; DET.limit = 200;
+            var docs = {}; lista.forEach(function (o) { if ((o.p.vendedor_nombre || o.p.vendedor_cod) === tr.dataset.v) docs[o.p.doc_vtas] = 1; });
+            DET.marca = { docs: docs, n: Object.keys(docs).length, lugar: tit, vend: tr.dataset.v, nuevo: true };
             ir('detalle');
           });
         };
@@ -2306,7 +2308,7 @@
   /* ════════════════════════════════════════════════════════════
      DETALLE DE PEDIDOS — tabla filtrable + panel con la línea de tiempo
      ════════════════════════════════════════════════════════════ */
-  var DET = { q: '', estado: '', zona: '', depto: '', vend: '', cond: '', sort: 'fecha', dir: 1, limit: 200 };
+  var DET = { q: '', estado: '', zona: '', depto: '', vend: '', cond: '', sort: 'fecha', dir: 1, limit: 200, marca: null };
   var ESTADOS = [
     ['otif', 'En tiempo y forma', 'ok'],
     ['tarde', 'Fuera de plazo', 'bad'],
@@ -2411,13 +2413,15 @@
       var flechas = function (k) { return '<i class="srt' + (DET.sort === k ? (DET.dir > 0 ? ' asc' : ' desc') : '') + '"><b></b><b></b></i>'; };
       var th = function (k, t, cls) { return '<th class="sortable' + (cls ? ' ' + cls : '') + (DET.sort === k ? ' on' : '') + '" data-k="' + k + '"><span class="srt-k">' + t + flechas(k) + '</span></th>'; };
       var thDoble = '<th class="r srt-2"><span class="srt-k' + (DET.sort === 'ciclo' ? ' on' : '') + '" data-k="ciclo" title="Ordenar por tiempo">Tiempo' + flechas('ciclo') + '</span><em>/</em><span class="srt-k' + (DET.sort === 'plazo' ? ' on' : '') + '" data-k="plazo" title="Ordenar por plazo">Plazo' + flechas('plazo') + '</span></th>';
+      var MK = DET.marca && DET.marca.n ? DET.marca.docs : null;
+      if (MK) { var si = [], no = []; f.forEach(function (o) { (MK[o.p.doc_vtas] ? si : no).push(o); }); f = si.concat(no); }
       var vis = f.slice(0, DET.limit);
       q('#detTabla').innerHTML = !f.length ? '<div class="ot-soon" style="padding:50px">No hay pedidos con estos filtros.</div>' :
         '<table class="ot-tbl det-tbl"><thead><tr>' + th('pedido', 'Pedido') + th('fecha', 'Carga') + th('cliente', 'Cliente') + th('vendedor', 'Vendedor') + th('destino', 'Destino') +
           th('alm', 'Alm.') + th('entregas', 'Entregas', 'r') + th('articulos', 'Artículos', 'r') + thDoble + th('estado', 'Estado') + '</tr></thead><tbody>' +
         vis.map(function (o) {
           var p = o.p, tarde = o.ciclo != null && o.ciclo > o.sla;
-          return '<tr data-doc="' + esc(p.doc_vtas) + '" tabindex="0"><td class="b">' + esc(p.doc_vtas) + '</td><td>' + fechaHora(p.fecha_carga) + '</td>' +
+          return '<tr data-doc="' + esc(p.doc_vtas) + '" tabindex="0"' + (MK && MK[p.doc_vtas] ? ' class="det-hl"' : '') + '><td class="b">' + esc(p.doc_vtas) + '</td><td>' + fechaHora(p.fecha_carga) + '</td>' +
             '<td class="cli" title="' + esc(p.cliente_nombre) + '">' + esc(p.cliente_nombre || p.cliente_cod || '—') + '</td>' +
             '<td class="ven" title="' + esc(p.vendedor_nombre) + '">' + esc(p.vendedor_nombre || '—') + '</td>' +
             '<td class="des" title="' + esc((p.region_nombre || '') + ' · ' + p.departamento) + '">' + esc(p.region_nombre || p.departamento) + '<small>' + esc(p.departamento) + '</small></td>' +
@@ -2439,6 +2443,22 @@
       });
       var mas = q('#detMas'); if (mas) mas.addEventListener('click', function () { DET.limit += 200; pintar(false); });
       if (GS && animar !== false) gsap.from(qa('#detTabla tbody tr').slice(0, 24), { opacity: 0, x: -8, duration: .3, stagger: .018, ease: 'power2.out', clearProps: 'transform,opacity' });
+      // aviso + destello de las filas resaltadas (solo la primera vez que se llega)
+      var tbl = q('#detTabla .det-tbl'), av = q('#detMarca');
+      if (MK && tbl) {
+        if (!av) { av = el('<div class="det-marca" id="detMarca"></div>'); q('#detTabla').insertBefore(av, tbl); }
+        av.innerHTML = '<i></i><span>Resaltados <b>' + nf(DET.marca.n) + '</b> pedido' + (DET.marca.n === 1 ? '' : 's') + ' de <b>' + esc(tCase(DET.marca.vend)) + '</b> en <b>' + esc(DET.marca.lugar) + '</b></span><button type="button" id="detMarcaX">Quitar resaltado</button>';
+        q('#detMarcaX').addEventListener('click', function () { DET.marca = null; pintar(false); });
+        if (DET.marca.nuevo) {
+          DET.marca.nuevo = false;
+          var hl = qa('#detTabla tr.det-hl');
+          if (GS && hl.length) {
+            gsap.fromTo(av, { opacity: 0, y: -8 }, { opacity: 1, y: 0, duration: .4, delay: .25, ease: 'power3.out', clearProps: 'transform' });
+            gsap.fromTo(hl, { backgroundColor: '#BFDBFE' }, { backgroundColor: '#EAF3FC', duration: 1.6, delay: .45, stagger: .06, ease: 'power2.out', clearProps: 'backgroundColor' });
+          }
+          if (hl[0]) setTimeout(function () { hl[0].scrollIntoView({ block: 'center', behavior: GS ? 'smooth' : 'auto' }); hl[0].focus({ preventScroll: true }); }, GS ? 500 : 0);
+        }
+      } else if (av) av.remove();
       EXPORT_DET = f;
     }
     var DK_ICO = {
@@ -2492,7 +2512,7 @@
       q('#' + x[0]).addEventListener('change', function (e) { DET[x[1]] = valorFiltro(e.target); DET.limit = 200; e.target.classList.toggle('on', !!DET[x[1]]); pintar(); });
       if (DET[x[1]]) q('#' + x[0]).classList.add('on');
     });
-    q('#detLimpiar').addEventListener('click', function () { DET.q = DET.estado = DET.zona = DET.depto = DET.vend = DET.cond = ''; DET.limit = 200; renderDetalle(body, false); mejorarFiltros(body); });
+    q('#detLimpiar').addEventListener('click', function () { DET.q = DET.estado = DET.zona = DET.depto = DET.vend = DET.cond = ''; DET.limit = 200; DET.marca = null; renderDetalle(body, false); mejorarFiltros(body); });
     q('#detExport').addEventListener('click', exportarDetalle);
     pintar();
     if (GS && entrada !== false) {
@@ -2620,6 +2640,9 @@
   }
   function ir(v) {
     var cambio = VIEW !== v;
+    if (VIEW === 'detalle' && v !== 'detalle') DET.marca = null;
+    // Al volver a Zonas desde otro apartado: arranca limpia (país completo, sin selección ni vista especial)
+    if (v === 'zonas' && cambio) { ZN.deps = []; ZN.dist = null; ZN._pendDist = null; ZN.abierto = null; ZN.sel = null; ZN.lente = 'cumpl'; }
     VIEW = v; setNav(v);
     var body = q('#otBody');
     if (!body) { renderShell(); return; }
