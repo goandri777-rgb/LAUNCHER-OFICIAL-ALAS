@@ -396,6 +396,7 @@
     if (VIEW === 'resumen') renderResumen(body, entrada);
     else if (VIEW === 'detalle') renderDetalle(body, entrada);
     else if (VIEW === 'zonas') renderZonas(body, entrada);
+    else if (VIEW === 'mesames') renderMesames(body, entrada);
     else if (VIEW === 'vendedores') renderVendedores(body, entrada);
     else if (VIEW === 'tiempos') renderTiempos(body, entrada);
     else if (VIEW === 'parametros') renderParametros(body, entrada);
@@ -1131,6 +1132,147 @@
      Y cuánto tardan los pedidos en llegar, en tramos simples.
      ════════════════════════════════════════════════════════════ */
   function p90(a) { if (!a.length) return null; var b = a.slice().sort(function (x, y) { return x - y; }); return b[Math.min(b.length - 1, Math.floor(b.length * .9))]; }
+  /* ════════════════════════════════════════════════════════════
+     MES A MES — cumplimiento de cada mes del año (enero a diciembre)
+     Mismas fórmulas que el resto del tablero (CALC.resumen por mes).
+     ════════════════════════════════════════════════════════════ */
+  function renderMesames(body, entrada) {
+    var meta = +CFG.meta_otif || 85, Y = (CUR || '').slice(0, 4);
+    var scopeTxt = { tot: 'Total', fer: 'Ferretería', hie: 'Hierros' }[SCOPE];
+    q('#tbTitle').textContent = 'Mes a mes';
+    q('#tbSub').textContent = 'Cumplimiento del año ' + Y + ' · ' + scopeTxt;
+    var yms = MESES.map(function (m, i) { return Y + '-' + pad(i + 1); });
+    var faltan = yms.some(function (ym) { return ym !== CUR && MONTHS.indexOf(ym) >= 0 && !TCACHE[ym]; });
+    if (faltan) {
+      body.innerHTML = '<div class="ot-loading"><div class="ot-loading__ring"></div><b>Preparando el año</b><span>Trayendo los meses cargados…</span></div>';
+      evsDeMeses(yms).then(function () { if (VIEW === 'mesames') renderMesames(body, entrada); }).catch(function (e) { console.error(e); toast('No se pudieron traer los meses', true); });
+      return;
+    }
+    // hasta qué día hay datos (para marcar el mes en curso)
+    var hasta = IMPORTS.reduce(function (a, i) { return i.carga_hasta && i.carga_hasta > a ? i.carga_hasta : a; }, '');
+    var filas = yms.map(function (ym, i) {
+      var evs = (ym === CUR ? EVS : (TCACHE[ym] || [])).filter(enScope);
+      if (!evs.length || MONTHS.indexOf(ym) < 0) return { ym: ym, i: i, vacio: true };
+      var g = CALC.resumen(evs); g.faltan = faltanParaMeta(g, meta);
+      var finMes = new Date(Date.UTC(+Y, i + 1, 0)).toISOString().slice(0, 10);
+      g.ym = ym; g.i = i; g.enCurso = hasta && hasta.slice(0, 7) === ym && hasta < finMes; g.hastaDia = g.enCurso ? +hasta.slice(8, 10) : null;
+      return g;
+    });
+    var con = filas.filter(function (x) { return !x.vacio && x.evaluados; });
+    var acumN = 0, acumOk = 0;
+    filas.forEach(function (x, k) {
+      if (x.vacio || !x.evaluados) return;
+      acumN += x.evaluados; acumOk += x.otif; x.acum = acumN ? acumOk / acumN * 100 : null;
+      var ant = null; for (var j = k - 1; j >= 0; j--) if (!filas[j].vacio && filas[j].evaluados) { ant = filas[j]; break; }
+      x.dif = ant ? x.pOtif - ant.pOtif : null;
+    });
+    var anio = con.length ? CALC.resumen([].concat.apply([], yms.map(function (ym) { return (ym === CUR ? EVS : (TCACHE[ym] || [])).filter(enScope); }))) : null;
+    var cerr = con.filter(function (x) { return !x.enCurso; });
+    var mejor = (cerr.length ? cerr : con).slice().sort(function (a, b) { return b.pOtif - a.pOtif; })[0];
+    var peor = (cerr.length ? cerr : con).slice().sort(function (a, b) { return a.pOtif - b.pOtif; })[0];
+    var enMeta = cerr.filter(function (x) { return x.pOtif >= meta; }).length;
+    var ICO = {
+      ok: SV('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9"/>'), box: SV('<path d="M3.5 8L12 3.5 20.5 8v8L12 20.5 3.5 16z"/><path d="M3.5 8L12 12.5 20.5 8M12 12.5v8"/>'),
+      up: SV('<path d="M4 17l6-6 4 4 6-7"/><path d="M14 8h6v6"/>'), cal: IC_CAL
+    };
+    var kpi = function (ic, t, v, sub) { return '<div class="mm-k"><span class="mm-k__i">' + ic + '</span><div><small>' + t + '</small><b>' + v + '</b><em>' + sub + '</em></div></div>'; };
+    if (!con.length) { body.innerHTML = '<div class="empty">' + IC.empty + '<h3>Sin datos en ' + Y + '</h3><p>Cargá los Excel de los meses para ver la evolución del año.</p></div>'; return; }
+    body.innerHTML =
+      '<div class="mm-kpis">' +
+        kpi(ICO.ok, 'Cumplimiento del año', '<span data-p="' + anio.pOtif + '">' + pf(anio.pOtif) + '</span>', nf(anio.otif) + ' de ' + nf(anio.evaluados) + ' pedidos') +
+        kpi(ICO.box, 'Pedidos evaluados', nf(anio.evaluados), nf(con.length) + ' mes' + (con.length === 1 ? '' : 'es') + ' con datos') +
+        kpi(ICO.up, 'Mejor mes', esc(MESES[mejor.i]) + ' · ' + pf(mejor.pOtif), 'Peor: ' + esc(MESES[peor.i]) + ' · ' + pf(peor.pOtif)) +
+        kpi(ICO.cal, 'Meses en meta', nf(enMeta) + ' de ' + nf(cerr.length), 'meta ' + pf(meta, 0) + ' · meses cerrados') +
+      '</div>' +
+      '<div class="mm-charts">' +
+        '<div class="ot-card mm-c"><div class="mm-c__h"><h3>Cumplimiento mensual</h3><div class="mm-leg"><span><i class="b"></i>' + Y + '</span><span><i class="m"></i>Meta ' + pf(meta, 0) + '</span><span><i class="p"></i>En curso</span></div></div><div class="mm-c__b" id="mmBar"></div></div>' +
+        '<div class="ot-card mm-c"><div class="mm-c__h"><h3>Pedidos por mes</h3><div class="mm-leg"><span><i class="b"></i>En tiempo y forma</span><span><i class="n"></i>Fuera de meta</span></div></div><div class="mm-c__b" id="mmVol"></div></div>' +
+      '</div>' +
+      '<div class="ot-card mm-t"><div class="mm-c__h"><h3>Mes a mes</h3><span class="mm-hint"><i></i>alcanzó la meta del mes</span></div>' +
+        '<table class="mm-tbl"><thead><tr><th>Mes</th><th class="r">Pedidos</th><th class="r">En tiempo y forma</th><th class="r">Var. vs mes ant.</th><th class="r">Faltan p/ ' + pf(meta, 0) + '</th><th>Cumplimiento</th><th class="r">Tiempo habitual</th><th class="r">Acumulado ' + Y + '</th></tr></thead><tbody>' +
+        filas.map(function (x) {
+          if (x.vacio) return '<tr class="vacio"><td>' + MESES[x.i] + '</td><td class="r" colspan="7">sin datos cargados</td></tr>';
+          var c = semColor(x.pOtif), d = x.dif;
+          return '<tr data-ym="' + x.ym + '"' + (x.enCurso ? ' class="cur"' : '') + ' tabindex="0" title="Ver el resumen de ' + MESES[x.i] + '">' +
+            '<td><b>' + MESES[x.i] + '</b>' + (x.enCurso ? ' <span class="mm-cur">en curso</span>' : '') + (x.pOtif >= meta && !x.enCurso ? ' <i class="mm-ok"></i>' : '') + '</td>' +
+            '<td class="r">' + nf(x.evaluados) + '</td>' +
+            '<td class="r">' + nf(x.otif) + '</td>' +
+            '<td class="r">' + (d == null ? '<span class="mm-d">—</span>' : '<span class="mm-d ' + (d >= .05 ? 'up' : d <= -.05 ? 'down' : '') + '">' + (d >= 0 ? '+' : '−') + nf(Math.abs(d), 1) + ' pts</span>') + (x.enCurso ? '<small class="mm-al">al día ' + x.hastaDia + '</small>' : '') + '</td>' +
+            '<td class="r">' + (x.faltan ? nf(x.faltan) : '<span class="st-chip ok">En meta</span>') + '</td>' +
+            '<td><div class="mm-bar"><div class="mm-bar__t"><span data-w="' + Math.min(100, x.pOtif || 0).toFixed(1) + '" style="background:' + (x.enCurso ? '#0B4F8A' : c) + '"></span><em style="left:' + meta + '%"></em></div><b style="color:' + (x.enCurso ? '#0B4F8A' : c) + '">' + pf(x.pOtif) + '</b></div></td>' +
+            '<td class="r">' + tiempo(x.cicloMed, true) + '</td>' +
+            '<td class="r"><b>' + pf(x.acum) + '</b></td></tr>';
+        }).join('') + '</tbody></table></div>';
+
+    // ── gráficos SVG (12 meses fijos) ──
+    var tip = el('<div class="mm-tip" hidden></div>'); body.appendChild(tip);
+    function moverTip(e) { var r = body.getBoundingClientRect(), w = tip.offsetWidth || 200; var x = e.clientX - r.left + 14; if (x + w > r.width - 6) x = e.clientX - r.left - w - 14; tip.style.left = x + 'px'; tip.style.top = (e.clientY - r.top + body.scrollTop - 10) + 'px'; }
+    function fichaMes(x) {
+      return '<b>' + MESES[x.i] + ' ' + Y + (x.enCurso ? ' <em>en curso · al día ' + x.hastaDia + '</em>' : '') + '</b>' +
+        '<div><span>En tiempo y forma</span><strong style="color:' + semColor(x.pOtif) + '">' + pf(x.pOtif) + '</strong></div>' +
+        '<div><span>Pedidos</span><strong>' + nf(x.evaluados) + '</strong></div>' +
+        '<div><span>' + (x.faltan ? 'Faltan p/ ' + pf(meta, 0) : 'Meta') + '</span><strong>' + (x.faltan ? nf(x.faltan) : 'cumplida') + '</strong></div>' +
+        (x.dif != null ? '<div><span>vs mes anterior</span><strong class="' + (x.dif >= 0 ? 'up' : 'down') + '">' + (x.dif >= 0 ? '▲ +' : '▼ −') + nf(Math.abs(x.dif), 1) + ' pts</strong></div>' : '');
+    }
+    function grafico(id, tipo) {
+      var host = q('#' + id); if (!host) return;
+      var W = 640, H = 230, L = 40, R = 10, T = 14, B = 26, cw = (W - L - R) / 12, bw = Math.min(30, cw * .56);
+      var maxV = tipo === 'pct' ? 100 : Math.max.apply(null, con.map(function (x) { return x.evaluados; })) * 1.12;
+      var minV = tipo === 'pct' ? Math.max(0, Math.floor((Math.min.apply(null, con.map(function (x) { return x.pOtif; }).concat([meta])) - 15) / 10) * 10) : 0;
+      var Yp = function (v) { return T + (H - T - B) * (1 - (v - minV) / (maxV - minV || 1)); };
+      var ticks = tipo === 'pct' ? [minV, (minV + 100) / 2, 100] : [0, maxV / 2, maxV].map(function (v) { return Math.round(v / 100) * 100; });
+      var g = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" class="mm-svg">' +
+        '<defs><linearGradient id="mmG' + id + '" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#5FA3DD"/><stop offset="1" stop-color="#0B4F8A"/></linearGradient></defs>' +
+        ticks.map(function (t) { return '<line class="mm-grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + Yp(t).toFixed(1) + '" y2="' + Yp(t).toFixed(1) + '"/><text class="mm-yl" x="' + (L - 6) + '" y="' + (Yp(t) + 3).toFixed(1) + '">' + (tipo === 'pct' ? t + '%' : nf(t)) + '</text>'; }).join('');
+      filas.forEach(function (x, i) {
+        var cx = L + cw * i + cw / 2;
+        g += '<text class="mm-xl" x="' + cx.toFixed(1) + '" y="' + (H - 8) + '">' + MESES[i].slice(0, 3).toUpperCase() + '</text>';
+        if (x.vacio || !x.evaluados) return;
+        if (tipo === 'pct') {
+          var y = Yp(x.pOtif), h = Yp(minV) - y;
+          g += '<rect class="mm-b' + (x.enCurso ? ' cur' : '') + '" data-i="' + i + '" x="' + (cx - bw / 2).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, h).toFixed(1) + '" rx="6" fill="' + (x.enCurso ? 'rgba(20,102,176,.12)' : 'url(#mmG' + id + ')') + '"/>' +
+            '<text class="mm-v" x="' + cx.toFixed(1) + '" y="' + (y - 6).toFixed(1) + '">' + Math.round(x.pOtif) + '%</text>';
+        } else {
+          var yT = Yp(x.evaluados), yO = Yp(x.otif), base = Yp(0);
+          g += '<g class="mm-st" data-i="' + i + '"><rect class="mm-b n" x="' + (cx - bw / 2).toFixed(1) + '" y="' + yT.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, base - yT).toFixed(1) + '" rx="6"/>' +
+            '<rect class="mm-b o" x="' + (cx - bw / 2).toFixed(1) + '" y="' + yO.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, base - yO).toFixed(1) + '" rx="6" fill="url(#mmG' + id + ')"/></g>' +
+            '<text class="mm-v" x="' + cx.toFixed(1) + '" y="' + (yT - 6).toFixed(1) + '">' + nf(x.evaluados) + '</text>';
+        }
+      });
+      if (tipo === 'pct') g += '<line class="mm-meta" x1="' + L + '" x2="' + (W - R) + '" y1="' + Yp(meta).toFixed(1) + '" y2="' + Yp(meta).toFixed(1) + '"/><text class="mm-metal" x="' + (W - R) + '" y="' + (Yp(meta) - 5).toFixed(1) + '">meta ' + pf(meta, 0) + '</text>';
+      // zonas de hover por mes
+      filas.forEach(function (x, i) { if (!x.vacio && x.evaluados) g += '<rect class="mm-hit" data-i="' + i + '" x="' + (L + cw * i).toFixed(1) + '" y="' + T + '" width="' + cw.toFixed(1) + '" height="' + (H - T - B) + '"/>'; });
+      host.innerHTML = g + '</svg>';
+      var svg = q('svg', host);
+      qa('.mm-hit', svg).forEach(function (h) {
+        var x = filas[+h.dataset.i];
+        h.addEventListener('mouseenter', function (e) { svg.classList.add('hov'); qa('[data-i="' + h.dataset.i + '"]:not(.mm-hit)', svg).forEach(function (b) { b.classList.add('on'); }); tip.innerHTML = fichaMes(x); tip.hidden = false; moverTip(e); if (GS) gsap.fromTo(tip, { opacity: 0, y: 4 }, { opacity: 1, y: 0, duration: .16, ease: 'power2.out' }); });
+        h.addEventListener('mousemove', moverTip);
+        h.addEventListener('mouseleave', function () { svg.classList.remove('hov'); qa('.on', svg).forEach(function (b) { b.classList.remove('on'); }); tip.hidden = true; });
+        h.addEventListener('click', function () { irAlMes(x.ym); });
+      });
+      if (GS && entrada !== false) {
+        gsap.from(qa('.mm-b', svg), { attr: { y: Yp(minV), height: 0 }, duration: .8, stagger: .045, ease: 'power3.out' });
+        gsap.from(qa('.mm-v', svg), { opacity: 0, y: 6, duration: .4, stagger: .045, delay: .35, ease: 'power2.out' });
+        var ml = q('.mm-meta', svg); if (ml) gsap.from(ml, { attr: { x2: L }, duration: .9, delay: .2, ease: 'power2.inOut' });
+      }
+    }
+    function irAlMes(ym) { if (ym === CUR) { ir('resumen'); return; } CUR = ym; cargarMes().then(function () { renderShell(); ir('resumen'); }); }
+    grafico('mmBar', 'pct'); grafico('mmVol', 'vol');
+    qa('.mm-tbl tr[data-ym]').forEach(function (tr) {
+      var go = function () { irAlMes(tr.dataset.ym); };
+      tr.addEventListener('click', go); tr.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+    });
+    var barras = qa('.mm-bar__t span', body);
+    crecer(barras, { anim: GS && entrada !== false, delay: .25, stagger: .04, dur: .8 });
+    animCount(q('.mm-k [data-p]', body), anio.pOtif, function (v) { return pf(v); }, 1.1);
+    if (GS && entrada !== false) {
+      gsap.from(qa('.mm-k', body), { opacity: 0, y: 14, duration: .45, stagger: .07, ease: 'power3.out', clearProps: 'transform,opacity' });
+      gsap.from(qa('.mm-c, .mm-t', body), { opacity: 0, y: 18, duration: .5, stagger: .08, delay: .1, ease: 'power3.out', clearProps: 'transform,opacity' });
+      gsap.from(qa('.mm-tbl tbody tr', body), { opacity: 0, x: -8, duration: .3, stagger: .03, delay: .3, ease: 'power2.out', clearProps: 'transform,opacity' });
+    }
+  }
+
   function renderTiempos(body, entrada) {
     var evs = EVS.filter(enScope), g = CALC.resumen(evs);
     q('#tbTitle').textContent = 'Tiempos de entrega';
