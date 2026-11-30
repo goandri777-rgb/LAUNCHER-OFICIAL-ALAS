@@ -1428,7 +1428,7 @@
     var kpi = function (ic, t, v, sub) { return '<div class="mm-k"><span class="mm-k__i">' + ic + '</span><div><small>' + t + '</small><b>' + v + '</b><em>' + sub + '</em></div></div>'; };
     body.innerHTML =
       '<div class="ot-card rp-card">' +
-        '<div class="rp-bar"><div class="zn-sort" id="rpOrd"><button type="button" data-o="ent">Más pedidos</button><button type="button" data-o="comp">Menor % completos</button><button type="button" data-o="plazo">Menor % a tiempo</button><button type="button" data-o="sc">Más sin cerrar</button><button type="button" data-o="tiempo">Más lentos</button></div>' +
+        '<div class="rp-bar"><div class="rg-leg"><span><i class="ok"></i>Completos</span><span><i class="no"></i>Incompletos</span></div><div class="zn-sort" id="rpOrd"><button type="button" data-o="ent">Más pedidos</button><button type="button" data-o="comp">Menor % completos</button><button type="button" data-o="plazo">Menor % a tiempo</button><button type="button" data-o="sc">Más sin cerrar</button><button type="button" data-o="tiempo">Más lentos</button></div>' +
           '<div class="ot-search vc-q"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg><input type="text" id="rpQ" placeholder="Buscar repartidor…" value="' + esc(REP.q) + '"/></div>' +
           (isAdmin() ? '<button type="button" class="rp-cfg" id="rpCfg">' + SV('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>') + 'Configurar repartidores' + (sinCfg ? '<em>' + nf(sinCfg) + ' nuevos</em>' : '') + '</button>' : '') +
         '</div>' +
@@ -1444,21 +1444,21 @@
         var t = arr.reduce(function (a2, x) { a2.ok += x.ok; a2.ent += x.ent; a2.c += x.comp; a2.i += x.inc; a2.n += x.n; a2.sc += x.sc; return a2; }, { ok: 0, ent: 0, c: 0, i: 0, n: 0, sc: 0 });
         var pt = t.ent ? t.ok / t.ent * 100 : null, pc2 = t.c + t.i ? t.c / (t.c + t.i) * 100 : null;
         var head = '<div class="rg-h"><div class="rg-t">' + (ZONA_ICO[zona] || '') + '<b>' + zona + '</b><span>' + nf(arr.length) + ' repartidores</span></div>' +
-          '<div class="rg-k"><div><b>' + nf(t.c + t.i) + '</b><span>pedidos</span></div><div><b>' + pf(pt, 1) + '</b><span>a tiempo</span></div><div><b class="ok">' + nf(t.c) + '</b><span>completos · ' + pf(pc2, 0) + '</span></div><div><b class="no">' + nf(t.i) + '</b><span>incompletos</span></div><div><b class="sc">' + nf(t.sc) + '</b><span>sin cerrar</span></div></div></div>';
+          '<div class="rg-k"><div><b>' + nf(t.c + t.i) + '</b><span>pedidos</span></div><div><b class="ok">' + pf(pc2, 0) + '</b><span>completos</span></div><div><b class="no">' + nf(t.i) + '</b><span>incompletos</span></div><div><b>' + pf(pt, 0) + '</b><span>a tiempo</span></div><div><b class="sc">' + nf(t.sc) + '</b><span>sin cerrar</span></div></div></div>';
         if (!arr.length) return '<div class="rg ' + cls + '">' + head + '<div class="tp-wait">Sin repartidores en ' + zona + '.</div></div>';
         var mx = Math.max.apply(null, arr.map(function (x) { return x.comp + x.inc; })) * 1.15 || 1;
         return '<div class="rg ' + cls + '">' + head +
           '<div class="rg-ch">' + [0, .5, 1].map(function (g) { return '<i class="rg-gl" style="bottom:' + (g * 100 / 1.15).toFixed(1) + '%"><em>' + nf(Math.round(mx / 1.15 * g)) + '</em></i>'; }).join('') +
-            arr.map(function (x) {
+            arr.map(function (x, ix) {
               var tot2 = x.comp + x.inc, h = tot2 / mx * 100, hc = tot2 ? x.comp / tot2 * 100 : 0;
               return '<div class="rg-c" data-u="' + esc(x.u) + '" tabindex="0" role="button">' +
-                '<div class="rg-b" style="height:' + h.toFixed(1) + '%"><b>' + nf(tot2) + '</b><span class="no" style="height:' + (100 - hc).toFixed(1) + '%"></span><span class="ok" style="height:' + hc.toFixed(1) + '%"></span></div>' +
+                '<div class="rg-b" style="height:' + h.toFixed(1) + '%"><b><i class="rg-pos' + (ix < 3 ? ' top' : '') + '">' + (ix + 1) + '</i>' + nf(tot2) + '</b><span class="no" style="height:' + (100 - hc).toFixed(1) + '%"></span><span class="ok" style="height:' + hc.toFixed(1) + '%"></span></div>' +
                 '<em class="rg-p" style="color:' + semColor(x.pc) + '">' + (x.pc == null ? '—' : pf(x.pc, 0)) + '</em>' +
                 '<span class="rg-x" title="' + esc(x.nom) + '">' + esc(x.nom) + '</span></div>';
             }).join('') + '</div></div>';
       };
       var cap = l.filter(function (x) { return x.cap / x.n >= .5; }), inte = l.filter(function (x) { return x.cap / x.n < .5; });
-      q('#rpRows').innerHTML = l.length ? '<div class="rg-leg"><span><i class="ok"></i>Completos</span><span><i class="no"></i>Incompletos</span><span class="mut">número = pedidos · % = completos</span></div>' + graf('Capital', cap, 'cap') + graf('Interior', inte, 'int')
+      q('#rpRows').innerHTML = l.length ? graf('Capital', cap, 'cap') + graf('Interior', inte, 'int')
         : '<div class="tp-wait">' + (lista.length ? 'Ningún repartidor coincide con la búsqueda.' : 'No hay repartidores tildados con entregas en este período. Configuralos con el botón de arriba.') + '</div>';
       // ficha al pasar el mouse
       var tip = q('#rpTip'); if (!tip) { tip = el('<div class="mm-tip" id="rpTip" hidden></div>'); body.appendChild(tip); }
@@ -1479,8 +1479,11 @@
       });
       if (GS && animar !== false) {
         gsap.from(qa('#rpRows .rg'), { opacity: 0, y: 14, duration: .45, stagger: .12, ease: 'power3.out', clearProps: 'transform,opacity' });
-        gsap.fromTo(qa('#rpRows .rg-b'), { scaleY: 0, transformOrigin: '50% 100%' }, { scaleY: 1, duration: .8, stagger: .03, delay: .15, ease: 'expo.out', clearProps: 'transform' });
+        gsap.fromTo(qa('#rpRows .rg-b .ok'), { scaleY: 0, transformOrigin: '50% 100%' }, { scaleY: 1, duration: .7, stagger: .03, delay: .15, ease: 'expo.out', clearProps: 'transform' });
+        gsap.fromTo(qa('#rpRows .rg-b .no'), { scaleY: 0, opacity: 0, transformOrigin: '50% 100%' }, { scaleY: 1, opacity: 1, duration: .45, stagger: .03, delay: .45, ease: 'back.out(1.8)', clearProps: 'transform,opacity' });
+        gsap.from(qa('#rpRows .rg-gl'), { opacity: 0, duration: .5, ease: 'power1.out' });
         gsap.from(qa('#rpRows .rg-b b, #rpRows .rg-p'), { opacity: 0, y: 6, duration: .35, stagger: .015, delay: .5, ease: 'power2.out', clearProps: 'transform,opacity' });
+        gsap.from(qa('#rpRows .rg-pos'), { scale: 0, duration: .4, stagger: .03, delay: .6, ease: 'back.out(2.6)', clearProps: 'transform' });
         gsap.from(qa('#rpRows .rg-k > div'), { opacity: 0, y: 6, duration: .35, stagger: .05, delay: .2, ease: 'power2.out', clearProps: 'transform,opacity' });
       }
       qa('#rpRows .rg-c').forEach(function (r) {
@@ -1490,6 +1493,7 @@
         });
       });
     }
+    ajustarRep();
     pintar(entrada);
     qa('#rpOrd button').forEach(function (b) { b.addEventListener('click', function () { if (REP.orden === b.dataset.o) return; REP.orden = b.dataset.o; pintar(true); }); });
     q('#rpQ').addEventListener('input', function () { REP.q = this.value; pintar(false); });
@@ -1500,6 +1504,13 @@
     }
   }
   // Configuración: todos los usuarios con entregas, nombre editable y casilla "entra al reporte"
+  function ajustarRep() {
+    var card = q('.rp-card'), st = q('#stage'); if (!card || !st || window.innerWidth <= 1100) { if (card) card.style.height = ''; return; }
+    var top = card.getBoundingClientRect().top - st.getBoundingClientRect().top + st.scrollTop;
+    var pb = parseFloat(getComputedStyle(st).paddingBottom) || 0, bb = parseFloat(getComputedStyle(q('#otBody') || st).paddingBottom) || 0;
+    card.style.height = Math.max(520, st.clientHeight - top - pb - bb - 6) + 'px';
+  }
+  window.addEventListener('resize', function () { if (VIEW === 'repartidores') ajustarRep(); });
   function configRepartidores(body) {
     var todos = REP._todos || {}, cfg = JSON.parse(JSON.stringify(CFG.repartidores || {}));
     Object.keys(cfg).forEach(function (u) { if (!(u in todos)) todos[u] = 0; });
