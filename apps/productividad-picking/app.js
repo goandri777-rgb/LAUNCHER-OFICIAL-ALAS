@@ -2836,8 +2836,13 @@
           var j = CALC.jornadas(CALC.aMin(prev), CALC.aMin(h[1]));
           // Solo el tramo transporte → entrega muestra el plazo del pedido (mismo SLA de Capital/Interior/departamento)
           if (i === 6 && hitos[5][1] && o && o.sla != null) {
-            var fuera = j > o.sla + 1e-9;
-            dlt = '<span class="tl-d tl-d--sla ' + (fuera ? 'bad' : 'ok') + '" title="Reparto: ' + tiempo(j, true) + ' · plazo del pedido ' + plazo(o.sla) + ' (' + esc(o.p.zona || '') + (o.p.departamento ? ' · ' + esc(o.p.departamento) : '') + ')">+' + tiempo(j, true) + '<em>plazo ' + plazo(o.sla) + '</em></span>';
+            // Reparto = salida → llegada de la MISMA entrega. Con varias entregas, se toma el viaje más largo
+            // (antes: primera salida → última llegada, que sumaba la espera de las entregas que salieron después)
+            var viajes = ents.filter(function (e) { return e.ts_transporte && e.ts_entrega; }).map(function (e) { return { e: e.entrega, j: CALC.jornadas(CALC.aMin(e.ts_transporte), CALC.aMin(e.ts_entrega)) }; });
+            var largo = viajes.sort(function (a2, b2) { return b2.j - a2.j; })[0];
+            var jr = largo ? largo.j : j, fuera = jr > o.sla + 1e-9;
+            var tit = (viajes.length > 1 ? viajes.length + ' entregas · viaje más largo ' + tiempo(jr, true) + ' (entrega ' + largo.e + ')' : 'Reparto: ' + tiempo(jr, true)) + ' · plazo del pedido ' + plazo(o.sla) + ' (' + (o.p.zona || '') + (o.p.departamento ? ' · ' + o.p.departamento : '') + ')';
+            dlt = '<span class="tl-d tl-d--sla ' + (fuera ? 'bad' : 'ok') + '" title="' + esc(tit) + '">+' + tiempo(jr, true) + '<em>plazo ' + plazo(o.sla) + '</em></span>';
           } else dlt = '<span class="tl-d">+' + tiempo(j, true) + '</span>';
         }
         if (h[1]) prev = h[1];
