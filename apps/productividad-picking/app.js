@@ -538,6 +538,7 @@
     else if (VIEW === 'zonas') renderZonas(body, entrada);
     else if (VIEW === 'mesames') renderMesames(body, entrada);
     else if (VIEW === 'vendedores') renderVendedores(body, entrada);
+    else if (VIEW === 'repartidores') renderRepartidores(body, entrada);
     else if (VIEW === 'tiempos') renderTiempos(body, entrada);
     else if (VIEW === 'parametros') renderParametros(body, entrada);
     else if (VIEW === 'cargar') renderCargar(body, entrada);
@@ -1357,6 +1358,157 @@
      Tocar una fila abre el Detalle filtrado.
      ════════════════════════════════════════════════════════════ */
   var VC = { tipo: 'vend', orden: 'faltan', q: '', limit: 25 };
+  /* ════════════════════════════════════════════════════════════
+     REPARTIDORES — por usuario de transporte de SAP (otif_entregas.usuario_transp)
+     Reparto = salida en transporte → entrega al cliente de CADA entrega,
+     comparado con el plazo del pedido. Config: CFG.repartidores
+     { USUARIO: { n: 'Nombre', on: true|false } } (se guarda en otif_config).
+     ════════════════════════════════════════════════════════════ */
+  var REP = { orden: 'plazo', q: '' }, ENTCACHE = {};
+  // Transportadoras, retiros y traslados: arrancan fuera del reporte (se pueden tildar)
+  var REP_NO = { JCEX: 1, TSI: 1, RUTA10: 1, 'RUTA 10': 1, RUTA3: 1, 'RUTA 3': 1, OCCEXPRES: 1, LNE: 1, EMPAQRETI: 1, CLIENTES: 1, ATLDEPDB: 1 };
+  function repCfg(u) { var c = (CFG.repartidores || {})[u]; return { n: c && c.n ? c.n : '', on: c ? c.on !== false : !REP_NO[u] }; }
+  function repNombre(u) { var c = repCfg(u); return c.n || u; }
+  async function entregasMes(ym, alProg) {
+    if (ENTCACHE[ym]) return ENTCACHE[ym];
+    var c = MCACHE[ym]; if (!c) return [];
+    var docs = c.rows.map(function (p) { return p.doc_vtas; }), lotes = [], out = [], hechos = 0;
+    for (var i = 0; i < docs.length; i += 150) lotes.push(docs.slice(i, i + 150));
+    for (var j = 0; j < lotes.length; j += 6) {
+      var r = await Promise.all(lotes.slice(j, j + 6).map(function (lt) { return paginar(function () { return DB.from('otif_entregas').select('entrega,doc_vtas,usuario_transp,ts_transporte,ts_entrega,ult_etapa').in('doc_vtas', lt).order('entrega'); }); }));
+      r.forEach(function (x) { out = out.concat(x); }); hechos += r.length;
+      if (alProg) alProg(hechos / lotes.length);
+    }
+    ENTCACHE[ym] = out; return out;
+  }
+  function renderRepartidores(body, entrada) {
+    var meta = +CFG.meta_otif || 85;
+    q('#tbTitle').textContent = 'Repartidores';
+    q('#tbSub').textContent = 'Reparto por usuario de transporte · ' + periodoLbl() + ' · ' + ({ tot: 'Total', fer: 'Ferretería', hie: 'Hierros' }[SCOPE]);
+    var meses = TODOS ? MONTHS.slice() : [CUR];
+    var falta = meses.filter(function (m) { return !ENTCACHE[m]; });
+    if (falta.length) {
+      body.innerHTML = '<div class="ot-card rp-wait"><div class="tp-wait"><span></span><b id="rpW">Buscando las entregas de los repartidores… 0%</b></div></div>';
+      (async function () {
+        for (var k = 0; k < falta.length; k++) {
+          await entregasMes(falta[k], function (fr) { var w = q('#rpW'); if (w) w.textContent = 'Buscando las entregas de los repartidores… ' + Math.round((k + fr) / falta.length * 100) + '%'; });
+          if (VIEW !== 'repartidores') return;
+        }
+        renderRepartidores(body, entrada);
+      })().catch(function (e) { console.error(e); body.innerHTML = '<div class="empty">' + IC.empty + '<h3>No se pudieron traer las entregas</h3></div>'; });
+      return;
+    }
+    // pedidos del período (en el alcance) → entregas por usuario
+    var porDoc = {}; EVS.forEach(function (o) { if (enScope(o)) porDoc[o.p.doc_vtas] = o; });
+    var U = {}, todos = {};
+    meses.forEach(function (ym) {
+      ENTCACHE[ym].forEach(function (e) {
+        var o = porDoc[e.doc_vtas], u = e.usuario_transp; if (!o || !u) return;
+        todos[u] = (todos[u] || 0) + 1;
+        if (!repCfg(u).on) return;
+        var x = U[u] = U[u] || { u: u, n: 0, ent: 0, ok: 0, rep: [], sc: 0, ne: 0, cap: 0, ped: {} };
+        x.n++; x.ped[e.doc_vtas] = 1; if (o.p.zona === 'Capital') x.cap++;
+        if (e.ult_etapa === 6) x.ne++;
+        if (e.ts_entrega && e.ts_transporte && e.ts_entrega >= e.ts_transporte) {
+          var j = CALC.jornadas(CALC.aMin(e.ts_transporte), CALC.aMin(e.ts_entrega)); x.ent++; x.rep.push(j); if (j <= o.sla + 1e-9) x.ok++;
+        } else if (!e.ts_entrega && e.ult_etapa !== 6) x.sc++;
+      });
+    });
+    REP._todos = todos;
+    var lista = Object.keys(U).map(function (k) { var x = U[k]; x.p = x.ent ? x.ok / x.ent * 100 : null; x.med = mediana(x.rep); x.nom = repNombre(k); return x; }).filter(function (x) { return x.n; });
+    var tot = lista.reduce(function (a, x) { a.n += x.n; a.ent += x.ent; a.ok += x.ok; a.sc += x.sc; a.ne += x.ne; return a; }, { n: 0, ent: 0, ok: 0, sc: 0, ne: 0 });
+    var pTot = tot.ent ? tot.ok / tot.ent * 100 : null, sinCfg = Object.keys(todos).filter(function (u) { return !(CFG.repartidores || {})[u]; }).length;
+    var kpi = function (ic, t, v, sub) { return '<div class="mm-k"><span class="mm-k__i">' + ic + '</span><div><small>' + t + '</small><b>' + v + '</b><em>' + sub + '</em></div></div>'; };
+    body.innerHTML =
+      '<div class="mm-kpis">' +
+        kpi(SV('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.6a3.5 3.5 0 010 6.8M18.5 14.8c1.7.8 2.8 2.6 3 5.2"/>'), 'Repartidores en el reporte', nf(lista.length), nf(Object.keys(todos).length) + ' usuarios con entregas') +
+        kpi(STG_ICO.tra, 'Entregas repartidas', nf(tot.n), nf(tot.ent) + ' con entrega registrada') +
+        kpi(SV('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>'), 'Reparto dentro del plazo', '<span data-p="' + (pTot || 0) + '">' + pf(pTot) + '</span>', 'salida → entrega al cliente') +
+        kpi(SV('<path d="M12 8v5M12 16.5h.01"/><circle cx="12" cy="12" r="9"/>'), 'Sin cerrar', nf(tot.sc), 'salieron sin entrega registrada') +
+      '</div>' +
+      '<div class="ot-card rp-card">' +
+        '<div class="rp-bar"><div class="zn-sort" id="rpOrd"><button type="button" data-o="plazo">Menor % en plazo</button><button type="button" data-o="ent">Más entregas</button><button type="button" data-o="sc">Más sin cerrar</button><button type="button" data-o="tiempo">Más lentos</button></div>' +
+          '<div class="ot-search vc-q"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg><input type="text" id="rpQ" placeholder="Buscar repartidor…" value="' + esc(REP.q) + '"/></div>' +
+          (isAdmin() ? '<button type="button" class="rp-cfg" id="rpCfg">' + SV('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>') + 'Configurar repartidores' + (sinCfg ? '<em>' + nf(sinCfg) + ' nuevos</em>' : '') + '</button>' : '') +
+        '</div>' +
+        '<div class="rp-head"><span>#</span><span>Repartidor</span><span class="r">Entregas</span><span>Reparto dentro del plazo</span><span class="r">Tiempo habitual</span><span class="r">Sin cerrar</span><span class="r">No entregadas</span><span class="r">Zona</span></div>' +
+        '<div id="rpRows"></div>' +
+      '</div>';
+    function pintar(animar) {
+      var qq = REP.q.toLowerCase().trim();
+      var l = lista.filter(function (x) { return !qq || (x.nom + ' ' + x.u).toLowerCase().indexOf(qq) >= 0; });
+      var o = REP.orden;
+      l.sort(function (a, b) { return o === 'ent' ? b.n - a.n : o === 'sc' ? b.sc - a.sc : o === 'tiempo' ? (b.med || 0) - (a.med || 0) : ((a.p == null ? 999 : a.p) - (b.p == null ? 999 : b.p)) || b.n - a.n; });
+      qa('#rpOrd button').forEach(function (b) { b.classList.toggle('on', b.dataset.o === o); });
+      q('#rpRows').innerHTML = l.length ? l.map(function (x, i) {
+        var c = semColor(x.p), zc = x.cap / x.n >= .5 ? 'Capital' : 'Interior';
+        return '<div class="rp-row" data-u="' + esc(x.u) + '" tabindex="0" role="button" title="Ver sus pedidos en el Detalle">' +
+          '<i class="mt-pos' + (i < 3 && o === 'plazo' ? ' top' : '') + '">' + (i + 1) + '</i>' +
+          '<div class="rp-n"><b>' + esc(x.nom) + '</b><small>' + esc(x.u) + '</small></div>' +
+          '<div class="r"><b>' + nf(x.n) + '</b></div>' +
+          '<div class="zn-bar"><div class="ot-bar__t"><span data-w="' + Math.min(100, x.p || 0).toFixed(1) + '" style="background:' + c + '"></span><em style="left:' + meta + '%"></em></div><b style="color:' + c + '">' + (x.p == null ? '—' : pf(x.p)) + '</b></div>' +
+          '<div class="r">' + tiempo(x.med, true) + '</div>' +
+          '<div class="r">' + (x.sc ? '<span class="rp-sc">' + nf(x.sc) + '</span>' : '—') + '</div>' +
+          '<div class="r">' + (x.ne ? '<span class="rp-ne">' + nf(x.ne) + '</span>' : '—') + '</div>' +
+          '<div class="r"><span class="rp-z ' + (zc === 'Capital' ? 'cap' : 'int') + '">' + zc + '</span></div></div>';
+      }).join('') : '<div class="tp-wait">' + (lista.length ? 'Ningún repartidor coincide con la búsqueda.' : 'No hay repartidores tildados con entregas en este período. Configuralos con el botón de arriba.') + '</div>';
+      crecer(qa('#rpRows .zn-bar span'), { anim: GS && animar !== false, delay: .1, stagger: .02 });
+      if (GS && animar !== false) gsap.fromTo(qa('#rpRows .rp-row').slice(0, 18), { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: .4, stagger: .03, ease: 'power3.out', clearProps: 'transform,opacity' });
+      qa('#rpRows .rp-row').forEach(function (r) {
+        r.addEventListener('click', function () {
+          var x = U[r.dataset.u]; DET.q = ''; DET.estado = DET.zona = DET.depto = DET.vend = DET.cond = ''; DET.limit = 200;
+          DET.marca = { docs: x.ped, n: Object.keys(x.ped).length, lugar: 'el repartidor ' + x.nom, vend: '', nuevo: true, soloMarca: true }; ir('detalle');
+        });
+      });
+    }
+    pintar(entrada);
+    qa('#rpOrd button').forEach(function (b) { b.addEventListener('click', function () { if (REP.orden === b.dataset.o) return; REP.orden = b.dataset.o; pintar(true); }); });
+    q('#rpQ').addEventListener('input', function () { REP.q = this.value; pintar(false); });
+    var bc = q('#rpCfg'); if (bc) bc.addEventListener('click', function () { configRepartidores(body); });
+    var kv = q('.mm-k [data-p]', body); if (kv) animCount(kv, +kv.dataset.p, function (v) { return pf(v); }, 1.1);
+    if (GS && entrada !== false) {
+      gsap.from(qa('.mm-k', body), { opacity: 0, y: 16, duration: .45, stagger: .07, ease: 'power3.out', clearProps: 'transform,opacity' });
+      gsap.from(qa('.mm-k__i', body), { scale: 0, rotation: -20, duration: .5, stagger: .07, delay: .1, ease: 'back.out(2.4)', clearProps: 'transform' });
+      gsap.from('.rp-card', { opacity: 0, y: 18, duration: .5, delay: .15, ease: 'power3.out', clearProps: 'transform,opacity' });
+    }
+  }
+  // Configuración: todos los usuarios con entregas, nombre editable y casilla "entra al reporte"
+  function configRepartidores(body) {
+    var todos = REP._todos || {}, cfg = JSON.parse(JSON.stringify(CFG.repartidores || {}));
+    Object.keys(cfg).forEach(function (u) { if (!(u in todos)) todos[u] = 0; });
+    var us = Object.keys(todos).sort(function (a, b) { return todos[b] - todos[a]; });
+    var bd = el('<div class="modal-bd open rp-modal"><div class="modal-box">' +
+      '<div class="modal-hd"><div><h3>Configurar repartidores</h3><div class="ot-modal__sub">Poné el nombre y tildá quién entra al reporte · ' + nf(us.length) + ' usuarios de transporte en ' + esc(periodoLbl()) + '</div></div><button class="modal-x" type="button" aria-label="Cerrar"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>' +
+      '<div class="rpc-bar"><div class="ot-search"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg><input type="text" placeholder="Buscar usuario o nombre…"/></div><button type="button" class="rpc-all" data-v="1">Tildar todos</button><button type="button" class="rpc-all" data-v="0">Destildar todos</button></div>' +
+      '<div class="rpc-list">' + us.map(function (u) {
+        var c = cfg[u] || {}, on = u in cfg ? c.on !== false : !REP_NO[u];
+        return '<label class="rpc-r" data-u="' + esc(u) + '"><span class="opc__i"><input type="checkbox"' + (on ? ' checked' : '') + '><span class="opc__b"><i></i></span></span><span class="rpc-u"><b>' + esc(u) + '</b><small>' + nf(todos[u]) + ' entregas</small></span><input type="text" class="rpc-n" placeholder="Nombre del repartidor" value="' + esc(c.n || '') + '"/>' + (u in cfg ? '' : '<em class="rpc-new">nuevo</em>') + '</label>';
+      }).join('') + '</div>' +
+      '<div class="rpc-ft"><span id="rpcCnt"></span><button type="button" class="btn" id="rpcCancel">Cancelar</button><button type="button" class="btn btn--primary" id="rpcOk">Guardar</button></div>' +
+    '</div></div>');
+    document.body.appendChild(bd);
+    var box = q('.modal-box', bd), list = q('.rpc-list', bd);
+    var contar = function () { q('#rpcCnt', bd).textContent = qa('.rpc-r input[type=checkbox]:checked', bd).length + ' en el reporte'; };
+    contar();
+    list.addEventListener('change', contar);
+    q('.ot-search input', bd).addEventListener('input', function () { var t = this.value.toLowerCase(); qa('.rpc-r', bd).forEach(function (r) { r.style.display = (r.dataset.u + ' ' + q('.rpc-n', r).value).toLowerCase().indexOf(t) >= 0 ? '' : 'none'; }); });
+    qa('.rpc-all', bd).forEach(function (b) { b.addEventListener('click', function () { qa('.rpc-r', bd).forEach(function (r) { if (r.style.display !== 'none') q('input[type=checkbox]', r).checked = b.dataset.v === '1'; }); contar(); }); });
+    var cerrar = function () { if (GS) { gsap.to(box, { opacity: 0, y: 12, scale: .98, duration: .2, ease: 'power2.in' }); gsap.to(bd, { opacity: 0, duration: .22, onComplete: function () { bd.remove(); } }); } else bd.remove(); };
+    q('.modal-x', bd).addEventListener('click', cerrar); q('#rpcCancel', bd).addEventListener('click', cerrar);
+    q('#rpcOk', bd).addEventListener('click', async function () {
+      var btn = this; btn.disabled = true; btn.textContent = 'Guardando…';
+      var nuevo = {}; qa('.rpc-r', bd).forEach(function (r) { var n = q('.rpc-n', r).value.trim(); nuevo[r.dataset.u] = { n: n, on: q('input[type=checkbox]', r).checked }; });
+      Object.keys(cfg).forEach(function (u) { if (!(u in nuevo)) nuevo[u] = cfg[u]; });
+      var data = Object.assign({}, CFG, { repartidores: nuevo });
+      try {
+        var r = await DB.from('otif_config').update({ data: data, actualizado_en: new Date().toISOString(), actualizado_por: userName() }).eq('id', 1);
+        if (r.error) throw r.error;
+        CFG = data; cerrar(); toast('Repartidores guardados'); renderRepartidores(body, false);
+      } catch (e) { console.error(e); toast('No se pudo guardar', true); btn.disabled = false; btn.textContent = 'Guardar'; }
+    });
+    if (GS) { gsap.fromTo(box, { opacity: 0, y: 16, scale: .97 }, { opacity: 1, y: 0, scale: 1, duration: .35, ease: 'back.out(1.6)' }); gsap.from(qa('.rpc-r', bd).slice(0, 14), { opacity: 0, x: -8, duration: .3, stagger: .02, delay: .1, ease: 'power2.out', clearProps: 'transform,opacity' }); }
+  }
+
   function renderVendedores(body, entrada) {
     var evs = EVS.filter(enScope), meta = +CFG.meta_otif || 85;
     q('#tbTitle').textContent = 'Vendedores y clientes';
@@ -3822,6 +3974,7 @@
       try {
         CUR = res.meta.carga_hasta.slice(0, 7);
         limpiarMeses(mesesEntre(res.meta.carga_desde, res.meta.carga_hasta));
+        mesesEntre(res.meta.carga_desde, res.meta.carga_hasta).forEach(function (m) { delete ENTCACHE[m]; });
         await cargarBase(); CUR = res.meta.carga_hasta.slice(0, 7);
         ui.ir(96, 1.2);
         await cargarMes();
