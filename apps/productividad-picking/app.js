@@ -638,12 +638,7 @@
             '<div class="ot-st"><b>' + nf(g.total) + '</b><span>Pedidos del mes</span></div>' +
           '</div>' +
         '</div>' +
-        '<div class="ot-blue alt" id="cardTrend">' +
-          '<div class="ot-lbl ot-lbl--row"><span id="trTitle"></span>' +
-            '<div class="ot-seg" id="trSeg" role="tablist" aria-label="Agrupar tendencia"><span class="ot-seg__pill"></span>' +
-              '<button type="button" data-m="dia">Día</button><button type="button" data-m="semana">Semana</button><button type="button" data-m="mes">Mes</button></div></div>' +
-          '<div class="ot-trend__inner" id="trInner"></div>' +
-        '</div>' +
+        explicaHtml(evs, g, meta) +
       '</div>' +
 
       '<div class="ot-tiles">' +
@@ -681,7 +676,51 @@
       });
     });
     animarResumen(g, pOtif, C, false, entrada);
-    montarTendencia(meta);
+    animarExplica(entrada);
+  }
+
+  /* Resumen: dos tarjetas que explican cómo se arma el porcentaje */
+  function explicaHtml(evs, g, meta) {
+    var eva = evs.filter(function (o) { return o.estado === 'evaluado'; }), N = eva.length || 1;
+    var m = { ok: 0, inc: 0, tarde: 0, ambos: 0, noEnt: 0 };
+    eva.forEach(function (o) { if (o.otif) m.ok++; else if (o.noEnt) m.noEnt++; else if (!o.ot && !o.inf) m.ambos++; else if (!o.ot) m.tarde++; else m.inc++; });
+    var sinCerrar = evs.filter(function (o) { return o.estado === 'sin_registro'; }).length, sinDesp = evs.filter(function (o) { return o.estado === 'sin_despacho'; }).length;
+    var slaN = 0, slaS = 0; eva.forEach(function (o) { slaS += o.sla; slaN++; });
+    var celda = function (cls, n, t1, t2) { return '<div class="ex-c ' + cls + '"><b data-n="' + n + '">' + nf(n) + '</b><span>' + t1 + '</span><small>' + pf(n / N * 100, 1) + (t2 ? ' · ' + t2 : '') + '</small></div>'; };
+    var ICO = {
+      reloj: SV('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>'), caja: SV('<path d="M3.5 8L12 3.5 20.5 8v8L12 20.5 3.5 16z"/><path d="M3.5 8L12 12.5 20.5 8M12 12.5v8"/>'),
+      fuera: SV('<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>')
+    };
+    return '<div class="ex-wrap" id="cardExplica">' +
+      // 1 · la cuenta: a tiempo × completo
+      '<div class="ot-blue alt ex-card">' +
+        '<div class="ot-lbl">¿Cómo se llega al ' + pf(g.pOtif) + '?</div>' +
+        '<div class="ex-eq"><span class="ex-pill"><i>' + ICO.reloj + '</i>A tiempo</span><em>+</em><span class="ex-pill"><i>' + ICO.caja + '</i>Completo</span><em>=</em><span class="ex-pill ex-pill--ok">En tiempo y forma</span></div>' +
+        '<div class="ex-grid">' +
+          '<div class="ex-hd"></div><div class="ex-hd">Completo</div><div class="ex-hd">Incompleto</div>' +
+          '<div class="ex-rh">A tiempo</div>' + celda('ok', m.ok, 'en tiempo y forma', 'cuentan') + celda('inc', m.inc, 'llegaron con faltantes') +
+          '<div class="ex-rh">Tarde</div>' + celda('tarde', m.tarde, 'llegaron tarde') + celda('ambos', m.ambos, 'tarde e incompletos') +
+        '</div>' +
+        '<div class="ex-foot">Solo cuenta la casilla verde · ' + nf(N) + ' pedidos evaluados' + (m.noEnt ? ' · ' + nf(m.noEnt) + ' no entregados (etapa 06) también fallan' : '') + '</div>' +
+      '</div>' +
+      // 2 · las reglas
+      '<div class="ot-blue alt ex-card">' +
+        '<div class="ot-lbl">¿Qué se mide en cada pedido?</div>' +
+        '<div class="ex-rules">' +
+          '<div class="ex-r"><i>' + ICO.reloj + '</i><div><b>A tiempo</b><span>' + (OPC.autor ? 'Desde que se <u>carga el pedido</u>' : 'Desde que se <u>crea la entrega</u>') + ' hasta la última entrega al cliente, en horario laboral, dentro del plazo de su departamento o zona' + (slaN ? ' (promedio ' + plazo(Math.round(slaS / slaN * 10) / 10) + ')' : '') + '.</span></div><strong>' + pf(g.pOt) + '</strong></div>' +
+          '<div class="ex-r"><i>' + ICO.caja + '</i><div><b>Completo</b><span>Todas las líneas entregadas y facturadas con la cantidad pedida. Un solo artículo que falte lo deja incompleto.</span></div><strong>' + pf(g.pIn) + '</strong></div>' +
+          '<div class="ex-r ex-r--out"><i>' + ICO.fuera + '</i><div><b>Fuera de la cuenta</b><span>Todavía no se pueden juzgar: ' + nf(sinCerrar) + ' con entregas sin cerrar en SAP y ' + nf(sinDesp) + ' sin despachar.</span></div><strong>' + nf(sinCerrar + sinDesp) + '</strong></div>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+  function animarExplica(entrada) {
+    var box = q('#cardExplica'); if (!box || !GS || entrada === false) return;
+    gsap.from(qa('.ex-pill, .ex-eq em', box), { opacity: 0, y: 8, scale: .9, duration: .4, stagger: .07, delay: .25, ease: 'back.out(2)', clearProps: 'transform,opacity' });
+    gsap.from(qa('.ex-c', box), { opacity: 0, scale: .9, duration: .45, stagger: .08, delay: .5, ease: 'back.out(1.8)', clearProps: 'transform,opacity' });
+    qa('.ex-c b', box).forEach(function (b, i) { var n = +b.dataset.n; animCount(b, n, function (v) { return nf(Math.round(v)); }, 1); });
+    gsap.from(qa('.ex-r', box), { opacity: 0, x: 12, duration: .45, stagger: .1, delay: .35, ease: 'power3.out', clearProps: 'transform,opacity' });
+    gsap.fromTo(q('.ex-c.ok', box), { boxShadow: '0 0 0 0 rgba(74,222,128,.6)' }, { boxShadow: '0 0 0 8px rgba(74,222,128,0)', duration: 1.2, delay: 1, ease: 'power2.out', clearProps: 'boxShadow' });
   }
 
   function tile(color, lbl, valHtml, foot, id, accion) {

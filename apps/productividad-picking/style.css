@@ -2506,3 +2506,35 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--alas-bg);color:va
 .mpick__all{display:block;width:100%;margin-top:8px;height:34px;border-radius:10px;border:1px dashed #B9D5F0;background:#F5F9FE;color:#0B4F8A;font-size:12.5px;font-weight:800;cursor:pointer;transition:background .2s,color .2s,border-color .2s}
 .mpick__all:hover{background:#EAF3FC}
 .mpick__all.on{background:linear-gradient(135deg,#0A4578,#1472BE);color:#fff;border-color:transparent;box-shadow:0 8px 16px -8px rgba(11,79,138,.6)}
+
+/* Resumen: tarjetas que explican la medición */
+.ex-wrap{display:grid;grid-template-columns:1fr 1fr;gap:16px;min-width:0}
+.ex-card{display:flex;flex-direction:column;gap:12px;padding:20px 22px}
+.ex-eq{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.ex-eq em{font-style:normal;font-weight:800;opacity:.7}
+.ex-pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px 0 6px;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);font-size:11.5px;font-weight:800}
+.ex-pill i{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:rgba(255,255,255,.18)}
+.ex-pill i svg{width:11px;height:11px}
+.ex-pill--ok{padding:0 12px;background:rgba(74,222,128,.22);border-color:rgba(134,239,172,.45)}
+.ex-grid{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px;align-items:stretch}
+.ex-hd{font-size:9.5px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;opacity:.7;text-align:center}
+.ex-rh{display:flex;align-items:center;font-size:10px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;opacity:.75;padding-right:4px}
+.ex-c{display:flex;flex-direction:column;gap:1px;padding:9px 11px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12)}
+.ex-c b{font-family:Sora,Inter,sans-serif;font-size:19px;font-weight:800;line-height:1.1}
+.ex-c span{font-size:11px;font-weight:700;opacity:.9}
+.ex-c small{font-size:10px;font-weight:700;opacity:.65}
+.ex-c.ok{background:rgba(34,197,94,.28);border-color:rgba(134,239,172,.55)}
+.ex-c.inc{background:rgba(167,139,250,.18)}
+.ex-c.tarde{background:rgba(251,191,36,.18)}
+.ex-c.ambos{background:rgba(248,113,113,.2)}
+.ex-foot{font-size:10.5px;font-weight:600;opacity:.7;margin-top:auto}
+.ex-rules{display:flex;flex-direction:column;gap:8px}
+.ex-r{display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:center;padding:9px 10px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12)}
+.ex-r > i{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.16)}
+.ex-r > i svg{width:16px;height:16px}
+.ex-r b{display:block;font-size:12.5px}
+.ex-r span{display:block;font-size:10.8px;line-height:1.35;opacity:.82}
+.ex-r u{text-decoration:none;font-weight:800;opacity:1}
+.ex-r strong{font-family:Sora,Inter,sans-serif;font-size:17px;font-weight:800;white-space:nowrap}
+.ex-r--out{opacity:.85}
+@media(max-width:1500px){.ex-wrap{grid-template-columns:1fr}}
