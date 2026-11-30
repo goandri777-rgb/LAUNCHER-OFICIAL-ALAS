@@ -626,11 +626,8 @@
             '<div class="ot-gauge"><svg viewBox="0 0 172 172"><circle class="bg" cx="86" cy="86" r="74"/><circle class="fg" id="gFg" cx="86" cy="86" r="74" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + C.toFixed(1) + '"/>' +
               '<line class="mk" x1="' + mkX1.toFixed(1) + '" y1="' + mkY1.toFixed(1) + '" x2="' + mkX2.toFixed(1) + '" y2="' + mkY2.toFixed(1) + '"><title>Meta ' + pf(meta, 0) + '</title></line></svg>' +
               '<div class="ot-gauge__c"><div class="ot-gauge__v" id="gPct">0%</div><div class="ot-gauge__l">En tiempo y forma</div></div></div>' +
-            '<div class="ot-meters">' +
-              '<div class="ot-meter"><div class="ot-meter__hd"><span>A tiempo</span><em class="ot-meter__n" title="Pedidos que llegaron dentro del plazo"><strong>' + nf(g.ot) + '</strong> de ' + nf(g.evaluados) + ' pedidos · dentro del plazo</em><b id="mOt">0%</b></div><div class="ot-meter__bar"><span id="bOt"></span></div></div>' +
-              '<div class="ot-meter"><div class="ot-meter__hd"><span>Completos</span><em class="ot-meter__n" title="Pedidos entregados sin faltantes"><strong>' + nf(g.inf) + '</strong> de ' + nf(g.evaluados) + ' pedidos · sin faltantes</em><b id="mIn">0%</b></div><div class="ot-meter__bar"><span id="bIn"></span></div></div>' +
+            mezclaHtml(evs) +
             '</div>' +
-          '</div>' +
           '<div class="ot-foot">' +
             '<div class="ot-st"><b id="sEv">0</b><span>Pedidos evaluados</span></div>' +
             '<div class="ot-st"><b>' + jd(g.cicloMed) + '</b><span>Tiempo habitual</span></div>' +
@@ -638,7 +635,7 @@
             '<div class="ot-st"><b>' + nf(g.total) + '</b><span>Pedidos del mes</span></div>' +
           '</div>' +
         '</div>' +
-        explicaHtml(evs, g, meta) +
+        ladoHtml(evs, g, meta) +
       '</div>' +
 
       '<div class="ot-tiles">' +
@@ -676,7 +673,59 @@
       });
     });
     animarResumen(g, pOtif, C, false, entrada);
-    animarExplica(entrada);
+    animarLado(entrada);
+  }
+
+  // Reparto de los pedidos evaluados: cumplen las dos cosas / solo una / ninguna
+  function repartoEval(evs) {
+    var eva = evs.filter(function (o) { return o.estado === 'evaluado'; });
+    var m = { ok: 0, inc: 0, tarde: 0, ambos: 0, noEnt: 0, N: eva.length };
+    eva.forEach(function (o) { if (o.otif) m.ok++; else if (o.noEnt) m.noEnt++; else if (!o.ot && !o.inf) m.ambos++; else if (!o.ot) m.tarde++; else m.inc++; });
+    return m;
+  }
+  function mezclaHtml(evs) {
+    var m = repartoEval(evs), N = m.N || 1;
+    var P = [['ok', 'A tiempo y completos', 'cuentan para el %', '#4ADE80'], ['inc', 'A tiempo, con faltantes', '', '#C4B5FD'], ['tarde', 'Completos, pero tarde', '', '#FCD34D'], ['ambos', 'Tarde e incompletos', '', '#FCA5A5']];
+    if (m.noEnt) P.push(['noEnt', 'No entregados', 'etapa 06', '#CBD5E1']);
+    return '<div class="mz">' +
+      '<div class="mz-t"><b>' + nf(m.ok) + '</b> de ' + nf(m.N) + ' pedidos llegaron <u>a tiempo y completos</u></div>' +
+      '<div class="mz-bar">' + P.map(function (p) { return '<span style="background:' + p[3] + '" data-w="' + (m[p[0]] / N * 100).toFixed(2) + '" title="' + esc(p[1]) + ': ' + nf(m[p[0]]) + '"></span>'; }).join('') + '</div>' +
+      '<div class="mz-l">' + P.map(function (p) {
+        return '<div class="mz-i' + (p[0] === 'ok' ? ' ok' : '') + '"><i style="background:' + p[3] + '"></i><span>' + esc(p[1]) + '</span><b>' + nf(m[p[0]]) + '</b><em>' + pf(m[p[0]] / N * 100, 1) + '</em></div>';
+      }).join('') + '</div>' +
+    '</div>';
+  }
+  // Tarjetas al lado: A tiempo y Completos, con el mismo estilo del KPI principal
+  function ladoHtml(evs, g, meta) {
+    var m = repartoEval(evs), eva = evs.filter(function (o) { return o.estado === 'evaluado'; });
+    var sla = eva.length ? eva.reduce(function (a, o) { return a + o.sla; }, 0) / eva.length : null;
+    var card = function (id, tit, pct, idV, idB, n, de, regla, items) {
+      return '<div class="ot-blue alt ld" id="' + id + '">' +
+        '<div class="ot-lbl">' + tit + '</div>' +
+        '<div class="ld-v"><b id="' + idV + '">0%</b><span><strong>' + nf(n) + '</strong> de ' + nf(de) + ' pedidos</span></div>' +
+        '<div class="ld-bar"><span id="' + idB + '"></span><em style="left:' + meta + '%"></em></div>' +
+        '<p class="ld-r">' + regla + '</p>' +
+        '<div class="ld-f">' + items.map(function (x) { return '<div><b>' + x[0] + '</b><span>' + x[1] + '</span></div>'; }).join('') + '</div>' +
+      '</div>';
+    };
+    return '<div class="ld-wrap">' +
+      card('cardOt', 'A tiempo', g.pOt, 'mOt', 'bOt', g.ot, g.evaluados,
+        'Desde que ' + (OPC.autor ? 'se <b>carga el pedido</b>' : 'se <b>crea la entrega</b>') + ' hasta la entrega al cliente, dentro del plazo.',
+        [[nf(g.evaluados - g.ot), 'llegaron tarde'], [plazo(sla == null ? null : Math.round(sla * 10) / 10), 'plazo promedio'], [jd(g.cicloMed), 'tiempo habitual']]) +
+      card('cardIn', 'Completos', g.pIn, 'mIn', 'bIn', g.inf, g.evaluados,
+        'Todas las líneas entregadas con la <b>cantidad pedida</b>. Un artículo que falte lo deja incompleto.',
+        [[nf(g.evaluados - g.inf), 'con faltantes'], [nf(m.inc), 'a tiempo pero incompletos'], [nf(m.ambos), 'tarde e incompletos']]) +
+    '</div>';
+  }
+  function animarLado(entrada) {
+    var mz = q('.mz'); if (!mz) return;
+    var segs = qa('.mz-bar span', mz); segs.forEach(function (x) { x.style.width = x.dataset.w + '%'; });
+    if (!GS || entrada === false) return;
+    gsap.from(segs, { scaleX: 0, transformOrigin: '0% 50%', duration: .8, stagger: .12, delay: .35, ease: 'expo.out', clearProps: 'transform' });
+    gsap.from(qa('.mz-i', mz), { opacity: 0, x: -8, duration: .4, stagger: .06, delay: .45, ease: 'power3.out', clearProps: 'transform,opacity' });
+    gsap.from(q('.mz-t', mz), { opacity: 0, y: 6, duration: .45, delay: .2, ease: 'power3.out', clearProps: 'transform,opacity' });
+    gsap.from(qa('.ld', document), { opacity: 0, y: 14, duration: .5, stagger: .1, delay: .1, ease: 'power3.out', clearProps: 'transform,opacity' });
+    gsap.from(qa('.ld-f > div', document), { opacity: 0, y: 6, duration: .35, stagger: .05, delay: .5, ease: 'power2.out', clearProps: 'transform,opacity' });
   }
 
   /* Resumen: dos tarjetas que explican cómo se arma el porcentaje */
