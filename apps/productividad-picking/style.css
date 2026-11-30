@@ -2847,3 +2847,26 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--alas-bg);color:va
 .rg-x > span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rg-x .rg-pos{min-width:15px;height:15px;font-size:9px}
 .rg.int .rg-x{font-size:9.5px}
+
+/* Mes a mes: desglose por día */
+.mm-tbl tr.open{background:#EEF5FC}
+.mm-tbl tr.open td:first-child b{color:#0B4F8A}
+.mm-tbl tr.md-row td{padding:0;background:#F8FBFF;border-bottom:1px solid #E3ECF6}
+.md-box{overflow:hidden;padding:14px 18px 10px}
+.md-h{display:flex;align-items:center;gap:22px;flex-wrap:wrap;font-size:12px;color:var(--alas-text-3);font-weight:600;margin-bottom:10px;white-space:nowrap}
+.md-h b{color:var(--alas-text-1);font-weight:800}
+.md-h b.ok{color:#15803D}.md-h b.no{color:#B91C1C}
+.md-go{margin-left:auto;display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 10px 0 14px;border-radius:999px;border:0;background:linear-gradient(135deg,#0A4578,#1472BE);color:#fff;font-size:11.5px;font-weight:800;cursor:pointer;box-shadow:0 6px 14px -6px rgba(11,79,138,.6)}
+.md-go svg{width:14px;height:14px}
+.md-ch{position:relative;display:flex;align-items:flex-end;gap:4px;height:170px;padding-top:18px;margin-bottom:34px}
+.md-meta{position:absolute;left:0;right:0;height:0;border-top:1.5px dashed #F59E0B;pointer-events:none;margin-bottom:0}
+.md-meta em{position:absolute;right:0;top:-15px;font-style:normal;font-size:9.5px;font-weight:800;color:#B45309}
+.md-c{position:relative;flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;cursor:default}
+.md-c b{font-size:10px;font-weight:800;margin-bottom:2px}
+.md-b{display:block;width:72%;max-width:26px;border-radius:5px 5px 2px 2px;opacity:.85;transition:opacity .15s,transform .15s}
+.md-c:hover .md-b{opacity:1;transform:scaleY(1.03)}
+.md-n{position:absolute;bottom:-8px;height:3px;border-radius:2px;background:#9CB9D6}
+.md-c em{position:absolute;bottom:-22px;font-style:normal;font-size:10.5px;font-weight:800;color:#334155}
+.md-c small{position:absolute;bottom:-34px;font-size:9px;font-weight:700;color:#94A3B8;text-transform:uppercase}
+.md-c.sab em,.md-c.sab small{color:#94A3B8}
+.md-ch{padding-top:0;height:150px;margin-top:22px}

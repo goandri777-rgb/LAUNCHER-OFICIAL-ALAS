@@ -1823,7 +1823,7 @@
         filas.map(function (x) {
           if (x.vacio) return '<tr class="vacio"><td>' + MESES[x.i] + '</td><td class="r" colspan="7">sin datos cargados</td></tr>';
           var c = semColor(x.pOtif), d = x.dif;
-          return '<tr data-ym="' + x.ym + '"' + (x.enCurso ? ' class="cur"' : '') + ' tabindex="0" title="Ver el resumen de ' + MESES[x.i] + '">' +
+          return '<tr data-ym="' + x.ym + '"' + (x.enCurso ? ' class="cur"' : '') + ' tabindex="0" title="Ver el día por día de ' + MESES[x.i] + '">' +
             '<td><b>' + MESES[x.i] + '</b>' + (x.enCurso ? ' <span class="mm-cur">en curso</span>' : '') + (x.pOtif >= meta && !x.enCurso ? ' <i class="mm-ok"></i>' : '') + '</td>' +
             '<td class="r">' + nf(x.evaluados) + '</td>' +
             '<td class="r">' + nf(x.otif) + '</td>' +
@@ -1912,8 +1912,49 @@
     }
     function irAlMes(ym) { if (ym === CUR && !TODOS) { ir('resumen'); return; } TODOS = false; CUR = ym; cargarMes().then(function () { renderShell(); ir('resumen'); }); }
     grafico('mmBar', 'pct'); grafico('mmVol', 'vol');
+    // Clic en un mes: se despliega el día por día debajo de la fila
+    var DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+    function diaHtml(ym) {
+      var evs = (TCACHE[ym] || (ym === CUR && !TODOS ? EVS : [])).filter(enScope), g = {};
+      evs.forEach(function (o) { if (o.estado !== 'evaluado') return; var d = diaPY(o.p.fecha_carga); var x = g[d] = g[d] || { n: 0, ok: 0 }; x.n++; if (o.otif) x.ok++; });
+      var dias = Object.keys(g).sort();
+      if (!dias.length) return '<div class="tp-wait">Sin pedidos evaluados en este mes.</div>';
+      var mxN = Math.max.apply(null, dias.map(function (d) { return g[d].n; }));
+      var lst = dias.map(function (d) { var x = g[d]; x.p = x.ok / x.n * 100; x.d = d; return x; });
+      var mejor = lst.slice().sort(function (a, b) { return b.p - a.p; })[0], peor = lst.slice().sort(function (a, b) { return a.p - b.p; })[0], enMeta = lst.filter(function (x) { return x.p >= meta; }).length;
+      return '<div class="md-h"><span><b>' + nf(lst.length) + '</b> días con pedidos</span><span>Mejor día <b class="ok">' + mejor.d.slice(8) + '/' + mejor.d.slice(5, 7) + ' · ' + pf(mejor.p, 0) + '</b></span><span>Peor día <b class="no">' + peor.d.slice(8) + '/' + peor.d.slice(5, 7) + ' · ' + pf(peor.p, 0) + '</b></span><span><b>' + nf(enMeta) + '</b> días en meta</span><button type="button" class="md-go" data-ym="' + ym + '">Ver resumen del mes' + SV('<path d="M9 6l6 6-6 6"/>') + '</button></div>' +
+        '<div class="md-ch"><i class="md-meta" style="bottom:' + meta + '%"><em>' + pf(meta, 0) + '</em></i>' + lst.map(function (x) {
+          var wd = new Date(x.d + 'T12:00:00Z').getUTCDay();
+          return '<div class="md-c' + (wd === 6 ? ' sab' : '') + '" title="' + DIAS[wd] + ' ' + x.d.slice(8) + '/' + x.d.slice(5, 7) + ' · ' + pf(x.p) + ' en tiempo y forma · ' + nf(x.ok) + ' de ' + nf(x.n) + ' pedidos">' +
+            '<b style="color:' + semColor(x.p) + '">' + Math.round(x.p) + '</b>' +
+            '<span class="md-b" style="height:' + x.p.toFixed(1) + '%;background:' + semColor(x.p) + '"></span>' +
+            '<span class="md-n" style="width:' + Math.max(18, x.n / mxN * 100).toFixed(0) + '%"></span>' +
+            '<em>' + x.d.slice(8) + '</em><small>' + DIAS[wd] + '</small></div>';
+        }).join('') + '</div>';
+    }
+    function cerrarDia(tr2, cb) {
+      var box = q('.md-box', tr2); tr2.previousElementSibling.classList.remove('open');
+      if (!GS) { tr2.remove(); if (cb) cb(); return; }
+      gsap.to(box, { height: 0, opacity: 0, duration: .35, ease: 'power3.inOut', onComplete: function () { tr2.remove(); if (cb) cb(); } });
+    }
     qa('.mm-tbl tr[data-ym]').forEach(function (tr) {
-      var go = function () { irAlMes(tr.dataset.ym); };
+      var go = function () {
+        var abierta = tr.nextElementSibling && tr.nextElementSibling.classList.contains('md-row');
+        var otra = q('.mm-tbl tr.md-row');
+        if (otra) cerrarDia(otra);
+        if (abierta) return;
+        tr.classList.add('open');
+        var row = el('<table><tbody><tr class="md-row"><td colspan="8"><div class="md-box">' + diaHtml(tr.dataset.ym) + '</div></td></tr></tbody></table>').querySelector('tr');
+        tr.parentNode.insertBefore(row, tr.nextSibling);
+        var box = q('.md-box', row), gob = q('.md-go', row);
+        if (gob) gob.addEventListener('click', function (e) { e.stopPropagation(); irAlMes(gob.dataset.ym); });
+        if (!GS) return;
+        gsap.fromTo(box, { height: 0, opacity: 0 }, { height: 'auto', opacity: 1, duration: .5, ease: 'expo.out' });
+        gsap.fromTo(qa('.md-b', row), { scaleY: 0, transformOrigin: '50% 100%' }, { scaleY: 1, duration: .6, stagger: .02, delay: .15, ease: 'expo.out', clearProps: 'transform' });
+        gsap.from(qa('.md-c b, .md-h > *', row), { opacity: 0, y: 6, duration: .3, stagger: .012, delay: .3, ease: 'power2.out', clearProps: 'transform,opacity' });
+        gsap.from(q('.md-meta', row), { scaleX: 0, transformOrigin: '0% 50%', duration: .7, delay: .35, ease: 'power2.inOut', clearProps: 'transform' });
+        setTimeout(function () { var r = row.getBoundingClientRect(); if (r.bottom > innerHeight) row.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 350);
+      };
       tr.addEventListener('click', go); tr.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
     });
     var barras = qa('.mm-bar__t span', body);
