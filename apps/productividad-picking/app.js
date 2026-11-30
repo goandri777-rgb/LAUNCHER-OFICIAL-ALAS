@@ -189,7 +189,7 @@
     if (im.error) throw im.error;
     IMPORTS = im.data || [];
     // Lo que ya está en memoria se re-evalúa con la configuración vigente (sin volver a pedirlo)
-    TCACHE = {};
+    TCACHE = {}; if (typeof MATCACHE !== 'undefined') MATCACHE = {}; if (typeof LTCACHE !== 'undefined') LTCACHE = {};
     Object.keys(MCACHE).forEach(function (ym) { var c = MCACHE[ym]; c.evs = c.rows.map(CALC.evaluar).filter(Boolean); TCACHE[ym] = c.evs; });
     var set = new Set();
     IMPORTS.forEach(function (i) { if (i.carga_desde && i.carga_hasta) mesesEntre(i.carga_desde, i.carga_hasta).forEach(function (m) { set.add(m); }); });
@@ -1138,6 +1138,122 @@
      Cada etapa: tiempo típico + "los más lentos" (1 de cada 10).
      Y cuánto tardan los pedidos en llegar, en tramos simples.
      ════════════════════════════════════════════════════════════ */
+  function mediana(a) { if (!a.length) return null; var b = a.slice().sort(function (x, y) { return x - y; }), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; }
+
+  /* ── Tiempos: etapa más lenta de cada mes (mapa de calor) ──
+     Tramos = los mismos pasos de la línea de tiempo de la ficha del pedido. */
+  var LT_TRAMOS = [
+    ['c1', 'Pedido cargado → Entrega creada', 'fecha_carga', 'ts_creacion', 'lib'],
+    ['c2', 'Entrega creada → Control', 'ts_creacion', 'ts_control', 'pre'],
+    ['c3', 'Control → Empaque', 'ts_control', 'ts_empaque', 'pre'],
+    ['c4', 'Empaque → Factura', 'ts_empaque', 'ts_factura', 'fac'],
+    ['c5', 'Factura → Sale en transporte', 'ts_factura', 'ts_transporte', 'tra'],
+    ['c6', 'Sale en transporte → Entregado', 'ts_transporte', 'ts_entrega', 'rep']
+  ];
+  var LTCACHE = {};
+  function tramosLinea(evs, key) {
+    if (key && LTCACHE[key]) return LTCACHE[key];
+    var out = {}; LT_TRAMOS.forEach(function (t) { out[t[0]] = []; });
+    evs.forEach(function (o) {
+      if (o.estado !== 'evaluado') return;
+      var p = o.p;
+      LT_TRAMOS.forEach(function (t) {
+        var a = p[t[2]], b = p[t[3]]; if (!a || !b || b < a) return;
+        if (t[0] === 'c6' && !(+p.n_entregas > 0 && +p.n_entregadas >= +p.n_entregas)) return;   // entregado = todas sus entregas
+        var j = CALC.jornadas(CALC.aMin(a), CALC.aMin(b)); if (j != null) out[t[0]].push(j);
+      });
+    });
+    var med = {}; LT_TRAMOS.forEach(function (t) { med[t[0]] = mediana(out[t[0]]); });
+    if (key) LTCACHE[key] = med;
+    return med;
+  }
+  function pintarEtapasMes(entrada) {
+    var host = q('#tpMesB'); if (!host) return;
+    var Y = CUR.slice(0, 4), yms = MESES.map(function (m, i) { return Y + '-' + pad(i + 1); }).filter(function (ym) { return MONTHS.indexOf(ym) >= 0; });
+    var falta = yms.some(function (ym) { return ym !== CUR && !TCACHE[ym]; });
+    if (falta) { evsDeMeses(yms).then(function () { if (VIEW === 'tiempos') pintarEtapasMes(entrada); }).catch(function (e) { console.error(e); host.innerHTML = '<div class="tp-wait">No se pudieron traer los meses.</div>'; }); return; }
+    var TR = LT_TRAMOS;
+    var cols = yms.map(function (ym) {
+      var ev = (ym === CUR ? EVS : TCACHE[ym] || []).filter(enScope);
+      var v = tramosLinea(ev, ym + '|' + SCOPE + '|' + (ym === CUR ? EVS.length : ev.length));
+      var lento = TR.reduce(function (m, t) { return v[t[0]] != null && (!m || v[t[0]] > v[m]) ? t[0] : m; }, null);
+      return { ym: ym, v: v, lento: lento, n: ev.length };
+    }).filter(function (c) { return c.n; });
+    if (!cols.length) { host.innerHTML = '<div class="tp-wait">Sin datos.</div>'; return; }
+    var maxT = {}; TR.forEach(function (t) { maxT[t[0]] = Math.max.apply(null, cols.map(function (c) { return c.v[t[0]] || 0; })) || 1; });
+    var nombre = {}, ico = {}; TR.forEach(function (t) { nombre[t[0]] = t[1]; ico[t[0]] = STG_ICO[t[4]]; });
+    var corto = { c1: 'Liberación', c2: 'Control', c3: 'Empaque', c4: 'Factura', c5: 'Esp. transporte', c6: 'Reparto' };
+    var cuenta = {}; cols.forEach(function (c) { if (c.lento) cuenta[c.lento] = (cuenta[c.lento] || 0) + 1; });
+    var masVeces = Object.keys(cuenta).sort(function (a, b) { return cuenta[b] - cuenta[a]; })[0];
+    host.innerHTML =
+      (masVeces ? '<div class="tm-sum"><span class="tm-sum__i">' + ico[masVeces] + '</span><div><b>' + esc(nombre[masVeces]) + '</b> es la etapa más lenta en <b>' + cuenta[masVeces] + ' de ' + cols.length + '</b> meses de ' + Y + '</div></div>' : '') +
+      '<div class="tm-wrap"><table class="tm"><thead><tr><th>Etapa</th>' + cols.map(function (c) { return '<th' + (c.ym === CUR ? ' class="cur"' : '') + '>' + MESES[+c.ym.slice(5, 7) - 1].slice(0, 3) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        TR.map(function (t) {
+          return '<tr><td class="tm-n"><span class="tp-ico">' + ico[t[0]] + '</span>' + esc(t[1]) + '</td>' + cols.map(function (c) {
+            var v = c.v[t[0]], a = v == null ? 0 : .08 + .55 * (v / maxT[t[0]]), es = c.lento === t[0];
+            return '<td class="' + (es ? 'max' : '') + (c.ym === CUR ? ' cur' : '') + '" style="--a:' + a.toFixed(2) + '" title="' + esc(nombre[t[0]]) + ' · ' + MESES[+c.ym.slice(5, 7) - 1] + ': ' + (v == null ? 'sin datos' : tiempo(v)) + (es ? ' · la etapa más lenta del mes' : '') + '"><span>' + (v == null ? '—' : tiempo(v, true)) + '</span></td>';
+          }).join('') + '</tr>';
+        }).join('') +
+        '<tr class="tm-foot"><td>Más lenta</td>' + cols.map(function (c) { return '<td' + (c.ym === CUR ? ' class="cur"' : '') + '>' + (c.lento ? '<em>' + esc(corto[c.lento]) + '</em>' : '—') + '</td>'; }).join('') + '</tr>' +
+      '</tbody></table></div>';
+    if (GS && entrada !== false) {
+      gsap.from(qa('.tm td span, .tm-foot em', host), { opacity: 0, scale: .85, duration: .35, stagger: { each: .008, grid: 'auto', from: 'start' }, ease: 'power2.out', clearProps: 'transform,opacity' });
+      gsap.from(qa('.tm td.max', host), { scale: .85, duration: .45, stagger: .04, delay: .3, ease: 'back.out(2.4)', clearProps: 'transform' });
+      gsap.from(q('.tm-sum', host), { opacity: 0, y: 8, duration: .4, ease: 'power3.out', clearProps: 'transform,opacity' });
+    }
+  }
+
+  /* ── Tiempos: materiales que más tardan (líneas de los pedidos del mes) ── */
+  var MATCACHE = {};
+  async function pintarMateriales(evs, entrada) {
+    var host = q('#tpMatB'); if (!host) return;
+    var key = CUR, eva = evs.filter(function (o) { return o.estado === 'evaluado' && o.ciclo != null; });
+    try {
+      if (!MATCACHE[key]) {
+        // líneas de todos los pedidos del mes, por número de pedido (lotes de 150, 6 a la vez)
+        var docs = (CUR ? EVS : []).map(function (o) { return o.p.doc_vtas; }), lotes = [];
+        for (var i = 0; i < docs.length; i += 150) lotes.push(docs.slice(i, i + 150));
+        var lin = [], hechos = 0;
+        for (var j = 0; j < lotes.length; j += 6) {
+          var r = await Promise.all(lotes.slice(j, j + 6).map(function (lt) { return paginar(function () { return DB.from('otif_lineas').select('doc_vtas,material').in('doc_vtas', lt).order('doc_vtas').order('pos'); }); }));
+          r.forEach(function (x) { lin = lin.concat(x); }); hechos += r.length;
+          var w = q('#tpMatB .tp-wait'); if (w) w.innerHTML = '<span></span>Buscando los artículos de los pedidos del mes… ' + Math.round(hechos / lotes.length * 100) + '%';
+          if (VIEW !== 'tiempos' || CUR !== key) return;
+        }
+        var mats = Array.from(new Set(lin.map(function (l) { return l.material; }).filter(Boolean))), desc = {};
+        for (var k = 0; k < mats.length; k += 200) {
+          var d = await DB.from('otif_materiales').select('material,descripcion').in('material', mats.slice(k, k + 200));
+          (d.data || []).forEach(function (m) { desc[m.material] = m.descripcion; });
+        }
+        MATCACHE[key] = { lin: lin, desc: desc };
+      }
+      if (VIEW !== 'tiempos' || !q('#tpMatB')) return;
+      var c = MATCACHE[key], porDoc = {};
+      eva.forEach(function (o) { porDoc[o.p.doc_vtas] = o; });
+      var M = {};
+      c.lin.forEach(function (l) {
+        var o = porDoc[l.doc_vtas]; if (!o || !l.material) return;
+        var m = M[l.material] = M[l.material] || { mat: l.material, docs: {}, t: [], tarde: 0 };
+        if (m.docs[l.doc_vtas]) return; m.docs[l.doc_vtas] = 1;
+        m.t.push(o.ciclo); if (!o.ot) m.tarde++;
+      });
+      var MIN = 8, lista = Object.keys(M).map(function (k2) { var m = M[k2]; m.n = m.t.length; m.med = mediana(m.t); m.pTarde = m.n ? m.tarde / m.n * 100 : 0; return m; })
+        .filter(function (m) { return m.n >= MIN; }).sort(function (a, b) { return b.med - a.med; }).slice(0, 10);
+      var gen = mediana(eva.map(function (o) { return o.ciclo; })) || 0, maxM = lista.length ? lista[0].med : 1;
+      if (!lista.length) { host.innerHTML = '<div class="tp-wait">No hay artículos con al menos ' + MIN + ' pedidos entregados este mes.</div>'; return; }
+      host.innerHTML = '<div class="mt-head"><span>Artículo</span><span>Tiempo habitual de entrega</span><span class="r">Pedidos</span><span class="r">Fuera de plazo</span></div>' +
+        lista.map(function (m, i) {
+          var dsc = c.desc[m.mat] || m.mat, x = m.med / gen;
+          return '<div class="mt-row" data-mat="' + esc(m.mat) + '" title="' + esc(dsc) + ' · ' + esc(m.mat) + '"><div class="mt-n"><i class="mt-pos' + (i < 3 ? ' top' : '') + '">' + (i + 1) + '</i><div><b>' + esc(dsc) + '</b><small>' + esc(m.mat) + '</small></div></div>' +
+            '<div class="mt-bar"><div class="mt-bar__t"><span data-w="' + (m.med / maxM * 100).toFixed(1) + '"></span><em style="left:' + Math.min(100, gen / maxM * 100).toFixed(1) + '%" title="Tiempo habitual de todos los pedidos: ' + esc(tiempo(gen)) + '"></em></div><b>' + tiempo(m.med, true) + '</b><small>' + (x >= 1.05 ? nf(x, 1) + '× el habitual' : 'como el habitual') + '</small></div>' +
+            '<div class="r">' + nf(m.n) + '</div><div class="r"><span class="mt-p ' + (m.pTarde >= 40 ? 'bad' : m.pTarde >= 20 ? 'warn' : 'ok') + '">' + pf(m.pTarde, 0) + '</span></div></div>';
+        }).join('') +
+        '<div class="ot-legend">Tiempo desde la carga hasta la entrega de los pedidos que incluyen el artículo (horario laboral) · solo artículos con ' + MIN + ' pedidos o más · la marca es el tiempo habitual de todos los pedidos (' + esc(tiempo(gen, true)) + ')</div>';
+      crecer(qa('.mt-bar__t span', host), { anim: GS && entrada !== false, delay: .1, stagger: .05, dur: .9 });
+      if (GS) gsap.fromTo(qa('.mt-row', host), { opacity: 0, x: -10 }, { opacity: 1, x: 0, duration: .4, stagger: .045, ease: 'power3.out', clearProps: 'transform,opacity' });
+      qa('.mt-row', host).forEach(function (r2) { r2.addEventListener('click', function () { DET.q = ''; DET.estado = DET.zona = DET.depto = DET.vend = DET.cond = ''; DET.limit = 200; var m = M[r2.dataset.mat]; DET.marca = { docs: m.docs, n: Object.keys(m.docs).length, lugar: c.desc[m.mat] || m.mat, vend: 'todos los vendedores', nuevo: true, soloMarca: true }; ir('detalle'); }); });
+    } catch (e) { console.error(e); host.innerHTML = '<div class="tp-wait">No se pudieron traer los artículos.</div>'; }
+  }
   function p90(a) { if (!a.length) return null; var b = a.slice().sort(function (x, y) { return x - y; }); return b[Math.min(b.length - 1, Math.floor(b.length * .9))]; }
   /* ════════════════════════════════════════════════════════════
      MES A MES — cumplimiento de cada mes del año (enero a diciembre)
@@ -1363,9 +1479,14 @@
           }).join('') + '</div>' +
           '<div class="ot-legend">Según el tiempo desde la carga del pedido hasta la entrega (horario laboral)</div>' +
         '</div>' +
-      '</div></div>';
+      '</div>' +
+      '<div class="ot-card tp-mes" id="tpMes"><div class="ot-card__h"><h3>¿En qué etapa se tarda más? · mes a mes</h3><small>tiempo habitual de cada etapa · en rojo, la más lenta del mes</small></div><div id="tpMesB"><div class="tp-wait"><span></span>Preparando los meses…</div></div></div>' +
+      '<div class="ot-card tp-mat" id="tpMat"><div class="ot-card__h"><h3>Materiales que más tardan en entregarse</h3><small id="tpMatS">' + esc(mesLbl(CUR)) + '</small></div><div id="tpMatB"><div class="tp-wait"><span></span>Buscando los artículos de los pedidos del mes…</div></div></div>' +
+      '</div>';
     wireConfigHorario(body);
     wireEtapas(body, 'tiempos');
+    pintarEtapasMes(entrada);
+    pintarMateriales(evs, entrada);
     var bars = qa('#tpEtapas .tp-bar span, #tpDist .tp-col__bar span, #tpHero .th-bar i');
     bars.forEach(function (s, i) { if (GS && entrada !== false) gsap.fromTo(s, { width: '0%' }, { width: s.dataset.w + '%', duration: .9, delay: .1 + i * .04, ease: 'power3.out' }); else s.style.width = s.dataset.w + '%'; });
     if (GS && entrada !== false) {
@@ -2675,7 +2796,7 @@
       var tbl = q('#detTabla .det-tbl'), av = q('#detMarca');
       if (MK && tbl) {
         if (!av) { av = el('<div class="det-marca" id="detMarca"></div>'); q('#detTabla').insertBefore(av, tbl); }
-        av.innerHTML = '<i></i><span>Resaltados <b>' + nf(DET.marca.n) + '</b> pedido' + (DET.marca.n === 1 ? '' : 's') + ' de <b>' + esc(tCase(DET.marca.vend)) + '</b> en <b>' + esc(DET.marca.lugar) + '</b></span><button type="button" id="detMarcaX">Quitar resaltado</button>';
+        av.innerHTML = '<i></i><span>Resaltados <b>' + nf(DET.marca.n) + '</b> pedido' + (DET.marca.n === 1 ? '' : 's') + (DET.marca.soloMarca ? ' con <b>' + esc(DET.marca.lugar) + '</b>' : ' de <b>' + esc(tCase(DET.marca.vend)) + '</b> en <b>' + esc(DET.marca.lugar) + '</b>') + '</span><button type="button" id="detMarcaX">Quitar resaltado</button>';
         q('#detMarcaX').addEventListener('click', function () { DET.marca = null; pintar(false); });
         if (DET.marca.nuevo) {
           DET.marca.nuevo = false;

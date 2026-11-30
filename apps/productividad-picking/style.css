@@ -2370,3 +2370,45 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--alas-bg);color:va
 .tl-d--sla.bad{background:#FEE2E2;color:#B91C1C}
 .tl-d--sla{flex-direction:column;gap:0;line-height:1.15;padding:3px 9px;border-radius:10px}
 .tl-d--sla em{border-left:0;padding-left:0;font-size:9.5px}
+
+/* Tiempos: etapa más lenta por mes + materiales */
+.tp-mes,.tp-mat{margin-top:16px}
+.tp-wait{display:flex;align-items:center;gap:10px;padding:26px 6px;color:var(--alas-text-3);font-size:12.5px;font-weight:600}
+.tp-wait span{width:16px;height:16px;border-radius:50%;border:2px solid #DCE7F3;border-top-color:#1466B0;animation:ldStepSpin .7s linear infinite}
+.tm-sum{display:flex;align-items:center;gap:10px;margin:2px 0 12px;padding:10px 12px;border-radius:12px;background:#FEF2F2;border:1px solid #FECACA;color:#7F1D1D;font-size:12.5px}
+.tm-sum__i{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:#DC2626;color:#fff;flex:none}
+.tm-sum__i svg{width:15px;height:15px}
+.tm-wrap{overflow-x:auto}
+.tm{width:100%;border-collapse:separate;border-spacing:4px;font-size:11.5px;font-variant-numeric:tabular-nums}
+.tm th{font-size:10px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--alas-text-3);padding:4px 6px;text-align:center}
+.tm th:first-child{text-align:left}
+.tm th.cur{color:#0B4F8A}
+.tm td{text-align:center;padding:9px 6px;border-radius:9px;background:rgba(20,102,176,var(--a,.08));color:#0B2A4A;font-weight:800;white-space:nowrap}
+.tm td.max{background:rgba(220,38,38,calc(var(--a,.3) + .15));color:#fff;box-shadow:0 6px 14px -8px rgba(220,38,38,.8)}
+.tm td.cur{outline:1.5px dashed #93C5FD;outline-offset:-1.5px}
+.tm td.tm-n{background:none;text-align:left;color:var(--alas-text-1);font-weight:700;display:flex;align-items:center;gap:8px}
+.tm td.tm-n .tp-ico{width:26px;height:26px}
+.tm-foot td{background:none;color:var(--alas-text-3);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px}
+.tm-foot td:first-child{text-align:left}
+.tm-foot em{font-style:normal;display:inline-block;padding:2px 7px;border-radius:999px;background:#FEE2E2;color:#B91C1C;text-transform:none;letter-spacing:0;font-size:10.5px}
+.mt-head,.mt-row{display:grid;grid-template-columns:minmax(220px,1.4fr) minmax(220px,1.6fr) 80px 110px;gap:14px;align-items:center}
+.mt-head{padding:0 10px 8px;border-bottom:2px solid var(--gray-200);font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--alas-text-3)}
+.mt-head .r,.mt-row .r{text-align:right}
+.mt-row{padding:10px;border-bottom:1px solid #EEF2F7;cursor:pointer;border-radius:10px;transition:background .15s}
+.mt-row:hover{background:#F5F9FE}
+.mt-n{display:flex;align-items:center;gap:10px;min-width:0}
+.mt-n b{display:block;font-size:12.5px;color:var(--alas-text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mt-n small{font-size:10.5px;color:var(--alas-text-3)}
+.mt-n > div{min-width:0}
+.mt-pos{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#EEF2F7;color:#64748B;font-style:normal;font-size:10.5px;font-weight:800}
+.mt-pos.top{background:linear-gradient(135deg,#B91C1C,#EF4444);color:#fff}
+.mt-bar{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;column-gap:10px;align-items:center}
+.mt-bar__t{position:relative;height:8px;border-radius:99px;background:#EEF2F7;grid-row:span 2}
+.mt-bar__t span{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:inherit;background:linear-gradient(90deg,#F59E0B,#DC2626)}
+.mt-bar__t em{position:absolute;top:-4px;bottom:-4px;width:2px;background:#0B2A4A;border-radius:2px}
+.mt-bar b{font-size:13px;font-weight:800;color:var(--alas-text-1);text-align:right}
+.mt-bar small{font-size:10px;color:var(--alas-text-3);text-align:right;white-space:nowrap}
+.mt-p{display:inline-block;min-width:44px;text-align:center;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:800}
+.mt-p.ok{background:#DCFCE7;color:#15803D}.mt-p.warn{background:#FEF3C7;color:#B45309}.mt-p.bad{background:#FEE2E2;color:#B91C1C}
+@media(max-width:1100px){.mt-head{display:none}.mt-row{grid-template-columns:1fr;gap:6px}}
+.tm td.max{background:linear-gradient(135deg,#B91C1C,#EF4444)}
