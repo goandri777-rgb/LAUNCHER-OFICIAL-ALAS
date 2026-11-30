@@ -346,8 +346,8 @@
     gsap.fromTo(filas, { opacity: 0, scale: .7 }, { opacity: 1, scale: 1, duration: .4, stagger: .03, delay: .2, ease: 'back.out(2.4)', clearProps: 'transform,opacity' });
   }
   /* Opciones globales (barra superior): "Con autorización" y "Producción" */
-  var OPC = (function () { try { var v = JSON.parse(localStorage.getItem('otif_opc') || '{}'); return { autor: !!v.autor, prod: !!v.prod }; } catch (e) { return { autor: false, prod: false }; } })();
-  function cfgEfectiva() { return Object.assign({}, CFG || {}, { medir_desde: OPC.autor ? 'carga' : 'creacion' }); }
+  var OPC = (function () { try { var v = JSON.parse(localStorage.getItem('otif_opc') || '{}'); return { autor: !!v.autor, prod: !!v.prod, sc: v.sc !== false }; } catch (e) { return { autor: false, prod: false, sc: true }; } })();
+  function cfgEfectiva() { return Object.assign({}, CFG || {}, { medir_desde: OPC.autor ? 'carga' : 'creacion', sin_cerrar_a_tiempo: OPC.sc }); }
   function guardarOpc() { try { localStorage.setItem('otif_opc', JSON.stringify(OPC)); } catch (e) {} }
   // Recalcula todo lo que está en memoria con la regla nueva (sin volver a pedir datos)
   function reevaluarTodo() {
@@ -414,6 +414,7 @@
       '<div class="opc" id="opcBar">' +
         '<label class="opc__i" data-tip="Medir desde que se carga el pedido"><input type="checkbox" id="opcAutor"' + (OPC.autor ? ' checked' : '') + '><span class="opc__b"><i></i></span><span>Con autorización</span></label>' +
         '<label class="opc__i" data-tip="Solo artículos FA / FAA"><input type="checkbox" id="opcProd"' + (OPC.prod ? ' checked' : '') + '><span class="opc__b"><i></i></span><span>Producción</span></label>' +
+        '<label class="opc__i" data-tip="Salieron sin entrega registrada: se toman a tiempo"><input type="checkbox" id="opcSc"' + (OPC.sc ? ' checked' : '') + '><span class="opc__b"><i></i></span><span>Sin cerrar a tiempo</span></label>' +
       '</div></div>' +
       '<div class="tb3__right">' +
         '<div class="mpick" id="mPick"><button type="button" class="mpick__btn" id="mPickBtn" aria-haspopup="true" aria-expanded="false">' + IC_CAL + '<span id="mnCur">' + esc(periodoLbl()) + '</span>' + IC_CHEV + '</button></div>' +
@@ -447,15 +448,16 @@
       inp.addEventListener('change', function () {
         OPC[k2] = inp.checked; guardarOpc();
         var lab = inp.closest('.opc__i'); if (GS && lab) gsap.fromTo(q('.opc__b', lab), { scale: .8 }, { scale: 1, duration: .4, ease: 'back.out(3)', clearProps: 'transform' });
-        if (k2 === 'autor') {
+        if (k2 === 'autor' || k2 === 'sc') {
           qa('#opcBar input').forEach(function (x) { x.disabled = true; });
           conProgreso('Recalculando los pedidos', function (prog) { return reevaluarPorPartes(prog).then(function () { renderPagina(false); }); }).then(function () { qa('#opcBar input').forEach(function (x) { x.disabled = false; }); });
         } else conCarga(function () { renderPagina(false); });
-        toast(k2 === 'autor' ? (OPC.autor ? 'Desde que se carga el pedido' : 'Desde que se crea la entrega') : (OPC.prod ? 'Solo producción · FA / FAA' : 'Todos los pedidos'));
+        toast(k2 === 'autor' ? (OPC.autor ? 'Desde que se carga el pedido' : 'Desde que se crea la entrega') : k2 === 'sc' ? (OPC.sc ? 'Sin cerrar: se toman a tiempo' : 'Sin cerrar: fuera de la cuenta') : (OPC.prod ? 'Solo producción · FA / FAA' : 'Todos los pedidos'));
       });
     };
     var ia = q('#opcAutor'), ip = q('#opcProd');
     if (ia) cambiarOpc(ia, 'autor'); if (ip) cambiarOpc(ip, 'prod');
+    var isc = q('#opcSc'); if (isc) cambiarOpc(isc, 'sc');
   }
 
   /* ── Selector de mes: grilla con los 12 meses del año ──
@@ -585,7 +587,7 @@
     q('#tbSub').textContent = 'Cumplimiento de entregas · ' + periodoLbl() + ' · ' + scopeTxt;
 
     // pedidos con chofer pero sin registro (etapa 04)
-    var sinCerrar = evs.filter(function (o) { return o.estado === 'sin_registro'; });
+    var sinCerrar = evs.filter(function (o) { return (o.estado === 'sin_registro' || o.supuesto); });
     var parciales = sinCerrar.filter(function (o) { return o.p.n_entregadas > 0; }).length;
     var conChofer = sinCerrar.filter(function (o) { return o.p.ult_etapa === 4; }).length;
     SIN_CERRAR = sinCerrar;
@@ -728,7 +730,7 @@
     var eva = evs.filter(function (o) { return o.estado === 'evaluado'; }), N = eva.length || 1;
     var m = { ok: 0, inc: 0, tarde: 0, ambos: 0, noEnt: 0 };
     eva.forEach(function (o) { if (o.otif) m.ok++; else if (o.noEnt) m.noEnt++; else if (!o.ot && !o.inf) m.ambos++; else if (!o.ot) m.tarde++; else m.inc++; });
-    var sinCerrar = evs.filter(function (o) { return o.estado === 'sin_registro'; }).length, sinDesp = evs.filter(function (o) { return o.estado === 'sin_despacho'; }).length;
+    var sinCerrar = evs.filter(function (o) { return (o.estado === 'sin_registro' || o.supuesto); }).length, sinDesp = evs.filter(function (o) { return o.estado === 'sin_despacho'; }).length;
     var slaN = 0, slaS = 0; eva.forEach(function (o) { slaS += o.sla; slaN++; });
     var celda = function (cls, n, t1, t2) { return '<div class="ex-c ' + cls + '"><b data-n="' + n + '">' + nf(n) + '</b><span>' + t1 + '</span><small>' + pf(n / N * 100, 1) + (t2 ? ' · ' + t2 : '') + '</small></div>'; };
     var ICO = {
@@ -2638,7 +2640,7 @@
       tabs: [['si', 'Completos', function (o) { return o.estado === 'evaluado' && o.inf; }], ['no', 'Con faltantes', function (o) { return o.estado === 'evaluado' && !o.inf; }]] },
     sc: { t: 'Entregas sin cerrar', c: '#d97706', ico: 'truck', d: 'Salieron del depósito y falta registrar la entrega en SAP',
       pct: function (g) { return g.total ? g.sin_registro / g.total * 100 : 0; }, val: function (g) { return nf(g.sin_registro); }, sub: function (g) { return 'pedidos · ' + pf(g.total ? g.sin_registro / g.total * 100 : null) + ' del total'; },
-      tabs: [['todos', 'Todas', function (o) { return o.estado === 'sin_registro'; }], ['chofer', 'En chofer (04)', function (o) { return o.estado === 'sin_registro' && o.p.ult_etapa === 4; }], ['parcial', 'Entrega parcial', function (o) { return o.estado === 'sin_registro' && o.p.n_entregadas > 0; }]] },
+      tabs: [['todos', 'Todas', function (o) { return (o.estado === 'sin_registro' || o.supuesto); }], ['chofer', 'En chofer (04)', function (o) { return (o.estado === 'sin_registro' || o.supuesto) && o.p.ult_etapa === 4; }], ['parcial', 'Entrega parcial', function (o) { return (o.estado === 'sin_registro' || o.supuesto) && o.p.n_entregadas > 0; }]] },
     sd: { t: 'Sin despachar', c: '#dc2626', ico: 'box', d: 'Pedidos que nunca salieron del depósito',
       pct: function (g) { return g.total ? g.sin_despacho / g.total * 100 : 0; }, val: function (g) { return nf(g.sin_despacho); }, sub: function (g) { return 'pedidos · ' + pf(g.total ? g.sin_despacho / g.total * 100 : null) + ' del total'; },
       tabs: [['todos', 'Todos', function (o) { return o.estado === 'sin_despacho'; }]] }
@@ -2967,7 +2969,7 @@
   var COND_TXT = { '01': 'Entrega capital', '14': 'Entrega interior', '08': 'Salón (espera)', '09': 'Retira el cliente', '02': 'Terminal / encomiendas', '26': 'Herrería', '27': 'Zona Chaco', '29': 'Empresas', '10': 'Sin definir', '13': 'Sin definir' };
   function estadoDe(o) {
     if (o.estado === 'sin_despacho') return 'sindesp';
-    if (o.estado === 'sin_registro') return 'sincerrar';
+    if ((o.estado === 'sin_registro' || o.supuesto)) return 'sincerrar';
     if (o.noEnt) return 'noent';
     if (o.otif) return 'otif';
     if (!o.ot && !o.inf) return 'tarde_inc';

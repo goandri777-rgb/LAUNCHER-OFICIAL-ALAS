@@ -78,7 +78,14 @@
       // Alguna entrega en "06 - NO ENTREGADO": el reparto falló → se evalúa como FUERA DE PLAZO
       if (p.n_no_entregado > 0) { o.estado = 'evaluado'; o.noEnt = true; o.ot = false; o.otif = false; return o; }
       var ent = aMin(p.ts_entrega);
-      if (p.n_entregadas < p.n_entregas || ent == null) { o.estado = 'sin_registro'; return o; }
+      if (p.n_entregadas < p.n_entregas || ent == null) {
+        // Salió en transporte y falta registrar la entrega: si así se configura, se da por entregado dentro del plazo
+        if (cfg.sin_cerrar_a_tiempo && p.ts_transporte) {
+          o.estado = 'evaluado'; o.supuesto = true; o.ot = true; o.otif = o.inf; o.ciclo = null;
+          return o;
+        }
+        o.estado = 'sin_registro'; return o;
+      }
       o.estado = 'evaluado';
       // Retira el cliente / salón (08, 09): el reloj corta cuando el pedido quedó
       // listo para retirar (factura). Lo que tarde el cliente en buscarlo no es logística.
@@ -117,6 +124,7 @@
         if (o.estado === 'sin_despacho') { g.sin_despacho++; return; }
         if (o.estado === 'sin_registro') { g.sin_registro++; return; }
         g.evaluados++; if (o.ot) g.ot++; if (o.inf) g.inf++; if (o.otif) g.otif++;
+        if (o.supuesto) { g.sin_registro++; g.supuestos = (g.supuestos || 0) + 1; return; }   // cuenta en el %, sin tiempo inventado
         if (o.noEnt) { g.no_entregado++; return; }   // sin fecha real de llegada: no suma al ciclo
         g.ciclos.push(o.ciclo);
         for (var k in o.tramos) if (o.tramos[k] != null) g.tramos[k].push(o.tramos[k]);

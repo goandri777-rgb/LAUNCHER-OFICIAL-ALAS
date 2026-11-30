@@ -2617,3 +2617,5 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--alas-bg);color:va
 .mz3-bar em i{top:auto;bottom:-20px}
 .mz3-f{margin-top:6px}
 .mz3-bar em i{display:none}
+
+.opc__i[data-tip]::after{white-space:nowrap}
