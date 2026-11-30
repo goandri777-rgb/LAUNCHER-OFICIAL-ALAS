@@ -2832,7 +2832,14 @@
       var el2 = q('#dwTl', bd); el2.className = 'tl2 tl3';
       el2.innerHTML = hitos.map(function (h, i) {
         var dlt = '';
-        if (h[1] && prev) { var j = CALC.jornadas(CALC.aMin(prev), CALC.aMin(h[1])); dlt = '<span class="tl-d">+' + tiempo(j, true) + '</span>'; }
+        if (h[1] && prev) {
+          var j = CALC.jornadas(CALC.aMin(prev), CALC.aMin(h[1]));
+          // Solo el tramo transporte → entrega muestra el plazo del pedido (mismo SLA de Capital/Interior/departamento)
+          if (i === 6 && hitos[5][1] && o && o.sla != null) {
+            var fuera = j > o.sla + 1e-9;
+            dlt = '<span class="tl-d tl-d--sla ' + (fuera ? 'bad' : 'ok') + '" title="Reparto: ' + tiempo(j, true) + ' · plazo del pedido ' + plazo(o.sla) + ' (' + esc(o.p.zona || '') + (o.p.departamento ? ' · ' + esc(o.p.departamento) : '') + ')">+' + tiempo(j, true) + '<em>plazo ' + plazo(o.sla) + '</em></span>';
+          } else dlt = '<span class="tl-d">+' + tiempo(j, true) + '</span>';
+        }
         if (h[1]) prev = h[1];
         var est = h[1] ? (i === hitos.length - 1 ? ' on fin' : ' on') : (i < ultimo ? ' skip' : '');
         var sub = h[1] ? fechaHora(h[1]) : i < ultimo ? '<span title="La etapa no quedó registrada en SAP">Sin registro</span>' : 'Pendiente';
