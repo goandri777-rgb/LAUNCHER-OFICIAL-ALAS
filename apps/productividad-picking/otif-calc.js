@@ -83,8 +83,12 @@
       // Retira el cliente / salón (08, 09): el reloj corta cuando el pedido quedó
       // listo para retirar (factura). Lo que tarde el cliente en buscarlo no es logística.
       var fin = ent, fac0 = aMin(p.ts_factura);
-      if (retiro.has(p.cond_exp) && fac0 != null && fac0 >= car && fac0 <= ent) { fin = fac0; o.retiro = true; }
-      o.ciclo = jornadas(car, fin);
+      // Inicio del reloj: 'carga' (pedido cargado, incluye la autorización) o 'creacion' (entrega creada)
+      var ini = car;
+      if (cfg.medir_desde === 'creacion') { var cr = aMin(p.ts_creacion); if (cr != null && cr >= car && cr <= ent) ini = cr; }
+      o.inicio = ini;
+      if (retiro.has(p.cond_exp) && fac0 != null && fac0 >= ini && fac0 <= ent) { fin = fac0; o.retiro = true; }
+      o.ciclo = jornadas(ini, fin);
       o.ot = o.ciclo <= o.sla + 1e-9;
       o.otif = o.ot && o.inf;
       // Tramos en el orden real de SAP (medido sobre 4.218 entregas):

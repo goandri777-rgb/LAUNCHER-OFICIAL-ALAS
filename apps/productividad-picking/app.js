@@ -184,7 +184,7 @@
     var c = await DB.from('otif_config').select('data').eq('id', 1).maybeSingle();
     if (c.error) throw c.error;
     CFG = (c.data && c.data.data) || {};
-    CALC = OtifCalc.crear(CFG);
+    CALC = OtifCalc.crear(cfgEfectiva());
     var im = await DB.from('otif_importaciones').select('cargado_en,cargado_por,carga_desde,carga_hasta,archivo,pedidos,pedidos_nuevos,filas').order('cargado_en', { ascending: false });
     if (im.error) throw im.error;
     IMPORTS = im.data || [];
@@ -196,7 +196,7 @@
     MONTHS = Array.from(set).sort();
     if (!CUR || MONTHS.indexOf(CUR) < 0) CUR = MONTHS[MONTHS.length - 1] || null;
   }
-  var COLS = 'doc_vtas,fecha_carga,clase_doc,cond_exp,region_cod,region_nombre,departamento,zona,cliente_cod,cliente_nombre,vendedor_cod,vendedor_nombre,n_lineas,n_completas,n_sin_entrega,monto_pedido,n_entregas,n_entregadas,n_no_entregado,almacen,ts_factura,ts_creacion,ts_control,ts_empaque,ts_transporte,ts_entrega,ult_etapa';
+  var COLS = 'n_prod,doc_vtas,fecha_carga,clase_doc,cond_exp,region_cod,region_nombre,departamento,zona,cliente_cod,cliente_nombre,vendedor_cod,vendedor_nombre,n_lineas,n_completas,n_sin_entrega,monto_pedido,n_entregas,n_entregadas,n_no_entregado,almacen,ts_factura,ts_creacion,ts_control,ts_empaque,ts_transporte,ts_entrega,ult_etapa';
   // Caché por mes: { rows, mot, evs }. Se llena en la precarga inicial; cargarBase la vacía.
   var MCACHE = {}, INFL = {}, GEN = 0;
   async function cargarMes(alProg) {
@@ -278,7 +278,19 @@
     var filas = qa('.et-n', cont).slice(0, 22);
     gsap.fromTo(filas, { opacity: 0, scale: .7 }, { opacity: 1, scale: 1, duration: .4, stagger: .03, delay: .2, ease: 'back.out(2.4)', clearProps: 'transform,opacity' });
   }
+  /* Opciones globales (barra superior): "Con autorización" y "Producción" */
+  var OPC = (function () { try { var v = JSON.parse(localStorage.getItem('otif_opc') || '{}'); return { autor: !!v.autor, prod: !!v.prod }; } catch (e) { return { autor: false, prod: false }; } })();
+  function cfgEfectiva() { return Object.assign({}, CFG || {}, { medir_desde: OPC.autor ? 'carga' : 'creacion' }); }
+  function guardarOpc() { try { localStorage.setItem('otif_opc', JSON.stringify(OPC)); } catch (e) {} }
+  // Recalcula todo lo que está en memoria con la regla nueva (sin volver a pedir datos)
+  function reevaluarTodo() {
+    CALC = OtifCalc.crear(cfgEfectiva());
+    TCACHE = {}; if (typeof LTCACHE !== 'undefined') LTCACHE = {};
+    Object.keys(MCACHE).forEach(function (ym) { var c = MCACHE[ym]; c.evs = c.rows.map(CALC.evaluar).filter(Boolean); TCACHE[ym] = c.evs; });
+    EVS = (MCACHE[CUR] ? MCACHE[CUR].evs : ROWS.map(CALC.evaluar).filter(Boolean));
+  }
   function enScope(o) {
+    if (OPC.prod && !(+o.p.n_prod > 0)) return false;   // Producción: pedidos con artículos terminados en FA / FAA
     if (SCOPE === 'fer') return o.p.almacen === 'LDAL';
     if (SCOPE === 'hie') return o.p.almacen === 'LDFA';
     return true;
@@ -301,6 +313,10 @@
       '<div class="tbd-title"><h2 id="tbTitle">Pedidos en tiempo y forma</h2><span class="sub" id="tbSub"></span></div>' +
       '<div class="tb3__mid" id="scopeSlot"><div class="seg3" id="scopeSeg" role="tablist" aria-label="Almacén"><span class="seg3__pill"></span>' +
         SCOPES.map(function (s) { return '<button type="button" class="seg3__btn' + (SCOPE === s[0] ? ' on' : '') + '" data-s="' + s[0] + '" style="--c:' + s[3] + '">' + IC[s[2]] + '<span>' + s[1] + '</span></button>'; }).join('') +
+      '</div>' +
+      '<div class="opc" id="opcBar">' +
+        '<label class="opc__i" title="Tildado: se mide desde que se carga el pedido (incluye la autorización). Sin tildar: desde que se crea la entrega."><input type="checkbox" id="opcAutor"' + (OPC.autor ? ' checked' : '') + '><span class="opc__b"><i></i></span><span>Con autorización</span></label>' +
+        '<label class="opc__i" title="Solo pedidos con artículos de producción (código terminado en FA o FAA)"><input type="checkbox" id="opcProd"' + (OPC.prod ? ' checked' : '') + '><span class="opc__b"><i></i></span><span>Producción</span></label>' +
       '</div></div>' +
       '<div class="tb3__right">' +
         '<div class="mpick" id="mPick"><button type="button" class="mpick__btn" id="mPickBtn" aria-haspopup="true" aria-expanded="false">' + IC_CAL + '<span id="mnCur">' + esc(mesLbl(CUR)) + '</span>' + IC_CHEV + '</button></div>' +
@@ -330,6 +346,17 @@
     });
     requestAnimationFrame(function () { moverPillScope(false); });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { moverPillScope(false); });
+    var cambiarOpc = function (inp, k2) {
+      inp.addEventListener('change', function () {
+        OPC[k2] = inp.checked; guardarOpc();
+        var lab = inp.closest('.opc__i'); if (GS && lab) gsap.fromTo(q('.opc__b', lab), { scale: .8 }, { scale: 1, duration: .4, ease: 'back.out(3)', clearProps: 'transform' });
+        if (k2 === 'autor') reevaluarTodo();
+        renderPagina(false);
+        toast(k2 === 'autor' ? (OPC.autor ? 'Medido desde que se carga el pedido (con autorización)' : 'Medido desde que se crea la entrega') : (OPC.prod ? 'Solo pedidos de producción (FA / FAA)' : 'Todos los pedidos'));
+      });
+    };
+    var ia = q('#opcAutor'), ip = q('#opcProd');
+    if (ia) cambiarOpc(ia, 'autor'); if (ip) cambiarOpc(ip, 'prod');
   }
 
   /* ── Selector de mes: grilla con los 12 meses del año ──

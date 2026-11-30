@@ -2412,3 +2412,29 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--alas-bg);color:va
 .mt-p.ok{background:#DCFCE7;color:#15803D}.mt-p.warn{background:#FEF3C7;color:#B45309}.mt-p.bad{background:#FEE2E2;color:#B91C1C}
 @media(max-width:1100px){.mt-head{display:none}.mt-row{grid-template-columns:1fr;gap:6px}}
 .tm td.max{background:linear-gradient(135deg,#B91C1C,#EF4444)}
+
+/* Opciones globales: casillas Con autorización / Producción */
+.tb3__mid{display:flex;align-items:center;gap:12px}
+.opc{display:flex;align-items:center;gap:6px;padding:5px;border-radius:14px;background:#fff;border:1px solid #E3ECF6;box-shadow:0 6px 16px -10px rgba(11,62,110,.3)}
+.opc__i{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 12px 0 8px;border-radius:10px;cursor:pointer;font-size:12.5px;font-weight:800;color:#334155;white-space:nowrap;user-select:none;transition:background .2s,color .2s}
+.opc__i:hover{background:#F5F9FE}
+.opc__i input{position:absolute;opacity:0;pointer-events:none}
+.opc__b{display:grid;place-items:center;width:18px;height:18px;border-radius:6px;border:2px solid #B9CDE2;background:#fff;transition:background .2s,border-color .2s}
+.opc__b i{width:9px;height:5px;border-left:2.4px solid #fff;border-bottom:2.4px solid #fff;transform:rotate(-45deg) translate(1px,-1px) scale(0);transition:transform .25s cubic-bezier(.34,1.56,.64,1)}
+.opc__i input:checked + .opc__b{background:linear-gradient(135deg,#0A4578,#1472BE);border-color:#0B4F8A}
+.opc__i input:checked + .opc__b i{transform:rotate(-45deg) translate(1px,-1px) scale(1)}
+.opc__i input:checked ~ span:last-child{color:#0B4F8A}
+.opc__i:has(input:checked){background:#EEF5FC}
+.opc__i input:focus-visible + .opc__b{outline:2px solid #93C5FD;outline-offset:2px}
+@media(max-width:1500px){.opc__i{padding:0 9px 0 6px;font-size:11.5px}}
+.mpick__btn{white-space:nowrap}
+@media(max-width:1500px){.tb3__mid{gap:8px}.seg3__btn{padding:0 12px}.opc__i{height:32px}.tbd-title .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}}
+@media(max-width:1400px){.upd-chip > span:first-of-type{display:none}.opc__i span:last-child{max-width:92px;overflow:hidden;text-overflow:ellipsis}}
+@media(max-width:1400px){
+  .opc__i span:last-child{max-width:none;overflow:visible}
+  .seg3__btn svg{display:none}
+  .seg3__btn{padding:0 11px}
+  .tbd-title h2{font-size:18px;white-space:nowrap}
+  .tbd-title{min-width:0;max-width:230px}
+  .opc__i{padding:0 8px 0 6px;gap:6px}
+}
