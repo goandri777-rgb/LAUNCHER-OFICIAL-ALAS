@@ -2660,3 +2660,30 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--alas-bg);color:va
 .tl-split span{height:100%}
 .tl-split .ok{background:var(--c);border-radius:99px 0 0 99px}
 .tl-split .no{background:#FCA5A5;border-radius:0 99px 99px 0}
+
+/* Evolución mensual lineal */
+.evo-ch2{position:relative;flex:1;min-height:180px;margin:0 6px}
+.evo-svg{position:absolute;inset:0 0 18px 0;width:100%;height:calc(100% - 18px);overflow:visible}
+.evo-ml{stroke:#FDE68A;stroke-width:1.6;stroke-dasharray:6 5;opacity:.85;vector-effect:non-scaling-stroke}
+.evo-line{fill:none;stroke:#CFE8FF;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.evo-pt{cursor:pointer}
+.evo-pt .hit{fill:transparent}
+.evo-pt .dot{fill:rgba(255,255,255,.85);stroke:#0B4F8A;stroke-width:1.5;vector-effect:non-scaling-stroke;transition:r .15s}
+.evo-pt:hover .dot{fill:#fff}
+.evo-pt.cur .dot{fill:#fff;stroke:#9FD3FF;stroke-width:3}
+.evo-pt.ok .dot{fill:#86EFAC}
+.evo-lbls{position:absolute;inset:0 0 18px 0;pointer-events:none}
+.evo-lbls b{position:absolute;transform:translate(-50%,-150%);font-family:Sora,Inter,sans-serif;font-size:12px;font-weight:800;white-space:nowrap;text-shadow:0 1px 6px rgba(6,40,80,.45)}
+.evo-lbls b.cur{font-size:14px;padding:1px 7px;border-radius:999px;background:#fff;color:#0B3E6E;text-shadow:none;transform:translate(-50%,-160%)}
+.evo-x{position:absolute;left:0;right:0;bottom:0;height:14px}
+.evo-x span{position:absolute;transform:translateX(-50%);font-size:10px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;opacity:.65}
+.evo-x span.cur{opacity:1}
+.evo-x span.vacio{opacity:.3}
+.evo-pt{position:absolute;width:0;height:0;cursor:pointer;text-decoration:none;color:#fff}
+.evo-pt .dot{position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:0 0 0 2px #0B4F8A;transition:transform .15s}
+.evo-pt:hover .dot{transform:scale(1.35)}
+.evo-pt.cur .dot{left:-7px;top:-7px;width:14px;height:14px;background:#fff;box-shadow:0 0 0 3px #9FD3FF,0 0 14px rgba(159,211,255,.8)}
+.evo-pt.ok .dot{background:#86EFAC}
+.evo-lbls{pointer-events:auto}
+.evo-lbls b{position:absolute;left:0;top:-30px;transform:none;translate:-50% 0}
+.evo-lbls b.cur,.evo-pt.cur b{top:-34px;font-size:13.5px;padding:1px 8px;border-radius:999px;background:#fff;color:#0B3E6E;text-shadow:none}

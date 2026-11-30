@@ -723,17 +723,29 @@
     var con = meses.filter(function (x) { return x.p != null; });
     var prom = con.length ? con.reduce(function (a, x) { return a + x.p; }, 0) / con.length : null;
     var mejor = con.slice().sort(function (a, b) { return b.p - a.p; })[0], peor = con.slice().sort(function (a, b) { return a.p - b.p; })[0];
-    var lo = 40, Yp = function (v) { return Math.max(0, Math.min(100, (v - lo) / (100 - lo) * 100)); };
+    var mn = con.length ? Math.min.apply(null, con.map(function (x) { return x.p; })) : 40;
+    var lo = Math.max(0, Math.floor((mn - 12) / 5) * 5), Yp = function (v) { return Math.max(0, Math.min(100, (v - lo) / (100 - lo) * 100)); };
     return '<div class="ot-blue alt evo" id="cardEvo">' +
       '<span hidden><b id="mOt"></b><b id="mIn"></b><i id="bOt"></i><i id="bIn"></i></span>' +
       '<div class="evo-h"><div class="ot-lbl">Evolución mensual · ' + Y + '</div><span class="evo-m"><i></i>Meta ' + pf(meta, 0) + '</span></div>' +
-      '<div class="evo-ch"><div class="evo-plot"><div class="evo-meta" style="bottom:' + Yp(meta).toFixed(1) + '%"></div></div>' +
-        meses.map(function (x) {
-          var cls = x.p == null ? ' vacio' : (x.ym === ref ? ' cur' : '') + (x.p >= meta ? ' ok' : '');
-          return '<div class="evo-c' + cls + '" data-ym="' + x.ym + '"' + (x.p == null ? '' : ' title="' + MESES[x.i] + ' · ' + pf(x.p) + ' · ' + nf(x.n) + ' pedidos"') + '>' +
-            (x.p == null ? '' : '<b style="bottom:calc(' + Yp(x.p).toFixed(1) + '% + 4px)" data-p="' + x.p + '">' + Math.round(x.p) + '%</b><span class="evo-b" data-h="' + Yp(x.p).toFixed(1) + '"></span>') +
-            '<em>' + MESES[x.i].slice(0, 3) + '</em></div>';
-        }).join('') + '</div>' +
+      (function () {
+        var W = 720, H = 190, L = 14, R = 14, T = 30, B = 26, cw = (W - L - R) / 11;
+        var X = function (i) { return L + cw * i; }, Yv = function (v) { return T + (H - T - B) * (1 - (v - lo) / (100 - lo)); };
+        var pts = con.map(function (x) { return [X(x.i), Yv(x.p), x]; });
+        var d = pts.map(function (p, k) { return (k ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' ');
+        var area = pts.length ? d + ' L' + pts[pts.length - 1][0].toFixed(1) + ' ' + (H - B) + ' L' + pts[0][0].toFixed(1) + ' ' + (H - B) + ' Z' : '';
+        return '<div class="evo-ch2"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" class="evo-svg">' +
+          '<defs><linearGradient id="evoG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9FD3FF" stop-opacity=".45"/><stop offset="1" stop-color="#9FD3FF" stop-opacity="0"/></linearGradient></defs>' +
+          '<line class="evo-ml" x1="' + L + '" x2="' + (W - R) + '" y1="' + Yv(meta).toFixed(1) + '" y2="' + Yv(meta).toFixed(1) + '"/>' +
+          (pts.length > 1 ? '<path class="evo-area" d="' + area + '" fill="url(#evoG)"/><path class="evo-line" d="' + d + '"/>' : '') +
+          '</svg>' +
+          '<div class="evo-lbls">' + pts.map(function (p) {
+            var cur = p[2].ym === ref, ok = p[2].p >= meta, pos = 'left:' + (p[0] / W * 100).toFixed(2) + '%;top:' + (p[1] / H * 100).toFixed(2) + '%';
+            return '<a class="evo-pt' + (cur ? ' cur' : '') + (ok ? ' ok' : '') + '" data-ym="' + p[2].ym + '" style="' + pos + '" title="' + MESES[p[2].i] + ' · ' + pf(p[2].p) + ' · ' + nf(p[2].n) + ' pedidos"><i class="dot"></i><b data-p="' + p[2].p + '">' + Math.round(p[2].p) + '%</b></a>';
+          }).join('') + '</div>' +
+          '<div class="evo-x">' + MESES.map(function (m, i) { var x = meses[i]; return '<span class="' + (x.p == null ? 'vacio' : '') + (x.ym === ref ? ' cur' : '') + '" style="left:' + (X(i) / W * 100).toFixed(2) + '%">' + m.slice(0, 3) + '</span>'; }).join('') + '</div>' +
+        '</div>';
+      })() +
       '<div class="evo-f">' +
         '<div><b>' + pf(prom) + '</b><span>Promedio</span></div>' +
         '<div><b>' + (mejor ? MESES[mejor.i] + ' · ' + pf(mejor.p) : '—') + '</b><span>Mejor mes</span></div>' +
@@ -742,18 +754,17 @@
   }
   function animarEvo(entrada) {
     var c = q('#cardEvo'); if (!c) return;
-    var bs = qa('.evo-b', c);
-    bs.forEach(function (b) { b.style.height = b.dataset.h + '%'; });
-    qa('.evo-c[data-ym]', c).forEach(function (col) {
-      if (col.classList.contains('vacio')) return;
-      col.addEventListener('click', function () { var ym = col.dataset.ym; if (ym === CUR && !TODOS) return; irMes(ym, ym > CUR ? 1 : -1); });
-    });
+    qa('.evo-pt', c).forEach(function (g2) { g2.addEventListener('click', function () { var ym = g2.dataset.ym; if (ym === CUR && !TODOS) return; irMes(ym, ym > CUR ? 1 : -1); }); });
     if (!GS || entrada === false) return;
-    gsap.fromTo(bs, { scaleY: 0, transformOrigin: '50% 100%' }, { scaleY: 1, duration: .9, stagger: .06, delay: .3, ease: 'expo.out', clearProps: 'transform' });
-    qa('.evo-c b', c).forEach(function (b, i) { var o = { v: 0 }, fin = +b.dataset.p; gsap.fromTo(b, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: .4, delay: .5 + i * .06, ease: 'power2.out' }); gsap.to(o, { v: fin, duration: .9, delay: .4 + i * .06, ease: 'power2.out', onUpdate: function () { b.textContent = Math.round(o.v) + '%'; } }); });
-    gsap.from(q('.evo-meta', c), { scaleX: 0, transformOrigin: '0% 50%', duration: .9, delay: .9, ease: 'power2.inOut' });
+    var ln = q('.evo-line', c);
+    if (ln && ln.getTotalLength) { var Ln = ln.getTotalLength(); gsap.fromTo(ln, { strokeDasharray: Ln, strokeDashoffset: Ln }, { strokeDashoffset: 0, duration: 1.3, delay: .3, ease: 'power2.inOut', onComplete: function () { ln.style.strokeDasharray = ''; ln.style.strokeDashoffset = ''; } }); }
+    gsap.from(q('.evo-area', c), { opacity: 0, duration: .8, delay: .8, ease: 'power1.out' });
+    gsap.from(qa('.evo-pt .dot', c), { scale: 0, duration: .4, stagger: .1, delay: .45, ease: 'back.out(2.6)', clearProps: 'transform' });
+    qa('.evo-lbls b', c).forEach(function (b, i) { var o = { v: 0 }, fin = +b.dataset.p; gsap.fromTo(b, { opacity: 0, y: 6 }, { opacity: 1, y: 0, duration: .4, delay: .55 + i * .1, ease: 'power2.out' }); gsap.to(o, { v: fin, duration: .8, delay: .5 + i * .1, ease: 'power2.out', onUpdate: function () { b.textContent = Math.round(o.v) + '%'; } }); });
+    gsap.from(q('.evo-ml', c), { attr: { x2: 14 }, duration: .9, delay: .2, ease: 'power2.inOut' });
     gsap.from(qa('.evo-f > div', c), { opacity: 0, y: 8, duration: .4, stagger: .08, delay: .7, ease: 'power3.out', clearProps: 'transform,opacity' });
   }
+
   function animarLado(entrada) {
     animarEvo(entrada);
     var bar = q('#mzBar'), v = q('#mzPct');
