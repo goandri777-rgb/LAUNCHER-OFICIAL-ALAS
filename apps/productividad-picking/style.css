@@ -2794,3 +2794,21 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--alas-bg);color:va
 .rg-x{position:absolute;bottom:-36px;left:50%;transform:translateX(-50%);max-width:100%;font-size:10px;font-weight:700;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
 .mm-tip > b em{font-weight:700}
 @media(max-width:1300px){.rg-k > div{padding:0 10px}.rg-k b{font-size:15px}}
+
+/* Tiempos minimalista: franja de causas */
+.cz2{display:grid;grid-template-columns:auto 1fr;gap:28px;align-items:center;padding:18px 22px;margin:0 0 16px}
+.cz2-t{display:block;font-size:11px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:var(--alas-text-3)}
+.cz2-v{display:flex;align-items:baseline;gap:10px;margin-top:4px}
+.cz2-v b{font-family:Sora,Inter,sans-serif;font-size:32px;font-weight:800;letter-spacing:-1px;color:#0B2A4A;line-height:1}
+.cz2-v em{font-style:normal;font-size:12.5px;color:var(--alas-text-3);font-weight:600;white-space:nowrap}
+.cz2-v strong{color:#B45309}
+.cz2-r{min-width:0}
+.cz2-bar{display:flex;gap:3px;height:12px;border-radius:99px;overflow:hidden;background:#EEF2F7}
+.cz2-bar span{height:100%}
+.cz2-it{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+.cz2-it > div{display:grid;grid-template-columns:10px 1fr auto;grid-template-rows:auto auto;column-gap:8px;align-items:center}
+.cz2-it i{width:10px;height:10px;border-radius:3px;grid-row:span 2}
+.cz2-it span{font-size:11.5px;font-weight:700;color:var(--alas-text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cz2-it b{font-family:Sora,Inter,sans-serif;font-size:16px;font-weight:800;color:var(--alas-text-1);grid-column:2}
+.cz2-it em{grid-column:3;grid-row:1 / 3;font-style:normal;padding:2px 8px;border-radius:999px;background:#DCFCE7;color:#15803D;font-size:11px;font-weight:800;white-space:nowrap;cursor:help}
+@media(max-width:1300px){.cz2{grid-template-columns:1fr}.cz2-it{grid-template-columns:repeat(2,1fr)}}
