@@ -641,8 +641,8 @@
       '</div>' +
 
       '<div class="ot-tiles">' +
-        tile('#0B5F8D', 'A tiempo', '<span id="tOt">0%</span>', nf(g.ot) + ' de ' + nf(g.evaluados) + ' pedidos llegaron en plazo', 'kpi-ot', 'Ver pedidos') +
-        tile('#16a34a', 'Completos', '<span id="tIn">0%</span>', nf(g.inf) + ' de ' + nf(g.evaluados) + ' pedidos sin faltantes', 'kpi-inf', 'Ver pedidos') +
+        tile('#0B5F8D', 'A tiempo', '<span id="tOt">0%</span>' + faltaChip(g.evaluados - g.ot, 'fuera de plazo') + splitBar(g.ot, g.evaluados), nf(g.ot) + ' de ' + nf(g.evaluados) + ' pedidos llegaron en plazo', 'kpi-ot', 'Ver pedidos') +
+        tile('#16a34a', 'Completos', '<span id="tIn">0%</span>' + faltaChip(g.evaluados - g.inf, 'incompletos') + splitBar(g.inf, g.evaluados), nf(g.inf) + ' de ' + nf(g.evaluados) + ' pedidos sin faltantes', 'kpi-inf', 'Ver pedidos') +
         tile('#d97706', 'Entregas sin cerrar', '<span id="tSr">0</span><small>pedidos</small>', 'Salieron y falta registrar la entrega', 'kpi-sc', 'Ver pedidos') +
         tile('#dc2626', 'Sin despachar', '<span id="tSd">0</span><small>pedidos</small>', 'Nunca salieron del depósito', 'kpi-sd', 'Ver pedidos') +
       '</div>' +
@@ -813,6 +813,8 @@
     gsap.fromTo(q('.ex-c.ok', box), { boxShadow: '0 0 0 0 rgba(74,222,128,.6)' }, { boxShadow: '0 0 0 8px rgba(74,222,128,0)', duration: 1.2, delay: 1, ease: 'power2.out', clearProps: 'boxShadow' });
   }
 
+  function faltaChip(n, txt) { return '<em class="tl-miss" title="' + nf(n) + ' ' + txt + '"><i>' + SV('<path d="M18 6L6 18M6 6l12 12"/>') + '</i><b>' + nf(n) + '</b> ' + txt + '</em>'; }
+  function splitBar(ok, tot) { var p = tot ? ok / tot * 100 : 0; return '<span class="tl-split"><span class="ok" data-w="' + p.toFixed(1) + '" style="width:' + p.toFixed(1) + '%"></span><span class="no" data-w="' + (100 - p).toFixed(1) + '" style="width:' + (100 - p).toFixed(1) + '%"></span></span>'; }
   function tile(color, lbl, valHtml, foot, id, accion) {
     return '<div class="ot-tile' + (id ? ' is-click' : '') + '"' + (id ? ' id="' + id + '" role="button" tabindex="0"' : '') + ' style="--c:' + color + '"><div class="ot-tile__h"><i></i>' + esc(lbl) + (accion ? '<span class="ot-tile__go">' + esc(accion) + '<i>' + SV('<path d="M5 12h14M13 6l6 6-6 6"/>') + '</i></span>' : '') + '</div><div class="ot-tile__v">' + valHtml + '</div>' +
       (typeof foot === 'string' ? '<div class="ot-tile__s">' + esc(foot) + '</div></div>' : '<div class="ot-tile__f">' + foot.map(function (f) { return '<div' + (f[2] ? ' class="wide"' : '') + '><b' + (f[2] ? ' class="num"' : '') + ' title="' + esc(String(f[0]).replace(/<[^>]+>/g, '')) + '">' + f[0] + '</b><span>' + esc(f[1]) + '</span></div>'; }).join('') + '</div></div>');
@@ -848,6 +850,7 @@
     animCount(q('#tOt'), g.pOt, function (v) { return pf(v); }, 1.1);
     animCount(q('#tIn'), g.pIn, function (v) { return pf(v); }, 1.1);
     animCount(q('#tSr'), g.sin_registro, function (v) { return nf(v); }, 1);
+    qa('.tl-split span').forEach(function (sp) { sp.style.width = sp.dataset.w + '%'; }); if (GS && entrada !== false) { gsap.fromTo(qa('.tl-split .ok'), { scaleX: 0, transformOrigin: '0% 50%' }, { scaleX: 1, duration: 1, delay: .4, ease: 'expo.out', clearProps: 'transform' }); gsap.from(qa('.tl-miss'), { opacity: 0, x: 10, scale: .9, duration: .45, stagger: .1, delay: .8, ease: 'back.out(2.2)', clearProps: 'transform,opacity' }); }
     animCount(q('#tSd'), g.sin_despacho, function (v) { return nf(v); }, 1);
     tl.fromTo('#bOt', { width: '0%' }, { width: (g.pOt || 0) + '%', duration: 1.1, ease: 'power2.out' }, .25);
     tl.fromTo('#bIn', { width: '0%' }, { width: (g.pIn || 0) + '%', duration: 1.1, ease: 'power2.out' }, .32);
