@@ -61,6 +61,36 @@
     gsap.to(t, { opacity: 0, y: -12, scale: .97, duration: .3, delay: dur, ease: 'power2.in', onComplete: function () { t.remove(); if (_toast === t) _toast = null; } });
   }
 
+  // Barra minimalista 0→100 % en el centro mientras se recalcula (tarea asíncrona con avance)
+  function conProgreso(titulo, tarea) {
+    var body = q('#otBody');
+    var rc = body ? body.getBoundingClientRect() : { left: 0, top: 0, width: innerWidth, height: innerHeight };
+    var ov = el('<div class="pg-ov"><div class="pg-c"><div class="pg-h"><span>' + esc(titulo) + '</span><b><em>0</em>%</b></div><div class="pg-bar"><i><s></s></i></div></div></div>');
+    ov.style.left = rc.left + 'px'; ov.style.top = Math.max(rc.top, 0) + 'px'; ov.style.width = rc.width + 'px'; ov.style.height = Math.min(rc.height, innerHeight - Math.max(rc.top, 0)) + 'px';
+    document.body.appendChild(ov);
+    var bar = q('.pg-bar i', ov), num = q('.pg-h em', ov), st = { v: 0 }, tw = null, brillo = null;
+    var pintar = function () { bar.style.width = st.v.toFixed(2) + '%'; num.textContent = Math.round(st.v); };
+    var ir = function (p, d) { if (!window.gsap) { st.v = p; pintar(); return; } if (tw) tw.kill(); tw = gsap.to(st, { v: Math.max(st.v, p), duration: d || .25, ease: 'power2.out', onUpdate: pintar }); };
+    if (window.gsap) {
+      if (body) gsap.to(body, { opacity: .3, filter: 'blur(2px)', duration: .2, ease: 'power1.out' });
+      gsap.fromTo(ov, { opacity: 0 }, { opacity: 1, duration: .2 });
+      gsap.fromTo(q('.pg-c', ov), { opacity: 0, y: 12, scale: .96 }, { opacity: 1, y: 0, scale: 1, duration: .4, ease: 'back.out(1.8)' });
+      brillo = gsap.fromTo(q('.pg-bar s', ov), { xPercent: -120 }, { xPercent: 320, duration: 1.2, ease: 'power1.inOut', repeat: -1 });
+    }
+    var t0 = performance.now();
+    return Promise.resolve().then(function () { return tarea(function (fr) { ir(fr * 96); }); }).then(function () {
+      return new Promise(function (ok) { setTimeout(ok, Math.max(0, 450 - (performance.now() - t0))); });
+    }).then(function () {
+      ir(100, .3);
+      return new Promise(function (ok) { setTimeout(ok, 320); });
+    }).then(function () {
+      if (!window.gsap) { ov.remove(); return; }
+      gsap.to(q('.pg-c', ov), { opacity: 0, y: -8, scale: .98, duration: .22, ease: 'power2.in' });
+      gsap.to(ov, { opacity: 0, duration: .25, delay: .05, onComplete: function () { if (brillo) brillo.kill(); ov.remove(); } });
+      if (body) gsap.fromTo(body, { opacity: .3, filter: 'blur(2px)' }, { opacity: 1, filter: 'blur(0px)', duration: .4, ease: 'power2.out', clearProps: 'opacity,filter' });
+    });
+  }
+
   // Cambio de filtro: anillo de carga sobre el contenido mientras se recalcula; después entra la página nueva
   var _filtrando = false;
   function conCarga(fn) {
@@ -237,6 +267,7 @@
   var MCACHE = {}, INFL = {}, GEN = 0;
   async function cargarMes(alProg) {
     if (!CUR) { ROWS = []; MOTIVOS = []; EVS = []; return; }
+    if (TODOS) { await precargarTodo(alProg ? function (fr) { alProg(fr); } : null); armarTodos(); return; }
     var c = await traerMes(CUR, alProg);
     ROWS = c.rows; MOTIVOS = c.mot; EVS = c.evs;
   }
@@ -324,6 +355,29 @@
     TCACHE = {}; if (typeof LTCACHE !== 'undefined') LTCACHE = {};
     Object.keys(MCACHE).forEach(function (ym) { var c = MCACHE[ym]; c.evs = c.rows.map(CALC.evaluar).filter(Boolean); TCACHE[ym] = c.evs; });
     EVS = (MCACHE[CUR] ? MCACHE[CUR].evs : ROWS.map(CALC.evaluar).filter(Boolean));
+    if (TODOS) armarTodos();
+  }
+  function reevaluarPorPartes(alProg) {
+    CALC = OtifCalc.crear(cfgEfectiva());
+    TCACHE = {}; if (typeof LTCACHE !== 'undefined') LTCACHE = {};
+    var meses = Object.keys(MCACHE).sort(function (a, b) { return a === CUR ? -1 : b === CUR ? 1 : 0; });
+    var total = meses.reduce(function (a, ym) { return a + MCACHE[ym].rows.length; }, 0) || 1, hechos = 0;
+    return new Promise(function (ok) {
+      var mi = 0, ri = 0, buf = [];
+      var paso = function () {
+        var t0 = performance.now();
+        while (mi < meses.length && performance.now() - t0 < 28) {
+          var c = MCACHE[meses[mi]], rows = c.rows, fin = Math.min(rows.length, ri + 1500);
+          for (; ri < fin; ri++) { var e = CALC.evaluar(rows[ri]); if (e) buf.push(e); }
+          if (ri >= rows.length) { c.evs = buf; TCACHE[meses[mi]] = buf; buf = []; mi++; ri = 0; }
+        }
+        var listos = 0; for (var k2 = 0; k2 < mi; k2++) listos += MCACHE[meses[k2]].rows.length;
+        if (alProg) alProg(Math.min(1, (listos + ri) / total));
+        if (mi < meses.length) requestAnimationFrame(paso);
+        else { EVS = MCACHE[CUR] ? MCACHE[CUR].evs : ROWS.map(CALC.evaluar).filter(Boolean); if (TODOS) armarTodos(); ok(); }
+      };
+      requestAnimationFrame(paso);
+    });
   }
   function enScope(o) {
     if (OPC.prod && !(+o.p.n_prod > 0)) return false;   // Producción: pedidos con artículos terminados en FA / FAA
@@ -335,6 +389,13 @@
 
   /* ── Toolbar ──
      [título]          [Total · Ferretería · Hierros]          [mes ▾] [última actualización] [↻]  */
+  var TODOS = false;   // "Todos" en el selector de mes: se suman todos los meses cargados
+  function periodoLbl() { return TODOS ? 'Todos los meses' : mesLbl(CUR); }
+  function armarTodos() {
+    var e = [], r = [], m = [];
+    MONTHS.forEach(function (ym) { var c = MCACHE[ym]; if (c) { e = e.concat(c.evs); r = r.concat(c.rows); m = m.concat(c.mot); } });
+    EVS = e; ROWS = r; MOTIVOS = m;
+  }
   function mesLbl(ym) { return ym ? MESES[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4) : '—'; }
   var SCOPES = [['tot', 'Total', 'grid', '#0B4F8A'], ['fer', 'Ferretería', 'deposito', '#0E7490'], ['hie', 'Hierros', 'fabrica', '#475569']];
   var IC_CAL = '<svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M16 2.5v4M8 2.5v4M3 10h18"/></svg>';
@@ -355,7 +416,7 @@
         '<label class="opc__i" title="Solo pedidos con artículos de producción (código terminado en FA o FAA)"><input type="checkbox" id="opcProd"' + (OPC.prod ? ' checked' : '') + '><span class="opc__b"><i></i></span><span>Producción</span></label>' +
       '</div></div>' +
       '<div class="tb3__right">' +
-        '<div class="mpick" id="mPick"><button type="button" class="mpick__btn" id="mPickBtn" aria-haspopup="true" aria-expanded="false">' + IC_CAL + '<span id="mnCur">' + esc(mesLbl(CUR)) + '</span>' + IC_CHEV + '</button></div>' +
+        '<div class="mpick" id="mPick"><button type="button" class="mpick__btn" id="mPickBtn" aria-haspopup="true" aria-expanded="false">' + IC_CAL + '<span id="mnCur">' + esc(periodoLbl()) + '</span>' + IC_CHEV + '</button></div>' +
         chip +
         '<button class="refresh-btn" id="btnRefresh" type="button" title="Refrescar datos">' + IC.refresh + '</button>' +
       '</div></div>';
@@ -386,7 +447,10 @@
       inp.addEventListener('change', function () {
         OPC[k2] = inp.checked; guardarOpc();
         var lab = inp.closest('.opc__i'); if (GS && lab) gsap.fromTo(q('.opc__b', lab), { scale: .8 }, { scale: 1, duration: .4, ease: 'back.out(3)', clearProps: 'transform' });
-        conCarga(function () { if (k2 === 'autor') reevaluarTodo(); renderPagina(false); });
+        if (k2 === 'autor') {
+          qa('#opcBar input').forEach(function (x) { x.disabled = true; });
+          conProgreso('Recalculando los pedidos', function (prog) { return reevaluarPorPartes(prog).then(function () { renderPagina(false); }); }).then(function () { qa('#opcBar input').forEach(function (x) { x.disabled = false; }); });
+        } else conCarga(function () { renderPagina(false); });
         toast(k2 === 'autor' ? (OPC.autor ? 'Desde que se carga el pedido' : 'Desde que se crea la entrega') : (OPC.prod ? 'Solo producción · FA / FAA' : 'Todos los pedidos'));
       });
     };
@@ -408,10 +472,17 @@
   function toggleMeses() {
     if (q('#mPick .mpick__pop')) { cerrarMeses(); return; }
     MP_ANIO = CUR ? +CUR.slice(0, 4) : new Date().getFullYear();
-    var pop = el('<div class="mpick__pop" role="dialog" aria-label="Elegir mes"><div class="mpick__hd"><button type="button" class="mpick__yr" data-d="-1" aria-label="Año anterior">‹</button><b id="mpAnio"></b><button type="button" class="mpick__yr" data-d="1" aria-label="Año siguiente">›</button></div><div class="mpick__grid" id="mpGrid"></div><div class="mpick__ft"><i></i>con datos</div></div>');
+    var pop = el('<div class="mpick__pop" role="dialog" aria-label="Elegir mes"><div class="mpick__hd"><button type="button" class="mpick__yr" data-d="-1" aria-label="Año anterior">‹</button><b id="mpAnio"></b><button type="button" class="mpick__yr" data-d="1" aria-label="Año siguiente">›</button></div><div class="mpick__grid" id="mpGrid"></div><button type="button" class="mpick__all' + (TODOS ? ' on' : '') + '" id="mpTodos">Todos los meses</button><div class="mpick__ft"><i></i>con datos</div></div>');
     q('#mPick').appendChild(pop); q('#mPick').classList.add('open'); q('#mPickBtn').setAttribute('aria-expanded', 'true');
     qa('.mpick__yr', pop).forEach(function (b) { b.addEventListener('click', function (e) { e.stopPropagation(); MP_ANIO += +b.dataset.d; pintarMeses(+b.dataset.d); }); });
     pintarMeses(0);
+    q('#mpTodos', pop).addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (TODOS) { cerrarMeses(); return; }
+      qa('.mpick__m', pop).forEach(function (x) { x.classList.remove('on'); }); this.classList.add('on');
+      if (GS) gsap.fromTo(this, { scale: .95 }, { scale: 1, duration: .35, ease: 'back.out(2.5)' });
+      setTimeout(function () { cerrarMeses(); irTodos(); }, 160);
+    });
     if (GS) gsap.fromTo(pop, { opacity: 0, y: -8, scale: .96, transformOrigin: '50% 0%' }, { opacity: 1, y: 0, scale: 1, duration: .32, ease: 'back.out(1.6)' });
     setTimeout(function () { document.addEventListener('click', fueraMeses); document.addEventListener('keydown', escMeses); }, 0);
   }
@@ -422,12 +493,12 @@
     qa('.mpick__yr').forEach(function (b) { b.disabled = (+b.dataset.d < 0 && MP_ANIO <= aMin) || (+b.dataset.d > 0 && MP_ANIO >= aMax); });
     grid.innerHTML = MESES.map(function (n, i) {
       var ym = MP_ANIO + '-' + pad(i + 1), has = MONTHS.indexOf(ym) >= 0;
-      return '<button type="button" class="mpick__m' + (has ? ' has' : '') + (ym === CUR ? ' on' : '') + '" data-ym="' + ym + '"' + (has ? '' : ' disabled') + '>' + n + '</button>';
+      return '<button type="button" class="mpick__m' + (has ? ' has' : '') + (ym === CUR && !TODOS ? ' on' : '') + '" data-ym="' + ym + '"' + (has ? '' : ' disabled') + '>' + n + '</button>';
     }).join('');
     qa('.mpick__m.has', grid).forEach(function (b) {
       b.addEventListener('click', function (e) {
         e.stopPropagation();
-        if (b.dataset.ym === CUR) { cerrarMeses(); return; }
+        if (b.dataset.ym === CUR && !TODOS) { cerrarMeses(); return; }
         qa('.mpick__m', grid).forEach(function (x) { x.classList.toggle('on', x === b); });
         if (GS) gsap.fromTo(b, { scale: .9 }, { scale: 1, duration: .35, ease: 'back.out(2.5)' });
         var ym = b.dataset.ym, d = ym > CUR ? 1 : -1;
@@ -511,7 +582,7 @@
     var evs = EVS.filter(enScope), g = CALC.resumen(evs), meta = +CFG.meta_otif || 85;
     var scopeTxt = { tot: 'Total', fer: 'Ferretería', hie: 'Hierros' }[SCOPE];
     q('#tbTitle').textContent = 'Pedidos en tiempo y forma';
-    q('#tbSub').textContent = 'Cumplimiento de entregas · ' + mesLbl(CUR) + ' · ' + scopeTxt;
+    q('#tbSub').textContent = 'Cumplimiento de entregas · ' + periodoLbl() + ' · ' + scopeTxt;
 
     // pedidos con chofer pero sin registro (etapa 04)
     var sinCerrar = evs.filter(function (o) { return o.estado === 'sin_registro'; });
@@ -550,7 +621,7 @@
     body.innerHTML =
       '<div class="ot-top">' +
         '<div class="ot-blue st-' + estadoMeta(g.pOtif, meta).c + '" id="cardOtif">' +
-          '<div class="ot-lbl">Nivel de cumplimiento · ' + esc(mesLbl(CUR)) + chipEstado(g.pOtif, meta) + gapHtml(g, meta) + '</div>' +
+          '<div class="ot-lbl">Nivel de cumplimiento · ' + esc(periodoLbl()) + chipEstado(g.pOtif, meta) + gapHtml(g, meta) + '</div>' +
           '<div class="ot-hero__body">' +
             '<div class="ot-gauge"><svg viewBox="0 0 172 172"><circle class="bg" cx="86" cy="86" r="74"/><circle class="fg" id="gFg" cx="86" cy="86" r="74" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + C.toFixed(1) + '"/>' +
               '<line class="mk" x1="' + mkX1.toFixed(1) + '" y1="' + mkY1.toFixed(1) + '" x2="' + mkX2.toFixed(1) + '" y2="' + mkY2.toFixed(1) + '"><title>Meta ' + pf(meta, 0) + '</title></line></svg>' +
@@ -681,7 +752,7 @@
     var peds = SIN_CERRAR.slice(), byDoc = new Map();
     peds.forEach(function (o) { byDoc.set(o.p.doc_vtas, o.p); });
     var bd = el('<div class="modal-bd open ot-modal"><div class="modal-box">' +
-      '<div class="modal-hd"><div><h3>Entregas sin cerrar</h3><div class="ot-modal__sub">' + nf(peds.length) + ' pedidos de ' + esc(mesLbl(CUR)) + ' con entregas que no llegaron a la etapa 5 (culminado y entregado)</div></div>' +
+      '<div class="modal-hd"><div><h3>Entregas sin cerrar</h3><div class="ot-modal__sub">' + nf(peds.length) + ' pedidos de ' + esc(periodoLbl()) + ' con entregas que no llegaron a la etapa 5 (culminado y entregado)</div></div>' +
         '<button class="modal-x" type="button" aria-label="Cerrar"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>' +
       '<div class="ot-modal__bar"><div class="ot-search"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg><input type="text" placeholder="Buscar pedido, entrega, cliente o chofer…" /></div>' +
         '<span class="ot-count"></span><button class="btn btn--sm" type="button" data-x>' + IC.upload.replace('M17 8l-5-5-5 5M12 3v12', 'M7 10l5 5 5-5M12 15V3') + ' Exportar Excel</button></div>' +
@@ -766,7 +837,7 @@
       }));
     }
     var out = [];
-    yms.forEach(function (ym) { if (ym === CUR) out = out.concat(EVS); else if (TCACHE[ym]) out = out.concat(TCACHE[ym]); });
+    yms.forEach(function (ym) { if (TCACHE[ym]) out = out.concat(TCACHE[ym]); else if (ym === CUR && !TODOS) out = out.concat(EVS); });
     return out;
   }
   function mesesDelModo(m) {
@@ -820,7 +891,7 @@
   async function pintarTendencia(meta, cambio, completo) {
     var inner = q('#trInner'), tt = TXT[TMODE];
     if (!inner) return;
-    q('#trTitle').textContent = tt.tit + ' · ' + (TMODE === 'mes' ? 'enero a diciembre ' + CUR.slice(0, 4) : TMODE === 'semana' ? 'últimas semanas' : mesLbl(CUR));
+    q('#trTitle').textContent = tt.tit + ' · ' + (TMODE === 'mes' ? 'enero a diciembre ' + CUR.slice(0, 4) : TMODE === 'semana' ? 'últimas semanas' : periodoLbl());
     var yms = mesesDelModo(TMODE), faltan = yms.some(function (ym) { return ym !== CUR && MONTHS.indexOf(ym) >= 0 && !TCACHE[ym]; });
     var token = (pintarTendencia._t = (pintarTendencia._t || 0) + 1);
     if (GS && cambio) {
@@ -829,7 +900,7 @@
     var evs;
     if (faltan) {
       // Se dibuja ya con los meses que están en memoria; cuando llega el resto (precarga), se redibuja
-      evs = []; yms.forEach(function (ym) { if (ym === CUR) evs = evs.concat(EVS); else if (TCACHE[ym]) evs = evs.concat(TCACHE[ym]); });
+      evs = []; yms.forEach(function (ym) { if (TCACHE[ym]) evs = evs.concat(TCACHE[ym]); else if (ym === CUR && !TODOS) evs = evs.concat(EVS); });
       evsDeMeses(yms).then(function () {
         if (token === pintarTendencia._t && q('#trInner') === inner) pintarTendencia(meta, false, true);
       }).catch(function (e) { console.error(e); if (token === pintarTendencia._t) toast('No se pudo traer la tendencia', true); });
@@ -904,7 +975,7 @@
   function renderZonas(body, entrada) {
     var evs = EVS.filter(enScope), meta = +CFG.meta_otif || 85, tot = CALC.resumen(evs);
     q('#tbTitle').textContent = 'Cumplimiento por zona';
-    q('#tbSub').textContent = 'Entregas según destino · ' + mesLbl(CUR) + ' · ' + ({ tot: 'Total', fer: 'Ferretería', hie: 'Hierros' }[SCOPE]);
+    q('#tbSub').textContent = 'Entregas según destino · ' + periodoLbl() + ' · ' + ({ tot: 'Total', fer: 'Ferretería', hie: 'Hierros' }[SCOPE]);
     var zonas = CALC.agrupar(evs, function (p) { return p.zona; }).filter(function (z) { return z.evaluados; }).sort(function (a, b) { return a.clave < b.clave ? -1 : 1; });
     var deps = CALC.agrupar(evs, function (p) { return p.departamento; }).filter(function (d) { return d.evaluados; });
     var zonaDe = {}; evs.forEach(function (o) { zonaDe[o.p.departamento] = o.p.zona; });
@@ -1146,7 +1217,7 @@
   function renderVendedores(body, entrada) {
     var evs = EVS.filter(enScope), meta = +CFG.meta_otif || 85;
     q('#tbTitle').textContent = 'Vendedores y clientes';
-    q('#tbSub').textContent = 'Cumplimiento por cartera · ' + mesLbl(CUR) + ' · ' + ({ tot: 'Total', fer: 'Ferretería', hie: 'Hierros' }[SCOPE]);
+    q('#tbSub').textContent = 'Cumplimiento por cartera · ' + periodoLbl() + ' · ' + ({ tot: 'Total', fer: 'Ferretería', hie: 'Hierros' }[SCOPE]);
     body.innerHTML =
       '<div class="ot-card vc-card">' +
         '<div class="vc-bar"><div class="zn-sort" id="vcTipo"><button type="button" data-t="vend">Vendedores</button><button type="button" data-t="cli">Clientes</button></div>' +
@@ -1244,7 +1315,7 @@
     var top = CAUS[0], topEt = culpaL[0];
     var frase = faltan ? 'Faltan <b>' + nf(faltan) + '</b> pedidos para el ' + pf(meta, 0) + '. La causa principal: <b>' + esc(top[1].toLowerCase()) + '</b> (' + nf(c[top[0]].length) + ')' + (topEt && (top[0] === 'tarde' || top[0] === 'ambos') ? ', sobre todo por <b>' + esc(topEt.t[1].toLowerCase()) + '</b>' : '') + '.' : 'Se alcanzó la meta del ' + pf(meta, 0) + '.';
     return '<div class="ot-card cz" id="tpCausas">' +
-      '<div class="ot-card__h"><h3>¿Qué impide llegar al ' + pf(meta, 0) + '?</h3><small>' + esc(mesLbl(CUR)) + ' · ' + nf(N) + ' pedidos evaluados</small></div>' +
+      '<div class="ot-card__h"><h3>¿Qué impide llegar al ' + pf(meta, 0) + '?</h3><small>' + esc(periodoLbl()) + ' · ' + nf(N) + ' pedidos evaluados</small></div>' +
       '<div class="cz-top"><div class="cz-kpi"><span class="cz-kpi__v" data-p="' + pct + '">' + pf(pct) + '</span><span class="cz-kpi__l">en tiempo y forma</span>' +
         '<div class="cz-meter"><span data-w="' + Math.min(100, pct).toFixed(1) + '"></span><em style="left:' + meta + '%"><i>' + pf(meta, 0) + '</i></em></div></div>' +
         '<p class="cz-frase">' + frase + '</p></div>' +
@@ -1314,8 +1385,8 @@
     if (falta) { evsDeMeses(yms).then(function () { if (VIEW === 'tiempos') pintarEtapasMes(entrada); }).catch(function (e) { console.error(e); host.innerHTML = '<div class="tp-wait">No se pudieron traer los meses.</div>'; }); return; }
     var TR = LT_TRAMOS;
     var cols = yms.map(function (ym) {
-      var ev = (ym === CUR ? EVS : TCACHE[ym] || []).filter(enScope);
-      var v = tramosLinea(ev, ym + '|' + SCOPE + '|' + (ym === CUR ? EVS.length : ev.length));
+      var ev = (TCACHE[ym] || (ym === CUR && !TODOS ? EVS : [])).filter(enScope);
+      var v = tramosLinea(ev, ym + '|' + SCOPE + '|' + ev.length + '|' + OPC.prod);
       var lento = TR.reduce(function (m, t) { return v[t[0]] != null && (!m || v[t[0]] > v[m]) ? t[0] : m; }, null);
       return { ym: ym, v: v, lento: lento, n: ev.length };
     }).filter(function (c) { return c.n; });
@@ -1347,6 +1418,7 @@
   var MATCACHE = {};
   async function pintarMateriales(evs, entrada) {
     var host = q('#tpMatB'); if (!host) return;
+    if (TODOS) { host.innerHTML = '<div class="tp-wait">Elegí un mes en el selector de arriba para ver los artículos que más tardan.</div>'; return; }
     var key = CUR, eva = evs.filter(function (o) { return o.estado === 'evaluado' && o.ciclo != null; });
     try {
       if (!MATCACHE[key]) {
@@ -1416,7 +1488,7 @@
     // hasta qué día hay datos (para marcar el mes en curso)
     var hasta = IMPORTS.reduce(function (a, i) { return i.carga_hasta && i.carga_hasta > a ? i.carga_hasta : a; }, '');
     var filas = yms.map(function (ym, i) {
-      var evs = (ym === CUR ? EVS : (TCACHE[ym] || [])).filter(enScope);
+      var evs = (TCACHE[ym] || (ym === CUR && !TODOS ? EVS : [])).filter(enScope);
       if (!evs.length || MONTHS.indexOf(ym) < 0) return { ym: ym, i: i, vacio: true };
       var g = CALC.resumen(evs); g.faltan = faltanParaMeta(g, meta);
       var finMes = new Date(Date.UTC(+Y, i + 1, 0)).toISOString().slice(0, 10);
@@ -1432,7 +1504,7 @@
       x.dif = ant ? x.pOtif - ant.pOtif : null;
       x.var = ant && ant.pOtif ? (x.pOtif - ant.pOtif) / ant.pOtif * 100 : null; x.antP = ant ? ant.pOtif : null;
     });
-    var anio = con.length ? CALC.resumen([].concat.apply([], yms.map(function (ym) { return (ym === CUR ? EVS : (TCACHE[ym] || [])).filter(enScope); }))) : null;
+    var anio = con.length ? CALC.resumen([].concat.apply([], yms.map(function (ym) { return (TCACHE[ym] || (ym === CUR && !TODOS ? EVS : [])).filter(enScope); }))) : null;
     var cerr = con.filter(function (x) { return !x.enCurso; });
     var mejor = (cerr.length ? cerr : con).slice().sort(function (a, b) { return b.pOtif - a.pOtif; })[0];
     var peor = (cerr.length ? cerr : con).slice().sort(function (a, b) { return a.pOtif - b.pOtif; })[0];
@@ -1546,7 +1618,7 @@
         h.addEventListener('mouseleave', function () { if (GS) gsap.to(bs, { y: 0, duration: .25, ease: 'power2.out', overwrite: 'auto' }); });
       });
     }
-    function irAlMes(ym) { if (ym === CUR) { ir('resumen'); return; } CUR = ym; cargarMes().then(function () { renderShell(); ir('resumen'); }); }
+    function irAlMes(ym) { if (ym === CUR && !TODOS) { ir('resumen'); return; } TODOS = false; CUR = ym; cargarMes().then(function () { renderShell(); ir('resumen'); }); }
     grafico('mmBar', 'pct'); grafico('mmVol', 'vol');
     qa('.mm-tbl tr[data-ym]').forEach(function (tr) {
       var go = function () { irAlMes(tr.dataset.ym); };
@@ -1582,7 +1654,7 @@
   function renderTiempos(body, entrada) {
     var evs = EVS.filter(enScope), g = CALC.resumen(evs);
     q('#tbTitle').textContent = 'Tiempos de entrega';
-    q('#tbSub').textContent = 'Medido en horario laboral · ' + mesLbl(CUR) + ' · ' + ({ tot: 'Total', fer: 'Ferretería', hie: 'Hierros' }[SCOPE]);
+    q('#tbSub').textContent = 'Medido en horario laboral · ' + periodoLbl() + ' · ' + ({ tot: 'Total', fer: 'Ferretería', hie: 'Hierros' }[SCOPE]);
     var filas = TRAMOS.map(function (t) { var a = g.tramos[t[0]] || []; return { t: t, med: g.tramosMed[t[0]], lento: p90(a) }; });
     var maxV = Math.max.apply(null, filas.map(function (f) { return f.lento || 0; })) || 1;
     var tMax = filas.reduce(function (m, f) { return f.med != null && (!m || f.med > m.med) ? f : m; }, null);
@@ -1622,7 +1694,7 @@
         '</div>' +
       '</div>' +
       '<div class="ot-card tp-mes" id="tpMes"><div class="ot-card__h"><h3>¿En qué etapa se tarda más? · mes a mes</h3><small>tiempo habitual de cada etapa · en rojo, la más lenta del mes</small></div><div id="tpMesB"><div class="tp-wait"><span></span>Preparando los meses…</div></div></div>' +
-      '<div class="ot-card tp-mat" id="tpMat"><div class="ot-card__h"><h3>Materiales que más tardan en entregarse</h3><small id="tpMatS">' + esc(mesLbl(CUR)) + '</small></div><div id="tpMatB"><div class="tp-wait"><span></span>Buscando los artículos de los pedidos del mes…</div></div></div>' +
+      '<div class="ot-card tp-mat" id="tpMat"><div class="ot-card__h"><h3>Materiales que más tardan en entregarse</h3><small id="tpMatS">' + esc(periodoLbl()) + '</small></div><div id="tpMatB"><div class="tp-wait"><span></span>Buscando los artículos de los pedidos del mes…</div></div></div>' +
       '</div>';
     wireConfigHorario(body);
     wireEtapas(body, 'tiempos');
@@ -2558,7 +2630,7 @@
     if (!KPI.tab) KPI.tab = def.tabs[def.tabs.length > 1 && (KPI.k === 'ot' || KPI.k === 'inf') ? 1 : 0][0];   // de entrada: lo que hay que mirar (fuera de plazo / con faltantes)
     q('#tbTitle').textContent = def.t;
     q('#tbTitle').textContent = ES ? 'Pedidos por etapa' + (TZ ? ' · ' + TZ : '') : def.t;
-    q('#tbSub').textContent = (ES ? 'Tiempo de cada pedido en la etapa · ' : 'Pedidos del indicador · ') + mesLbl(CUR) + ' · ' + ({ tot: 'Total', fer: 'Ferretería', hie: 'Hierros' }[SCOPE]);
+    q('#tbSub').textContent = (ES ? 'Tiempo de cada pedido en la etapa · ' : 'Pedidos del indicador · ') + periodoLbl() + ' · ' + ({ tot: 'Total', fer: 'Ferretería', hie: 'Hierros' }[SCOPE]);
     var conteo = def.tabs.map(function (t) { return evs.filter(t[2]).length; });
     body.innerHTML =
       '<div class="kp">' +
@@ -2718,7 +2790,7 @@
     var bd = el('<div class="modal-bd open vz-modal"><div class="modal-box">' +
       '<div class="vz-hd">' +
         '<div class="vz-ico">' + SV(filtro.city ? '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0113 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.2"/>' : '<path d="M9 4L3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/>') + '</div>' +
-        '<div class="vz-t"><span>¿Quiénes vendieron en…?</span><h3>' + esc(tit) + '</h3><small>' + esc(sub) + ' · ' + esc(mesLbl(CUR)) + '</small></div>' +
+        '<div class="vz-t"><span>¿Quiénes vendieron en…?</span><h3>' + esc(tit) + '</h3><small>' + esc(sub) + ' · ' + esc(periodoLbl()) + '</small></div>' +
         '<div class="vz-ks">' +
           '<div class="vz-k"><b id="vzP">' + pf(g.pOtif) + '</b><span>en tiempo y forma</span><em class="st-meta ' + est.c + '"><i></i>' + esc(est.t) + '</em></div>' +
           '<div class="vz-k"><b>' + nf(g.total) + '</b><span>pedidos</span></div>' +
@@ -2868,7 +2940,7 @@
   function renderDetalle(body, entrada) {
     var evs = EVS.filter(enScope), meta = +CFG.meta_otif || 85;
     q('#tbTitle').textContent = 'Detalle de pedidos';
-    q('#tbSub').textContent = 'Seguimiento pedido por pedido · ' + mesLbl(CUR) + ' · ' + ({ tot: 'Total', fer: 'Ferretería', hie: 'Hierros' }[SCOPE]);
+    q('#tbSub').textContent = 'Seguimiento pedido por pedido · ' + periodoLbl() + ' · ' + ({ tot: 'Total', fer: 'Ferretería', hie: 'Hierros' }[SCOPE]);
     body.innerHTML =
       '<div class="det-filters" id="detFilters">' +
         '<div class="ot-search det-q"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg><input type="text" id="detQ" placeholder="Buscar pedido, cliente, vendedor o ciudad…" value="' + esc(DET.q) + '"/></div>' +
@@ -3313,9 +3385,19 @@
     els.forEach(function (e) { gsap.killTweensOf(e); gsap.set(e, { opacity: 0, y: 28 }); _revealObs.observe(e); });
   }
 
+  async function irTodos() {
+    TODOS = true;
+    var cur = q('#mnCur'); if (cur) { cur.textContent = periodoLbl(); if (GS) gsap.fromTo(cur, { y: 8, opacity: .2 }, { y: 0, opacity: 1, duration: .3, ease: 'power2.out', clearProps: 'transform,opacity' }); }
+    var faltan = MONTHS.some(function (m) { return !MCACHE[m]; });
+    if (!faltan) { conCarga(function () { armarTodos(); renderShell(); }); return; }
+    var ld = loaderMes('Todos los meses');
+    try { await cargarMes(ld.ir); await ld.fin(); renderShell(); ld.salir(); }
+    catch (e) { console.error(e); ld.salir(); toast('No se pudieron cargar todos los meses', true); }
+  }
   async function irMes(ym, dir) {
+    TODOS = false;
     CUR = ym;
-    var cur = q('#mnCur'); if (cur) { cur.textContent = mesLbl(CUR); if (GS) gsap.fromTo(cur, { y: dir > 0 ? 8 : -8, opacity: .2 }, { y: 0, opacity: 1, duration: .3, ease: 'power2.out', clearProps: 'transform,opacity' }); }
+    var cur = q('#mnCur'); if (cur) { cur.textContent = periodoLbl(); if (GS) gsap.fromTo(cur, { y: dir > 0 ? 8 : -8, opacity: .2 }, { y: 0, opacity: 1, duration: .3, ease: 'power2.out', clearProps: 'transform,opacity' }); }
     if (MCACHE[ym]) { await cargarMes(); renderShell(); return; }
     var ld = loaderMes(mesLbl(ym));
     try { await cargarMes(ld.ir); await ld.fin(); renderShell(); ld.salir(); }

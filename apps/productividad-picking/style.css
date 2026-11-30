@@ -2490,3 +2490,19 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--alas-bg);color:va
 .cz-m{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed #EEF2F7;font-size:12.5px;color:var(--alas-text-2)}
 .cz-m b{color:#6D28D9}
 @media(max-width:1100px){.cz-top,.cz-grid{grid-template-columns:1fr}}
+
+/* Barra de progreso minimalista (recalcular) */
+.pg-ov{position:fixed;z-index:75;display:grid;place-items:center;pointer-events:all}
+.pg-c{width:min(360px,80vw);padding:16px 20px 18px;border-radius:16px;background:rgba(255,255,255,.95);border:1px solid #E3ECF6;box-shadow:0 22px 50px -18px rgba(11,62,110,.45);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.pg-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:10px}
+.pg-h span{font-size:12.5px;font-weight:700;color:#475569}
+.pg-h b{font-family:Sora,Inter,sans-serif;font-size:20px;font-weight:800;color:#0B2A4A;font-variant-numeric:tabular-nums}
+.pg-h em{font-style:normal}
+.pg-bar{position:relative;height:6px;border-radius:99px;background:#E6EEF7;overflow:hidden}
+.pg-bar i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:inherit;background:linear-gradient(90deg,#0A4578,#1472BE 60%,#4FA5EA);overflow:hidden}
+.pg-bar s{position:absolute;top:0;bottom:0;width:35%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.65),transparent)}
+
+/* Selector de mes: opción "Todos los meses" */
+.mpick__all{display:block;width:100%;margin-top:8px;height:34px;border-radius:10px;border:1px dashed #B9D5F0;background:#F5F9FE;color:#0B4F8A;font-size:12.5px;font-weight:800;cursor:pointer;transition:background .2s,color .2s,border-color .2s}
+.mpick__all:hover{background:#EAF3FC}
+.mpick__all.on{background:linear-gradient(135deg,#0A4578,#1472BE);color:#fff;border-color:transparent;box-shadow:0 8px 16px -8px rgba(11,79,138,.6)}
