@@ -1981,14 +1981,11 @@
           '<div class="ot-legend">Según el tiempo desde la carga del pedido hasta la entrega (horario laboral)</div>' +
         '</div>' +
       '</div>' +
-      '<div class="ot-card tp-mes" id="tpMes"><div class="ot-card__h"><h3>¿En qué etapa se tarda más? · mes a mes</h3><small>tiempo habitual de cada etapa · en rojo, la más lenta del mes</small></div><div id="tpMesB"><div class="tp-wait"><span></span>Preparando los meses…</div></div></div>' +
-      '<div class="ot-card tp-mat" id="tpMat"><div class="ot-card__h"><h3>Materiales que más tardan en entregarse</h3><small id="tpMatS">' + esc(periodoLbl()) + '</small></div><div id="tpMatB"><div class="tp-wait"><span></span>Buscando los artículos de los pedidos del mes…</div></div></div>' +
       '</div>';
     wireConfigHorario(body);
     wireEtapas(body, 'tiempos');
     animarCausas(entrada);
-    pintarEtapasMes(entrada);
-    pintarMateriales(evs, entrada);
+
     var bars = qa('#tpEtapas .tp-bar span, #tpDist .tp-col__bar span, #tpHero .th-bar i');
     bars.forEach(function (s, i) { if (GS && entrada !== false) gsap.fromTo(s, { width: '0%' }, { width: s.dataset.w + '%', duration: .9, delay: .1 + i * .04, ease: 'power3.out' }); else s.style.width = s.dataset.w + '%'; });
     if (GS && entrada !== false) {
