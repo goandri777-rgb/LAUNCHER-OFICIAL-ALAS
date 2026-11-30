@@ -1415,45 +1415,62 @@
       });
     });
     REP._todos = todos;
-    var lista = Object.keys(U).map(function (k) { var x = U[k]; x.p = x.ent ? x.ok / x.ent * 100 : null; x.med = mediana(x.rep); x.nom = repNombre(k); return x; }).filter(function (x) { return x.n; });
-    var tot = lista.reduce(function (a, x) { a.n += x.n; a.ent += x.ent; a.ok += x.ok; a.sc += x.sc; a.ne += x.ne; return a; }, { n: 0, ent: 0, ok: 0, sc: 0, ne: 0 });
+    var lista = Object.keys(U).map(function (k) {
+      var x = U[k]; x.p = x.ent ? x.ok / x.ent * 100 : null; x.med = mediana(x.rep); x.nom = repNombre(k);
+      x.comp = 0; x.inc = 0;
+      Object.keys(x.ped).forEach(function (d) { var o = porDoc[d]; if (!o || o.estado !== 'evaluado' || o.noEnt) return; if (o.inf) x.comp++; else x.inc++; });
+      x.pc = x.comp + x.inc ? x.comp / (x.comp + x.inc) * 100 : null;
+      return x;
+    }).filter(function (x) { return x.n; });
+    var tot = lista.reduce(function (a, x) { a.n += x.n; a.ent += x.ent; a.ok += x.ok; a.sc += x.sc; a.ne += x.ne; a.comp += x.comp; a.inc += x.inc; return a; }, { n: 0, ent: 0, ok: 0, sc: 0, ne: 0, comp: 0, inc: 0 });
+    var pComp = tot.comp + tot.inc ? tot.comp / (tot.comp + tot.inc) * 100 : null;
     var pTot = tot.ent ? tot.ok / tot.ent * 100 : null, sinCfg = Object.keys(todos).filter(function (u) { return !(CFG.repartidores || {})[u]; }).length;
     var kpi = function (ic, t, v, sub) { return '<div class="mm-k"><span class="mm-k__i">' + ic + '</span><div><small>' + t + '</small><b>' + v + '</b><em>' + sub + '</em></div></div>'; };
     body.innerHTML =
       '<div class="mm-kpis">' +
-        kpi(SV('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.6a3.5 3.5 0 010 6.8M18.5 14.8c1.7.8 2.8 2.6 3 5.2"/>'), 'Repartidores en el reporte', nf(lista.length), nf(Object.keys(todos).length) + ' usuarios con entregas') +
-        kpi(STG_ICO.tra, 'Entregas repartidas', nf(tot.n), nf(tot.ent) + ' con entrega registrada') +
+        kpi(SV('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.6a3.5 3.5 0 010 6.8M18.5 14.8c1.7.8 2.8 2.6 3 5.2"/>'), 'Repartidores en el reporte', nf(lista.length), nf(tot.n) + ' entregas repartidas') +
+        kpi(SV('<path d="M3.5 8L12 3.5 20.5 8v8L12 20.5 3.5 16z"/><path d="M3.5 8L12 12.5 20.5 8M12 12.5v8"/>'), 'Pedidos completos', '<span data-p="' + (pComp || 0) + '">' + pf(pComp) + '</span>', nf(tot.comp) + ' completos · <span class="rk-bad">' + nf(tot.inc) + ' incompletos</span>') +
         kpi(SV('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>'), 'Reparto dentro del plazo', '<span data-p="' + (pTot || 0) + '">' + pf(pTot) + '</span>', 'salida → entrega al cliente') +
         kpi(SV('<path d="M12 8v5M12 16.5h.01"/><circle cx="12" cy="12" r="9"/>'), 'Sin cerrar', nf(tot.sc), 'salieron sin entrega registrada') +
       '</div>' +
       '<div class="ot-card rp-card">' +
-        '<div class="rp-bar"><div class="zn-sort" id="rpOrd"><button type="button" data-o="plazo">Menor % en plazo</button><button type="button" data-o="ent">Más entregas</button><button type="button" data-o="sc">Más sin cerrar</button><button type="button" data-o="tiempo">Más lentos</button></div>' +
+        '<div class="rp-bar"><div class="zn-sort" id="rpOrd"><button type="button" data-o="plazo">Menor % en plazo</button><button type="button" data-o="ent">Más entregas</button><button type="button" data-o="comp">Menor % completos</button><button type="button" data-o="sc">Más sin cerrar</button><button type="button" data-o="tiempo">Más lentos</button></div>' +
           '<div class="ot-search vc-q"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg><input type="text" id="rpQ" placeholder="Buscar repartidor…" value="' + esc(REP.q) + '"/></div>' +
           (isAdmin() ? '<button type="button" class="rp-cfg" id="rpCfg">' + SV('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>') + 'Configurar repartidores' + (sinCfg ? '<em>' + nf(sinCfg) + ' nuevos</em>' : '') + '</button>' : '') +
         '</div>' +
-        '<div class="rp-head"><span>#</span><span>Repartidor</span><span class="r">Entregas</span><span>Reparto dentro del plazo</span><span class="r">Tiempo habitual</span><span class="r">Sin cerrar</span><span class="r">No entregadas</span><span class="r">Zona</span></div>' +
         '<div id="rpRows"></div>' +
       '</div>';
     function pintar(animar) {
       var qq = REP.q.toLowerCase().trim();
       var l = lista.filter(function (x) { return !qq || (x.nom + ' ' + x.u).toLowerCase().indexOf(qq) >= 0; });
       var o = REP.orden;
-      l.sort(function (a, b) { return o === 'ent' ? b.n - a.n : o === 'sc' ? b.sc - a.sc : o === 'tiempo' ? (b.med || 0) - (a.med || 0) : ((a.p == null ? 999 : a.p) - (b.p == null ? 999 : b.p)) || b.n - a.n; });
+      l.sort(function (a, b) { return o === 'ent' ? b.n - a.n : o === 'sc' ? b.sc - a.sc : o === 'comp' ? ((a.pc == null ? 999 : a.pc) - (b.pc == null ? 999 : b.pc)) || b.n - a.n : o === 'tiempo' ? (b.med || 0) - (a.med || 0) : ((a.p == null ? 999 : a.p) - (b.p == null ? 999 : b.p)) || b.n - a.n; });
       qa('#rpOrd button').forEach(function (b) { b.classList.toggle('on', b.dataset.o === o); });
-      q('#rpRows').innerHTML = l.length ? l.map(function (x, i) {
-        var c = semColor(x.p), zc = x.cap / x.n >= .5 ? 'Capital' : 'Interior';
-        return '<div class="rp-row" data-u="' + esc(x.u) + '" tabindex="0" role="button" title="Ver sus pedidos en el Detalle">' +
-          '<i class="mt-pos' + (i < 3 && o === 'plazo' ? ' top' : '') + '">' + (i + 1) + '</i>' +
-          '<div class="rp-n"><b>' + esc(x.nom) + '</b><small>' + esc(x.u) + '</small></div>' +
-          '<div class="r"><b>' + nf(x.n) + '</b></div>' +
-          '<div class="zn-bar"><div class="ot-bar__t"><span data-w="' + Math.min(100, x.p || 0).toFixed(1) + '" style="background:' + c + '"></span><em style="left:' + meta + '%"></em></div><b style="color:' + c + '">' + (x.p == null ? '—' : pf(x.p)) + '</b></div>' +
-          '<div class="r">' + tiempo(x.med, true) + '</div>' +
-          '<div class="r">' + (x.sc ? '<span class="rp-sc">' + nf(x.sc) + '</span>' : '—') + '</div>' +
-          '<div class="r">' + (x.ne ? '<span class="rp-ne">' + nf(x.ne) + '</span>' : '—') + '</div>' +
-          '<div class="r"><span class="rp-z ' + (zc === 'Capital' ? 'cap' : 'int') + '">' + zc + '</span></div></div>';
-      }).join('') : '<div class="tp-wait">' + (lista.length ? 'Ningún repartidor coincide con la búsqueda.' : 'No hay repartidores tildados con entregas en este período. Configuralos con el botón de arriba.') + '</div>';
-      crecer(qa('#rpRows .zn-bar span'), { anim: GS && animar !== false, delay: .1, stagger: .02 });
-      if (GS && animar !== false) gsap.fromTo(qa('#rpRows .rp-row').slice(0, 18), { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: .4, stagger: .03, ease: 'power3.out', clearProps: 'transform,opacity' });
+      var fila = function (x, i) {
+        var c = semColor(x.p);
+        return '<div class="rp-row rp3" data-u="' + esc(x.u) + '" tabindex="0" role="button" title="Ver sus pedidos en el Detalle">' +
+          '<i class="mt-pos' + (i < 3 && (o === 'plazo' || o === 'comp') ? ' top' : '') + '">' + (i + 1) + '</i>' +
+          '<div class="rp-n"><b>' + esc(x.nom) + '</b><small>' + esc(x.u) + ' · ' + nf(x.n) + ' entregas · ' + tiempo(x.med, true) + '</small></div>' +
+          '<div class="rp-m"><div class="rp-m__h"><b style="color:' + c + '">' + (x.p == null ? '—' : pf(x.p, 0)) + '</b><small>a tiempo</small></div><div class="ot-bar__t"><span data-w="' + Math.min(100, x.p || 0).toFixed(1) + '" style="background:' + c + '"></span><em style="left:' + meta + '%"></em></div></div>' +
+          '<div class="rp-m"><div class="rp-m__h"><b style="color:' + semColor(x.pc) + '">' + (x.pc == null ? '—' : pf(x.pc, 0)) + '</b><small><span class="ok">' + nf(x.comp) + '</span> / <span class="no">' + nf(x.inc) + ' incompl.</span></small></div>' +
+            '<div class="rp-split"><span class="ok" style="width:' + (x.pc || 0).toFixed(1) + '%"></span><span class="no" style="width:' + (x.pc == null ? 0 : 100 - x.pc).toFixed(1) + '%"></span></div></div>' +
+          '<div class="r">' + (x.sc ? '<span class="rp-sc" title="Salieron sin entrega registrada">' + nf(x.sc) + '</span>' : '<span class="rp-0">—</span>') + '</div></div>';
+      };
+      var col = function (zona, arr, cls) {
+        var t = arr.reduce(function (a2, x) { a2.ok += x.ok; a2.ent += x.ent; a2.c += x.comp; a2.i += x.inc; a2.n += x.n; return a2; }, { ok: 0, ent: 0, c: 0, i: 0, n: 0 });
+        var pt = t.ent ? t.ok / t.ent * 100 : null, pc2 = t.c + t.i ? t.c / (t.c + t.i) * 100 : null;
+        return '<div class="rp-col ' + cls + '"><div class="rp-col__h"><span class="rp-col__t">' + (ZONA_ICO[zona] || '') + '<b>' + zona + '</b><em>' + nf(arr.length) + ' repartidores · ' + nf(t.n) + ' entregas</em></span>' +
+          '<span class="rp-col__k"><span><b>' + pf(pt, 0) + '</b>a tiempo</span><span><b>' + pf(pc2, 0) + '</b>completos</span></span></div>' +
+          '<div class="rp-head rp3"><span>#</span><span>Repartidor</span><span>A tiempo</span><span>Completos</span><span class="r">Sin cerrar</span></div>' +
+          (arr.length ? arr.map(fila).join('') : '<div class="tp-wait">Sin repartidores en ' + zona + '.</div>') + '</div>';
+      };
+      var cap = l.filter(function (x) { return x.cap / x.n >= .5; }), inte = l.filter(function (x) { return x.cap / x.n < .5; });
+      q('#rpRows').innerHTML = l.length ? '<div class="rp-cols">' + col('Capital', cap, 'cap') + col('Interior', inte, 'int') + '</div>'
+        : '<div class="tp-wait">' + (lista.length ? 'Ningún repartidor coincide con la búsqueda.' : 'No hay repartidores tildados con entregas en este período. Configuralos con el botón de arriba.') + '</div>';
+      crecer(qa('#rpRows .ot-bar__t span'), { anim: GS && animar !== false, delay: .1, stagger: .02 });
+      if (GS && animar !== false) gsap.fromTo(qa('#rpRows .rp-split').slice(0, 18), { scaleX: 0, transformOrigin: '0% 50%' }, { scaleX: 1, duration: .8, stagger: .03, delay: .2, ease: 'expo.out', clearProps: 'transform' });
+      if (GS && animar !== false) gsap.from(qa('#rpRows .rp-col'), { opacity: 0, y: 14, duration: .45, stagger: .1, ease: 'power3.out', clearProps: 'transform,opacity' });
+      if (GS && animar !== false) gsap.fromTo(qa('#rpRows .rp-row').slice(0, 24), { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: .4, stagger: .03, ease: 'power3.out', clearProps: 'transform,opacity' });
       qa('#rpRows .rp-row').forEach(function (r) {
         r.addEventListener('click', function () {
           var x = U[r.dataset.u]; DET.q = ''; DET.estado = DET.zona = DET.depto = DET.vend = DET.cond = ''; DET.limit = 200;
@@ -1465,7 +1482,7 @@
     qa('#rpOrd button').forEach(function (b) { b.addEventListener('click', function () { if (REP.orden === b.dataset.o) return; REP.orden = b.dataset.o; pintar(true); }); });
     q('#rpQ').addEventListener('input', function () { REP.q = this.value; pintar(false); });
     var bc = q('#rpCfg'); if (bc) bc.addEventListener('click', function () { configRepartidores(body); });
-    var kv = q('.mm-k [data-p]', body); if (kv) animCount(kv, +kv.dataset.p, function (v) { return pf(v); }, 1.1);
+    qa('.mm-k [data-p]', body).forEach(function (kv) { animCount(kv, +kv.dataset.p, function (v) { return pf(v); }, 1.1); });
     if (GS && entrada !== false) {
       gsap.from(qa('.mm-k', body), { opacity: 0, y: 16, duration: .45, stagger: .07, ease: 'power3.out', clearProps: 'transform,opacity' });
       gsap.from(qa('.mm-k__i', body), { scale: 0, rotation: -20, duration: .5, stagger: .07, delay: .1, ease: 'back.out(2.4)', clearProps: 'transform' });
