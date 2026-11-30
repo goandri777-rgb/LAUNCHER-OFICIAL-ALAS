@@ -2835,3 +2835,15 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--alas-bg);color:va
 .rg.int .rg-pos.top{background:linear-gradient(135deg,#063F4C,#1597A8)}
 .rg-x{display:block;bottom:-32px}
 .rg-b b{display:inline-flex;align-items:center;gap:4px}
+/* Repartidores: carga centrada y posición junto al nombre */
+.rp-load{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:60vh}
+.rp-load__c{position:relative;width:76px;height:76px}
+.rp-load__c svg{width:100%;height:100%;transform:rotate(-90deg)}
+.rp-load__c .bg{fill:none;stroke:#E6EEF7;stroke-width:5}
+.rp-load__c .fg{fill:none;stroke:#1466B0;stroke-width:5;stroke-linecap:round}
+.rp-load__c b{position:absolute;inset:0;display:grid;place-items:center;font-family:Sora,Inter,sans-serif;font-size:16px;font-weight:800;color:#0B2A4A}
+.rp-load > span{font-size:12.5px;font-weight:700;color:var(--alas-text-3)}
+.rg-x{display:flex;align-items:center;justify-content:center;gap:3px;width:100%;max-width:none;left:0;transform:none}
+.rg-x > span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rg-x .rg-pos{min-width:15px;height:15px;font-size:9px}
+.rg.int .rg-x{font-size:9.5px}

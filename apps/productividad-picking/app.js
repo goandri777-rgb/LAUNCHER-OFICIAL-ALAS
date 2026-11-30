@@ -1388,10 +1388,14 @@
     var meses = TODOS ? MONTHS.slice() : [CUR];
     var falta = meses.filter(function (m) { return !ENTCACHE[m]; });
     if (falta.length) {
-      body.innerHTML = '<div class="ot-card rp-wait"><div class="tp-wait"><span></span><b id="rpW">Buscando las entregas de los repartidores… 0%</b></div></div>';
+      var R = 26, C2 = (2 * Math.PI * R).toFixed(1);
+      body.innerHTML = '<div class="rp-load"><div class="rp-load__c"><svg viewBox="0 0 64 64"><circle class="bg" cx="32" cy="32" r="' + R + '"/><circle class="fg" id="rpRing" cx="32" cy="32" r="' + R + '" stroke-dasharray="' + C2 + '" stroke-dashoffset="' + C2 + '"/></svg><b id="rpW">0%</b></div><span>Cargando repartidores</span></div>';
+      if (GS) gsap.from('.rp-load', { opacity: 0, scale: .9, duration: .4, ease: 'back.out(1.8)' });
+      var rpSt = { v: 0 }, rpTw = null, rpIr = function (p) { if (!GS) { rpSt.v = p; pintaR(); return; } if (rpTw) rpTw.kill(); rpTw = gsap.to(rpSt, { v: p, duration: .35, ease: 'power2.out', onUpdate: pintaR }); };
+      var pintaR = function () { var w = q('#rpW'), r = q('#rpRing'); if (w) w.textContent = Math.round(rpSt.v) + '%'; if (r) r.setAttribute('stroke-dashoffset', (C2 * (1 - rpSt.v / 100)).toFixed(1)); };
       (async function () {
         for (var k = 0; k < falta.length; k++) {
-          await entregasMes(falta[k], function (fr) { var w = q('#rpW'); if (w) w.textContent = 'Buscando las entregas de los repartidores… ' + Math.round((k + fr) / falta.length * 100) + '%'; });
+          await entregasMes(falta[k], function (fr) { rpIr((k + fr) / falta.length * 100); });
           if (VIEW !== 'repartidores') return;
         }
         renderRepartidores(body, entrada);
@@ -1452,9 +1456,9 @@
             arr.map(function (x, ix) {
               var tot2 = x.comp + x.inc, h = tot2 / mx * 100, hc = tot2 ? x.comp / tot2 * 100 : 0;
               return '<div class="rg-c" data-u="' + esc(x.u) + '" tabindex="0" role="button">' +
-                '<div class="rg-b" style="height:' + h.toFixed(1) + '%"><b><i class="rg-pos' + (ix < 3 ? ' top' : '') + '">' + (ix + 1) + '</i>' + nf(tot2) + '</b><span class="no" style="height:' + (100 - hc).toFixed(1) + '%"></span><span class="ok" style="height:' + hc.toFixed(1) + '%"></span></div>' +
+                '<div class="rg-b" style="height:' + h.toFixed(1) + '%"><b>' + nf(tot2) + '</b><span class="no" style="height:' + (100 - hc).toFixed(1) + '%"></span><span class="ok" style="height:' + hc.toFixed(1) + '%"></span></div>' +
                 '<em class="rg-p" style="color:' + semColor(x.pc) + '">' + (x.pc == null ? '—' : pf(x.pc, 0)) + '</em>' +
-                '<span class="rg-x" title="' + esc(x.nom) + '">' + esc(x.nom) + '</span></div>';
+                '<span class="rg-x" title="' + (ix + 1) + '. ' + esc(x.nom) + '"><i class="rg-pos' + (ix < 3 ? ' top' : '') + '">' + (ix + 1) + '</i><span>' + esc(x.nom) + '</span></span></div>';
             }).join('') + '</div></div>';
       };
       var cap = l.filter(function (x) { return x.cap / x.n >= .5; }), inte = l.filter(function (x) { return x.cap / x.n < .5; });
