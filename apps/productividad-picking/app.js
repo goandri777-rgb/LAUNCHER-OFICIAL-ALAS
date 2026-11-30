@@ -1202,6 +1202,84 @@
      ════════════════════════════════════════════════════════════ */
   function mediana(a) { if (!a.length) return null; var b = a.slice().sort(function (x, y) { return x - y; }), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; }
 
+  /* ── Tiempos: ¿qué impide llegar a la meta? ──
+     Cada pedido evaluado que NO está en tiempo y forma cae en una sola causa:
+     no entregado (06) · solo tarde · solo incompleto · tarde e incompleto.
+     De los tarde se busca la etapa que más se pasó de su tiempo habitual
+     (comparada con los pedidos que sí llegaron a tiempo). */
+  function causasHtml(evs) {
+    var meta = +CFG.meta_otif || 85, eva = evs.filter(function (o) { return o.estado === 'evaluado'; }), N = eva.length;
+    if (!N) return '';
+    var ok = eva.filter(function (o) { return o.otif; }).length, pct = ok / N * 100, faltan = Math.max(0, Math.ceil(meta / 100 * N - 1e-9) - ok);
+    var c = { noEnt: [], tarde: [], inc: [], ambos: [] };
+    eva.forEach(function (o) {
+      if (o.otif) return;
+      if (o.noEnt) c.noEnt.push(o); else if (!o.ot && !o.inf) c.ambos.push(o); else if (!o.ot) c.tarde.push(o); else c.inc.push(o);
+    });
+    var fallas = N - ok;
+    // si se corrigiera cada causa, ¿cuánto subiría?
+    var gan = function (n) { return n / N * 100; };
+    var CAUS = [
+      ['tarde', 'Llegaron fuera de plazo', 'completos, pero tarde', '#F59E0B'],
+      ['inc', 'Llegaron incompletos', 'a tiempo, pero con faltantes', '#8B5CF6'],
+      ['ambos', 'Tarde e incompletos', 'las dos cosas', '#DC2626'],
+      ['noEnt', 'No entregados', 'reparto fallido (etapa 06)', '#64748B']
+    ].filter(function (x) { return c[x[0]].length; }).sort(function (a, b) { return c[b[0]].length - c[a[0]].length; });
+    // etapa que más se pasó en los pedidos tarde
+    var etapas = TRAMOS.filter(function (t) { return OPC.autor || t[0] !== 'lib'; });
+    var base = {}; etapas.forEach(function (t) { base[t[0]] = mediana(eva.filter(function (o) { return o.ot && o.tramos[t[0]] != null; }).map(function (o) { return o.tramos[t[0]]; })) || 0; });
+    var culpa = {}, tardes = c.tarde.concat(c.ambos);
+    tardes.forEach(function (o) {
+      var mx = null, mv = 0;
+      etapas.forEach(function (t) { var v = o.tramos[t[0]]; if (v == null) return; var ex = v - base[t[0]]; if (ex > mv) { mv = ex; mx = t[0]; } });
+      if (mx) culpa[mx] = (culpa[mx] || 0) + 1;
+    });
+    var culpaL = etapas.map(function (t) { return { t: t, n: culpa[t[0]] || 0 }; }).filter(function (x) { return x.n; }).sort(function (a, b) { return b.n - a.n; });
+    var totC = culpaL.reduce(function (a, x) { return a + x.n; }, 0) || 1;
+    // motivos de los faltantes en los incompletos
+    var incDocs = {}; c.inc.concat(c.ambos).forEach(function (o) { incDocs[o.p.doc_vtas] = 1; });
+    var mot = {}; MOTIVOS.forEach(function (l) { if (!incDocs[l.doc_vtas]) return; var k = motivoTxt(l.motivo_rechazo); mot[k] = mot[k] || {}; mot[k][l.doc_vtas] = 1; });
+    var motL = Object.keys(mot).map(function (k) { return { k: k, n: Object.keys(mot[k]).length }; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 4);
+    var nInc = c.inc.length + c.ambos.length, sinLinea = nInc - Object.keys(incDocs).filter(function (d) { return Object.keys(mot).some(function (k) { return mot[k][d]; }); }).length;
+    var top = CAUS[0], topEt = culpaL[0];
+    var frase = faltan ? 'Faltan <b>' + nf(faltan) + '</b> pedidos para el ' + pf(meta, 0) + '. La causa principal: <b>' + esc(top[1].toLowerCase()) + '</b> (' + nf(c[top[0]].length) + ')' + (topEt && (top[0] === 'tarde' || top[0] === 'ambos') ? ', sobre todo por <b>' + esc(topEt.t[1].toLowerCase()) + '</b>' : '') + '.' : 'Se alcanzó la meta del ' + pf(meta, 0) + '.';
+    return '<div class="ot-card cz" id="tpCausas">' +
+      '<div class="ot-card__h"><h3>¿Qué impide llegar al ' + pf(meta, 0) + '?</h3><small>' + esc(mesLbl(CUR)) + ' · ' + nf(N) + ' pedidos evaluados</small></div>' +
+      '<div class="cz-top"><div class="cz-kpi"><span class="cz-kpi__v" data-p="' + pct + '">' + pf(pct) + '</span><span class="cz-kpi__l">en tiempo y forma</span>' +
+        '<div class="cz-meter"><span data-w="' + Math.min(100, pct).toFixed(1) + '"></span><em style="left:' + meta + '%"><i>' + pf(meta, 0) + '</i></em></div></div>' +
+        '<p class="cz-frase">' + frase + '</p></div>' +
+      '<div class="cz-grid">' +
+        '<div class="cz-col"><div class="cz-t">Por qué no cumplen · ' + nf(fallas) + ' pedidos</div>' +
+          '<div class="cz-stack">' + CAUS.map(function (x) { return '<span style="background:' + x[3] + '" data-w="' + (c[x[0]].length / fallas * 100).toFixed(2) + '" title="' + esc(x[1]) + ': ' + nf(c[x[0]].length) + '"></span>'; }).join('') + '</div>' +
+          CAUS.map(function (x) {
+            var n = c[x[0]].length;
+            return '<div class="cz-r"><i style="background:' + x[3] + '"></i><div class="cz-r__n"><b>' + esc(x[1]) + '</b><small>' + esc(x[2]) + '</small></div><div class="cz-r__v"><b>' + nf(n) + '</b><small>' + pf(n / fallas * 100, 0) + ' de las fallas</small></div><div class="cz-r__g" title="Si estos pedidos hubieran cumplido, el porcentaje subiría a ' + pf(pct + gan(n)) + '">+' + nf(gan(n), 1) + ' pts</div></div>';
+          }).join('') +
+        '</div>' +
+        '<div class="cz-col"><div class="cz-t">Pedidos tarde · etapa que más se pasó</div>' +
+          (culpaL.length ? culpaL.map(function (x) {
+            return '<div class="cz-b"><span class="tp-ico">' + STG_ICO[x.t[0]] + '</span><div class="cz-b__m"><div class="cz-b__h"><b>' + esc(x.t[1]) + '</b><em>' + nf(x.n) + ' · ' + pf(x.n / totC * 100, 0) + '</em></div><div class="cz-b__t"><span data-w="' + (x.n / culpaL[0].n * 100).toFixed(1) + '"></span></div></div></div>';
+          }).join('') + '<div class="cz-note">Comparado con el tiempo habitual de los pedidos que sí llegaron a tiempo</div>' : '<div class="cz-note">No hay pedidos tarde.</div>') +
+          (motL.length ? '<div class="cz-t cz-t2">Pedidos incompletos · motivo del faltante</div>' + motL.map(function (m) {
+            return '<div class="cz-m"><span>' + esc(m.k) + '</span><b>' + nf(m.n) + '</b></div>';
+          }).join('') + (sinLinea > 0 ? '<div class="cz-note">' + nf(sinLinea) + ' incompletos fueron entregados con menos cantidad (sin línea pendiente)</div>' : '') : '') +
+        '</div>' +
+      '</div></div>';
+  }
+  function animarCausas(entrada) {
+    var box = q('#tpCausas'); if (!box) return;
+    var an = GS && entrada !== false;
+    crecer(qa('.cz-meter span, .cz-b__t span', box), { anim: an, delay: .2, stagger: .06, dur: .9 });
+    var st = qa('.cz-stack span', box);
+    st.forEach(function (sp) { sp.style.width = sp.dataset.w + '%'; });
+    var v = q('.cz-kpi__v', box); if (v) animCount(v, parseFloat(v.dataset.p), function (x) { return pf(x); }, an ? 1.1 : .01);
+    if (!an) return;
+    gsap.from(st, { scaleX: 0, transformOrigin: '0% 50%', duration: .7, stagger: .1, delay: .25, ease: 'expo.out', clearProps: 'transform' });
+    gsap.from(qa('.cz-r, .cz-b, .cz-m', box), { opacity: 0, x: -10, duration: .4, stagger: .04, delay: .3, ease: 'power3.out', clearProps: 'transform,opacity' });
+    gsap.from(qa('.cz-r__g', box), { scale: .6, opacity: 0, duration: .4, stagger: .05, delay: .6, ease: 'back.out(2.6)', clearProps: 'transform,opacity' });
+    gsap.from(q('.cz-frase', box), { opacity: 0, y: 8, duration: .45, delay: .15, ease: 'power3.out', clearProps: 'transform,opacity' });
+  }
+
   /* ── Tiempos: etapa más lenta de cada mes (mapa de calor) ──
      Tramos = los mismos pasos de la línea de tiempo de la ficha del pedido. */
   var LT_TRAMOS = [
@@ -1525,6 +1603,7 @@
         '<div class="th-track"><div class="th-bar"><i data-w="' + thPos.toFixed(1) + '"></i></div><div class="th-ends"><span>Carga del pedido</span><span>Plazo · ' + plazo(slaProm == null ? null : Math.round(slaProm * 10) / 10) + '</span></div></div>' +
         '<div class="th-side">' + (thMarg == null ? '' : '<span class="st-meta ' + (thMarg >= 0 ? 'ok' : 'bad') + '"><i></i>' + tiempo(Math.abs(thMarg)) + (thMarg >= 0 ? ' antes del plazo' : ' después del plazo') + '</span>') + '<small>' + nf(g.ciclos.length) + ' pedidos entregados</small></div>' +
       '</div>' +
+      causasHtml(evs) +
       '<div class="ot-grid2 tp-grid">' +
         '<div class="ot-card" id="tpEtapas"><div class="ot-card__h"><h3>Tiempo por etapa</h3><small>tocá una etapa para ver sus pedidos</small></div>' +
           '<div class="tp-rows">' + filas.map(function (f) {
@@ -1547,6 +1626,7 @@
       '</div>';
     wireConfigHorario(body);
     wireEtapas(body, 'tiempos');
+    animarCausas(entrada);
     pintarEtapasMes(entrada);
     pintarMateriales(evs, entrada);
     var bars = qa('#tpEtapas .tp-bar span, #tpDist .tp-col__bar span, #tpHero .th-bar i');
