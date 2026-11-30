@@ -2760,3 +2760,37 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--alas-bg);color:va
 .rp-row.rp3 .rp-m__h b{font-size:14px}
 .rp-0{color:#CBD5E1}
 @media(max-width:1300px){.rp-cols{grid-template-columns:1fr}}
+
+/* Repartidores v4: gráficos de barras Capital / Interior */
+.rg-leg{display:flex;gap:16px;align-items:center;margin:2px 4px 10px;font-size:11.5px;font-weight:700;color:var(--alas-text-2)}
+.rg-leg span{display:inline-flex;align-items:center;gap:6px}
+.rg-leg i{width:12px;height:12px;border-radius:4px}
+.rg-leg i.ok{background:linear-gradient(180deg,#0B4F8A,#5FA3DD)}.rg-leg i.no{background:#FCA5A5}
+.rg-leg .mut{margin-left:auto;color:var(--alas-text-3);font-weight:600}
+.rg{border:1px solid #E6EEF7;border-radius:16px;padding:14px 16px 10px;margin-bottom:14px;background:#fff}
+.rg-h{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:12px 16px;border-radius:12px;color:#fff;background:var(--ot-grad);margin-bottom:12px}
+.rg.int .rg-h{background:linear-gradient(135deg,#063F4C,#0E7490 55%,#1597A8)}
+.rg-t{display:flex;align-items:center;gap:9px}
+.rg-t svg{width:20px;height:20px}
+.rg-t b{font-family:Sora,Inter,sans-serif;font-size:17px}
+.rg-t span{font-size:11.5px;font-weight:600;opacity:.8}
+.rg-k{display:flex;gap:0}
+.rg-k > div{display:flex;flex-direction:column;align-items:flex-end;padding:0 16px;border-left:1px solid rgba(255,255,255,.18)}
+.rg-k > div:first-child{border-left:0}
+.rg-k b{font-family:Sora,Inter,sans-serif;font-size:18px;font-weight:800;line-height:1.1}
+.rg-k b.ok{color:#BBF7D0}.rg-k b.no{color:#FECACA}.rg-k b.sc{color:#FDE68A}
+.rg-k span{font-size:9.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;opacity:.75;white-space:nowrap}
+.rg-ch{position:relative;display:flex;align-items:flex-end;gap:8px;height:230px;padding:22px 0 0 34px;margin-bottom:40px}
+.rg-gl{position:absolute;left:34px;right:0;height:0;border-top:1px dashed #E6EEF7;pointer-events:none}
+.rg-gl em{position:absolute;left:-34px;top:-7px;width:28px;text-align:right;font-style:normal;font-size:9.5px;font-weight:700;color:#94A3B8}
+.rg-c{position:relative;flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;cursor:pointer}
+.rg-b{position:relative;width:70%;max-width:42px;display:flex;flex-direction:column;border-radius:8px 8px 4px 4px;overflow:visible;transition:filter .2s,transform .2s}
+.rg-b span{display:block;width:100%}
+.rg-b .ok{background:linear-gradient(180deg,#0B4F8A,#5FA3DD);border-radius:0 0 4px 4px}
+.rg-b .no{background:#FCA5A5;border-radius:8px 8px 0 0}
+.rg-b b{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);margin-bottom:3px;font-size:11px;font-weight:800;color:#334155;white-space:nowrap}
+.rg-c:hover .rg-b{filter:brightness(1.08);transform:translateY(-2px)}
+.rg-p{position:absolute;bottom:-18px;font-style:normal;font-size:10.5px;font-weight:800}
+.rg-x{position:absolute;bottom:-36px;left:50%;transform:translateX(-50%);max-width:100%;font-size:10px;font-weight:700;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.mm-tip > b em{font-weight:700}
+@media(max-width:1300px){.rg-k > div{padding:0 10px}.rg-k b{font-size:15px}}
