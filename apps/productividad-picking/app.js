@@ -637,7 +637,7 @@
             '<div class="ot-st"><b>' + nf(g.total) + '</b><span>Pedidos del mes</span></div>' +
           '</div>' +
         '</div>' +
-        ladoHtml(evs, g, meta) +
+        evoHtml(meta) +
       '</div>' +
 
       '<div class="ot-tiles">' +
@@ -711,7 +711,51 @@
       card('cardIn', 'Completos', 'llegaron sin faltantes', 'mIn', 'bIn', g.inf, g.evaluados, nf(g.evaluados - g.inf) + ' con faltantes') +
     '</div>';
   }
+  /* Resumen: evolución mensual con el % de cada mes (enero a diciembre) */
+  function evoHtml(meta) {
+    var Y = (CUR || '').slice(0, 4), ref = TODOS ? null : CUR;
+    var meses = MESES.map(function (m, i) {
+      var ym = Y + '-' + pad(i + 1), ev = TCACHE[ym] || (ym === CUR && !TODOS ? EVS : null);
+      if (!ev) return { i: i, ym: ym, p: null };
+      var g = CALC.resumen(ev.filter(enScope));
+      return { i: i, ym: ym, p: g.evaluados ? g.pOtif : null, n: g.evaluados };
+    });
+    var con = meses.filter(function (x) { return x.p != null; });
+    var prom = con.length ? con.reduce(function (a, x) { return a + x.p; }, 0) / con.length : null;
+    var mejor = con.slice().sort(function (a, b) { return b.p - a.p; })[0], peor = con.slice().sort(function (a, b) { return a.p - b.p; })[0];
+    var lo = 40, Yp = function (v) { return Math.max(0, Math.min(100, (v - lo) / (100 - lo) * 100)); };
+    return '<div class="ot-blue alt evo" id="cardEvo">' +
+      '<span hidden><b id="mOt"></b><b id="mIn"></b><i id="bOt"></i><i id="bIn"></i></span>' +
+      '<div class="evo-h"><div class="ot-lbl">Evolución mensual · ' + Y + '</div><span class="evo-m"><i></i>Meta ' + pf(meta, 0) + '</span></div>' +
+      '<div class="evo-ch"><div class="evo-plot"><div class="evo-meta" style="bottom:' + Yp(meta).toFixed(1) + '%"></div></div>' +
+        meses.map(function (x) {
+          var cls = x.p == null ? ' vacio' : (x.ym === ref ? ' cur' : '') + (x.p >= meta ? ' ok' : '');
+          return '<div class="evo-c' + cls + '" data-ym="' + x.ym + '"' + (x.p == null ? '' : ' title="' + MESES[x.i] + ' · ' + pf(x.p) + ' · ' + nf(x.n) + ' pedidos"') + '>' +
+            (x.p == null ? '' : '<b style="bottom:calc(' + Yp(x.p).toFixed(1) + '% + 4px)" data-p="' + x.p + '">' + Math.round(x.p) + '%</b><span class="evo-b" data-h="' + Yp(x.p).toFixed(1) + '"></span>') +
+            '<em>' + MESES[x.i].slice(0, 3) + '</em></div>';
+        }).join('') + '</div>' +
+      '<div class="evo-f">' +
+        '<div><b>' + pf(prom) + '</b><span>Promedio</span></div>' +
+        '<div><b>' + (mejor ? MESES[mejor.i] + ' · ' + pf(mejor.p) : '—') + '</b><span>Mejor mes</span></div>' +
+        '<div><b>' + (peor ? MESES[peor.i] + ' · ' + pf(peor.p) : '—') + '</b><span>Peor mes</span></div>' +
+      '</div></div>';
+  }
+  function animarEvo(entrada) {
+    var c = q('#cardEvo'); if (!c) return;
+    var bs = qa('.evo-b', c);
+    bs.forEach(function (b) { b.style.height = b.dataset.h + '%'; });
+    qa('.evo-c[data-ym]', c).forEach(function (col) {
+      if (col.classList.contains('vacio')) return;
+      col.addEventListener('click', function () { var ym = col.dataset.ym; if (ym === CUR && !TODOS) return; irMes(ym, ym > CUR ? 1 : -1); });
+    });
+    if (!GS || entrada === false) return;
+    gsap.fromTo(bs, { scaleY: 0, transformOrigin: '50% 100%' }, { scaleY: 1, duration: .9, stagger: .06, delay: .3, ease: 'expo.out', clearProps: 'transform' });
+    qa('.evo-c b', c).forEach(function (b, i) { var o = { v: 0 }, fin = +b.dataset.p; gsap.fromTo(b, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: .4, delay: .5 + i * .06, ease: 'power2.out' }); gsap.to(o, { v: fin, duration: .9, delay: .4 + i * .06, ease: 'power2.out', onUpdate: function () { b.textContent = Math.round(o.v) + '%'; } }); });
+    gsap.from(q('.evo-meta', c), { scaleX: 0, transformOrigin: '0% 50%', duration: .9, delay: .9, ease: 'power2.inOut' });
+    gsap.from(qa('.evo-f > div', c), { opacity: 0, y: 8, duration: .4, stagger: .08, delay: .7, ease: 'power3.out', clearProps: 'transform,opacity' });
+  }
   function animarLado(entrada) {
+    animarEvo(entrada);
     var bar = q('#mzBar'), v = q('#mzPct');
     if (bar) bar.style.width = bar.dataset.w + '%';
     if (v) animCount(v, parseFloat(v.dataset.p), function (x) { return pf(x); }, GS && entrada !== false ? 1.2 : .01);
