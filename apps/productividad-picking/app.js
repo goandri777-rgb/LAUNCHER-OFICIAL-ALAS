@@ -685,13 +685,12 @@
   }
   // KPI principal (derecha del anillo): "de cada 100 pedidos" en 100 puntos
   function mezclaHtml(evs) {
-    var m = repartoEval(evs), N = m.N || 1, meta = +CFG.meta_otif || 85, ok = Math.round(m.ok / N * 100);
-    var faltan = Math.max(0, Math.ceil(meta / 100 * N - 1e-9) - m.ok), dots = '';
-    for (var i = 0; i < 100; i++) dots += '<i class="' + (i < ok ? 'on' : i < meta ? 'gap' : '') + '"></i>';
-    return '<div class="mz2">' +
-      '<p class="mz2-t">De cada <b>100</b> pedidos, <b class="ok" data-n="' + ok + '">' + ok + '</b> llegan <u>a tiempo y completos</u></p>' +
-      '<div class="mz2-d">' + dots + '</div>' +
-      '<div class="mz2-l"><span><i class="on"></i>Cumplen</span><span><i class="gap"></i>Faltan para el ' + pf(meta, 0) + ' · <b>' + nf(faltan) + '</b> pedidos</span></div>' +
+    var m = repartoEval(evs), N = m.N || 1, meta = +CFG.meta_otif || 85, p = m.ok / N * 100;
+    var faltan = Math.max(0, Math.ceil(meta / 100 * N - 1e-9) - m.ok);
+    return '<div class="mz3">' +
+      '<div class="mz3-h"><span>En tiempo y forma</span><b id="mzPct" data-p="' + p + '">0%</b></div>' +
+      '<div class="mz3-bar"><span id="mzBar" data-w="' + Math.min(100, p).toFixed(1) + '"></span><em style="left:' + meta + '%"><i>Meta ' + pf(meta, 0) + '</i></em></div>' +
+      '<div class="mz3-f"><span><b>' + nf(m.ok) + '</b> de ' + nf(m.N) + ' pedidos</span><span class="gap">Faltan <b>' + nf(faltan) + '</b> para el ' + pf(meta, 0) + '</span></div>' +
     '</div>';
   }
   // Tarjetas al lado: A tiempo y Completos, breves
@@ -711,16 +710,17 @@
     '</div>';
   }
   function animarLado(entrada) {
-    var mz = q('.mz2'); if (!mz || !GS || entrada === false) return;
-    var on = qa('.mz2-d i.on', mz), gap = qa('.mz2-d i.gap', mz), rest = qa('.mz2-d i:not(.on):not(.gap)', mz);
-    gsap.fromTo(qa('.mz2-d i', mz), { scale: 0, opacity: 0 }, { scale: 1, opacity: 1, duration: .35, stagger: { each: .008, from: 'start' }, delay: .3, ease: 'back.out(2.4)', clearProps: 'transform,opacity' });
-    gsap.fromTo(gap, { backgroundColor: 'rgba(255,255,255,.12)' }, { backgroundColor: 'rgba(253,230,138,.55)', duration: .5, stagger: .02, delay: 1.3, ease: 'power1.out', clearProps: 'backgroundColor' });
-    var nb = q('.mz2-t b.ok', mz); if (nb) animCount(nb, +nb.dataset.n, function (v) { return Math.round(v); }, 1.1);
-    gsap.from(q('.mz2-t', mz), { opacity: 0, y: 10, duration: .5, delay: .15, ease: 'power3.out', clearProps: 'transform,opacity' });
-    gsap.from(q('.mz2-l', mz), { opacity: 0, duration: .4, delay: 1.2, ease: 'power1.out', clearProps: 'opacity' });
+    var bar = q('#mzBar'), v = q('#mzPct');
+    if (bar) bar.style.width = bar.dataset.w + '%';
+    if (v) animCount(v, parseFloat(v.dataset.p), function (x) { return pf(x); }, GS && entrada !== false ? 1.2 : .01);
+    if (!GS || entrada === false) return;
+    if (bar) gsap.fromTo(bar, { width: '0%' }, { width: bar.dataset.w + '%', duration: 1.2, delay: .3, ease: 'power3.out' });
+    gsap.from(qa('.mz3-h, .mz3-f'), { opacity: 0, y: 8, duration: .45, stagger: .1, delay: .2, ease: 'power3.out', clearProps: 'transform,opacity' });
+    gsap.from(q('.mz3-bar em'), { opacity: 0, y: -6, duration: .4, delay: 1.1, ease: 'back.out(2.4)', clearProps: 'transform,opacity' });
     gsap.from(qa('.ld2'), { opacity: 0, y: 16, scale: .97, duration: .55, stagger: .1, delay: .1, ease: 'power3.out', clearProps: 'transform,opacity' });
     gsap.from(qa('.ld2-f'), { opacity: 0, y: 6, duration: .4, stagger: .1, delay: .7, ease: 'power2.out', clearProps: 'transform,opacity' });
   }
+
 
 
   /* Resumen: dos tarjetas que explican cómo se arma el porcentaje */

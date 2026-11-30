@@ -2601,3 +2601,19 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--alas-bg);color:va
 .ld2-f{display:flex;justify-content:space-between;gap:10px;margin-top:auto;padding-top:14px;font-size:12px;font-weight:600;opacity:.88}
 .ld2-f b{font-weight:800}
 .ld2-f .bad{color:#FECACA;font-weight:800}
+/* KPI principal: una sola barra "En tiempo y forma" */
+.mz3{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:12px}
+.mz3-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.mz3-h span{font-size:12px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;opacity:.85}
+.mz3-h b{font-family:Sora,Inter,sans-serif;font-size:34px;font-weight:800;letter-spacing:-1px;line-height:1}
+.mz3-bar{position:relative;height:14px;border-radius:99px;background:rgba(255,255,255,.14)}
+.mz3-bar span{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:inherit;background:linear-gradient(90deg,#9FD3FF,#fff);box-shadow:0 0 14px rgba(159,211,255,.5)}
+.mz3-bar em{position:absolute;top:-6px;bottom:-6px;width:2px;background:#FDE68A;border-radius:2px}
+.mz3-bar em i{position:absolute;top:-18px;left:50%;transform:translateX(-50%);font-style:normal;font-size:10px;font-weight:800;color:#FDE68A;white-space:nowrap}
+.mz3-f{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;font-weight:600;opacity:.88}
+.mz3-f b{font-weight:800}
+.mz3-f .gap{color:#FDE68A}
+.mz3-h b{display:none}
+.mz3-bar em i{top:auto;bottom:-20px}
+.mz3-f{margin-top:6px}
+.mz3-bar em i{display:none}
