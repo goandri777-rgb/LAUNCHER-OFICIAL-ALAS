@@ -47,11 +47,47 @@
     var o = { v: 0 };
     node._ct = gsap.to(o, { v: to, duration: dur || 1, ease: 'power2.out', onUpdate: function () { node.textContent = fmtFn(o.v); }, onComplete: function () { node.textContent = fmtFn(to); } });
   }
+  var _toast = null;
   function toast(msg, err) {
-    var t = el('<div class="toast ' + (err ? 'toast--err' : '') + '">' + esc(msg) + '</div>');
-    document.body.appendChild(t);
-    requestAnimationFrame(function () { t.classList.add('show'); });
-    setTimeout(function () { t.classList.remove('show'); setTimeout(function () { t.remove(); }, 300); }, 3000);
+    if (_toast) { var v = _toast; _toast = null; if (window.gsap) gsap.to(v, { opacity: 0, y: -10, duration: .18, ease: 'power1.in', onComplete: function () { v.remove(); } }); else v.remove(); }
+    var ico = err ? '<path d="M12 8v5M12 16.5h.01"/><circle cx="12" cy="12" r="9"/>' : '<path d="M5 12.5l4.2 4.2L19 7"/>';
+    var t = el('<div class="ntf' + (err ? ' ntf--err' : '') + '" role="status"><span class="ntf__i"><svg fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">' + ico + '</svg></span><span class="ntf__t">' + esc(msg) + '</span><i class="ntf__bar"></i></div>');
+    document.body.appendChild(t); _toast = t;
+    var dur = 2.8;
+    if (!window.gsap) { setTimeout(function () { t.remove(); }, dur * 1000); return; }
+    gsap.fromTo(t, { opacity: 0, y: -18, scale: .96 }, { opacity: 1, y: 0, scale: 1, duration: .45, ease: 'back.out(1.8)' });
+    gsap.fromTo(q('.ntf__i', t), { scale: 0, rotation: -40 }, { scale: 1, rotation: 0, duration: .45, delay: .1, ease: 'back.out(2.6)' });
+    gsap.fromTo(q('.ntf__bar', t), { scaleX: 1 }, { scaleX: 0, duration: dur, ease: 'none', transformOrigin: '0% 50%' });
+    gsap.to(t, { opacity: 0, y: -12, scale: .97, duration: .3, delay: dur, ease: 'power2.in', onComplete: function () { t.remove(); if (_toast === t) _toast = null; } });
+  }
+
+  // Cambio de filtro: anillo de carga sobre el contenido mientras se recalcula; después entra la página nueva
+  var _filtrando = false;
+  function conCarga(fn) {
+    var body = q('#otBody');
+    if (!body || !window.gsap) { fn(); return; }
+    if (_filtrando) { fn(); return; }
+    _filtrando = true;
+    var rc = body.getBoundingClientRect();
+    var ov = el('<div class="fl-ov"><div class="fl-spin"><svg viewBox="0 0 48 48"><circle class="bg" cx="24" cy="24" r="19"/><circle class="fg" cx="24" cy="24" r="19"/></svg></div></div>');
+    ov.style.left = rc.left + 'px'; ov.style.top = Math.max(rc.top, 0) + 'px'; ov.style.width = rc.width + 'px'; ov.style.height = Math.min(rc.height, window.innerHeight - Math.max(rc.top, 0)) + 'px';
+    document.body.appendChild(ov);
+    var giro = gsap.to(q('svg', ov), { rotation: 360, duration: .9, ease: 'none', repeat: -1, transformOrigin: '50% 50%' });
+    gsap.fromTo(q('.fg', ov), { strokeDashoffset: 100 }, { strokeDashoffset: 30, duration: .9, ease: 'sine.inOut', yoyo: true, repeat: -1 });
+    gsap.to(body, { opacity: .35, filter: 'blur(1.5px)', duration: .18, ease: 'power1.out' });
+    gsap.fromTo(ov, { opacity: 0 }, { opacity: 1, duration: .18 });
+    gsap.fromTo(q('.fl-spin', ov), { scale: .6 }, { scale: 1, duration: .35, ease: 'back.out(2.2)' });
+    var t0 = performance.now();
+    // dos cuadros para que el anillo se pinte antes del cálculo
+    requestAnimationFrame(function () { requestAnimationFrame(function () {
+      try { fn(); } catch (e) { console.error(e); }
+      var espera = Math.max(0, 380 - (performance.now() - t0));
+      setTimeout(function () {
+        gsap.to(q('.fl-spin', ov), { scale: .6, opacity: 0, duration: .2, ease: 'power2.in' });
+        gsap.to(ov, { opacity: 0, duration: .25, delay: .05, onComplete: function () { giro.kill(); ov.remove(); _filtrando = false; } });
+        gsap.fromTo(body, { opacity: .35, filter: 'blur(1.5px)' }, { opacity: 1, filter: 'blur(0px)', duration: .35, ease: 'power2.out', clearProps: 'opacity,filter' });
+      }, espera);
+    }); });
   }
 
   var IC = {
@@ -341,7 +377,7 @@
         SCOPE = bt.dataset.s;
         moverPillScope(true);
         if (GS) { var ic = bt.querySelector('svg'); if (ic) gsap.fromTo(ic, { rotate: -18, scale: .7 }, { rotate: 0, scale: 1, duration: .5, ease: 'back.out(2.6)', clearProps: 'transform' }); }
-        renderPagina(false);
+        conCarga(function () { renderPagina(false); });
       });
     });
     requestAnimationFrame(function () { moverPillScope(false); });
@@ -350,9 +386,8 @@
       inp.addEventListener('change', function () {
         OPC[k2] = inp.checked; guardarOpc();
         var lab = inp.closest('.opc__i'); if (GS && lab) gsap.fromTo(q('.opc__b', lab), { scale: .8 }, { scale: 1, duration: .4, ease: 'back.out(3)', clearProps: 'transform' });
-        if (k2 === 'autor') reevaluarTodo();
-        renderPagina(false);
-        toast(k2 === 'autor' ? (OPC.autor ? 'Medido desde que se carga el pedido (con autorización)' : 'Medido desde que se crea la entrega') : (OPC.prod ? 'Solo pedidos de producción (FA / FAA)' : 'Todos los pedidos'));
+        conCarga(function () { if (k2 === 'autor') reevaluarTodo(); renderPagina(false); });
+        toast(k2 === 'autor' ? (OPC.autor ? 'Desde que se carga el pedido' : 'Desde que se crea la entrega') : (OPC.prod ? 'Solo producción · FA / FAA' : 'Todos los pedidos'));
       });
     };
     var ia = q('#opcAutor'), ip = q('#opcProd');
