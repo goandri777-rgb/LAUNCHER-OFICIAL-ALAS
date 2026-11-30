@@ -1922,7 +1922,7 @@
       var mxN = Math.max.apply(null, dias.map(function (d) { return g[d].n; }));
       var lst = dias.map(function (d) { var x = g[d]; x.p = x.ok / x.n * 100; x.d = d; return x; });
       var mejor = lst.slice().sort(function (a, b) { return b.p - a.p; })[0], peor = lst.slice().sort(function (a, b) { return a.p - b.p; })[0], enMeta = lst.filter(function (x) { return x.p >= meta; }).length;
-      return '<div class="md-h"><span><b>' + nf(lst.length) + '</b> días con pedidos</span><span>Mejor día <b class="ok">' + mejor.d.slice(8) + '/' + mejor.d.slice(5, 7) + ' · ' + pf(mejor.p, 0) + '</b></span><span>Peor día <b class="no">' + peor.d.slice(8) + '/' + peor.d.slice(5, 7) + ' · ' + pf(peor.p, 0) + '</b></span><span><b>' + nf(enMeta) + '</b> días en meta</span><button type="button" class="md-go" data-ym="' + ym + '">Ver resumen del mes' + SV('<path d="M9 6l6 6-6 6"/>') + '</button></div>' +
+      return '<div class="md-h"><span><b>' + nf(lst.length) + '</b> días con pedidos</span><span>Mejor día <b class="ok">' + mejor.d.slice(8) + '/' + mejor.d.slice(5, 7) + ' · ' + pf(mejor.p, 0) + '</b></span><span>Peor día <b class="no">' + peor.d.slice(8) + '/' + peor.d.slice(5, 7) + ' · ' + pf(peor.p, 0) + '</b></span><span><b>' + nf(enMeta) + '</b> días en meta</span></div>' +
         '<div class="md-ch"><i class="md-meta" style="bottom:' + meta + '%"><em>' + pf(meta, 0) + '</em></i>' + lst.map(function (x) {
           var wd = new Date(x.d + 'T12:00:00Z').getUTCDay();
           return '<div class="md-c' + (wd === 6 ? ' sab' : '') + '" title="' + DIAS[wd] + ' ' + x.d.slice(8) + '/' + x.d.slice(5, 7) + ' · ' + pf(x.p) + ' en tiempo y forma · ' + nf(x.ok) + ' de ' + nf(x.n) + ' pedidos">' +
@@ -1947,7 +1947,6 @@
         var row = el('<table><tbody><tr class="md-row"><td colspan="8"><div class="md-box">' + diaHtml(tr.dataset.ym) + '</div></td></tr></tbody></table>').querySelector('tr');
         tr.parentNode.insertBefore(row, tr.nextSibling);
         var box = q('.md-box', row), gob = q('.md-go', row);
-        if (gob) gob.addEventListener('click', function (e) { e.stopPropagation(); irAlMes(gob.dataset.ym); });
         if (!GS) return;
         gsap.fromTo(box, { height: 0, opacity: 0 }, { height: 'auto', opacity: 1, duration: .5, ease: 'expo.out' });
         gsap.fromTo(qa('.md-b', row), { scaleY: 0, transformOrigin: '50% 100%' }, { scaleY: 1, duration: .6, stagger: .02, delay: .15, ease: 'expo.out', clearProps: 'transform' });
