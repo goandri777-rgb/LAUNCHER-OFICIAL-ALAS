@@ -412,8 +412,8 @@
         SCOPES.map(function (s) { return '<button type="button" class="seg3__btn' + (SCOPE === s[0] ? ' on' : '') + '" data-s="' + s[0] + '" style="--c:' + s[3] + '">' + IC[s[2]] + '<span>' + s[1] + '</span></button>'; }).join('') +
       '</div>' +
       '<div class="opc" id="opcBar">' +
-        '<label class="opc__i" title="Tildado: se mide desde que se carga el pedido (incluye la autorización). Sin tildar: desde que se crea la entrega."><input type="checkbox" id="opcAutor"' + (OPC.autor ? ' checked' : '') + '><span class="opc__b"><i></i></span><span>Con autorización</span></label>' +
-        '<label class="opc__i" title="Solo pedidos con artículos de producción (código terminado en FA o FAA)"><input type="checkbox" id="opcProd"' + (OPC.prod ? ' checked' : '') + '><span class="opc__b"><i></i></span><span>Producción</span></label>' +
+        '<label class="opc__i" data-tip="Medir desde que se carga el pedido"><input type="checkbox" id="opcAutor"' + (OPC.autor ? ' checked' : '') + '><span class="opc__b"><i></i></span><span>Con autorización</span></label>' +
+        '<label class="opc__i" data-tip="Solo artículos FA / FAA"><input type="checkbox" id="opcProd"' + (OPC.prod ? ' checked' : '') + '><span class="opc__b"><i></i></span><span>Producción</span></label>' +
       '</div></div>' +
       '<div class="tb3__right">' +
         '<div class="mpick" id="mPick"><button type="button" class="mpick__btn" id="mPickBtn" aria-haspopup="true" aria-expanded="false">' + IC_CAL + '<span id="mnCur">' + esc(periodoLbl()) + '</span>' + IC_CHEV + '</button></div>' +
