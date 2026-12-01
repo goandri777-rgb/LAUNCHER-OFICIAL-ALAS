@@ -221,7 +221,8 @@
     var S = scoped(sc), mi = D.cur_month - 1, y = D.cur_year, hoy = hoyDate();
     var bm = bdaysMonth(y, mi), bd_tot = bm.tot, bd_el = Math.min(bdaysElapsed(y, mi, hoy), bd_tot), bd_rest = bd_tot - bd_el;
     var ps = pesoSabado(S.daily), w = bdW(y, mi, hoy, ps);
-    var fact = S.v26[mi], meta = S.meta[mi], proyMes = w.el > 0 ? fact / w.el * w.tot : fact;
+    var hasMonthData = !virtualCurrent;
+    var fact = hasMonthData ? S.v26[mi] : 0, meta = S.meta[mi], proyMes = hasMonthData ? (w.el > 0 ? fact / w.el * w.tot : fact) : 0;
     // 2) Mes vs 2025 AL MISMO DÍA HÁBIL (no contra el mes completo)
     var mesYoYFull = S.v25[mi], mesYoY, yoyExacto = false;
     if (S.dprev && S.dprev.length) {
@@ -234,21 +235,35 @@
       // snapshot viejo sin el diario de 2025: se estima con la misma proporción de días hábiles
       mesYoY = w.tot > 0 ? mesYoYFull * w.el / w.tot : mesYoYFull;
     }
-    var varYoY = pct(fact - mesYoY, mesYoY);
+    var varYoY = hasMonthData ? pct(fact - mesYoY, mesYoY) : 0;
     var lb = lastBD(S.daily, hoy), varDia = pct(lb.val - S.prev, S.prev);
     var metaAnual = S.meta.reduce(function (a, b) { return a + b; }, 0);
-    var ytd = 0; for (var i = 0; i <= mi; i++) ytd += S.v26[i] || 0;
-    // 4) Meta acumulada a hoy: meses cerrados completos + el mes en curso según días transcurridos
-    var metaYtd = 0; for (var j = 0; j < mi; j++) metaYtd += S.meta[j] || 0;
-    metaYtd += w.tot > 0 ? (S.meta[mi] || 0) * w.el / w.tot : 0;
+    // El mes virtual no aporta facturacion ni meta YTD hasta que exista su primera carga.
+    var ytdThrough = virtualCurrent && virtualCurrentBase ? virtualCurrentBase.cur_month - 1 : mi;
+    var ytd = 0; for (var i = 0; i <= ytdThrough; i++) ytd += S.v26[i] || 0;
+    var ytdDate = virtualCurrent && virtualCurrentBase
+      ? (virtualCurrentBase.last_bd_date || ((virtualCurrentBase.daily || []).length ? virtualCurrentBase.daily[virtualCurrentBase.daily.length - 1][0] : null))
+      : (D.last_bd_date || (D.daily.length ? D.daily[D.daily.length - 1][0] : null));
+    var metaYtd = 0;
+    if (virtualCurrent && virtualCurrentBase) {
+      for (var j = 0; j < ytdThrough; j++) metaYtd += S.meta[j] || 0;
+      if (ytdThrough >= 0 && ytdDate) {
+        var baseDaily = virtualCurrentBase.daily || [], baseW = bdW(y, ytdThrough, dOf(ytdDate), pesoSabado(baseDaily));
+        metaYtd += baseW.tot > 0 ? (S.meta[ytdThrough] || 0) * baseW.el / baseW.tot : 0;
+      }
+    } else {
+      for (var j2 = 0; j2 < mi; j2++) metaYtd += S.meta[j2] || 0;
+      metaYtd += w.tot > 0 ? (S.meta[mi] || 0) * w.el / w.tot : 0;
+    }
     var cumplYtd = pct(ytd, metaYtd);
     // 1) Proyección fin de año: lo facturado + metas que faltan × cumplimiento del año
     var metaResto = (S.meta[mi] || 0) * (w.tot > 0 ? (w.tot - w.el) / w.tot : 0); for (var r = mi + 1; r < 12; r++) metaResto += S.meta[r] || 0;
     var proyAnio = ytd + metaResto * (metaYtd > 0 ? ytd / metaYtd : 1);
     // 4) Cobertura: lo que falta para la meta del mes vs lo que ya está en pedidos pendientes
-    var pend = pedResumen(sc).total, faltaMes = Math.max(0, meta - fact);
-    return { ps: ps, wTot: w.tot, wEl: w.el, mesYoYFull: mesYoYFull, yoyExacto: yoyExacto, metaYtd: metaYtd, cumplYtd: cumplYtd, pend: pend, faltaMes: faltaMes, cobertura: faltaMes > 0 ? pct(pend, faltaMes) : null,
-      mi: mi, y: y, bd_tot: bd_tot, bd_el: bd_el, bd_rest: bd_rest, fact: fact, meta: meta, proyMes: proyMes, mesYoY: mesYoY, varYoY: varYoY, varDia: varDia, metaAnual: metaAnual, ytd: ytd, proyAnio: proyAnio, daysMonth: bm.days, fds: bm.fds, fer: bm.fer, lastCur: lb.val, lastDate: lb.date, prev: S.prev, label: S.label };
+    var pedStats = pedResumen(sc), pend = pedStats.total, faltaMes = Math.max(0, meta - fact), pendingCutoff = '';
+    if (updatedInfo && updatedInfo.updated_at) { var cut = new Date(updatedInfo.updated_at); if (!isNaN(cut.getTime())) pendingCutoff = pad(cut.getDate()) + '/' + pad(cut.getMonth() + 1); }
+    return { ps: ps, wTot: w.tot, wEl: w.el, mesYoYFull: mesYoYFull, yoyExacto: yoyExacto, metaYtd: metaYtd, cumplYtd: cumplYtd, pend: pend, ped: pedStats.pedidos, pendingCutoff: pendingCutoff, faltaMes: faltaMes, cobertura: hasMonthData && faltaMes > 0 ? pct(pend, faltaMes) : null,
+      mi: mi, y: y, hasMonthData: hasMonthData, ytdDate: ytdDate, bd_tot: bd_tot, bd_el: bd_el, bd_rest: bd_rest, fact: fact, meta: meta, proyMes: proyMes, mesYoY: mesYoY, varYoY: varYoY, varDia: varDia, metaAnual: metaAnual, ytd: ytd, proyAnio: proyAnio, daysMonth: bm.days, fds: bm.fds, fer: bm.fer, lastCur: lb.val, lastDate: lb.date, prev: S.prev, label: S.label };
   }
   function pedResumen(sc) { var L = D.ped_lines; if (sc === 'fer') L = L.filter(function (l) { return l[0] === 'Ferretería'; }); else if (sc === 'hie') L = L.filter(function (l) { return l[0] === 'Hierros'; }); var total = 0, peso = 0, docs = {}; L.forEach(function (l) { total += l[7]; peso += l[6]; docs[l[9]] = 1; }); return { lineas: L.length, pedidos: Object.keys(docs).length, total: total, peso: peso }; }
   function pedFiltered() { return D.ped_lines.filter(function (l) { return (fAlm === 'todos' || l[0] === fAlm) && (fEt === 'todos' || l[1] === fEt); }); }
@@ -377,16 +392,16 @@
     '<div class="p2-tiles p2-tiles--s p2-tiles--g">' +
       '<div class="p2-t"><div class="p2-t__h"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16"/><path d="M6 15l4-4 3 3 5-6"/><path d="M15 8h3v3"/></svg></i><span>Cierre estimado del mes</span><em class="p2-c" id="stProy"></em></div><b class="p2-big" id="kProyPct">–</b><div class="p2-tbar"><span id="kProyBar"></span></div><small>₲ <span id="kProy">–</span> de la meta</small></div>' +
       '<div class="p2-t"><div class="p2-t__h"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 4 8-8"/><path d="M15 8h5v5"/></svg></i><span>Contra el año pasado</span><em class="p2-c" id="stMes"></em></div><b class="p2-big" id="kMesVar">–</b><div class="p2-tbar p2-tbar--x"></div><small id="kMesPrevL">–</small></div>' +
-      '<div class="p2-t"><div class="p2-t__h"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></i><span>Meta del año a hoy</span><em class="p2-c" id="stYtd"></em></div><b class="p2-big" id="kYtdPct">–</b><div class="p2-tbar"><span id="kYtdBar"></span></div><small>₲ <span id="kYtd">–</span> facturado</small></div>' +
+      '<div class="p2-t"><div class="p2-t__h"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></i><span>Meta del año al último cierre</span><em class="p2-c" id="stYtd"></em></div><b class="p2-big" id="kYtdPct">–</b><div class="p2-tbar"><span id="kYtdBar"></span></div><small>₲ <span id="kYtd">–</span> <span id="kYtdNote">facturado</span></small></div>' +
       '<div class="p2-t p2-t--ped"><div class="p2-t__h"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16l-1.5 11a2 2 0 01-2 1.7H7.5a2 2 0 01-2-1.7z"/><path d="M9 7V5a3 3 0 016 0v2"/></svg></i><span>Pedidos pendientes <b id="pScope"></b></span><em class="p2-c" id="stCob"></em></div>' +
         '<b class="p2-big">₲ <span id="pgTot">–</span></b><div class="p2-tbar"><span id="kCobBar"></span></div>' +
-        '<div class="p2-ped__f"><small><b id="kCob">–</b> de lo que falta · <span id="pgPed">–</span> pedidos</small>' +
+        '<div class="p2-ped__f"><small id="kCobLabel"><b id="kCob">–</b> de lo que falta · <span id="pgPed">–</span> pedidos</small>' +
         '<a href="#" class="p2-go" data-go="pedidos">Ver pedidos <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div></div>' +
     '</div>' +
         '<div class="card p2-alm"><div class="p2-h"><h3>Facturado por almacén</h3></div><div id="almBox"></div></div>' +
     '</div>' +
     '<div class="p4-r">' +
-      '<div class="card p2-daily"><div class="p2-h"><h3>Facturación día por día <span id="dScope"></span></h3><span class="p2-leg"><i></i>superó el objetivo del día</span></div><div class="p2-dl" id="dailyTbl"></div></div>' +
+      '<div class="card p2-daily"><div class="p2-h"><h3>Facturación día por día <span id="dScope"></span></h3><span class="p2-leg" id="dailyLegend"><i></i>superó el objetivo del día</span></div><div class="p2-dl" id="dailyTbl"></div></div>' +
     '</div>' +
     '</div>' +
     '</section>' +
@@ -701,19 +716,20 @@
   function renderPrincipal() {
     var k = kpis(SCOPE), S = scoped(SCOPE);
     T('hScope', k.label); T('dScope', k.label); T('pScope', k.label);
-    var av = pct(k.fact, k.meta);
+    var av = k.hasMonthData ? pct(k.fact, k.meta) : 0;
     mk('gauge', { type: 'doughnut', data: { datasets: [{ data: [Math.min(av, 100), Math.max(0, 100 - av)], backgroundColor: ['#fff', 'rgba(255,255,255,.22)'], borderWidth: 0, circumference: 360, cutout: '78%' }] }, options: { maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { enabled: false } }, animation: { animateRotate: true } } });
     // Meta mensual · avance — animado con GSAP
     if (window.gsap) gsap.fromTo('#principal .hero .gauge', { scale: .88, opacity: 0 }, { scale: 1, opacity: 1, duration: .6, ease: 'back.out(1.6)', clearProps: 'all' });
-    animCount(q('#gPct'), av, function (v) { return v.toFixed(1) + '%'; }, 1);
+    if (k.hasMonthData) animCount(q('#gPct'), av, function (v) { return v.toFixed(1) + '%'; }, 1); else T('gPct', '—');
+    var gaugeNote = q('#gPct') && q('#gPct').parentNode.querySelector('.l'); if (gaugeNote) gaugeNote.textContent = k.hasMonthData ? 'de la meta' : 'sin carga';
     animCount(q('#hMeta'), k.meta, function (v) { return '₲ ' + fmt(v); }, 1.1);
     var hb = q('#hBar');
     if (hb) { if (window.gsap) { hb.style.transition = 'none'; gsap.fromTo(hb, { width: '0%' }, { width: Math.min(av, 100) + '%', duration: 1.1, ease: 'power2.out', delay: .2 }); } else hb.style.width = Math.min(av, 100) + '%'; }
-    animCount(q('#hFact'), k.fact, function (v) { return 'Facturado ₲ ' + fmt(v); }, 1.1);
-    animCount(q('#hFalta'), Math.max(0, k.meta - k.fact), function (v) { return 'Falta ₲ ' + fmt(v); }, 1.1);
-    var pvH = pct(k.proyMes, k.meta), stH = av >= 100 ? ['ok', 'Meta cumplida'] : pvH >= 100 ? ['ok', 'En camino a la meta'] : pvH >= 90 ? ['warn', 'Cerca de la meta'] : ['bad', 'Por debajo del ritmo'];
+    if (k.hasMonthData) animCount(q('#hFact'), k.fact, function (v) { return 'Facturado ₲ ' + fmt(v); }, 1.1); else T('hFact', 'Sin datos cargados');
+    if (k.hasMonthData) animCount(q('#hFalta'), Math.max(0, k.meta - k.fact), function (v) { return 'Falta ₲ ' + fmt(v); }, 1.1); else T('hFalta', 'Meta mensual · pendiente de carga');
+    var pvH = k.hasMonthData ? pct(k.proyMes, k.meta) : 0, stH = !k.hasMonthData ? ['warn', 'Esperando carga'] : (av >= 100 ? ['ok', 'Meta cumplida'] : pvH >= 100 ? ['ok', 'En camino a la meta'] : pvH >= 90 ? ['warn', 'Cerca de la meta'] : ['bad', 'Por debajo del ritmo']);
     var hS = q('#hSt'); if (hS) { hS.className = 'h-st ' + stH[0]; hS.innerHTML = '<i></i>' + stH[1]; }
-    var hP = q('#hPr'); if (hP) hP.innerHTML = 'Proyección <b>' + pvH.toFixed(1).replace('.', ',') + '%</b>';
+    var hP = q('#hPr'); if (hP) hP.innerHTML = k.hasMonthData ? 'Proyección <b>' + pvH.toFixed(1).replace('.', ',') + '%</b>' : 'Proyección pendiente de carga';
     var hM = q('#hMk'); if (hM) { hM.style.left = Math.min(pvH, 100) + '%'; if (window.gsap) gsap.fromTo(hM, { opacity: 0, y: -6 }, { opacity: 1, y: 0, duration: .45, delay: 1, ease: 'back.out(2)' }); }
     ajustarP4();
     if (window.gsap) {
@@ -727,7 +743,9 @@
     }
     animCount(q('#kFact'), k.fact, function (v) { return fmt(v); }, 1); animCount(q('#kMeta'), k.meta, function (v) { return '₲ ' + fmt(v); }, 1);
     var falta = k.meta - k.fact, cf = q('#kFalta'); if (cf) { cf.textContent = falta > 0 ? 'Falta ₲ ' + fmt(falta) : 'Meta superada +₲ ' + fmt(-falta); cf.className = 'chip ' + (falta > 0 ? 'flat' : 'up'); }
-    animCount(q('#kProy'), k.proyMes, function (v) { return fmt(v); }, 1); var pp = q('#kProyPct'), pv = pct(k.proyMes, k.meta); if (pp) { pp.textContent = arrow(pv - 100) + ' ' + pv.toFixed(1) + '%'; pp.className = 'chip ' + (pv >= 100 ? 'up' : pv >= 90 ? 'flat' : 'down'); }
+    var pp = q('#kProyPct'), pv = k.hasMonthData ? pct(k.proyMes, k.meta) : 0;
+    if (k.hasMonthData) { animCount(q('#kProy'), k.proyMes, function (v) { return fmt(v); }, 1); if (pp) { pp.textContent = arrow(pv - 100) + ' ' + pv.toFixed(1) + '%'; pp.className = 'chip ' + (pv >= 100 ? 'up' : pv >= 90 ? 'flat' : 'down'); } }
+    else { T('kProy', '—'); if (pp) { pp.textContent = '—'; pp.className = 'p2-big'; } }
     // KPI destacado: Facturación del día — estado "sin registros de hoy" si el día hábil no está cargado
     var _pend = todayPending(), _cd0 = q('#cardDia'); if (_cd0) _cd0.classList.toggle('is-pending', _pend);
     if (_pend) { var _n = hoyOverride ? new Date(hoyOverride.getTime()) : new Date(); T('accPendDate', pad(_n.getDate()) + '/' + pad(_n.getMonth() + 1) + '/' + _n.getFullYear()); if (window.gsap) gsap.from('#cardDia .acc-pending', { opacity: 0, y: 10, scale: .96, duration: .5, ease: 'back.out(1.5)', clearProps: 'all' }); }
@@ -756,24 +774,53 @@
     var G = !!window.gsap, P = function (v) { return v.toFixed(1).replace('.', ',') + '%'; };
     var est = function (p) { return p >= 100 ? 'ok' : p >= 90 ? 'warn' : 'bad'; };
     var big = function (id, v, cls, fmtF) { var e3 = q('#' + id); if (!e3) return; e3.className = 'p2-big ' + cls; animCount(e3, v, fmtF || P, 1); };
-    var pv2 = pct(k.proyMes, k.meta);
-    big('kProyPct', pv2, est(pv2)); animCount(q('#kProy'), k.proyMes, fmt, 1);
-    var pb = q('#kProyBar'); if (pb) { pb.className = est(pv2); pb.dataset.w = Math.min(pv2, 100); }
-    big('kMesVar', k.varYoY, k.varYoY >= 0.5 ? 'ok' : k.varYoY <= -0.5 ? 'bad' : '', function (v) { return fp(v); });
-    T('kMesPrevL', '₲ ' + fmt(k.fact) + ' vs ₲ ' + fmt(k.mesYoY));
-    var mpl = q('#kMesPrevL'); if (mpl) mpl.title = D.meses[k.mi] + ' ' + (k.y - 1) + ' al mismo día hábil' + (k.yoyExacto ? '' : ' (estimado)') + ' · mes completo ₲ ' + fmt(k.mesYoYFull);
+    var pv2 = k.hasMonthData ? pct(k.proyMes, k.meta) : 0;
+    var pb = q('#kProyBar');
+    if (k.hasMonthData) {
+      big('kProyPct', pv2, est(pv2)); animCount(q('#kProy'), k.proyMes, fmt, 1);
+      if (pb) { pb.className = est(pv2); pb.dataset.w = Math.min(pv2, 100); }
+    } else {
+      T('kProyPct', '—');
+      var proySmall = q('#kProy') && q('#kProy').parentNode; if (proySmall) proySmall.textContent = 'Sin datos para proyectar';
+      var proyPctEl = q('#kProyPct'); if (proyPctEl) proyPctEl.className = 'p2-big';
+      if (pb) { pb.className = ''; pb.dataset.w = 0; }
+    }
+    if (k.hasMonthData) {
+      big('kMesVar', k.varYoY, k.varYoY >= 0.5 ? 'ok' : k.varYoY <= -0.5 ? 'bad' : '', function (v) { return fp(v); });
+      T('kMesPrevL', '₲ ' + fmt(k.fact) + ' vs ₲ ' + fmt(k.mesYoY));
+      var mpl = q('#kMesPrevL'); if (mpl) mpl.title = D.meses[k.mi] + ' ' + (k.y - 1) + ' al mismo día hábil' + (k.yoyExacto ? '' : ' (estimado)') + ' · mes completo ₲ ' + fmt(k.mesYoYFull);
+    } else {
+      T('kMesVar', '—'); var yoyEl = q('#kMesVar'); if (yoyEl) yoyEl.className = 'p2-big';
+      T('kMesPrevL', 'Esperando la primera carga de ' + D.meses[k.mi].toLowerCase());
+      var mpl = q('#kMesPrevL'); if (mpl) mpl.removeAttribute('title');
+    }
     big('kYtdPct', k.cumplYtd, est(k.cumplYtd)); animCount(q('#kYtd'), k.ytd, fmt, 1);
+    var ytdNote = q('#kYtdNote'); if (ytdNote) ytdNote.textContent = k.ytdDate ? 'facturado al ' + k.ytdDate.slice(8, 10) + '/' + k.ytdDate.slice(5, 7) : 'facturado';
     var yb = q('#kYtdBar'); if (yb) { yb.className = est(k.cumplYtd); yb.dataset.w = Math.min(k.cumplYtd, 100); }
     var cbr = q('#kCobBar');
-    if (k.cobertura == null) { T('kCob', '100%'); if (cbr) { cbr.className = 'ok'; cbr.dataset.w = 100; } }
-    else { var cv = k.cobertura; animCount(q('#kCob'), cv, function (v) { return Math.round(v) + '%'; }, 1); if (cbr) { cbr.className = cv >= 100 ? 'ok' : cv >= 60 ? 'warn' : 'bad'; cbr.dataset.w = Math.min(cv, 100); } }
+    var cobLabel = q('#kCobLabel'), cobBar = cbr && cbr.parentNode;
+    if (!k.hasMonthData) {
+      T('kCob', 'Sin cobertura');
+      if (cobBar) cobBar.style.display = 'none';
+      if (cobLabel) cobLabel.innerHTML = '<b id="kCob">Sin cobertura</b> · <span id="pgPed">' + fmt(k.ped) + '</span> pedidos';
+      var pchip = q('#stCob'); if (pchip) { pchip.className = 'p2-c na'; pchip.innerHTML = '<i></i>Corte ' + (k.pendingCutoff || 'última carga'); }
+    } else {
+      if (cobBar) cobBar.style.display = '';
+      if (k.cobertura == null) { T('kCob', '100%'); if (cbr) { cbr.className = 'ok'; cbr.dataset.w = 100; } }
+      else { var cv = k.cobertura; animCount(q('#kCob'), cv, function (v) { return Math.round(v) + '%'; }, 1); if (cbr) { cbr.className = cv >= 100 ? 'ok' : cv >= 60 ? 'warn' : 'bad'; cbr.dataset.w = Math.min(cv, 100); } }
+      if (cobLabel) cobLabel.innerHTML = '<b id="kCob">' + (k.cobertura == null ? '100%' : Math.round(k.cobertura) + '%') + '</b> de lo que falta · <span id="pgPed">' + fmt(k.ped) + '</span> pedidos';
+    }
     animCount(q('#kCobFalta'), k.faltaMes, fmt, 1); animCount(q('#kCobPend'), k.pend, fmt, 1);
     var chip = function (id, cls, txt) { var c2 = q('#' + id); if (c2) { c2.className = 'p2-c ' + cls; c2.innerHTML = '<i></i>' + txt; } };
     var TX = { ok: 'En meta', warn: 'Cerca', bad: 'Por debajo' };
-    chip('stProy', est(pv2), TX[est(pv2)]);
-    chip('stMes', k.varYoY >= 0.5 ? 'ok' : k.varYoY <= -0.5 ? 'bad' : 'na', k.varYoY >= 0.5 ? 'Arriba' : k.varYoY <= -0.5 ? 'Abajo' : 'Igual');
+    if (k.hasMonthData) {
+      chip('stProy', est(pv2), TX[est(pv2)]);
+      chip('stMes', k.varYoY >= 0.5 ? 'ok' : k.varYoY <= -0.5 ? 'bad' : 'na', k.varYoY >= 0.5 ? 'Arriba' : k.varYoY <= -0.5 ? 'Abajo' : 'Igual');
+    } else {
+      chip('stProy', 'na', 'Esperando carga'); chip('stMes', 'na', 'Sin datos');
+    }
     chip('stYtd', est(k.cumplYtd), TX[est(k.cumplYtd)]);
-    chip('stCob', k.cobertura == null || k.cobertura >= 100 ? 'ok' : k.cobertura >= 60 ? 'warn' : 'bad', k.cobertura == null || k.cobertura >= 100 ? 'Alcanza' : 'No alcanza');
+    if (k.hasMonthData) chip('stCob', k.cobertura == null || k.cobertura >= 100 ? 'ok' : k.cobertura >= 60 ? 'warn' : 'bad', k.cobertura == null || k.cobertura >= 100 ? 'Alcanza' : 'No alcanza');
     qa('#principal .p2-tbar span').forEach(function (sp) { if (G) gsap.fromTo(sp, { width: '0%' }, { width: sp.dataset.w + '%', duration: 1, delay: .25, ease: 'power3.out' }); else sp.style.width = sp.dataset.w + '%'; });
 
     // ── Día por día: barra + marca del objetivo del día (meta ÷ días hábiles, sábado ponderado) ──
@@ -786,11 +833,16 @@
         '<span class="p2-d__v">' + fmt(v) + '</span></div>';
     });
     h += '<div class="p2-d tot"><span class="p2-d__f"><b>Total</b></span><span></span><span class="p2-d__v">' + fmt(tt) + '</span></div>';
+    if (!k.hasMonthData) h = '<div class="p2-no-data">Facturación diaria pendiente de la primera carga de ' + D.meses[k.mi].toLowerCase() + '.</div>';
     H('dailyTbl', h);
+    var dailyLegend = q('#dailyLegend'); if (dailyLegend) dailyLegend.style.display = k.hasMonthData ? '' : 'none';
     var dbars = qa('#dailyTbl .p2-d__b i'); dbars.forEach(function (i) { i.style.width = i.dataset.w + '%'; });
     if (G) gsap.fromTo(dbars, { scaleX: 0 }, { scaleX: 1, transformOrigin: '0% 50%', duration: .7, stagger: .02, delay: .2, ease: 'power3.out', clearProps: 'transform' });
 
     // ── Por almacén: dos bloques + pie con neta, otros y devoluciones ──
+    if (!k.hasMonthData) {
+      H('almBox', '<div class="p2-no-data">Facturación por almacén pendiente de la primera carga de ' + D.meses[k.mi].toLowerCase() + '.</div>');
+    } else {
     var fa = D.fact_almacen || {}, fer = fa['Ferretería'] || 0, hie = fa['Hierros'] || 0, otros = 0;
     Object.keys(fa).forEach(function (kk) { if (kk !== 'Ferretería' && kk !== 'Hierros') otros += fa[kk]; });
     var neta = fer + hie + otros, ah = '<div class="al-g">';
@@ -802,6 +854,7 @@
     ah += '</div><div class="al-f"><div><span>Facturación neta</span><b>₲ ' + fmt(neta) + '</b></div><div><span>Otros almacenes</span><b>₲ ' + fmt(otros) + '</b></div><div class="neg"><span>Devoluciones · ' + (bru ? P(dev / bru * 100) : '0%') + '</span><b>₲ ' + fmt(dev) + '</b></div></div>';
     H('almBox', ah);
     qa('#almBox .p2-a__b span').forEach(function (sp) { if (G) gsap.fromTo(sp, { width: '0%' }, { width: sp.dataset.w + '%', duration: .9, delay: .2, ease: 'power3.out' }); else sp.style.width = sp.dataset.w + '%'; });
+    }
 
     // ── Pendientes ──
     var g = pedResumen(SCOPE); animCount(q('#pgLin'), g.lineas, fmt, .9); animCount(q('#pgPed'), g.pedidos, fmt, .9); animCount(q('#pgTot'), g.total, fmt, .9); animCount(q('#pgPeso'), g.peso, fmt, .9);

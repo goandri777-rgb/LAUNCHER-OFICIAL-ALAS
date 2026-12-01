@@ -623,6 +623,8 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--alas-bg);color:va
 .tbd .p2-leg i{width:9px;height:9px;border-radius:50%;background:var(--g-ok)}
 /* día por día */
 .tbd .p2-dl{display:flex;flex-direction:column;max-height:430px;overflow-y:auto;margin-right:-8px;padding-right:8px;scrollbar-width:thin}
+.tbd .p2-no-data{padding:24px 14px;text-align:center;color:var(--gris);font-size:12px;font-weight:700;line-height:1.5}
+.tbd .p2-alm .p2-no-data{grid-column:1/-1}
 .tbd .p2-d{display:grid;grid-template-columns:62px 1fr 128px;align-items:center;gap:12px;padding:6px 6px;border-radius:9px;transition:background .15s}
 .tbd .p2-d:hover{background:#F4F8FC}
 .tbd .p2-d__f{display:flex;align-items:baseline;gap:6px;font-size:11px;font-weight:700;color:var(--gris)}
