@@ -117,6 +117,41 @@
   var SCOPE = 'tot', pedView = 'almacen', fAlm = 'todos', fEt = 'todos';
   var dataOrigin = 'nube', updatedInfo = null, charts = {}, currentView = 'principal';
   var availableMonths = [];
+  var virtualCurrent = false, virtualCurrentBase = null, virtualCurrentInfo = null;
+
+  function cloneSnap(snap) { return JSON.parse(JSON.stringify(snap)); }
+  function makeVirtualCurrentSnapshot(source) {
+    if (!source) return null;
+    var now = new Date(), year = now.getFullYear(), month = now.getMonth() + 1;
+    if (source.cur_year !== year || source.cur_month >= month) return null;
+    var view = cloneSnap(source), i = month - 1;
+    ['v2026', 'v2026_fer', 'v2026_hie'].forEach(function (key) {
+      if (!Array.isArray(view[key])) view[key] = Array(12).fill(0);
+      view[key][i] = 0;
+    });
+    view.cur_year = year; view.cur_month = month;
+    view.daily = []; view.daily_fer = []; view.daily_hie = [];
+    view.daily_prev = []; view.daily_prev_fer = []; view.daily_prev_hie = [];
+    view.fact_almacen = {}; view.devoluciones = 0; view.fact_bruta = 0;
+    view.last_bd_cur = 0; view.last_bd_date = null;
+    view.last_bd_prevyear = 0; view.last_bd_prevyear_fer = 0; view.last_bd_prevyear_hie = 0;
+    return view;
+  }
+  function activateCurrentMonthView() {
+    if (!D) return false;
+    var now = new Date(), year = now.getFullYear(), month = now.getMonth() + 1;
+    var exists = availableMonths.some(function (m) { return m.anio === year && m.mes === month; });
+    if (exists || D.cur_year !== year || D.cur_month >= month) return false;
+    var view = makeVirtualCurrentSnapshot(D);
+    if (!view) return false;
+    virtualCurrentBase = cloneSnap(D);
+    virtualCurrentInfo = updatedInfo ? cloneSnap(updatedInfo) : null;
+    virtualCurrent = true;
+    D = view;
+    availableMonths.push({ anio: year, mes: month });
+    availableMonths.sort(function (a, b) { return a.anio - b.anio || a.mes - b.mes; });
+    return true;
+  }
 
   var EMPTY_SNAP = {
     cur_month: new Date().getMonth() + 1, cur_year: new Date().getFullYear(), meses: MESES,
@@ -155,7 +190,13 @@
   function bdaysElapsed(y, m, hoy) { var n = 0, days = new Date(y, m + 1, 0).getDate(); for (var d = 1; d <= days; d++) { var dt = new Date(y, m, d), w = dt.getDay(); if (w === 0) continue; if (isHol(y, m, d)) continue; if (dt <= hoy) n++; } return n; }
   function bdaysYear(y) { var n = 0, end = new Date(y, 11, 31); for (var dt = new Date(y, 0, 1); dt <= end; dt.setDate(dt.getDate() + 1)) { var w = dt.getDay(); if (w !== 0) n++; } return n; }
   function bdaysYearElapsed(y, hoy) { var n = 0; for (var dt = new Date(y, 0, 1); dt <= hoy; dt.setDate(dt.getDate() + 1)) { var w = dt.getDay(); if (w !== 0) n++; } return n; }
-  function hoyDate() { if (hoyOverride) return hoyOverride; if (D.daily && D.daily.length) return dOf(D.daily[D.daily.length - 1][0]); return new Date(D.cur_year, D.cur_month - 1, new Date(D.cur_year, D.cur_month, 0).getDate()); }
+  function hoyDate() {
+    if (hoyOverride) return hoyOverride;
+    if (D.daily && D.daily.length) return dOf(D.daily[D.daily.length - 1][0]);
+    var now = new Date();
+    if (D.cur_year === now.getFullYear() && D.cur_month === now.getMonth() + 1) return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    return new Date(D.cur_year, D.cur_month - 1, new Date(D.cur_year, D.cur_month, 0).getDate());
+  }
   // ¿Hoy es día hábil del mes en curso y todavía no hay datos cargados de hoy?
   function todayPending() {
     if (!D) return false;
@@ -491,12 +532,20 @@
     if (btn) btn.classList.add('is-busy');
     if (window.gsap && icon) { gsap.set(icon, { transformOrigin: '50% 50%' }); spin = gsap.to(icon, { rotation: '+=360', duration: .8, ease: 'none', repeat: -1 }); }
     var minD = new Promise(function (r) { setTimeout(r, 700); });
-    Promise.all([TableroDB.pullFeriados(), TableroDB.pullSnapshotFor(D.cur_year, D.cur_month), TableroDB.listMonths(), minD, cargarMT()])
+    var wasVirtualCurrent = virtualCurrent;
+    var snapshotRequest = wasVirtualCurrent ? TableroDB.pullSnapshot() : TableroDB.pullSnapshotFor(D.cur_year, D.cur_month);
+    Promise.all([TableroDB.pullFeriados(), snapshotRequest, TableroDB.listMonths(), minD, cargarMT()])
       .then(function (res) {
         holidays = (res[0] || []).map(function (r) { return { date: r.fecha, name: r.descripcion || '' }; });
         availableMonths = res[2] || [];
         var row = res[1];
-        if (row && row.snapshot) { D = row.snapshot; dataOrigin = 'nube'; updatedInfo = { updated_at: row.updated_at, updated_by: row.updated_by }; }
+        if (row && row.snapshot) {
+          D = row.snapshot; dataOrigin = 'nube'; updatedInfo = { updated_at: row.updated_at, updated_by: row.updated_by };
+          virtualCurrent = false; virtualCurrentBase = null; virtualCurrentInfo = null;
+        } else if (wasVirtualCurrent && virtualCurrentBase) {
+          D = cloneSnap(virtualCurrentBase); updatedInfo = virtualCurrentInfo; virtualCurrent = false;
+        }
+        if (wasVirtualCurrent) activateCurrentMonthView();
         if (spin) spin.kill();
         renderShell();
         toast('Datos actualizados');
@@ -523,9 +572,17 @@
     if (!m || (m.anio === D.cur_year && m.mes === D.cur_month)) return;
     if (!(window.TableroDB && TableroDB.ready)) { toast('Sin conexión para cambiar de mes', true); return; }
     TableroDB.pullSnapshotFor(m.anio, m.mes).then(function (row) {
-      if (!row || !row.snapshot) { toast('No hay datos de ese mes', true); return; }
       var dir = (m.anio * 12 + m.mes) > (D.cur_year * 12 + D.cur_month) ? 1 : -1;
+      if (!row || !row.snapshot) {
+        var now = new Date(), isVirtualMonth = virtualCurrentBase && m.anio === now.getFullYear() && m.mes === now.getMonth() + 1;
+        var virtualView = isVirtualMonth ? makeVirtualCurrentSnapshot(virtualCurrentBase) : null;
+        if (!virtualView) { toast('No hay datos de ese mes', true); return; }
+        D = virtualView; dataOrigin = 'nube'; updatedInfo = virtualCurrentInfo; virtualCurrent = true; hoyOverride = null;
+        transicion(function () { sinEntrada(renderShell); }, dir);
+        return;
+      }
       D = row.snapshot; dataOrigin = 'nube'; updatedInfo = { updated_at: row.updated_at, updated_by: row.updated_by }; hoyOverride = null;
+      virtualCurrent = false;
       transicion(function () { sinEntrada(renderShell); }, dir);
     }).catch(function () { toast('No se pudo cargar el mes', true); });
   }
@@ -1178,6 +1235,7 @@
             return pushP.then(function () { return diff; });
           }).then(function (diff) {
             D = newSnap; dataOrigin = 'actualizado'; updatedInfo = { updated_at: new Date().toISOString(), updated_by: user };
+            virtualCurrent = false; virtualCurrentBase = null; virtualCurrentInfo = null;
             if (!availableMonths.some(function (m) { return m.anio === anio && m.mes === mes; })) { availableMonths.push({ anio: anio, mes: mes }); availableMonths.sort(function (a, b) { return a.anio - b.anio || a.mes - b.mes; }); }
             cacheSave(); cargarMT().then(function () { finishUpload(diff); });
           }).catch(function (err) { console.error(err); failUpload('No se pudo publicar en la nube'); });
@@ -1596,9 +1654,10 @@
       var snap = res[1];
       if (snap && snap.snapshot) { D = snap.snapshot; dataOrigin = 'nube'; updatedInfo = { updated_at: snap.updated_at, updated_by: snap.updated_by }; }
       else { var c = cacheLoad(); if (c) { D = c; dataOrigin = 'guardado'; } }
+      virtualCurrent = false; virtualCurrentBase = null; virtualCurrentInfo = null;
     }).catch(function (e) { console.error('[Tablero] boot', e); var c = cacheLoad(); if (c) { D = c; dataOrigin = 'guardado'; } })
       .then(cargarMT)
-      .then(function () { if (D) renderShell(); else renderEmpty(); });
+      .then(function () { if (D) { activateCurrentMonthView(); renderShell(); } else renderEmpty(); });
   }
 
   window.__initTablero = boot;
