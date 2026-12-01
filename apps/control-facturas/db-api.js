@@ -36,6 +36,10 @@
       if (!sb) return Promise.resolve(null);
       return sb.from('tablero_snapshot')
         .select('anio,mes,snapshot,updated_at,updated_by')
+        // Abrir el período de datos más nuevo. Una corrección en un mes viejo
+        // no debe hacer retroceder el tablero al período histórico.
+        .order('anio', { ascending: false })
+        .order('mes', { ascending: false })
         .order('updated_at', { ascending: false })
         .limit(1)
         .then(function (r) {

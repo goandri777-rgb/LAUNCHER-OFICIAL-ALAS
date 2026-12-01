@@ -160,7 +160,10 @@
   function todayPending() {
     if (!D) return false;
     var now = hoyOverride ? new Date(hoyOverride.getTime()) : new Date(); now.setHours(0, 0, 0, 0);
-    if (D.cur_year !== now.getFullYear() || D.cur_month !== now.getMonth() + 1) return false;
+    // Si el usuario está consultando un mes histórico, no mostrar un aviso de hoy.
+    // El snapshot más reciente sí debe avisar aunque corresponda al mes anterior.
+    var latest = availableMonths.length ? availableMonths[availableMonths.length - 1] : null;
+    if (latest && (D.cur_year !== latest.anio || D.cur_month !== latest.mes)) return false;
     var w = now.getDay(); if (w === 0) return false;
     if (isHol(now.getFullYear(), now.getMonth(), now.getDate())) return false;
     var last = (D.daily && D.daily.length) ? dOf(D.daily[D.daily.length - 1][0]) : null;
@@ -252,14 +255,17 @@
   function parseWB(wb) {
     var d = JSON.parse(JSON.stringify(EMPTY_SNAP));
     var S = function (n) { return wb.Sheets[wb.SheetNames.find(function (x) { return x.trim().toLowerCase() === n.toLowerCase(); })]; };
+    var xs = S('x monto de fc fecha');
+    var rows = xs ? XLSX.utils.sheet_to_json(xs) : [];
+    var latestInvoiceDate = null;
+    rows.forEach(function (r) {
+      var dt = asDate(keyOf(r, 'Fecha de documento'));
+      if (dt && (!latestInvoiceDate || dt > latestInvoiceDate)) latestInvoiceDate = dt;
+    });
     var ms = S('Presupuesto de ventas (Meta)');
     if (ms) { var a = XLSX.utils.sheet_to_json(ms, { header: 1 }); var mt = [], ml = [], mf = []; for (var i = 0; i < 12; i++) { var r = a[2 + i] || []; ml.push(num(r[1])); mf.push(num(r[2])); mt.push(num(r[3]) || num(r[1]) + num(r[2])); } d.meta_tot = mt; d.meta_ldal = ml; d.meta_ldfa = mf; }
-    // año en curso = el más frecuente en la hoja diaria (antes estaba fijo en 2026)
-    var Y0 = (function () {
-      var xs0 = S('x monto de fc fecha'), cnt = {};
-      if (xs0) XLSX.utils.sheet_to_json(xs0).forEach(function (r) { var dt = asDate(keyOf(r, 'Fecha de documento')); if (dt) cnt[dt.getFullYear()] = (cnt[dt.getFullYear()] || 0) + 1; });
-      var ks = Object.keys(cnt); return ks.length ? +ks.sort(function (a, b) { return cnt[b] - cnt[a]; })[0] : new Date().getFullYear();
-    })();
+    // El período activo sale de la fecha más reciente, no del año con más filas.
+    var Y0 = latestInvoiceDate ? latestInvoiceDate.getFullYear() : new Date().getFullYear();
     var hs = S('Facturacion historico');
     var v25 = Array(12).fill(0), v26 = Array(12).fill(0), v25f = Array(12).fill(0), v26f = Array(12).fill(0), v25h = Array(12).fill(0), v26h = Array(12).fill(0), hrows = [];
     if (hs) {
@@ -267,13 +273,9 @@
       hrows.forEach(function (r) { var dt = asDate(keyOf(r, 'Fecha de facturacion')); if (!dt) return; var mo = num(keyOf(r, 'Monto')), y = dt.getFullYear(), m = dt.getMonth(); var code = (keyOf(r, 'Almacen_codigo') || '').toString().trim(); var g = code === 'Alas' ? 'fer' : (code === 'Alas Dep. Fabric' ? 'hie' : null); if (y === Y0 - 1) { v25[m] += mo; if (g === 'fer') v25f[m] += mo; else if (g === 'hie') v25h[m] += mo; } else if (y === Y0) { v26[m] += mo; if (g === 'fer') v26f[m] += mo; else if (g === 'hie') v26h[m] += mo; } });
       d.v2025 = v25; d.v2026 = v26; d.v2025_fer = v25f; d.v2026_fer = v26f; d.v2025_hie = v25h; d.v2026_hie = v26h;
     }
-    var xs = S('x monto de fc fecha');
     if (xs) {
-      var rows = XLSX.utils.sheet_to_json(xs);
-      var daily = {}, dailyf = {}, dailyh = {}, alm = {}, curM = null, curY = null, mc = {}, dev = 0, bruta = 0, DEVCF = ['ZDEV', 'ZDCS', 'ZNCV'], DEVCD = ['DG', 'DI', 'DK'];
-      rows.forEach(function (r) { var dt = asDate(keyOf(r, 'Fecha de documento')); if (!dt) return; mc[dt.getMonth()] = (mc[dt.getMonth()] || 0) + 1; });
-      curM = +Object.entries(mc).sort(function (a, b) { return b[1] - a[1]; })[0][0];
-      rows.forEach(function (r) { var dt = asDate(keyOf(r, 'Fecha de documento')); if (!dt || dt.getMonth() !== curM) return; curY = dt.getFullYear(); var mo = num(keyOf(r, 'Monto Gs')), ds = fmtHoy(dt), aa = keyOf(r, 'Almacen'); daily[ds] = (daily[ds] || 0) + mo; if (aa === 'LDAL') dailyf[ds] = (dailyf[ds] || 0) + mo; else if (aa === 'LDFA') dailyh[ds] = (dailyh[ds] || 0) + mo; var cf = (keyOf(r, 'Clase Factura') || '').toString().trim().toUpperCase(), cd = (keyOf(r, 'Clase de documento') || '').toString().trim().toUpperCase(); if (DEVCF.indexOf(cf) >= 0 || DEVCD.indexOf(cd) >= 0) dev += mo; else bruta += mo; var an = XALM[aa] || aa || 'Otros'; alm[an] = (alm[an] || 0) + mo; });
+      var daily = {}, dailyf = {}, dailyh = {}, alm = {}, curM = latestInvoiceDate ? latestInvoiceDate.getMonth() : new Date().getMonth(), curY = Y0, dev = 0, bruta = 0, DEVCF = ['ZDEV', 'ZDCS', 'ZNCV'], DEVCD = ['DG', 'DI', 'DK'];
+      rows.forEach(function (r) { var dt = asDate(keyOf(r, 'Fecha de documento')); if (!dt || dt.getFullYear() !== curY || dt.getMonth() !== curM) return; var mo = num(keyOf(r, 'Monto Gs')), ds = fmtHoy(dt), aa = keyOf(r, 'Almacen'); daily[ds] = (daily[ds] || 0) + mo; if (aa === 'LDAL') dailyf[ds] = (dailyf[ds] || 0) + mo; else if (aa === 'LDFA') dailyh[ds] = (dailyh[ds] || 0) + mo; var cf = (keyOf(r, 'Clase Factura') || '').toString().trim().toUpperCase(), cd = (keyOf(r, 'Clase de documento') || '').toString().trim().toUpperCase(); if (DEVCF.indexOf(cf) >= 0 || DEVCD.indexOf(cd) >= 0) dev += mo; else bruta += mo; var an = XALM[aa] || aa || 'Otros'; alm[an] = (alm[an] || 0) + mo; });
       d.cur_month = curM + 1; d.cur_year = curY;
       var srt = function (o) { return Object.keys(o).map(function (k) { return [k, o[k]]; }).sort(function (a, b) { return a[0] < b[0] ? -1 : 1; }); };
       d.daily = srt(daily); d.daily_fer = srt(dailyf); d.daily_hie = srt(dailyh); d.fact_almacen = alm; d.devoluciones = dev; d.fact_bruta = bruta;
