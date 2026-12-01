@@ -11825,6 +11825,7 @@ function _rrOpenDetail(g,periodLbl,wkObj){
   let _ddRz=null;
   async function save(sv,allowEmpty,optimistic){
     const rows=work.filter(w=>!w.del);
+    const newRows=rows.filter(w=>w.isNew);
     if(!rows.length&&!allowEmpty){showToast('La planilla quedaría sin camiones. Cancelá o agregá al menos uno.');return;}
     for(const w of rows){
       if(w.seg==='transportadora'){if(!(+w.cant>0)){showToast('En Transportadora cargá la cantidad de camiones 👀');return;}continue;}
@@ -11864,14 +11865,31 @@ function _rrOpenDetail(g,periodLbl,wkObj){
         // OJO: no reconstruir work aquí (regeneraría los uid y el DOM ya renderizado
         // quedaría con uids viejos → no se podría editar). El work actual ya refleja el cambio.
         return; }
+      const newOutside=newRows.find(w=>w.fecha&&pD&&pH&&(w.fecha<pD||w.fecha>pH));
+      const outsideNotice=newOutside?'Reparto guardado con fecha '+_dispD(newOutside.fecha)+', fuera del período de esta planilla. Buscá la semana correspondiente.':null;
       // Recarga por período (no por semana): si la planilla integra otras semanas, no se pierden.
       const _rr=(pD&&pH)?_rrRangeLines(g.ts,pD,pH,g.facturaId,g.tsId):null;
       if(_rr){const _sm=_rrSumLines(_rr.lines);g.lines=_rr.lines;g.reps=_rr.reps;g.monto=_sm.monto;g.flete=_sm.flete;}
       else{const fresh=_rrGroups(_rrWeek).find(x=>g.tsId!=null&&x.tsId!=null?String(g.tsId)===String(x.tsId):_facNorm(x.ts)===_facNorm(g.ts));
         if(fresh){g.lines=fresh.lines;g.monto=fresh.monto;g.flete=fresh.flete;g.reps=fresh.reps;}else{g.lines=[];g.monto=0;g.flete=0;g.reps=[];}}
-      if(!g.lines.length){goBack();return;}
+      if(newOutside){
+        const targetWeek=isoWeekRange(newOutside.fecha);
+        _rrMes=newOutside.fecha.slice(0,7);_rrWeek=targetWeek.desde;_rrDay=null;_rrFac='todos';_rrQ='';_rrSeg='todos';_rrFijoSeg=null;
+        const sameTs=x=>g.tsId!=null&&x.tsId!=null?String(g.tsId)===String(x.tsId):_facNorm(g.ts)===_facNorm(x.ts);
+        const destination=_rrGroups(_rrWeek).find(x=>sameTs(x)&&x.facturaId==null);
+        if(destination){
+          _rrBack={week:_rrWeek,day:null,fac:'todos',q:'',scroll:0};
+          _rrOpenDetail(destination,_dispD(targetWeek.desde)+' al '+_dispD(targetWeek.hasta),targetWeek);
+          showToast('Reparto guardado. Se abrió la planilla de la semana '+_dispD(targetWeek.desde)+'.',7000);
+          return;
+        }
+      }
+      if(!g.lines.length){goBack();if(outsideNotice)showToast(outsideNotice,7000);return;}
+      // El alta puede no coincidir con la búsqueda o el camión filtrado que estaba activo.
+      // Limpiarlos en este caso evita que una línea guardada parezca haberse perdido.
+      if(newRows.length){_camFilter=null;_detQ='';}
       buildWork();render('toggle');
-      _rrMiniCheck(); // chip "Registrado" centrado sobre los segmentos
+      if(outsideNotice)showToast(outsideNotice,7000);else _rrMiniCheck(); // chip "Registrado" centrado sobre los segmentos
     }catch(e){console.error(e);showToast('Uy, no pude guardar los cambios');if(_pill)_pill.remove();if(sv){sv.disabled=false;sv.classList.remove('is-loading');if(svOrig!=null)sv.innerHTML=svOrig;}}
   }
   function openRrePick(btn){
