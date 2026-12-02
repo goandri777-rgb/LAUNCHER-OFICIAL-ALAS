@@ -1219,7 +1219,7 @@
       };
       if (window.OtifGeo) { if (OtifGeo.listo()) marcarGeo(); else OtifGeo.cargar().then(marcarGeo).catch(function () {}); }
       qa('.zn-row[data-city]', box).forEach(function (r) {
-        var vend = function () { var c = r.dataset.city; abrirVendedores(tCase(c), dep + ' · ' + (zonaDe[dep] || ''), evDep.filter(function (o) { return (o.p.region_nombre || o.p.region_cod || '—') === c; }), { dep: dep, city: c }); };
+        var vend = function () { var c = r.dataset.city; irDetalleCon(evDep.filter(function (o) { return (o.p.region_nombre || o.p.region_cod || '—') === c; }), tCase(c), dep); return; abrirVendedores(tCase(c), dep + ' · ' + (zonaDe[dep] || ''), evDep.filter(function (o) { return (o.p.region_nombre || o.p.region_cod || '—') === c; }), { dep: dep, city: c }); };
 
         var go = function () { var g = r.dataset.geo; if (g && mapApi && mapApi.distrito) { var p = g.split('|'); mapApi.distrito(p[1], p[0]); } else vend(); };
         r.addEventListener('mouseenter', function () { var g = r.dataset.geo; if (g && mapApi && mapApi.focoDist) mapApi.focoDist(g.split('|')[1]); });
@@ -2860,7 +2860,7 @@
           '<button type="button" class="zn-det__go">Ver detalles' + SV('<path d="M9 6l6 6-6 6"/>') + '</button>' +
         '</div>';
       q('.zn-dl-back', dl).addEventListener('click', salirDistrito);
-      q('.zn-det__go', dl).addEventListener('click', function () { abrirVendedores(tCase(n), 'Distrito · ' + nombreDe(DR.k), lista, { dep: DR.k }); });
+      q('.zn-det__go', dl).addEventListener('click', function () { irDetalleCon(lista, tCase(n), ''); });
       var barras = [q('.zd-meter span', dl)].concat(qa('.zd-v__b span', dl).slice(0, 12));
       crecer(qa('.zd-v__b span', dl).slice(12), { anim: false });
       if (GS && anim) {
@@ -3127,6 +3127,12 @@
      ════════════════════════════════════════════════════════════ */
   function tCase(s) { return String(s == null ? '' : s).toLowerCase().replace(/(^|[\s\-.(\/])([a-záéíóúñü])/g, function (m, a, b) { return a + b.toUpperCase(); }); }
   function iniciales(n) { var p = String(n || '?').replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ ]/g, ' ').split(/\s+/).filter(Boolean); return ((p[0] || '?')[0] + ((p[1] || '')[0] || '')).toUpperCase(); }
+  function irDetalleCon(lista, lugar, dep) {
+    var docs = {}; lista.forEach(function (o) { docs[o.p.doc_vtas] = 1; });
+    DET.q = ''; DET.estado = DET.zona = DET.vend = DET.cond = ''; DET.depto = dep || ''; DET.limit = 200;
+    DET.marca = { docs: docs, n: Object.keys(docs).length, lugar: lugar, vend: '', nuevo: true, soloMarca: true, de: true };
+    ir('detalle');
+  }
   function abrirVendedores(tit, sub, lista, filtro) {
     var meta = +CFG.meta_otif || 85, g = CALC.resumen(lista), VQ = '';
     var vs = CALC.agrupar(lista, function (p) { return p.vendedor_nombre || p.vendedor_cod; }).filter(function (v) { return v.total; })
@@ -3355,14 +3361,18 @@
       var tbl = q('#detTabla .det-tbl'), av = q('#detMarca');
       if (MK && tbl) {
         if (!av) { av = el('<div class="det-marca" id="detMarca"></div>'); q('#detTabla').insertBefore(av, tbl); }
-        av.innerHTML = '<i></i><span>Resaltados <b>' + nf(DET.marca.n) + '</b> pedido' + (DET.marca.n === 1 ? '' : 's') + (DET.marca.soloMarca ? ' con <b>' + esc(DET.marca.lugar) + '</b>' : ' de <b>' + esc(tCase(DET.marca.vend)) + '</b> en <b>' + esc(DET.marca.lugar) + '</b>') + '</span><button type="button" id="detMarcaX">Quitar resaltado</button>';
+        av.innerHTML = '<i>' + SV('<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0113 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.2"/>') + '</i><span>Resaltados <b>' + nf(DET.marca.n) + '</b> pedido' + (DET.marca.n === 1 ? '' : 's') + (DET.marca.de ? ' de <b>' + esc(DET.marca.lugar) + '</b>' : DET.marca.soloMarca ? ' con <b>' + esc(DET.marca.lugar) + '</b>' : ' de <b>' + esc(tCase(DET.marca.vend)) + '</b> en <b>' + esc(DET.marca.lugar) + '</b>') + '</span><button type="button" id="detMarcaX">Quitar resaltado</button>';
         q('#detMarcaX').addEventListener('click', function () { DET.marca = null; pintar(false); });
         if (DET.marca.nuevo) {
           DET.marca.nuevo = false;
           var hl = qa('#detTabla tr.det-hl');
           if (GS && hl.length) {
-            gsap.fromTo(av, { opacity: 0, y: -8 }, { opacity: 1, y: 0, duration: .4, delay: .25, ease: 'power3.out', clearProps: 'transform' });
-            gsap.fromTo(hl, { backgroundColor: '#BFDBFE' }, { backgroundColor: '#EAF3FC', duration: 1.6, delay: .45, stagger: .06, ease: 'power2.out', clearProps: 'backgroundColor' });
+            gsap.fromTo(av, { opacity: 0, y: -10, scale: .98 }, { opacity: 1, y: 0, scale: 1, duration: .5, delay: .2, ease: 'back.out(1.8)', clearProps: 'transform' });
+            gsap.fromTo(q('i', av), { scale: 0, rotation: -30 }, { scale: 1, rotation: 0, duration: .5, delay: .35, ease: 'back.out(2.6)', clearProps: 'transform' });
+            var vis = hl.slice(0, 16);
+            gsap.fromTo(vis, { '--hl': 0 }, { '--hl': 1, duration: .6, stagger: .045, delay: .45, ease: 'power3.out' });
+            gsap.fromTo(vis, { backgroundColor: '#BFDBFE' }, { backgroundColor: '#EEF5FC', duration: 1.4, stagger: .045, delay: .6, ease: 'power2.out', clearProps: 'backgroundColor' });
+            gsap.from(qa('#detTabla tbody tr:not(.det-hl)').slice(0, 10), { opacity: .25, duration: .8, delay: .5, ease: 'power1.out', clearProps: 'opacity' });
           }
           if (hl[0]) setTimeout(function () { hl[0].scrollIntoView({ block: 'center', behavior: GS ? 'smooth' : 'auto' }); hl[0].focus({ preventScroll: true }); }, GS ? 500 : 0);
         }

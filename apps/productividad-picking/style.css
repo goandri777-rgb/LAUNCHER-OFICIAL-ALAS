@@ -2932,3 +2932,13 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--alas-bg);color:va
 .mt-card__bar{width:100%}
 .mt-card__h{justify-content:space-between}
 .mt-card__v{justify-content:flex-start}
+
+/* Resaltado del Detalle más pro */
+.det-tbl tr.det-hl{--hl:1;background:#EEF5FC;position:relative}
+.det-tbl tr.det-hl td:first-child{box-shadow:inset calc(4px * var(--hl)) 0 0 #1466B0;color:#0B4F8A;font-weight:800}
+.det-tbl tr.det-hl td{border-bottom-color:#DCE9F6}
+.det-tbl tr.det-hl + tr:not(.det-hl) td{border-top:2px solid #CFE2F6}
+.det-marca{padding:9px 10px 9px 9px;border-radius:999px;background:#fff;border:1px solid #DCE9F6;box-shadow:0 10px 24px -14px rgba(11,62,110,.45)}
+.det-marca i{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#0A4578,#1472BE);color:#fff;box-shadow:none}
+.det-marca i svg{width:15px;height:15px}
+.det-marca button{background:#EEF5FC;border-color:transparent}
