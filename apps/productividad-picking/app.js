@@ -2925,13 +2925,32 @@
       var w = Math.max(28, Math.min(VB0[2] * 1.25, base[2] * f)), fr = w / base[2];
       irSuave([ux - (ux - base[0]) * fr, uy - (uy - base[1]) * fr, w, base[3] * fr]);
     }
+    // ciudad (distrito con datos) bajo el cursor; si no hay, la más cercana al cursor o al centro
+    function distritoBajo(cur, cercana) {
+      if (!DR.g) return null;
+      var n0 = ZL.cx != null ? document.elementsFromPoint(ZL.cx, ZL.cy).map(function (x) { return x.closest && (x.closest('.pm-ds.has') || x.closest('.pm-m')); }).filter(Boolean)[0] : null;
+      if (n0 && DR.grupos[n0.dataset.n]) return n0.dataset.n;
+      if (!cercana) return null;
+      var sr = svg.getBoundingClientRect(), px = ZL.cx != null ? ZL.cx : sr.left + sr.width / 2, py = ZL.cy != null ? ZL.cy : sr.top + sr.height / 2, mejor = null, dm = Infinity;
+      qa('.pm-m', DR.g).forEach(function (m) { var b = q('.pm-m__c', m).getBoundingClientRect(), d = Math.hypot(b.left + b.width / 2 - px, b.top + b.height / 2 - py); if (d < dm && DR.grupos[m.dataset.n]) { dm = d; mejor = m.dataset.n; } });
+      return mejor;
+    }
     function alSoltar() {          // fin del gesto: despeje de etiquetas y cambio de nivel
       ZL.pend = null;
       var cur = vbAct(); ZOOM = cur[2] / VB0[2]; svg.style.setProperty('--z', ZOOM);
       requestAnimationFrame(despejarDist);
       var r = cur[2] / VBN[2];
-      if (ZN.dist) { if (r > 1.8) salirDistrito(); return; }
-      if (DR.k) { if (r > 1.8) { ZN.dtab = 'dist'; ZN.deps = []; aplicarFiltro(true, true); } return; }
+      var acerca = ZL.dir < 0; ZL.dir = 0;
+      if (ZN.dist) {
+        if (r > 1.8) { salirDistrito(); return; }
+        if (acerca) { var otro = distritoBajo(cur, false); if (otro && otro !== ZN.dist) seleccionarDistrito(otro); }   // acercando sobre una ciudad vecina: pasa a esa
+        return;
+      }
+      if (DR.k) {
+        if (r > 1.8) { ZN.dtab = 'dist'; ZN.deps = []; aplicarFiltro(true, true); return; }
+        if (r < .5 && acerca) { var dn = distritoBajo(cur, true); if (dn) seleccionarDistrito(dn); }   // acercando dentro del departamento: entra a la ciudad
+        return;
+      }
       var set = ZN.deps && ZN.deps.length ? ZN.deps : null;
       if (set && set.length > 1) { if (r > 1.8) { ZN.deps = []; aplicarFiltro(true, true); } return; }
       if (r < .42) {               // acercándose a una zona: entra al departamento bajo el cursor (o al del centro)
@@ -2947,11 +2966,12 @@
       e.preventDefault(); tip.hidden = true; ZL.cx = e.clientX; ZL.cy = e.clientY;
       var dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
       dy = Math.max(-120, Math.min(120, dy));
+      ZL.dir = dy < 0 ? -1 : 1;
       zoomEn(Math.exp(dy * (e.ctrlKey ? .012 : .0026)), e.clientX, e.clientY);   // ctrl = pellizco del touchpad
     }, { passive: false });
     box.addEventListener('dblclick', function (e) {
       if (e.target.closest('.pm-zc')) return;
-      e.preventDefault(); ZL.cx = e.clientX; ZL.cy = e.clientY; zoomEn(1 / 1.8, e.clientX, e.clientY);
+      e.preventDefault(); ZL.cx = e.clientX; ZL.cy = e.clientY; ZL.dir = -1; zoomEn(1 / 1.8, e.clientX, e.clientY);
     });
     box.addEventListener('pointerdown', function (e) {
       if (e.button !== 0 || e.target.closest('.pm-zc')) return;
@@ -2976,7 +2996,7 @@
     zc.addEventListener('dblclick', function (e) { e.stopPropagation(); });
     qa('button', zc).forEach(function (b) {
       b.addEventListener('click', function (e) {
-        e.stopPropagation(); var z = b.dataset.z; ZL.cx = ZL.cy = null;
+        e.stopPropagation(); var z = b.dataset.z; ZL.cx = ZL.cy = null; ZL.dir = z === 'in' ? -1 : 1;
         if (z === 'fit') irSuave(VBN.slice()); else zoomEn(z === 'in' ? 1 / 1.6 : 1.6, null, null);
       });
     });
