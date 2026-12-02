@@ -2373,7 +2373,7 @@
     function leyenda() {
       var lg = q('#znMapLeg'); if (!lg) return;
       lg.innerHTML = ZN.lente === 'red'
-        ? '<span style="background:linear-gradient(90deg,' + [meta - 45, meta - 25, meta - 10, meta - 3, meta].map(function (v) { return mapColor(v, meta); }).join(',') + ')"></span><div><small>Color = cumplimiento · grosor = pedidos</small><small>Salida: depósito Asunción</small></div>'
+        ? '<span style="background:linear-gradient(90deg,' + [meta - 45, meta - 25, meta - 10, meta - 3, meta].map(function (v) { return mapColor(v, meta); }).join(',') + ')"></span><div><small>' + pf(meta - 45, 0) + ' o menos</small><small>Meta ' + pf(meta, 0) + '</small></div>'
         : ZN.lente === 'falt'
         ? '<span style="background:linear-gradient(90deg,#BBF7D0,' + faltColor(1, 100) + ',' + faltColor(100, 100) + ')"></span><div><small>En meta</small><small>Más pedidos faltantes p/ ' + pf(meta, 0) + '</small></div>'
         : ZN.lente === 'vol'
