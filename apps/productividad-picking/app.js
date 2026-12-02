@@ -1732,7 +1732,9 @@
         for (var j = 0; j < lotes.length; j += 6) {
           var r = await Promise.all(lotes.slice(j, j + 6).map(function (lt) { return paginar(function () { return DB.from('otif_lineas').select('doc_vtas,material').in('doc_vtas', lt).order('doc_vtas').order('pos'); }); }));
           r.forEach(function (x) { lin = lin.concat(x); }); hechos += r.length;
-          var w = q('#tpMatB .tp-wait'); if (w) w.innerHTML = '<span></span>Buscando los artículos de los pedidos del mes… ' + Math.round(hechos / lotes.length * 100) + '%';
+          var pc0 = hechos / lotes.length * 100, rg = q('#mtRing'), pn = q('#mtPct');
+          if (rg) { if (GS) gsap.to(rg, { attr: { 'stroke-dashoffset': 163.4 * (1 - pc0 / 100) }, duration: .35, ease: 'power2.out' }); else rg.setAttribute('stroke-dashoffset', 163.4 * (1 - pc0 / 100)); }
+          if (pn) pn.textContent = Math.round(pc0) + '%';
           if (VIEW !== 'tiempos' || CUR !== key) return;
         }
         var mats = Array.from(new Set(lin.map(function (l) { return l.material; }).filter(Boolean))), desc = {};
@@ -1756,16 +1758,24 @@
         .filter(function (m) { return m.n >= MIN; }).sort(function (a, b) { return b.med - a.med; }).slice(0, 10);
       var gen = mediana(eva.map(function (o) { return o.ciclo; })) || 0, maxM = lista.length ? lista[0].med : 1;
       if (!lista.length) { host.innerHTML = '<div class="tp-wait">No hay artículos con al menos ' + MIN + ' pedidos entregados este mes.</div>'; return; }
-      host.innerHTML = '<div class="mt-head"><span>Artículo</span><span>Tiempo habitual de entrega</span><span class="r">Pedidos</span><span class="r">Fuera de plazo</span></div>' +
-        lista.map(function (m, i) {
-          var dsc = c.desc[m.mat] || m.mat, x = m.med / gen;
-          return '<div class="mt-row" data-mat="' + esc(m.mat) + '" title="' + esc(dsc) + ' · ' + esc(m.mat) + '"><div class="mt-n"><i class="mt-pos' + (i < 3 ? ' top' : '') + '">' + (i + 1) + '</i><div><b>' + esc(dsc) + '</b><small>' + esc(m.mat) + '</small></div></div>' +
-            '<div class="mt-bar"><div class="mt-bar__t"><span data-w="' + (m.med / maxM * 100).toFixed(1) + '"></span><em style="left:' + Math.min(100, gen / maxM * 100).toFixed(1) + '%" title="Tiempo habitual de todos los pedidos: ' + esc(tiempo(gen)) + '"></em></div><b>' + tiempo(m.med, true) + '</b><small>' + (x >= 1.05 ? nf(x, 1) + '× el habitual' : 'como el habitual') + '</small></div>' +
-            '<div class="r">' + nf(m.n) + '</div><div class="r"><span class="mt-p ' + (m.pTarde >= 40 ? 'bad' : m.pTarde >= 20 ? 'warn' : 'ok') + '">' + pf(m.pTarde, 0) + '</span></div></div>';
-        }).join('') +
-        '<div class="ot-legend">Tiempo desde la carga hasta la entrega de los pedidos que incluyen el artículo (horario laboral) · solo artículos con ' + MIN + ' pedidos o más · la marca es el tiempo habitual de todos los pedidos (' + esc(tiempo(gen, true)) + ')</div>';
-      crecer(qa('.mt-bar__t span', host), { anim: GS && entrada !== false, delay: .1, stagger: .05, dur: .9 });
-      if (GS) gsap.fromTo(qa('.mt-row', host), { opacity: 0, x: -10 }, { opacity: 1, x: 0, duration: .4, stagger: .045, ease: 'power3.out', clearProps: 'transform,opacity' });
+      var maxX = Math.max.apply(null, lista.map(function (m) { return m.med / gen; })) || 1;
+      host.innerHTML = '<div class="mt-sum"><span>Habitual de todos los pedidos <b>' + esc(tiempo(gen, true)) + '</b></span><span>Artículos con ' + MIN + '+ pedidos</span></div>' +
+        '<div class="mt-grid">' + lista.map(function (m, i) {
+          var dsc = c.desc[m.mat] || m.mat, x = m.med / gen, cls = m.pTarde >= 40 ? 'bad' : m.pTarde >= 20 ? 'warn' : 'ok';
+          return '<div class="mt-row mt-card' + (i < 3 ? ' top' : '') + '" data-mat="' + esc(m.mat) + '" title="' + esc(dsc) + ' · ' + esc(m.mat) + '" role="button" tabindex="0">' +
+            '<div class="mt-card__h"><i class="mt-pos' + (i < 3 ? ' top' : '') + '">' + (i + 1) + '</i><span class="mt-p ' + cls + '">' + pf(m.pTarde, 0) + ' fuera de plazo</span></div>' +
+            '<b class="mt-card__n">' + esc(dsc) + '</b><small class="mt-card__c">' + esc(m.mat) + '</small>' +
+            '<div class="mt-card__v"><b data-m="' + m.med + '">' + tiempo(m.med, true) + '</b><em>' + (x >= 1.05 ? nf(x, 1) + '× el habitual' : 'como el habitual') + '</em></div>' +
+            '<div class="mt-card__bar"><span data-w="' + (x / maxX * 100).toFixed(1) + '"></span><i style="left:' + (1 / maxX * 100).toFixed(1) + '%"></i></div>' +
+            '<div class="mt-card__f"><span><b>' + nf(m.n) + '</b> pedidos</span></div></div>';
+        }).join('') + '</div>';
+      var lo = q('.mt-load'); if (lo) lo.remove();
+      crecer(qa('.mt-card__bar span', host), { anim: GS && entrada !== false, delay: .25, stagger: .05, dur: .9 });
+      if (GS) {
+        gsap.fromTo(qa('.mt-card', host), { opacity: 0, y: 16, scale: .96 }, { opacity: 1, y: 0, scale: 1, duration: .5, stagger: .05, ease: 'back.out(1.6)', clearProps: 'transform,opacity' });
+        gsap.from(qa('.mt-card .mt-pos.top', host), { scale: 0, rotation: -30, duration: .5, stagger: .08, delay: .3, ease: 'back.out(2.6)', clearProps: 'transform' });
+        gsap.from(q('.mt-sum', host), { opacity: 0, y: -6, duration: .4, ease: 'power2.out', clearProps: 'transform,opacity' });
+      }
       qa('.mt-row', host).forEach(function (r2) { r2.addEventListener('click', function () { DET.q = ''; DET.estado = DET.zona = DET.depto = DET.vend = DET.cond = ''; DET.limit = 200; var m = M[r2.dataset.mat]; DET.marca = { docs: m.docs, n: Object.keys(m.docs).length, lugar: c.desc[m.mat] || m.mat, vend: 'todos los vendedores', nuevo: true, soloMarca: true }; ir('detalle'); }); });
     } catch (e) { console.error(e); host.innerHTML = '<div class="tp-wait">No se pudieron traer los artículos.</div>'; }
   }
@@ -2030,7 +2040,7 @@
           '<div class="ot-legend">Según el tiempo desde la carga del pedido hasta la entrega (horario laboral)</div>' +
         '</div>' +
       '</div>' +
-      '<div class="ot-card tp-mat" id="tpMat"><div class="ot-card__h"><h3>Artículos que más tardan en entregarse</h3><small id="tpMatS">' + esc(periodoLbl()) + '</small></div><div id="tpMatB"><div class="tp-wait"><span></span>Buscando los artículos de los pedidos del mes…</div></div></div>' +
+      '<div class="ot-card tp-mat" id="tpMat"><div class="ot-card__h"><h3>Artículos que más tardan en entregarse</h3><small id="tpMatS">' + esc(periodoLbl()) + '</small></div><div id="tpMatB">' + '<div class="rp-load mt-load"><div class="rp-load__c"><svg viewBox="0 0 64 64"><circle class="bg" cx="32" cy="32" r="26"/><circle class="fg" id="mtRing" cx="32" cy="32" r="26" stroke-dasharray="163.4" stroke-dashoffset="163.4"/></svg><b id="mtPct">0%</b></div><span>Analizando artículos</span></div>' + '</div></div>' +
       '</div>';
     wireConfigHorario(body);
     wireEtapas(body, 'tiempos');

@@ -2904,3 +2904,31 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--alas-bg);color:va
 .rpc-z button{height:26px;padding:0 10px;border:0;border-radius:8px;background:none;font:inherit;font-size:11.5px;font-weight:800;color:#64748B;cursor:pointer;transition:background .2s,color .2s}
 .rpc-z button.on{background:#fff;color:#0B4F8A;box-shadow:0 2px 6px -2px rgba(11,62,110,.35)}
 .rpc-z button[data-z="Interior"].on{color:#0F766E}
+
+/* Artículos que más tardan: tarjetas */
+.mt-load{min-height:260px}
+.mt-sum{display:flex;gap:18px;margin:0 0 12px;font-size:12px;font-weight:600;color:var(--alas-text-3)}
+.mt-sum b{color:#0B2A4A;font-weight:800}
+.mt-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.mt-card{display:flex;flex-direction:column;gap:4px;padding:14px 14px 12px;border-radius:14px;border:1px solid #E6EEF7;background:#fff;cursor:pointer;transition:transform .2s,box-shadow .2s,border-color .2s;grid-template-columns:none}
+.mt-card:hover{transform:translateY(-3px);box-shadow:0 14px 28px -16px rgba(11,62,110,.45);border-color:#CFE0F2}
+.mt-card.top{background:linear-gradient(160deg,#FFF7F7,#fff 60%);border-color:#FAD4D4}
+.mt-card__h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.mt-card__h .mt-p{min-width:0;font-size:10.5px}
+.mt-card__n{font-size:12.5px;font-weight:800;color:var(--alas-text-1);line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:31px}
+.mt-card__c{font-size:10.5px;color:var(--alas-text-3)}
+.mt-card__v{display:flex;align-items:baseline;gap:8px;margin-top:6px}
+.mt-card__v b{font-family:Sora,Inter,sans-serif;font-size:22px;font-weight:800;color:#B91C1C;letter-spacing:-.4px}
+.mt-card__v em{font-style:normal;font-size:11px;font-weight:700;color:#B45309}
+.mt-card__bar{position:relative;height:6px;border-radius:99px;background:#EEF2F7;margin-top:4px}
+.mt-card__bar span{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:inherit;background:linear-gradient(90deg,#F59E0B,#DC2626)}
+.mt-card__bar i{position:absolute;top:-3px;bottom:-3px;width:2px;background:#0B2A4A;border-radius:2px}
+.mt-card__f{display:flex;justify-content:space-between;margin-top:6px;font-size:11px;color:var(--alas-text-3);font-weight:600}
+.mt-card__f b{color:var(--alas-text-1)}
+@media(max-width:1500px){.mt-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:1100px){.mt-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.mt-card{align-items:stretch;text-align:left;border-bottom:1px solid #E6EEF7}
+.mt-card.top{border-bottom-color:#FAD4D4}
+.mt-card__bar{width:100%}
+.mt-card__h{justify-content:space-between}
+.mt-card__v{justify-content:flex-start}
