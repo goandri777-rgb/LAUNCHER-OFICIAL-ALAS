@@ -1367,7 +1367,7 @@
   var REP = { orden: 'ent', q: '' }, ENTCACHE = {};
   // Transportadoras, retiros y traslados: arrancan fuera del reporte (se pueden tildar)
   var REP_NO = { JCEX: 1, TSI: 1, RUTA10: 1, 'RUTA 10': 1, RUTA3: 1, 'RUTA 3': 1, OCCEXPRES: 1, LNE: 1, EMPAQRETI: 1, CLIENTES: 1, ATLDEPDB: 1 };
-  function repCfg(u) { var c = (CFG.repartidores || {})[u]; return { n: c && c.n ? c.n : '', on: c ? c.on !== false : !REP_NO[u] }; }
+  function repCfg(u) { var c = (CFG.repartidores || {})[u]; return { n: c && c.n ? c.n : '', on: c ? c.on !== false : !REP_NO[u], z: c && c.z ? c.z : '' }; }
   function repNombre(u) { var c = repCfg(u); return c.n || u; }
   async function entregasMes(ym, alProg) {
     if (ENTCACHE[ym]) return ENTCACHE[ym];
@@ -1434,7 +1434,7 @@
       '<div class="ot-card rp-card">' +
         '<div class="rp-bar"><div class="rg-leg"><span><i class="ok"></i>Completos</span><span><i class="no"></i>Incompletos</span></div><div class="zn-sort" id="rpOrd"><button type="button" data-o="ent">Más pedidos</button><button type="button" data-o="comp">Menor % completos</button><button type="button" data-o="plazo">Menor % a tiempo</button><button type="button" data-o="sc">Más sin cerrar</button><button type="button" data-o="tiempo">Más lentos</button></div>' +
           '<div class="ot-search vc-q"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg><input type="text" id="rpQ" placeholder="Buscar repartidor…" value="' + esc(REP.q) + '"/></div>' +
-          (isAdmin() ? '<button type="button" class="rp-cfg" id="rpCfg">' + SV('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>') + 'Configurar repartidores' + (sinCfg ? '<em>' + nf(sinCfg) + ' nuevos</em>' : '') + '</button>' : '') +
+          (true ? '<button type="button" class="rp-cfg" id="rpCfg">' + SV('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>') + 'Configurar repartidores' + (sinCfg ? '<em>' + nf(sinCfg) + ' nuevos</em>' : '') + '</button>' : '') +
         '</div>' +
         '<div id="rpRows"></div>' +
       '</div>';
@@ -1465,7 +1465,8 @@
               '<span class="r">' + (x.sc ? '<span class="rp-sc">' + nf(x.sc) + '</span>' : '<span class="rp-0">—</span>') + '</span></div>';
           }).join('') + '</div></div>';
       };
-      var cap = l.filter(function (x) { return x.cap / x.n >= .5; }), inte = l.filter(function (x) { return x.cap / x.n < .5; });
+      var esCap = function (x) { var z = repCfg(x.u).z; return z ? z === 'Capital' : x.cap / x.n >= .5; };
+      var cap = l.filter(esCap), inte = l.filter(function (x) { return !esCap(x); });
       q('#rpRows').innerHTML = l.length ? graf('Capital', cap, 'cap') + graf('Interior', inte, 'int')
         : '<div class="tp-wait">' + (lista.length ? 'Ningún repartidor coincide con la búsqueda.' : 'No hay repartidores tildados con entregas en este período. Configuralos con el botón de arriba.') + '</div>';
       // ficha al pasar el mouse
@@ -1523,11 +1524,12 @@
     Object.keys(cfg).forEach(function (u) { if (!(u in todos)) todos[u] = 0; });
     var us = Object.keys(todos).sort(function (a, b) { return todos[b] - todos[a]; });
     var bd = el('<div class="modal-bd open rp-modal"><div class="modal-box">' +
-      '<div class="modal-hd"><div><h3>Configurar repartidores</h3><div class="ot-modal__sub">Poné el nombre y tildá quién entra al reporte · ' + nf(us.length) + ' usuarios de transporte en ' + esc(periodoLbl()) + '</div></div><button class="modal-x" type="button" aria-label="Cerrar"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>' +
+      '<div class="modal-hd"><div><h3>Configurar repartidores</h3><div class="ot-modal__sub">Nombre, si entra al reporte y su zona · ' + nf(us.length) + ' usuarios de transporte en ' + esc(periodoLbl()) + '</div></div><button class="modal-x" type="button" aria-label="Cerrar"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>' +
       '<div class="rpc-bar"><div class="ot-search"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg><input type="text" placeholder="Buscar usuario o nombre…"/></div><button type="button" class="rpc-all" data-v="1">Tildar todos</button><button type="button" class="rpc-all" data-v="0">Destildar todos</button></div>' +
       '<div class="rpc-list">' + us.map(function (u) {
-        var c = cfg[u] || {}, on = u in cfg ? c.on !== false : !REP_NO[u];
-        return '<label class="rpc-r" data-u="' + esc(u) + '"><span class="opc__i"><input type="checkbox"' + (on ? ' checked' : '') + '><span class="opc__b"><i></i></span></span><span class="rpc-u"><b>' + esc(u) + '</b><small>' + nf(todos[u]) + ' entregas</small></span><input type="text" class="rpc-n" placeholder="Nombre del repartidor" value="' + esc(c.n || '') + '"/>' + (u in cfg ? '' : '<em class="rpc-new">nuevo</em>') + '</label>';
+        var c = cfg[u] || {}, on = u in cfg ? c.on !== false : !REP_NO[u], z = c.z || '';
+        return '<label class="rpc-r" data-u="' + esc(u) + '"><span class="opc__i"><input type="checkbox"' + (on ? ' checked' : '') + '><span class="opc__b"><i></i></span></span><span class="rpc-u"><b>' + esc(u) + '</b><small>' + nf(todos[u]) + ' entregas</small></span><input type="text" class="rpc-n" placeholder="Nombre del repartidor" value="' + esc(c.n || '') + '"/>' +
+          '<span class="rpc-z" role="radiogroup" aria-label="Zona">' + [['', 'Auto'], ['Capital', 'Capital'], ['Interior', 'Interior']].map(function (o) { return '<button type="button" data-z="' + o[0] + '" class="' + (z === o[0] ? 'on' : '') + '" title="' + (o[0] ? 'Siempre en ' + o[1] : 'Según dónde entregó más') + '">' + o[1] + '</button>'; }).join('') + '</span>' + (u in cfg ? '' : '<em class="rpc-new">nuevo</em>') + '</label>';
       }).join('') + '</div>' +
       '<div class="rpc-ft"><span id="rpcCnt"></span><button type="button" class="btn" id="rpcCancel">Cancelar</button><button type="button" class="btn btn--primary" id="rpcOk">Guardar</button></div>' +
     '</div></div>');
@@ -1536,13 +1538,19 @@
     var contar = function () { q('#rpcCnt', bd).textContent = qa('.rpc-r input[type=checkbox]:checked', bd).length + ' en el reporte'; };
     contar();
     list.addEventListener('change', contar);
+    list.addEventListener('click', function (e) {
+      var b = e.target.closest('.rpc-z button'); if (!b) return;
+      e.preventDefault(); e.stopPropagation();
+      qa('button', b.parentNode).forEach(function (x) { x.classList.toggle('on', x === b); });
+      if (GS) gsap.fromTo(b, { scale: .9 }, { scale: 1, duration: .3, ease: 'back.out(2.6)', clearProps: 'transform' });
+    });
     q('.ot-search input', bd).addEventListener('input', function () { var t = this.value.toLowerCase(); qa('.rpc-r', bd).forEach(function (r) { r.style.display = (r.dataset.u + ' ' + q('.rpc-n', r).value).toLowerCase().indexOf(t) >= 0 ? '' : 'none'; }); });
     qa('.rpc-all', bd).forEach(function (b) { b.addEventListener('click', function () { qa('.rpc-r', bd).forEach(function (r) { if (r.style.display !== 'none') q('input[type=checkbox]', r).checked = b.dataset.v === '1'; }); contar(); }); });
     var cerrar = function () { if (GS) { gsap.to(box, { opacity: 0, y: 12, scale: .98, duration: .2, ease: 'power2.in' }); gsap.to(bd, { opacity: 0, duration: .22, onComplete: function () { bd.remove(); } }); } else bd.remove(); };
     q('.modal-x', bd).addEventListener('click', cerrar); q('#rpcCancel', bd).addEventListener('click', cerrar);
     q('#rpcOk', bd).addEventListener('click', async function () {
       var btn = this; btn.disabled = true; btn.textContent = 'Guardando…';
-      var nuevo = {}; qa('.rpc-r', bd).forEach(function (r) { var n = q('.rpc-n', r).value.trim(); nuevo[r.dataset.u] = { n: n, on: q('input[type=checkbox]', r).checked }; });
+      var nuevo = {}; qa('.rpc-r', bd).forEach(function (r) { var n = q('.rpc-n', r).value.trim(); var zb = q('.rpc-z button.on', r); nuevo[r.dataset.u] = { n: n, on: q('input[type=checkbox]', r).checked, z: zb ? zb.dataset.z : '' }; });
       Object.keys(cfg).forEach(function (u) { if (!(u in nuevo)) nuevo[u] = cfg[u]; });
       var data = Object.assign({}, CFG, { repartidores: nuevo });
       try {
