@@ -2604,7 +2604,7 @@
     function itemDep(d) {
       var c = colorDe(d.clave), cm = semColor(d.pOtif);
       return '<button type="button" class="zn-di zn-di--r" data-dk="' + esc(d.clave) + '"><i style="background:' + c + '"></i>' +
-        '<span>' + esc(nombreDe(d.clave)) + '<small>' + nf(d.evaluados) + ' ped. · ' + (d.faltan ? 'faltan ' + nf(d.faltan) : 'en meta') + ' · ' + (d.pOtif >= meta ? '+' : '−') + nf(Math.abs(d.pOtif - meta), 1) + ' pts</small></span>' +
+        '<span>' + esc(nombreDe(d.clave)) + '<small>' + nf(d.evaluados) + (d.evaluados === 1 ? ' pedido · ' : ' pedidos · ') + (d.faltan ? 'faltan ' + nf(d.faltan) : 'en meta') + ' · ' + (d.pOtif >= meta ? '+' : '−') + nf(Math.abs(d.pOtif - meta), 1) + ' pts</small></span>' +
         '<b style="color:' + c + '">' + valItem(d) + '</b>' +
         '<s class="zn-di__bar"><u style="width:' + Math.min(100, d.pOtif || 0).toFixed(1) + '%;background:' + cm + '"></u><em style="left:' + meta + '%"></em></s></button>';
     }
@@ -2910,7 +2910,7 @@
       var vend = CALC.agrupar(lista, function (p) { return p.vendedor_nombre || p.vendedor_cod || '—'; }).filter(function (v) { return v.evaluados; }).sort(function (a, b) { return b.evaluados - a.evaluados; });
       return { n: vend.length, html: vend.map(function (v, i) {
         var c2 = semColor(v.pOtif);
-        return '<div class="zd-v"><i class="zd-v__n' + (i < 3 ? ' top' : '') + '">' + (i + 1) + '</i><div class="zd-v__r"><span title="' + esc(tCase(v.clave)) + '">' + esc(tCase(v.clave)) + '</span><em>' + nf(v.evaluados) + ' ped.</em><b style="color:' + c2 + '">' + pf(v.pOtif, 0) + '</b>' +
+        return '<div class="zd-v"><i class="zd-v__n' + (i < 3 ? ' top' : '') + '">' + (i + 1) + '</i><div class="zd-v__r"><span title="' + esc(tCase(v.clave)) + '">' + esc(tCase(v.clave)) + '</span><em>' + nf(v.evaluados) + (v.evaluados === 1 ? ' pedido' : ' pedidos') + '</em><b style="color:' + c2 + '">' + pf(v.pOtif, 0) + '</b>' +
           '<button type="button" class="zd-go" data-v="' + esc(v.clave) + '" title="Ver los pedidos de ' + esc(tCase(v.clave)) + '">Ver detalles' + SV('<path d="M9 6l6 6-6 6"/>') + '</button></div>' +
           '<div class="zd-v__b"><span data-w="' + Math.min(100, v.pOtif || 0).toFixed(1) + '" style="background:' + c2 + '"></span></div></div>';
       }).join('') };
@@ -2938,7 +2938,7 @@
           '</div>' +
           '<div class="zd-tabs" id="zdTabs"><button type="button" data-t="dist"' + (tab === 'dist' ? ' class="on"' : '') + '>Distritos<em>' + nf(gl.length) + '</em></button><button type="button" data-t="vend"' + (tab === 'vend' ? ' class="on"' : '') + '>Vendedores<em>' + nf(V.n) + '</em></button></div>' +
           (tab === 'vend' ? '<div class="zd-vend">' + V.html + '</div>' :
-          '<div class="zn-dl-b">' + gl.map(function (g) { var c = colorG(g, DR.maxN, DR.maxF); return '<button type="button" class="zn-di zn-dd" data-n="' + esc(g.clave) + '"><i style="background:' + c + '"></i><span>' + esc(tCase(g.clave)) + '<small>' + nf(g.evaluados) + ' ped. · ' + (g.faltan ? 'faltan ' + nf(g.faltan) : 'en meta') + '</small></span><b style="color:' + (vol ? '#0B4F8A' : fa ? '#B91C1C' : c) + '">' + textoG(g) + '</b></button>'; }).join('') +
+          '<div class="zn-dl-b">' + gl.map(function (g) { var c = colorG(g, DR.maxN, DR.maxF); return '<button type="button" class="zn-di zn-dd" data-n="' + esc(g.clave) + '"><i style="background:' + c + '"></i><span>' + esc(tCase(g.clave)) + '<small>' + nf(g.evaluados) + (g.evaluados === 1 ? ' pedido · ' : ' pedidos · ') + (g.faltan ? 'faltan ' + nf(g.faltan) : 'en meta') + '</small></span><b style="color:' + (vol ? '#0B4F8A' : fa ? '#B91C1C' : c) + '">' + textoG(g) + '</b></button>'; }).join('') +
             (DR.pend && DR.pend.n ? '<div class="zn-pend" title="' + esc(DR.pend.loc.slice(0, 12).map(function (l) { return tCase(l[0]) + ' (' + l[1] + ')'; }).join(', ')) + '"><b>' + nf(DR.pend.n) + '</b> pedidos en ' + nf(DR.pend.loc.length) + ' localidad' + (DR.pend.loc.length === 1 ? '' : 'es') + ' sin ubicar en el mapa</div>' : '') + '</div>') +
           '<button type="button" class="zn-det__go">Todos los pedidos de ' + esc(nombreDe(DR.k)) + SV('<path d="M9 6l6 6-6 6"/>') + '</button>' +
         '</div>';
