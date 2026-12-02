@@ -2460,8 +2460,9 @@
        nodo con un departamento con pedidos: grosor = pedidos, color = cumplimiento. */
     var NET = { tw: [] };
     function centroDe(k) { var d = M.deptos.filter(function (x) { return x.k === k && (k !== 'Chaco' || x.n === 'Presidente Hayes'); })[0] || M.deptos.filter(function (x) { return x.k === k; })[0]; return d ? [d.cx, d.cy] : null; }
+    function finRed() { if (!NET) return; NET.tw.forEach(function (t) { t.progress(1); t.kill(); }); NET.tw = []; }   // deja la entrada en su estado final
     function pintarRed(anim) {
-      NET.tw.forEach(function (t) { t.kill(); }); NET.tw = [];
+      finRed();
       var capa = q('.pm-net', svg); if (!capa) return;
       var on = ZN.lente === 'red';
       svg.classList.toggle('net', on);
@@ -2474,19 +2475,19 @@
         var cx = (O[0] + p[0]) / 2 + dy / L * h * (dx < 0 ? -1 : 1), cy = (O[1] + p[1]) / 2 - Math.abs(dx / L) * h - h * .35;
         var w = 1.4 + 5 * Math.sqrt(d.evaluados / mxN), col = mapColor(d.pOtif, meta);
         var D = 'M' + O[0] + ' ' + O[1] + ' Q' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ' ' + p[0] + ' ' + p[1];
-        return '<g class="pn-a" data-k="' + esc(d.clave) + '" data-l="' + L.toFixed(0) + '">' +
+        return '<g class="pn-a" data-k="' + esc(d.clave) + '" data-ang="' + Math.atan2(dy, dx).toFixed(3) + '">' +
           '<path class="pn-glow" d="' + D + '" stroke="' + col + '" stroke-width="' + (w + 7).toFixed(1) + '"/>' +
           '<path class="pn-l" d="' + D + '" stroke="' + col + '" stroke-width="' + w.toFixed(1) + '"/>' +
           '<path class="pn-f" d="' + D + '" stroke-width="' + Math.max(1.6, w * .55).toFixed(1) + '"/>' +
           '<circle class="pn-pulse" cx="' + p[0] + '" cy="' + p[1] + '" r="' + (5 + w).toFixed(1) + '" stroke="' + col + '"/>' +
-          '<circle class="pn-n" cx="' + p[0] + '" cy="' + p[1] + '" r="' + (4.5 + w * .6).toFixed(1) + '" fill="' + col + '"/></g>';
+          '<circle class="pn-n" cx="' + p[0] + '" cy="' + p[1] + '" r="' + (3.5 + w * .45).toFixed(1) + '" fill="' + col + '"/>' +
+          '<g class="pn-pin" transform="translate(' + p[0] + ' ' + p[1] + ')"><g class="pn-pin__i"><g transform="translate(-19.2 -35.2) scale(1.6)"><path class="pn-pin__p" d="M12 22s-7.5-7.1-7.5-12.6a7.5 7.5 0 0115 0C19.5 14.9 12 22 12 22z" fill="' + col + '"/><circle cx="12" cy="9.4" r="2.8" fill="#fff"/></g></g></g></g>';
       }).join('') +
         '<g class="pn-hub" transform="translate(' + O[0] + ' ' + O[1] + ')"><g class="pn-hub__in"><circle class="pn-hub__r" r="30"/><circle class="pn-hub__r b" r="30"/><circle class="pn-hub__c" r="22"/><image href="logo-icon.png" x="-12" y="-12" width="24" height="24"/></g></g>';
       var arcs = qa('.pn-a', capa);
       arcs.forEach(function (g2, i) {
         var k = g2.dataset.k; g2.addEventListener('mouseenter', function () { entrar(k); }); g2.addEventListener('mouseleave', salir);
         g2.addEventListener('click', function () { if (by[k]) { ZN.deps = [k]; aplicarFiltro(true, true); } });
-        // flujo: un destello que viaja del depósito al destino (velocidad pareja según el largo)
         var fl = q('.pn-f', g2), L2 = fl.getTotalLength();
         fl.style.strokeDasharray = '16 ' + (L2 + 16).toFixed(1);
         fl.style.setProperty('--o', (-L2).toFixed(1) + 'px');
@@ -2494,16 +2495,24 @@
         fl.style.animationDelay = (-(i * .37 % 2.2)).toFixed(2) + 's';
         q('.pn-pulse', g2).style.animationDelay = ((i % 6) * .4).toFixed(2) + 's';
       });
+      var filtrado = ZN.deps && ZN.deps.length;
       if (!GS || !anim) { capa.classList.add('flow'); return; }
-      // entrada: del más cercano al más lejano, como si saliera el reparto
-      var ord = arcs.slice().sort(function (a, b) { return a.dataset.l - b.dataset.l; }), paso = .05;
-      NET.tw.push(gsap.from(q('.pn-hub__in', capa), { scale: 0, rotation: -60, transformOrigin: 'center', transformBox: 'fill-box', duration: .6, ease: 'back.out(2.2)' }));
+      // como la intro: el depósito aparece, las rutas salen una tras otra en barrido y en cada llegada cae el pin con su %
+      var ord = arcs.slice().sort(function (a, b) { return a.dataset.ang - b.dataset.ang; }), paso = .13, t0 = .45, fin = t0;
+      var lab = function (k) { return filtrado ? null : q('.pm-t[data-k="' + CSS.escape(k) + '"]', svg); };
+      NET.tw.push(gsap.from(q('.pn-hub__in', capa), { scale: 0, rotation: -60, transformOrigin: 'center', transformBox: 'fill-box', duration: .7, ease: 'back.out(2)' }));
+      var la = lab('Asuncion'); if (la) NET.tw.push(gsap.fromTo(la, { opacity: 0 }, { opacity: 1, duration: .35, delay: .35, ease: 'power1.out' }));
       ord.forEach(function (g2, i) {
-        var ln = q('.pn-l', g2), gl = q('.pn-glow', g2), L3 = ln.getTotalLength(), d0 = .2 + i * paso;
-        NET.tw.push(gsap.fromTo([ln, gl], { strokeDasharray: L3 + ' ' + L3, strokeDashoffset: L3 }, { strokeDashoffset: 0, duration: .85, delay: d0, ease: 'power3.out', onComplete: function () { ln.style.strokeDasharray = ''; gl.style.strokeDasharray = ''; } }));
-        NET.tw.push(gsap.fromTo(q('.pn-n', g2), { scale: 0, transformOrigin: 'center', transformBox: 'fill-box' }, { scale: 1, duration: .42, delay: d0 + .6, ease: 'back.out(3)', clearProps: 'transform' }));
+        var ln = q('.pn-l', g2), gl = q('.pn-glow', g2), L3 = ln.getTotalLength(), d0 = t0 + i * paso, dur = .5 + L3 / 900, llega = d0 + dur - .05;
+        var pin = q('.pn-pin__i', g2), pu = q('.pn-pulse', g2), lb = lab(g2.dataset.k);
+        fin = Math.max(fin, llega + .6);
+        NET.tw.push(gsap.fromTo([ln, gl], { strokeDasharray: L3 + ' ' + L3, strokeDashoffset: L3 }, { strokeDashoffset: 0, duration: dur, delay: d0, ease: 'power2.inOut', onComplete: function () { ln.style.strokeDasharray = ''; gl.style.strokeDasharray = ''; } }));
+        NET.tw.push(gsap.fromTo(q('.pn-n', g2), { scale: 0, transformOrigin: 'center', transformBox: 'fill-box' }, { scale: 1, duration: .28, delay: llega, ease: 'back.out(3)', clearProps: 'transform' }));
+        NET.tw.push(gsap.fromTo(pin, { opacity: 0, y: -16 }, { opacity: 1, y: 0, duration: .55, delay: llega, ease: 'bounce.out', clearProps: 'transform' }));
+        var r0 = +pu.getAttribute('r'); NET.tw.push(gsap.fromTo(pu, { attr: { r: r0 * .5 }, opacity: .75 }, { attr: { r: r0 * 3 }, opacity: 0, duration: 1, delay: llega, ease: 'power2.out', onComplete: function () { pu.setAttribute('r', r0); pu.style.opacity = ''; } }));
+        if (lb) NET.tw.push(gsap.fromTo(lb, { opacity: 0 }, { opacity: 1, duration: .35, delay: llega + .12, ease: 'power1.out' }));
       });
-      NET.tw.push(gsap.delayedCall(.2 + ord.length * paso + .95, function () { if (capa.isConnected) capa.classList.add('flow'); }));
+      NET.tw.push(gsap.delayedCall(fin, function () { if (capa.isConnected) capa.classList.add('flow'); }));
     }
 
     // Lente: Cumplimiento / Red / Volumen / Faltantes
@@ -2521,7 +2530,7 @@
         pintarRed(true);
         setTimeout(volver, 560);   // el realce toma el color de la nueva vista
         qa('.pm-t', svg).forEach(function (t) {
-          if (!GS) { t.textContent = textoDe(t.dataset.k); return; }
+          if (!GS || ZN.lente === 'red') { t.textContent = textoDe(t.dataset.k); return; }
           gsap.to(t, { opacity: 0, duration: .15, onComplete: function () { t.textContent = textoDe(t.dataset.k); gsap.to(t, { opacity: 1, duration: .25 }); } });
         });
         leyenda();
@@ -2540,9 +2549,10 @@
     pintarRelieve(false);
 
     /* ── Filtro de departamentos: muestra solo los elegidos y acerca el mapa ── */
-    var VB0 = [-10, -10, M.w + 20, M.h + 20], ZOOM = 1;
+    var VB0 = [-10, -10, M.w + 20, M.h + 20], ZOOM = 1, VBN = VB0.slice();
     function nombreDe(k) { return k === 'Chaco' ? 'Chaco' : (M.deptos.filter(function (d) { return d.k === k; })[0] || {}).n || k; }
     function aplicarFiltro(anim, usuario) {
+      if (typeof NET !== 'undefined' && NET) finRed();
       var set = ZN.deps && ZN.deps.length ? ZN.deps.filter(function (k) { return by[k]; }) : null;
       var vis = function (k) { return !set || set.indexOf(k) >= 0; };
       // piezas: solo se animan las que cambian de estado (una sola animación para todas)
@@ -2575,7 +2585,7 @@
           vb = [cx - w / 2, cy - h / 2, w, h];
         }
       }
-      ZOOM = vb[2] / VB0[2];
+      ZOOM = vb[2] / VB0[2]; VBN = vb.slice();
       var str = vb.map(function (v) { return v.toFixed(1); }).join(' ');
       if (set && set.indexOf(sel) < 0) { var mejor = orden.filter(function (d) { return set.indexOf(d.clave) >= 0; })[0]; if (mejor) sel = ZN.sel = mejor.clave; }
       pintarBotonFiltro();
@@ -2876,10 +2886,70 @@
     }
     function zoomA(vb, alFin) {
       var str = vb.map(function (v) { return v.toFixed(1); }).join(' '), mapa = svg.closest('.zn-map__box');
-      ZOOM = vb[2] / VB0[2];
+      ZOOM = vb[2] / VB0[2]; VBN = vb.slice();
       var fin = function () { svg.style.setProperty('--z', ZOOM); requestAnimationFrame(despejarDist); if (alFin) alFin(); };
       zoomFlip(vb, .75, 0, fin);
     }
+    var ZL = { t: null, drag: null, sinClick: false, raf: 0, pend: null };
+    function vbAct() { var v = (svg.getAttribute('viewBox') || '').split(/\s+/).map(Number); return v.length === 4 ? v : VB0.slice(); }
+    function ponerVB(v) { ZL.pend = v; if (ZL.raf) return; ZL.raf = requestAnimationFrame(function () { ZL.raf = 0; if (ZL.pend) svg.setAttribute('viewBox', ZL.pend.map(function (x) { return x.toFixed(1); }).join(' ')); }); }
+    function escala(cur) { var r = svg.getBoundingClientRect(); var k = Math.min(r.width / cur[2], r.height / cur[3]) || 1; return { k: k, x: r.left + (r.width - cur[2] * k) / 2, y: r.top + (r.height - cur[3] * k) / 2 }; }
+    function limitar(w) { return Math.max(28, Math.min(VB0[2] * 1.25, w)); }
+    function zoomEn(f, cx, cy, anim) {
+      if (_flip) _flip.progress(1);
+      var cur = ZL.pend || vbAct(), e = escala(cur);
+      var ux = cx == null ? cur[0] + cur[2] / 2 : cur[0] + (cx - e.x) / e.k, uy = cy == null ? cur[1] + cur[3] / 2 : cur[1] + (cy - e.y) / e.k;
+      var w = limitar(cur[2] * f), fr = w / cur[2];
+      var nv = [ux - (ux - cur[0]) * fr, uy - (uy - cur[1]) * fr, w, cur[3] * fr];
+      if (anim) { ZL.pend = null; zoomFlip(nv, .45, 0, alSoltar); } else { ponerVB(nv); clearTimeout(ZL.t); ZL.t = setTimeout(alSoltar, 220); }
+    }
+    function alSoltar() {          // fin del gesto: tamaño de etiquetas, despeje y cambio de nivel
+      ZL.pend = null;
+      var cur = vbAct(); ZOOM = cur[2] / VB0[2]; svg.style.setProperty('--z', ZOOM);
+      requestAnimationFrame(despejarDist);
+      var r = cur[2] / VBN[2];
+      if (ZN.dist) { if (r > 1.8) salirDistrito(); return; }
+      if (DR.k) { if (r > 1.8) { ZN.dtab = 'dist'; ZN.deps = []; aplicarFiltro(true, true); } return; }
+      var set = ZN.deps && ZN.deps.length ? ZN.deps : null;
+      if (set && set.length > 1) { if (r > 1.8) { ZN.deps = []; aplicarFiltro(true, true); } return; }
+      if (r < .42) {               // acercándose a una zona: entra al departamento del centro y muestra sus distritos
+        var mejor = null, dm = Infinity, bajo = ZL.cx != null ? document.elementsFromPoint(ZL.cx, ZL.cy).filter(function (n) { return n.classList && n.classList.contains('pm-d') && by[n.dataset.k]; })[0] : null;
+        if (bajo) mejor = bajo.dataset.k;
+        var e2 = escala(cur), cx = ZL.cx != null ? cur[0] + (ZL.cx - e2.x) / e2.k : cur[0] + cur[2] / 2, cy = ZL.cy != null ? cur[1] + (ZL.cy - e2.y) / e2.k : cur[1] + cur[3] / 2;
+        if (!mejor)
+        M.deptos.forEach(function (d) { if (!by[d.k]) return; var dd = Math.hypot(d.cx - cx, d.cy - cy); if (dd < dm) { dm = dd; mejor = d.k; } });
+        ZL.cx = ZL.cy = null;
+        if (mejor) { ZN.dtab = 'dist'; ZN.deps = [mejor]; aplicarFiltro(true, true); }
+      }
+    }
+    box.addEventListener('wheel', function (e) { e.preventDefault(); tip.hidden = true; ZL.cx = e.clientX; ZL.cy = e.clientY; zoomEn(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * .004), e.clientX, e.clientY, false); }, { passive: false });
+    box.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0 || e.target.closest('.pm-zc')) return;
+      if (_flip) _flip.progress(1);
+      ZL.drag = { x: e.clientX, y: e.clientY, vb: vbAct(), id: e.pointerId, mov: false };
+    });
+    box.addEventListener('pointermove', function (e) {
+      var d = ZL.drag; if (!d) return;
+      var dx = e.clientX - d.x, dy = e.clientY - d.y;
+      if (!d.mov) { if (Math.hypot(dx, dy) < 5) return; d.mov = true; box.classList.add('drag'); tip.hidden = true; try { box.setPointerCapture(d.id); } catch (er) {} }
+      var k = escala(d.vb).k;
+      ponerVB([d.vb[0] - dx / k, d.vb[1] - dy / k, d.vb[2], d.vb[3]]);
+    });
+    var soltar = function () { var d = ZL.drag; ZL.drag = null; if (!d || !d.mov) return; box.classList.remove('drag'); ZL.sinClick = true; setTimeout(function () { ZL.sinClick = false; }, 0); setTimeout(alSoltar, 30); };
+    box.addEventListener('pointerup', soltar); box.addEventListener('pointercancel', soltar);
+    box.addEventListener('click', function (e) { if (ZL.sinClick) { e.stopPropagation(); e.preventDefault(); } }, true);   // arrastrar no es tocar
+    var zc = el('<div class="pm-zc" role="group" aria-label="Zoom del mapa">' +
+      '<button type="button" data-z="in" title="Acercar">' + SV('<path d="M12 5v14M5 12h14"/>') + '</button>' +
+      '<button type="button" data-z="out" title="Alejar">' + SV('<path d="M5 12h14"/>') + '</button>' +
+      '<button type="button" data-z="fit" title="Encuadrar">' + SV('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>') + '</button></div>');
+    box.appendChild(zc);
+    qa('button', zc).forEach(function (b) {
+      b.addEventListener('click', function (e) {
+        e.stopPropagation(); var z = b.dataset.z;
+        if (z === 'fit') { if (_flip) _flip.progress(1); zoomFlip(VBN.slice(), .5, 0, alSoltar); }
+        else { ZL.cx = ZL.cy = null; zoomEn(z === 'in' ? 1 / 1.6 : 1.6, null, null, true); }
+      });
+    });
     function seleccionarDistrito(n) {
       if (!DR.g || !DR.grupos[n]) return;
       ZN.dist = n;

@@ -3081,3 +3081,57 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--alas-bg);color:va
 .pm-dist .pm-dt{transform:translateY(calc(3px * var(--z,1)))}
 .pm-m.lab{opacity:0;pointer-events:none}
 .pm-m{transition:opacity .2s}
+
+/* Red logística estilo intro: pin en cada destino, % debajo */
+.pn-pin{pointer-events:none}
+.pn-pin__p{stroke:#fff;stroke-width:1.3}
+.net .pm-t{transform:translateY(calc(12px * var(--z,1)))}
+.net .pm-t.on{transform:translateY(calc(12px * var(--z,1)))}
+.pn-n{stroke-width:2}
+
+/* Zoom libre del mapa */
+#znMapBox{cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
+#znMapBox.drag{cursor:grabbing}
+#znMapBox.drag .pm-d,#znMapBox.drag .pm-ds,#znMapBox.drag .pn-a,#znMapBox.drag .pm-m{pointer-events:none}
+.pm-zc{position:absolute;right:10px;bottom:10px;z-index:4;display:flex;flex-direction:column;border-radius:10px;background:#fff;border:1px solid #DCE8F5;box-shadow:0 8px 18px -10px rgba(11,62,110,.45);overflow:hidden;cursor:default}
+.pm-zc button{display:grid;place-items:center;width:30px;height:30px;border:0;background:#fff;color:#0B4F8A;cursor:pointer;transition:background .15s,color .15s}
+.pm-zc button + button{border-top:1px solid #EEF3F9}
+.pm-zc button:hover{background:#EEF5FC;color:#0A4578}
+.pm-zc button:active{background:#DCEAF8}
+.zn-map__box .pm-zc svg{width:15px !important;height:15px !important;max-width:none;max-height:none;transform:none;filter:none;stroke-width:2.4}
+
+/* ═══ Tarjetas de zona (arriba del mapa): misma medida, 3 columnas, sin huecos ═══ */
+#znDuo{gap:16px;align-items:stretch}
+#znDuo .zn-card{display:grid;grid-template-columns:minmax(150px,190px) minmax(0,1fr) auto;grid-template-areas:"top chips foot" "big meter foot";column-gap:24px;row-gap:8px;align-items:center;height:112px;box-sizing:border-box;padding:14px 16px 14px 18px;border-radius:16px}
+#znDuo .zn-top{display:contents}
+#znDuo .zn-tag{grid-area:top;justify-self:start;align-self:end}
+#znDuo .zn-chips{grid-area:chips;justify-self:start;align-self:end;margin:0;display:flex;gap:6px;flex-wrap:nowrap}
+#znDuo .zn-big{grid-area:big;align-self:start;margin:0;font-size:30px;flex-direction:column;align-items:flex-start;gap:1px}
+#znDuo .zn-big small{font-size:10px}
+#znDuo .zn-meter{grid-area:meter;align-self:start;margin:11px 0 0;height:8px}
+#znDuo .zn-meter em i{display:block;top:12px;font-size:9px}
+#znDuo .ot-foot{grid-area:foot;align-self:stretch;display:flex;gap:8px;margin:0;padding:0;border:0}
+#znDuo .ot-st,#znDuo .ot-st:first-child,#znDuo .ot-st:last-child,#znDuo .ot-st:nth-child(3){display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:3px;min-width:88px;padding:0 13px;border:0;border-radius:12px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+#znDuo .ot-st b{font-size:16px;white-space:nowrap}
+#znDuo .ot-st span{font-size:9px;letter-spacing:.5px;opacity:.78;white-space:nowrap}
+@media(max-width:1500px){
+  #znDuo .zn-card{grid-template-columns:minmax(120px,150px) minmax(0,1fr) auto;column-gap:16px;padding:12px 12px 12px 14px}
+  #znDuo .zn-big{font-size:26px}
+  #znDuo .ot-st,#znDuo .ot-st:first-child,#znDuo .ot-st:last-child,#znDuo .ot-st:nth-child(3){min-width:0;padding:0 9px}
+  #znDuo .ot-st b{font-size:13.5px}
+  #znDuo .ot-st span{font-size:8px}
+  #znDuo .zn-chips .st-meta small,#znDuo .meta.gap::after{display:none}
+}
+@media(max-width:1180px){#znDuo{grid-template-columns:1fr}}
+#znDuo .zn-card{grid-template-columns:minmax(130px,160px) minmax(0,1fr) auto;column-gap:20px}
+#znDuo .ot-foot{gap:6px}
+#znDuo .ot-st,#znDuo .ot-st:first-child,#znDuo .ot-st:last-child,#znDuo .ot-st:nth-child(3){min-width:0;padding:0 11px}
+#znDuo .ot-st span{font-size:8.5px;letter-spacing:.3px}
+#znDuo .zn-chips{max-width:100%;overflow:hidden}
+@media(max-width:1500px){
+  #znDuo .zn-card{grid-template-columns:minmax(110px,128px) minmax(0,1fr) auto;column-gap:14px}
+  #znDuo .ot-st,#znDuo .ot-st:first-child,#znDuo .ot-st:last-child,#znDuo .ot-st:nth-child(3){padding:0 8px}
+  #znDuo .ot-st b{font-size:12.5px}
+  #znDuo .ot-st span{font-size:7.5px;letter-spacing:.2px}
+  #znDuo .zn-chips .st-meta{padding:0 8px}
+}
