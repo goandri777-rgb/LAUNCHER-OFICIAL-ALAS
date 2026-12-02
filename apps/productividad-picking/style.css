@@ -3029,3 +3029,55 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--alas-bg);color:va
 .zd-go{display:inline-flex;align-items:center;gap:2px;height:22px;padding:0 6px 0 9px;border:0;border-radius:999px;background:#EAF2FB;color:#0B4F8A;font:inherit;font-size:10.5px;font-weight:800;cursor:pointer;white-space:nowrap;transition:background .2s,color .2s,box-shadow .2s}
 .zd-go svg{width:12px;height:12px}
 .zd-go:hover{background:linear-gradient(135deg,#0A4578,#1472BE);color:#fff;box-shadow:0 6px 12px -6px rgba(11,79,138,.6)}
+
+/* ═══ Red logística fluida: sin desenfoque, flujo y pulsos en CSS, pausa durante el zoom ═══ */
+.pn-glow{opacity:.12;filter:none !important}
+.pn-l{transition:stroke-width .2s}
+.pn-f{fill:none;stroke:#fff;stroke-linecap:round;opacity:0;pointer-events:none}
+.pm-net.flow .pn-f{opacity:.9;animation:pnflow linear infinite}
+@keyframes pnflow{from{stroke-dashoffset:16px}to{stroke-dashoffset:var(--o)}}
+.pn-pulse{transform-box:fill-box;transform-origin:center;opacity:0}
+.pm-net.flow .pn-pulse{animation:pnpulse 2.6s cubic-bezier(.2,.6,.3,1) infinite}
+@keyframes pnpulse{0%{transform:scale(.55);opacity:.6}100%{transform:scale(2.3);opacity:0}}
+.pn-hub__r{transform-box:fill-box;transform-origin:center;opacity:0}
+.pm-net.flow .pn-hub__r{animation:pnhub 2.8s cubic-bezier(.2,.6,.3,1) infinite}
+.pm-net.flow .pn-hub__r.b{animation-delay:1.4s}
+@keyframes pnhub{0%{transform:scale(1);opacity:.5}100%{transform:scale(2.3);opacity:0}}
+.pn-a{transition:opacity .25s}
+.pm-net:hover .pn-a:not(:hover){opacity:.35}
+.pn-pt{display:none}
+.zooming .pm-net *,.zooming .pm-m__p{animation-play-state:paused !important}
+.pm-m.sel .pm-m__p{transform-box:fill-box;transform-origin:center;animation:pmsel 1.7s cubic-bezier(.2,.6,.3,1) infinite}
+@keyframes pmsel{0%{transform:scale(1);opacity:.8}100%{transform:scale(2.6);opacity:0}}
+@media (prefers-reduced-motion:reduce){.pm-net.flow .pn-f,.pm-net.flow .pn-pulse,.pm-net.flow .pn-hub__r,.pm-m.sel .pm-m__p{animation:none}}
+
+/* Panel del mapa más ancho */
+@media(min-width:1501px){#znMap,#znMap.dist-on{grid-template-columns:minmax(0,1fr) 450px}}
+@media(min-width:1181px) and (max-width:1500px){#znMap,#znMap.dist-on{grid-template-columns:minmax(0,1fr) 390px}}
+
+/* Botones compactos */
+.zn-dl-back{height:26px;padding:0 11px 0 7px;gap:3px;font-size:11.5px;box-shadow:0 6px 12px -8px rgba(11,79,138,.7)}
+.zn-dl-back svg{width:13px;height:13px}
+.zn-dl-back:hover{transform:none;box-shadow:0 6px 14px -6px rgba(11,79,138,.75)}
+.zd-go{height:20px;padding:0 5px 0 8px;gap:1px;font-size:10px;background:transparent;border:1px solid #D6E4F2;color:#1466B0}
+.zd-go svg{width:11px;height:11px;transition:transform .2s}
+.zd-go:hover{border-color:transparent}
+.zd-go:hover svg{transform:translateX(2px)}
+.zn-det__go{height:30px;border-radius:10px;font-size:11.5px;letter-spacing:.1px;box-shadow:0 6px 14px -8px rgba(11,79,138,.6)}
+.zn-det__go svg{transition:transform .2s}
+.zn-det__go:hover svg{transform:translateX(3px)}
+.zd-v__r{column-gap:10px}
+
+/* ═══ Mapa de distritos: etiquetas limpias, debajo del punto, sin encimarse ═══ */
+.pm-dt{fill:#0B2A4A;stroke:rgba(255,255,255,.95);paint-order:stroke;stroke-linejoin:round}
+.pm-dt__v{font-size:calc(17px * var(--z,1));font-weight:800;stroke-width:calc(4px * var(--z,1))}
+.pm-dt__n{font-size:calc(10.5px * var(--z,1));font-weight:700;fill:#3B5573;stroke-width:calc(3px * var(--z,1))}
+.pm-dt:not(.top) .pm-dt__n{display:inline}
+.dfoco .pm-dt__v{font-size:calc(20px * var(--z,1))}
+.pm-dist .pm-dt{transform:translateY(calc(25px * var(--z,1)))}
+.pm-dist .pm-dt.off:not(.on){opacity:0 !important}
+.pm-m__c{stroke:#fff;stroke-width:calc(2px * var(--z,1))}
+/* etiqueta o punto: el distrito con etiqueta no muestra el punto */
+.pm-dist .pm-dt{transform:translateY(calc(3px * var(--z,1)))}
+.pm-m.lab{opacity:0;pointer-events:none}
+.pm-m{transition:opacity .2s}
