@@ -1444,22 +1444,26 @@
       var o = REP.orden;
       l.sort(function (a, b) { return o === 'ent' ? (b.comp + b.inc) - (a.comp + a.inc) : o === 'sc' ? b.sc - a.sc : o === 'comp' ? ((a.pc == null ? 999 : a.pc) - (b.pc == null ? 999 : b.pc)) || b.n - a.n : o === 'tiempo' ? (b.med || 0) - (a.med || 0) : ((a.p == null ? 999 : a.p) - (b.p == null ? 999 : b.p)) || b.n - a.n; });
       qa('#rpOrd button').forEach(function (b) { b.classList.toggle('on', b.dataset.o === o); });
+      // Ranking horizontal por zona: nombre completo, barra apilada por volumen y métricas en columnas
       var graf = function (zona, arr, cls) {
         var t = arr.reduce(function (a2, x) { a2.ok += x.ok; a2.ent += x.ent; a2.c += x.comp; a2.i += x.inc; a2.n += x.n; a2.sc += x.sc; return a2; }, { ok: 0, ent: 0, c: 0, i: 0, n: 0, sc: 0 });
         var pt = t.ent ? t.ok / t.ent * 100 : null, pc2 = t.c + t.i ? t.c / (t.c + t.i) * 100 : null;
         var head = '<div class="rg-h"><div class="rg-t">' + (ZONA_ICO[zona] || '') + '<b>' + zona + '</b><span>' + nf(arr.length) + ' repartidores</span></div>' +
-          '<div class="rg-k"><div><b>' + nf(t.c + t.i) + '</b><span>pedidos</span></div><div><b class="ok">' + pf(pc2, 0) + '</b><span>completos</span></div><div><b class="no">' + nf(t.i) + '</b><span>incompletos</span></div><div><b>' + pf(pt, 0) + '</b><span>a tiempo</span></div><div><b class="sc">' + nf(t.sc) + '</b><span>sin cerrar</span></div></div></div>';
-        if (!arr.length) return '<div class="rg ' + cls + '">' + head + '<div class="tp-wait">Sin repartidores en ' + zona + '.</div></div>';
-        var mx = Math.max.apply(null, arr.map(function (x) { return x.comp + x.inc; })) * 1.15 || 1;
-        return '<div class="rg ' + cls + '">' + head +
-          '<div class="rg-ch">' + [0, .5, 1].map(function (g) { return '<i class="rg-gl" style="bottom:' + (g * 100 / 1.15).toFixed(1) + '%"><em>' + nf(Math.round(mx / 1.15 * g)) + '</em></i>'; }).join('') +
-            arr.map(function (x, ix) {
-              var tot2 = x.comp + x.inc, h = tot2 / mx * 100, hc = tot2 ? x.comp / tot2 * 100 : 0;
-              return '<div class="rg-c" data-u="' + esc(x.u) + '" tabindex="0" role="button">' +
-                '<div class="rg-b" style="height:' + h.toFixed(1) + '%"><b>' + nf(tot2) + '</b><span class="no" style="height:' + (100 - hc).toFixed(1) + '%"></span><span class="ok" style="height:' + hc.toFixed(1) + '%"></span></div>' +
-                '<em class="rg-p" style="color:' + semColor(x.pc) + '">' + (x.pc == null ? '—' : pf(x.pc, 0)) + '</em>' +
-                '<span class="rg-x" title="' + (ix + 1) + '. ' + esc(x.nom) + '"><i class="rg-pos' + (ix < 3 ? ' top' : '') + '">' + (ix + 1) + '</i><span>' + esc(x.nom) + '</span></span></div>';
-            }).join('') + '</div></div>';
+          '<div class="rg-k"><div><b>' + nf(t.c + t.i) + '</b><span>pedidos</span></div><div><b class="ok">' + pf(pc2, 0) + '</b><span>completos</span></div><div><b>' + pf(pt, 0) + '</b><span>a tiempo</span></div><div><b class="sc">' + nf(t.sc) + '</b><span>sin cerrar</span></div></div></div>';
+        if (!arr.length) return '<div class="rg rh ' + cls + '">' + head + '<div class="tp-wait">Sin repartidores en ' + zona + '.</div></div>';
+        var mx = Math.max.apply(null, arr.map(function (x) { return x.comp + x.inc; })) || 1;
+        return '<div class="rg rh ' + cls + '">' + head +
+          '<div class="rh-hd"><span>#</span><span>Repartidor</span><span>Pedidos · completos / incompletos</span><span class="r">Completos</span><span class="r">A tiempo</span><span class="r">Sin cerrar</span></div>' +
+          '<div class="rh-list">' + arr.map(function (x, ix) {
+            var tot2 = x.comp + x.inc, w = tot2 / mx * 100, wc = tot2 ? x.comp / tot2 * 100 : 0;
+            return '<div class="rh-r rg-c" data-u="' + esc(x.u) + '" tabindex="0" role="button">' +
+              '<i class="rg-pos' + (ix < 3 ? ' top' : '') + '">' + (ix + 1) + '</i>' +
+              '<span class="rh-n" title="' + esc(x.nom) + ' · ' + esc(x.u) + '">' + esc(x.nom) + '</span>' +
+              '<span class="rh-b"><span class="rh-bt" style="width:' + w.toFixed(1) + '%"><span class="ok" style="width:' + wc.toFixed(1) + '%"></span><span class="no" style="width:' + (100 - wc).toFixed(1) + '%"></span></span><b>' + nf(tot2) + '</b></span>' +
+              '<span class="r rh-pc" style="color:' + semColor(x.pc) + '">' + (x.pc == null ? '—' : pf(x.pc, 0)) + '</span>' +
+              '<span class="r rh-pt" style="color:' + semColor(x.p) + '">' + (x.p == null ? '—' : pf(x.p, 0)) + '</span>' +
+              '<span class="r">' + (x.sc ? '<span class="rp-sc">' + nf(x.sc) + '</span>' : '<span class="rp-0">—</span>') + '</span></div>';
+          }).join('') + '</div></div>';
       };
       var cap = l.filter(function (x) { return x.cap / x.n >= .5; }), inte = l.filter(function (x) { return x.cap / x.n < .5; });
       q('#rpRows').innerHTML = l.length ? graf('Capital', cap, 'cap') + graf('Interior', inte, 'int')
@@ -1483,10 +1487,9 @@
       });
       if (GS && animar !== false) {
         gsap.from(qa('#rpRows .rg'), { opacity: 0, y: 14, duration: .45, stagger: .12, ease: 'power3.out', clearProps: 'transform,opacity' });
-        gsap.fromTo(qa('#rpRows .rg-b .ok'), { scaleY: 0, transformOrigin: '50% 100%' }, { scaleY: 1, duration: .7, stagger: .03, delay: .15, ease: 'expo.out', clearProps: 'transform' });
-        gsap.fromTo(qa('#rpRows .rg-b .no'), { scaleY: 0, opacity: 0, transformOrigin: '50% 100%' }, { scaleY: 1, opacity: 1, duration: .45, stagger: .03, delay: .45, ease: 'back.out(1.8)', clearProps: 'transform,opacity' });
-        gsap.from(qa('#rpRows .rg-gl'), { opacity: 0, duration: .5, ease: 'power1.out' });
-        gsap.from(qa('#rpRows .rg-b b, #rpRows .rg-p'), { opacity: 0, y: 6, duration: .35, stagger: .015, delay: .5, ease: 'power2.out', clearProps: 'transform,opacity' });
+        gsap.fromTo(qa('#rpRows .rh-bt'), { scaleX: 0, transformOrigin: '0% 50%' }, { scaleX: 1, duration: .8, stagger: .025, delay: .15, ease: 'expo.out', clearProps: 'transform' });
+        gsap.from(qa('#rpRows .rh-r'), { opacity: 0, x: -10, duration: .35, stagger: .02, delay: .05, ease: 'power3.out', clearProps: 'transform,opacity' });
+        gsap.from(qa('#rpRows .rh-b b, #rpRows .rh-pc, #rpRows .rh-pt'), { opacity: 0, duration: .35, stagger: .01, delay: .55, ease: 'power1.out', clearProps: 'opacity' });
         gsap.from(qa('#rpRows .rg-pos'), { scale: 0, duration: .4, stagger: .03, delay: .6, ease: 'back.out(2.6)', clearProps: 'transform' });
         gsap.from(qa('#rpRows .rg-k > div'), { opacity: 0, y: 6, duration: .35, stagger: .05, delay: .2, ease: 'power2.out', clearProps: 'transform,opacity' });
       }

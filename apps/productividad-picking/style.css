@@ -2870,3 +2870,27 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--alas-bg);color:va
 .md-c small{position:absolute;bottom:-34px;font-size:9px;font-weight:700;color:#94A3B8;text-transform:uppercase}
 .md-c.sab em,.md-c.sab small{color:#94A3B8}
 .md-ch{padding-top:0;height:150px;margin-top:22px}
+
+/* Repartidores v6: ranking horizontal, Capital | Interior lado a lado */
+#rpRows{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:14px;flex-direction:initial}
+#rpRows .rh{display:flex;flex-direction:column;min-height:0;padding:10px 12px 8px}
+#rpRows .rh .rg-h{padding:9px 12px;margin-bottom:6px;flex-wrap:nowrap}
+#rpRows .rh .rg-k > div{padding:0 10px}
+#rpRows .rh .rg-k b{font-size:15px}
+.rh-hd,.rh-r{display:grid;grid-template-columns:22px minmax(90px,1fr) minmax(120px,1.7fr) 54px 54px 58px;gap:10px;align-items:center}
+.rh-hd{padding:2px 8px 6px;font-size:9.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--alas-text-3);border-bottom:1px solid #EEF2F7}
+.rh-hd .r,.rh-r .r{text-align:right}
+.rh-list{flex:1;min-height:0;overflow-y:auto;display:grid;grid-auto-rows:minmax(24px,1fr);scrollbar-width:thin}
+.rh-r{padding:0 8px;border-radius:9px;cursor:pointer;transition:background .15s}
+.rh-r:hover{background:#F2F7FD}
+.rh-r .rg-pos{min-width:20px;height:20px;font-size:10px}
+.rh-n{font-size:12px;font-weight:800;color:var(--alas-text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rh-b{display:flex;align-items:center;gap:7px;min-width:0}
+.rh-bt{display:flex;height:12px;border-radius:99px;overflow:hidden;background:#EEF2F7;min-width:4px}
+.rh-bt .ok{background:linear-gradient(90deg,#0B4F8A,#4B95D6)}
+.rh.int .rh-bt .ok{background:linear-gradient(90deg,#0E6F80,#22A7B8)}
+.rh-bt .no{background:#FCA5A5}
+.rh-b b{font-size:11.5px;font-weight:800;color:#334155;white-space:nowrap}
+.rh-pc,.rh-pt{font-family:Sora,Inter,sans-serif;font-size:13px;font-weight:800}
+@media(max-width:1300px){#rpRows{grid-template-columns:1fr}}
+.rh-list{grid-auto-rows:minmax(24px,40px);align-content:start}
