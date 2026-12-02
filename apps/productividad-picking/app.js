@@ -2005,12 +2005,6 @@
     var thMarg = slaProm != null && g.cicloMed != null ? slaProm - g.cicloMed : null, thPos = slaProm ? Math.min(100, (g.cicloMed || 0) / slaProm * 100) : 0;
     body.innerHTML =
       '<div class="tp-page">' +
-      '<div class="ot-blue tp-hero2" id="tpHero">' +
-        '<div class="th-main"><span class="th-ico">' + SV('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>') + '</span><div><span class="th-l">Tiempo habitual de entrega</span><b id="tpBig">' + tiempo(g.cicloMed) + '</b></div></div>' +
-        '<div class="th-track"><div class="th-bar"><i data-w="' + thPos.toFixed(1) + '"></i></div><div class="th-ends"><span>Carga del pedido</span><span>Plazo · ' + plazo(slaProm == null ? null : Math.round(slaProm * 10) / 10) + '</span></div></div>' +
-        '<div class="th-side">' + (thMarg == null ? '' : '<span class="st-meta ' + (thMarg >= 0 ? 'ok' : 'bad') + '"><i></i>' + tiempo(Math.abs(thMarg)) + (thMarg >= 0 ? ' antes del plazo' : ' después del plazo') + '</span>') + '<small>' + nf(g.ciclos.length) + ' pedidos entregados</small></div>' +
-      '</div>' +
-      causasHtml(evs) +
       '<div class="ot-grid2 tp-grid">' +
         '<div class="ot-card" id="tpEtapas"><div class="ot-card__h"><h3>Tiempo por etapa</h3><small>tocá una etapa para ver sus pedidos</small></div>' +
           '<div class="tp-rows">' + filas.map(function (f) {
@@ -2028,16 +2022,17 @@
           '<div class="ot-legend">Según el tiempo desde la carga del pedido hasta la entrega (horario laboral)</div>' +
         '</div>' +
       '</div>' +
+      '<div class="ot-card tp-mat" id="tpMat"><div class="ot-card__h"><h3>Artículos que más tardan en entregarse</h3><small id="tpMatS">' + esc(periodoLbl()) + '</small></div><div id="tpMatB"><div class="tp-wait"><span></span>Buscando los artículos de los pedidos del mes…</div></div></div>' +
       '</div>';
     wireConfigHorario(body);
     wireEtapas(body, 'tiempos');
-    animarCausas(entrada);
+    pintarMateriales(evs, entrada);
 
     var bars = qa('#tpEtapas .tp-bar span, #tpDist .tp-col__bar span, #tpHero .th-bar i');
     bars.forEach(function (s, i) { if (GS && entrada !== false) gsap.fromTo(s, { width: '0%' }, { width: s.dataset.w + '%', duration: .9, delay: .1 + i * .04, ease: 'power3.out' }); else s.style.width = s.dataset.w + '%'; });
     if (GS && entrada !== false) {
-      gsap.from('#tpHero, .tp-grid .ot-card', { opacity: 0, y: 16, duration: .45, stagger: .08, ease: 'power3.out', clearProps: 'transform,opacity' });
-      gsap.from('#tpBig', { opacity: 0, scale: .9, transformOrigin: '0% 50%', duration: .6, delay: .15, ease: 'back.out(1.8)', clearProps: 'transform,opacity' });
+      gsap.from('.tp-grid .ot-card', { opacity: 0, y: 16, duration: .45, stagger: .08, delay: .15, ease: 'power3.out', clearProps: 'transform,opacity' });
+      if (q('#tpBig')) gsap.from('#tpBig', { opacity: 0, scale: .9, transformOrigin: '0% 50%', duration: .6, delay: .15, ease: 'back.out(1.8)', clearProps: 'transform,opacity' });
       gsap.from('.tp-row, .tp-col', { opacity: 0, x: -8, duration: .3, stagger: .04, delay: .1, ease: 'power2.out', clearProps: 'transform,opacity' });
     }
   }
