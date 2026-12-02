@@ -3034,8 +3034,12 @@
     } });
   }
 
+  // Destino del pedido: Transportadora = condición de envío 02 (Terminal / encomiendas: Transportadora Alas, Occidental, Ruta 10…)
+  var DEST = [['', 'Todos'], ['cap', 'Capital'], ['int', 'Interior'], ['tra', 'Transportadora']];
+  function enDest(o, d) { if (!d) return true; var tra = o.p.cond_exp === '02'; return d === 'tra' ? tra : !tra && o.p.zona === (d === 'cap' ? 'Capital' : 'Interior'); }
   function renderKpi(body, entrada) {
-    var ES = KPI.k === 'etapa', evs = EVS.filter(enScope).filter(function (o) { return !ES || enTZ(o); }), g = CALC.resumen(evs), meta = +CFG.meta_otif || 85;
+    var ES = KPI.k === 'etapa', evsAll = EVS.filter(enScope).filter(function (o) { return !ES || enTZ(o); });
+    var evs = evsAll.filter(function (o) { return enDest(o, KPI.dest || ''); }), g = CALC.resumen(evs), meta = +CFG.meta_otif || 85;
     if (ES && !KPI.tab) KPI.tab = 'rep';
     var def = ES ? defEtapa(g, KPI.tab) : (KPIS[KPI.k] || KPIS.ot);
     if (!KPI.tab) KPI.tab = def.tabs[def.tabs.length > 1 && (KPI.k === 'ot' || KPI.k === 'inf') ? 1 : 0][0];   // de entrada: lo que hay que mirar (fuera de plazo / con faltantes)
@@ -3055,12 +3059,27 @@
         '<div class="ot-card kp-card">' +
           '<div class="kp-bar">' +
             (def.tabs.length > 1 ? '<div class="zn-sort kp-tabs' + (ES ? ' kp-tabs--et' : '') + '" id="kpTabs">' + def.tabs.map(function (t, i) { return '<button type="button" data-t="' + t[0] + '"' + (KPI.tab === t[0] ? ' class="on"' : '') + '>' + esc(t[1]) + '<em>' + nf(conteo[i]) + '</em></button>'; }).join('') + '</div>' : '') +
+            '<div class="seg-d" id="kpDest"><span class="seg-d__pill"></span>' + DEST.map(function (d) { return '<button type="button" data-d="' + d[0] + '"' + ((KPI.dest || '') === d[0] ? ' class="on"' : '') + '>' + d[1] + '<em>' + nf(evsAll.filter(function (o) { return enDest(o, d[0]); }).length) + '</em></button>'; }).join('') + '</div>' +
             '<div class="ot-search kp-q"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg><input type="text" id="kpQ" placeholder="Buscar pedido, cliente o vendedor…" value="' + esc(KPI.q) + '"/></div>' +
             '<button class="btn btn--sm btn--primary" type="button" id="kpExport">' + IC.upload.replace('M17 8l-5-5-5 5M12 3v12', 'M7 10l5 5 5-5M12 15V3') + ' Excel</button>' +
           '</div>' +
           '<div class="det-tblwrap kp-tbl" id="kpTabla"></div>' +
         '</div>' +
       '</div>';
+    var pillD = function (anim) {
+      var seg = q('#kpDest'); if (!seg) return; var b = q('button.on', seg) || q('button', seg), pill = q('.seg-d__pill', seg);
+      var to = { x: b.offsetLeft - 3, width: b.offsetWidth };
+      if (GS && anim) gsap.to(pill, { x: to.x, width: to.width, duration: .4, ease: 'back.out(1.5)' }); else { pill.style.transform = 'translateX(' + to.x + 'px)'; pill.style.width = to.width + 'px'; }
+    };
+    requestAnimationFrame(function () { pillD(false); });
+    qa('#kpDest button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        if ((KPI.dest || '') === b.dataset.d) return;
+        KPI.dest = b.dataset.d; KPI.limit = 150;
+        qa('#kpDest button').forEach(function (x) { x.classList.toggle('on', x === b); }); pillD(true);
+        setTimeout(function () { conCarga(function () { renderPagina(false); }); }, GS ? 260 : 0);
+      });
+    });
     function lista() {
       var tab = def.tabs.filter(function (t) { return t[0] === KPI.tab; })[0] || def.tabs[0], tq = KPI.q.toLowerCase().trim();
       return evs.filter(tab[2]).filter(function (o) { return !tq || [o.p.doc_vtas, o.p.cliente_nombre, o.p.vendedor_nombre, o.p.region_nombre].join(' ').toLowerCase().indexOf(tq) >= 0; })
