@@ -1157,7 +1157,7 @@
         '</div>' +
         '<div class="zn-right">' +
           '<div class="zn-stack zn-stack--top zn-stack--duo" id="znDuo">' + zonas.map(function (z) { return zonaCard(z, { zona: true }); }).join('') + '</div>' +
-          '<div class="ot-card zn-map" id="znMap"><div class="ot-card__h"><h3>Mapa de cumplimiento</h3><div class="zn-sort" id="znLente"><button type="button" data-l="cumpl">Cumplimiento</button><button type="button" data-l="vol">Volumen</button><button type="button" data-l="falt">Faltantes</button></div></div>' +
+          '<div class="ot-card zn-map" id="znMap"><div class="ot-card__h"><h3>Mapa de cumplimiento</h3><div class="zn-sort" id="znLente"><button type="button" data-l="cumpl">Cumplimiento</button><button type="button" data-l="red">Red logística</button><button type="button" data-l="vol">Volumen</button><button type="button" data-l="falt">Faltantes</button></div></div>' +
             '<div class="zn-map__wrap"><div class="zn-map__box" id="znMapBox"></div><div class="zn-dlist" id="znDList"></div></div><div class="pm-scale" id="znMapLeg"></div></div>' +
         '</div>' +
       '</div>';
@@ -2364,12 +2364,14 @@
     });
     var asu = M.deptos.filter(function (d) { return d.k === 'Asuncion'; })[0];
     box.innerHTML = '<svg viewBox="-10 -10 ' + (M.w + 20) + ' ' + (M.h + 20) + '" role="img" aria-label="Mapa de cumplimiento por departamento">' +
-      '<defs><filter id="pmSh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#0f172a" flood-opacity=".28"/></filter></defs>' +
+      '<defs><filter id="pmSh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#0f172a" flood-opacity=".28"/></filter>' +
+        '<pattern id="pmDots" width="9" height="9" patternUnits="userSpaceOnUse"><rect width="9" height="9" fill="#F4F8FC"/><circle cx="4.5" cy="4.5" r="1.7" fill="#9DBBD9"/></pattern>' +
+        '<filter id="pmGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter></defs>' +
       '<g class="pm-g">' + M.deptos.map(function (d) {
         return '<path class="pm-d' + (by[d.k] ? ' has' : '') + '" data-k="' + esc(d.k) + '" d="' + d.d + '" fill="#e2e8f0"/>';
       }).join('') +
       (asu ? '<circle class="pm-d pm-asu' + (by.Asuncion ? ' has' : '') + '" data-k="Asuncion" cx="' + asu.cx + '" cy="' + asu.cy + '" r="15" fill="#e2e8f0"/>' : '') + '</g>' +
-      '<g class="pm-o"></g>' +
+      '<g class="pm-o"></g>' + '<g class="pm-net"></g>' +
       '<g class="pm-l">' + etiquetas.map(function (e) { return '<text class="pm-t" data-k="' + esc(e.k) + '" x="' + e.x + '" y="' + e.y + '" text-anchor="' + e.a + '">' + textoDe(e.k) + '</text>'; }).join('') + '</g>' +
       '</svg>';
     var svg = q('svg', box), det = q('#znDet');
@@ -2378,7 +2380,9 @@
 
     function leyenda() {
       var lg = q('#znMapLeg'); if (!lg) return;
-      lg.innerHTML = ZN.lente === 'falt'
+      lg.innerHTML = ZN.lente === 'red'
+        ? '<span style="background:linear-gradient(90deg,' + [meta - 45, meta - 25, meta - 10, meta - 3, meta].map(function (v) { return mapColor(v, meta); }).join(',') + ')"></span><div><small>Color = cumplimiento · grosor = pedidos</small><small>Salida: depósito Asunción</small></div>'
+        : ZN.lente === 'falt'
         ? '<span style="background:linear-gradient(90deg,#BBF7D0,' + faltColor(1, 100) + ',' + faltColor(100, 100) + ')"></span><div><small>En meta</small><small>Más pedidos faltantes p/ ' + pf(meta, 0) + '</small></div>'
         : ZN.lente === 'vol'
         ? '<span style="background:linear-gradient(90deg,' + volColor(1) + ',' + volColor(maxN) + ')"></span><div><small>Pocos pedidos</small><small>Muchos pedidos</small></div>'
@@ -2459,7 +2463,54 @@
         if (!(l.length === 1 && l[0] === k)) { ZN.deps = [k]; aplicarFiltro(true, true); }
       });
     });
-    // Lente: Cumplimiento / Volumen
+    /* ── Vista "Red logística": silueta punteada, nodo central y arcos de distribución ──
+       Nodo central = depósito de Asunción (punto de salida del reparto). Cada arco une el
+       nodo con un departamento con pedidos: grosor = pedidos, color = cumplimiento. */
+    var NET = { tw: [] };
+    function centroDe(k) { var d = M.deptos.filter(function (x) { return x.k === k && (k !== 'Chaco' || x.n === 'Presidente Hayes'); })[0] || M.deptos.filter(function (x) { return x.k === k; })[0]; return d ? [d.cx, d.cy] : null; }
+    function pintarRed(anim) {
+      NET.tw.forEach(function (t) { t.kill(); }); NET.tw = [];
+      var capa = q('.pm-net', svg); if (!capa) return;
+      var on = ZN.lente === 'red';
+      svg.classList.toggle('net', on);
+      if (!on) { capa.innerHTML = ''; return; }
+      var O = centroDe('Asuncion') || [600, 782], mxN = maxN || 1;
+      var lst = deps.filter(function (d) { return d.clave !== 'Asuncion' && centroDe(d.clave); }).sort(function (a, b) { return a.evaluados - b.evaluados; });
+      capa.innerHTML = lst.map(function (d) {
+        var p = centroDe(d.clave), dx = p[0] - O[0], dy = p[1] - O[1], L = Math.hypot(dx, dy) || 1, h = Math.min(140, L * .3);
+        var cx = (O[0] + p[0]) / 2 + dy / L * h * (dx < 0 ? -1 : 1), cy = (O[1] + p[1]) / 2 - Math.abs(dx / L) * h - h * .35;
+        var w = 1.4 + 5 * Math.sqrt(d.evaluados / mxN), col = mapColor(d.pOtif, meta);
+        return '<g class="pn-a" data-k="' + esc(d.clave) + '"><path class="pn-glow" d="M' + O[0] + ' ' + O[1] + ' Q' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ' ' + p[0] + ' ' + p[1] + '" stroke="' + col + '" stroke-width="' + (w + 4).toFixed(1) + '"/>' +
+          '<path class="pn-l" d="M' + O[0] + ' ' + O[1] + ' Q' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ' ' + p[0] + ' ' + p[1] + '" stroke="' + col + '" stroke-width="' + w.toFixed(1) + '"/>' +
+          '<circle class="pn-pt" r="' + (2 + w * .35).toFixed(1) + '" fill="#fff"/>' +
+          '<circle class="pn-pulse" cx="' + p[0] + '" cy="' + p[1] + '" r="' + (6 + w).toFixed(1) + '" stroke="' + col + '"/>' +
+          '<circle class="pn-n" cx="' + p[0] + '" cy="' + p[1] + '" r="' + (4.5 + w * .6).toFixed(1) + '" fill="' + col + '"/></g>';
+      }).join('') +
+        '<g class="pn-hub" transform="translate(' + O[0] + ' ' + O[1] + ')"><circle class="pn-hub__r" r="30"/><circle class="pn-hub__r b" r="30"/><circle class="pn-hub__c" r="22"/><image href="logo-icon.png" x="-12" y="-12" width="24" height="24"/></g>';
+      var arcs = qa('.pn-a', capa);
+      arcs.forEach(function (g2) {
+        var k = g2.dataset.k; g2.addEventListener('mouseenter', function () { entrar(k); }); g2.addEventListener('mouseleave', salir);
+        g2.addEventListener('click', function () { if (by[k]) { ZN.deps = [k]; aplicarFiltro(true, true); } });
+      });
+      if (!GS) return;
+      var reducido = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      arcs.forEach(function (g2, i) {
+        var ln = q('.pn-l', g2), gl = q('.pn-glow', g2), L2 = ln.getTotalLength(), pt = q('.pn-pt', g2), d0 = anim ? .15 + i * .06 : 0;
+        if (anim) { gsap.fromTo([ln, gl], { strokeDasharray: L2, strokeDashoffset: L2 }, { strokeDashoffset: 0, duration: 1.1, delay: d0, ease: 'power2.inOut', onComplete: function () { ln.style.strokeDasharray = ''; gl.style.strokeDasharray = ''; } });
+          gsap.from(qa('.pn-n, .pn-pulse', g2), { scale: 0, transformOrigin: 'center', transformBox: 'fill-box', duration: .45, delay: d0 + .9, ease: 'back.out(2.6)' }); }
+        if (reducido) { pt.style.display = 'none'; return; }
+        // partícula que viaja del depósito al destino
+        var o = { t: 0 };
+        NET.tw.push(gsap.to(o, { t: 1, duration: 2.4 + (L2 / 400), delay: d0 + 1 + Math.random() * 1.5, repeat: -1, repeatDelay: .6 + Math.random(), ease: 'power1.inOut', onUpdate: function () {
+          if (!pt.isConnected) return; var P = ln.getPointAtLength(o.t * L2); pt.setAttribute('cx', P.x.toFixed(1)); pt.setAttribute('cy', P.y.toFixed(1)); pt.setAttribute('opacity', Math.sin(o.t * Math.PI).toFixed(2));
+        } }));
+        NET.tw.push(gsap.fromTo(q('.pn-pulse', g2), { attr: { r: 4 }, opacity: .7 }, { attr: { r: 16 + i % 4 }, opacity: 0, duration: 2, repeat: -1, delay: d0 + 1.2 + (i % 5) * .3, ease: 'power2.out' }));
+      });
+      NET.tw.push(gsap.fromTo(qa('.pn-hub__r', capa), { scale: 1, opacity: .55, transformOrigin: 'center', transformBox: 'fill-box' }, { scale: 2.4, opacity: 0, duration: 2.2, repeat: -1, stagger: 1.1, ease: 'power2.out' }));
+      if (anim) gsap.from(q('.pn-hub', capa), { scale: 0, rotation: -40, transformOrigin: 'center', transformBox: 'fill-box', duration: .7, ease: 'back.out(2.2)' });
+    }
+
+    // Lente: Cumplimiento / Red / Volumen / Faltantes
     qa('#znLente button').forEach(function (b) {
       b.classList.toggle('on', b.dataset.l === (ZN.lente || 'cumpl'));
       b.addEventListener('click', function () {
@@ -2470,6 +2521,7 @@
         pintarRelieve(true);
         refrescarLista(true);
         if (DR.k) repintarDistritos(true);
+        pintarRed(true);
         setTimeout(volver, 560);   // el realce toma el color de la nueva vista
         qa('.pm-t', svg).forEach(function (t) {
           if (!GS) { t.textContent = textoDe(t.dataset.k); return; }
@@ -2654,7 +2706,7 @@
     } else {
       qa('.pm-d', svg).forEach(function (p) { p.setAttribute('fill', colorDe(p.dataset.k)); });
     }
-    setTimeout(function () { if (ZN.deps && ZN.deps.length) aplicarFiltro(true); else volver(); }, GS && entrada !== false ? 650 : 0);
+    setTimeout(function () { if (ZN.deps && ZN.deps.length) aplicarFiltro(true); else volver(); pintarRed(true); }, GS && entrada !== false ? 650 : 0);
     /* ═══ Nivel 2/3: distritos del departamento y detalle de un distrito ═══ */
     var DR = { k: null, g: null, grupos: {}, evs: {}, maxN: 1, maxF: 1, pend: null };
     var NS = 'http://www.w3.org/2000/svg';
@@ -2705,9 +2757,20 @@
             var top = Object.keys(DR.grupos).sort(function (a, b) { return DR.grupos[b].evaluados - DR.grupos[a].evaluados; }).slice(0, 7).indexOf(d.n) >= 0;
             return '<text class="pm-dt' + (top ? ' top' : '') + '" data-n="' + esc(d.n) + '" x="' + d.cx + '" y="' + d.cy + '"><tspan class="pm-dt__v" x="' + d.cx + '" dy="0">' + textoG(DR.grupos[d.n]) + '</tspan><tspan class="pm-dt__n" x="' + d.cx + '" dy="1.25em">' + esc(tCase(d.n)) + '</tspan></text>';
           }).join('') + '</g>';
+        var mxD = Math.max.apply(null, Object.keys(DR.grupos).map(function (n) { return DR.grupos[n].evaluados; }).concat([1]));
+        g.insertAdjacentHTML('beforeend', '<g class="pm-mk">' + lista.filter(function (d) { return DR.grupos[d.n]; }).map(function (d) {
+          var x = DR.grupos[d.n], r = 3 + 4 * Math.sqrt(x.evaluados / mxD);
+          return '<g class="pm-m" data-n="' + esc(d.n) + '" transform="translate(' + d.cx + ' ' + d.cy + ')"><circle class="pm-m__p" style="--mr:' + (r + 3).toFixed(1) + '" stroke="' + mapColor(x.pOtif, meta) + '"/><circle class="pm-m__c" style="--mr:' + r.toFixed(1) + '" fill="' + mapColor(x.pOtif, meta) + '"/></g>';
+        }).join('') + '</g>');
         q('.pm-o', svg).innerHTML = '';                 // sin realce del departamento encima de sus distritos
         var ref = q('.pm-l', svg); svg.insertBefore(g, ref);
         DR.g = g; svg.classList.add('drill');
+        qa('.pm-m', g).forEach(function (m) {
+          var n = m.dataset.n;
+          m.addEventListener('mouseenter', function () { entrarDist(n); }); m.addEventListener('mouseleave', salirDist);
+          m.addEventListener('click', function (e) { e.stopPropagation(); seleccionarDistrito(n); });
+        });
+        if (GS) gsap.from(qa('.pm-m__c', g), { scale: 0, transformOrigin: 'center', transformBox: 'fill-box', duration: .45, stagger: .02, delay: .35, ease: 'back.out(2.6)', clearProps: 'transform' });
         qa('.pm-ds', g).forEach(function (p) {
           var n = p.dataset.n;
           p.addEventListener('mouseenter', function () { if (DR.grupos[n]) entrarDist(n); });
@@ -2800,6 +2863,9 @@
       zoomA([b.x + b.width / 2 - w / 2, b.y + b.height / 2 - h / 2, w, h]);
       svg.classList.add('dfoco');
       qa('.pm-ds', DR.g).forEach(function (x) { x.classList.toggle('sel', x.dataset.n === n); x.classList.toggle('on', x.dataset.n === n); });
+      qa('.pm-m', DR.g).forEach(function (m) { m.classList.toggle('sel', m.dataset.n === n); });
+      if (NET.sel) NET.sel.kill();
+      var mp = q('.pm-m.sel .pm-m__p', DR.g); if (GS && mp) NET.sel = gsap.fromTo(mp, { scale: 1, opacity: .8, transformOrigin: 'center', transformBox: 'fill-box' }, { scale: 2.6, opacity: 0, duration: 1.6, repeat: -1, ease: 'power2.out' });
       qa('.pm-dt', DR.g).forEach(function (t) { t.classList.toggle('on', t.dataset.n === n); });
       if (GS) gsap.fromTo(p, { opacity: .6 }, { opacity: 1, duration: .5, ease: 'power2.out', clearProps: 'opacity' });
       panelDetalle(n, true);

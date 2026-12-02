@@ -2942,3 +2942,32 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--alas-bg);color:va
 .det-marca i{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#0A4578,#1472BE);color:#fff;box-shadow:none}
 .det-marca i svg{width:15px;height:15px}
 .det-marca button{background:#EEF5FC;border-color:transparent}
+
+/* ═══ Mapa: vista Red logística + marcadores de ciudad ═══ */
+.zn-map__box svg .pm-g{filter:drop-shadow(0 10px 14px rgba(11,62,110,.12))}
+.net .pm-d{fill:url(#pmDots);stroke:#C9DAEC;stroke-width:1.4}
+.net .pm-ext{display:none}
+.net .pm-t{fill:#0B2A4A;stroke:#fff;stroke-width:calc(6px * var(--z,1))}
+.drill .pm-net{display:none}
+.pn-l,.pn-glow{fill:none;stroke-linecap:round}
+.pn-glow{opacity:.22;filter:url(#pmGlow)}
+.pn-a{cursor:pointer}
+.pn-a:hover .pn-l{stroke-width:7}
+.pn-n{stroke:#fff;stroke-width:2.5}
+.pn-pulse{fill:none;stroke-width:2;opacity:0}
+.pn-pt{opacity:0;filter:drop-shadow(0 0 4px rgba(255,255,255,.9))}
+.pn-hub__c{fill:#0B4F8A;stroke:#fff;stroke-width:4;filter:drop-shadow(0 6px 10px rgba(11,79,138,.45))}
+.pn-hub__r{fill:none;stroke:#1466B0;stroke-width:2}
+.pm-mk{pointer-events:auto}
+.pm-m{cursor:pointer}
+.pm-m__c{stroke:#fff;stroke-width:calc(2px * var(--z,1));filter:drop-shadow(0 2px 4px rgba(15,23,42,.35))}
+.pm-m__p{fill:none;stroke-width:calc(1.5px * var(--z,1));opacity:0}
+.pm-m:hover .pm-m__c{stroke:#0B2A4A}
+.pm-m.sel .pm-m__c{stroke:#0B2A4A;stroke-width:calc(3px * var(--z,1))}
+.pm-dist .pm-dt{transform:translateY(calc(18px * var(--z,1)))}
+@media (prefers-reduced-motion:reduce){.pn-pt{display:none}}
+
+.pm-m__c,.pm-m__p{r:calc(var(--mr) * var(--z,1) * 1px)}
+.pm-m__c,.pm-m__p{r:calc(var(--mr) * var(--z,1) * 2.2px)}
+.pm-m__c,.pm-m__p{r:calc(var(--mr) * var(--z,1) * 1.6px)}
+.pm-dist .pm-dt{transform:translateY(calc(24px * var(--z,1)))}
