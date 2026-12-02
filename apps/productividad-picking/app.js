@@ -1106,7 +1106,7 @@
      ZONAS (minimalista) — Capital / Interior + departamentos ordenados por
      los pedidos que les faltan para llegar a la meta.
      ════════════════════════════════════════════════════════════ */
-  var ZN = { orden: 'faltan', abierto: null, lente: 'cumpl', sel: null };
+  var ZN = { orden: 'faltan', abierto: null, lente: 'red', sel: null, dtab: 'dist' };
   function ajustarAltoZonas() {
     var lay = q('.zn-layout'), st = q('#stage'); if (!lay || !st) return;
     if (window.innerWidth <= 1180) { lay.classList.remove('fit'); lay.style.height = ''; return; }
@@ -1146,18 +1146,10 @@
     }
     body.innerHTML =
       // Diseño en dos columnas: [Capital · Interior · ranking] | [mapa fijo a la derecha]
-      '<div class="zn-layout">' +
-        '<div class="zn-left">' +
-          '<div class="ot-card" id="znRank"><div class="ot-card__h"><div class="zn-rk-t"><h3>Ranking por departamento</h3></div>' +
-            '<div class="ord"><span class="ord__l">Ordenar por</span><div class="zn-sort" id="znSort"><button type="button" data-o="faltan" title="Primero los que más pedidos necesitan recuperar para llegar a la meta">Faltantes</button><button type="button" data-o="otif" title="Primero los de porcentaje más bajo">Menor %</button><button type="button" data-o="otifD" title="Primero los de mejor desempeño">Mayor %</button><button type="button" data-o="pedidos" title="Primero los de más pedidos">Volumen</button></div></div></div>' +
-            '<div class="zn-head"><span>Departamento</span><span>% en tiempo y forma</span><span class="r">Faltan p/ ' + pf(meta, 0) + '</span><span></span></div>' +
-            '<div class="zn-finfo" id="znFInfo" hidden></div>' +
-            '<div id="znRows"></div>' +
-          '</div>' +
-        '</div>' +
+      '<div class="zn-layout zn-solo">' +
         '<div class="zn-right">' +
           '<div class="zn-stack zn-stack--top zn-stack--duo" id="znDuo">' + zonas.map(function (z) { return zonaCard(z, { zona: true }); }).join('') + '</div>' +
-          '<div class="ot-card zn-map" id="znMap"><div class="ot-card__h"><h3>Mapa de cumplimiento</h3><div class="zn-sort" id="znLente"><button type="button" data-l="cumpl">Cumplimiento</button><button type="button" data-l="red">Red logística</button><button type="button" data-l="vol">Volumen</button><button type="button" data-l="falt">Faltantes</button></div></div>' +
+          '<div class="ot-card zn-map" id="znMap"><div class="ot-card__h"><h3>Mapa de cumplimiento</h3><div class="zn-sort" id="znLente"><button type="button" data-l="red">Red logística</button><button type="button" data-l="cumpl">Cumplimiento</button><button type="button" data-l="vol">Volumen</button><button type="button" data-l="falt">Faltantes</button></div></div>' +
             '<div class="zn-map__wrap"><div class="zn-map__box" id="znMapBox"></div><div class="zn-dlist" id="znDList"></div></div><div class="pm-scale" id="znMapLeg"></div></div>' +
         '</div>' +
       '</div>';
@@ -1177,6 +1169,7 @@
       qa('#znSort button').forEach(function (b) { b.classList.toggle('on', b.dataset.o === k); });
     }
     function pintarFilas(animar) {
+      if (!q('#znRows')) return;
       ordenar();
       var fsel = ZN.deps && ZN.deps.length > 1 ? ZN.deps : null, visibles = fsel ? deps.filter(function (d) { return fsel.indexOf(d.clave) >= 0; }) : deps;
       ZN._listaFiltrada = !!fsel;
@@ -1348,7 +1341,6 @@
     animarDuo(qa('#znDuo .zn-card'), true);
     if (GS && entrada !== false) {
       gsap.from('.zn-card', { opacity: 0, y: 18, duration: .5, stagger: .08, ease: 'power3.out', clearProps: 'transform,opacity' });
-      gsap.from('#znRank', { opacity: 0, y: 16, duration: .5, delay: .15, ease: 'power3.out', clearProps: 'transform,opacity' });
     }
   }
 
@@ -1496,7 +1488,7 @@
       }
       qa('#rpRows .rg-c').forEach(function (r) {
         r.addEventListener('click', function () {
-          var x = U[r.dataset.u]; DET.q = ''; DET.estado = DET.zona = DET.depto = DET.vend = DET.cond = ''; DET.limit = 200;
+          var x = U[r.dataset.u]; DET.q = ''; DET.estado = DET.zona = DET.depto = DET.vend = DET.cond = DET.ciu = ''; DET.limit = 200;
           DET.marca = { docs: x.ped, n: Object.keys(x.ped).length, lugar: 'el repartidor ' + x.nom, vend: '', nuevo: true, soloMarca: true }; ir('detalle');
         });
       });
@@ -1599,7 +1591,7 @@
       if (GS && animar !== false) gsap.from(qa('#vcRows .zn-row').slice(0, 20), { opacity: 0, x: -10, duration: .3, stagger: .025, ease: 'power2.out', clearProps: 'transform,opacity' });
       qa('#vcRows .vc-row').forEach(function (r) {
         var go = function () {
-          DET.q = DET.estado = DET.zona = DET.depto = DET.vend = DET.cond = ''; DET.limit = 200; DET.marca = null;
+          DET.q = DET.estado = DET.zona = DET.depto = DET.vend = DET.cond = DET.ciu = ''; DET.limit = 200; DET.marca = null;
           if (VC.tipo === 'vend') DET.vend = r.dataset.k; else DET.q = r.dataset.k;
           ir('detalle');
         };
@@ -1776,7 +1768,7 @@
         gsap.from(qa('.mt-card .mt-pos.top', host), { scale: 0, rotation: -30, duration: .5, stagger: .08, delay: .3, ease: 'back.out(2.6)', clearProps: 'transform' });
         gsap.from(q('.mt-sum', host), { opacity: 0, y: -6, duration: .4, ease: 'power2.out', clearProps: 'transform,opacity' });
       }
-      qa('.mt-row', host).forEach(function (r2) { r2.addEventListener('click', function () { DET.q = ''; DET.estado = DET.zona = DET.depto = DET.vend = DET.cond = ''; DET.limit = 200; var m = M[r2.dataset.mat]; DET.marca = { docs: m.docs, n: Object.keys(m.docs).length, lugar: c.desc[m.mat] || m.mat, vend: 'todos los vendedores', nuevo: true, soloMarca: true }; ir('detalle'); }); });
+      qa('.mt-row', host).forEach(function (r2) { r2.addEventListener('click', function () { DET.q = ''; DET.estado = DET.zona = DET.depto = DET.vend = DET.cond = DET.ciu = ''; DET.limit = 200; var m = M[r2.dataset.mat]; DET.marca = { docs: m.docs, n: Object.keys(m.docs).length, lugar: c.desc[m.mat] || m.mat, vend: 'todos los vendedores', nuevo: true, soloMarca: true }; ir('detalle'); }); });
     } catch (e) { console.error(e); host.innerHTML = '<div class="tp-wait">No se pudieron traer los artículos.</div>'; }
   }
   function p90(a) { if (!a.length) return null; var b = a.slice().sort(function (x, y) { return x - y; }); return b[Math.min(b.length - 1, Math.floor(b.length * .9))]; }
@@ -2519,6 +2511,7 @@
         qa('#znLente button').forEach(function (x) { x.classList.toggle('on', x === b); });
         qa('.pm-d', svg).forEach(function (p, i) { var c = colorDe(p.dataset.k); if (GS) gsap.to(p, { attr: { fill: c }, duration: .55, delay: i * .015, ease: 'power2.inOut' }); else p.setAttribute('fill', c); });
         pintarRelieve(true);
+        ZN.orden = { red: 'faltan', cumpl: 'otifD', vol: 'pedidos', falt: 'faltan' }[ZN.lente] || ZN.orden; marcarOrd();
         refrescarLista(true);
         if (DR.k) repintarDistritos(true);
         pintarRed(true);
@@ -2598,9 +2591,18 @@
     }
     var fw = q('#znMFilW');
     var dl = q('#znDList'), LISTA = deps.slice();
-    function ordenLista() {   // Cumplimiento: mayor % primero · Volumen: más pedidos primero
-      var vol = ZN.lente === 'vol', fa = ZN.lente === 'falt';
-      LISTA.sort(function (a, b) { return vol ? (b.evaluados - a.evaluados) : fa ? ((b.faltan || 0) - (a.faltan || 0)) : ((b.pOtif || 0) - (a.pOtif || 0) || b.evaluados - a.evaluados); });
+    function ordenLista() {   // mismo orden que tenía el ranking por departamento
+      var k = ZN.orden;
+      LISTA.sort(function (a, b) { return k === 'otif' ? ((a.pOtif || 0) - (b.pOtif || 0)) : k === 'otifD' ? ((b.pOtif || 0) - (a.pOtif || 0)) : k === 'pedidos' ? (b.evaluados - a.evaluados) : ((b.faltan || 0) - (a.faltan || 0) || b.evaluados - a.evaluados); });
+    }
+    function marcarOrd() { qa('#znOrd button').forEach(function (b) { b.classList.toggle('on', b.dataset.o === ZN.orden); }); }
+    var ORD = [['faltan', 'Faltantes'], ['otif', 'Menor %'], ['otifD', 'Mayor %'], ['pedidos', 'Volumen']];
+    function itemDep(d) {
+      var c = colorDe(d.clave), cm = semColor(d.pOtif);
+      return '<button type="button" class="zn-di zn-di--r" data-dk="' + esc(d.clave) + '"><i style="background:' + c + '"></i>' +
+        '<span>' + esc(nombreDe(d.clave)) + '<small>' + nf(d.evaluados) + ' ped. · ' + (d.faltan ? 'faltan ' + nf(d.faltan) : 'en meta') + ' · ' + (d.pOtif >= meta ? '+' : '−') + nf(Math.abs(d.pOtif - meta), 1) + ' pts</small></span>' +
+        '<b style="color:' + c + '">' + valItem(d) + '</b>' +
+        '<s class="zn-di__bar"><u style="width:' + Math.min(100, d.pOtif || 0).toFixed(1) + '%;background:' + cm + '"></u><em style="left:' + meta + '%"></em></s></button>';
     }
     function valItem(d) { return textoG(d); }
     function refrescarLista(anim) {
@@ -2626,16 +2628,17 @@
       if (!dl) return;
       var e2 = ZN.deps || [];
       if (!q('.zn-dl-all', dl)) {
-        dl.innerHTML = '<div class="zn-dl-h"><span>Departamentos</span><button type="button" class="zn-dl-all">Todos</button></div><div class="zn-dl-b">' +
-          LISTA.map(function (d) {
-            return '<button type="button" class="zn-di" data-dk="' + esc(d.clave) + '"><i style="background:' + colorDe(d.clave) + '"></i><span>' + esc(nombreDe(d.clave)) + '</span><b style="color:' + colorDe(d.clave) + '">' + valItem(d) + '</b></button>';
-          }).join('') + '</div>';
+        ordenLista();
+        dl.innerHTML = '<div class="zn-dl-h"><span>Departamentos · ' + nf(LISTA.length) + '</span><button type="button" class="zn-dl-all">Todos</button></div>' +
+          '<div class="zn-dl-ord" id="znOrd">' + ORD.map(function (o) { return '<button type="button" data-o="' + o[0] + '"' + (ZN.orden === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</div>' +
+          '<div class="zn-dl-b">' + LISTA.map(itemDep).join('') + '</div>';
+        qa('#znOrd button', dl).forEach(function (b) { b.addEventListener('click', function () { if (ZN.orden === b.dataset.o) return; ZN.orden = b.dataset.o; marcarOrd(); refrescarLista(true); }); });
+        if (GS) gsap.from(qa('.zn-di__bar u', dl).slice(0, 16), { width: 0, duration: .8, stagger: .03, delay: .3, ease: 'power3.out' });
         qa('.zn-di', dl).forEach(function (bt) {
           var k = bt.dataset.dk;
           bt.addEventListener('click', function () {
-            var l = (ZN.deps || []).slice(), i = l.indexOf(k);
-            if (i >= 0) l.splice(i, 1); else l.push(k);
-            ZN.deps = l; aplicarFiltro(true, true);
+            var l = ZN.deps || [];
+            ZN.dtab = 'dist'; ZN.deps = l.length === 1 && l[0] === k ? [] : [k]; aplicarFiltro(true, true);
             if (GS) gsap.fromTo(bt, { scale: .95 }, { scale: 1, duration: .35, ease: 'back.out(2.6)', clearProps: 'transform' });
           });
           bt.addEventListener('mouseenter', function () { if (!ZN.deps || !ZN.deps.length || ZN.deps.indexOf(k) >= 0) { entrar(k); tip.hidden = true; } });
@@ -2881,29 +2884,62 @@
       panelDistritos(true); pintarCrumb();
       if (ZN._alDrill) ZN._alDrill(DR.k, null);
     }
+    function vendHtml(lista) {
+      var vend = CALC.agrupar(lista, function (p) { return p.vendedor_nombre || p.vendedor_cod || '—'; }).filter(function (v) { return v.evaluados; }).sort(function (a, b) { return b.evaluados - a.evaluados; });
+      return { n: vend.length, html: vend.map(function (v, i) {
+        var c2 = semColor(v.pOtif);
+        return '<div class="zd-v"><i class="zd-v__n' + (i < 3 ? ' top' : '') + '">' + (i + 1) + '</i><div class="zd-v__r"><span title="' + esc(tCase(v.clave)) + '">' + esc(tCase(v.clave)) + '</span><em>' + nf(v.evaluados) + ' ped.</em><b style="color:' + c2 + '">' + pf(v.pOtif, 0) + '</b>' +
+          '<button type="button" class="zd-go" data-v="' + esc(v.clave) + '" title="Ver los pedidos de ' + esc(tCase(v.clave)) + '">Ver detalles' + SV('<path d="M9 6l6 6-6 6"/>') + '</button></div>' +
+          '<div class="zd-v__b"><span data-w="' + Math.min(100, v.pOtif || 0).toFixed(1) + '" style="background:' + c2 + '"></span></div></div>';
+      }).join('') };
+    }
+    function ciudadesDe(lista) { var c = {}; lista.forEach(function (o) { if (o.p.region_nombre) c[o.p.region_nombre] = 1; }); return Object.keys(c).join(MSEP); }
+    function irPedidos(f) { irDetalleFiltro({ zona: (ZN._zonaDe || {})[DR.k] || '', depto: DR.k, ciu: f.ciu || '', vend: f.vend || '' }); }
+    function wireVend(root, ciu) {
+      qa('.zd-go', root).forEach(function (b) { b.addEventListener('click', function (e) { e.stopPropagation(); irPedidos({ ciu: ciu, vend: b.dataset.v }); }); });
+    }
     function panelDistritos(anim) {
       var mc0 = q('#znMap'); if (mc0) mc0.classList.remove('dist-on');
       if (!dl || !DR.k) return;
-      var fa = ZN.lente === 'falt', vol = ZN.lente === 'vol';
+      var fa = ZN.lente === 'falt', vol = ZN.lente === 'vol', tab = ZN.dtab === 'vend' ? 'vend' : 'dist';
       var gl = Object.keys(DR.grupos).map(function (n) { return DR.grupos[n]; }).sort(function (a, b) { return vol ? b.evaluados - a.evaluados : fa ? (b.faltan || 0) - (a.faltan || 0) : (b.pOtif - a.pOtif); });
-      var peor = gl.slice().sort(function (a, b) { return a.pOtif - b.pOtif; })[0], mejor = gl.slice().sort(function (a, b) { return b.pOtif - a.pOtif; })[0];
-      dl.innerHTML = '<div class="zn-dl-h"><span>Distritos · ' + esc(nombreDe(DR.k)) + '</span><button type="button" class="zn-dl-back">' + SV('<path d="M15 18l-6-6 6-6"/>') + 'País</button></div>' +
-        '<div class="zn-dl-b">' + gl.map(function (x) { var c = colorG(x, DR.maxN, DR.maxF); return '<button type="button" class="zn-di zn-dd" data-n="' + esc(x.clave) + '"><i style="background:' + c + '"></i><span>' + esc(tCase(x.clave)) + '</span><b style="color:' + (vol ? '#0B4F8A' : fa ? '#B91C1C' : c) + '">' + textoG(x) + '</b></button>'; }).join('') +
-        (DR.pend && DR.pend.n ? '<div class="zn-pend" title="' + esc(DR.pend.loc.slice(0, 12).map(function (l) { return tCase(l[0]) + ' (' + l[1] + ')'; }).join(', ')) + '"><b>' + nf(DR.pend.n) + '</b> pedidos en ' + nf(DR.pend.loc.length) + ' localidad' + (DR.pend.loc.length === 1 ? '' : 'es') + ' sin ubicar en el mapa</div>' : '') + '</div>';
-      dl.classList.remove('filtra');   // los distritos se ven con su color pleno
-      q('.zn-dl-back', dl).addEventListener('click', function () { ZN.deps = []; aplicarFiltro(true, true); });
+      var x = by[DR.k] || {}, col = mapColor(x.pOtif, meta), st = estadoMeta(x.pOtif, meta);
+      var evDep = (ZN._evs || []).filter(function (o) { return o.p.departamento === DR.k; }), V = vendHtml(evDep);
+      var BK = SV('<path d="M15 18l-6-6 6-6"/>');
+      dl.innerHTML = '<div class="zn-dl-h"><span>Departamento · ' + esc(x.zona || '') + '</span><button type="button" class="zn-dl-back">' + BK + 'País</button></div>' +
+        '<div class="zn-det">' +
+          '<div class="zd-hero zd-hero--dep" style="--c:' + col + '">' +
+            '<div class="zd-hero__top"><b class="zd-name">' + esc(nombreDe(DR.k)) + '</b><span class="zd-st ' + st.c + '"><i></i>' + st.t + '</span></div>' +
+            '<div class="zd-pct"><span>' + pf(x.pOtif) + '</span><small>en tiempo y forma</small></div>' +
+            '<div class="zd-meter"><span data-w="' + Math.min(100, x.pOtif || 0).toFixed(1) + '"></span><em style="left:' + meta + '%"><i>' + pf(meta, 0) + '</i></em></div>' +
+            '<div class="zd-mini"><span><b>' + nf(x.evaluados) + '</b> pedidos</span><span>' + (x.faltan ? '<b>' + nf(x.faltan) + '</b> faltan p/ ' + pf(meta, 0) : '<b>✓</b> en meta') + '</span><span><b>' + (x.pOtif >= meta ? '+' : '−') + nf(Math.abs((x.pOtif || 0) - meta), 1) + '</b> pts</span></div>' +
+          '</div>' +
+          '<div class="zd-tabs" id="zdTabs"><button type="button" data-t="dist"' + (tab === 'dist' ? ' class="on"' : '') + '>Distritos<em>' + nf(gl.length) + '</em></button><button type="button" data-t="vend"' + (tab === 'vend' ? ' class="on"' : '') + '>Vendedores<em>' + nf(V.n) + '</em></button></div>' +
+          (tab === 'vend' ? '<div class="zd-vend">' + V.html + '</div>' :
+          '<div class="zn-dl-b">' + gl.map(function (g) { var c = colorG(g, DR.maxN, DR.maxF); return '<button type="button" class="zn-di zn-dd" data-n="' + esc(g.clave) + '"><i style="background:' + c + '"></i><span>' + esc(tCase(g.clave)) + '<small>' + nf(g.evaluados) + ' ped. · ' + (g.faltan ? 'faltan ' + nf(g.faltan) : 'en meta') + '</small></span><b style="color:' + (vol ? '#0B4F8A' : fa ? '#B91C1C' : c) + '">' + textoG(g) + '</b></button>'; }).join('') +
+            (DR.pend && DR.pend.n ? '<div class="zn-pend" title="' + esc(DR.pend.loc.slice(0, 12).map(function (l) { return tCase(l[0]) + ' (' + l[1] + ')'; }).join(', ')) + '"><b>' + nf(DR.pend.n) + '</b> pedidos en ' + nf(DR.pend.loc.length) + ' localidad' + (DR.pend.loc.length === 1 ? '' : 'es') + ' sin ubicar en el mapa</div>' : '') + '</div>') +
+          '<button type="button" class="zn-det__go">Todos los pedidos de ' + esc(nombreDe(DR.k)) + SV('<path d="M9 6l6 6-6 6"/>') + '</button>' +
+        '</div>';
+      dl.classList.remove('filtra');
+      q('.zn-dl-back', dl).addEventListener('click', function () { ZN.dtab = 'dist'; ZN.deps = []; aplicarFiltro(true, true); });
+      q('.zn-det__go', dl).addEventListener('click', function () { irPedidos({}); });
+      qa('#zdTabs button', dl).forEach(function (b) { b.addEventListener('click', function () { if (ZN.dtab === b.dataset.t) return; ZN.dtab = b.dataset.t; panelDistritos(true); }); });
+      wireVend(dl, '');
       qa('.zn-dd', dl).forEach(function (b) {
         b.addEventListener('mouseenter', function () { entrarDist(b.dataset.n); tip.hidden = true; });
         b.addEventListener('mouseleave', salirDist);
         b.addEventListener('click', function () { seleccionarDistrito(b.dataset.n); });
       });
-      if (GS && anim) gsap.from(qa('.zn-dl-h, .zn-dd, .zn-pend', dl).slice(0, 18), { opacity: 0, x: 10, duration: .3, stagger: .025, ease: 'power2.out', clearProps: 'transform,opacity' });
+      var barras = [q('.zd-meter span', dl)].concat(qa('.zd-v__b span', dl));
+      crecer(barras.slice(13), { anim: false });
+      crecer(barras.slice(0, 13), { anim: !!(GS && anim), dur: .8, delay: .1, stagger: .04 });
+      if (GS && anim) gsap.from(qa('.zn-dl-h, .zd-hero, .zd-tabs, .zn-det__go', dl).concat(qa('.zn-dd, .zd-v', dl).slice(0, 14)), { opacity: 0, y: 8, duration: .32, stagger: .025, ease: 'power2.out', clearProps: 'transform,opacity' });
     }
     function panelDetalle(n, anim) {
       if (!dl) return;
       var mc = q('#znMap'); if (mc) mc.classList.add('dist-on');
       var x = DR.grupos[n], lista = DR.evs[n] || [], col = mapColor(x.pOtif, meta), st = estadoMeta(x.pOtif, meta);
-      var vend = CALC.agrupar(lista, function (p) { return p.vendedor_nombre || p.vendedor_cod || '—'; }).filter(function (v) { return v.evaluados; }).sort(function (a, b) { return b.evaluados - a.evaluados; });
+      var V = vendHtml(lista), ciu = ciudadesDe(lista);
       var locs = {}; lista.forEach(function (o) { var l = o.p.region_nombre || o.p.region_cod; if (l) locs[l] = (locs[l] || 0) + 1; });
       var ICO = {
         ped: SV('<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>'),
@@ -2917,16 +2953,13 @@
             '<div class="zd-pct"><span>' + pf(x.pOtif) + '</span><small>en tiempo y forma</small></div>' +
             '<div class="zd-meter"><span data-w="' + Math.min(100, x.pOtif || 0).toFixed(1) + '"></span><em style="left:' + meta + '%"><i>' + pf(meta, 0) + '</i></em></div>' +
           '</div>' +
-          '<div class="zd-sec"><span>Vendedores</span><em>' + nf(vend.length) + '</em></div>' +
-          '<div class="zd-vend">' + vend.map(function (v, i) {
-            var c2 = semColor(v.pOtif);
-            return '<div class="zd-v"><i class="zd-v__n' + (i < 3 ? ' top' : '') + '">' + (i + 1) + '</i><div class="zd-v__r"><span>' + esc(tCase(v.clave)) + '</span><em>' + nf(v.evaluados) + ' ped.</em><b style="color:' + c2 + '">' + pf(v.pOtif, 0) + '</b></div>' +
-              '<div class="zd-v__b"><span data-w="' + Math.min(100, v.pOtif || 0).toFixed(1) + '" style="background:' + c2 + '"></span></div></div>';
-          }).join('') + '</div>' +
-          '<button type="button" class="zn-det__go">Ver detalles' + SV('<path d="M9 6l6 6-6 6"/>') + '</button>' +
+          '<div class="zd-sec"><span>Vendedores</span><em>' + nf(V.n) + '</em></div>' +
+          '<div class="zd-vend">' + V.html + '</div>' +
+          '<button type="button" class="zn-det__go">Todos los pedidos de ' + esc(tCase(n)) + SV('<path d="M9 6l6 6-6 6"/>') + '</button>' +
         '</div>';
       q('.zn-dl-back', dl).addEventListener('click', salirDistrito);
-      q('.zn-det__go', dl).addEventListener('click', function () { irDetalleCon(lista, tCase(n), ''); });
+      q('.zn-det__go', dl).addEventListener('click', function () { irPedidos({ ciu: ciu }); });
+      wireVend(dl, ciu);
       var barras = [q('.zd-meter span', dl)].concat(qa('.zd-v__b span', dl).slice(0, 12));
       crecer(qa('.zd-v__b span', dl).slice(12), { anim: false });
       if (GS && anim) {
@@ -3213,9 +3246,15 @@
      ════════════════════════════════════════════════════════════ */
   function tCase(s) { return String(s == null ? '' : s).toLowerCase().replace(/(^|[\s\-.(\/])([a-záéíóúñü])/g, function (m, a, b) { return a + b.toUpperCase(); }); }
   function iniciales(n) { var p = String(n || '?').replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ ]/g, ' ').split(/\s+/).filter(Boolean); return ((p[0] || '?')[0] + ((p[1] || '')[0] || '')).toUpperCase(); }
+  // Ir al Detalle con los filtros ya puestos (se ven arriba como filtros y chips)
+  function irDetalleFiltro(f) {
+    DET.q = ''; DET.estado = DET.cond = ''; DET.zona = f.zona || ''; DET.depto = f.depto || ''; DET.ciu = f.ciu || ''; DET.vend = f.vend || '';
+    DET.limit = 200; DET.marca = null;
+    ir('detalle');
+  }
   function irDetalleCon(lista, lugar, dep) {
     var docs = {}; lista.forEach(function (o) { docs[o.p.doc_vtas] = 1; });
-    DET.q = ''; DET.estado = DET.zona = DET.vend = DET.cond = ''; DET.depto = dep || ''; DET.limit = 200;
+    DET.q = ''; DET.estado = DET.zona = DET.vend = DET.cond = DET.ciu = ''; DET.depto = dep || ''; DET.limit = 200;
     DET.marca = { docs: docs, n: Object.keys(docs).length, lugar: lugar, vend: '', nuevo: true, soloMarca: true, de: true };
     ir('detalle');
   }
@@ -3308,7 +3347,7 @@
   /* ════════════════════════════════════════════════════════════
      DETALLE DE PEDIDOS — tabla filtrable + panel con la línea de tiempo
      ════════════════════════════════════════════════════════════ */
-  var DET = { q: '', estado: '', zona: '', depto: '', vend: '', cond: '', sort: 'fecha', dir: 1, limit: 200, marca: null };
+  var DET = { q: '', estado: '', zona: '', depto: '', ciu: '', vend: '', cond: '', sort: 'fecha', dir: 1, limit: 200, marca: null };
   var ESTADOS = [
     ['otif', 'En tiempo y forma', 'ok'],
     ['tarde', 'Fuera de plazo', 'bad'],
@@ -3339,6 +3378,7 @@
       if (DET.estado && !coincide(DET.estado, estadoDe(o))) return false;
       if (DET.zona && !coincide(DET.zona, p.zona)) return false;
       if (DET.depto && !coincide(DET.depto, p.departamento)) return false;
+      if (DET.ciu && !coincide(DET.ciu, p.region_nombre)) return false;
       if (DET.vend && !coincide(DET.vend, p.vendedor_nombre)) return false;
       if (DET.cond && !coincide(DET.cond, p.cond_exp)) return false;
       if (t && [p.doc_vtas, p.cliente_nombre, p.cliente_cod, p.vendedor_nombre, p.region_nombre].join(' ').toLowerCase().indexOf(t) < 0) return false;
@@ -3384,6 +3424,7 @@
         selectHtml('detEstado', 'Estado', (function () { var c = {}; evs.forEach(function (o) { var k = estadoDe(o); c[k] = (c[k] || 0) + 1; }); return ESTADOS.filter(function (e) { return c[e[0]]; }).sort(function (a, b) { return c[b[0]] - c[a[0]]; }).map(function (e) { return [e[0], e[1] + ' (' + nf(c[e[0]]) + ')']; }); })(), DET.estado) +
         selectHtml('detZona', 'Zona', opciones(evs, function (p) { return p.zona; }), DET.zona) +
         selectHtml('detDepto', 'Departamento', opciones(evs, function (p) { return p.departamento; }), DET.depto) +
+        selectHtml('detCiu', 'Ciudad', opciones(evs, function (p) { return p.region_nombre; }, tCase), DET.ciu) +
         selectHtml('detVend', 'Vendedor', opciones(evs, function (p) { return p.vendedor_nombre; }), DET.vend) +
         selectHtml('detCond', 'Condición de envío', opciones(evs, function (p) { return p.cond_exp; }, function (c) { return c + ' · ' + (COND_TXT[c] || 'Sin definir'); }), DET.cond) +
         '<div class="det-actions"><button class="btn btn--sm" type="button" id="detLimpiar">Limpiar</button><button class="btn btn--sm btn--primary" type="button" id="detExport">' + IC.upload.replace('M17 8l-5-5-5 5M12 3v12', 'M7 10l5 5 5-5M12 15V3') + ' Excel</button></div>' +
@@ -3480,7 +3521,7 @@
         (chipArriba ? '' : '<small>' + (String(pie).indexOf('<em') === 0 ? pie : esc(pie)) + '</small>') + '</div>';
     }
     // Chips de filtros activos (cada uno se quita con su ×)
-    var CHIP_DEF = [['q', 'Buscar', '#detQ'], ['estado', 'Estado', '#detEstado'], ['zona', 'Zona', '#detZona'], ['depto', 'Departamento', '#detDepto'], ['vend', 'Vendedor', '#detVend'], ['cond', 'Condición', '#detCond']];
+    var CHIP_DEF = [['q', 'Buscar', '#detQ'], ['estado', 'Estado', '#detEstado'], ['zona', 'Zona', '#detZona'], ['depto', 'Departamento', '#detDepto'], ['ciu', 'Ciudad', '#detCiu'], ['vend', 'Vendedor', '#detVend'], ['cond', 'Condición', '#detCond']];
     function pintarChips() {
       var box = q('#detChips'); if (!box) return;
       var act = CHIP_DEF.filter(function (c) { return DET[c[0]]; });
@@ -3512,11 +3553,11 @@
 
     var tmr;
     q('#detQ').addEventListener('input', function (e) { clearTimeout(tmr); tmr = setTimeout(function () { DET.q = e.target.value; DET.limit = 200; pintar(); }, 180); });
-    [['detEstado', 'estado'], ['detZona', 'zona'], ['detDepto', 'depto'], ['detVend', 'vend'], ['detCond', 'cond']].forEach(function (x) {
+    [['detEstado', 'estado'], ['detZona', 'zona'], ['detDepto', 'depto'], ['detCiu', 'ciu'], ['detVend', 'vend'], ['detCond', 'cond']].forEach(function (x) {
       q('#' + x[0]).addEventListener('change', function (e) { DET[x[1]] = valorFiltro(e.target); DET.limit = 200; e.target.classList.toggle('on', !!DET[x[1]]); pintar(); });
       if (DET[x[1]]) q('#' + x[0]).classList.add('on');
     });
-    q('#detLimpiar').addEventListener('click', function () { DET.q = DET.estado = DET.zona = DET.depto = DET.vend = DET.cond = ''; DET.limit = 200; DET.marca = null; renderDetalle(body, false); mejorarFiltros(body); });
+    q('#detLimpiar').addEventListener('click', function () { DET.q = DET.estado = DET.zona = DET.depto = DET.vend = DET.cond = DET.ciu = ''; DET.limit = 200; DET.marca = null; renderDetalle(body, false); mejorarFiltros(body); });
     q('#detExport').addEventListener('click', exportarDetalle);
     pintar();
     if (GS && entrada !== false) {
@@ -3658,7 +3699,7 @@
     var cambio = VIEW !== v;
     if (VIEW === 'detalle' && v !== 'detalle') DET.marca = null;
     // Al volver a Zonas desde otro apartado: arranca limpia (país completo, sin selección ni vista especial)
-    if (v === 'zonas' && cambio) { ZN.deps = []; ZN.dist = null; ZN._pendDist = null; ZN.abierto = null; ZN.sel = null; ZN.lente = 'cumpl'; }
+    if (v === 'zonas' && cambio) { ZN.deps = []; ZN.dist = null; ZN._pendDist = null; ZN.abierto = null; ZN.sel = null; ZN.lente = 'red'; ZN.orden = 'faltan'; ZN.dtab = 'dist'; }
     VIEW = v; setNav(v);
     var body = q('#otBody');
     if (!body) { renderShell(); return; }
