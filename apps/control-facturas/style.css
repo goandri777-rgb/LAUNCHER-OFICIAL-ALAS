@@ -1368,3 +1368,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--alas-bg);color:va
 .tbd .mm-tip__y{margin-top:2px;padding-top:7px;border-top:1px solid #EEF2F7}
 .tbd .mm-tip__y em{font-style:normal;font-size:10.5px;font-weight:800;margin-left:4px;padding:1px 6px;border-radius:999px}
 .tbd .mm-tip__y em.up{background:#DCFCE7;color:#15803D}.tbd .mm-tip__y em.down{background:#FEE2E2;color:#B91C1C}
+
+/* Facturación día por día: filas compactas arriba, total al pie */
+.tbd .p4.fit .p2-dl .p2-d{flex:none;min-height:34px}
+.tbd .p4.fit .p2-dl .p2-d.tot{margin-top:auto}

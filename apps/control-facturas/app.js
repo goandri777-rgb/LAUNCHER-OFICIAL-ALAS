@@ -401,7 +401,7 @@
         '<div class="card p2-alm"><div class="p2-h"><h3>Facturado por almacén</h3></div><div id="almBox"></div></div>' +
     '</div>' +
     '<div class="p4-r">' +
-      '<div class="card p2-daily"><div class="p2-h"><h3>Facturación día por día <span id="dScope"></span></h3><span class="p2-leg" id="dailyLegend"><i></i>superó el objetivo del día</span></div><div class="p2-dl" id="dailyTbl"></div></div>' +
+      '<div class="card p2-daily"><div class="p2-h"><h3>Facturación día por día <span id="dScope"></span></h3></div><div class="p2-dl" id="dailyTbl"></div></div>' +
     '</div>' +
     '</div>' +
     '</section>' +
