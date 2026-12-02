@@ -3135,3 +3135,35 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--alas-bg);color:va
   #znDuo .ot-st span{font-size:7.5px;letter-spacing:.2px}
   #znDuo .zn-chips .st-meta{padding:0 8px}
 }
+/* recuadros de cifras: mismo ancho, texto centrado y sin desbordes */
+#znDuo .ot-foot{display:grid;grid-template-columns:repeat(3,108px);gap:6px}
+#znDuo .ot-st,#znDuo .ot-st:first-child,#znDuo .ot-st:last-child,#znDuo .ot-st:nth-child(3){align-items:center;text-align:center;padding:0 8px;min-width:0;overflow:hidden}
+#znDuo .ot-st b{font-size:15px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#znDuo .ot-st span{font-size:8px;letter-spacing:.4px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#znDuo .zn-meter em i{top:13px}
+@media(max-width:1500px){
+  #znDuo .ot-foot{grid-template-columns:repeat(3,88px);gap:5px}
+  #znDuo .ot-st b{font-size:12.5px}
+  #znDuo .ot-st span{font-size:7px;letter-spacing:.2px}
+}
+/* chips del medio sin cortarse: el 85 % ya está en la barra */
+#znDuo .zn-chips .st-meta small{display:none !important}
+#znDuo .zn-chips{overflow:visible}
+@media(max-width:1500px){
+  #znDuo .zn-card{grid-template-columns:minmax(104px,118px) minmax(0,1fr) auto;column-gap:12px}
+  #znDuo .ot-foot{grid-template-columns:repeat(3,78px);gap:4px}
+  #znDuo .zn-chips{gap:4px}
+  #znDuo .zn-chips .st-meta,#znDuo .zn-chips .meta{padding:0 7px;font-size:9.5px}
+}
+
+/* navegación: sin selección de texto al hacer doble clic */
+#znMapBox svg text{-webkit-user-select:none;user-select:none}
+@media(max-width:1500px){
+  #znDuo .meta.gap{font-size:0 !important;gap:4px}
+  #znDuo .meta.gap b{font-size:10px}
+  #znDuo .meta.gap::after{content:'p/ meta' !important;display:inline !important;font-size:9px;font-weight:700;opacity:.8}
+  #znDuo .ot-foot{grid-template-columns:repeat(3,86px)}
+  #znDuo .ot-st,#znDuo .ot-st:first-child,#znDuo .ot-st:last-child,#znDuo .ot-st:nth-child(3){padding:0 5px}
+  #znDuo .ot-st b{font-size:12px;text-overflow:clip}
+  #znDuo .ot-st span{font-size:6.8px;text-overflow:clip}
+}

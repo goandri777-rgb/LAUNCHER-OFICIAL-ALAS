@@ -2507,8 +2507,8 @@
         var pin = q('.pn-pin__i', g2), pu = q('.pn-pulse', g2), lb = lab(g2.dataset.k);
         fin = Math.max(fin, llega + .6);
         NET.tw.push(gsap.fromTo([ln, gl], { strokeDasharray: L3 + ' ' + L3, strokeDashoffset: L3 }, { strokeDashoffset: 0, duration: dur, delay: d0, ease: 'power2.inOut', onComplete: function () { ln.style.strokeDasharray = ''; gl.style.strokeDasharray = ''; } }));
-        NET.tw.push(gsap.fromTo(q('.pn-n', g2), { scale: 0, transformOrigin: 'center', transformBox: 'fill-box' }, { scale: 1, duration: .28, delay: llega, ease: 'back.out(3)', clearProps: 'transform' }));
-        NET.tw.push(gsap.fromTo(pin, { opacity: 0, y: -16 }, { opacity: 1, y: 0, duration: .55, delay: llega, ease: 'bounce.out', clearProps: 'transform' }));
+        NET.tw.push(gsap.fromTo(q('.pn-n', g2), { opacity: 0 }, { opacity: 1, duration: .3, delay: llega, ease: 'power1.out' }));
+        NET.tw.push(gsap.fromTo(pin, { opacity: 0 }, { opacity: 1, duration: .35, delay: llega, ease: 'power1.out' }));
         var r0 = +pu.getAttribute('r'); NET.tw.push(gsap.fromTo(pu, { attr: { r: r0 * .5 }, opacity: .75 }, { attr: { r: r0 * 3 }, opacity: 0, duration: 1, delay: llega, ease: 'power2.out', onComplete: function () { pu.setAttribute('r', r0); pu.style.opacity = ''; } }));
         if (lb) NET.tw.push(gsap.fromTo(lb, { opacity: 0 }, { opacity: 1, duration: .35, delay: llega + .12, ease: 'power1.out' }));
       });
@@ -2867,6 +2867,7 @@
     function zoomFlip(vb, dur, delay, alFin) {
       var mapa = svg.closest('.zn-map__box');
       if (_flip) { _flip.progress(1); _flip = null; }
+      if (typeof ZL !== 'undefined' && ZL && ZL.loop) { cancelAnimationFrame(ZL.loop); ZL.loop = 0; ZL.obj = null; clearTimeout(ZL.t); }
       var cur = (svg.getAttribute('viewBox') || '').split(/\s+/).map(Number);
       var rw = svg.clientWidth || svg.getBoundingClientRect().width, rh = svg.clientHeight || svg.getBoundingClientRect().height;
       var fijar = function () { svg.setAttribute('viewBox', vb.map(function (v) { return v.toFixed(1); }).join(' ')); };
@@ -2890,20 +2891,41 @@
       var fin = function () { svg.style.setProperty('--z', ZOOM); requestAnimationFrame(despejarDist); if (alFin) alFin(); };
       zoomFlip(vb, .75, 0, fin);
     }
-    var ZL = { t: null, drag: null, sinClick: false, raf: 0, pend: null };
-    function vbAct() { var v = (svg.getAttribute('viewBox') || '').split(/\s+/).map(Number); return v.length === 4 ? v : VB0.slice(); }
-    function ponerVB(v) { ZL.pend = v; if (ZL.raf) return; ZL.raf = requestAnimationFrame(function () { ZL.raf = 0; if (ZL.pend) svg.setAttribute('viewBox', ZL.pend.map(function (x) { return x.toFixed(1); }).join(' ')); }); }
+    /* ── Navegación del mapa: zoom suave hacia el cursor (rueda o pellizco), arrastre con límites,
+       doble clic para acercar y botones. Al soltar, el zoom decide el nivel (país / departamento / distrito). ── */
+    var ZL = { t: null, drag: null, sinClick: false, raf: 0, pend: null, obj: null, loop: 0, cx: null, cy: null };
+    function vbAct() { var v = (svg.getAttribute('viewBox') || '').split(/\s+/).map(Number); return v.length === 4 && v.every(isFinite) ? v : VB0.slice(); }
+    function escribirVB(v) { svg.setAttribute('viewBox', v.map(function (x) { return x.toFixed(2); }).join(' ')); svg.style.setProperty('--z', v[2] / VB0[2]); }
+    function ponerVB(v) { ZL.pend = v; if (ZL.raf) return; ZL.raf = requestAnimationFrame(function () { ZL.raf = 0; if (ZL.pend) escribirVB(ZL.pend); }); }
     function escala(cur) { var r = svg.getBoundingClientRect(); var k = Math.min(r.width / cur[2], r.height / cur[3]) || 1; return { k: k, x: r.left + (r.width - cur[2] * k) / 2, y: r.top + (r.height - cur[3] * k) / 2 }; }
-    function limitar(w) { return Math.max(28, Math.min(VB0[2] * 1.25, w)); }
-    function zoomEn(f, cx, cy, anim) {
-      if (_flip) _flip.progress(1);
-      var cur = ZL.pend || vbAct(), e = escala(cur);
-      var ux = cx == null ? cur[0] + cur[2] / 2 : cur[0] + (cx - e.x) / e.k, uy = cy == null ? cur[1] + cur[3] / 2 : cur[1] + (cy - e.y) / e.k;
-      var w = limitar(cur[2] * f), fr = w / cur[2];
-      var nv = [ux - (ux - cur[0]) * fr, uy - (uy - cur[1]) * fr, w, cur[3] * fr];
-      if (anim) { ZL.pend = null; zoomFlip(nv, .45, 0, alSoltar); } else { ponerVB(nv); clearTimeout(ZL.t); ZL.t = setTimeout(alSoltar, 220); }
+    function acotar(v) {             // tamaño entre 28 u. y 1,25 país; el centro no sale del mapa
+      var w = Math.max(28, Math.min(VB0[2] * 1.25, v[2])), h = v[3] * (w / v[2]);
+      var cx = v[0] + v[2] / 2, cy = v[1] + v[3] / 2;
+      cx = Math.max(VB0[0], Math.min(VB0[0] + VB0[2], cx)); cy = Math.max(VB0[1], Math.min(VB0[1] + VB0[3], cy));
+      return [cx - w / 2, cy - h / 2, w, h];
     }
-    function alSoltar() {          // fin del gesto: tamaño de etiquetas, despeje y cambio de nivel
+    function pararZoom() { if (ZL.loop) cancelAnimationFrame(ZL.loop); ZL.loop = 0; ZL.obj = null; clearTimeout(ZL.t); }
+    function irSuave(nv) {           // la cámara se desliza hacia el objetivo (sin saltos entre pasos de la rueda)
+      if (_flip) _flip.progress(1);
+      ZL.obj = acotar(nv); clearTimeout(ZL.t);
+      if (!GS) { escribirVB(ZL.obj); ZL.obj = null; ZL.t = setTimeout(alSoltar, 160); return; }
+      if (ZL.loop) return;
+      var paso = function () {
+        var c = vbAct(), o = ZL.obj; if (!o) { ZL.loop = 0; return; }
+        var listo = true, n = c.map(function (v, i) { var d = o[i] - v; if (Math.abs(d) > o[2] * .002) listo = false; return v + d * .24; });
+        escribirVB(listo ? o : n);
+        if (listo) { ZL.loop = 0; ZL.obj = null; ZL.t = setTimeout(alSoltar, 160); return; }
+        ZL.loop = requestAnimationFrame(paso);
+      };
+      ZL.loop = requestAnimationFrame(paso);
+    }
+    function zoomEn(f, cx, cy) {
+      var base = ZL.obj || vbAct(), e = escala(base);
+      var ux = cx == null ? base[0] + base[2] / 2 : base[0] + (cx - e.x) / e.k, uy = cy == null ? base[1] + base[3] / 2 : base[1] + (cy - e.y) / e.k;
+      var w = Math.max(28, Math.min(VB0[2] * 1.25, base[2] * f)), fr = w / base[2];
+      irSuave([ux - (ux - base[0]) * fr, uy - (uy - base[1]) * fr, w, base[3] * fr]);
+    }
+    function alSoltar() {          // fin del gesto: despeje de etiquetas y cambio de nivel
       ZL.pend = null;
       var cur = vbAct(); ZOOM = cur[2] / VB0[2]; svg.style.setProperty('--z', ZOOM);
       requestAnimationFrame(despejarDist);
@@ -2912,30 +2934,38 @@
       if (DR.k) { if (r > 1.8) { ZN.dtab = 'dist'; ZN.deps = []; aplicarFiltro(true, true); } return; }
       var set = ZN.deps && ZN.deps.length ? ZN.deps : null;
       if (set && set.length > 1) { if (r > 1.8) { ZN.deps = []; aplicarFiltro(true, true); } return; }
-      if (r < .42) {               // acercándose a una zona: entra al departamento del centro y muestra sus distritos
+      if (r < .42) {               // acercándose a una zona: entra al departamento bajo el cursor (o al del centro)
         var mejor = null, dm = Infinity, bajo = ZL.cx != null ? document.elementsFromPoint(ZL.cx, ZL.cy).filter(function (n) { return n.classList && n.classList.contains('pm-d') && by[n.dataset.k]; })[0] : null;
         if (bajo) mejor = bajo.dataset.k;
         var e2 = escala(cur), cx = ZL.cx != null ? cur[0] + (ZL.cx - e2.x) / e2.k : cur[0] + cur[2] / 2, cy = ZL.cy != null ? cur[1] + (ZL.cy - e2.y) / e2.k : cur[1] + cur[3] / 2;
-        if (!mejor)
-        M.deptos.forEach(function (d) { if (!by[d.k]) return; var dd = Math.hypot(d.cx - cx, d.cy - cy); if (dd < dm) { dm = dd; mejor = d.k; } });
+        if (!mejor) M.deptos.forEach(function (d) { if (!by[d.k]) return; var dd = Math.hypot(d.cx - cx, d.cy - cy); if (dd < dm) { dm = dd; mejor = d.k; } });
         ZL.cx = ZL.cy = null;
         if (mejor) { ZN.dtab = 'dist'; ZN.deps = [mejor]; aplicarFiltro(true, true); }
       }
     }
-    box.addEventListener('wheel', function (e) { e.preventDefault(); tip.hidden = true; ZL.cx = e.clientX; ZL.cy = e.clientY; zoomEn(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * .004), e.clientX, e.clientY, false); }, { passive: false });
+    box.addEventListener('wheel', function (e) {
+      e.preventDefault(); tip.hidden = true; ZL.cx = e.clientX; ZL.cy = e.clientY;
+      var dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+      dy = Math.max(-120, Math.min(120, dy));
+      zoomEn(Math.exp(dy * (e.ctrlKey ? .012 : .0026)), e.clientX, e.clientY);   // ctrl = pellizco del touchpad
+    }, { passive: false });
+    box.addEventListener('dblclick', function (e) {
+      if (e.target.closest('.pm-zc')) return;
+      e.preventDefault(); ZL.cx = e.clientX; ZL.cy = e.clientY; zoomEn(1 / 1.8, e.clientX, e.clientY);
+    });
     box.addEventListener('pointerdown', function (e) {
       if (e.button !== 0 || e.target.closest('.pm-zc')) return;
       if (_flip) _flip.progress(1);
-      ZL.drag = { x: e.clientX, y: e.clientY, vb: vbAct(), id: e.pointerId, mov: false };
+      ZL.drag = { x: e.clientX, y: e.clientY, vb: null, id: e.pointerId, mov: false };
     });
     box.addEventListener('pointermove', function (e) {
       var d = ZL.drag; if (!d) return;
       var dx = e.clientX - d.x, dy = e.clientY - d.y;
-      if (!d.mov) { if (Math.hypot(dx, dy) < 5) return; d.mov = true; box.classList.add('drag'); tip.hidden = true; try { box.setPointerCapture(d.id); } catch (er) {} }
+      if (!d.mov) { if (Math.hypot(dx, dy) < 5) return; d.mov = true; pararZoom(); d.vb = vbAct(); box.classList.add('drag'); tip.hidden = true; try { box.setPointerCapture(d.id); } catch (er) {} }
       var k = escala(d.vb).k;
-      ponerVB([d.vb[0] - dx / k, d.vb[1] - dy / k, d.vb[2], d.vb[3]]);
+      ponerVB(acotar([d.vb[0] - dx / k, d.vb[1] - dy / k, d.vb[2], d.vb[3]]));
     });
-    var soltar = function () { var d = ZL.drag; ZL.drag = null; if (!d || !d.mov) return; box.classList.remove('drag'); ZL.sinClick = true; setTimeout(function () { ZL.sinClick = false; }, 0); setTimeout(alSoltar, 30); };
+    var soltar = function () { var d = ZL.drag; ZL.drag = null; if (!d || !d.mov) return; box.classList.remove('drag'); ZL.sinClick = true; setTimeout(function () { ZL.sinClick = false; }, 0); requestAnimationFrame(despejarDist); };
     box.addEventListener('pointerup', soltar); box.addEventListener('pointercancel', soltar);
     box.addEventListener('click', function (e) { if (ZL.sinClick) { e.stopPropagation(); e.preventDefault(); } }, true);   // arrastrar no es tocar
     var zc = el('<div class="pm-zc" role="group" aria-label="Zoom del mapa">' +
@@ -2943,11 +2973,11 @@
       '<button type="button" data-z="out" title="Alejar">' + SV('<path d="M5 12h14"/>') + '</button>' +
       '<button type="button" data-z="fit" title="Encuadrar">' + SV('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>') + '</button></div>');
     box.appendChild(zc);
+    zc.addEventListener('dblclick', function (e) { e.stopPropagation(); });
     qa('button', zc).forEach(function (b) {
       b.addEventListener('click', function (e) {
-        e.stopPropagation(); var z = b.dataset.z;
-        if (z === 'fit') { if (_flip) _flip.progress(1); zoomFlip(VBN.slice(), .5, 0, alSoltar); }
-        else { ZL.cx = ZL.cy = null; zoomEn(z === 'in' ? 1 / 1.6 : 1.6, null, null, true); }
+        e.stopPropagation(); var z = b.dataset.z; ZL.cx = ZL.cy = null;
+        if (z === 'fit') irSuave(VBN.slice()); else zoomEn(z === 'in' ? 1 / 1.6 : 1.6, null, null);
       });
     });
     function seleccionarDistrito(n) {
