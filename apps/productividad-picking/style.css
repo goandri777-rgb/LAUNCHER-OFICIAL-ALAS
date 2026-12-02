@@ -3167,3 +3167,8 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--alas-bg);color:va
   #znDuo .ot-st b{font-size:12px;text-overflow:clip}
   #znDuo .ot-st span{font-size:6.8px;text-overflow:clip}
 }
+/* sin abreviaturas en las tarjetas de zona */
+#znDuo .meta.gap{font-size:0 !important;gap:4px}
+#znDuo .meta.gap b{font-size:11px}
+#znDuo .meta.gap::after{content:'faltan' !important;display:inline !important;font-size:10px;font-weight:700;opacity:.85}
+@media(max-width:1500px){#znDuo .meta.gap b{font-size:10px}#znDuo .meta.gap::after{content:'faltan' !important;font-size:9px}}

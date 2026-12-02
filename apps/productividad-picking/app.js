@@ -2375,7 +2375,7 @@
       lg.innerHTML = ZN.lente === 'red'
         ? '<span style="background:linear-gradient(90deg,' + [meta - 45, meta - 25, meta - 10, meta - 3, meta].map(function (v) { return mapColor(v, meta); }).join(',') + ')"></span><div><small>' + pf(meta - 45, 0) + ' o menos</small><small>Meta ' + pf(meta, 0) + '</small></div>'
         : ZN.lente === 'falt'
-        ? '<span style="background:linear-gradient(90deg,#BBF7D0,' + faltColor(1, 100) + ',' + faltColor(100, 100) + ')"></span><div><small>En meta</small><small>Más pedidos faltantes p/ ' + pf(meta, 0) + '</small></div>'
+        ? '<span style="background:linear-gradient(90deg,#BBF7D0,' + faltColor(1, 100) + ',' + faltColor(100, 100) + ')"></span><div><small>En meta</small><small>Más pedidos faltantes para el ' + pf(meta, 0) + '</small></div>'
         : ZN.lente === 'vol'
         ? '<span style="background:linear-gradient(90deg,' + volColor(1) + ',' + volColor(maxN) + ')"></span><div><small>Pocos pedidos</small><small>Muchos pedidos</small></div>'
         : '<span style="background:linear-gradient(90deg,' + [meta - 45, meta - 25, meta - 10, meta - 3, meta].map(function (v) { return mapColor(v, meta); }).join(',') + ')"></span><div><small>' + pf(meta - 45, 0) + ' o menos</small><small>Meta ' + pf(meta, 0) + '</small></div>';
@@ -2391,7 +2391,7 @@
         '<div class="md-n"><i style="background:' + col + '"></i><div><b>' + esc(nombre) + '</b><small>' + (esSel && mayor ? 'Donde más se puede mejorar' : esc(x.zona || '')) + '</small></div></div>' +
         '<div class="md-k"><b style="color:' + col + '" id="mdPct">' + pf(x.pOtif) + '</b><small>en tiempo y forma</small></div>' +
         '<div class="md-s"><b>' + nf(x.evaluados) + '</b><small>pedidos</small></div>' +
-        '<div class="md-s"><b>' + (x.faltan ? nf(x.faltan) : '✓') + '</b><small>' + (x.faltan ? 'faltan p/ ' + pf(meta, 0) : 'en meta') + '</small></div>' +
+        '<div class="md-s"><b>' + (x.faltan ? nf(x.faltan) : '✓') + '</b><small>' + (x.faltan ? 'faltan para el ' + pf(meta, 0) : 'en meta') + '</small></div>' +
         '<div class="md-s"><b>' + tiempo(x.cicloMed, true) + '</b><small>tiempo habitual</small></div>';
       if (GS) {
         if (suave) gsap.fromTo(det.children, { opacity: .35 }, { opacity: 1, duration: .18, ease: 'power1.out', clearProps: 'opacity' });
@@ -2427,7 +2427,7 @@
         '<div class="pt-k"><b style="color:' + col + '">' + pf(x.pOtif) + '</b><small>en tiempo y forma</small></div>' +
         '<div class="pt-s">' +
           '<span><b>' + nf(x.evaluados) + '</b><small>pedidos</small></span>' +
-          '<span><b>' + (x.faltan ? nf(x.faltan) : '✓') + '</b><small>' + (x.faltan ? 'faltan p/ ' + pf(meta, 0) : 'en meta') + '</small></span>' +
+          '<span><b>' + (x.faltan ? nf(x.faltan) : '✓') + '</b><small>' + (x.faltan ? 'faltan para el ' + pf(meta, 0) : 'en meta') + '</small></span>' +
           '<span><b>' + tiempo(x.cicloMed, true) + '</b><small>tiempo habitual</small></span>' +
         '</div>' +
         '<em class="st-meta ' + stT.c + '"><i></i>' + stT.t + '</em>';
@@ -2614,7 +2614,7 @@
     function itemDep(d) {
       var c = colorDe(d.clave), cm = semColor(d.pOtif);
       return '<button type="button" class="zn-di zn-di--r" data-dk="' + esc(d.clave) + '"><i style="background:' + c + '"></i>' +
-        '<span>' + esc(nombreDe(d.clave)) + '<small>' + nf(d.evaluados) + (d.evaluados === 1 ? ' pedido · ' : ' pedidos · ') + (d.faltan ? 'faltan ' + nf(d.faltan) : 'en meta') + ' · ' + (d.pOtif >= meta ? '+' : '−') + nf(Math.abs(d.pOtif - meta), 1) + ' pts</small></span>' +
+        '<span>' + esc(nombreDe(d.clave)) + '<small>' + nf(d.evaluados) + (d.evaluados === 1 ? ' pedido · ' : ' pedidos · ') + (d.faltan ? 'faltan ' + nf(d.faltan) : 'en meta') + '</small></span>' +
         '<b style="color:' + c + '">' + valItem(d) + '</b>' +
         '<s class="zn-di__bar"><u style="width:' + Math.min(100, d.pOtif || 0).toFixed(1) + '%;background:' + cm + '"></u><em style="left:' + meta + '%"></em></s></button>';
     }
@@ -2734,7 +2734,7 @@
       if (!x) { if (!dtiles.hidden) { if (GS) gsap.to(dtiles, { opacity: 0, y: -6, duration: .18, ease: 'power1.in', onComplete: function () { dtiles.hidden = true; } }); else dtiles.hidden = true; } return; }
       dtiles.innerHTML =
         '<div class="zd-tile"><i>' + SV('<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>') + '</i><div><b>' + nf(x.evaluados) + '</b><small>Pedidos</small></div></div>' +
-        '<div class="zd-tile' + (x.faltan ? ' warn' : ' ok') + '"><i>' + SV('<circle cx="12" cy="12" r="9"/><path d="M12 7v5M12 16h.01"/>') + '</i><div><b>' + (x.faltan ? nf(x.faltan) : '✓') + '</b><small>' + (x.faltan ? 'Faltan p/ ' + pf(meta, 0) : 'En meta') + '</small></div></div>' +
+        '<div class="zd-tile' + (x.faltan ? ' warn' : ' ok') + '"><i>' + SV('<circle cx="12" cy="12" r="9"/><path d="M12 7v5M12 16h.01"/>') + '</i><div><b>' + (x.faltan ? nf(x.faltan) : '✓') + '</b><small>' + (x.faltan ? 'Faltan para el ' + pf(meta, 0) : 'En meta') + '</small></div></div>' +
         '<div class="zd-tile"><i>' + SV('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>') + '</i><div><b>' + tiempo(x.cicloMed, true) + '</b><small>Tiempo habitual</small></div></div>';
       var era = dtiles.hidden; dtiles.hidden = false;
       if (GS) { if (era) gsap.fromTo(dtiles, { opacity: 0, y: -8 }, { opacity: 1, y: 0, duration: .32, ease: 'power3.out', clearProps: 'transform' }); else gsap.set(dtiles, { opacity: 1 }); gsap.from(qa('.zd-tile', dtiles), { opacity: 0, y: -4, duration: .26, stagger: .05, ease: 'power2.out', clearProps: 'transform,opacity' }); }
@@ -2842,7 +2842,7 @@
       var col = mapColor(x.pOtif, meta), stT = estadoMeta(x.pOtif, meta);
       return '<div class="pt-h"><i style="background:' + col + '"></i><div><b>' + esc(nombre) + '</b><small>' + esc(sub) + '</small></div></div>' +
         '<div class="pt-k"><b style="color:' + col + '">' + pf(x.pOtif) + '</b><small>en tiempo y forma</small></div>' +
-        '<div class="pt-s"><span><b>' + nf(x.evaluados) + '</b><small>pedidos</small></span><span><b>' + (x.faltan ? nf(x.faltan) : '✓') + '</b><small>' + (x.faltan ? 'faltan p/ ' + pf(meta, 0) : 'en meta') + '</small></span><span><b>' + tiempo(x.cicloMed, true) + '</b><small>tiempo habitual</small></span></div>' +
+        '<div class="pt-s"><span><b>' + nf(x.evaluados) + '</b><small>pedidos</small></span><span><b>' + (x.faltan ? nf(x.faltan) : '✓') + '</b><small>' + (x.faltan ? 'faltan para el ' + pf(meta, 0) : 'en meta') + '</small></span><span><b>' + tiempo(x.cicloMed, true) + '</b><small>tiempo habitual</small></span></div>' +
         '<em class="st-meta ' + stT.c + '"><i></i>' + stT.t + '</em>';
     }
     var actualD = null;
@@ -3034,7 +3034,7 @@
             '<div class="zd-hero__top"><b class="zd-name">' + esc(nombreDe(DR.k)) + '</b><span class="zd-st ' + st.c + '"><i></i>' + st.t + '</span></div>' +
             '<div class="zd-pct"><span>' + pf(x.pOtif) + '</span><small>en tiempo y forma</small></div>' +
             '<div class="zd-meter"><span data-w="' + Math.min(100, x.pOtif || 0).toFixed(1) + '"></span><em style="left:' + meta + '%"><i>' + pf(meta, 0) + '</i></em></div>' +
-            '<div class="zd-mini"><span><b>' + nf(x.evaluados) + '</b> pedidos</span><span>' + (x.faltan ? '<b>' + nf(x.faltan) + '</b> faltan p/ ' + pf(meta, 0) : '<b>✓</b> en meta') + '</span><span><b>' + (x.pOtif >= meta ? '+' : '−') + nf(Math.abs((x.pOtif || 0) - meta), 1) + '</b> pts</span></div>' +
+            '<div class="zd-mini"><span><b>' + nf(x.evaluados) + '</b> pedidos</span><span>' + (x.faltan ? '<b>' + nf(x.faltan) + '</b> faltan para el ' + pf(meta, 0) : '<b>✓</b> en meta') + '</span></div>' +
           '</div>' +
           '<div class="zd-tabs" id="zdTabs"><button type="button" data-t="dist"' + (tab === 'dist' ? ' class="on"' : '') + '>Distritos<em>' + nf(gl.length) + '</em></button><button type="button" data-t="vend"' + (tab === 'vend' ? ' class="on"' : '') + '>Vendedores<em>' + nf(V.n) + '</em></button></div>' +
           (tab === 'vend' ? '<div class="zd-vend">' + V.html + '</div>' :
