@@ -3058,8 +3058,9 @@
         '</div>' +
         '<div class="ot-card kp-card">' +
           '<div class="kp-bar">' +
+            '<div class="kp-ctr">' +
             (def.tabs.length > 1 ? '<div class="zn-sort kp-tabs' + (ES ? ' kp-tabs--et' : '') + '" id="kpTabs">' + def.tabs.map(function (t, i) { return '<button type="button" data-t="' + t[0] + '"' + (KPI.tab === t[0] ? ' class="on"' : '') + '>' + esc(t[1]) + '<em>' + nf(conteo[i]) + '</em></button>'; }).join('') + '</div>' : '') +
-            '<div class="seg-d" id="kpDest"><span class="seg-d__pill"></span>' + DEST.map(function (d) { return '<button type="button" data-d="' + d[0] + '"' + ((KPI.dest || '') === d[0] ? ' class="on"' : '') + '>' + d[1] + '<em>' + nf(evsAll.filter(function (o) { return enDest(o, d[0]); }).length) + '</em></button>'; }).join('') + '</div>' +
+            (def.tabs.length > 1 ? '<i class="kp-sep"></i>' : '') + '<div class="seg-d" id="kpDest"><span class="seg-d__pill"></span>' + DEST.map(function (d) { return '<button type="button" data-d="' + d[0] + '"' + ((KPI.dest || '') === d[0] ? ' class="on"' : '') + '>' + d[1] + '<em>' + nf(evsAll.filter(function (o) { return enDest(o, d[0]); }).length) + '</em></button>'; }).join('') + '</div></div>' +
             '<div class="ot-search kp-q"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg><input type="text" id="kpQ" placeholder="Buscar pedido, cliente o vendedor…" value="' + esc(KPI.q) + '"/></div>' +
             '<button class="btn btn--sm btn--primary" type="button" id="kpExport">' + IC.upload.replace('M17 8l-5-5-5 5M12 3v12', 'M7 10l5 5 5-5M12 15V3') + ' Excel</button>' +
           '</div>' +
@@ -3068,7 +3069,7 @@
       '</div>';
     var pillD = function (anim) {
       var seg = q('#kpDest'); if (!seg) return; var b = q('button.on', seg) || q('button', seg), pill = q('.seg-d__pill', seg);
-      var to = { x: b.offsetLeft - 3, width: b.offsetWidth };
+      var to = { x: b.offsetLeft, width: b.offsetWidth };
       if (GS && anim) gsap.to(pill, { x: to.x, width: to.width, duration: .4, ease: 'back.out(1.5)' }); else { pill.style.transform = 'translateX(' + to.x + 'px)'; pill.style.width = to.width + 'px'; }
     };
     requestAnimationFrame(function () { pillD(false); });

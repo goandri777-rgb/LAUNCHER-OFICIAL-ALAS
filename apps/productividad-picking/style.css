@@ -2984,3 +2984,17 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--alas-bg);color:va
 .kp-bar .seg-d{grid-column:3;grid-row:1}
 .kp-bar #kpExport{grid-column:4}
 @media(max-width:1500px){.seg-d button{padding:0 9px;font-size:11.5px}.kp-bar .kp-q{max-width:300px}}
+/* Barra del apartado KPI: buscador | [pestañas · destino] centrados | Excel */
+.kp-bar{grid-template-columns:minmax(220px,1fr) auto minmax(220px,1fr);gap:14px;padding:14px 18px}
+.kp-bar .kp-q{grid-column:1;max-width:340px}
+.kp-ctr{grid-column:2;grid-row:1;display:flex;align-items:center;gap:10px;justify-self:center}
+.kp-ctr .kp-tabs,.kp-ctr .seg-d{grid-column:auto}
+.kp-ctr .kp-sep{display:block;width:1px;height:26px;background:#D3E4F5;flex:none}
+.kp-bar #kpExport{grid-column:3;grid-row:1;justify-self:end}
+.seg-d{padding:4px;border-radius:13px;background:#EAF2FB;border:1px solid #D3E4F5;box-shadow:inset 0 1px 2px rgba(11,79,138,.06)}
+.seg-d__pill{top:4px;bottom:4px;border-radius:10px;background:linear-gradient(135deg,#0B4F8A,#2580D4);box-shadow:0 6px 14px -4px rgba(11,79,138,.5)}
+.seg-d button{height:34px;padding:0 13px;border-radius:10px;color:#3A5E80}
+.seg-d button:hover{color:var(--azul)}
+.seg-d button.on{color:#fff}
+@media(max-width:1500px){.seg-d button,.kp-tabs button{padding:0 10px;font-size:11.5px}.kp-bar .kp-q{max-width:260px}}
+@media(max-width:1180px){.kp-bar{grid-template-columns:1fr auto}.kp-ctr{grid-column:1/-1;grid-row:2}.kp-bar #kpExport{grid-column:2}}
