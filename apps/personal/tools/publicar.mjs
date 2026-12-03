@@ -28,8 +28,6 @@ const NAV = `<style>/* ALAS · navegación del módulo (la agrega tools/publicar
 .alas-back{position:relative}
 .alas-dot{position:absolute;left:30px;top:10px;width:9px;height:9px;border-radius:50%;background:#94a3b8;box-shadow:0 0 0 2px #0a5885}
 .alas-back.alas-ok .alas-dot{background:#22c55e}.alas-back.alas-busy .alas-dot{background:#f59e0b;animation:alasP 1s infinite}.alas-back.alas-err .alas-dot{background:#ef4444}
-.alas-back .tooltip small{display:block;font-size:11px;font-weight:500;opacity:.75;margin-top:1px}
-.alas-back .tooltip{line-height:1.15;text-align:left}
 @keyframes alasP{50%{opacity:.35}}
 @media (max-width:768px){.alas-dot{left:auto;right:6px;top:6px}.alas-back .tooltip{display:none!important}}
 /* La barra lateral queda solo con los módulos; las secciones pasan a filtros centrados arriba. */
@@ -71,9 +69,9 @@ function mark(){var inCfg=cfgO&&cfgO.classList.contains('active');if(cfg)cfg.cla
   if(seg)[].forEach.call(seg.children,function(b){var o=secs.filter(function(x){return x.dataset.view===b.dataset.v;})[0];b.classList.toggle('on',!!o&&o.classList.contains('active'));});}
 new MutationObserver(mark).observe(box,{subtree:true,attributes:true,attributeFilter:['class']});mark();
 var old=document.getElementById('btnBack');if(old)old.remove();
-var back=btn('alas-back',I.back+'<i class="alas-dot"></i>','Launcher',function(){P.__alasModBack();});
-back.querySelector('.tooltip').appendChild(document.createElement('small'));box.appendChild(back);
-window.__alasModPaint=function(s){back.classList.remove('alas-ok','alas-busy','alas-err','alas-empty');back.classList.add('alas-'+s.cls);var m=back.querySelector('small');m.textContent=s.text;if(s.user){m.appendChild(document.createElement('br'));m.appendChild(document.createTextNode(s.user));}back.title='Volver al launcher';};
+var back=btn('alas-back',I.back+'<i class="alas-dot"></i>','Volver al launcher',function(){P.__alasModBack();});
+box.appendChild(back);
+window.__alasModPaint=function(s){back.classList.remove('alas-ok','alas-busy','alas-err','alas-empty');back.classList.add('alas-'+s.cls);back.dataset.estado=s.text;};
 window.__alasModPaint(P.__alasModState(me));
 }catch(e){}})();</script>`;
 const inject = (html, what) => once(once(html, '<head>', '<head>\n' + SYNC, what), '</body>', NAV + '\n</body>', what + ' (body)');
