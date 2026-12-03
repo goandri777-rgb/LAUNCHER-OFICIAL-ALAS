@@ -336,8 +336,8 @@ tr.grp td{background:var(--gray-50);font-size:12px;font-weight:800;color:var(--p
         <section class="view" id="v-config">
           <div class="card cfg">
             <div class="cfg-sec">
-              <h3>Tope semanal por tipo de jornada</h3>
-              <p>Horas máximas por semana. Cada persona usa el tope de su jornada; al cambiarlo se recalcula todo.</p>
+              <h3>Horas máximas por semana según la jornada</h3>
+              <p>Cada persona usa el máximo de su jornada; al cambiarlo se recalcula todo.</p>
               <div class="cfg-g">
                 <div class="fld"><label for="cD">Diurna</label><div class="in"><input id="cD" type="number" min="1" max="80" step="0.5"><span class="u">h</span></div></div>
                 <div class="fld"><label for="cM">Mixta</label><div class="in"><input id="cM" type="number" min="1" max="80" step="0.5"><span class="u">h</span></div></div>
@@ -400,7 +400,7 @@ const big=t=>t.replace(/ (h|min)\b/g,'<small> $1</small>'); // unidades más chi
 const durW=m=>{m=Math.round(m);const h=Math.floor(m/60),r=m%60;return (h?h+' h':'')+(r?(h?' ':'')+r+' min':'')||'0 h';};
 const sdur=m=>{m=Math.round(m);if(!m)return '0 h';return (m>0?'+':'−')+dur(Math.abs(m));};
 const cls=m=>Math.round(m)>0?'over':Math.round(m)<0?'under':'zero';
-const LBL={over:'sobre el tope',under:'bajo el tope',zero:'en el tope'};
+const LBL={over:'horas de más',under:'horas de menos',zero:'horas justas'};
 const difH=m=>`<span class="dif ${cls(m)}" title="${LBL[cls(m)]}"><i></i>${sdur(m)}</span>`;
 const uid=()=>Math.random().toString(36).slice(2,10);
 const now=new Date();const curMonth=now.getFullYear()+'-'+pad(now.getMonth()+1);
@@ -445,8 +445,8 @@ function shifts(list){const G=new Map();list.forEach(p=>{const k=shiftKey(p);if(
 function totals(list){let h=0,t=0,d=0,over=0,under=0,zero=0,n=0;
   list.forEach(p=>{const v=V(calc(p));h+=v.h;t+=v.t;d+=v.d;n++;const k=cls(v.d);if(k==='over')over++;else if(k==='under')under++;else zero++;});
   return{n,h,t,d,over,under,zero};}
-const ST={todos:['Todos',null,()=>true],over:['Sobre el tope','var(--over)',c=>cls(V(c).d)==='over'],zero:['En el tope','var(--ok)',c=>cls(V(c).d)==='zero'],
-  under:['Bajo el tope','#F59E0B',c=>cls(V(c).d)==='under'],noc:['Nocturno','var(--night)',c=>c.esNoc]};
+const ST={todos:['Todos',null,()=>true],over:['Horas de más','var(--over)',c=>cls(V(c).d)==='over'],zero:['Horas justas','var(--ok)',c=>cls(V(c).d)==='zero'],
+  under:['Horas de menos','#F59E0B',c=>cls(V(c).d)==='under'],noc:['Nocturno','var(--night)',c=>c.esNoc]};
 const FL=()=>P().filter(p=>(ST[U.f]||ST.todos)[2](calc(p)));
 
 /* ── Vistas ── */
@@ -465,8 +465,8 @@ function renderCtx(){
   $$('#stSeg [data-f]').forEach(b=>b.onclick=()=>{U.f=b.dataset.f;U.open=null;render();});
   const mc=mesCuenta();
   $('#note').textContent=!P().length||U.view==='config'?'':U.per==='mes'
-    ?`${mesNom()}: ${mc.lv} días de lunes a viernes y ${mc.sa} sábados (sin descontar feriados). Tope del mes = las horas de ese calendario trabajando justo el tope semanal.`
-    :'Semana tipo: lunes a viernes + sábado. Topes según Configuración.';
+    ?`${mesNom()}: ${mc.lv} días de lunes a viernes y ${mc.sa} sábados (sin descontar feriados). Máximo del mes = las horas de ese calendario trabajando justo el máximo semanal.`
+    :'Semana tipo: lunes a viernes + sábado. Máximos según Configuración.';
 }
 $$('#perSeg [data-per]').forEach(b=>b.onclick=()=>{U.per=b.dataset.per;U.open=null;render();});
 $('#mes').onchange=e=>{if(e.target.value){S.mes=e.target.value;save();render();}};
@@ -481,23 +481,23 @@ function renderResumen(){
   if(!L.length){$('#resumen').innerHTML='<div class="card"><div class="empty"><p>Nadie coincide con el filtro.</p></div></div>';return;}
   const t=totals(L),G=shifts(L),vac=L.filter(p=>!p.n).length,mes=U.per==='mes',k=cls(t.d),mc=mesCuenta();
   const per=mes?'en '+mesNom():'por semana';
-  const frase=k==='zero'?`Con estos horarios se trabaja <b>exactamente el tope</b> ${per}.`
-    :`Con estos horarios se trabaja <b>${durW(Math.abs(t.d))} ${k==='over'?'más':'menos'}</b> que el tope ${per}.`;
+  const frase=k==='zero'?`Con estos horarios se trabaja <b>exactamente el máximo</b> permitido ${per}.`
+    :`Con estos horarios se trabaja <b>${durW(Math.abs(t.d))} ${k==='over'?'más':'menos'}</b> que el máximo permitido ${per}.`;
   const pc=x=>t.n?x/t.n*100:0;
   const hero=`<div class="hero">
       <div class="hcard hmain">
         <div class="t">${mes?'Mes · '+esc(mesNom()):'Semana tipo'} · ${U.f==='todos'?'todo el equipo':esc(ST[U.f][0].toLowerCase())}</div>
-        <div class="nums tn"><div><span>Diferencia contra el tope</span><b>${big(sdur(t.d))}</b></div><div><span>Horas trabajadas</span><b>${big(dur(t.h))}</b></div><div><span>Tope</span><b>${big(dur(t.t))}</b></div></div>
+        <div class="nums tn"><div><span>Diferencia con el máximo</span><b>${big(sdur(t.d))}</b></div><div><span>Horas trabajadas</span><b>${big(dur(t.h))}</b></div><div><span>Máximo</span><b>${big(dur(t.t))}</b></div></div>
         <p>${frase}</p>
       </div>
       <div class="hcard hside">
         <div class="hstats tn"><div><span>Personas</span><b>${t.n}</b></div><div><span>Turnos</span><b>${G.length}</b></div><div><span>${mes?'Días hábiles':'Promedio'}</span><b>${mes?mc.lv+mc.sa:big(dur(t.h/(t.n||1)))}</b></div></div>
-        <div class="dist" role="img" aria-label="${t.over} sobre el tope, ${t.zero} en el tope, ${t.under} bajo el tope">${t.over?`<i class="over" style="width:${pc(t.over)}%"></i>`:''}${t.zero?`<i class="zero" style="width:${pc(t.zero)}%"></i>`:''}${t.under?`<i class="under" style="width:${pc(t.under)}%"></i>`:''}</div>
-        <div class="dleg tn"><span><i style="background:var(--over)"></i>${t.over} sobre el tope</span><span><i style="background:var(--ok)"></i>${t.zero} en el tope</span><span><i style="background:#F59E0B"></i>${t.under} bajo el tope</span></div>
+        <div class="dist" role="img" aria-label="${t.over} con horas de más, ${t.zero} con horas justas, ${t.under} con horas de menos">${t.over?`<i class="over" style="width:${pc(t.over)}%"></i>`:''}${t.zero?`<i class="zero" style="width:${pc(t.zero)}%"></i>`:''}${t.under?`<i class="under" style="width:${pc(t.under)}%"></i>`:''}</div>
+        <div class="dleg tn"><span><i style="background:var(--over)"></i>${t.over} con horas de más</span><span><i style="background:var(--ok)"></i>${t.zero} con horas justas</span><span><i style="background:#F59E0B"></i>${t.under} con horas de menos</span></div>
         ${vac?`<div class="dleg"><span>${vac} ${vac===1?'puesto vacante incluido':'puestos vacantes incluidos'}</span></div>`:''}
       </div>
     </div>`;
-  const names=(g,c)=>{const p=g.p;return `<div class="g-names">${p.se&&p.ss?`<span class="pill j">Sábado ${esc(p.se)} – ${esc(p.ss)} · ${dur(c.sab)}</span>`:'<span class="pill j">Sin sábado</span>'}<span class="pill j">Pausas ${+p.pausa||0} min</span>${c.esNoc?`<span class="pill noc">☾ ${durW(c.noc)} nocturnas por día: revisar si es jornada nocturna (${S.cfg.topes.nocturna} h)</span>`:''}${g.people.map(x=>x.n?`<span>${esc(x.n)}</span>`:'<span class="v">Vacante</span>').join('')}</div>`;};
+  const names=(g,c)=>{const p=g.p;return `<div class="g-names">${p.se&&p.ss?`<span class="pill j">Sábado ${esc(p.se)} – ${esc(p.ss)} · ${dur(c.sab)}</span>`:'<span class="pill j">Sin sábado</span>'}<span class="pill j">Pausas ${+p.pausa||0} min</span>${c.esNoc?`<span class="pill noc">☾ ${durW(c.noc)} nocturnas por día: revisar si es jornada nocturna (máximo ${S.cfg.topes.nocturna} h)</span>`:''}${g.people.map(x=>x.n?`<span>${esc(x.n)}</span>`:'<span class="v">Vacante</span>').join('')}</div>`;};
   let body;
   if(!mes){
     /* ── SEMANA: reloj de 24 h + semana tipo día por día + cobertura por hora ── */
@@ -512,7 +512,7 @@ function renderResumen(){
       return `<div class="g-row ${open?'open':''}" role="button" tabindex="0" data-k="${esc(g.k)}" aria-expanded="${open}">
         <div class="g-lbl"><b class="tn">${esc(p.e)} – ${esc(p.s)}</b><small>${n} ${n===1?'persona':'personas'} · ${dur(c.dia)} por día</small></div>
         <div class="track" aria-label="Lunes a viernes ${esc(p.e)} a ${esc(p.s)}${p.se?', sábado '+esc(p.se)+' a '+esc(p.ss):''}">${nz}${segs(toM(p.e),toM(p.s),'lv','Lun–Vie')}${p.se&&p.ss?segs(toM(p.se),toM(p.ss),'sa'):''}</div>
-        <div class="g-meter"><div class="lbl"><b class="tn">${dur(c.sem)}</b><small>tope ${topeH(p)} h · ${JOR[p.jor]}</small></div>${meterHtml(c.sem,c.tope,c.dif)}
+        <div class="g-meter"><div class="lbl"><b class="tn">${dur(c.sem)}</b><small>máximo ${topeH(p)} h · ${JOR[p.jor]}</small></div>${meterHtml(c.sem,c.tope,c.dif)}
           <div class="foot tn"><span>Por semana</span>${difH(c.dif)}</div></div>
         ${open?names(g,c):''}</div>`;}).join('');
     const ax=[0,2,4,6,8,10,12,14,16,18,20,22,24].map(h=>`<span style="left:${h/24*100}%">${pad(h)}</span>`).join('');
@@ -525,12 +525,12 @@ function renderResumen(){
     const nightH=h=>ni!=null&&nf!=null&&inRange(h*60+30,ni,nf);
     body=`<div class="card">
         <div class="card-h"><div><h2>Turnos del día</h2><p>Todos los turnos sobre el mismo reloj de 24 horas. Tocá un turno para ver quiénes lo hacen.</p></div>
-          <div class="legend"><span><i style="background:linear-gradient(90deg,#1478b8,#0B5F8D)"></i>Lunes a viernes</span><span><i style="background:var(--sky)"></i>Sábado</span><span><i style="background:repeating-linear-gradient(135deg,rgba(51,74,117,.18) 0 3px,rgba(51,74,117,.05) 3px 6px)"></i>Nocturno ${esc(S.cfg.nocIni)}–${esc(S.cfg.nocFin)}</span><span><i style="background:var(--gray-900);width:3px"></i>Tope</span></div></div>
+          <div class="legend"><span><i style="background:linear-gradient(90deg,#1478b8,#0B5F8D)"></i>Lunes a viernes</span><span><i style="background:var(--sky)"></i>Sábado</span><span><i style="background:repeating-linear-gradient(135deg,rgba(51,74,117,.18) 0 3px,rgba(51,74,117,.05) 3px 6px)"></i>Nocturno ${esc(S.cfg.nocIni)}–${esc(S.cfg.nocFin)}</span><span><i style="background:var(--gray-900);width:3px"></i>Máximo</span></div></div>
         <div class="gantt"><div class="g-axis"><span></span><div class="axis">${ax}</div><span></span></div>${rows}</div>
       </div>
       <div class="card">
         <div class="card-h"><div><h2>Semana tipo</h2><p>Horas trabajadas por persona cada día, ya sin pausas.</p></div></div>
-        <div class="tbl" style="padding:0 12px 12px"><table class="wk"><thead><tr><th style="text-align:left">Turno</th>${DIAS.map(d=>`<th>${d}</th>`).join('')}<th>Semana</th><th>Tope</th><th>Diferencia</th></tr></thead><tbody>${wk}</tbody></table></div>
+        <div class="tbl" style="padding:0 12px 12px"><table class="wk"><thead><tr><th style="text-align:left">Turno</th>${DIAS.map(d=>`<th>${d}</th>`).join('')}<th>Semana</th><th>Máximo</th><th>Diferencia</th></tr></thead><tbody>${wk}</tbody></table></div>
       </div>
       <div class="card">
         <div class="card-h"><div><h2>Personas trabajando por hora</h2><p>Lunes a viernes. Más gente de ${pad(pkH[0])}:00 a ${pad(pkH[pkH.length-1]+1)}:00 (${pk} personas).</p></div></div>
@@ -549,7 +549,7 @@ function renderResumen(){
       return `<div class="g-row mo ${open?'open':''}" role="button" tabindex="0" data-k="${esc(g.k)}" aria-expanded="${open}">
         <div class="g-lbl"><b class="tn">${esc(p.e)} – ${esc(p.s)}</b><small>${n} ${n===1?'persona':'personas'} · ${JOR[p.jor]}</small></div>
         <div class="g-mid tn"><b>${mc.lv}</b> días × ${dur(c.dia)}${c.sab?` + <b>${mc.sa}</b> sábados × ${dur(c.sab)}`:' · sin sábados'} = <b>${dur(c.mes)}</b> por persona</div>
-        <div class="g-meter"><div class="lbl"><b class="tn">${dur(c.mes)}</b><small>tope ${dur(c.topeMes)}</small></div>${meterHtml(c.mes,c.topeMes,c.difMes)}
+        <div class="g-meter"><div class="lbl"><b class="tn">${dur(c.mes)}</b><small>máximo ${dur(c.topeMes)}</small></div>${meterHtml(c.mes,c.topeMes,c.difMes)}
           <div class="foot tn"><span>En el mes</span>${difH(c.difMes)}</div></div>
         ${open?names(g,c):''}</div>`;}).join('');
     body=`<div class="card">
@@ -559,7 +559,7 @@ function renderResumen(){
         <div class="msum tn"><div><span>Días L‑V</span><b>${mc.lv}</b></div><div><span>Sábados</span><b>${mc.sa}</b></div><div><span>Horas del equipo</span><b>${dur(t.h)}</b></div><div><span>Diferencia</span><b>${difH(t.d)}</b></div></div>
       </div>
       <div class="card">
-        <div class="card-h"><div><h2>Cada turno en el mes</h2><p>Horas por persona en este calendario contra el tope del mes. Tocá un turno para ver quiénes lo hacen.</p></div></div>
+        <div class="card-h"><div><h2>Cada turno en el mes</h2><p>Horas por persona en este calendario contra el máximo del mes. Tocá un turno para ver quiénes lo hacen.</p></div></div>
         <div class="gantt">${rows}</div>
       </div>`;
   }
@@ -586,8 +586,8 @@ function renderPersonas(){
   const G=new Map();rows.forEach(x=>{const k=shiftKey(x.p);if(!G.has(k))G.set(k,[]);G.get(k).push(x);});
   const groups=[...G.values()].sort((a,b)=>(toM(a[0].p.e)??0)-(toM(b[0].p.e)??0));
   let tH=0,tT=0,tD=0;
-  const head=mes?'<th>Colaborador</th><th>Horario</th><th>Días L‑V</th><th>Sábados</th><th>Horas del mes</th><th>Tope del mes</th><th>Diferencia</th><th>Avance</th><th></th>'
-                :'<th>Colaborador</th><th>Lunes a viernes</th><th>Sábado</th><th>Pausas</th><th>Por día</th><th>Semana</th><th>Jornada · tope</th><th>Diferencia</th><th></th>';
+  const head=mes?'<th>Colaborador</th><th>Horario</th><th>Días L‑V</th><th>Sábados</th><th>Horas del mes</th><th>Máximo del mes</th><th>Diferencia</th><th>Avance</th><th></th>'
+                :'<th>Colaborador</th><th>Lunes a viernes</th><th>Sábado</th><th>Pausas</th><th>Por día</th><th>Semana</th><th>Jornada · máximo</th><th>Diferencia</th><th></th>';
   const body=groups.map(g=>{const p=g[0].p;return `<tr class="grp"><td colspan="9">Turno ${esc(p.e)} – ${esc(p.s)} · ${g.length}</td></tr>`+g.map(({p,c})=>{const v=V(c);tH+=v.h;tT+=v.t;tD+=v.d;
     const who=`<td class="who"><b>${p.n?esc(p.n):'Vacante'}</b><small>${esc(p.cargo||'—')}${p.ci?' · C.I. '+esc(p.ci):''}</small></td>`;
     const ed=`<td><button class="ed" type="button" data-ed="${p.id}" aria-label="Editar ${esc(p.n||'vacante')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button></td>`;
@@ -606,7 +606,7 @@ function renderConfig(){
   $('#cD').value=S.cfg.topes.diurna;$('#cM').value=S.cfg.topes.mixta;$('#cN').value=S.cfg.topes.nocturna;
   $('#cNi').value=S.cfg.nocIni;$('#cNf').value=S.cfg.nocFin;$('#cNh').value=S.cfg.nocMin;
 }
-[['#cD','diurna'],['#cM','mixta'],['#cN','nocturna']].forEach(([id,k])=>$(id).addEventListener('change',e=>{const v=+e.target.value;if(v>0&&v<=80){S.cfg.topes[k]=v;save();toast('Tope '+JOR[k].toLowerCase()+': '+v+' h');}else e.target.value=S.cfg.topes[k];}));
+[['#cD','diurna'],['#cM','mixta'],['#cN','nocturna']].forEach(([id,k])=>$(id).addEventListener('change',e=>{const v=+e.target.value;if(v>0&&v<=80){S.cfg.topes[k]=v;save();toast('Máximo '+JOR[k].toLowerCase()+': '+v+' h por semana');}else e.target.value=S.cfg.topes[k];}));
 $('#cNi').addEventListener('change',e=>{if(toM(e.target.value)!=null){S.cfg.nocIni=e.target.value;save();}});
 $('#cNf').addEventListener('change',e=>{if(toM(e.target.value)!=null){S.cfg.nocFin=e.target.value;save();}});
 $('#cNh').addEventListener('change',e=>{const v=+e.target.value;if(v>=0&&v<=12){S.cfg.nocMin=v;save();}});
