@@ -1,6 +1,6 @@
-# Horas FOX · Vacaciones — ALAS
+# Vacaciones · Control de Estibadores FOX — ALAS
 
-Módulo del launcher con dos apartados: **Horas FOX** y **Vacaciones**. Ocupa el
+Módulo del launcher con dos apartados: **Vacaciones** y **Control de Estibadores FOX** (antes "Horas FOX"). Ocupa el
 lugar (repo y Vercel) que antes tenía la app de Acuses e Incidencias. Esa app
 ahora vive en el repo de Inventario; su versión anterior quedó en el tag
 `archive/acuses-incidencias`.
