@@ -1,16 +1,31 @@
 # Datos reales del negocio — NO subir
 *.xlsx
 *.xls
+*.xlsm
 
-# Dependencias / sistema
+# Dependencias / build
 node_modules/
+dist/
+dist-ssr/
+.vite/
+*.tsbuildinfo
+
+# Configuración local (credenciales via variables de entorno)
+.env
+.env.local
+.env.*.local
+*.bak
+
+# Sistema / editor / logs
 .DS_Store
 Thumbs.db
 *.log
-
-# Editor
+npm-debug.log*
 .vscode/
 .idea/
 
 # Plantilla visual de referencia (no forma parte del build)
 extract_visual.html
+
+# Migración de datos del proyecto viejo (contiene datos personales)
+db/unificado/migracion_datos/

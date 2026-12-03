@@ -9,6 +9,14 @@
   var LAUNCHER_URL = (window.ALAS_SSO_CONFIG && window.ALAS_SSO_CONFIG.launcherUrl) || 'https://launcher-tawny.vercel.app';
   var API = window.InventarioAPI;
 
+  /* ── Modo embebido (apartado Inventario dentro de la app Recepción) ──
+     ?embed=1 oculta la barra lateral propia; la navegación entre vistas la
+     maneja el contenedor por postMessage (mismo origen), igual que Acuses. */
+  var EMBED = new URLSearchParams(location.search).get('embed')==='1' && window.parent!==window;
+  if(EMBED) document.documentElement.classList.add('inv-embedded');
+  function toParent(msg){ if(!EMBED) return; msg.source='alas-inventario'; try{ window.parent.postMessage(msg, location.origin); }catch(e){} }
+  function goLauncher(){ try{ (EMBED?window.top:window).location.replace(LAUNCHER_URL); }catch(e){ window.location.replace(LAUNCHER_URL); } }
+
   var SECTOR_CARDS = [
     { key:'ALMACENAMIENTO-DEPOSITO', label:'Depósito',       icon:'warehouse' },
     { key:'ALMACENAMIENTO-FABRICA',  label:'Fábrica',        icon:'factory'   },
@@ -536,12 +544,12 @@
       var a=window.AlasAuthClient;
       if(a&&a.isAuthenticated){ startApp(); }
       else if(isLocalPreview()){ installDemoSession(); startApp(); }
-      else { console.warn('[Inventario] Sin sesión SSO. Redirigiendo al launcher…'); window.location.replace(LAUNCHER_URL); }
+      else { console.warn('[Inventario] Sin sesión SSO. Redirigiendo al launcher…'); goLauncher(); }
     });
     setTimeout(function(){ if(!window._invStarted){
       if(window.AlasAuthClient&&window.AlasAuthClient.isAuthenticated) startApp();
       else if(isLocalPreview()){ installDemoSession(); startApp(); }
-      else window.location.replace(LAUNCHER_URL);
+      else goLauncher();
     } },10000);
   }
 
@@ -557,13 +565,20 @@
     if(sync){ if(API.isRemote){ sync.style.display='none'; } else { sync.textContent='Modo demo (local)'; sync.classList.add('demo'); } }
 
     wireSidebar(); wireSearch(); initNotifications();
+    if(EMBED){
+      window.addEventListener('message',function(e){
+        if(e.origin!==location.origin || e.source!==window.parent) return;
+        var d=e.data||{}; if(d.source!=='alas-parent') return;
+        if(d.action==='nav' && d.view) go(d.view);
+      });
+    }
     q('#btnVolver').addEventListener('click',function(e){ if(window.alasGoToLauncher) window.alasGoToLauncher(e); });
 
     // Cargar catálogos y arrancar
     API.listCasos().then(function(cs){
       state.casos=cs||[]; state.mercaderias=[];
-      hideLoader(); go(window.CalendarioInv?'calendario':'menu');
-    }).catch(function(e){ console.error(e); state.mercaderias=[]; hideLoader(); go(window.CalendarioInv?'calendario':'menu'); });
+      hideLoader(); go(window.CalendarioInv?'calendario':'menu'); toParent({ action:'ready' });
+    }).catch(function(e){ console.error(e); state.mercaderias=[]; hideLoader(); go(window.CalendarioInv?'calendario':'menu'); toParent({ action:'ready' }); });
   }
 
   /* ── Navegación ───────────────────────────────────────────── */
@@ -601,6 +616,7 @@
 
   function go(view, sectorKey){
     state.view=view;
+    toParent({ action:'view', view:(view==='calendario'||view==='auditoria')?view:'menu' });
     toggleSearch(view!=='menu');
     if(view==='menu'){ setActive('menu'); resetSearch('Buscar MENU'); setBreadcrumb(['MENU']); renderMenu(); return; }
     if(view==='calendario'){ setActive('calendario'); toggleSearch(false); resetSearch(); setBreadcrumb(['MENU','CALENDARIO']); if(window.CalendarioInv){ window.CalendarioInv.render(q('#viewRoot')); } return; }

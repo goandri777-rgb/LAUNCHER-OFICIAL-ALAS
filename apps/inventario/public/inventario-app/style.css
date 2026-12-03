@@ -1109,3 +1109,10 @@ tr.row-date.is-open:hover td { background:#e0edfa; }
   #printArea { position:absolute; inset:0; padding:24px; }
   .report-actions, .sidebar-wave, .stage__topbar { display:none !important; }
 }
+
+
+/* ── Modo embebido (apartado dentro de la app Recepción) ───── */
+html.inv-embedded .layout{ padding:0; min-height:100vh; }
+html.inv-embedded .system-shell{ height:100vh; max-height:100vh; border-radius:0; box-shadow:none; }
+html.inv-embedded .sidebar-wave{ display:none; }
+html.inv-embedded .stage{ margin-left:0; }

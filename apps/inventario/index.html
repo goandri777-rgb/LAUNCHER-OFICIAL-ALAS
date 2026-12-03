@@ -1,145 +1,24 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ALAS — Inventario</title>
-
-  <!-- ── Favicon y PWA ─────────────────────────────────── -->
-  <link rel="icon"             type="image/png" href="/icon-192.png" />
-  <link rel="apple-touch-icon"                  href="/icon-192.png" />
-  <link rel="manifest"                          href="/manifest.json" />
-  <meta name="theme-color"     content="#0B5F8D" />
-
-  <!-- ── Fuentes ───────────────────────────────────────── -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet" />
-
-  <!-- ── CSS principal ─────────────────────────────────── -->
-  <link rel="stylesheet" href="/style.css" />
-  <link rel="stylesheet" href="/calendario-inventarios.css" />
-
-  <!-- ── SSO + Transición (SIN defer — antes del primer paint) ── -->
-  <script src="/alas-transition.js"></script>
-  <script src="/alas-sso-config.js"></script>
-  <script src="/alas-auth-client.js"></script>
-  <script src="/ui-protection.js" defer></script>
-</head>
-<body>
-
-  <!-- Loader institucional -->
-  <div id="loader" class="loader" role="status" aria-label="Cargando">
-    <div class="loader__stage">
-      <svg class="loader__svg" width="272" height="272" viewBox="0 0 272 272" aria-hidden="true">
-        <circle cx="136" cy="136" r="114" fill="none" stroke="rgba(11,95,141,.09)" stroke-width="1.5"/>
-        <circle class="loader__arc" cx="136" cy="136" r="114" fill="none" stroke="#0B5F8D" stroke-width="2.5" stroke-linecap="round"/>
-      </svg>
-      <div class="loader__hub">
-        <span class="loader__ring"></span>
-        <span class="loader__surface"></span>
-        <img src="/logo-icon.png" alt="" class="loader__logo" draggable="false"/>
-      </div>
-    </div>
-  </div>
-
-  <!-- Contenedor raíz -->
-  <div id="alas-root" class="layout">
-    <main class="system-shell">
-
-      <!-- ── Barra lateral ─────────────────────────────── -->
-      <nav class="sidebar-wave" aria-label="Navegación Inventario">
-        <div class="sidebar-icons">
-          <button class="sidebar-icon active" type="button" data-view="calendario" aria-label="Calendario de inventarios">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-            <span class="tooltip">Calendario de inventarios</span>
-          </button>
-          <button class="sidebar-icon" type="button" data-view="menu" aria-label="Usos internos">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-            <span class="tooltip">Usos internos</span>
-          </button>
-          <button class="sidebar-icon" type="button" data-view="auditoria" aria-label="Auditoría">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
-            <span class="tooltip">Auditoría</span>
-          </button>
-          <div class="sidebar-spacer"></div>
-          <div class="sidebar-user" id="sidebarUser" title="Usuario de sesión">
-            <span class="sidebar-user__ic"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.7"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-7 8-7s8 3 8 7"/></svg></span>
-            <span class="sidebar-user__meta">
-              <span class="sidebar-user__name" id="sidebarUserName">Usuario</span>
-              <span class="sidebar-user__role" id="sidebarUserRole"></span>
-            </span>
-          </div>
-          <button class="sidebar-icon" type="button" id="btnVolver" aria-label="Volver al menú">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M11 15l-3-3m0 0l3-3m-3 3h8M3 12a9 9 0 1118 0 9 9 0 01-18 0z"/></svg>
-            <span class="tooltip">Volver al Launcher</span>
-          </button>
-        </div>
-      </nav>
-
-      <!-- ── Escenario ─────────────────────────────────── -->
-      <section class="stage">
-        <header class="stage__topbar">
-          <div class="brand">
-            <img class="brand-logo" src="/logo-alas-s.a.png" alt="ALAS" />
-            <span class="brand-title">INVENTARIO</span>
-          </div>
-          <nav class="breadcrumb" id="breadcrumb"><span>MENU</span></nav>
-          <div class="stage__search">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-            <input type="text" id="searchInput" placeholder="Buscar…" autocomplete="off" />
-          </div>
-          <div class="stage__actions">
-            <button class="notif-btn refresh-btn" id="btnRefresh" type="button" title="Actualizar" aria-label="Actualizar" onclick="location.reload()">
-              <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
-            </button>
-            <div class="notif-wrap" id="notifWrap">
-              <button class="notif-btn" id="btnNotif" type="button" title="Notificaciones" aria-label="Notificaciones">
-                <svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
-                <span class="notif-badge" id="notifBadge" hidden>0</span>
-              </button>
-              <div class="notif-dd" id="notifDD">
-                <div class="notif-head">Actividad reciente</div>
-                <div class="notif-body" id="notifBody"><div class="notif-empty">Sin actividad reciente</div></div>
-              </div>
-            </div>
-            <span class="sync-chip" id="syncChip"></span>
-          </div>
-        </header>
-
-        <div class="stage__body" id="viewRoot"></div>
-      </section>
-
-    </main>
-  </div>
-
-  <!-- Host de modales (lo llena app.js) -->
-  <div id="modalHost"></div>
-
-  <!-- ── Init transición + volver ──────────────────────── -->
-  <script>
-    if (window.ALASTransition) ALASTransition.init({ root: '#alas-root' });
-    setTimeout(function () {
-      var l = document.getElementById('loader');
-      if (l && getComputedStyle(l).display !== 'none') { l.classList.add('loader--hidden'); }
-    }, 30000);
-    function alasGoToLauncher(e) {
-      if (e) e.preventDefault();
-      var url = (window.ALAS_SSO_CONFIG && window.ALAS_SSO_CONFIG.launcherUrl) ? window.ALAS_SSO_CONFIG.launcherUrl : 'https://launcher-tawny.vercel.app';
-      if (window.ALASTransition) ALASTransition.exitToLauncher(url); else window.location.href = url;
-    }
-  </script>
-
-  <!-- ── Supabase + datos + app (orden importa) ────────── -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/supabase-config.js"></script>
-  <script src="/casos-ceco.js"></script>
-  <script src="/mercaderias-data.js"></script>
-  <script src="/inventario-api.js"></script>
-  <script src="/app.js"></script>
-  <script src="/calendario-inventarios.js"></script>
-
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b5f8d" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="ALAS" />
+    <meta name="description" content="Incidencias de Recepción — sistema logístico empresarial ALAS" />
+    <!-- Tipografias propias (public/fonts). La hoja de fonts.googleapis.com
+         bloqueaba el dibujo: medido, 568 ms de mas en el primer dibujo. -->
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/inter-latin.woff2" crossorigin />
+    <title>Incidencias de Recepción — ALAS</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
 </html>
