@@ -59,13 +59,13 @@ function gate(title,msg,btn){
   var b=$('#gateBtn');if(b)b.onclick=function(){window.location.href=LAUNCHER;};
 }
 /* Estado de guardado: lo muestra cada app en su botón "Launcher" (barra lateral). */
-function state(){
+function state(a){
   var busy=st.busy>0||Object.keys(st.pending).some(function(k){return st.pending[k];});
-  return{cls:st.err?'err':busy?'busy':'ok',text:(st.err?'Sin guardar · reintentando':busy?'Guardando…':'Guardado en la nube'),user:st.user?st.user.name:''};
+  var empty=!busy&&!st.err&&a&&!st.ver[a];
+  return{cls:st.err?'err':busy?'busy':empty?'empty':'ok',text:(st.err?'Sin guardar · reintentando':busy?'Guardando…':empty?'Sin datos en la nube todavía':'Guardado en la nube'),user:st.user?st.user.name:''};
 }
 function sync(){
-  var s=state();
-  Array.prototype.forEach.call(document.querySelectorAll('.stage iframe'),function(f){try{if(f.contentWindow.__alasModPaint)f.contentWindow.__alasModPaint(s);}catch(e){}});
+  Array.prototype.forEach.call(document.querySelectorAll('.stage iframe'),function(f){try{if(f.contentWindow.__alasModPaint)f.contentWindow.__alasModPaint(state(f.id.slice(2)));}catch(e){}});
 }
 window.__alasModState=state;
 window.__alasModOpen=function(a){if(APPS[a])open(a);};

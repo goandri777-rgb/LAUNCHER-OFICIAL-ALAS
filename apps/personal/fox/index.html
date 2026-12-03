@@ -1120,8 +1120,8 @@ var d=document.createElement('div');d.className='alas-div';box.insertBefore(d,fi
 var old=document.getElementById('btnBack');if(old)old.remove();
 var back=btn('alas-back',I.back+'<i class="alas-dot"></i>','Launcher',function(){P.__alasModBack();});
 back.querySelector('.tooltip').appendChild(document.createElement('small'));box.appendChild(back);
-window.__alasModPaint=function(s){back.classList.remove('ok','busy','err');back.classList.add(s.cls);var m=back.querySelector('small');m.textContent=s.text;if(s.user){m.appendChild(document.createElement('br'));m.appendChild(document.createTextNode(s.user));}back.title='Volver al launcher';};
-window.__alasModPaint(P.__alasModState());
+window.__alasModPaint=function(s){back.classList.remove('ok','busy','err','empty');back.classList.add(s.cls);var m=back.querySelector('small');m.textContent=s.text;if(s.user){m.appendChild(document.createElement('br'));m.appendChild(document.createTextNode(s.user));}back.title='Volver al launcher';};
+window.__alasModPaint(P.__alasModState(me));
 }catch(e){}})();</script>
 </body>
 </html>
