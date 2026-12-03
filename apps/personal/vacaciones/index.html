@@ -1821,11 +1821,23 @@ if(G){const tl=gsap.timeline({defaults:{ease:"power3.out"}});
 .alas-div{height:1px;margin:2px 8px;background:rgba(255,255,255,.18);flex:none}
 .alas-back{position:relative}
 .alas-dot{position:absolute;left:30px;top:10px;width:9px;height:9px;border-radius:50%;background:#94a3b8;box-shadow:0 0 0 2px #0a5885}
-.alas-back.ok .alas-dot{background:#22c55e}.alas-back.busy .alas-dot{background:#f59e0b;animation:alasP 1s infinite}.alas-back.err .alas-dot{background:#ef4444}
+.alas-back.alas-ok .alas-dot{background:#22c55e}.alas-back.alas-busy .alas-dot{background:#f59e0b;animation:alasP 1s infinite}.alas-back.alas-err .alas-dot{background:#ef4444}
 .alas-back .tooltip small{display:block;font-size:11px;font-weight:500;opacity:.75;margin-top:1px}
 .alas-back .tooltip{line-height:1.15;text-align:left}
 @keyframes alasP{50%{opacity:.35}}
-@media (max-width:760px){.alas-div{width:1px;height:30px;margin:auto 0}.alas-dot{left:auto;right:6px;top:6px}}
+@media (max-width:768px){.alas-dot{left:auto;right:6px;top:6px}.alas-back .tooltip{display:none!important}}
+/* La barra lateral queda solo con los módulos; las secciones pasan a filtros centrados arriba. */
+.sidebar-icon[data-view],.sidebar-icon[data-sb],#sbInd{display:none!important}
+.alas-seg{display:flex;width:max-content;max-width:100%;border:1px solid #d6e3ef;border-radius:12px;background:#fff;box-shadow:0 2px 10px rgba(15,36,64,.06);overflow:hidden}
+.alas-seg button{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 20px;font:700 13px/1 inherit;font-family:inherit;color:#475569;background:none;border:0;border-left:1px solid #e4ecf3;cursor:pointer;transition:background .2s,color .2s}
+.alas-seg button:first-child{border-left:0}
+.alas-seg button svg{width:17px;height:17px;stroke-width:2}
+.alas-seg button:hover{background:#f1f6fb;color:#0B5F8D}
+.alas-seg button.on{background:linear-gradient(135deg,#1478b8,#0B5F8D);color:#fff}
+.top-in{flex-wrap:wrap}
+.alas-segw{order:3;flex-basis:100%;display:flex;justify-content:center;margin-top:12px}
+.alas-cfg.on{border-color:#0B5F8D!important;color:#0B5F8D!important;background:#eef5fb!important}
+@media (max-width:760px){.alas-seg{overflow-x:auto}.alas-seg button{padding:0 12px;white-space:nowrap}}
 </style>
 <script>/* ALAS · navegación del módulo (la agrega tools/publicar.mjs) */
 (function(){try{var P=window.parent;if(P===window||!P.__alasModOpen)return;
@@ -1839,11 +1851,23 @@ var first=box.querySelector('.sidebar-icon');
 [['vacaciones','Vacaciones'],['fox','Estibadores FOX']].forEach(function(m){
   var b=btn('alas-mod'+(m[0]===me?' on':''),I[m[0]],m[1],function(){if(m[0]!==me)P.__alasModOpen(m[0]);});
   if(m[0]===me)b.setAttribute('aria-current','page');box.insertBefore(b,first);});
-var d=document.createElement('div');d.className='alas-div';box.insertBefore(d,first);
+/* Secciones de la app: los botones originales quedan ocultos y los nuevos los "presionan" (la lógica de la app no cambia). */
+var cfgO=document.querySelector('.sidebar-icon[data-view="config"]'),acts=document.querySelector('.top-actions');
+var cfg=null;
+if(me!=='fox'&&cfgO&&acts){cfg=document.createElement('button');cfg.type='button';cfg.className='btn btn--secondary btn--sm alas-cfg';
+  cfg.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg><span>Configuración</span>';
+  cfg.onclick=function(){cfgO.click();};acts.insertBefore(cfg,acts.firstChild);}
+var seg=null,secs=[].slice.call(document.querySelectorAll('.sidebar-icon[data-view]')).filter(function(o){return me==='fox'||o!==cfgO;});
+if(me==='fox'&&secs.length){var top=document.querySelector('.top-in');seg=document.createElement('nav');seg.className='alas-seg';seg.setAttribute('aria-label','Secciones');
+  secs.forEach(function(o){var b=document.createElement('button');b.type='button';b.dataset.v=o.dataset.view;b.innerHTML=o.querySelector('svg').outerHTML+(o.querySelector('.tooltip')||o).textContent.trim();b.onclick=function(){o.click();};seg.appendChild(b);});
+  var w=document.createElement('div');w.className='alas-segw';w.appendChild(seg);top.appendChild(w);}
+function mark(){var inCfg=cfgO&&cfgO.classList.contains('active');if(cfg)cfg.classList.toggle('on',!!inCfg);
+  if(seg)[].forEach.call(seg.children,function(b){var o=secs.filter(function(x){return x.dataset.view===b.dataset.v;})[0];b.classList.toggle('on',!!o&&o.classList.contains('active'));});}
+new MutationObserver(mark).observe(box,{subtree:true,attributes:true,attributeFilter:['class']});mark();
 var old=document.getElementById('btnBack');if(old)old.remove();
 var back=btn('alas-back',I.back+'<i class="alas-dot"></i>','Launcher',function(){P.__alasModBack();});
 back.querySelector('.tooltip').appendChild(document.createElement('small'));box.appendChild(back);
-window.__alasModPaint=function(s){back.classList.remove('ok','busy','err','empty');back.classList.add(s.cls);var m=back.querySelector('small');m.textContent=s.text;if(s.user){m.appendChild(document.createElement('br'));m.appendChild(document.createTextNode(s.user));}back.title='Volver al launcher';};
+window.__alasModPaint=function(s){back.classList.remove('alas-ok','alas-busy','alas-err','alas-empty');back.classList.add('alas-'+s.cls);var m=back.querySelector('small');m.textContent=s.text;if(s.user){m.appendChild(document.createElement('br'));m.appendChild(document.createTextNode(s.user));}back.title='Volver al launcher';};
 window.__alasModPaint(P.__alasModState(me));
 }catch(e){}})();</script>
 </body>
