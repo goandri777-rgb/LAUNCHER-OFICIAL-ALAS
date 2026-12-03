@@ -1,37 +1,29 @@
 # App unificada — puesta en marcha
 
 La app del botón **Inventario** del launcher pasa a tener cuatro apartados:
-Acuses, Incidencias de recepción, Inventario y Calendario de tareas. Todo usa
-el Supabase de Inventario (`ztzmhkjvfoutoprtttha`).
+Acuses, Incidencias de recepción, Inventario y Calendario de tareas.
 
-## 1. Base de datos (Supabase de Inventario → SQL Editor)
+## Bases de datos: cada una queda donde estaba
 
-1. Correr `01_estructura.sql`. Crea las tablas de Incidencias, Acuses y
-   Calendario. No toca las tablas ni los permisos de Inventario.
-2. Correr las partes `migracion_datos/02_migracion_parte_01.sql` a `_09.sql`,
-   **en orden**. Copian los datos del proyecto viejo (`fdcumrdbnrjpbfbrxqiw`).
-   La última parte muestra un conteo por tabla para comparar con
-   `migracion_datos/resumen_origen.json`.
+| Apartados | Supabase | Configuración |
+|---|---|---|
+| Acuses, Incidencias, Calendario | `fdcumrdbnrjpbfbrxqiw` | `.env.production` |
+| Inventario | `ztzmhkjvfoutoprtttha` | `public/inventario-app/supabase-config.js` |
 
-Los dos pasos se pueden volver a correr sin duplicar datos.
+No hace falta migrar ni correr SQL. Si se rotan las claves del proyecto
+`fdcumrdbnrjpbfbrxqiw`, hay que poner la nueva anon key en `.env.production`
+y volver a publicar.
 
-> `migracion_datos/` contiene datos personales (clientes, usuarios). No se sube
-> al repo (está en `.gitignore`). Borrar la carpeta al terminar.
-
-**Fuera de la migración:** las fotos de evidencias viven en Storage. Al
-exportar había 0 evidencias, así que no hay archivos para copiar.
-
-## 2. Publicar
+## Publicar
 
 Merge de la rama `unificado` a `main`. Vercel compila solo (`vercel.json`).
-La configuración de producción está en `.env.production` (solo claves públicas).
 
-## 3. Launcher (AdminPanel)
+## Launcher (AdminPanel)
 
 - El botón `inventario` sigue apuntando a la misma URL de Vercel.
-- Al botón que hoy abre Acuses/Incidencias (`calendario`) conviene apuntarlo
-  a la URL de Inventario o desactivarlo. Así nadie sigue cargando datos en el
-  proyecto viejo después de migrar.
+- El botón viejo que abre Acuses/Incidencias (`calendario`) puede apuntar a la
+  misma URL de Inventario o desactivarse. Los datos son los mismos en los dos
+  casos.
 - Entrar por la raíz acepta cualquiera de los permisos `inventario`,
   `calendario` o `acuses`.
 
