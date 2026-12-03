@@ -1634,14 +1634,90 @@ $("#fileRs").addEventListener("change",e=>{const f=e.target.files[0];if(!f)retur
 $("#btnReset").onclick=()=>confirmar("Volver a los datos del Excel","Se borran las vacaciones y cambios cargados en este calendario. Conviene descargar una copia antes.","Restaurar",()=>{S=fresh();S.events.forEach(e=>e.dias=countDays(e.desde,e.hasta));save();fillDatalists();renderSeg();renderCfg();refresh(0);toast("Datos del Excel restaurados");});
 
 /* exportar a Excel (CSV) */
-$("#btnCsv").onclick=()=>{
+function exportCsv(){
   const q=v=>{v=v==null?"":String(v);return /[;"\n]/.test(v)?`"${v.replace(/"/g,'""')}"`:v;};
   const L=[["SALDOS"],["Colaborador","C.I.","Sector","Área","Ingreso","Días por año","Saldo Excel","Descontado en calendario","Pendiente","Próximo aniversario","Estado","Próxima salida"]];
   S.people.filter(passSec).sort((a,b)=>a.name.localeCompare(b.name)).forEach(p=>L.push([p.name,p.ci,sec(p.sector).l,p.area,dmy(p.ingreso),p.dias,p.saldo,usadoApp(p),disp(p),dmy(p.aniv),p.estado,nextOut(p).t]));
   L.push([],["VACACIONES"],["Colaborador","C.I.","Sector","Área","Desde","Hasta","Días","Estado","Descuenta","Origen","Nota"]);
   S.events.map(e=>({e,p:person(e.pid)})).filter(x=>x.p&&passSec(x.p)).sort((a,b)=>a.e.desde<b.e.desde?-1:1)
     .forEach(({e,p})=>L.push([p.name,p.ci,sec(p.sector).l,p.area,dmy(e.desde),dmy(e.hasta),e.dias,ST_L[evStat(e)],e.desc?"Sí":"No",e.origen==="excel"?"Excel":"Calendario",e.nota]));
-  download(`vacaciones-${TODAY}.csv`,"﻿"+L.map(r=>r.map(q).join(";")).join("\r\n"),"text/csv;charset=utf-8");toast("Exportado para Excel");};
+  download(`vacaciones-${TODAY}.csv`,"﻿"+L.map(r=>r.map(q).join(";")).join("\r\n"),"text/csv;charset=utf-8");toast("Exportado para Excel");}
+
+/* ---------- Exportar Excel: Resumen + Todos + Vacaciones + una hoja por sector (tablas azules) ----------
+   ExcelJS se descarga recién al exportar; si no carga (sin internet), se baja el CSV. */
+let _xl=null;
+function loadXL(){return _xl||(_xl=new Promise((ok,ko)=>{if(window.ExcelJS)return ok(window.ExcelJS);
+  const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js";
+  s.onload=()=>window.ExcelJS?ok(window.ExcelJS):ko(new Error("xl"));s.onerror=()=>{_xl=null;ko(new Error("xl"));};document.head.appendChild(s);}));}
+async function exportXlsx(){
+  const btn=$("#btnCsv");if(btn.disabled)return;btn.disabled=true;
+  try{
+    const ExcelJS=await loadXL();
+    const BLUE="FF0B5F8D",INK="FF0F172A",MUTED="FF64748B",SOFT="FFEAF2F9",WHITE="FFFFFFFF";
+    const xd=iso=>{if(!iso||!/^\d{4}-\d{2}-\d{2}/.test(iso))return null;const[y,m,d]=iso.slice(0,10).split("-").map(Number);return new Date(Date.UTC(y,m-1,d));};
+    const num=v=>v===""||v==null||isNaN(+v)?null:+v;
+    const people=S.people.slice().sort((a,b)=>a.name.localeCompare(b.name));
+    const evs=S.events.map(e=>({e,p:person(e.pid)})).filter(x=>x.p).sort((a,b)=>a.e.desde<b.e.desde?-1:a.e.desde>b.e.desde?1:a.p.name.localeCompare(b.p.name));
+    const secKeys=[...Object.keys(SEC),...[...new Set(people.map(p=>p.sector))].filter(k=>!SEC[k])].filter(k=>people.some(p=>p.sector===k));
+    const PC=[["Colaborador",36],["C.I.",12],["Sector",17],["Área",24],["Ingreso",12,"d"],["Días por año",12,"n"],["Saldo Excel",12,"n"],["Descontado",12,"n"],["Pendiente",12,"n"],["Próx. aniversario",16,"d"],["Estado",18],["Próxima salida",28]];
+    const prow=p=>[p.name,p.ci?String(p.ci):"",sec(p.sector).l,p.area||"",xd(p.ingreso),num(p.dias),num(p.saldo),usadoApp(p),disp(p),xd(p.aniv),p.estado||"",nextOut(p).t||""];
+    const EC=[["Colaborador",36],["C.I.",12],["Sector",17],["Área",24],["Desde",12,"d"],["Hasta",12,"d"],["Días",8,"n"],["Estado",16],["Descuenta",11],["Origen",12],["Nota",34]];
+    const erow=({e,p})=>[p.name,p.ci?String(p.ci):"",sec(p.sector).l,p.area||"",xd(e.desde),xd(e.hasta),num(e.dias),ST_L[evStat(e)]||"",e.desc?"Sí":"No",e.origen==="excel"?"Excel":"Calendario",e.nota||""];
+    const wb=new ExcelJS.Workbook();wb.creator="ALAS";wb.created=new Date();
+    let tn=0;
+    const sheet=(name,color)=>wb.addWorksheet(name.replace(/[\\\/?*\[\]:]/g," ").slice(0,31),{properties:{tabColor:{argb:color||BLUE}},views:[{showGridLines:false}]});
+    const band=(ws,title,sub,w)=>{ws.mergeCells(1,1,1,w);const c=ws.getCell(1,1);c.value=title;c.font={bold:true,size:16,color:{argb:WHITE}};
+      c.fill={type:"pattern",pattern:"solid",fgColor:{argb:BLUE}};c.alignment={vertical:"middle",indent:1};ws.getRow(1).height=32;
+      ws.mergeCells(2,1,2,w);const s=ws.getCell(2,1);s.value=sub;s.font={size:10,color:{argb:MUTED}};s.alignment={vertical:"middle",indent:1};ws.getRow(2).height=20;};
+    const table=(ws,row,title,cols,rows,total)=>{
+      if(title){const c=ws.getCell(row,1);c.value=title;c.font={bold:true,size:12,color:{argb:BLUE}};ws.getRow(row).height=22;row++;}
+      cols.forEach((c,i)=>{const col=ws.getColumn(i+1);col.width=Math.max(col.width||10,c[1]);});
+      if(!rows.length){const c=ws.getCell(row,1);c.value="Sin registros";c.font={italic:true,color:{argb:MUTED}};return row+2;}
+      ws.addTable({name:"Tabla"+(++tn),ref:ws.getCell(row,1).address,headerRow:true,totalsRow:!!total,
+        style:{theme:"TableStyleMedium2",showRowStripes:true},
+        columns:cols.map((c,i)=>total?(i===0?{name:c[0],totalsRowLabel:"Total"}:c[2]==="n"?{name:c[0],totalsRowFunction:"sum"}:{name:c[0]}):{name:c[0],filterButton:true}),rows});
+      ws.getRow(row).height=22;
+      for(let r=row+1;r<=row+rows.length+(total?1:0);r++)cols.forEach((c,i)=>{const cell=ws.getCell(r,i+1);
+        if(c[2]==="d"){cell.numFmt="dd/mm/yyyy";cell.alignment={horizontal:"center"};}
+        else if(c[2]==="n"){const dec=r>row+rows.length?rows.some(x=>typeof x[i]==="number"&&!Number.isInteger(x[i])):typeof cell.value==="number"&&!Number.isInteger(cell.value);
+          cell.numFmt=dec?"#,##0.0":"#,##0";cell.alignment={horizontal:"right"};}});
+      return row+rows.length+(total?1:0)+3;};
+    const gen=`Generado el ${dmy(TODAY)} · ${people.length} colaboradores · ${S.events.length} períodos de vacaciones`;
+
+    /* Resumen */
+    const R=sheet("Resumen");band(R,"Calendario de Vacaciones — ALAS",gen,7);
+    const cur=evs.filter(x=>evStat(x.e)==="cur");
+    const K=[["Colaboradores",people.length],["De vacaciones hoy",new Set(cur.map(x=>x.p.id)).size],["Días pendientes",people.reduce((a,p)=>a+Math.max(0,disp(p)),0)],["Programadas",evs.filter(x=>evStat(x.e)==="prog").length]];
+    K.forEach(([l,v],i)=>{const col=1+i*2;R.mergeCells(4,col,4,col+1);R.mergeCells(5,col,5,col+1);
+      const a=R.getCell(4,col),b=R.getCell(5,col);a.value=l.toUpperCase();b.value=v;
+      [a,b].forEach(c=>{c.fill={type:"pattern",pattern:"solid",fgColor:{argb:SOFT}};c.alignment={horizontal:"center",vertical:"middle"};});
+      a.font={bold:true,size:9,color:{argb:MUTED}};b.font={bold:true,size:20,color:{argb:BLUE}};b.numFmt="#,##0";});
+    R.getRow(4).height=20;R.getRow(5).height=34;
+    const SC=[["Sector",24],["Colaboradores",15,"n"],["De vacaciones hoy",18,"n"],["Gozadas",12,"n"],["En curso",12,"n"],["Programadas",14,"n"],["Días pendientes",17,"n"]];
+    const srows=secKeys.map(k=>{const ps=people.filter(p=>p.sector===k),es=evs.filter(x=>x.p.sector===k),st=s=>es.filter(x=>evStat(x.e)===s).length;
+      return[sec(k).l,ps.length,new Set(es.filter(x=>evStat(x.e)==="cur").map(x=>x.p.id)).size,st("done"),st("cur"),st("prog"),ps.reduce((a,p)=>a+Math.max(0,disp(p)),0)];});
+    let r=table(R,7,"Resumen por sector",SC,srows,true);
+    const cols=[["Colaborador",0],["Sector",0],["Desde",0,"d"],["Hasta",0,"d"],["Días",0,"n"]];
+    table(R,r,"De vacaciones hoy",cols,cur.map(({e,p})=>[p.name,sec(p.sector).l,xd(e.desde),xd(e.hasta),num(e.dias)]));
+
+    /* Todos y Vacaciones */
+    const T=sheet("Todos");band(T,"Todos los colaboradores",gen,PC.length);table(T,4,null,PC,people.map(prow));T.views=[{state:"frozen",ySplit:4,showGridLines:false}];
+    const V=sheet("Vacaciones");band(V,"Períodos de vacaciones",gen,EC.length);table(V,4,null,EC,evs.map(erow));V.views=[{state:"frozen",ySplit:4,showGridLines:false}];
+
+    /* Una hoja por sector */
+    secKeys.forEach(k=>{const s=sec(k),ps=people.filter(p=>p.sector===k),es=evs.filter(x=>x.p.sector===k);
+      const W=sheet(s.l,"FF"+s.c.replace("#","").toUpperCase());
+      band(W,s.l,`${ps.length} colaboradores · ${es.length} períodos · generado el ${dmy(TODAY)}`,PC.length);
+      const nr=table(W,4,"Colaboradores",PC,ps.map(prow));table(W,nr,"Vacaciones",EC,es.map(erow));});
+
+    wb.eachSheet(ws=>{ws.pageSetup={orientation:"landscape",fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.4,right:.4,top:.5,bottom:.5,header:.3,footer:.3}};});
+    const buf=await wb.xlsx.writeBuffer();
+    download(`vacaciones-${TODAY}.xlsx`,buf,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    toast("Excel exportado");
+  }catch(err){exportCsv();toast("No se pudo armar el Excel · se descargó en CSV");}
+  finally{btn.disabled=false;}
+}
+$("#btnCsv").onclick=exportXlsx;
 $("#btnNew").onclick=()=>openEvent(null,{});
 
 /* ---------- vistas ---------- */
