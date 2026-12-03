@@ -38,9 +38,16 @@ const NAV = `<style>/* ALAS · navegación del módulo (la agrega tools/publicar
 .alas-seg button svg{width:17px;height:17px;stroke-width:2}
 .alas-seg button:hover{background:#f1f6fb;color:#0B5F8D}
 .alas-seg button.on{background:linear-gradient(135deg,#1478b8,#0B5F8D);color:#fff}
-.top-in{flex-wrap:wrap}
-.alas-segw{order:3;flex-basis:100%;display:flex;justify-content:center;margin-top:12px}
-.alas-cfg.on{border-color:#0B5F8D!important;color:#0B5F8D!important;background:#eef5fb!important}
+.top-in.alas-has-seg{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px}
+.top-in.alas-has-seg>.top-actions{justify-self:end}
+.alas-segw{display:flex;justify-content:center}
+@media (max-width:1439px){.top-in.alas-has-seg{display:flex;flex-wrap:wrap;justify-content:space-between}.alas-segw{order:3;flex-basis:100%;margin-top:4px}}
+.alas-cfg.on{border-color:#9cc3df!important;color:#0B5F8D!important;background:#eef5fb!important}
+.alas-cfg:focus:not(:focus-visible){outline:none;box-shadow:none}
+/* Botones del encabezado: misma altura y tamaño de letra */
+.top-actions>.btn{height:40px;min-height:40px;padding:0 16px;font-size:13px;border-radius:12px;display:inline-flex;align-items:center;gap:8px}
+.top-actions>.btn svg{width:16px;height:16px}
+.top-actions>.btn{transform:none!important;opacity:1!important}
 @media (max-width:760px){.alas-seg{overflow-x:auto}.alas-seg button{padding:0 12px;white-space:nowrap}}
 </style>
 <script>/* ALAS · navegación del módulo (la agrega tools/publicar.mjs) */
@@ -64,7 +71,7 @@ if(me!=='fox'&&cfgO&&acts){cfg=document.createElement('button');cfg.type='button
 var seg=null,secs=[].slice.call(document.querySelectorAll('.sidebar-icon[data-view]')).filter(function(o){return me==='fox'||o!==cfgO;});
 if(me==='fox'&&secs.length){var top=document.querySelector('.top-in');seg=document.createElement('nav');seg.className='alas-seg';seg.setAttribute('aria-label','Secciones');
   secs.forEach(function(o){var b=document.createElement('button');b.type='button';b.dataset.v=o.dataset.view;b.innerHTML=o.querySelector('svg').outerHTML+(o.querySelector('.tooltip')||o).textContent.trim();b.onclick=function(){o.click();};seg.appendChild(b);});
-  var w=document.createElement('div');w.className='alas-segw';w.appendChild(seg);top.appendChild(w);}
+  var w=document.createElement('div');w.className='alas-segw';w.appendChild(seg);top.classList.add('alas-has-seg');top.insertBefore(w,top.children[1]||null);}
 function mark(){var inCfg=cfgO&&cfgO.classList.contains('active');if(cfg)cfg.classList.toggle('on',!!inCfg);
   if(seg)[].forEach.call(seg.children,function(b){var o=secs.filter(function(x){return x.dataset.view===b.dataset.v;})[0];b.classList.toggle('on',!!o&&o.classList.contains('active'));});}
 new MutationObserver(mark).observe(box,{subtree:true,attributes:true,attributeFilter:['class']});mark();
