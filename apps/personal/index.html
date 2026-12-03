@@ -45,7 +45,7 @@ var SKEY='alas.modulos.session';
 var APPS={
   fox:{key:'fox-horas-v2',src:'fox/index.html',title:'Control de Estibadores FOX'},
   vacaciones:{key:'alas-vacaciones-v1',src:'vacaciones/index.html',title:'Vacaciones'},
-  horarios:{key:'alas-horarios-v1',src:'horarios/index.html',title:'Horarios',admin:true}
+  horarios:{key:'alas-horarios-v1',src:'horarios/index.html',title:'Horarios Fábrica',admin:true}
 };
 var isAdmin=function(u){return !!u&&/^(admin|administrador)$/i.test(String(u.role||''));};
 var st={session:null,user:null,ver:{},pending:{},timer:{},busy:0,err:false,active:'vacaciones'};
@@ -78,7 +78,7 @@ function banner(txt,btn,fn){$('#bannerTxt').textContent=txt;$('#bannerBtn').text
 /* ── 1. Sesión: token del launcher → sesión propia de 10 h ── */
 function start(){
   var q=new URLSearchParams(location.search),sso=q.get('alas_token');
-  if(sso){q.delete('alas_token');history.replaceState({},'',location.pathname+(q.toString()?'?'+q:''));}
+  if(sso){q.delete('alas_token');history.replaceState({},'',location.pathname+(q.toString()?'?'+q:'')+location.hash);}
   var saved=null;try{saved=JSON.parse(sessionStorage.getItem(SKEY)||'null');}catch(e){}
   var p=sso?call({action:'login',sso:decodeURIComponent(sso)}).then(function(r){
       if(r.session){var s={session:r.session,user:r.user};sessionStorage.setItem(SKEY,JSON.stringify(s));return s;}

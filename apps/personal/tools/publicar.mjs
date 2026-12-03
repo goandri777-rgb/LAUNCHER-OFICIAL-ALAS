@@ -61,13 +61,13 @@ horarios:'<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="3"
 back:'<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M11 15l-3-3m0 0l3-3m-3 3h8M3 12a9 9 0 1118 0 9 9 0 01-18 0z"/></svg>'};
 function btn(cls,ico,txt,fn){var b=document.createElement('button');b.type='button';b.className='sidebar-icon '+cls;b.setAttribute('aria-label',txt);b.innerHTML=ico+'<span class="tooltip">'+txt+'</span>';b.onclick=fn;return b;}
 var first=box.querySelector('.sidebar-icon');
-[['vacaciones','Vacaciones'],['fox','Estibadores FOX'],['horarios','Horarios']].filter(function(m){return apps.indexOf(m[0])>=0;}).forEach(function(m){
+[['vacaciones','Vacaciones'],['fox','Estibadores FOX'],['horarios','Horarios Fábrica']].filter(function(m){return apps.indexOf(m[0])>=0;}).forEach(function(m){
   var b=btn('alas-mod'+(m[0]===me?' on':''),I[m[0]],m[1],function(){if(m[0]!==me)P.__alasModOpen(m[0]);});
   if(m[0]===me)b.setAttribute('aria-current','page');box.insertBefore(b,first);});
 /* Secciones de la app: los botones originales quedan ocultos y los nuevos los "presionan" (la lógica de la app no cambia). */
 var cfgO=document.querySelector('.sidebar-icon[data-view="config"]'),acts=document.querySelector('.top-actions');
 var cfg=null;
-if(me!=='fox'&&cfgO&&acts){cfg=document.createElement('button');cfg.type='button';cfg.className='btn btn--secondary btn--sm alas-cfg';
+if(me==='vacaciones'&&cfgO&&acts){cfg=document.createElement('button');cfg.type='button';cfg.className='btn btn--secondary btn--sm alas-cfg';
   cfg.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg><span>Configuración</span>';
   cfg.onclick=function(){cfgO.click();};acts.insertBefore(cfg,acts.firstChild);}
 var seg=null,secs=[].slice.call(document.querySelectorAll('.sidebar-icon[data-view]')).filter(function(o){return me!=='vacaciones'||o!==cfgO;});
