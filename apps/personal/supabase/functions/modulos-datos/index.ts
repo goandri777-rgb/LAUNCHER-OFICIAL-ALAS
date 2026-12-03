@@ -15,7 +15,10 @@ const VERIFY_URL = 'https://xkgumqztscqcwamtimuh.supabase.co/functions/v1/verify
 // anon key PÚBLICA del proyecto del launcher (la misma que usan todos los módulos).
 const VERIFY_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhrZ3VtcXp0c2NxY3dhbXRpbXVoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAzMDc0MjEsImV4cCI6MjA5NTg4MzQyMX0.ncD9XUgR6VDhKiShPAwdNgp3tRoKWIlt4JFEq8audX8';
 const SECRET = Deno.env.get('MODULOS_SESSION_SECRET') ?? '';
-const APPS = ['fox', 'vacaciones'];
+const APPS = ['fox', 'vacaciones', 'horarios'];
+// Apps que solo puede leer/guardar el rol admin (aunque tenga otros permisos).
+const ADMIN_APPS = ['horarios'];
+const isAdmin = (r: unknown) => ['admin', 'administrador'].includes(String(r ?? '').toLowerCase());
 // Permisos del launcher que habilitan estos datos (además del rol admin).
 const PERMS = ['calendario', 'horas-fox', 'vacaciones'];
 const SESSION_MS = 10 * 60 * 60 * 1000;
@@ -75,6 +78,7 @@ Deno.serve(async (req) => {
   if (!s) return json({ error: 'Sesión vencida: volvé a entrar desde el launcher' }, 401);
   const app = String(b.app ?? '');
   if (!APPS.includes(app)) return json({ error: 'app' }, 400);
+  if (ADMIN_APPS.includes(app) && !isAdmin(s.r)) return json({ error: 'Solo el rol admin puede ver Horarios' }, 403);
 
   if (b.action === 'load') {
     const { data, error } = await sb.from('modulo_estado').select('data, version, updated_by, updated_at').eq('app', app).maybeSingle();

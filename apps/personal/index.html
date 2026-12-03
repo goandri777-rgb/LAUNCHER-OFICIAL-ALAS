@@ -44,8 +44,10 @@ var LAUNCHER='https://launcher-tawny.vercel.app';
 var SKEY='alas.modulos.session';
 var APPS={
   fox:{key:'fox-horas-v2',src:'fox/index.html',title:'Control de Estibadores FOX'},
-  vacaciones:{key:'alas-vacaciones-v1',src:'vacaciones/index.html',title:'Vacaciones'}
+  vacaciones:{key:'alas-vacaciones-v1',src:'vacaciones/index.html',title:'Vacaciones'},
+  horarios:{key:'alas-horarios-v1',src:'horarios/index.html',title:'Horarios',admin:true}
 };
+var isAdmin=function(u){return !!u&&/^(admin|administrador)$/i.test(String(u.role||''));};
 var st={session:null,user:null,ver:{},pending:{},timer:{},busy:0,err:false,active:'vacaciones'};
 var $=function(s){return document.querySelector(s);};
 
@@ -69,6 +71,7 @@ function sync(){
 }
 window.__alasModState=state;
 window.__alasModOpen=function(a){if(APPS[a])open(a);};
+window.__alasModApps=function(){return Object.keys(APPS);};
 window.__alasModBack=function(){flushAll();window.location.href=LAUNCHER;};
 function banner(txt,btn,fn){$('#bannerTxt').textContent=txt;$('#bannerBtn').textContent=btn;$('#bannerBtn').onclick=fn;$('#banner').hidden=false;}
 
@@ -86,6 +89,9 @@ function start(){
     if(!s){Object.keys(APPS).forEach(function(a){localStorage.removeItem(APPS[a].key);localStorage.removeItem(APPS[a].key+'-anterior');});
       if(!$('#gateBtn'))gate('Entrá desde el launcher','Para abrir Vacaciones y Control de Estibadores FOX, ingresá desde el launcher ALAS con tu usuario.','Ir al launcher');return;}
     st.session=s.session;st.user=s.user;
+    /* Horarios: solo rol admin (la Edge Function también lo rechaza). */
+    Object.keys(APPS).forEach(function(a){if(APPS[a].admin&&!isAdmin(st.user))delete APPS[a];});
+    if(!APPS.horarios)localStorage.removeItem('alas-horarios-v1');
     return loadAll();
   }).catch(function(){gate('Sin conexión','No se pudo conectar con el servidor. Revisá la conexión e intentá de nuevo.','Reintentar');$('#gateBtn').onclick=function(){location.reload();};});
 }
@@ -96,6 +102,8 @@ function loadAll(){
   return Promise.all(Object.keys(APPS).map(function(a){
     return call({action:'load',session:st.session,app:a}).then(function(r){
       if(r._status===401)throw{auth:true};
+      /* Horarios es opcional: si el servidor todavía no lo tiene habilitado, se oculta sin trabar lo demás. */
+      if(r._status!==200&&APPS[a].admin){delete APPS[a];localStorage.removeItem('alas-horarios-v1');return;}
       if(r._status!==200)throw new Error(r.error||'load');
       var k=APPS[a].key;
       st.ver[a]=r.version||0;
@@ -104,7 +112,7 @@ function loadAll(){
     });
   })).then(function(){
     $('#gate').hidden=true;
-    open(location.hash==='#fox'?'fox':'vacaciones');sync();
+    var h=location.hash.slice(1);open(APPS[h]?h:'vacaciones');sync();
   }).catch(function(e){
     if(e&&e.auth){sessionStorage.removeItem(SKEY);gate('Sesión vencida','Volvé a entrar desde el launcher.','Ir al launcher');return;}
     gate('No se pudieron cargar los datos','Puede que la base todavía no esté configurada. Avisá a IT.','Reintentar');$('#gateBtn').onclick=function(){location.reload();};
