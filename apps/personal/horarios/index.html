@@ -43,7 +43,7 @@ body{min-height:100vh;overflow:hidden;font-family:Inter,system-ui,-apple-system,
 .sidebar-icon .tooltip{font-size:13px;font-weight:500;opacity:0;transform:translateX(-8px);transition:opacity .25s var(--ease) .08s,transform .28s var(--ease) .08s}
 .sidebar-wave:hover .tooltip{opacity:1;transform:none}
 
-.wrap{max-width:1320px;margin:0 auto}
+.wrap{max-width:1760px;margin:0 auto}
 .top{position:sticky;top:0;z-index:15;margin:0 -28px 8px;padding:12px 28px;background:rgba(255,255,255,.88);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--gray-100)}
 .top-in{display:flex;align-items:center;justify-content:space-between;gap:16px}
 .brand{display:flex;align-items:center;gap:12px;color:var(--primary);font-size:20px;font-weight:800;letter-spacing:-.3px;line-height:1}
@@ -539,7 +539,7 @@ function renderCtx(){
   const mc=mesCuenta();
   $('#note').textContent=!P().length||U.view==='config'?'':U.per==='mes'
     ?`${mesNom()}: ${mc.lv} días de lunes a viernes y ${mc.sa} sábados (sin descontar feriados). Máximo del mes = las horas de ese calendario trabajando justo el máximo semanal.`
-    :'Semana tipo: lunes a viernes + sábado. Máximos según Configuración.';
+    :'';
 }
 $$('#perSeg [data-per]').forEach(b=>b.onclick=()=>{U.per=b.dataset.per;U.open=null;render();});
 $('#mes').onchange=e=>{if(e.target.value){S.mes=e.target.value;save();render();}};
@@ -565,28 +565,7 @@ function renderResumen(anim=true){
       </div>
       <div class="hcard hside tiles">${tiles.map(x=>`<button type="button" class="tile ${U.f===x[0]?'on':''}" data-go="${x[0]}" title="Ver ${x[1].toLowerCase()}"><i style="background:${x[2]}"></i><b class="tn" data-cu="${x[3]}" data-fmt="n">${x[3]}</b><span>${x[1]}</span></button>`).join('')}</div>
     </div>`;
-  /* 2. Qué revisar: cada turno con horas de más/de menos, posible nocturno y vacantes, con una sugerencia concreta */
-  const G=shifts(L),ins=[],NOC=+S.cfg.topes.nocturna||42;
-  const ICO={over:'<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/>',
-    under:'<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',noc:'<path d="M12 3a6 6 0 009 9 9 9 0 11-9-9z"/>',
-    vac:'<path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>'};
-  G.forEach(g=>{const p=g.p,c=calc(p),v=V(c),n=g.people.length,lab=`${turnoDe(p)[1]} ${esc(p.e)} – ${esc(p.s)}`,np=n===1?'1 persona':n+' personas';
-    if(cls(v.d)==='over'){
-      const tip=c.dif>0?(c.sab>=c.dif?`Bastaría con salir ${durW(c.dif)} antes el sábado.`:`Bastaría con salir ${durW(Math.ceil(c.dif/5))} antes de lunes a viernes.`):'';
-      ins.push({c:'over',w:3e6+v.d*n,tk:g.k,h:`<b>${lab}</b> · ${np} con <b>${dur(v.d)} de más</b> ${per}`,s:`Máximo ${topeH(p)} h por semana (jornada ${JOR[p.jor].toLowerCase()}). ${tip}`});}
-    if(cls(v.d)==='under')ins.push({c:'under',w:1e6+(-v.d)*n,tk:g.k,h:`<b>${lab}</b> · ${np} con <b>${dur(-v.d)} de menos</b> ${per}`,s:`Pueden sumar hasta ${durW(-c.dif)} por semana sin pasar el máximo.`});
-    if(c.esNoc&&p.jor!=='nocturna'){const ex=c.sem-NOC*60,
-        nota=`Si corresponde jornada nocturna, el máximo baja a ${NOC} h: ${ex>0?`serían <b>${dur(ex)} de más</b> por semana.`:'seguiría dentro del máximo.'} Confirmalo con RRHH.`,
-        own=ins.find(x=>x.tk===g.k);
-      /* Si el turno ya está en la lista, la nota nocturna se agrega ahí (sin repetir el turno) */
-      if(own)own.s+=` <br>☾ ${durW(c.noc)} por día en horario nocturno. ${nota}`;
-      else ins.push({c:'noc',w:2e6+c.noc,tk:g.k,h:`<b>${lab}</b> · ${durW(c.noc)} por día en horario nocturno`,s:nota});}});
-  const vac=L.filter(p=>!p.n);
-  if(vac.length){const byC={};vac.forEach(p=>{const c=(p.cargo||'Sin cargo').toLowerCase();byC[c]=(byC[c]||0)+1;});
-    ins.push({c:'vac',w:5e5,q:'vacante',h:`<b>${vac.length} ${vac.length===1?'puesto vacante':'puestos vacantes'}</b>`,s:Object.keys(byC).map(c=>c.charAt(0).toUpperCase()+c.slice(1)+(byC[c]>1?' ('+byC[c]+')':'')).join(' · ')+'. Están incluidos en las horas del equipo.'});}
-  ins.sort((a,b)=>b.w-a.w);
-  const insHtml=ins.length?ins.map(x=>`<div class="rv ${x.c}"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${ICO[x.c]}</svg></span><div class="tx"><div class="h">${x.h}</div><div class="s">${x.s}</div></div><button type="button" class="btn btn--secondary btn--sm" ${x.tk?`data-tk="${esc(x.tk)}"`:''} ${x.q?`data-q="${x.q}"`:''}>Ver personas</button></div>`).join('')
-    :'<div class="rv ok"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg></span><div class="tx"><div class="h"><b>Todo en orden</b></div><div class="s">Nadie pasa el máximo ni hay turnos para revisar.</div></div></div>';
+  const G=shifts(L);
   /* 3. Turnos: una línea por turno con su franja del día */
   const pos=m=>m/1440*100,ni=toM(S.cfg.nocIni),nf=toM(S.cfg.nocFin);
   const segs=(a,b)=>{if(a==null||b==null)return'';const D=span(a,b);
@@ -596,7 +575,6 @@ function renderResumen(anim=true){
   const turnos=G.map(g=>{const p=g.p,v=V(calc(p)),n=g.people.length;
     return `<button type="button" class="tr2" data-tk="${esc(g.k)}" title="Ver el equipo de este turno">${turnoPill(p)}<b class="tn">${esc(p.e)} – ${esc(p.s)}</b><span class="mini" aria-hidden="true">${nz}${segs(toM(p.e),toM(p.s))}</span><span class="np tn">${n} ${n===1?'persona':'personas'}</span><span class="df tn">${difH(v.d)}</span></button>`;}).join('');
   $('#resumen').innerHTML=hero+`
-    <div class="card"><div class="card-h"><div><h2>Qué revisar</h2><p>Lo más importante primero.</p></div></div><div class="ins">${insHtml}</div></div>
     <div class="card"><div class="card-h"><div><h2>Turnos</h2><p>Tocá un turno para ver su equipo.</p></div>
       <div class="legend"><span><i style="background:var(--primary)"></i>Horario de trabajo</span><span><i style="background:repeating-linear-gradient(135deg,rgba(51,74,117,.18) 0 3px,rgba(51,74,117,.05) 3px 6px)"></i>Nocturno ${esc(S.cfg.nocIni)}–${esc(S.cfg.nocFin)}</span></div></div>
       <div class="tl">${turnos}<div class="tlx tn" aria-hidden="true"><span></span><span></span><span class="ax"><em>00</em><em>06</em><em>12</em><em>18</em><em>24</em></span><span></span><span></span></div></div></div>`;
