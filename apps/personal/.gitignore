@@ -1,19 +1,11 @@
+# Datos del negocio y copias de seguridad — NO subir
+*.xlsx
+*.xls
+*.xlsm
+*.json.bak
+backup*.json
+*-backup*.json
 node_modules/
-dist/
-dist-ssr/
-
-# Configuración local (credenciales via variables de entorno)
-.env
-.env.local
-.env.*.local
-
-*.log
-npm-debug.log*
+.env*
 .DS_Store
 Thumbs.db
-.vite/
-
-*.tsbuildinfo
-
-# Copias de seguridad locales (.env.local.bak y similares): llevan claves.
-*.bak
