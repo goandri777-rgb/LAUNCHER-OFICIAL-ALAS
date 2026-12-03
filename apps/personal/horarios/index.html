@@ -80,7 +80,10 @@ body{min-height:100vh;overflow:hidden;font-family:Inter,system-ui,-apple-system,
 .seg2>button:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
 .mesin{display:inline-flex;align-items:center;padding:0 10px 0 12px;border-left:1px solid #e4ecf3;background:#f8fbfd}
 .mesin input{border:0;height:40px;font-weight:700;color:var(--gray-900);background:none;outline:none;font-size:13px}
-.pcount{font-size:13px;font-weight:700;color:var(--gray-600)}
+.pcount{font-size:12.5px;font-weight:700;color:var(--gray-500);white-space:nowrap}
+.pright{display:flex;align-items:center;gap:12px;margin-left:auto}
+.seg2.cargos{max-width:100%;overflow-x:auto;box-shadow:none}
+.seg2.cargos>button{height:36px;padding:0 13px;font-size:12.5px}
 
 /* Semana tipo y calendario del mes */
 .wk{width:100%;border-collapse:separate;border-spacing:0}
@@ -322,8 +325,9 @@ tr.grp td{background:var(--gray-50);font-size:12px;font-weight:800;color:var(--p
         <section class="view" id="v-personas">
           <div class="panel">
             <div class="ptools">
-              <div class="pcount" id="pCount"></div>
-              <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="q" type="search" placeholder="Buscar persona, C.I. o cargo"></label>
+              <div class="seg2 cargos" id="cgSeg" role="group" aria-label="Filtrar por cargo"></div>
+              <div class="pright"><span class="pcount" id="pCount"></span>
+              <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="q" type="search" placeholder="Buscar persona, C.I. o cargo"></label></div>
             </div>
             <div class="tbl" id="tbl"></div>
           </div>
@@ -409,7 +413,7 @@ let S;try{S=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){}
 if(S&&S.sc&&!S.people){S={v:2,people:(S.sc.original&&S.sc.original.people||[]).map(p=>{const q={...p,jor:p.jor||jorDe(p.tope)};delete q.tope;return q;}),mes:S.mes,file:S.file,at:S.at};}
 if(!S||!Array.isArray(S.people))S={v:2,people:[]};
 S.v=2;S.mes=S.mes||curMonth;S.cfg=Object.assign({},CFG0,S.cfg||{});S.cfg.topes=Object.assign({},CFG0.topes,S.cfg.topes||{});
-const U={view:'resumen',per:'sem',f:'todos',q:'',open:null};
+const U={view:'resumen',per:'sem',f:'todos',q:'',open:null,cargo:''};
 function save(){localStorage.setItem(KEY,JSON.stringify(S));}
 const P=()=>S.people;
 
@@ -564,12 +568,21 @@ function renderResumen(){
 }
 
 function renderPersonas(){
-  if(!P().length){$('#pCount').textContent='';$('#tbl').innerHTML=emptyHtml().replace('class="card"','');return;}
+  if(!P().length){$('#pCount').textContent='';$('#cgSeg').innerHTML='';$('#tbl').innerHTML=emptyHtml().replace('class="card"','');return;}
   const mes=U.per==='mes',mc=mesCuenta();
   const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
   const q=norm(U.q);
-  const rows=FL().map(p=>({p,c:calc(p)})).filter(x=>!q||norm([x.p.n,x.p.ci,x.p.cargo].join(' ')).includes(q));
-  $('#pCount').textContent=`${rows.length} ${rows.length===1?'persona':'personas'} · ${mes?esc(mesNom()):'semana tipo'}`;
+  const cg=p=>String(p.cargo||'Sin cargo').trim().toUpperCase().replace(/\s*\/\s*/g,' / ');
+  const cgName=c=>c.charAt(0)+c.slice(1).toLowerCase();
+  const base=FL().map(p=>({p,c:calc(p)})).filter(x=>!q||norm([x.p.n,x.p.ci,x.p.cargo].join(' ')).includes(q));
+  const cnt={};base.forEach(x=>{const k=cg(x.p);cnt[k]=(cnt[k]||0)+1;});
+  if(U.cargo&&!cnt[U.cargo])U.cargo='';
+  const ks=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||a.localeCompare(b));
+  $('#cgSeg').innerHTML=`<button type="button" data-cg="" class="${U.cargo?'':'on'}" aria-pressed="${!U.cargo}">Todos los cargos<b>${base.length}</b></button>`+
+    ks.map(k=>`<button type="button" data-cg="${esc(k)}" class="${U.cargo===k?'on':''}" aria-pressed="${U.cargo===k}">${esc(cgName(k))}<b>${cnt[k]}</b></button>`).join('');
+  $$('#cgSeg [data-cg]').forEach(b=>b.onclick=()=>{U.cargo=b.dataset.cg;renderPersonas();});
+  const rows=base.filter(x=>!U.cargo||cg(x.p)===U.cargo);
+  $('#pCount').textContent=`${rows.length} ${rows.length===1?'persona':'personas'} · ${mes?mesNom():'semana tipo'}`;
   const G=new Map();rows.forEach(x=>{const k=shiftKey(x.p);if(!G.has(k))G.set(k,[]);G.get(k).push(x);});
   const groups=[...G.values()].sort((a,b)=>(toM(a[0].p.e)??0)-(toM(b[0].p.e)??0));
   let tH=0,tT=0,tD=0;
