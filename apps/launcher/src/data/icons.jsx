@@ -1,5 +1,5 @@
 import {
-  CalendarDays,
+  UsersRound,
   FileCheck2,
   Trash2,
   Store,
@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 
 export const MODULE_ICONS = {
-  calendario:   CalendarDays,
+  calendario:   UsersRound,   // Vacaciones · Control de estibadores FOX
   acuses:       FileCheck2,
   borrados:     Trash2,
   pedidos:      Store,
