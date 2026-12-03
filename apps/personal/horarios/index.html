@@ -131,6 +131,7 @@ body{min-height:100vh;overflow:hidden;font-family:Inter,system-ui,-apple-system,
 .hmain .nums{display:flex;gap:34px;margin:10px 0 8px;flex-wrap:wrap}
 .hmain .nums span{display:block;font-size:12px;color:rgba(255,255,255,.75);font-weight:600}
 .hmain .nums b{display:block;font-size:34px;font-weight:800;letter-spacing:-.8px;line-height:1.1}
+.hmain .nums b small,.hstats b small{font-size:.55em;font-weight:700;opacity:.8;letter-spacing:0}
 .hmain p{font-size:13.5px;color:rgba(255,255,255,.9);line-height:1.5}
 .hmain p b{color:#fff}
 .hside{border:1px solid var(--gray-200);background:#fff;display:flex;flex-direction:column;gap:14px}
@@ -389,10 +390,11 @@ const hhmm=m=>pad(Math.floor(m/60)%24)+':'+pad(m%60);
 const toM=t=>{const m=String(t||'').match(/^(\d{1,2}):(\d{2})$/);return m?+m[1]*60+ +m[2]:null;};
 const span=(a,b)=>a==null||b==null?0:((b-a+1440)%1440);
 const inRange=(m,a,b)=>a<=b?m>=a&&m<b:m>=a||m<b;
-/* Duraciones en horas:minutos ("8:15"); diferencias con signo */
-const dur=m=>{m=Math.round(m);return Math.floor(m/60)+':'+pad(m%60);};
+/* Duraciones en palabras: "8 h 25 min", "46 h", "1.464 h 30 min"; diferencias con signo: "+6 h 30 min" */
+const dur=m=>{m=Math.round(m);const h=Math.floor(m/60),r=m%60;return (h||!r?h.toLocaleString('es-PY')+' h':'')+(r?(h?' ':'')+r+' min':'');};
+const big=t=>t.replace(/ (h|min)\b/g,'<small> $1</small>'); // unidades más chicas en los números grandes
 const durW=m=>{m=Math.round(m);const h=Math.floor(m/60),r=m%60;return (h?h+' h':'')+(r?(h?' ':'')+r+' min':'')||'0 h';};
-const sdur=m=>{m=Math.round(m);if(!m)return '0:00';return (m>0?'+':'−')+dur(Math.abs(m));};
+const sdur=m=>{m=Math.round(m);if(!m)return '0 h';return (m>0?'+':'−')+dur(Math.abs(m));};
 const cls=m=>Math.round(m)>0?'over':Math.round(m)<0?'under':'zero';
 const LBL={over:'sobre el tope',under:'bajo el tope',zero:'en el tope'};
 const difH=m=>`<span class="dif ${cls(m)}" title="${LBL[cls(m)]}"><i></i>${sdur(m)}</span>`;
@@ -481,17 +483,17 @@ function renderResumen(){
   const hero=`<div class="hero">
       <div class="hcard hmain">
         <div class="t">${mes?'Mes · '+esc(mesNom()):'Semana tipo'} · ${U.f==='todos'?'todo el equipo':esc(ST[U.f][0].toLowerCase())}</div>
-        <div class="nums tn"><div><span>Diferencia contra el tope</span><b>${sdur(t.d)}</b></div><div><span>Horas trabajadas</span><b>${dur(t.h)}</b></div><div><span>Tope</span><b>${dur(t.t)}</b></div></div>
+        <div class="nums tn"><div><span>Diferencia contra el tope</span><b>${big(sdur(t.d))}</b></div><div><span>Horas trabajadas</span><b>${big(dur(t.h))}</b></div><div><span>Tope</span><b>${big(dur(t.t))}</b></div></div>
         <p>${frase}</p>
       </div>
       <div class="hcard hside">
-        <div class="hstats tn"><div><span>Personas</span><b>${t.n}</b></div><div><span>Turnos</span><b>${G.length}</b></div><div><span>${mes?'Días hábiles':'Promedio'}</span><b>${mes?mc.lv+mc.sa:dur(t.h/(t.n||1))}</b></div></div>
+        <div class="hstats tn"><div><span>Personas</span><b>${t.n}</b></div><div><span>Turnos</span><b>${G.length}</b></div><div><span>${mes?'Días hábiles':'Promedio'}</span><b>${mes?mc.lv+mc.sa:big(dur(t.h/(t.n||1)))}</b></div></div>
         <div class="dist" role="img" aria-label="${t.over} sobre el tope, ${t.zero} en el tope, ${t.under} bajo el tope">${t.over?`<i class="over" style="width:${pc(t.over)}%"></i>`:''}${t.zero?`<i class="zero" style="width:${pc(t.zero)}%"></i>`:''}${t.under?`<i class="under" style="width:${pc(t.under)}%"></i>`:''}</div>
         <div class="dleg tn"><span><i style="background:var(--over)"></i>${t.over} sobre el tope</span><span><i style="background:var(--ok)"></i>${t.zero} en el tope</span><span><i style="background:#F59E0B"></i>${t.under} bajo el tope</span></div>
         ${vac?`<div class="dleg"><span>${vac} ${vac===1?'puesto vacante incluido':'puestos vacantes incluidos'}</span></div>`:''}
       </div>
     </div>`;
-  const names=(g,c)=>{const p=g.p;return `<div class="g-names">${p.se&&p.ss?`<span class="pill j">Sábado ${esc(p.se)} – ${esc(p.ss)} · ${dur(c.sab)} h</span>`:'<span class="pill j">Sin sábado</span>'}<span class="pill j">Pausas ${+p.pausa||0} min</span>${c.esNoc?`<span class="pill noc">☾ ${durW(c.noc)} nocturnas por día: revisar si es jornada nocturna (${S.cfg.topes.nocturna} h)</span>`:''}${g.people.map(x=>x.n?`<span>${esc(x.n)}</span>`:'<span class="v">Vacante</span>').join('')}</div>`;};
+  const names=(g,c)=>{const p=g.p;return `<div class="g-names">${p.se&&p.ss?`<span class="pill j">Sábado ${esc(p.se)} – ${esc(p.ss)} · ${dur(c.sab)}</span>`:'<span class="pill j">Sin sábado</span>'}<span class="pill j">Pausas ${+p.pausa||0} min</span>${c.esNoc?`<span class="pill noc">☾ ${durW(c.noc)} nocturnas por día: revisar si es jornada nocturna (${S.cfg.topes.nocturna} h)</span>`:''}${g.people.map(x=>x.n?`<span>${esc(x.n)}</span>`:'<span class="v">Vacante</span>').join('')}</div>`;};
   let body;
   if(!mes){
     /* ── SEMANA: reloj de 24 h + semana tipo día por día + cobertura por hora ── */
@@ -504,9 +506,9 @@ function renderResumen(){
       :`<i class="nz" style="left:0;width:${pos(nf)}%"></i><i class="nz" style="left:${pos(ni)}%;width:${pos(1440-ni)}%"></i>`;
     const rows=G.map(g=>{const p=g.p,c=calc(p),n=g.people.length,open=U.open===g.k;
       return `<div class="g-row ${open?'open':''}" role="button" tabindex="0" data-k="${esc(g.k)}" aria-expanded="${open}">
-        <div class="g-lbl"><b class="tn">${esc(p.e)} – ${esc(p.s)}</b><small>${n} ${n===1?'persona':'personas'} · ${dur(c.dia)} h por día</small></div>
+        <div class="g-lbl"><b class="tn">${esc(p.e)} – ${esc(p.s)}</b><small>${n} ${n===1?'persona':'personas'} · ${dur(c.dia)} por día</small></div>
         <div class="track" aria-label="Lunes a viernes ${esc(p.e)} a ${esc(p.s)}${p.se?', sábado '+esc(p.se)+' a '+esc(p.ss):''}">${nz}${segs(toM(p.e),toM(p.s),'lv','Lun–Vie')}${p.se&&p.ss?segs(toM(p.se),toM(p.ss),'sa'):''}</div>
-        <div class="g-meter"><div class="lbl"><b class="tn">${dur(c.sem)} h</b><small>tope ${topeH(p)} h · ${JOR[p.jor]}</small></div>${meterHtml(c.sem,c.tope,c.dif)}
+        <div class="g-meter"><div class="lbl"><b class="tn">${dur(c.sem)}</b><small>tope ${topeH(p)} h · ${JOR[p.jor]}</small></div>${meterHtml(c.sem,c.tope,c.dif)}
           <div class="foot tn"><span>Por semana</span>${difH(c.dif)}</div></div>
         ${open?names(g,c):''}</div>`;}).join('');
     const ax=[0,2,4,6,8,10,12,14,16,18,20,22,24].map(h=>`<span style="left:${h/24*100}%">${pad(h)}</span>`).join('');
@@ -538,12 +540,12 @@ function renderResumen(){
     const td=new Date(),isCur=td.getFullYear()===y&&td.getMonth()===m-1;
     let cells=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map(d=>`<div class="h">${d}</div>`).join('')+'<div class="c x"></div>'.repeat(first);
     for(let d=1;d<=mesDias();d++){const w=new Date(y,m-1,d).getDay(),cl=w===0?'su':w===6?'sa':'lv',today=isCur&&td.getDate()===d?' today':'';
-      cells+=`<div class="c ${cl}${today}" title="${d} de ${MESES[m-1]}"><span class="n">${d}</span>${w===0?'<small>Libre</small>':w===6?(nSA?`<b class="tn">${dur(hSA)} h</b><small>${nSA} personas</small>`:'<small>Libre</small>'):`<b class="tn">${dur(hLV)} h</b><small>${L.length} personas</small>`}</div>`;}
+      cells+=`<div class="c ${cl}${today}" title="${d} de ${MESES[m-1]}"><span class="n">${d}</span>${w===0?'<small>Libre</small>':w===6?(nSA?`<b class="tn">${dur(hSA)}</b><small>${nSA} personas</small>`:'<small>Libre</small>'):`<b class="tn">${dur(hLV)}</b><small>${L.length} personas</small>`}</div>`;}
     const rows=G.map(g=>{const p=g.p,c=calc(p),n=g.people.length,open=U.open===g.k;
       return `<div class="g-row mo ${open?'open':''}" role="button" tabindex="0" data-k="${esc(g.k)}" aria-expanded="${open}">
         <div class="g-lbl"><b class="tn">${esc(p.e)} – ${esc(p.s)}</b><small>${n} ${n===1?'persona':'personas'} · ${JOR[p.jor]}</small></div>
-        <div class="g-mid tn"><b>${mc.lv}</b> días × ${dur(c.dia)} h${c.sab?` + <b>${mc.sa}</b> sábados × ${dur(c.sab)} h`:' · sin sábados'} = <b>${dur(c.mes)} h</b> por persona</div>
-        <div class="g-meter"><div class="lbl"><b class="tn">${dur(c.mes)} h</b><small>tope ${dur(c.topeMes)} h</small></div>${meterHtml(c.mes,c.topeMes,c.difMes)}
+        <div class="g-mid tn"><b>${mc.lv}</b> días × ${dur(c.dia)}${c.sab?` + <b>${mc.sa}</b> sábados × ${dur(c.sab)}`:' · sin sábados'} = <b>${dur(c.mes)}</b> por persona</div>
+        <div class="g-meter"><div class="lbl"><b class="tn">${dur(c.mes)}</b><small>tope ${dur(c.topeMes)}</small></div>${meterHtml(c.mes,c.topeMes,c.difMes)}
           <div class="foot tn"><span>En el mes</span>${difH(c.difMes)}</div></div>
         ${open?names(g,c):''}</div>`;}).join('');
     body=`<div class="card">
