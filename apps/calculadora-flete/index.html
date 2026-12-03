@@ -2594,6 +2594,12 @@ const _ZONAS=[
   {n:'CAAZAPA',cat:'interior'},{n:'VILLARRICA',cat:'interior'},{n:'CHACO',cat:'interior'},
   {n:'PR13 Cordillera',cat:'interior'},{n:'PR15 Paraguarí',cat:'interior'}
 ];
+/* Subzonas: NORTE / SUR / ESTE se detallan. Se guardan en el mismo texto de la
+   zona ("NORTE: N1, N3") para que lleguen solas a registros, detalle e impresión. */
+const _ZSUB={NORTE:['N1','N2','N3','N4','C1'],SUR:['S1','S2','S3','S4','S5'],ESTE:['E1','E2','E3','G1','G2']};
+function _zonaBase(z){return String(z==null?'':z).split(':')[0].trim();}
+function _zonaSubs(z){const t=String(z==null?'':z),i=t.indexOf(':');if(i<0)return [];const ok=_ZSUB[_zonaBase(t)]||[];return t.slice(i+1).split(',').map(x=>x.trim()).filter(x=>ok.indexOf(x)>=0);}
+function _zonaArma(base,subs){const ok=_ZSUB[base]||[];const l=ok.filter(x=>(subs||[]).indexOf(x)>=0);return l.length?base+': '+l.join(', '):base;}
 function _zonasFor(seg){return seg==='interior'?_ZONAS.filter(z=>z.cat==='interior'):seg==='local'?_ZONAS.filter(z=>z.cat==='local'):_ZONAS;}
 
 /* ── Zonas: Local admite varias, el resto una sola ──────────────────────
@@ -2633,8 +2639,15 @@ function _abrirZonas(btn,obj,onDone,opts){
     options:()=>_zonasFor(seg).map(z=>({v:z.n,label:z.n,del:opts.del!==false})) };
   if(!_multiZona(seg)){
     openChipPop(btn,Object.assign({},base,{
-      value:_zonasDe(obj)[0]||'',
-      onPick:v=>{ _setZonas(obj,[v],seg); onDone(false); }
+      value:_zonaBase(_zonasDe(obj)[0]||''),
+      onPick:v=>{
+        if(!_ZSUB[v]){ _setZonas(obj,[v],seg); onDone(false); return; }
+        const prev=_zonasDe(obj)[0]||'';
+        _setZonas(obj,[_zonaArma(v,_zonaBase(prev)===v?_zonaSubs(prev):[])],seg);
+        if(!btn.isConnected){ onDone(false); return; }
+        onDone(true);
+        setTimeout(function(){ _abrirSubzonas(btn,obj,v,seg,onDone,opts); },0);
+      }
     }));
     return;
   }
@@ -2645,6 +2658,20 @@ function _abrirZonas(btn,obj,onDone,opts){
     onToggle:v=>{ const z=_zonasDe(obj), i=z.indexOf(v); if(i>=0)z.splice(i,1); else z.push(v); _setZonas(obj,z,seg); if(opts.draft!==false)_cfDraftSchedule(); onDone(true); },
     onClose:()=>onDone(false)
   }));
+}
+
+function _abrirSubzonas(btn,obj,base,seg,onDone,opts){
+  if(!btn.isConnected){ onDone(false); return; }
+  if(window.gsap&&_chipPop)gsap.killTweensOf(_chipPop);   // que el cierre anterior no apague este
+  openChipPop(btn,{
+    multi:true,
+    hint:base+' · elegí las zonas',
+    value:()=>_zonaSubs(_zonasDe(obj)[0]||''),
+    options:_ZSUB[base].map(x=>({v:x,label:x})),
+    onToggle:x=>{ const l=_zonaSubs(_zonasDe(obj)[0]||''), i=l.indexOf(x); if(i>=0)l.splice(i,1); else l.push(x);
+      _setZonas(obj,[_zonaArma(base,l)],seg); if(opts.draft!==false)_cfDraftSchedule(); onDone(true); },
+    onClose:()=>onDone(false)
+  });
 }
 
 /* ── Persist (Supabase) ──────────────────────────── */
@@ -3797,7 +3824,7 @@ function _openRepartidorPop(anchor,cl,keyboard,initialQuery){
 document.getElementById('clientesTbody').addEventListener('click',e=>{
   const segb=e.target.closest('.cl-segbtn');
   if(segb){const cl=currentReparto.clientes.find(c=>c.id===+segb.dataset.clid);if(!cl)return;
-    openChipPop(segb,{keyboard:e.detail===0,value:cl.seg||'local',options:[{v:'local',label:'Local',dot:'#0B5F8D'},{v:'interior',label:'Interior',dot:'#F97316'},{v:'servicios',label:'Servicios',dot:'#10B981'},{v:'transportadora',label:'Transportadora',dot:'#7c3aed'}],onPick:v=>{cl.seg=v;_setZonas(cl,_zonasDe(cl).filter(z=>_zonasFor(v).some(x=>x.n===z)),v);renderClientesTable();}});return;}
+    openChipPop(segb,{keyboard:e.detail===0,value:cl.seg||'local',options:[{v:'local',label:'Local',dot:'#0B5F8D'},{v:'interior',label:'Interior',dot:'#F97316'},{v:'servicios',label:'Servicios',dot:'#10B981'},{v:'transportadora',label:'Transportadora',dot:'#7c3aed'}],onPick:v=>{cl.seg=v;_setZonas(cl,_zonasDe(cl).filter(z=>_zonasFor(v).some(x=>x.n===_zonaBase(z))),v);renderClientesTable();}});return;}
   const repb=e.target.closest('.cl-repbtn');
   if(repb){const cl=currentReparto.clientes.find(c=>c.id===+repb.dataset.clid);if(!cl)return;
     _openRepartidorPop(repb,cl,e.detail===0);return;}
@@ -5646,7 +5673,7 @@ function calOpenPick(btn){
       onAdd:q=>{if(q){_setZonas(w,_zonasDe(w).concat([q]));rerender();}},
       onDelete:v=>{_closeChipPop();_cfConfirm('¿Quitar la zona?','<b>'+esc(v)+'</b> se quita de la lista (solo en esta sesión).',()=>{const i=_ZONAS.findIndex(z=>z.n===v);if(i>=0)_ZONAS.splice(i,1);_setZonas(w,_zonasDe(w).filter(z=>z!==v));rerender();},'Sí, quitar');}});
   }else if(kind==='seg'){
-    openChipPop(btn,{value:w.seg||'local',options:[{v:'local',label:'Local',dot:'#0B5F8D'},{v:'interior',label:'Interior',dot:'#F97316'},{v:'servicios',label:'Servicios',dot:'#10B981'},{v:'transportadora',label:'Transportadora',dot:'#7c3aed'}],onPick:v=>{w.seg=v;if(v!=='interior')w.fijo=false;else if(w.fijo===undefined||w.fijo===null)w.fijo=!(+w.km>0&&+w.precioKm>0);_setZonas(w,_zonasDe(w).filter(z=>_zonasFor(v).some(x=>x.n===z)),v);rerender();}});
+    openChipPop(btn,{value:w.seg||'local',options:[{v:'local',label:'Local',dot:'#0B5F8D'},{v:'interior',label:'Interior',dot:'#F97316'},{v:'servicios',label:'Servicios',dot:'#10B981'},{v:'transportadora',label:'Transportadora',dot:'#7c3aed'}],onPick:v=>{w.seg=v;if(v!=='interior')w.fijo=false;else if(w.fijo===undefined||w.fijo===null)w.fijo=!(+w.km>0&&+w.precioKm>0);_setZonas(w,_zonasDe(w).filter(z=>_zonasFor(v).some(x=>x.n===_zonaBase(z))),v);rerender();}});
   }
 }
 // Une automáticamente todos los repartos del día en uno solo (sin render; devuelve true si unió)
@@ -9302,7 +9329,7 @@ function _cfZonas(mk,seg){const map={};(repartos||[]).forEach(r=>{if(mk&&(r.fech
   // Una línea Local puede cubrir varias zonas. El monto, el flete y el peso se
   // reparten en partes iguales para que el total del reporte siga cerrando con
   // el total real en vez de inflarse.
-  const zs=_zonasDe(c), lista=zs.length?zs:['Sin zona'], n=lista.length;
+  const zs=_zonasDe(c).map(_zonaBase), lista=zs.length?zs:['Sin zona'], n=lista.length;
   const monto=(+c.monto||0)/n, flete=_cfFleteVal(c)/n, peso=(+c.peso||0)/n;
   lista.forEach(function(z){ const o=map[z]||(map[z]={zona:z,monto:0,flete:0,peso:0}); o.monto+=monto; o.flete+=flete; o.peso+=peso; });
 });});return Object.values(map).map(z=>({zona:z.zona,monto:z.monto,flete:z.flete,peso:z.peso,incidencia:z.monto>0?z.flete/z.monto:0})).sort((a,b)=>b.monto-a.monto);}
@@ -11349,7 +11376,7 @@ function _rrOpenDetail(g,periodLbl,wkObj){
   bd.addEventListener('dragstart',e=>{const row=e.target.closest('.rrv-row[draggable="true"]');if(!row)return;_dragUid=+row.dataset.edituid;try{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(_dragUid));}catch(_){}row.classList.add('rre-dragging');const b=_dragBoard();if(b)requestAnimationFrame(()=>b.classList.add('is-dragging'));});
   bd.addEventListener('dragend',()=>{_dragUid=null;const b=_dragBoard();if(b)b.classList.remove('is-dragging');bd.querySelectorAll('.rre-dragging').forEach(r=>r.classList.remove('rre-dragging'));bd.querySelectorAll('.rre-col.drag-over').forEach(c=>c.classList.remove('drag-over'));});
   bd.addEventListener('dragover',e=>{if(_dragUid==null)return;const col=e.target.closest('.rre-col[data-seg]');if(!col||col.dataset.seg==='transportadora')return;e.preventDefault();try{e.dataTransfer.dropEffect='move';}catch(_){}bd.querySelectorAll('.rre-col.drag-over').forEach(c=>{if(c!==col)c.classList.remove('drag-over');});col.classList.add('drag-over');});
-  bd.addEventListener('drop',e=>{if(_dragUid==null)return;const col=e.target.closest('.rre-col[data-seg]');if(!col)return;e.preventDefault();const sk=col.dataset.seg,w=W(_dragUid);col.classList.remove('drag-over');_dragUid=null;if(!w||sk==='transportadora'||w.seg==='transportadora'||w.seg===sk)return;w.seg=sk;w.fijo=(sk==='interior');if(w.zona&&!_zonasFor(sk).some(z=>z.n===w.zona))w.zona=null;ensureKm(w);selUid=null;render('rows');if(!work.some(x=>x.edit||x.isNew))save(null,false,true);});
+  bd.addEventListener('drop',e=>{if(_dragUid==null)return;const col=e.target.closest('.rre-col[data-seg]');if(!col)return;e.preventDefault();const sk=col.dataset.seg,w=W(_dragUid);col.classList.remove('drag-over');_dragUid=null;if(!w||sk==='transportadora'||w.seg==='transportadora'||w.seg===sk)return;w.seg=sk;w.fijo=(sk==='interior');if(w.zona&&!_zonasFor(sk).some(z=>z.n===_zonaBase(w.zona)))w.zona=null;ensureKm(w);selUid=null;render('rows');if(!work.some(x=>x.edit||x.isNew))save(null,false,true);});
   function goBack(){closeTruckDrop(true);
     // Vuelve al mismo alcance, búsqueda y scroll que había antes de abrir el detalle.
     if(_rrBack){_rrWeek=_rrBack.week;_rrDay=_rrBack.day;_rrFac=_rrBack.fac;_rrQ=_rrBack.q;_rrScroll=_rrBack.scroll;_rrBack=null;}
@@ -11677,7 +11704,7 @@ function _rrOpenDetail(g,periodLbl,wkObj){
       '<div class="rrd-total__stat"><span class="rrd-ktile__ic">'+(_soloServicios()?WRENCHICON:TRUCKICON)+'</span><div class="rrd-ktile__tx"><small>'+(_soloServicios()?'Servicios':'Camiones')+'</small><b>'+_nnum(nCam)+'</b></div></div>'+
       '</div>';
     return '<div class="rrd-resumen-bar">'+aprobTile+facTile+totalTile+'</div>';}
-  function _dashChart(items,isServ){const zc={};items.forEach(w=>{const z=w.zona||(isServ&&w.obs)||'—';if(z&&z!=='—')zc[z]=(zc[z]||0)+1;});const zarr=Object.keys(zc).map(z=>({z,n:zc[z]})).sort((a,b)=>b.n-a.n).slice(0,7);const zmax=Math.max(1,...zarr.map(x=>x.n));return '<div class="rrd-card rrd-zonas"><div class="rrd-card__t">'+(isServ?'Servicios más frecuentes':'Zonas más frecuentes')+'</div>'+(zarr.length?zarr.map(x=>'<div class="rrd-zrow"><span class="rrd-zname" title="'+_escp(x.z)+'">'+_escp(x.z)+'</span><div class="rrd-ztrack"><div class="rrd-zfill" style="width:'+Math.max(9,x.n/zmax*100).toFixed(1)+'%"></div></div><span class="rrd-zn">'+x.n+'</span></div>').join(''):'<div class="rrd-zempty">Sin datos</div>')+'</div>';}
+  function _dashChart(items,isServ){const zc={};items.forEach(w=>{const z=_zonaBase(w.zona)||(isServ&&w.obs)||'—';if(z&&z!=='—')zc[z]=(zc[z]||0)+1;});const zarr=Object.keys(zc).map(z=>({z,n:zc[z]})).sort((a,b)=>b.n-a.n).slice(0,7);const zmax=Math.max(1,...zarr.map(x=>x.n));return '<div class="rrd-card rrd-zonas"><div class="rrd-card__t">'+(isServ?'Servicios más frecuentes':'Zonas más frecuentes')+'</div>'+(zarr.length?zarr.map(x=>'<div class="rrd-zrow"><span class="rrd-zname" title="'+_escp(x.z)+'">'+_escp(x.z)+'</span><div class="rrd-ztrack"><div class="rrd-zfill" style="width:'+Math.max(9,x.n/zmax*100).toFixed(1)+'%"></div></div><span class="rrd-zn">'+x.n+'</span></div>').join(''):'<div class="rrd-zempty">Sin datos</div>')+'</div>';}
   // Pestañas de segmento (se muestran en la barra superior, centradas)
   function dashTabs(){
     const preview=dashPreview();
