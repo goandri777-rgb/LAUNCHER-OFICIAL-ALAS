@@ -592,6 +592,15 @@ textarea.fi{height:70px;padding:10px 13px;resize:vertical}
 .vi.vrow:hover{background:#F6FAFD;box-shadow:none;transform:none}
 .vr-n{min-width:0;display:flex;flex-direction:column;gap:2px}
 .vr-n b{font-size:12.5px;font-weight:700;color:var(--gray-700);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Vacaciones completas: tilde verde, texto y barras en verde */
+.okc{width:15px;height:15px;flex:none;display:inline-block;vertical-align:-3px;margin-right:6px}
+.tl-pr.ok .tl-p small,.vrow.ok .vr-n small{color:#15803d;font-weight:700}
+.tl-pr.ok .tl-track{background-color:rgba(22,163,74,.035)}
+.tl-bar.okb,.tl-bar.okb:hover,.tl-bar.okb.done,.tl-bar.okb.cur{opacity:1;background:#16A34A;color:#fff;box-shadow:0 6px 14px -8px #16A34A;filter:none}
+.tl-bar.okb:hover{background:#15803d}
+.tl-bar.okb em{color:rgba(255,255,255,.85);opacity:1}
+.tl-bar.okb.cur span::before{background:#fff}
+.tl-bar.okb.sal{background:#fff;color:#15803d;border:1.5px dashed #16A34A;box-shadow:none}
 .vr-n small{display:flex;align-items:center;gap:5px;font-size:10.5px;font-weight:600;color:var(--gray-400);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vr-n small i{width:6px;height:6px;border-radius:50%;background:var(--c);flex-shrink:0}
 .vr-f{display:flex;flex-direction:column;gap:2px;font-size:12px;font-weight:700;color:var(--gray-600);white-space:nowrap}
@@ -1131,6 +1140,10 @@ const shortName=n=>{const w=String(n||"").replace(/,/g," ").split(/\s+/).filter(
 const person=id=>S.people.find(p=>p.id===id);
 const usadoApp=p=>S.events.filter(e=>e.pid===p.id&&e.desc).reduce((a,e)=>a+(+e.dias||0),0);
 const disp=p=>(+p.saldo||0)-usadoApp(p);
+/* Cumplió todas sus vacaciones: no le queda saldo y ya se tomó días (los ingresos nuevos sin días no cuentan). */
+const done=p=>disp(p)<=0&&((+p.usados||0)>0||usadoApp(p)>0);
+const OK_C="#16A34A";
+const IC_OK='<svg class="okc" viewBox="0 0 24 24" aria-label="Vacaciones completas"><circle cx="12" cy="12" r="10" fill="#16A34A"/><path d="M7 12.4l3.3 3.3L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const evStat=e=>e.hasta<TODAY?"done":e.desde<=TODAY?"cur":"prog";
 const ST_L={done:"Gozada",cur:"En curso",prog:"Programada",sal:"Salida prevista"};
 const nextOut=p=>{const f=S.events.filter(e=>e.pid===p.id&&e.hasta>=TODAY).sort((a,b)=>a.desde<b.desde?-1:1)[0];
@@ -1253,11 +1266,11 @@ function renderTL(dir){
   let h=`<div class="tl-row tl-head"><div class="tl-lab">${pids.length} colaborador${pids.length===1?"":"es"}</div><div class="tl-days">${days.map(d=>{const w=dow(d);return `<div class="tl-d${w===0||w===6?" we":""}${d===TODAY?" td":""}"><small>${"DLMMJVS"[w]}</small><b>${+d.slice(8)}</b></div>`;}).join("")}</div></div>`;
   keys.forEach(k=>{const g=groups[k],s0=sec(g.p0.sector);
     h+=`<div class="tl-grp" style="--c:${s0.c}"><i></i>${esc(s0.l)}${g.p0.area?` <span>· ${esc(g.p0.area)}</span>`:""}<small>${g.ps.length}</small></div>`;
-    g.ps.sort((p,q)=>first(p)<first(q)?-1:1).forEach(p=>{const c=sec(p.sector).c;
+    g.ps.sort((p,q)=>first(p)<first(q)?-1:1).forEach(p=>{const ok=done(p),c=ok?OK_C:sec(p.sector).c;
       const bars=evs.filter(e=>e.pid===p.id).map(e=>{const i0=idx(e.desde),i1=idx(e.hasta),st=evStat(e);
-        return `<span class="tl-bar ${st}${e.desde<a?" cl":""}${e.hasta>b?" cr":""}" data-ev="${e.id}" style="--c:${c};left:calc(${i0/nd*100}% + 3px);width:calc(${(i1-i0+1)/nd*100}% - 6px)" title="${esc(p.name)} · ${dm(e.desde)} al ${dm(e.hasta)} · ${e.dias} días"><span>${dm(e.desde)} – ${dm(e.hasta)}</span><em>${e.dias} días</em></span>`;}).join("")
+        return `<span class="tl-bar ${st}${ok?" okb":""}${e.desde<a?" cl":""}${e.hasta>b?" cr":""}" data-ev="${e.id}" style="--c:${c};left:calc(${i0/nd*100}% + 3px);width:calc(${(i1-i0+1)/nd*100}% - 6px)" title="${esc(p.name)} · ${dm(e.desde)} al ${dm(e.hasta)} · ${e.dias} días${ok?" · vacaciones completas":""}"><span>${dm(e.desde)} – ${dm(e.hasta)}</span><em>${e.dias} días</em></span>`;}).join("")
         +(p.salida&&p.salida>=a&&p.salida<=b?`<span class="tl-bar sal" data-pp="${p.id}" style="--c:${c};left:calc(${idx(p.salida)/nd*100}% + 3px);width:calc(${Math.min(4,nd-idx(p.salida))/nd*100}% - 6px)" title="Salida prevista ${dm(p.salida)}, sin fecha de regreso"><span>Sale ${dm(p.salida)}</span></span>`:"");
-      h+=`<div class="tl-row tl-pr"><div class="tl-p" data-open="${p.id}" title="${esc(p.name)}"><b>${esc(tc(p.name))}</b><small>${fmtN.format(disp(p))} días pendientes</small></div><div class="tl-track" data-pid="${p.id}">${cells}${bars}</div></div>`;});});
+      h+=`<div class="tl-row tl-pr${ok?" ok":""}"><div class="tl-p" data-open="${p.id}" title="${esc(p.name)}${ok?" · vacaciones completas":""}"><b>${ok?IC_OK:""}${esc(tc(p.name))}</b><small>${ok?"Vacaciones completas":fmtN.format(disp(p))+" días pendientes"}</small></div><div class="tl-track" data-pid="${p.id}">${cells}${bars}</div></div>`;});});
   const ti=days.indexOf(TODAY);
   if(ti>=0)h+=`<div class="tl-now" style="--i:${ti}"><span>Hoy</span></div>`;
   box.innerHTML=h;
@@ -1308,10 +1321,10 @@ function renderSide(anim){
   const ord={cur:0,prog:1,sal:2,done:3};
   items.sort((x,y)=>ord[x.st]-ord[y.st]||((x.e?x.e.desde:x.p.salida)<(y.e?y.e.desde:y.p.salida)?-1:1));
   const L=$("#sideList");
-  L.innerHTML=items.length?`<div class="vt-h"><span>Colaborador</span><span>Período</span><span class="r">Días</span></div>`+items.map(({e,p,st})=>{const s=sec(p.sector);
+  L.innerHTML=items.length?`<div class="vt-h"><span>Colaborador</span><span>Período</span><span class="r">Días</span></div>`+items.map(({e,p,st})=>{const s=sec(p.sector),ok=done(p);
     const fechas=e?`${dm(e.desde)} – ${dm(e.hasta)}`:`Sale ${dm(p.salida)}`;
-    return `<button type="button" class="vi vrow" style="--c:${s.c}" ${e?`data-ev="${e.id}"`:`data-pp="${p.id}"`} title="${esc(p.name)}">
-      <span class="vr-n"><b>${esc(tc(p.name))}</b><small><i></i>${esc(p.area||s.l)}</small></span>
+    return `<button type="button" class="vi vrow${ok?" ok":""}" style="--c:${ok?OK_C:s.c}" ${e?`data-ev="${e.id}"`:`data-pp="${p.id}"`} title="${esc(p.name)}${ok?" · vacaciones completas":""}">
+      <span class="vr-n"><b>${ok?IC_OK:""}${esc(tc(p.name))}</b><small><i></i>${ok?"Vacaciones completas":esc(p.area||s.l)}</small></span>
       <span class="vr-f tn">${fechas}<small class="st-${st}">${ST_L[st]}</small></span>
       <span class="vr-d tn">${e?e.dias:"—"}</span></button>`;}).join("")
     :`<div class="empty"><b>${q?"Sin resultados":"Sin vacaciones"}</b>${q?"Probá con otro nombre o C.I.":"Tocá un día del calendario para registrar."}</div>`;
