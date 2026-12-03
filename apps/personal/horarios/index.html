@@ -214,7 +214,7 @@ tbody tr:hover{background:#F6FAFD}
 tr.grp td{background:var(--gray-50);font-size:12px;font-weight:800;color:var(--primary);text-align:left;padding:7px 16px}
 .who b{display:block;color:var(--gray-900);font-weight:700}
 .who small{color:var(--gray-500);font-size:11.5px}
-.vac b{color:var(--gray-400);font-style:italic}
+tr.vac b{color:var(--gray-400);font-style:italic}
 .ed{width:32px;height:32px;border-radius:9px;display:inline-grid;place-items:center;color:var(--gray-500)}
 .ed:hover{background:var(--gray-100);color:var(--primary)}
 .ed svg{width:16px;height:16px}
@@ -240,12 +240,51 @@ tr.grp td{background:var(--gray-50);font-size:12px;font-weight:800;color:var(--p
 .file b{color:var(--gray-900)}.file small{display:block;color:var(--gray-500);margin-top:2px}
 
 .view{display:none}.view.on{display:block}
+/* Resumen simple */
+.hbig{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:10px 0 8px}
+.hbig b{font-size:42px;font-weight:800;letter-spacing:-1px;line-height:1}
+.hbig b small{font-size:.5em;font-weight:700;opacity:.8;letter-spacing:0}
+.hbig span{font-size:16px;font-weight:700;color:rgba(255,255,255,.85)}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:14px}
+.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:14px;border:1px solid var(--gray-200);background:#fff;padding:12px 8px;transition:border-color .2s,box-shadow .2s,transform .2s}
+.tile:hover{border-color:#9cc3df;box-shadow:0 8px 20px -14px rgba(11,95,141,.6);transform:translateY(-2px)}
+.tile.on{border-color:var(--primary);box-shadow:0 0 0 3px #EAF3FA}
+.tile i{width:10px;height:10px;border-radius:50%}
+.tile b{font-size:28px;font-weight:800;color:var(--gray-900);line-height:1.1}
+.tile span{font-size:12px;font-weight:700;color:var(--gray-600)}
+.ins{display:flex;flex-direction:column;gap:8px;padding:6px 16px 16px}
+.rv{display:grid;grid-template-columns:36px 1fr auto;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;border:1px solid var(--gray-100);background:var(--gray-50)}
+.rv .ic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center}
+.rv .ic svg{width:18px;height:18px}
+.rv.over .ic{background:var(--over-bg);color:var(--over)}.rv.under .ic{background:var(--under-bg);color:var(--under)}
+.rv.noc .ic{background:var(--night-bg);color:var(--night)}.rv.vac .ic{background:#EEF5FB;color:var(--primary)}.rv.ok .ic{background:var(--ok-bg);color:var(--ok)}
+.rv .h{font-size:13.5px;color:var(--gray-700)}.rv .h b{color:var(--gray-900)}
+.rv .s{font-size:12.5px;color:var(--gray-500);margin-top:2px}.rv .s b{color:var(--over)}
+.tl{padding:4px 16px 14px}
+.tr2{display:grid;grid-template-columns:118px 120px minmax(0,1fr) 96px 110px;align-items:center;gap:14px;width:100%;padding:10px 8px;border-radius:12px;text-align:left;transition:background .15s}
+.tr2:hover{background:#F6FAFD}
+.tr2>b{font-size:15px;color:var(--gray-900)}
+.tr2 .np{font-size:12.5px;color:var(--gray-500);font-weight:600}.tr2 .df{text-align:right}
+.mini{position:relative;height:12px;border-radius:6px;background:var(--gray-100);overflow:hidden}
+.mini i{position:absolute;top:0;bottom:0}
+.mini .nz{background:repeating-linear-gradient(135deg,rgba(51,74,117,.16) 0 3px,rgba(51,74,117,.04) 3px 6px)}
+.mini .lv{border-radius:6px;background:linear-gradient(90deg,#1478b8,#0B5F8D)}
+.tlx{display:grid;grid-template-columns:118px 120px minmax(0,1fr) 96px 110px;gap:14px;padding:0 8px;font-size:10.5px;font-weight:700;color:var(--gray-400)}
+.tlx .ax{display:flex;justify-content:space-between}.tlx em{font-style:normal}
+.tkc{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 10px 0 12px;margin-right:10px;border-radius:999px;background:var(--primary);color:#fff;font-size:12px;font-weight:700}
+.tkc span{font-size:11px;opacity:.8}
+td.pd .tp+small{display:block;font-size:11px;color:var(--gray-400);font-weight:600;margin-top:3px}
+@media (max-width:900px){.tr2{grid-template-columns:100px 1fr auto}.tr2 .mini,.tr2 .np{display:none}.tiles{grid-template-columns:repeat(3,1fr)}.rv{grid-template-columns:36px 1fr}.rv .btn{grid-column:2;justify-self:start}}
+
 /* Tabla de personas */
 .whoc{display:flex;align-items:center;gap:11px}
 .av{width:34px;height:34px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:12px;font-weight:800;color:var(--primary);background:linear-gradient(135deg,#EAF3FA,#D6E8F5);box-shadow:inset 0 0 0 1px rgba(11,95,141,.12)}
-.vac .av{background:var(--gray-100);color:var(--gray-400);box-shadow:inset 0 0 0 1px var(--gray-200)}
+tr.vac .av{background:var(--gray-100);color:var(--gray-400);box-shadow:inset 0 0 0 1px var(--gray-200)}
 .who b{display:block;color:var(--gray-900);font-weight:700}
 td.ci{color:var(--gray-600);font-weight:600}
+.tp{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.tp svg{width:13px;height:13px}
+.tp.md{background:#EEF1F8;color:#334A75}.tp.mn{background:#FFF7E0;color:#9A6B00}.tp.td{background:#FFF1E6;color:#B4540A}.tp.nc{background:#E9ECF5;color:#1E2B4A}
 td.pd small{display:block;font-size:11px;color:var(--gray-400);font-weight:600;margin-top:1px}
 #tbl th,#tbl td{padding-left:10px;padding-right:10px}
 .cg{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;font-size:11.5px;font-weight:700;color:#0B5F8D;background:#EEF5FB;border:1px solid #DCEAF5;white-space:nowrap}
@@ -307,8 +346,8 @@ tr.grp td{padding:9px 16px}
   <main class="system-shell">
     <nav class="sidebar-wave" aria-label="Menú">
       <div class="sidebar-icons">
-        <button class="sidebar-icon active" type="button" data-view="resumen" aria-label="Resumen"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="tooltip">Resumen</span></button>
-        <button class="sidebar-icon" type="button" data-view="personas" aria-label="Equipo de fábrica"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg><span class="tooltip">Equipo de fábrica</span></button>
+        <button class="sidebar-icon active" type="button" data-view="personas" aria-label="Equipo de fábrica"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg><span class="tooltip">Equipo de fábrica</span></button>
+        <button class="sidebar-icon" type="button" data-view="resumen" aria-label="Resumen"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="tooltip">Resumen</span></button>
         <button class="sidebar-icon" type="button" data-view="config" aria-label="Configuración"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg><span class="tooltip">Configuración</span></button>
         <div class="sidebar-spacer"></div>
         <button class="sidebar-icon" type="button" id="btnBack" aria-label="Volver"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M11 15l-3-3m0 0l3-3m-3 3h8M3 12a9 9 0 1118 0 9 9 0 01-18 0z"/></svg><span class="tooltip">Volver al menú</span></button>
@@ -333,11 +372,11 @@ tr.grp td{padding:9px 16px}
           <div class="seg2" id="stSeg" role="group" aria-label="Filtrar por estado"></div>
         </div>
 
-        <section class="view on" id="v-resumen">
+        <section class="view" id="v-resumen">
           <div id="resumen"></div>
         </section>
 
-        <section class="view" id="v-personas">
+        <section class="view on" id="v-personas">
           <div class="panel">
             <div class="ptools">
               <div class="seg2 cargos" id="cgSeg" role="group" aria-label="Filtrar por cargo"></div>
@@ -428,7 +467,7 @@ let S;try{S=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){}
 if(S&&S.sc&&!S.people){S={v:2,people:(S.sc.original&&S.sc.original.people||[]).map(p=>{const q={...p,jor:p.jor||jorDe(p.tope)};delete q.tope;return q;}),mes:S.mes,file:S.file,at:S.at};}
 if(!S||!Array.isArray(S.people))S={v:2,people:[]};
 S.v=2;S.mes=S.mes||curMonth;S.cfg=Object.assign({},CFG0,S.cfg||{});S.cfg.topes=Object.assign({},CFG0.topes,S.cfg.topes||{});
-const U={view:'resumen',per:'sem',f:'todos',q:'',open:null,cargo:''};
+const U={view:'personas',per:'sem',f:'todos',q:'',open:null,cargo:'',tk:''};
 function save(){localStorage.setItem(KEY,JSON.stringify(S));}
 const P=()=>S.people;
 
@@ -473,16 +512,10 @@ function fxView(el){if(!MOTION()||!el)return;gsap.fromTo(el,{opacity:0,y:10},{op
 function fxResumen(){if(!MOTION())return;const r=$('#resumen'),q=x=>r.querySelectorAll(x);
   gsap.from(q('.hcard,.card'),{y:18,opacity:0,duration:.55,stagger:.08,ease:'power3.out',clearProps:'transform,opacity'});
   q('[data-cu]').forEach(countUp);
-  gsap.from(q('.dist i'),{scaleX:0,transformOrigin:'left center',duration:.8,stagger:.1,ease:'power3.out',delay:.2,clearProps:'transform'});
-  gsap.from(q('.g-row'),{x:-12,opacity:0,duration:.45,stagger:.05,ease:'power2.out',delay:.15,clearProps:'transform,opacity'});
-  gsap.fromTo(q('.track .lv,.track .sa'),{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)',duration:.8,stagger:.035,ease:'power3.out',delay:.3,clearProps:'clipPath'});
-  gsap.from(q('.meter i'),{scaleX:0,transformOrigin:'left center',duration:.85,stagger:.035,ease:'power2.out',delay:.4,clearProps:'transform'});
-  gsap.from(q('.wk tbody tr'),{opacity:0,y:8,duration:.4,stagger:.045,ease:'power2.out',delay:.35,clearProps:'transform,opacity'});
-  gsap.from(q('.wk .d u'),{scaleX:0,duration:.6,stagger:.01,ease:'power2.out',delay:.5,clearProps:'transform'});
-  gsap.from(q('.cov i'),{scaleY:0,transformOrigin:'center bottom',duration:.6,stagger:.02,ease:'power2.out',delay:.4,clearProps:'transform'});
-  gsap.from(q('.cov b'),{opacity:0,duration:.4,stagger:.02,delay:.7,clearProps:'opacity'});
-  gsap.from(q('.cal .c:not(.x)'),{scale:.9,opacity:0,duration:.35,stagger:.012,ease:'back.out(1.6)',delay:.2,clearProps:'transform,opacity'});
-  gsap.from(q('.msum div'),{y:8,opacity:0,duration:.4,stagger:.06,delay:.5,clearProps:'transform,opacity'});}
+  gsap.from(q('.tile'),{y:10,opacity:0,duration:.45,stagger:.07,delay:.15,ease:'back.out(1.6)',clearProps:'transform,opacity'});
+  gsap.from(q('.rv'),{x:-14,opacity:0,duration:.45,stagger:.07,delay:.25,ease:'power2.out',clearProps:'transform,opacity'});
+  gsap.from(q('.tr2'),{y:8,opacity:0,duration:.4,stagger:.05,delay:.35,ease:'power2.out',clearProps:'transform,opacity'});
+  gsap.fromTo(q('.mini .lv'),{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)',duration:.8,stagger:.05,delay:.45,ease:'power3.out',clearProps:'clipPath'});}
 function fxNames(){if(!MOTION())return;gsap.from($$('.g-row.open .g-names>*'),{opacity:0,y:6,duration:.3,stagger:.015,ease:'power2.out',clearProps:'transform,opacity'});}
 function fxRows(){if(!MOTION())return;
   gsap.from($$('#tbl tbody tr').slice(0,45),{opacity:0,y:8,duration:.35,stagger:.016,ease:'power2.out',clearProps:'transform,opacity'});
@@ -519,95 +552,66 @@ function renderResumen(anim=true){
   if(!P().length){$('#resumen').innerHTML=emptyHtml();return;}
   const L=FL();
   if(!L.length){$('#resumen').innerHTML='<div class="card"><div class="empty"><p>Nadie coincide con el filtro.</p></div></div>';return;}
-  const t=totals(L),G=shifts(L),vac=L.filter(p=>!p.n).length,mes=U.per==='mes',k=cls(t.d),mc=mesCuenta();
-  const per=mes?'en '+mesNom():'por semana';
-  const frase=k==='zero'?`Con estos horarios se trabaja <b>exactamente el máximo</b> permitido ${per}.`
-    :`Con estos horarios se trabaja <b>${durW(Math.abs(t.d))} ${k==='over'?'más':'menos'}</b> que el máximo permitido ${per}.`;
-  const pc=x=>t.n?x/t.n*100:0;
+  const t=totals(L),mes=U.per==='mes',k=cls(t.d),per=mes?'en '+mesNom():'por semana';
+  /* 1. La respuesta principal: cuánto se pasa (o falta) el equipo */
+  const frase=(t.over?`<b>${t.over} de ${t.n}</b> personas trabajan más que el máximo.`:'Nadie trabaja más que el máximo.')+
+    ` Se trabajan <b>${dur(t.h)}</b> de <b>${dur(t.t)}</b> permitidas ${per}.`;
+  const tiles=[['over','Horas de más','var(--over)',t.over],['zero','Horas justas','var(--ok)',t.zero],['under','Horas de menos','#F59E0B',t.under]];
   const hero=`<div class="hero">
       <div class="hcard hmain">
         <div class="t">${mes?'Mes · '+esc(mesNom()):'Semana tipo'} · ${U.f==='todos'?'todo el equipo':esc(ST[U.f][0].toLowerCase())}</div>
-        <div class="nums tn"><div><span>Diferencia con el máximo</span><b data-cu="${t.d}" data-fmt="sd">${big(sdur(t.d))}</b></div><div><span>Horas trabajadas</span><b data-cu="${t.h}">${big(dur(t.h))}</b></div><div><span>Máximo</span><b data-cu="${t.t}">${big(dur(t.t))}</b></div></div>
+        <div class="hbig tn"><b data-cu="${t.d}" data-fmt="sd">${big(sdur(t.d))}</b><span>${k==='zero'?'justo en el máximo':(k==='over'?'de más ':'de menos ')+per}</span></div>
         <p>${frase}</p>
       </div>
-      <div class="hcard hside">
-        <div class="hstats tn"><div><span>Personas</span><b data-cu="${t.n}" data-fmt="n">${t.n}</b></div><div><span>Turnos</span><b data-cu="${G.length}" data-fmt="n">${G.length}</b></div><div><span>${mes?'Días hábiles':'Promedio'}</span><b data-cu="${mes?mc.lv+mc.sa:t.h/(t.n||1)}" data-fmt="${mes?'n':'d'}">${mes?mc.lv+mc.sa:big(dur(t.h/(t.n||1)))}</b></div></div>
-        <div class="dist" role="img" aria-label="${t.over} con horas de más, ${t.zero} con horas justas, ${t.under} con horas de menos">${t.over?`<i class="over" style="width:${pc(t.over)}%"></i>`:''}${t.zero?`<i class="zero" style="width:${pc(t.zero)}%"></i>`:''}${t.under?`<i class="under" style="width:${pc(t.under)}%"></i>`:''}</div>
-        <div class="dleg tn"><span><i style="background:var(--over)"></i>${t.over} con horas de más</span><span><i style="background:var(--ok)"></i>${t.zero} con horas justas</span><span><i style="background:#F59E0B"></i>${t.under} con horas de menos</span></div>
-        ${vac?`<div class="dleg"><span>${vac} ${vac===1?'puesto vacante incluido':'puestos vacantes incluidos'}</span></div>`:''}
-      </div>
+      <div class="hcard hside tiles">${tiles.map(x=>`<button type="button" class="tile ${U.f===x[0]?'on':''}" data-go="${x[0]}" title="Ver ${x[1].toLowerCase()}"><i style="background:${x[2]}"></i><b class="tn" data-cu="${x[3]}" data-fmt="n">${x[3]}</b><span>${x[1]}</span></button>`).join('')}</div>
     </div>`;
-  const names=(g,c)=>{const p=g.p;return `<div class="g-names">${p.se&&p.ss?`<span class="pill j">Sábado ${esc(p.se)} – ${esc(p.ss)} · ${dur(c.sab)}</span>`:'<span class="pill j">Sin sábado</span>'}<span class="pill j">Pausas ${+p.pausa||0} min</span>${c.esNoc?`<span class="pill noc">☾ ${durW(c.noc)} nocturnas por día: revisar si es jornada nocturna (máximo ${S.cfg.topes.nocturna} h)</span>`:''}${g.people.map(x=>x.n?`<span>${esc(x.n)}</span>`:'<span class="v">Vacante</span>').join('')}</div>`;};
-  let body;
-  if(!mes){
-    /* ── SEMANA: reloj de 24 h + semana tipo día por día + cobertura por hora ── */
-    const pos=m=>m/1440*100;
-    const segs=(a,b,c,txt)=>{if(a==null||b==null)return'';const L=span(a,b);
-      if(a+L<=1440)return`<i class="${c}" style="left:${pos(a)}%;width:${pos(L)}%">${txt&&L>=240?txt:''}</i>`;
-      return`<i class="${c}" style="left:${pos(a)}%;width:${pos(1440-a)}%">${txt&&1440-a>=240?txt:''}</i><i class="${c}" style="left:0;width:${pos(a+L-1440)}%">${txt&&a+L-1440>=240?txt:''}</i>`;};
-    const ni=toM(S.cfg.nocIni),nf=toM(S.cfg.nocFin);
-    const nz=ni==null||nf==null?'':ni<nf?`<i class="nz" style="left:${pos(ni)}%;width:${pos(nf-ni)}%"></i>`
-      :`<i class="nz" style="left:0;width:${pos(nf)}%"></i><i class="nz" style="left:${pos(ni)}%;width:${pos(1440-ni)}%"></i>`;
-    const rows=G.map(g=>{const p=g.p,c=calc(p),n=g.people.length,open=U.open===g.k;
-      return `<div class="g-row ${open?'open':''}" role="button" tabindex="0" data-k="${esc(g.k)}" aria-expanded="${open}">
-        <div class="g-lbl"><b class="tn">${esc(p.e)} – ${esc(p.s)}</b><small>${n} ${n===1?'persona':'personas'} · ${dur(c.dia)} por día</small></div>
-        <div class="track" aria-label="Lunes a viernes ${esc(p.e)} a ${esc(p.s)}${p.se?', sábado '+esc(p.se)+' a '+esc(p.ss):''}">${nz}${segs(toM(p.e),toM(p.s),'lv','Lun–Vie')}${p.se&&p.ss?segs(toM(p.se),toM(p.ss),'sa'):''}</div>
-        <div class="g-meter"><div class="lbl"><b class="tn">${dur(c.sem)}</b><small>máximo ${topeH(p)} h · ${JOR[p.jor]}</small></div>${meterHtml(c.sem,c.tope,c.dif)}
-          <div class="foot tn"><span>Por semana</span>${difH(c.dif)}</div></div>
-        ${open?names(g,c):''}</div>`;}).join('');
-    const ax=[0,2,4,6,8,10,12,14,16,18,20,22,24].map(h=>`<span style="left:${h/24*100}%">${pad(h)}</span>`).join('');
-    const DIAS=['Lun','Mar','Mié','Jue','Vie','Sáb'],mx=Math.max(1,...G.map(g=>calc(g.p).dia));
-    const wk=G.map(g=>{const p=g.p,c=calc(p);return `<tr><td class="who"><b class="tn">${esc(p.e)} – ${esc(p.s)}</b><small>${g.people.length} ${g.people.length===1?'persona':'personas'}</small></td>
-      ${DIAS.map((d,i)=>{const h=i<5?c.dia:c.sab;return `<td class="d tn ${i===5?'sa':''} ${h?'':'off'}"><b>${h?dur(h):'—'}</b>${h?`<u style="width:${Math.max(8,h/mx*100)}%"></u>`:''}</td>`;}).join('')}
-      <td class="tn"><b>${dur(c.sem)}</b></td><td class="tn">${topeH(p)} h</td><td class="tn">${difH(c.dif)}</td></tr>`;}).join('');
-    const cov=Array.from({length:24},(_,h)=>L.filter(p=>{const e=toM(p.e);return e!=null&&span(e,h*60+30)<span(e,toM(p.s));}).length);
-    const cmax=Math.max(1,...cov),pk=Math.max(...cov),pkH=cov.map((v,h)=>v===pk?h:-1).filter(h=>h>=0);
-    const nightH=h=>ni!=null&&nf!=null&&inRange(h*60+30,ni,nf);
-    body=`<div class="card">
-        <div class="card-h"><div><h2>Turnos del día</h2><p>Todos los turnos sobre el mismo reloj de 24 horas. Tocá un turno para ver quiénes lo hacen.</p></div>
-          <div class="legend"><span><i style="background:linear-gradient(90deg,#1478b8,#0B5F8D)"></i>Lunes a viernes</span><span><i style="background:var(--sky)"></i>Sábado</span><span><i style="background:repeating-linear-gradient(135deg,rgba(51,74,117,.18) 0 3px,rgba(51,74,117,.05) 3px 6px)"></i>Nocturno ${esc(S.cfg.nocIni)}–${esc(S.cfg.nocFin)}</span><span><i style="background:var(--gray-900);width:3px"></i>Máximo</span></div></div>
-        <div class="gantt"><div class="g-axis"><span></span><div class="axis">${ax}</div><span></span></div>${rows}</div>
-      </div>
-      <div class="card">
-        <div class="card-h"><div><h2>Semana tipo</h2><p>Horas trabajadas por persona cada día, ya sin pausas.</p></div></div>
-        <div class="tbl" style="padding:0 12px 12px"><table class="wk"><thead><tr><th style="text-align:left">Turno</th>${DIAS.map(d=>`<th>${d}</th>`).join('')}<th>Semana</th><th>Máximo</th><th>Diferencia</th></tr></thead><tbody>${wk}</tbody></table></div>
-      </div>
-      <div class="card">
-        <div class="card-h"><div><h2>Personas trabajando por hora</h2><p>Lunes a viernes. Más gente de ${pad(pkH[0])}:00 a ${pad(pkH[pkH.length-1]+1)}:00 (${pk} personas).</p></div></div>
-        <div class="cov tn">${cov.map((v,h)=>`<div class="${nightH(h)?'nt':''}" title="${pad(h)}:00 – ${pad(h+1)}:00 · ${v} ${v===1?'persona':'personas'}"><b style="bottom:calc(${v/cmax*100}% + 3px)">${v||''}</b><i style="height:${v/cmax*100}%"></i></div>`).join('')}</div>
-        <div class="covx">${cov.map((_,h)=>`<span>${h%3?'':pad(h)}</span>`).join('')}</div>
-      </div>`;
-  }else{
-    /* ── MES: calendario con las horas del equipo por día + cada turno contra el tope del mes ── */
-    const [y,m]=ym(),first=(new Date(y,m-1,1).getDay()+6)%7;
-    const hLV=L.reduce((a,p)=>a+calc(p).dia,0),hSA=L.reduce((a,p)=>a+calc(p).sab,0),nSA=L.filter(p=>p.se&&p.ss).length;
-    const td=new Date(),isCur=td.getFullYear()===y&&td.getMonth()===m-1;
-    let cells=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map(d=>`<div class="h">${d}</div>`).join('')+'<div class="c x"></div>'.repeat(first);
-    for(let d=1;d<=mesDias();d++){const w=new Date(y,m-1,d).getDay(),cl=w===0?'su':w===6?'sa':'lv',today=isCur&&td.getDate()===d?' today':'';
-      cells+=`<div class="c ${cl}${today}" title="${d} de ${MESES[m-1]}"><span class="n">${d}</span>${w===0?'<small>Libre</small>':w===6?(nSA?`<b class="tn">${dur(hSA)}</b><small>${nSA} personas</small>`:'<small>Libre</small>'):`<b class="tn">${dur(hLV)}</b><small>${L.length} personas</small>`}</div>`;}
-    const rows=G.map(g=>{const p=g.p,c=calc(p),n=g.people.length,open=U.open===g.k;
-      return `<div class="g-row mo ${open?'open':''}" role="button" tabindex="0" data-k="${esc(g.k)}" aria-expanded="${open}">
-        <div class="g-lbl"><b class="tn">${esc(p.e)} – ${esc(p.s)}</b><small>${n} ${n===1?'persona':'personas'} · ${JOR[p.jor]}</small></div>
-        <div class="g-mid tn"><b>${mc.lv}</b> días × ${dur(c.dia)}${c.sab?` + <b>${mc.sa}</b> sábados × ${dur(c.sab)}`:' · sin sábados'} = <b>${dur(c.mes)}</b> por persona</div>
-        <div class="g-meter"><div class="lbl"><b class="tn">${dur(c.mes)}</b><small>máximo ${dur(c.topeMes)}</small></div>${meterHtml(c.mes,c.topeMes,c.difMes)}
-          <div class="foot tn"><span>En el mes</span>${difH(c.difMes)}</div></div>
-        ${open?names(g,c):''}</div>`;}).join('');
-    body=`<div class="card">
-        <div class="card-h"><div><h2>Calendario de ${esc(mesNom())}</h2><p>Horas que trabaja el equipo cada día (suma de todas las personas).</p></div>
-          <div class="legend"><span><i style="background:#DCEAF5"></i>Lunes a viernes</span><span><i style="background:#E6EFF7"></i>Sábado</span><span><i style="background:var(--gray-100)"></i>Domingo libre</span></div></div>
-        <div class="cal">${cells}</div>
-        <div class="msum tn"><div><span>Días L‑V</span><b>${mc.lv}</b></div><div><span>Sábados</span><b>${mc.sa}</b></div><div><span>Horas del equipo</span><b>${dur(t.h)}</b></div><div><span>Diferencia</span><b>${difH(t.d)}</b></div></div>
-      </div>
-      <div class="card">
-        <div class="card-h"><div><h2>Cada turno en el mes</h2><p>Horas por persona en este calendario contra el máximo del mes. Tocá un turno para ver quiénes lo hacen.</p></div></div>
-        <div class="gantt">${rows}</div>
-      </div>`;
-  }
-  $('#resumen').innerHTML=hero+body;
+  /* 2. Qué revisar: cada turno con horas de más/de menos, posible nocturno y vacantes, con una sugerencia concreta */
+  const G=shifts(L),ins=[],NOC=+S.cfg.topes.nocturna||42;
+  const ICO={over:'<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/>',
+    under:'<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',noc:'<path d="M12 3a6 6 0 009 9 9 9 0 11-9-9z"/>',
+    vac:'<path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>'};
+  G.forEach(g=>{const p=g.p,c=calc(p),v=V(c),n=g.people.length,lab=`${turnoDe(p)[1]} ${esc(p.e)} – ${esc(p.s)}`,np=n===1?'1 persona':n+' personas';
+    if(cls(v.d)==='over'){
+      const tip=c.dif>0?(c.sab>=c.dif?`Bastaría con salir ${durW(c.dif)} antes el sábado.`:`Bastaría con salir ${durW(Math.ceil(c.dif/5))} antes de lunes a viernes.`):'';
+      ins.push({c:'over',w:3e6+v.d*n,tk:g.k,h:`<b>${lab}</b> · ${np} con <b>${dur(v.d)} de más</b> ${per}`,s:`Máximo ${topeH(p)} h por semana (jornada ${JOR[p.jor].toLowerCase()}). ${tip}`});}
+    if(cls(v.d)==='under')ins.push({c:'under',w:1e6+(-v.d)*n,tk:g.k,h:`<b>${lab}</b> · ${np} con <b>${dur(-v.d)} de menos</b> ${per}`,s:`Pueden sumar hasta ${durW(-c.dif)} por semana sin pasar el máximo.`});
+    if(c.esNoc&&p.jor!=='nocturna'){const ex=c.sem-NOC*60,
+        nota=`Si corresponde jornada nocturna, el máximo baja a ${NOC} h: ${ex>0?`serían <b>${dur(ex)} de más</b> por semana.`:'seguiría dentro del máximo.'} Confirmalo con RRHH.`,
+        own=ins.find(x=>x.tk===g.k);
+      /* Si el turno ya está en la lista, la nota nocturna se agrega ahí (sin repetir el turno) */
+      if(own)own.s+=` <br>☾ ${durW(c.noc)} por día en horario nocturno. ${nota}`;
+      else ins.push({c:'noc',w:2e6+c.noc,tk:g.k,h:`<b>${lab}</b> · ${durW(c.noc)} por día en horario nocturno`,s:nota});}});
+  const vac=L.filter(p=>!p.n);
+  if(vac.length){const byC={};vac.forEach(p=>{const c=(p.cargo||'Sin cargo').toLowerCase();byC[c]=(byC[c]||0)+1;});
+    ins.push({c:'vac',w:5e5,q:'vacante',h:`<b>${vac.length} ${vac.length===1?'puesto vacante':'puestos vacantes'}</b>`,s:Object.keys(byC).map(c=>c.charAt(0).toUpperCase()+c.slice(1)+(byC[c]>1?' ('+byC[c]+')':'')).join(' · ')+'. Están incluidos en las horas del equipo.'});}
+  ins.sort((a,b)=>b.w-a.w);
+  const insHtml=ins.length?ins.map(x=>`<div class="rv ${x.c}"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${ICO[x.c]}</svg></span><div class="tx"><div class="h">${x.h}</div><div class="s">${x.s}</div></div><button type="button" class="btn btn--secondary btn--sm" ${x.tk?`data-tk="${esc(x.tk)}"`:''} ${x.q?`data-q="${x.q}"`:''}>Ver personas</button></div>`).join('')
+    :'<div class="rv ok"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg></span><div class="tx"><div class="h"><b>Todo en orden</b></div><div class="s">Nadie pasa el máximo ni hay turnos para revisar.</div></div></div>';
+  /* 3. Turnos: una línea por turno con su franja del día */
+  const pos=m=>m/1440*100,ni=toM(S.cfg.nocIni),nf=toM(S.cfg.nocFin);
+  const segs=(a,b)=>{if(a==null||b==null)return'';const D=span(a,b);
+    return a+D<=1440?`<i class="lv" style="left:${pos(a)}%;width:${pos(D)}%"></i>`:`<i class="lv" style="left:${pos(a)}%;width:${pos(1440-a)}%"></i><i class="lv" style="left:0;width:${pos(a+D-1440)}%"></i>`;};
+  const nz=ni==null||nf==null?'':ni<nf?`<i class="nz" style="left:${pos(ni)}%;width:${pos(nf-ni)}%"></i>`
+    :`<i class="nz" style="left:0;width:${pos(nf)}%"></i><i class="nz" style="left:${pos(ni)}%;width:${pos(1440-ni)}%"></i>`;
+  const turnos=G.map(g=>{const p=g.p,v=V(calc(p)),n=g.people.length;
+    return `<button type="button" class="tr2" data-tk="${esc(g.k)}" title="Ver el equipo de este turno">${turnoPill(p)}<b class="tn">${esc(p.e)} – ${esc(p.s)}</b><span class="mini" aria-hidden="true">${nz}${segs(toM(p.e),toM(p.s))}</span><span class="np tn">${n} ${n===1?'persona':'personas'}</span><span class="df tn">${difH(v.d)}</span></button>`;}).join('');
+  $('#resumen').innerHTML=hero+`
+    <div class="card"><div class="card-h"><div><h2>Qué revisar</h2><p>Lo más importante primero.</p></div></div><div class="ins">${insHtml}</div></div>
+    <div class="card"><div class="card-h"><div><h2>Turnos</h2><p>Tocá un turno para ver su equipo.</p></div>
+      <div class="legend"><span><i style="background:var(--primary)"></i>Horario de trabajo</span><span><i style="background:repeating-linear-gradient(135deg,rgba(51,74,117,.18) 0 3px,rgba(51,74,117,.05) 3px 6px)"></i>Nocturno ${esc(S.cfg.nocIni)}–${esc(S.cfg.nocFin)}</span></div></div>
+      <div class="tl">${turnos}<div class="tlx tn" aria-hidden="true"><span></span><span></span><span class="ax"><em>00</em><em>06</em><em>12</em><em>18</em><em>24</em></span><span></span><span></span></div></div></div>`;
   if(anim)fxResumen();
-  $$('.g-row').forEach(r=>{const t=()=>{U.open=U.open===r.dataset.k?null:r.dataset.k;renderResumen(false);fxNames();};r.onclick=t;r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();t();}};});
+  $$('#resumen [data-go]').forEach(b=>b.onclick=()=>{U.f=b.dataset.go;U.tk='';U.cargo='';goView('personas');});
+  $$('#resumen [data-tk]').forEach(b=>b.onclick=()=>{U.tk=b.dataset.tk;U.f='todos';U.cargo='';U.q='';$('#q').value='';goView('personas');});
+  $$('#resumen [data-q]').forEach(b=>b.onclick=()=>{U.q=b.dataset.q;$('#q').value=U.q;U.tk='';U.cargo='';goView('personas');});
 }
 
+/* Nombre del turno según la hora de entrada */
+const TURNOS=[[0,'Madrugada','md'],[300,'Mañana','mn'],[720,'Tarde','td'],[1080,'Noche','nc']];
+const turnoDe=p=>{const e=toM(p.e)??0;let t=TURNOS[0];TURNOS.forEach(x=>{if(e>=x[0])t=x;});return t;};
+const ICO_T={md:'<path d="M12 3a6 6 0 009 9 9 9 0 11-9-9z"/>',mn:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  td:'<path d="M17 18a5 5 0 00-10 0M12 2v7M4.2 10.2l1.4 1.4M1 18h2M21 18h2M18.4 11.6l1.4-1.4M23 22H1M16 5l-4 4-4-4"/>',nc:'<path d="M12 3a6 6 0 009 9 9 9 0 11-9-9z"/>'};
+const turnoPill=p=>{const t=turnoDe(p);return `<span class="tp ${t[2]}" title="Entra ${esc(p.e)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${ICO_T[t[2]]}</svg>${t[1]}</span>`;};
 function renderPersonas(anim=true){
   if(!P().length){$('#pCount').textContent='';$('#cgSeg').innerHTML='';$('#tbl').innerHTML=emptyHtml().replace('class="card"','');return;}
   const mes=U.per==='mes',mc=mesCuenta();
@@ -615,7 +619,7 @@ function renderPersonas(anim=true){
   const q=norm(U.q);
   const cg=p=>String(p.cargo||'Sin cargo').trim().toUpperCase().replace(/\s*\/\s*/g,' / ');
   const cgName=c=>c.charAt(0)+c.slice(1).toLowerCase();
-  const base=FL().map(p=>({p,c:calc(p)})).filter(x=>!q||norm([x.p.n,x.p.ci,x.p.cargo].join(' ')).includes(q));
+  const base=FL().filter(p=>!U.tk||shiftKey(p)===U.tk).map(p=>({p,c:calc(p)})).filter(x=>!q||norm([x.p.n||'vacante',x.p.ci,x.p.cargo].join(' ')).includes(q));
   const cnt={};base.forEach(x=>{const k=cg(x.p);cnt[k]=(cnt[k]||0)+1;});
   if(U.cargo&&!cnt[U.cargo])U.cargo='';
   const ks=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||a.localeCompare(b));
@@ -625,20 +629,22 @@ function renderPersonas(anim=true){
   const ini=n=>n?n.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase():'—';
   const ciF=c=>{const d=String(c||'').replace(/\D/g,'');return d?(+d).toLocaleString('es-PY'):'—';};
   const rows=base.filter(x=>!U.cargo||cg(x.p)===U.cargo);
-  $('#pCount').textContent=`${rows.length} ${rows.length===1?'persona':'personas'} · ${mes?mesNom():'semana tipo'}`;
+  const tkP=U.tk&&P().find(p=>shiftKey(p)===U.tk);if(U.tk&&!tkP)U.tk='';
+  $('#pCount').innerHTML=(tkP?`<button type="button" class="tkc" id="tkClr" title="Quitar filtro de turno">Turno ${esc(tkP.e)} – ${esc(tkP.s)}<span aria-hidden="true">✕</span></button>`:'')+`${rows.length} ${rows.length===1?'persona':'personas'} · ${esc(mes?mesNom():'semana tipo')}`;
+  if(tkP)$('#tkClr').onclick=()=>{U.tk='';renderPersonas();};
   const G=new Map();rows.forEach(x=>{const k=shiftKey(x.p);if(!G.has(k))G.set(k,[]);G.get(k).push(x);});
   const groups=[...G.values()].sort((a,b)=>(toM(a[0].p.e)??0)-(toM(b[0].p.e)??0));
   let tH=0,tT=0,tD=0;
-  const head='<th>Colaborador</th><th>C.I.</th><th>Cargo</th>'+(mes?'<th>Horario</th><th>Días L‑V</th><th>Sábados</th><th>Horas del mes</th><th>Máximo del mes</th><th>Diferencia</th><th>Avance</th><th></th>'
-                :'<th>Lunes a viernes</th><th>Sábado</th><th>Por día</th><th>Semana</th><th>Jornada · máximo</th><th>Diferencia</th><th></th>');
-  const body=groups.map(g=>{const p=g[0].p;return `<tr class="grp"><td colspan="${mes?11:10}"><span class="gtt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Turno ${esc(p.e)} – ${esc(p.s)}<em>${g.length}</em></span></td></tr>`+g.map(({p,c})=>{const v=V(c);tH+=v.h;tT+=v.t;tD+=v.d;
-    const who=`<td class="who"><div class="whoc"><span class="av">${esc(ini(p.n))}</span><b>${p.n?esc(p.n):'Vacante'}</b></div></td><td class="tn ci">${esc(ciF(p.ci))}</td><td>${p.cargo?`<span class="cg">${esc(cgName(cg(p)))}</span>`:'—'}</td>`;
+  const head='<th>Colaborador</th><th>C.I.</th><th>Cargo</th><th>Turno</th>'+(mes?'<th>Días L‑V</th><th>Sábados</th><th>Horas del mes</th><th>Diferencia</th><th>Avance</th><th></th>'
+                :'<th>Lunes a viernes</th><th>Sábado</th><th>Por día</th><th>Semana</th><th>Diferencia</th><th></th>');
+  const body=groups.map(g=>g.map(({p,c})=>{const v=V(c);tH+=v.h;tT+=v.t;tD+=v.d;
+    const who=`<td class="who"><div class="whoc"><span class="av">${esc(ini(p.n))}</span><b>${p.n?esc(p.n):'Vacante'}</b></div></td><td class="tn ci">${esc(ciF(p.ci))}</td><td>${p.cargo?`<span class="cg">${esc(cgName(cg(p)))}</span>`:'—'}</td><td class="pd">${turnoPill(p)}${mes?`<small>${esc(p.e)} – ${esc(p.s)}</small>`:''}</td>`;
     const ed=`<td><button class="ed" type="button" data-ed="${p.id}" aria-label="Editar ${esc(p.n||'vacante')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button></td>`;
     return `<tr class="${p.n?'':'vac'}">${who}`+(mes
-      ?`<td class="tn">${esc(p.e)} – ${esc(p.s)}</td><td class="tn">${mc.lv} × ${dur(c.dia)}</td><td class="tn">${c.sab?mc.sa+' × '+dur(c.sab):'—'}</td><td class="tn"><b>${dur(c.mes)}</b></td><td class="tn">${dur(c.topeMes)}</td><td class="tn">${difH(c.difMes)}</td><td style="min-width:140px">${meterHtml(c.mes,c.topeMes,c.difMes)}</td>`
-      :`<td class="tn">${esc(p.e)} – ${esc(p.s)}</td><td class="tn">${p.se&&p.ss?esc(p.se)+' – '+esc(p.ss):'—'}</td><td class="tn pd">${dur(c.dia)}<small>pausa ${+p.pausa||0} min</small></td><td class="tn"><b>${dur(c.sem)}</b></td><td><span class="pill j">${JOR[p.jor]} · ${topeH(p)} h</span></td><td class="tn">${difH(c.dif)}</td>`)+ed+'</tr>';}).join('');}).join('');
-  const foot=mes?`<td>Total · ${rows.length} personas</td><td></td><td></td><td></td><td></td><td></td><td class="tn">${dur(tH)}</td><td class="tn">${dur(tT)}</td><td class="tn">${difH(tD)}</td><td></td><td></td>`
-               :`<td>Total · ${rows.length} personas</td><td></td><td></td><td></td><td></td><td></td><td class="tn">${dur(tH)}</td><td class="tn">${dur(tT)}</td><td class="tn">${difH(tD)}</td><td></td>`;
+      ?`<td class="tn">${mc.lv} × ${dur(c.dia)}</td><td class="tn">${c.sab?mc.sa+' × '+dur(c.sab):'—'}</td><td class="tn pd"><b>${dur(c.mes)}</b><small>máx. ${dur(c.topeMes)}</small></td><td class="tn">${difH(c.difMes)}</td><td style="min-width:96px;width:110px">${meterHtml(c.mes,c.topeMes,c.difMes)}</td>`
+      :`<td class="tn">${esc(p.e)} – ${esc(p.s)}</td><td class="tn">${p.se&&p.ss?esc(p.se)+' – '+esc(p.ss):'—'}</td><td class="tn pd">${dur(c.dia)}<small>pausa ${+p.pausa||0} min</small></td><td class="tn pd"><b>${dur(c.sem)}</b><small>máx. ${topeH(p)} h · ${JOR[p.jor]}</small></td><td class="tn">${difH(c.dif)}</td>`)+ed+'</tr>';}).join('')).join('');
+  const foot=mes?`<td>Total · ${rows.length} personas</td><td></td><td></td><td></td><td></td><td></td><td class="tn pd">${dur(tH)}<small>máx. ${dur(tT)}</small></td><td class="tn">${difH(tD)}</td><td></td><td></td>`
+               :`<td>Total · ${rows.length} personas</td><td></td><td></td><td></td><td></td><td></td><td></td><td class="tn pd">${dur(tH)}<small>máx. ${dur(tT)}</small></td><td class="tn">${difH(tD)}</td><td></td>`;
   $('#tbl').innerHTML=rows.length?`<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody><tfoot><tr class="foot">${foot}</tr></tfoot></table>`
     :'<div class="empty"><p>Nadie coincide con el filtro.</p></div>';
   $$('#tbl [data-ed]').forEach(b=>b.onclick=()=>openEdit(b.dataset.ed));
