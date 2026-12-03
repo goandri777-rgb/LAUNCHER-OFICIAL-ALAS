@@ -195,6 +195,14 @@ button.seg__it:not(.on):hover{background:#f1f6fb}
 /* ===== Personal ===== */
 .ptools{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--gray-100);flex-wrap:wrap}
 .ptools .search{flex:0 1 300px}
+/* Buscador de Saldos centrado y destacado */
+.ptools{justify-content:center;padding:16px 14px;background:linear-gradient(180deg,#F4F8FC,#fff)}
+.ptools .search{flex:0 1 560px}
+.ptools .search input{height:46px;border-radius:14px;border:1.5px solid #c9dcec;background:#fff;padding:0 16px 0 44px;font-size:14px;font-weight:500;color:var(--ink);box-shadow:0 6px 18px -10px rgba(11,95,141,.35)}
+.ptools .search input::placeholder{color:#7b8ea3}
+.ptools .search input:hover{border-color:#9cc3df}
+.ptools .search input:focus{border-color:#1478b8;box-shadow:0 0 0 4px rgba(20,120,184,.14),0 8px 22px -10px rgba(11,95,141,.45)}
+.ptools .search svg{left:16px;width:18px;height:18px;color:#1478b8}
 .table-wrap{overflow:auto;max-height:calc(100vh - 360px);min-height:300px}
 table{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px}
 th{position:sticky;top:0;z-index:2;text-align:left;font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--gray-400);padding:9px 12px;border-bottom:1px solid var(--gray-200);white-space:nowrap;background:#fff}
@@ -601,6 +609,14 @@ textarea.fi{height:70px;padding:10px 13px;resize:vertical}
 .tl-bar.okb em{color:rgba(255,255,255,.85);opacity:1}
 .tl-bar.okb.cur span::before{background:#fff}
 .tl-bar.okb.sal{background:#fff;color:#15803d;border:1.5px dashed #16A34A;box-shadow:none}
+/* En curso: brillo que recorre la barra y punto que late */
+.tl-bar.cur{background-image:linear-gradient(105deg,transparent 0%,transparent 38%,rgba(255,255,255,.75) 50%,transparent 62%,transparent 100%);background-size:250% 100%;background-repeat:no-repeat;animation:curSheen 2.6s ease-in-out infinite}
+@keyframes curSheen{0%{background-position:130% 0}100%{background-position:-30% 0}}
+.tl-bar.cur span::before{animation:curPulse 1.6s ease-out infinite}
+@keyframes curPulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--c) 55%,transparent)}70%{box-shadow:0 0 0 6px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.vr-f small.st-cur::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:5px;vertical-align:1px;animation:curBlink 1.6s ease-in-out infinite}
+@keyframes curBlink{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.tl-bar.cur,.tl-bar.cur span::before,.vr-f small.st-cur::before{animation:none}}
 .vr-n small{display:flex;align-items:center;gap:5px;font-size:10.5px;font-weight:600;color:var(--gray-400);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vr-n small i{width:6px;height:6px;border-radius:50%;background:var(--c);flex-shrink:0}
 .vr-f{display:flex;flex-direction:column;gap:2px;font-size:12px;font-weight:700;color:var(--gray-600);white-space:nowrap}
@@ -710,6 +726,19 @@ tr:hover .uc__t b{color:#0B5F8D}
 .ev-who__k small{font-size:10px;font-weight:600;color:var(--gray-400)}
 .ev-chg{font-size:12px;font-weight:700;color:#1478b8;padding:6px 8px;border-radius:8px;flex-shrink:0}
 .ev-chg:hover{background:#EEF5FB}
+/* Tarjeta del colaborador: nombre completo arriba, números abajo */
+.ev-who.on{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"av t chg" "k k k";align-items:center;column-gap:14px;row-gap:12px;padding:14px 16px}
+.ev-who__av{grid-area:av}
+.ev-who__t{grid-area:t}
+.ev-who__t b{white-space:normal;overflow:visible;line-height:1.25;font-size:15px;overflow-wrap:anywhere}
+.ev-who__t small{white-space:normal;line-height:1.35}
+.ev-chg{grid-area:chg;align-self:start;border:1px solid #D3E5F3;background:#fff}
+.ev-who__k{grid-area:k;display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--gray-100);padding-top:10px}
+.ev-who__k>span{padding:0 8px}
+.ev-who__k b{font-size:17px}
+.ev-who__k small{font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;margin-top:2px}
+.ev-range{grid-template-columns:1fr 22px 1fr 132px}
+.ev-days small{max-width:66px}
 .ev-pick{margin-bottom:14px}
 .ev-pick.hide{display:none}
 .ev-pick label{display:block;font-size:12px;font-weight:700;color:var(--gray-500);margin-bottom:6px}
@@ -1149,8 +1178,9 @@ const shortName=n=>{const w=String(n||"").replace(/,/g," ").split(/\s+/).filter(
 const person=id=>S.people.find(p=>p.id===id);
 const usadoApp=p=>S.events.filter(e=>e.pid===p.id&&e.desc).reduce((a,e)=>a+(+e.dias||0),0);
 const disp=p=>(+p.saldo||0)-usadoApp(p);
-/* Cumplió todas sus vacaciones: no le queda saldo y ya se tomó días (los ingresos nuevos sin días no cuentan). */
-const done=p=>disp(p)<=0&&((+p.usados||0)>0||usadoApp(p)>0);
+/* Cumplió todas sus vacaciones: no le queda saldo, ya se tomó días (los ingresos nuevos sin días no cuentan)
+   y no tiene períodos en curso ni programados (esos ya se descuentan del saldo al registrarlos). */
+const done=p=>disp(p)<=0&&((+p.usados||0)>0||usadoApp(p)>0)&&!S.events.some(e=>e.pid===p.id&&e.hasta>=TODAY);
 const OK_C="#16A34A";
 const IC_OK='<svg class="okc" viewBox="0 0 24 24" aria-label="Vacaciones completas"><circle cx="12" cy="12" r="10" fill="#16A34A"/><path d="M7 12.4l3.3 3.3L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const evStat=e=>e.hasta<TODAY?"done":e.desde<=TODAY?"cur":"prog";
