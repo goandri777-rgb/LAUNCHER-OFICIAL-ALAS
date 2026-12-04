@@ -16,7 +16,23 @@ La referencia visual está en `docs/referencias/waretrack.jpg`. Se tomó como gu
 
 ## Simulación de muelles (solo DEMO)
 
-`src/scene/sim.ts` mueve los camiones demo en un ciclo: llega por la calle → entra por el portón → atraca de reversa → se carga o descarga pallet a pallet con un autoelevador → sale. Un único reloj gobierna la escena y los paneles (Inspector, Seguimiento, Mesa de operaciones), así muestran lo mismo.
+`src/scene/sim.ts` mueve los camiones demo en un ciclo: llega por la calle → espera en la barrera (control) → entra al patio → atraca de reversa → se carga o descarga pallet a pallet con un autoelevador → sale → anda en ruta → vuelve. Un único reloj gobierna la escena y los paneles (Inspector, Seguimiento, Mesa de operaciones), así muestran lo mismo.
+
+**Reglas de patio** (planificador por depósito, `planDepot`):
+- El patio es de **un solo carril**: maniobra un camión por vez. Si uno terminó de cargar y el patio está ocupado, queda en **Listo · espera patio libre**; si llega uno y hay otro maniobrando, espera en la barrera.
+- La barrera atiende **de a un camión** y el control dura unos segundos. La barrera sube sola cuando el camión va a pasar y baja cuando termina de cruzar (`GateArm`).
+- El tiempo en ruta varía por camión (entre un cuarto de minuto y unos 40 s de escena), así no llegan todos juntos.
+- Todo es determinista: el mismo reloj da siempre la misma escena, y pausar o reiniciar no la desordena.
+
+**Manejo** (`src/scene/yard.ts`):
+- Recorridos con curvas suaves: la calle, el giro al portón, el paso por delante de los muelles y la **reversa en arco** hasta el muelle.
+- El camión gira sobre el **eje trasero**, como uno real: la cola sigue la curva y la trompa abre el giro, sin derrapes.
+- Velocidades con aceleración y frenado (perfil trapezoidal): calle, giro, patio y reversa lenta. Nunca hay saltos de posición.
+- **Luces**: freno al desacelerar, luz blanca de reversa al atracar y giro intermitente al doblar (`TruckLights` en `models.tsx`).
+- Los camiones en tránsito entre depósitos arrancan y frenan suave, se detienen un momento en destino y aparecen o desaparecen con un escalado, sin saltar.
+- Al elegir un camión o un autoelevador, la cámara vuela hasta él y **lo sigue** mientras se mueve. Deja de seguirlo si el usuario mueve la cámara o el vehículo sale del depósito.
+
+`src/scene/sim.test.ts` verifica estas reglas sobre los datos de ejemplo: nunca dos camiones maniobrando a la vez, un camión por vez en la barrera, fases continuas y en orden, velocidades dentro de los límites y movimiento sin saltos.
 
 - No modifica el inventario ni ningún dato; los paneles lo indican con la etiqueta **DEMO**.
 - En **DATOS REALES** no se simula: el camión se ve quieto en el muelle registrado y no se muestra avance de pallets.
@@ -78,7 +94,7 @@ Todo el movimiento de la interfaz usa GSAP (`src/ui/motion.tsx`):
   - La cámara vuela con GSAP, con zoom en escala logarítmica, y el vuelo se cancela si el usuario toma la cámara.
   - Los portones suben y bajan con tweens.
   - Los corchetes de selección se cierran sobre el objeto y las etiquetas aparecen con un leve escalado.
-- **Curvas de los vehículos**: usan eases de GSAP (`gsap.parseEase`). El tiempo lo sigue dando el reloj de la simulación, que se puede pausar y reiniciar.
+- **Curvas de los vehículos**: los autoelevadores usan eases de GSAP (`gsap.parseEase`). Los camiones usan perfiles de velocidad con aceleración y frenado (ver *Simulación de muelles*). El tiempo lo da el reloj de la simulación, que se puede pausar y reiniciar.
 
 Reglas:
 - Solo se animan `transform` y `opacity`.

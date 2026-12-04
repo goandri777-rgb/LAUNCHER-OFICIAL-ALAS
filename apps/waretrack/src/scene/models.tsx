@@ -55,7 +55,24 @@ function Wheel({ p, r = 0.5, w = 0.38, dual = false }: { p: V3; r?: number; w?: 
 /* ───────── Camión furgón (cabina sobre motor) ─────────
  * Origen = puertas traseras del furgón, a nivel del piso; el camión se extiende hacia +z (cabina adelante).
  * `cargo` = pallets visibles dentro de la caja (se ven con las puertas abiertas). */
-export function TruckModel({ brand, carrier, doorsOpen = false, cargo = 0 }: { brand: 'alas' | 'third'; carrier: string; doorsOpen?: boolean; cargo?: number }) {
+/* Luces que se encienden según cómo maneja el camión (freno, marcha atrás, giro). Materiales sin iluminación:
+ * brillan igual de día y no cuestan sombras. Arrancan apagadas; las prende la simulación por nombre. */
+const LGEO = new THREE.BoxGeometry(1, 1, 1);
+const LMAT = { brake: new THREE.MeshBasicMaterial({ color: '#FF2B2B' }), rev: new THREE.MeshBasicMaterial({ color: '#F8FAFC' }), blink: new THREE.MeshBasicMaterial({ color: '#FFB020' }) };
+const Lamp = ({ p, s, m }: { p: [number, number, number]; s: [number, number, number]; m: THREE.Material }) => <mesh geometry={LGEO} material={m} position={p} scale={s} />;
+function TruckLights({ lightsRef }: { lightsRef: RefObject<THREE.Group> }) {
+  return <group ref={lightsRef} userData={{ noMerge: true }}>
+    <group name="brake" visible={false}>{[-0.95, 0.95].map(x => <Lamp key={x} p={[x, 1.0, -0.09]} s={[0.36, 0.17, 0.04]} m={LMAT.brake} />)}<Lamp p={[0, 3.82, -0.09]} s={[0.7, 0.07, 0.03]} m={LMAT.brake} /></group>
+    <group name="rev" visible={false}>{[-0.6, 0.6].map(x => <Lamp key={x} p={[x, 1.0, -0.09]} s={[0.17, 0.13, 0.04]} m={LMAT.rev} />)}</group>
+    {[1, -1].map(sd => <group key={sd} name={sd > 0 ? 'blR' : 'blL'} visible={false}>
+      <Lamp p={[sd * 1.2, 1.0, -0.09]} s={[0.14, 0.15, 0.04]} m={LMAT.blink} />
+      <Lamp p={[sd * 1.27, 1.25, 7.6]} s={[0.04, 0.12, 0.22]} m={LMAT.blink} />
+      <Lamp p={[sd * 1.18, 1.42, 8.98]} s={[0.16, 0.16, 0.04]} m={LMAT.blink} />
+    </group>)}
+  </group>;
+}
+
+export function TruckModel({ brand, carrier, doorsOpen = false, cargo = 0, lightsRef }: { brand: 'alas' | 'third'; carrier: string; doorsOpen?: boolean; cargo?: number; lightsRef?: RefObject<THREE.Group> }) {
   const side = useMemo(() => (brand === 'alas' ? trailerTex('alas') : carrierTex(carrier)), [brand, carrier]);
   const cab = brand === 'alas' ? PAL.blue : '#F6F8FB';
   const trim = brand === 'alas' ? PAL.blueDark : '#D5DCE6';
@@ -109,6 +126,7 @@ export function TruckModel({ brand, carrier, doorsOpen = false, cargo = 0 }: { b
           <Wheel p={[-1.05, 0.5, 0.05]} /><Wheel p={[1.05, 0.5, 0.05]} />
         </group>
       </Batch>
+      {lightsRef && <TruckLights lightsRef={lightsRef} />}
       {cargo > 0 && <group userData={{ noMerge: true }}>
         {Array.from({ length: Math.min(6, cargo) }).map((_, k) => <group key={k} position={[k % 2 ? 0.58 : -0.58, 1.18, 5.4 - Math.floor(k / 2) * 1.25]}><PalletModel layers={2} seed={k} /></group>)}
       </group>}

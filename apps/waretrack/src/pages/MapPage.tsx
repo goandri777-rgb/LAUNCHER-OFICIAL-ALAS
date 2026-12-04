@@ -10,7 +10,7 @@ import { TRANSFER_STATUS, WORK_STATUS } from '../domain/types';
 import { Btn, StatusBadge, cov, gs, n0, n1, rot, whName, inputCls, Pill } from '../ui/kit';
 import { useUser } from '../data/store';
 import { Count, Enter, Meter, useBump, useSlidePill } from '../ui/motion';
-import { PHASE_LABEL, PHASE_TONE, inWords, opForklifts, truckSim, useSimTick, useSimPlaying, simPlay, simPause, simRestart, type TruckSim } from '../scene/sim';
+import { ARRIVING, PHASE_LABEL, PHASE_TONE, inWords, opForklifts, truckSim, useSimTick, useSimPlaying, simPlay, simPause, simRestart, type TruckSim } from '../scene/sim';
 
 const FILTERS: StockStatus[] = ['SOBRESTOCK', 'BAJA', 'SIN_MOVIMIENTO', 'ALTA', 'CRITICO'];
 
@@ -39,7 +39,7 @@ export function whOf(ds: Dataset, k: string): WarehouseId | null {
   if (kind === 'loc') return ds.locations.find(l => l.id === id)?.warehouseId ?? null;
   void n; return null;
 }
-const simOf = (ds: Dataset, t: TruckT) => truckSim(t, ds.trucks.indexOf(t), ds.mode === 'demo');
+const simOf = (ds: Dataset, t: TruckT) => truckSim(t, ds);
 
 export function MapPage() {
   const ds = useStore(s => s.ds); const scope = useStore(s => s.scope); const set = useStore(s => s.set); const sel = useStore(s => s.mapSel);
@@ -97,7 +97,7 @@ function TopCards() {
   const units = ds.balances.reduce((a, b) => a + (inS(b.warehouseId) ? b.qty : 0), 0);
   const locs = ds.locations.filter(l => inS(l.warehouseId)).length; const used = new Set(ds.balances.filter(b => b.locationId && inS(b.warehouseId)).map(b => b.locationId)).size;
   const docked = ds.trucks.filter(t => inS(t.warehouseId) && t.status === 'en_muelle' && t.dock).map(t => simOf(ds, t));
-  const onSite = docked.filter(s => s.phase !== 'fuera').length; const arriving = docked.filter(s => s.phase === 'llegando' || s.phase === 'atracando').length;
+  const onSite = docked.filter(s => s.phase !== 'fuera').length; const arriving = docked.filter(s => ARRIVING.includes(s.phase)).length;
   const trf = ds.transfers.filter(t => !['finalizado', 'cancelado'].includes(t.status) && (inS(t.origin) || inS(t.dest)));
   const transit = trf.filter(t => TRANSIT.includes(t.status)).length;
   const card = (icon: React.ReactNode, l: string, v: React.ReactNode, s: React.ReactNode, extra = '') => <div data-anim className={`flex items-center gap-3 rounded-2xl bg-white/95 px-3.5 py-2.5 shadow-card ring-1 ring-ink-200 ${extra}`}><span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-50 text-brand-600">{icon}</span><span><span className="block text-[11px] font-semibold text-ink-500">{l}</span><span className="block text-[19px] font-extrabold leading-tight text-ink-900">{v}</span><span className="block text-[10.5px] text-ink-400">{s}</span></span></div>;
