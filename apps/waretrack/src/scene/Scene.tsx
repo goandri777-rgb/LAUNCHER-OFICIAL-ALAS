@@ -15,7 +15,7 @@ import type { Dataset, Scope, WarehouseId, Truck as TruckT, Forklift as Forklift
 import { STATUS_META, TRANSIT, type StockStatus } from '../domain/calc';
 import { dockX, locationSlot, stagingSlots, LEVEL_H, zoneCell, type Slot } from './layout';
 import { asphaltTex, blueWallTex, concreteTex, cartonTex, crateTex, doorTex, floorTex, numberTex, roofLogoTex, roofTex, whiteWallTex, woodTex } from './textures';
-import { Blob, Box, Car, Container, ForkliftModel, LightPole, Mat, NeighborBuilding, PAL, PalletModel, Pin, RB, REG, SelectBox, Trees, TruckModel } from './models';
+import { Blob, Box, Car, Container, ForkliftModel, LightPole, Mat, PAL, PalletModel, Pin, RB, REG, SelectBox, Trees, TruckModel } from './models';
 import { PHASE_LABEL, SIM, opForklifts, simNow, truckSim } from './sim';
 
 export type StatusMaps = Record<WarehouseId, Map<string, StockStatus>>;
@@ -459,16 +459,9 @@ function Streets() {
     <Boxes items={dashes} cast={false} />
   </>;
 }
-function Neighbors() {
-  const list = useMemo(() => {
-    const o: { p: [number, number, number]; s: [number, number, number] }[] = [];
-    for (let i = 0; i < 9; i++) { const w = 18 + hash(i) * 14, h = 5 + hash(i + 4) * 7, d = 14 + hash(i + 9) * 8; o.push({ p: [-200 + i * 48 + hash(i + 2) * 8, 0, ROAD_Z + 26 + d / 2], s: [w, h, d] }); }
-    for (let i = 0; i < 8; i++) { const w = 20 + hash(i + 30) * 14, h = 10 + hash(i + 40) * 16, d = 16 + hash(i + 50) * 8; o.push({ p: [-190 + i * 52, 0, -78 - d / 2 - hash(i + 60) * 10], s: [w, h, d] }); }
-    for (const x of [-175, 175]) for (let i = 0; i < 2; i++) o.push({ p: [x + Math.sign(x) * i * 30, 0, -10 + i * 26], s: [22, 12 + i * 6, 20] });
-    return o;
-  }, []);
+function StreetTrees() {
   const trees = useMemo<[number, number, number][]>(() => { const o: [number, number, number][] = []; for (let i = 0; i < 40; i++) o.push([-240 + i * 12 + hash(i) * 4, ROAD_Z + 10.5, 0.8 + hash(i + 1) * 0.4]); for (let i = 0; i < 14; i++) o.push([i % 2 ? 9.5 : -9.5, ROAD_Z - 16 - Math.floor(i / 2) * 12, 0.85]); return o; }, []);
-  return <>{list.map((b, i) => <NeighborBuilding key={i} p={b.p} s={b.s} />)}<Trees items={trees} /></>;
+  return <Trees items={trees} />;
 }
 function TransitTrucks({ ds, pos, sel, onSelect }: { ds: Dataset; pos: Record<string, [number, number]>; sel: string | null; onSelect: (k: string) => void }) {
   const list = ds.transfers.filter(t => TRANSIT.includes(t.status));
@@ -551,7 +544,7 @@ export function WarehouseScene(p: SceneProps) {
       <directionalLight position={[-80, 60, -50]} intensity={0.35} color="#DCE6FF" />
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow position={[0, -0.02, 0]}><planeGeometry args={[2400, 2400]} /><meshStandardMaterial color="#F2F4F9" roughness={1} /></mesh>
       {p.ds.warehouses.map(W => <Site key={W.id} p={p} W={W} detail={p.scope === W.id} pos={pos[W.id]} forkMap={forkMap} />)}
-      <Streets /><Neighbors />
+      <Streets /><StreetTrees />
       <TransitTrucks ds={p.ds} pos={pos} sel={p.selected} onSelect={p.onSelect} />
       <CameraRig cmd={p.cmd} home={home} panel={p.panelRight} selected={p.selected} />
       <EffectComposer multisampling={0} enableNormalPass={false}>

@@ -11,7 +11,7 @@ La referencia visual está en `docs/referencias/waretrack.jpg`. Se tomó como gu
 | Pallet + carga | `models.tsx` → `PalletModel`, `Scene.tsx` → `Pallets` | Base de madera; carga en cajas de cartón apiladas 2×2 o cajones de madera (ubicaciones de piso). La altura sigue la cantidad real de la ubicación | Variantes por tipo de carga |
 | Edificio | `Scene.tsx` → `Building` | Laterales y fondo de chapa azul, frente blanco con faja azul, techo por naves con lucernarios, muelles con marco azul, sello, nivelador, topes y número; portón que sube cuando el camión opera; oficina anexa | Dimensiones reales de cada depósito (hoy son **medidas de escena** en `src/domain/seed.ts`) |
 | Racks | `Scene.tsx` → `Racks` | Instanciados: parantes azules, largueros naranjas y bandejas | — |
-| Entorno | `models.tsx` | Árboles low-poly instanciados, contenedores, autos del personal, columnas de luz, edificios vecinos, calles con veredas y senda peatonal | — |
+| Entorno | `models.tsx` | Árboles low-poly instanciados, contenedores, autos del personal, columnas de luz, calles con veredas y senda peatonal | — |
 | Selección | `models.tsx` → `SelectBox`, `Pin` | Esquineros azules, base que pulsa, etiqueta flotante; pin azul sobre cada depósito | — |
 
 ## Simulación de muelles (solo DEMO)
