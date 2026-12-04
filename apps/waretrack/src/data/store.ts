@@ -1,0 +1,74 @@
+/* Estado global. El Dataset vive en IndexedDB del navegador, con una clave distinta por modo:
+ * DEMO y REAL nunca se mezclan. Toda modificación pasa por commit(), que aplica una operación
+ * pura (o no aplica nada si falla) y guarda. */
+import { create } from 'zustand';
+import { useMemo } from 'react';
+import { get as idbGet, set as idbSet, del as idbDel } from 'idb-keyval';
+import type { Dataset, Scope } from '../domain/types';
+import { demoDataset, emptyDataset } from '../domain/seed';
+import { iso, periodRange, type Period, type Preset } from '../domain/calc';
+
+export type Mode = 'demo' | 'real';
+const KEY = (m: Mode) => `waretrack-alas:${m}`;
+const MODE_KEY = 'waretrack-alas:mode';
+
+export type Route = 'control' | 'mapa' | 'inventario' | 'inteligencia' | 'ventas' | 'sobrestock' | 'traslados' | 'trabajos' | 'recursos' | 'reportes' | 'config';
+
+interface State {
+  ready: boolean; mode: Mode; ds: Dataset;
+  route: Route; scope: Scope; preset: Preset; custom: { from: string; to: string }; categoryId: string | null; query: string;
+  sheet: string | null; toast: { text: string; kind: 'ok' | 'err' } | null;
+  transferDraft: { origin: 'CEN' | 'LSB'; dest: 'CEN' | 'LSB'; items: { productId: string; qty: number }[] } | null;
+  init: () => Promise<void>;
+  setMode: (m: Mode) => Promise<void>;
+  commit: (fn: (ds: Dataset) => Dataset, ok?: string) => boolean;
+  replace: (ds: Dataset) => void;
+  resetCurrent: () => Promise<void>;
+  go: (r: Route) => void;
+  set: (p: Partial<Pick<State, 'scope' | 'preset' | 'custom' | 'categoryId' | 'query' | 'sheet' | 'transferDraft'>>) => void;
+  notify: (text: string, kind?: 'ok' | 'err') => void;
+}
+
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
+const persist = (m: Mode, ds: Dataset) => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { idbSet(KEY(m), ds).catch(e => console.error('No se pudo guardar', e)); }, 250); };
+const routeFromHash = (): Route => { const h = location.hash.replace('#/', '') as Route; return (['control', 'mapa', 'inventario', 'inteligencia', 'ventas', 'sobrestock', 'traslados', 'trabajos', 'recursos', 'reportes', 'config'] as Route[]).includes(h) ? h : 'control'; };
+
+export const useStore = create<State>((set, get) => ({
+  ready: false, mode: 'demo', ds: emptyDataset(),
+  route: routeFromHash(), scope: 'ALL', preset: '90', custom: { from: '', to: '' }, categoryId: null, query: '',
+  sheet: null, toast: null, transferDraft: null,
+
+  async init() {
+    const mode = (localStorage.getItem(MODE_KEY) as Mode) || 'demo';
+    let ds = (await idbGet(KEY(mode))) as Dataset | undefined;
+    if (!ds) { ds = mode === 'demo' ? demoDataset() : emptyDataset(); await idbSet(KEY(mode), ds); }
+    set({ ready: true, mode, ds });
+    window.addEventListener('hashchange', () => set({ route: routeFromHash() }));
+  },
+  async setMode(m) {
+    const { mode, ds } = get(); if (m === mode) return;
+    clearTimeout(saveTimer); await idbSet(KEY(mode), ds);
+    let next = (await idbGet(KEY(m))) as Dataset | undefined;
+    if (!next) { next = m === 'demo' ? demoDataset() : emptyDataset(); await idbSet(KEY(m), next); }
+    localStorage.setItem(MODE_KEY, m); set({ mode: m, ds: next, sheet: null, transferDraft: null });
+    get().notify(m === 'demo' ? 'Modo DEMO: datos de ejemplo' : 'Modo REAL: tus datos cargados');
+  },
+  commit(fn, ok) {
+    try { const ds = fn(get().ds); set({ ds }); persist(get().mode, ds); if (ok) get().notify(ok); return true; }
+    catch (e) { get().notify((e as Error).message, 'err'); return false; }
+  },
+  replace(ds) { set({ ds }); persist(get().mode, ds); },
+  async resetCurrent() {
+    const m = get().mode; await idbDel(KEY(m)); const ds = m === 'demo' ? demoDataset() : emptyDataset(); await idbSet(KEY(m), ds);
+    set({ ds, sheet: null }); get().notify(m === 'demo' ? 'DEMO regenerado' : 'Datos reales borrados');
+  },
+  go(r) { location.hash = '#/' + r; set({ route: r }); },
+  set(p) { set(p); },
+  notify(text, kind = 'ok') { set({ toast: { text, kind } }); setTimeout(() => { if (get().toast?.text === text) set({ toast: null }); }, 4200); },
+}));
+
+export const usePeriod = (): Period => {
+  const preset = useStore(s => s.preset), custom = useStore(s => s.custom);
+  return useMemo(() => periodRange(preset, iso(new Date()), custom), [preset, custom]);
+};
+export const useUser = () => useStore(s => s.ds.users.find(u => u.id === s.ds.currentUserId));

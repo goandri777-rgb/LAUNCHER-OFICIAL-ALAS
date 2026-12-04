@@ -1,0 +1,161 @@
+/* Modelo de datos de WARETRACK ALAS.
+ * Refleja el esquema de supabase/migrations/001_schema.sql (mismos nombres de entidades).
+ * Todas las fechas son ISO (YYYY-MM-DD o ISO completo para timestamps). */
+
+export type WarehouseId = 'CEN' | 'LSB';
+export const WAREHOUSE_IDS: WarehouseId[] = ['CEN', 'LSB'];
+export type Scope = 'ALL' | WarehouseId;
+
+export interface ZoneLayout {
+  id: string;
+  warehouseId: WarehouseId;
+  name: string;
+  kind: 'rack' | 'piso' | 'muelle' | 'patio';
+  /** Posición y tamaño en metros "de escena" (configurables, NO son medidas reales). */
+  x: number; z: number; w: number; d: number;
+  racks: number; positions: number; levels: number;
+}
+
+export interface WarehouseLayout {
+  building: { w: number; d: number; h: number };
+  docks: number;
+  yard: { w: number; d: number };
+  /** Posición del edificio dentro de la vista general ALAS */
+  overview: { x: number; z: number };
+}
+
+export interface Warehouse { id: WarehouseId; name: string; short: string; address: string; layout: WarehouseLayout }
+
+export interface Location { id: string; warehouseId: WarehouseId; zoneId: string; code: string; rack: number; position: number; level: number }
+
+export interface Category { id: string; name: string }
+
+export interface Product {
+  id: string; code: string; description: string; categoryId: string | null; uom: string;
+  /** Precio de venta de referencia (opcional). Nunca se usa como costo. */
+  price: number | null;
+  /** Stock de seguridad en unidades (opcional; si falta se usa días de seguridad × demanda). */
+  safetyStock: number | null;
+  /** Días objetivo de cobertura propios del producto (opcional). */
+  targetDays: number | null;
+}
+
+export interface CostEntry { productId: string; warehouseId: WarehouseId; date: string; qty: number; cost: number; source: string }
+
+export interface Balance {
+  id: string; warehouseId: WarehouseId; productId: string;
+  /** null = pendiente de ubicación */
+  locationId: string | null;
+  qty: number; reserved: number; blocked: number;
+}
+
+export interface Snapshot { date: string; warehouseId: WarehouseId; productId: string; qty: number }
+
+export type MovementType = 'importacion' | 'ajuste' | 'traslado_salida' | 'traslado_entrada' | 'diferencia' | 'averia' | 'reubicacion';
+export interface Movement { id: string; date: string; type: MovementType; warehouseId: WarehouseId; productId: string; qty: number; ref: string; user: string; note?: string }
+
+export interface ImportRecord {
+  id: string; kind: 'inventario' | 'ventas'; date: string; fileName: string; user: string;
+  mode: string; rows: number; applied: number; skipped: number; warnings: number; note: string;
+}
+
+export interface SalesDoc {
+  id: string; number: string; date: string; warehouseId: WarehouseId | null;
+  kind: 'venta' | 'devolucion'; status: 'valida' | 'anulada'; importId: string;
+}
+export interface SalesItem {
+  docId: string; productId: string | null; code: string; qty: number;
+  unitPrice: number; discount: number; net: number;
+  /** Costo de venta total de la línea (si el archivo lo trae). */
+  cost: number | null;
+}
+
+export type TransferStatus = 'pendiente' | 'preparacion' | 'listo' | 'despachado' | 'transito' | 'recepcion' | 'recibido' | 'finalizado' | 'diferencias' | 'cancelado';
+export interface TransferItem { productId: string; qty: number; received: number | null; damaged: number | null }
+export interface Transfer {
+  id: string; number: string; origin: WarehouseId; dest: WarehouseId; date: string; status: TransferStatus;
+  items: TransferItem[]; responsible: string; truckId: string | null; driver: string; notes: string;
+  history: { status: TransferStatus; date: string; user: string; note?: string }[];
+}
+
+export type WorkStatus = 'pendiente' | 'asignado' | 'proceso' | 'finalizado' | 'cancelado';
+export type Priority = 'baja' | 'media' | 'alta' | 'urgente';
+export interface WorkOrder {
+  id: string; number: string; date: string; warehouseId: WarehouseId; category: string; description: string;
+  zoneId: string | null; responsibleId: string | null; assignedIds: string[]; priority: Priority;
+  start: string | null; end: string | null; status: WorkStatus; notes: string;
+}
+
+export interface Employee { id: string; name: string; role: string; warehouseId: WarehouseId; team: string; status: 'activo' | 'licencia' | 'inactivo' }
+export interface Truck { id: string; plate: string; carrier: string; driver: string; status: 'disponible' | 'en_muelle' | 'en_ruta' | 'mantenimiento'; warehouseId: WarehouseId; dock: number | null; operation: string }
+export interface Forklift { id: string; code: string; responsibleId: string | null; status: 'operativo' | 'en_uso' | 'mantenimiento'; warehouseId: WarehouseId; zoneId: string | null; activity: string }
+
+export type Role = 'admin' | 'gerencia' | 'encargado' | 'operador';
+export interface User { id: string; name: string; role: Role; warehouses: WarehouseId[] }
+
+export interface AuditLog { id: string; date: string; user: string; action: string; entity: string; detail: string }
+export interface Notification { id: string; date: string; text: string; read: boolean }
+
+export interface Thresholds {
+  /** cobertura ≤ este valor → stock crítico */
+  criticalDays: number;
+  /** cobertura ≤ este valor → alta rotación */
+  highDays: number;
+  /** cobertura ≤ este valor → rotación normal (por encima, baja rotación) */
+  normalDays: number;
+  /** días objetivo de cobertura para el stock objetivo */
+  targetDays: number;
+  /** días de demanda usados como stock de seguridad cuando el producto no tiene uno propio */
+  safetyDays: number;
+  /** días mínimos de historial de ventas para poder clasificar */
+  minHistoryDays: number;
+}
+
+export interface Settings extends Thresholds {
+  currency: string;
+  valuation: 'promedio' | 'ultimo';
+  /** días por mes usados para el promedio mensual (30,4375 = 365,25 / 12) */
+  monthDays: number;
+  categoryOverrides: Record<string, Partial<Thresholds>>;
+}
+
+export interface Dataset {
+  mode: 'demo' | 'real';
+  updatedAt: string;
+  warehouses: Warehouse[];
+  zones: ZoneLayout[];
+  locations: Location[];
+  categories: Category[];
+  products: Product[];
+  costs: CostEntry[];
+  balances: Balance[];
+  snapshots: Snapshot[];
+  movements: Movement[];
+  imports: ImportRecord[];
+  salesDocs: SalesDoc[];
+  salesItems: SalesItem[];
+  transfers: Transfer[];
+  works: WorkOrder[];
+  employees: Employee[];
+  trucks: Truck[];
+  forklifts: Forklift[];
+  users: User[];
+  currentUserId: string;
+  audit: AuditLog[];
+  notifications: Notification[];
+  settings: Settings;
+}
+
+export const WORK_CATEGORIES = [
+  'Recepción de mercadería', 'Control de mercadería', 'Reposición', 'Traslado', 'Ordenamiento',
+  'Arreglo y mantenimiento', 'Limpieza', 'Carga de basura', 'Retiro de basura', 'Preparación de pedidos',
+  'Carga de camiones', 'Descarga de camiones', 'Otros trabajos',
+];
+
+export const TRANSFER_STATUS: Record<TransferStatus, string> = {
+  pendiente: 'Pendiente', preparacion: 'En preparación', listo: 'Listo para despacho', despachado: 'Despachado',
+  transito: 'En tránsito', recepcion: 'En recepción', recibido: 'Recibido', finalizado: 'Finalizado',
+  diferencias: 'Con diferencias', cancelado: 'Cancelado',
+};
+export const WORK_STATUS: Record<WorkStatus, string> = { pendiente: 'Pendiente', asignado: 'Asignado', proceso: 'En proceso', finalizado: 'Finalizado', cancelado: 'Cancelado' };
+export const ROLE_LABEL: Record<Role, string> = { admin: 'Administrador ALAS', gerencia: 'Gerencia de Logística', encargado: 'Encargado de depósito', operador: 'Operador' };
