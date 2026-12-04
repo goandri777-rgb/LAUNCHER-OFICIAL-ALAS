@@ -17,7 +17,7 @@ export type Route = 'control' | 'mapa' | 'inventario' | 'inteligencia' | 'ventas
 interface State {
   ready: boolean; mode: Mode; ds: Dataset;
   route: Route; scope: Scope; preset: Preset; custom: { from: string; to: string }; categoryId: string | null; query: string;
-  sheet: string | null; toast: { text: string; kind: 'ok' | 'err' } | null;
+  sheet: string | null; mapSel: string | null; toast: { text: string; kind: 'ok' | 'err' } | null;
   transferDraft: { origin: 'CEN' | 'LSB'; dest: 'CEN' | 'LSB'; items: { productId: string; qty: number }[] } | null;
   init: () => Promise<void>;
   setMode: (m: Mode) => Promise<void>;
@@ -25,7 +25,7 @@ interface State {
   replace: (ds: Dataset) => void;
   resetCurrent: () => Promise<void>;
   go: (r: Route) => void;
-  set: (p: Partial<Pick<State, 'scope' | 'preset' | 'custom' | 'categoryId' | 'query' | 'sheet' | 'transferDraft'>>) => void;
+  set: (p: Partial<Pick<State, 'scope' | 'preset' | 'custom' | 'categoryId' | 'query' | 'sheet' | 'transferDraft' | 'mapSel'>>) => void;
   notify: (text: string, kind?: 'ok' | 'err') => void;
 }
 
@@ -36,7 +36,7 @@ const routeFromHash = (): Route => { const h = location.hash.replace('#/', '') a
 export const useStore = create<State>((set, get) => ({
   ready: false, mode: 'demo', ds: emptyDataset(),
   route: routeFromHash(), scope: 'ALL', preset: '90', custom: { from: '', to: '' }, categoryId: null, query: '',
-  sheet: null, toast: null, transferDraft: null,
+  sheet: null, mapSel: null, toast: null, transferDraft: null,
 
   async init() {
     const mode = (localStorage.getItem(MODE_KEY) as Mode) || 'demo';

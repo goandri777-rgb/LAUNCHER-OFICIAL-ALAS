@@ -21,6 +21,14 @@ npm run build      # typecheck + build de producción en dist/
 
 Al abrir por primera vez arranca en **MODO DEMO**: datos de ejemplo marcados, en un espacio separado. Con el botón **MODO DEMO / DATOS REALES** se cambia al espacio real. Ese espacio empieza vacío y se carga desde **Inventario → Importar** con archivos Excel/CSV.
 
+### Mapa 3D
+
+- Zoom, rotación, desplazamiento y botón de centrar. Tocá un depósito para entrar y el botón de inicio para volver.
+- Tocá un camión, autoelevador, muelle o pallet para seleccionarlo: se marca con esquineros azules, la cámara se acerca y el panel derecho muestra su detalle.
+- Abajo: **Seguimiento de traslado**, que sigue al camión elegido, y **Mesa de operaciones** (muelles, autoelevadores, camiones), donde cada fila selecciona el objeto en el mapa.
+- Tecla **/** abre el buscador global (depósitos, camiones, autoelevadores, productos).
+- En DEMO los camiones hacen el ciclo completo de muelle. Es solo visual y no toca datos (ver `docs/ASSETS_3D.md`).
+
 ## Estructura
 
 ```

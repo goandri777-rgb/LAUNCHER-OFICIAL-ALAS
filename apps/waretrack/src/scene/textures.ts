@@ -92,3 +92,45 @@ export function roofLogoTex() {
   };
   paint(); loadLogo(paint); return t;
 }
+
+/* ── v2: estilo "maqueta" limpio ───────────────────────────────────────────── */
+/** Chapa ondulada azul para muros laterales. */
+export const blueWallTex = (rx: number) => make(`bwall${rx}`, 128, 64, (g, w, h) => {
+  for (let x = 0; x < w; x++) { const k = (Math.sin((x / w) * Math.PI * 2 * 6) + 1) / 2; g.fillStyle = `hsl(222,72%,${40 + k * 12}%)`; g.fillRect(x, 0, 1, h); }
+}, [rx, 1]);
+/** Fachada blanca con ondas suaves. */
+export const whiteWallTex = (rx: number) => make(`wwall${rx}`, 128, 64, (g, w, h) => {
+  for (let x = 0; x < w; x++) { const k = (Math.sin((x / w) * Math.PI * 2 * 6) + 1) / 2; g.fillStyle = `hsl(216,30%,${92 + k * 6}%)`; g.fillRect(x, 0, 1, h); }
+}, [rx, 1]);
+/** Cajón plástico azul con calados. */
+export const crateTex = () => make('crate', 64, 64, (g, w, h) => {
+  g.fillStyle = '#2F63E0'; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(10,30,90,.45)'; for (let y = 10; y < h - 8; y += 14) for (let x = 6; x < w - 6; x += 13) g.fillRect(x, y, 8, 6);
+  g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(0, 0, w, 4);
+});
+/** Contenedor marítimo: chapa nervada del color dado. */
+export const containerTex = (color: string) => make('cont' + color, 128, 64, (g, w, h) => {
+  g.fillStyle = color; g.fillRect(0, 0, w, h);
+  for (let x = 0; x < w; x += 8) { g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(x, 0, 3, h); g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(x + 3, 0, 1, h); }
+  g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, 0, w, 3); g.fillRect(0, h - 3, w, 3);
+});
+/** Edificio vecino: muro blanco con bandas de ventanas azules. */
+export const bldgTex = (cols: number, rows: number) => make(`bldg${cols}x${rows}`, 256, 256, (g, w, h) => {
+  g.fillStyle = '#F4F6FB'; g.fillRect(0, 0, w, h);
+  const cw = w / cols, rh = h / rows;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { g.fillStyle = (r + c) % 5 === 0 ? '#9DB4EE' : '#7F9BE6'; g.fillRect(c * cw + cw * 0.18, r * rh + rh * 0.28, cw * 0.64, rh * 0.46); }
+});
+/** Cartel con número de muelle. */
+export const numberTex = (n: number) => make('num' + n, 128, 128, (g, w, h) => {
+  g.fillStyle = '#1F4FD8'; g.beginPath(); g.roundRect(4, 4, w - 8, h - 8, 22); g.fill();
+  g.fillStyle = '#FFFFFF'; g.font = '800 78px Inter, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), w / 2, h / 2 + 4);
+});
+/** Lateral de furgón de un transportista (nombre tomado del dato). */
+export function carrierTex(name: string) {
+  return make('carrier' + name, 1024, 256, (g) => {
+    g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, 1024, 256);
+    g.fillStyle = '#E5EAF2'; g.fillRect(0, 222, 1024, 34);
+    g.fillStyle = '#1E3A8A'; g.beginPath(); g.moveTo(80, 170); g.lineTo(140, 70); g.lineTo(200, 170); g.closePath(); g.fill();
+    g.fillStyle = '#1E293B'; g.font = '800 72px Inter, Arial'; g.textBaseline = 'middle'; g.fillText(name.toUpperCase().slice(0, 18), 240, 124);
+  });
+}

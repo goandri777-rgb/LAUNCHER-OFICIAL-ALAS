@@ -13,3 +13,7 @@ body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antial
   .print-area, .print-area * { visibility: visible !important; }
   .print-area { position: absolute; left: 0; top: 0; width: 100%; padding: 24px; }
 }
+
+/* transición de paneles (fundido + leve desplazamiento) */
+@keyframes wt-fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.wt-fade { animation: wt-fade .35s cubic-bezier(.2,.7,.2,1); }

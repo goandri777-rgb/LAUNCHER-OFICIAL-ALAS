@@ -35,9 +35,9 @@ function ScopeSelector() {
   const units = (id: Scope) => ds.balances.reduce((a, b) => a + (id === 'ALL' || b.warehouseId === id ? b.qty : 0), 0);
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => setOpen(!open)} className="flex items-center gap-2.5 rounded-xl bg-white px-2.5 py-1.5 ring-1 ring-ink-200 hover:ring-brand-200">
+      <button onClick={() => setOpen(!open)} className="flex items-center gap-2.5 whitespace-nowrap rounded-xl bg-white px-2.5 py-1.5 ring-1 ring-ink-200 hover:ring-brand-200">
         <span className="rounded-md bg-brand-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white">{cur.code}</span>
-        <span className="text-left"><span className="block text-[13px] font-bold leading-tight text-ink-900">{cur.label}</span><span className="block text-[11px] leading-tight text-ink-500">{n0(units(scope))} unidades en stock</span></span>
+        <span className="text-left"><span className="block text-[13px] font-bold leading-tight text-ink-900">{cur.label}</span><span className="hidden text-[11px] leading-tight text-ink-500 2xl:block">{n0(units(scope))} unidades en stock</span></span>
         <ChevronDown size={16} className="text-ink-400" />
       </button>
       {open && (
@@ -56,19 +56,41 @@ function ScopeSelector() {
 }
 
 function GlobalSearch() {
-  const ds = useStore(s => s.ds); const set = useStore(s => s.set); const [q, setQ] = useState(''); const [open, setOpen] = useState(false); const ref = useOutside(() => setOpen(false));
-  const res = useMemo(() => { const t = q.trim().toLowerCase(); if (t.length < 2) return []; return ds.products.filter(p => p.code.toLowerCase().includes(t) || p.description.toLowerCase().includes(t)).slice(0, 8); }, [q, ds.products]);
+  const ds = useStore(s => s.ds); const set = useStore(s => s.set); const go = useStore(s => s.go); const scope = useStore(s => s.scope);
+  const [q, setQ] = useState(''); const [open, setOpen] = useState(false); const ref = useOutside(() => setOpen(false)); const inp = useRef<HTMLInputElement>(null);
+  useEffect(() => { const h = (e: KeyboardEvent) => { const t = e.target as HTMLElement; if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) { e.preventDefault(); inp.current?.focus(); setOpen(true); } if (e.key === 'Escape') { setOpen(false); inp.current?.blur(); } }; window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h); }, []);
+  type Hit = { k: string; icon: ReactNode; a: string; b: string; run: () => void };
+  const res = useMemo<Hit[]>(() => {
+    const t = q.trim().toLowerCase(); if (t.length < 2) return []; const out: Hit[] = [];
+    const onMap = (k: string, wh: Scope | null) => { go('mapa'); if (wh && scope !== wh) set({ scope: wh }); set({ mapSel: k }); };
+    ds.warehouses.filter(w => w.name.toLowerCase().includes(t) || w.id.toLowerCase().includes(t)).forEach(w => out.push({ k: 'w' + w.id, icon: <MapIcon size={16} className="text-brand-500" />, a: w.id === 'CEN' ? 'WH-01' : 'WH-02', b: w.name, run: () => { go('mapa'); set({ scope: w.id, mapSel: null }); } }));
+    ds.trucks.filter(x => x.plate.toLowerCase().includes(t) || x.carrier.toLowerCase().includes(t)).slice(0, 4).forEach(x => out.push({ k: 't' + x.id, icon: <Truck size={16} className="text-brand-500" />, a: x.plate, b: x.carrier + (x.operation ? ' · ' + x.operation : ''), run: () => onMap('truck:' + x.id, x.status === 'en_ruta' ? null : x.warehouseId) }));
+    ds.forklifts.filter(x => x.code.toLowerCase().includes(t)).slice(0, 4).forEach(x => out.push({ k: 'f' + x.id, icon: <Layers3 size={16} className="text-amber-500" />, a: x.code, b: 'Autoelevador · ' + (x.activity || x.status), run: () => onMap('fork:' + x.id, x.warehouseId) }));
+    ds.transfers.filter(x => x.number.toLowerCase().includes(t)).slice(0, 4).forEach(x => out.push({ k: 'r' + x.id, icon: <ClipboardList size={16} className="text-brand-500" />, a: x.number, b: 'Traslado', run: () => go('traslados') }));
+    ds.products.filter(p => p.code.toLowerCase().includes(t) || p.description.toLowerCase().includes(t)).slice(0, 7).forEach(p => out.push({ k: 'p' + p.id, icon: <Box size={16} className="text-brand-500" />, a: p.code, b: p.description, run: () => set({ sheet: p.id }) }));
+    return out.slice(0, 10);
+  }, [q, ds, go, set, scope]);
   return (
-    <div ref={ref} className="relative w-full max-w-md">
+    <div ref={ref} className="relative w-full min-w-[220px] max-w-md flex-1">
       <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-400" />
-      <input value={q} onChange={e => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} placeholder="Buscar producto o código…" className="w-full rounded-xl border-0 bg-ink-50 py-2 pl-9 pr-3 text-[13px] ring-1 ring-ink-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-400" />
+      <input ref={inp} value={q} onChange={e => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} placeholder="Buscar depósitos, camiones, autoelevadores, productos…" className="w-full rounded-xl border-0 bg-ink-50 py-2 pl-9 pr-9 text-[13px] ring-1 ring-ink-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-400" />
+      <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md bg-white px-1.5 text-[11px] font-semibold text-ink-400 ring-1 ring-ink-200">/</kbd>
       {open && res.length > 0 && (
         <div className="absolute left-0 right-0 top-full z-40 mt-2 rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-ink-200">
-          {res.map(p => <button key={p.id} onClick={() => { set({ sheet: p.id }); setOpen(false); setQ(''); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-ink-50"><Box size={16} className="text-brand-500" /><span className="font-mono text-xs text-brand-700">{p.code}</span><span className="truncate text-[13px] text-ink-900">{p.description}</span></button>)}
+          {res.map(h => <button key={h.k} onClick={() => { h.run(); setOpen(false); setQ(''); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-ink-50">{h.icon}<span className="font-mono text-xs text-brand-700">{h.a}</span><span className="truncate text-[13px] text-ink-900">{h.b}</span></button>)}
         </div>
       )}
     </div>
   );
+}
+
+function Clock() {
+  const mode = useStore(s => s.mode); const [now, setNow] = useState(new Date());
+  useEffect(() => { const id = setInterval(() => setNow(new Date()), 15000); return () => clearInterval(id); }, []);
+  const hh = now.toLocaleTimeString('es-PY', { hour: '2-digit', minute: '2-digit' });
+  return <span className="hidden items-center gap-1.5 whitespace-nowrap rounded-xl bg-ink-50 px-3 py-2 text-[12px] font-bold text-ink-700 ring-1 ring-ink-200 lg:flex" title={mode === 'demo' ? 'Simulación DEMO en curso' : 'Hora local'}>
+    {mode === 'demo' && <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" /><span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" /></span>}
+    {mode === 'demo' ? 'En vivo' : 'Hora'} <span className="tabular-nums">{hh}</span></span>;
 }
 
 function UserMenu() {
@@ -78,7 +100,7 @@ function UserMenu() {
     <div ref={ref} className="relative">
       <button onClick={() => setOpen(!open)} className="flex items-center gap-2.5 rounded-xl px-2 py-1 hover:bg-ink-100">
         <span className="grid h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-xs font-bold text-white">{u?.name.split(' ').map(x => x[0]).slice(0, 2).join('')}</span>
-        <span className="hidden text-left lg:block"><span className="block text-[13px] font-bold leading-tight text-ink-900">{u?.name}</span><span className="block text-[11px] leading-tight text-ink-500">{u && ROLE_LABEL[u.role]}</span></span>
+        <span className="hidden whitespace-nowrap text-left 2xl:block"><span className="block text-[13px] font-bold leading-tight text-ink-900">{u?.name}</span><span className="block text-[11px] leading-tight text-ink-500">{u && ROLE_LABEL[u.role]}</span></span>
         <ChevronDown size={15} className="text-ink-400" />
       </button>
       {open && (
@@ -117,8 +139,9 @@ export function Topbar() {
       <GlobalSearch />
       <div className="ml-auto flex items-center gap-2.5">
         <ScopeSelector />
+        <Clock />
         <button onClick={() => setMode(mode === 'demo' ? 'real' : 'demo')} title="Cambiar entre datos de ejemplo y datos reales (nunca se mezclan)"
-          className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-[12px] font-bold ring-1 ${mode === 'demo' ? 'bg-amber-50 text-amber-700 ring-amber-200' : 'bg-emerald-50 text-emerald-700 ring-emerald-200'}`}>
+          className={`flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-[12px] font-bold ring-1 ${mode === 'demo' ? 'bg-amber-50 text-amber-700 ring-amber-200' : 'bg-emerald-50 text-emerald-700 ring-emerald-200'}`}>
           {mode === 'demo' ? <FlaskConical size={15} /> : <Database size={15} />}{mode === 'demo' ? 'MODO DEMO' : 'DATOS REALES'}
         </button>
         <Notifications />
