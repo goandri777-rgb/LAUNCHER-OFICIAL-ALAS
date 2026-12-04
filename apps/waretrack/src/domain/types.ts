@@ -23,8 +23,10 @@ export interface WarehouseLayout {
   /** Posición del edificio dentro de la vista general ALAS */
   overview: { x: number; z: number };
   /** Estilo del galpón en el mapa 3D (según las fotos): moderno = todo blanco; clásico = zócalo de ladrillo,
-   *  faja azul y tanque de agua. Sin dato: Central moderno, Luque-Sanber clásico. */
+   *  faja azul. Sin dato: Central moderno, Luque-Sanber clásico. */
   style?: 'moderno' | 'clasico';
+  /** Tanque de agua elevado en la esquina del predio (sin dato: solo Central). */
+  tower?: boolean;
 }
 
 export interface Warehouse { id: WarehouseId; name: string; short: string; address: string; layout: WarehouseLayout }

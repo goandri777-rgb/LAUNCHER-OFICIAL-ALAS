@@ -20,10 +20,10 @@ import { STATUS_META, TRANSIT, type StockStatus } from '../domain/calc';
 import { dockX, locationSlot, stagingSlots, LEVEL_H, zoneCell, type Slot } from './layout';
 import { arrowTex, asphaltTex, concreteTex, cartonTex, crateTex, doorTex, floorTex, numberTex, whiteWallTex, woodTex } from './textures';
 import { Batch, UNIT_PLANE, basicMat, lamMat, setCheap, setMetalScale, stdMat, useCheap } from './batch';
-import { Blob, Bollard, Box, Car, Container, Cyl, Dumpster, ForkliftModel, LightPole, PAL, PalletModel, Pin, Plane, REG, SelectBox, TruckModel } from './models';
+import { Blob, Bollard, Box, Car, Cyl, Dumpster, ForkliftModel, LightPole, PAL, PalletModel, Pin, Plane, REG, SelectBox, TruckModel } from './models';
 import { PHASE_LABEL, SIM, gateShouldOpen, opForklifts, simNow, transitSim, transitsOf, truckDrive, truckSim, useSimPlaying } from './sim';
 import { LANE, ROAD_Z, TOY, gateX, sitePositions } from './yard';
-import { DockCanopy, GableRoof, OfficeBlock, Trees, WaterTower, roofRise, styleOf } from './architecture';
+import { DockCanopy, GableRoof, WaterTower, hasTower, roofRise, styleOf } from './architecture';
 import { brickTex } from './textures';
 import { PerfProbe } from './perf';
 import { gsap, Pop, reduced } from '../ui/motion';
@@ -41,6 +41,8 @@ export interface SceneProps {
 const C = { rack: '#2457D6', beam: '#F08A24', dim: '#DCE2EA', yellow: '#F5B800', road: '#C9D0EA', walk: '#F7F8FB', ground: '#ECEFF5', yard: '#E3E7EF' };
 const RANK: StockStatus[] = ['CRITICO', 'SOBRESTOCK', 'SIN_MOVIMIENTO', 'BAJA', 'ALTA', 'NORMAL', 'SIN_HISTORIAL'];
 const worst = (a: StockStatus, b: StockStatus) => (RANK.indexOf(a) <= RANK.indexOf(b) ? a : b);
+/** Tanque de agua: esquina delantera izquierda del predio, donde antes estaban los contenedores. */
+const TOWER_DX = 9, TOWER_DZ = 4;
 const CARTON = ['#E7BF86', '#DDB277', '#EBC895', '#E2B983'];
 const hash = (i: number) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 /** Curva de aceleración/frenado de vehículos (GSAP). El tiempo lo da el reloj de la simulación. */
@@ -203,12 +205,8 @@ function Building({ W, interior, lo, docksOpen, onPick, onDock, sel }: { W: Ware
         ))}
         {!interior && <GableRoof w={w} d={d} h={h} style={style} />}
         {!interior && <DockCanopy w={w} d={d} h={h} style={style} />}
-        {/* oficina de tres pisos con muro cortina (fotos) */}
-        <group position={[-w / 2 - 6, 0, d / 2 - 9]}>
-          <Blob p={[0, 0.02, 0]} s={[15, 19]} o={0.65} />
-          <OfficeBlock lo={lo} />
-        </group>
-        {cl && <WaterTower p={[-w / 2 - 3.2, 0, d / 2 + 2.6]} />}
+        {/* tanque de agua en la esquina del predio (foto del usuario) */}
+        {hasTower(W) && <WaterTower p={[-w / 2 - TOWER_DX, 0, d / 2 + TOWER_DZ]} />}
       </Batch>
     </group>
   );
@@ -476,9 +474,8 @@ function Site({ p, W, detail, actors, pos, forkMap, baked }: { p: SceneProps; W:
   const yardTex = useMemo(() => concreteTex(Math.round(yard.w / 6), Math.round(yard.d / 6)), [yard.w, yard.d]);
   let parkI = 0; const px = b.w / 2 + 4.4;
   const shBoxes = useMemo<SBox[]>(() => [
-    { x: 0, z: 0, w: b.w, d: b.d, h: b.h + roofRise(b.d) * 0.6 }, { x: -b.w / 2 - 6, z: b.d / 2 - 9, w: 11.1, d: 14.1, h: 10.4 },
-    ...(styleOf(W) === 'clasico' ? [{ x: -b.w / 2 - 3.2, z: b.d / 2 + 2.6, w: 2.4, d: 2.4, h: 17 }] : []), { x: gx + 6.5, z: yf - 1.8, w: 3.8, d: 3.4, h: 3.2 },
-    { x: -b.w / 2 - 13, z: b.d / 2 + 4, w: 2.44, d: 6.06, h: 5.2 }, { x: -b.w / 2 - 16.2, z: b.d / 2 + 4, w: 2.44, d: 6.06, h: 2.6 },
+    { x: 0, z: 0, w: b.w, d: b.d, h: b.h + roofRise(b.d) * 0.6 },
+    ...(hasTower(W) ? [{ x: -b.w / 2 - TOWER_DX, z: b.d / 2 + TOWER_DZ, w: 2.6, d: 2.6, h: 19 }] : []), { x: gx + 6.5, z: yf - 1.8, w: 3.8, d: 3.4, h: 3.2 },
     ...parked.slice(0, 4).map((_, i) => ({ x: px + i * 3.6, z: -b.d / 2 + 3 + 4.8, w: 2.5, d: 9.6, h: 3.9 })),
   ], [b.w, b.d, b.h, gx, yf, px, parked.length]); // eslint-disable-line
 
@@ -513,10 +510,7 @@ function Site({ p, W, detail, actors, pos, forkMap, baked }: { p: SceneProps; W:
           {!lo && [[-1.9, 1.9], [1.9, 1.9]].map(([x, z], i) => <Bollard key={i} p={[x, 0, z]} />)}
         </group>
         {!lo && [[-yard.w / 2 + 1, b.d / 2 + 6], [yard.w / 2 - 1, b.d / 2 + 6], [-yard.w / 2 + 1, yf - 9], [yard.w / 2 - 1, yf - 9]].map(([x, z], i) => <LightPole key={i} p={[x, 0, z]} r={x < 0 ? 0 : Math.PI} />)}
-        {/* contenedores, estacionamiento del personal, residuos, pallets vacíos (equipamiento, no stock) */}
-        <Container p={[-b.w / 2 - 13, 0, b.d / 2 + 4]} color={wh === 'CEN' ? '#2F6FE0' : '#14B8A6'} />
-        <Container p={[-b.w / 2 - 13, 2.6, b.d / 2 + 4]} color="#94A3B8" />
-        <Container p={[-b.w / 2 - 16.2, 0, b.d / 2 + 4]} color={wh === 'CEN' ? '#14B8A6' : '#2F6FE0'} />
+        {/* estacionamiento del personal, residuos, pallets vacíos (equipamiento, no stock) */}
         {!lo && <>
           {[0, 1, 2, 3, 4].map(i => <Box key={'pk' + i} p={[-b.w / 2 - 15.5, 0.045, -b.d / 2 + 11.4 + i * 3.2]} s={[5, 0.02, 0.12]} color="#FFFFFF" cast={false} recv={false} />)}
           {(['#E2E8F0', '#2F5FE8', '#64748B'] as const).map((col, i) => <Car key={col} p={[-b.w / 2 - 15.5, 0, -b.d / 2 + 13 + [0, 1, 3][i] * 3.2]} r={Math.PI / 2} color={col} />)}
@@ -849,8 +843,7 @@ export function WarehouseScene(p: SceneProps) {
       {/* sin mapa de entorno, las fachadas (verticales, de frente a la cámara) quedan grises: luz de relleno
           desde el lado de la cámara, sin sombra (costo nulo) */}
       {!T.env && <directionalLight position={[100, 60, 108]} intensity={0.55} color="#FFFFFF" />}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow position={[0, -0.02, 0]} geometry={UNIT_PLANE} scale={[2400, 2400, 1]} material={lamMat('#D9E4CD')} />
-      <Trees ds={p.ds} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow position={[0, -0.02, 0]} geometry={UNIT_PLANE} scale={[2400, 2400, 1]} material={lamMat('#EEF1F6')} />
       {p.ds.warehouses.map(W => <Site key={W.id} p={p} W={W} detail={p.scope === W.id} actors={!single || p.scope === W.id} pos={pos[W.id]} forkMap={forkMap} baked={T.shadow === 0} />)}
       <Streets />
       <TransitTrucks ds={p.ds} sel={p.selected} onSelect={p.onSelect} />

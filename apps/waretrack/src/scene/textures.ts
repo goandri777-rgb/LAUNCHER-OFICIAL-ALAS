@@ -176,6 +176,30 @@ export function roofLogoTex() {
   };
   paint(); loadLogo(paint); return t;
 }
+/** Tanque de agua de Central (foto del usuario, 4 dic 2026): columna blanca con "ALAS" en vertical y tanque
+ *  con el triángulo del logo. El contenido va centrado en el canvas; el modelo gira el cilindro para que mire a cámara. */
+export function towerColumnTex() {
+  return make('towerCol', 512, 1024, (g, w, h) => {
+    g.fillStyle = '#F7F9FB'; g.fillRect(0, 0, w, h);
+    g.save(); g.translate(w / 2, h * 0.56); g.rotate(-Math.PI / 2);
+    g.fillStyle = '#1F4FA8'; g.font = '800 150px Inter, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ALAS', 0, 0);
+    g.restore();
+  });
+}
+export function towerTankTex() {
+  const key = 'towerTank'; if (cache.has(key)) return cache.get(key)!;
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d')!;
+  const t = tune(new THREE.CanvasTexture(c)); cache.set(key, t);
+  const paint = () => {
+    g.fillStyle = '#F7F9FB'; g.fillRect(0, 0, 1024, 512);
+    if (logoImg?.naturalWidth) { // solo el triángulo (parte izquierda del logo), como en la foto
+      const sw = logoImg.naturalHeight * 1.05, dw = 300, dh = dw * (logoImg.naturalHeight / sw);
+      g.drawImage(logoImg, 0, 0, sw, logoImg.naturalHeight, 512 - dw / 2, 250 - dh / 2, dw, dh);
+    }
+    t.needsUpdate = true;
+  };
+  paint(); loadLogo(paint); return t;
+}
 
 /* ── v2: estilo "maqueta" limpio ───────────────────────────────────────────── */
 /** Chapa trapezoidal azul para muros laterales, con junta horizontal de paneles y leve suciedad abajo. */
