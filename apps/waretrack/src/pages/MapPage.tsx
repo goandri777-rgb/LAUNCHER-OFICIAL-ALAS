@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Boxes as BoxesIcon, ClipboardList, Eye, EyeOff, Home, Layers3, Minus, Plus, RotateCcw, RotateCw, Truck, Forklift as ForkliftIcon, ArrowRight, Check, MapPin, DoorOpen, Clock3, User as UserIcon } from 'lucide-react';
+import { Boxes as BoxesIcon, ClipboardList, Eye, EyeOff, Home, Layers3, Minus, Plus, RotateCcw, RotateCw, Truck, Forklift as ForkliftIcon, ArrowRight, Check, MapPin, DoorOpen, Clock3, User as UserIcon, Play, Pause } from 'lucide-react';
 import { WarehouseScene, type CamCmd } from '../scene/Scene';
 import { useStore, usePeriod } from '../data/store';
 import { useStatusMaps } from '../data/hooks';
@@ -9,13 +9,23 @@ import type { WarehouseId, Transfer, Truck as TruckT, Dataset } from '../domain/
 import { TRANSFER_STATUS, WORK_STATUS } from '../domain/types';
 import { Btn, StatusBadge, cov, gs, n0, n1, rot, whName, inputCls, Pill } from '../ui/kit';
 import { useUser } from '../data/store';
-import { PHASE_LABEL, PHASE_TONE, inWords, opForklifts, truckSim, useSimTick, type TruckSim } from '../scene/sim';
+import { PHASE_LABEL, PHASE_TONE, inWords, opForklifts, truckSim, useSimTick, useSimPlaying, simPlay, simPause, simRestart, type TruckSim } from '../scene/sim';
 
 const FILTERS: StockStatus[] = ['SOBRESTOCK', 'BAJA', 'SIN_MOVIMIENTO', 'ALTA', 'CRITICO'];
 
 export function SceneControls({ onCmd }: { onCmd: (k: CamCmd['kind']) => void }) {
   const b = (k: CamCmd['kind'], icon: React.ReactNode, t: string) => <button key={k} title={t} onClick={() => onCmd(k)} className="grid h-9 w-9 place-items-center rounded-lg text-ink-700 transition hover:bg-ink-100 active:scale-95">{icon}</button>;
   return <div className="flex flex-col gap-0.5 rounded-2xl bg-white/95 p-1 shadow-card ring-1 ring-ink-200">{b('in', <Plus size={17} />, 'Acercar')}{b('out', <Minus size={17} />, 'Alejar')}{b('left', <RotateCcw size={16} />, 'Girar a la izquierda')}{b('right', <RotateCw size={16} />, 'Girar a la derecha')}{b('reset', <Home size={16} />, 'Volver al inicio')}</div>;
+}
+
+/** Controles de la simulación DEMO: iniciar / pausar / reiniciar. En pausa la escena deja de redibujarse. */
+function SimControls() {
+  const playing = useSimPlaying();
+  const b = (on: () => void, icon: React.ReactNode, t: string, active = false) => <button title={t} aria-label={t} onClick={on} className={`grid h-8 w-8 place-items-center rounded-lg transition active:scale-95 ${active ? 'bg-brand-600 text-white' : 'text-ink-700 hover:bg-ink-100'}`}>{icon}</button>;
+  return <div className="flex items-center gap-1 rounded-2xl bg-white/95 p-1 pl-2.5 shadow-card ring-1 ring-ink-200">
+    <span className="mr-1 text-[11px] font-bold uppercase tracking-wide text-amber-600">Simulación DEMO</span>
+    {b(simPlay, <Play size={15} />, 'Iniciar', playing)}{b(simPause, <Pause size={15} />, 'Pausar', !playing)}{b(simRestart, <RotateCcw size={15} />, 'Reiniciar el ciclo')}
+  </div>;
 }
 
 /** Depósito al que pertenece un objeto seleccionable (para viajar con la cámara). */
@@ -48,21 +58,21 @@ export function MapPage() {
 
   return (
     <div className="relative h-full min-h-[640px] overflow-hidden">
-      <div className="absolute inset-0 isolate"><WarehouseScene ds={ds} scope={scope} intel={intel} interior={interior} visible={visible} status={status} selected={sel} onSelect={onSelect} cmd={cmd} highlight={highlight} panelRight={372} /></div>
+      <div className="absolute inset-0 isolate"><WarehouseScene ds={ds} scope={scope} intel={intel} interior={interior} visible={visible} status={status} selected={sel} onSelect={onSelect} cmd={cmd} highlight={highlight} panelRight={372} panelBottom={150} /></div>
       <TopCards />
       {/* capa de inteligencia */}
-      {single && <div className="absolute left-4 top-[100px] flex max-w-[calc(100%-760px)] flex-col items-start gap-2 max-xl:max-w-none">
+      <div className="absolute left-4 top-[100px] flex max-w-[calc(100%-760px)] flex-col items-start gap-2 max-xl:max-w-none"><div className="flex items-center gap-2">{ds.mode === 'demo' && <SimControls />}{single && 
         <div className="flex items-center gap-1 rounded-2xl bg-white/95 p-1 shadow-card ring-1 ring-ink-200">
           <button onClick={() => { const on = !intel; setIntel(on); if (on) setInterior(true); }} className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[12.5px] font-bold transition ${intel ? 'bg-brand-600 text-white' : 'text-ink-700 hover:bg-ink-100'}`}><Layers3 size={15} />Mapa de inteligencia</button>
           <button onClick={() => setInterior(!interior)} className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[12.5px] font-bold text-ink-700 hover:bg-ink-100">{interior ? <EyeOff size={15} /> : <Eye size={15} />}{interior ? 'Ver techo' : 'Ver interior'}</button>
-        </div>
-        {intel && interior && <div className="flex flex-wrap gap-1.5">
+        </div>}</div>
+        {single && intel && interior && <div className="flex flex-wrap gap-1.5">
           {FILTERS.map(s => { const m = STATUS_META[s]; const on = !visible || visible.has(s);
             return <button key={s} onClick={() => toggle(s)} className={`flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[11.5px] font-semibold shadow-sm ring-1 transition ${visible?.has(s) ? 'ring-2' : 'ring-ink-200'} ${on ? '' : 'opacity-45'}`} style={visible?.has(s) ? { boxShadow: `0 0 0 2px ${m.color}` } : undefined}><i className="h-2.5 w-2.5 rounded-full" style={{ background: m.color }} />{m.label}</button>; })}
           <span className="flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[11.5px] font-semibold text-ink-500 shadow-sm ring-1 ring-ink-200"><i className="h-2.5 w-2.5 rounded-full bg-[#5B86F5]" />En traslado</span>
           {visible && <button onClick={() => setVisible(null)} className="rounded-full bg-ink-900 px-2.5 py-1 text-[11.5px] font-semibold text-white">Mostrar todo</button>}
         </div>}
-      </div>}
+      </div>
       <div className="absolute right-[372px] top-4 max-xl:right-4 max-xl:top-28"><SceneControls onCmd={k => setCmd(c => ({ n: c.n + 1, kind: k }))} /></div>
       <aside className="absolute bottom-4 right-4 top-4 w-[344px] overflow-y-auto rounded-2xl bg-white/95 shadow-card ring-1 ring-ink-200 backdrop-blur max-xl:hidden">
         <div key={panelKey} className="wt-fade">

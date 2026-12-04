@@ -3,7 +3,7 @@
  * el camión llega, atraca de reversa, se carga/descarga pallet a pallet con un autoelevador y sale.
  * No modifica el inventario ni ningún dato: es una representación visual del ciclo de un muelle.
  * En modo REAL no se simula nada: el camión se muestra quieto en el muelle registrado. */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { Truck } from '../domain/types';
 
 export const SIM = { arrive: 18, reverse: 8, perPallet: 9, depart: 16, away: 14, pallets: 6 };
@@ -15,7 +15,17 @@ export interface TruckSim {
 }
 
 const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
-export const simNow = () => (performance.now() - t0) / 1000;
+/* Reloj de la simulación con controles (iniciar / pausar / reiniciar). En pausa la escena deja de redibujarse. */
+let offset = 0; let pausedAt: number | null = null; const subs = new Set<() => void>();
+const emit = () => subs.forEach(f => f());
+export const simNow = () => ((pausedAt ?? performance.now()) - t0 - offset) / 1000;
+export const simPlaying = () => pausedAt === null;
+export function simPlay() { if (pausedAt !== null) { offset += performance.now() - pausedAt; pausedAt = null; emit(); } }
+export function simPause() { if (pausedAt === null) { pausedAt = performance.now(); emit(); } }
+/** Vuelve el ciclo al inicio (los camiones arrancan otra vez desde su punto de partida). */
+export function simRestart() { offset = (pausedAt ?? performance.now()) - t0; emit(); }
+export function useSimPlaying() { return useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f); }, simPlaying); }
+export function useSimVersion() { return useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f); }, () => offset + (pausedAt ?? 0)); }
 
 export const opOf = (t: Truck): 'carga' | 'descarga' => (/descarga|recep/i.test(t.operation) ? 'descarga' : 'carga');
 

@@ -134,3 +134,21 @@ export function carrierTex(name: string) {
     g.fillStyle = '#1E293B'; g.font = '800 72px Inter, Arial'; g.textBaseline = 'middle'; g.fillText(name.toUpperCase().slice(0, 18), 240, 124);
   });
 }
+/** Cartel de fachada con el logo oficial ALAS. */
+export function signTex() {
+  const key = 'sign'; if (cache.has(key)) return cache.get(key)!;
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 320; const g = c.getContext('2d')!;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; cache.set(key, t);
+  const paint = () => {
+    g.fillStyle = '#FFFFFF'; g.beginPath(); g.roundRect(0, 0, 1024, 320, 28); g.fill();
+    g.fillStyle = '#1F4FD8'; g.fillRect(0, 290, 1024, 30);
+    if (logoImg?.naturalWidth) { const lw = 760, lh = lw * (logoImg.naturalHeight / logoImg.naturalWidth); g.drawImage(logoImg, 132, 145 - lh / 2, lw, lh); }
+    t.needsUpdate = true;
+  };
+  paint(); loadLogo(paint); return t;
+}
+/** Flecha de circulación pintada en el piso. */
+export const arrowTex = () => make('arrow', 128, 256, (g, w, h) => {
+  g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.95)';
+  g.beginPath(); g.moveTo(w / 2, 8); g.lineTo(w - 10, 96); g.lineTo(w * 0.66, 96); g.lineTo(w * 0.66, h - 8); g.lineTo(w * 0.34, h - 8); g.lineTo(w * 0.34, 96); g.lineTo(10, 96); g.closePath(); g.fill();
+});

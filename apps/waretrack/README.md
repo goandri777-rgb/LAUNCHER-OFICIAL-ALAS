@@ -27,7 +27,9 @@ Al abrir por primera vez arranca en **MODO DEMO**: datos de ejemplo marcados, en
 - Tocá un camión, autoelevador, muelle o pallet para seleccionarlo: se marca con esquineros azules, la cámara se acerca y el panel derecho muestra su detalle.
 - Abajo: **Seguimiento de traslado**, que sigue al camión elegido, y **Mesa de operaciones** (muelles, autoelevadores, camiones), donde cada fila selecciona el objeto en el mapa.
 - Tecla **/** abre el buscador global (depósitos, camiones, autoelevadores, productos).
-- En DEMO los camiones hacen el ciclo completo de muelle. Es solo visual y no toca datos (ver `docs/ASSETS_3D.md`).
+- En DEMO los camiones hacen el ciclo completo de muelle y los autoelevadores guardan pallets. Es solo visual y no toca datos. Se controla con **Iniciar / Pausar / Reiniciar**.
+- Al elegir un camión en tránsito o un traslado, el mapa muestra la ruta con **Origen** y **Destino**.
+- La calidad gráfica se ajusta sola al equipo. Para medir el rendimiento: `?perf=1` o **Ctrl+Shift+P** (solo en desarrollo). Detalle en `docs/ASSETS_3D.md`.
 
 ## Estructura
 
