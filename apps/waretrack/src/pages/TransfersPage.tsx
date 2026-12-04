@@ -6,7 +6,7 @@ import { stockOf, committedOut, can, TRANSIT } from '../domain/calc';
 import type { Transfer, TransferStatus, WarehouseId } from '../domain/types';
 import { TRANSFER_STATUS } from '../domain/types';
 import { exportXlsx } from '../data/importers';
-import { Btn, Card, Field, Modal, Pill, Table, inputCls, n0, td, tdr, whName, fdate, fdt, Empty } from '../ui/kit';
+import { Btn, Card, Field, Modal, Pill, Table, inputCls, n0, td, tdr, whName, fdate, fdt, Empty, Prod } from '../ui/kit';
 import { PageHead } from '../ui/Shell';
 import { TransferCard } from './MapPage';
 import { Banner } from './ImportWizard';
@@ -26,7 +26,7 @@ export function TransfersPage() {
       <div className="inline-flex rounded-xl bg-ink-100 p-1">{(['activos', 'todos'] as const).map(x => <button key={x} onClick={() => setF(x)} className={`rounded-lg px-3 py-1.5 text-[12.5px] font-semibold ${f === x ? 'bg-white text-brand-700 shadow-sm' : 'text-ink-500'}`}>{x === 'activos' ? 'Activos' : 'Todos'}</button>)}</div>
       <Card pad={false}>
         {!list.length ? <div className="p-5"><Empty title="No hay traslados">Creá uno nuevo o iniciá uno desde Inteligencia de stock.</Empty></div> :
-          <Table head={['Número', 'Fecha', 'Origen → destino', 'Productos', 'Unidades', 'Vehículo / chofer', 'Responsable', 'Estado']}>
+          <Table r={[3, 4]} head={['Número', 'Fecha', 'Origen → destino', 'Productos', 'Unidades', 'Vehículo', 'Responsable', 'Estado']}>
             {list.map(t => <tr key={t.id} className="cursor-pointer hover:bg-ink-50" onClick={() => setOpen(t.id)}>
               <td className={td + ' font-bold text-brand-700'}>{t.number}</td><td className={td}>{fdate(t.date)}</td><td className={td + ' font-semibold'}>{whName(t.origin)} → {whName(t.dest)}</td><td className={tdr}>{t.items.length}</td><td className={tdr}>{n0(t.items.reduce((a, i) => a + i.qty, 0))}</td>
               <td className={td}>{ds.trucks.find(x => x.id === t.truckId)?.plate ?? '—'} · {t.driver || '—'}</td><td className={td}>{t.responsible}</td><td className={td}><Pill tone={tone(t.status)}>{TRANSFER_STATUS[t.status]}</Pill></td>
@@ -98,7 +98,7 @@ function TransferDetail({ id, onClose }: { id: string; onClose: () => void }) {
         <div className="space-y-4">
           <Table dense head={['Producto', 'Enviado', ...(receiving || t.items[0].received !== null ? ['Recibido', 'Averiado', 'Diferencia'] : [])]}>
             {t.items.map(i => { const p = ds.products.find(x => x.id === i.productId)!; const r = rec[i.productId];
-              return <tr key={i.productId}><td className={td}><span className="font-mono text-[11px] text-brand-700">{p.code}</span> {p.description}</td><td className={tdr + ' font-bold'}>{n0(i.qty)}</td>
+              return <tr key={i.productId}><td className={td}><Prod code={p.code} name={p.description} /></td><td className={tdr + ' font-bold'}>{n0(i.qty)}</td>
                 {receiving ? <>
                   <td className={tdr}><input type="number" min={0} value={r.received} onChange={e => setRec({ ...rec, [i.productId]: { ...r, received: Math.max(0, Math.floor(+e.target.value)) } })} className="w-20 rounded-lg bg-ink-50 px-2 py-1 text-right ring-1 ring-ink-200" /></td>
                   <td className={tdr}><input type="number" min={0} value={r.damaged} onChange={e => setRec({ ...rec, [i.productId]: { ...r, damaged: Math.max(0, Math.floor(+e.target.value)) } })} className="w-20 rounded-lg bg-ink-50 px-2 py-1 text-right ring-1 ring-ink-200" /></td>

@@ -20,6 +20,7 @@ interface State {
   sheet: string | null; mapSel: string | null; toast: { text: string; kind: 'ok' | 'err' } | null;
   transferDraft: { origin: 'CEN' | 'LSB'; dest: 'CEN' | 'LSB'; items: { productId: string; qty: number }[] } | null;
   init: () => Promise<void>;
+  reload: () => Promise<void>;
   setMode: (m: Mode) => Promise<void>;
   commit: (fn: (ds: Dataset) => Dataset, ok?: string) => boolean;
   replace: (ds: Dataset) => void;
@@ -44,6 +45,11 @@ export const useStore = create<State>((set, get) => ({
     if (!ds) { ds = mode === 'demo' ? demoDataset() : emptyDataset(); await idbSet(KEY(mode), ds); }
     set({ ready: true, mode, ds });
     window.addEventListener('hashchange', () => set({ route: routeFromHash() }));
+  },
+  async reload() {
+    const { mode, ds } = get(); clearTimeout(saveTimer); await idbSet(KEY(mode), ds);
+    const next = (await idbGet(KEY(mode))) as Dataset | undefined; if (next) set({ ds: next });
+    get().notify('Datos actualizados');
   },
   async setMode(m) {
     const { mode, ds } = get(); if (m === mode) return;

@@ -23,7 +23,7 @@ const CAR = new RoundedBoxGeometry(1.8, 0.75, 4.2, 2, 0.25);
 const CAR_TOP = new RoundedBoxGeometry(1.6, 0.6, 2.2, 2, 0.25);
 const CONE = new THREE.ConeGeometry(1, 1, 20);
 
-export const PAL = { blue: '#1F4FD8', blueDark: '#163C9E', yellow: '#F5B800', tire: '#1B2029', rim: '#CBD3DE', glass: '#1D2A44', dark: '#2B3340', chrome: '#D9E0E8', amber: '#F59E0B', red: '#EF4444' };
+export const PAL = { blue: '#1466B0', blueDark: '#0B4F8A', yellow: '#F5B800', tire: '#1B2029', rim: '#CBD3DE', glass: '#1D2A44', dark: '#2B3340', chrome: '#D9E0E8', amber: '#F59E0B', red: '#EF4444' };
 
 type V3 = [number, number, number];
 export { stdMat };

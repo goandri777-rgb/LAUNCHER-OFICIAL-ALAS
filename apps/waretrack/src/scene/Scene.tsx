@@ -18,7 +18,7 @@ import type { OrbitControls as OC } from 'three-stdlib';
 import type { Dataset, Scope, WarehouseId, Truck as TruckT, Forklift as ForkliftT, ZoneLayout, Warehouse } from '../domain/types';
 import { STATUS_META, TRANSIT, type StockStatus } from '../domain/calc';
 import { dockX, locationSlot, stagingSlots, LEVEL_H, zoneCell, type Slot } from './layout';
-import { arrowTex, asphaltTex, blueWallTex, concreteTex, cartonTex, crateTex, doorTex, floorTex, numberTex, roofLogoTex, roofTex, signTex, whiteWallTex, woodTex } from './textures';
+import { arrowTex, asphaltTex, blueWallTex, concreteTex, cartonTex, crateTex, doorTex, floorTex, numberTex, roofTex, whiteWallTex, woodTex } from './textures';
 import { Batch, UNIT_PLANE, basicMat, lamMat, setCheap, setMetalScale, stdMat, useCheap } from './batch';
 import { Blob, Bollard, Box, Car, Container, Cyl, Dumpster, ForkliftModel, Hvac, LightPole, PAL, PalletModel, Pin, Plane, REG, SelectBox, TruckModel } from './models';
 import { PHASE_LABEL, SIM, opForklifts, simNow, truckSim, useSimPlaying } from './sim';
@@ -138,10 +138,6 @@ function Roof({ w, d, h }: { w: number; d: number; h: number }) {
       {/* cargas perimetrales */}
       {[-1, 1].map(s => <Box key={'pf' + s} p={[0, 0.2, s * (d / 2 + 0.62)]} s={[w + 1.4, 0.6, 0.22]} />)}
       {[-1, 1].map(s => <Box key={'ps' + s} p={[s * (w / 2 + 0.6), 0.2, 0]} s={[0.22, 0.6, d + 1.4]} />)}
-      <mesh position={[-w / 2 + bw * 0.5, top + 0.62, d / 6]} castShadow>
-        <cylinderGeometry args={[3.2, 3.2, 0.24, 40]} />
-        <meshStandardMaterial attach="material-0" color="#FFFFFF" /><meshStandardMaterial attach="material-1" map={roofLogoTex()} roughness={0.4} /><meshStandardMaterial attach="material-2" color="#FFFFFF" />
-      </mesh>
     </group>
   );
 }
@@ -172,7 +168,7 @@ function Building({ W, interior, lo, docksOpen, onPick, onDock, sel }: { W: Ware
   const ww = useMemo(() => { const x = whiteWallTex(Math.round(w / 3)).clone(); x.needsUpdate = true; return x; }, [w]);
   const front = interior ? low : h; const right = interior ? low : h;
   const segs: [number, number][] = []; { let x0 = -w / 2; const dw = 3.7; for (const x of docks) { segs.push([x0, x - dw / 2]); x0 = x + dw / 2; } segs.push([x0, w / 2]); }
-  const doorX = -w / 2 + 2.4; const signW = Math.min(12, w * 0.22);
+  const doorX = -w / 2 + 2.4;
   return (
     <group onClick={e => { e.stopPropagation(); onPick(); }} {...hov}>
       <Batch>
@@ -188,13 +184,12 @@ function Building({ W, interior, lo, docksOpen, onPick, onDock, sel }: { W: Ware
           {[-1, 1].map(s => <Box key={'zs' + s} p={[s * (w / 2 + 0.24), 0.5, 0]} s={[0.12, 1.0, d]} color="#C7CED8" rough={0.85} cast={false} />)}
           <Box p={[0, 0.5, -d / 2 - 0.24]} s={[w, 1.0, 0.12]} color="#C7CED8" rough={0.85} cast={false} />
         </>}
-        {/* frente: blanco entre muelles, con pilastras, guarda azul, cartel ALAS y luminarias */}
+        {/* frente: blanco entre muelles, con pilastras, guarda azul y luminarias (sin logos: pedido del usuario) */}
         {segs.map(([a, b], i) => <Box key={'fs' + i} p={[(a + b) / 2, front / 2, d / 2]} s={[b - a, front, t]} map={ww} rough={0.5} />)}
         {!interior && <Box p={[0, (h + 4.1) / 2, d / 2]} s={[w, h - 4.1, t]} map={ww} rough={0.5} />}
         {!interior && <Box p={[0, h - 0.55, d / 2 + 0.26]} s={[w + 0.4, 1.1, 0.14]} color={PAL.blue} rough={0.35} metal={0.2} />}
         {!interior && !lo && <>
           {segs.slice(1, -1).map(([a, b], i) => <Box key={'fp' + i} p={[(a + b) / 2, h / 2 - 0.3, d / 2 + 0.16]} s={[0.55, h - 1.1, 0.3]} color="#E6EBF2" rough={0.5} />)}
-          <mesh geometry={UNIT_PLANE} material={stdMat({ map: signTex(), rough: 0.4 })} position={[-w * 0.2, 4.6 + (h - 5.7) / 2, d / 2 + 0.22]} scale={[signW, signW * 0.3125, 1]} />
           {segs.slice(1, -1).map(([a, b], i) => <Box key={'wl' + i} p={[(a + b) / 2, 5.9, d / 2 + 0.45]} s={[0.5, 0.16, 0.36]} color="#E2E8F0" emissive="#FFF7D6" cast={false} />)}
           {/* puerta de personal con alero, escalón y salida de emergencia */}
           <Box p={[doorX, 1.38, d / 2 + 0.22]} s={[1.15, 2.3, 0.08]} color={PAL.blueDark} rough={0.4} />
@@ -613,16 +608,23 @@ function InboundPins({ p, W }: { p: SceneProps; W: Warehouse }) {
 function SitePin({ p, W, y }: { p: SceneProps; W: Warehouse; y: number }) {
   const wh = W.id; let units = 0; for (const b of p.ds.balances) if (b.warehouseId === wh) units += b.qty;
   const st = p.status[wh]; let over = 0, crit = 0; st?.forEach(s => { if (s === 'SOBRESTOCK') over++; if (s === 'CRITICO') crit++; });
-  return <>
-    <Pin p={[0, y - 1, 0]} scale={1.6} />
-    <Html position={[0, y + 5.5, 0]} center zIndexRange={[40, 0]}><Pop origin="bottom center" items={false}>
-      <button onClick={() => p.onSelect('site:' + wh)} className="whitespace-nowrap rounded-2xl bg-white px-3.5 py-2 text-left shadow-card ring-1 ring-ink-200 transition hover:-translate-y-0.5">
-        <div className="text-[10px] font-bold uppercase tracking-wide text-brand-600">{wh === 'CEN' ? 'WH-01' : 'WH-02'} · entrar</div>
-        <div className="text-sm font-extrabold text-ink-900">{W.name}</div>
-        <div className="mt-0.5 text-[11px] text-ink-500">{units.toLocaleString('es-PY')} u. · <span className="font-semibold text-orange-600">{over} sobrestock</span> · <span className="font-semibold text-red-600">{crit} críticos</span></div>
-      </button>
-    </Pop></Html>
-  </>;
+  const name = wh === 'CEN' ? 'Central' : 'Luque-Sanber';
+  return <Html position={[0, y, 0]} center zIndexRange={[40, 0]}><Pop origin="bottom center" items={false} className="flex flex-col items-center">
+    <button onClick={() => p.onSelect('site:' + wh)} title={`Entrar a ${W.name}`}
+      className="group flex items-center gap-3 whitespace-nowrap rounded-2xl bg-brand-600 py-2 pl-3.5 pr-2.5 text-left text-white shadow-pill ring-1 ring-white/25 transition-colors hover:bg-brand-500">
+      <span>
+        <span className="block text-[9.5px] font-extrabold uppercase tracking-[0.14em] text-white/60">Depósito</span>
+        <span className="block text-[15px] font-extrabold leading-tight">{name}</span>
+        <span className="mt-1 flex items-center gap-1.5 text-[10.5px] font-bold">
+          <span className="rounded-full bg-white/15 px-2 py-px">{units.toLocaleString('es-PY')} u.</span>
+          {over > 0 && <span className="rounded-full bg-amber-400 px-2 py-px text-amber-950">{over} sobrestock</span>}
+          {crit > 0 && <span className="rounded-full bg-red-500 px-2 py-px">{crit} críticos</span>}
+        </span>
+      </span>
+      <span className="grid h-7 w-7 place-items-center rounded-xl bg-white/15 transition-transform group-hover:translate-x-0.5">›</span>
+    </button>
+    <span className="-mt-1.5 h-3 w-3 rotate-45 bg-brand-600" />
+  </Pop></Html>;
 }
 
 /* ───────── Mundo: calles, traslados en ruta y recorrido de traslado ───────── */

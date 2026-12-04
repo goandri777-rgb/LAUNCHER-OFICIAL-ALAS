@@ -198,7 +198,7 @@ export const overstock = (available: number, target: number) => Math.max(0, avai
 
 export type StockStatus = 'ALTA' | 'NORMAL' | 'BAJA' | 'SOBRESTOCK' | 'CRITICO' | 'SIN_MOVIMIENTO' | 'SIN_HISTORIAL';
 export const STATUS_META: Record<StockStatus, { label: string; color: string; soft: string; text: string }> = {
-  ALTA: { label: 'Alta rotación', color: '#2F5FE8', soft: '#E6EDFF', text: '#1A3AA8' },
+  ALTA: { label: 'Alta rotación', color: '#1466B0', soft: '#EAF2FA', text: '#0B4F8A' },
   NORMAL: { label: 'Rotación normal', color: '#16A34A', soft: '#E7F7EC', text: '#13753A' },
   BAJA: { label: 'Baja rotación', color: '#EAB308', soft: '#FEF7D6', text: '#8A6A00' },
   SOBRESTOCK: { label: 'Sobrestock', color: '#F97316', soft: '#FFEDE0', text: '#B4500C' },

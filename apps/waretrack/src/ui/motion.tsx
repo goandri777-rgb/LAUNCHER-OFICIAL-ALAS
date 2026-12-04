@@ -34,6 +34,42 @@ export function revealBlocks(scope: Element) {
   return tl;
 }
 
+/** Micro-interacciones de toda la app, con un solo listener por evento (delegación):
+ *  - todo botón se "hunde" al presionarlo y vuelve con un rebote corto;
+ *  - los elementos con [data-lift] (tarjetas clicables) se elevan al pasar el mouse.
+ *  Durante el tween se apaga la transición CSS de transform del elemento (si no, CSS y GSAP pelean y se siente pesado). */
+export function installMicro() {
+  if (typeof window === 'undefined' || reduced()) return () => {};
+  const NOTR = 'color, background-color, border-color, box-shadow, opacity';
+  const hold = (el: HTMLElement) => { el.style.transitionProperty = NOTR; };
+  const done = 'transform,transitionProperty';
+  let pressed: HTMLElement | null = null;
+  const down = (e: PointerEvent) => {
+    const b = (e.target as Element).closest<HTMLElement>('button:not(:disabled), [data-press]');
+    if (!b || b.closest('canvas') || b.hasAttribute('data-nopress')) return;
+    pressed = b; hold(b); gsap.to(b, { scale: 0.95, duration: 0.12, ease: 'power2.out', overwrite: 'auto' });
+  };
+  const up = () => { const b = pressed; if (!b) return; pressed = null; gsap.to(b, { scale: 1, duration: 0.5, ease: 'elastic.out(1, 0.55)', overwrite: 'auto', clearProps: done }); };
+  const over = (e: PointerEvent) => {
+    const el = (e.target as Element).closest<HTMLElement>('[data-lift]'); if (!el || (e.relatedTarget instanceof Node && el.contains(e.relatedTarget))) return;
+    hold(el); gsap.to(el, { y: -3, duration: 0.3, ease: EASE.out, overwrite: 'auto' });
+  };
+  const out = (e: PointerEvent) => {
+    const el = (e.target as Element).closest<HTMLElement>('[data-lift]'); if (!el || (e.relatedTarget instanceof Node && el.contains(e.relatedTarget))) return;
+    gsap.to(el, { y: 0, duration: 0.35, ease: EASE.out, overwrite: 'auto', clearProps: done });
+  };
+  addEventListener('pointerdown', down, true); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
+  addEventListener('pointerover', over); addEventListener('pointerout', out);
+  return () => { removeEventListener('pointerdown', down, true); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true); removeEventListener('pointerover', over); removeEventListener('pointerout', out); };
+}
+
+/** Al cambiar un filtro (depósito, período, categoría) las filas visibles se refrescan con una ola corta. */
+export function refreshRows(scope: Element) {
+  if (reduced()) return;
+  const rows = gsap.utils.toArray<HTMLElement>(scope.querySelectorAll('tbody > tr')).filter(r => r.offsetParent !== null).slice(0, 18);
+  if (rows.length) gsap.fromTo(rows, { autoAlpha: 0.15, x: -8 }, { autoAlpha: 1, x: 0, duration: 0.38, stagger: 0.016, ease: EASE.out, clearProps: CLEAR, overwrite: 'auto' });
+}
+
 /** Contenedor que anima su contenido cada vez que cambia `k` (panel del inspector, pestañas). */
 export function Enter({ k, children, className, from = 'up', stagger = true, style }: { k: string | number; children: ReactNode; className?: string; from?: 'up' | 'right' | 'left'; stagger?: boolean; style?: CSSProperties }) {
   const ref = useRef<HTMLDivElement>(null);

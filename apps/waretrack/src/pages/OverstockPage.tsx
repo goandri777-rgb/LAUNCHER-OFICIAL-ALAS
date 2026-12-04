@@ -4,7 +4,7 @@ import { useStore, usePeriod } from '../data/store';
 import { useOverview } from '../data/hooks';
 import { STATUS_META, type StockStatus } from '../domain/calc';
 import { exportXlsx } from '../data/importers';
-import { Btn, Card, StatusBadge, Table, cov, gs, gsShort, n0, n1, n2, td, tdr, whName, AVG_LABEL, Empty } from '../ui/kit';
+import { Btn, Card, StatusBadge, Table, cov, gs, gsShort, n0, n1, n2, td, tdr, whName, AVG_LABEL, Empty, Prod, Na, NoVal } from '../ui/kit';
 import { PageHead } from '../ui/Shell';
 
 const ORDER: StockStatus[] = ['SOBRESTOCK', 'CRITICO', 'SIN_MOVIMIENTO', 'BAJA', 'NORMAL', 'ALTA', 'SIN_HISTORIAL'];
@@ -49,14 +49,14 @@ export function OverstockPage() {
       </div>
       <Card pad={false} title={f === 'ALL' ? 'Todos los productos' : STATUS_META[f].label} sub={`${list.length} productos · ${whName(scope)}`}>
         {!list.length ? <div className="p-5"><Empty title="Sin productos en esta clasificación" /></div> :
-          <Table dense head={['Producto', 'Disponible', 'u./día', 'Cobertura', 'Objetivo', 'Sobrestock u.', 'Sobrestock ₲', 'Rotación', 'Estado', 'Recomendación']}>
-            {list.slice(0, 300).map(a => <tr key={a.productId} className="cursor-pointer hover:bg-ink-50" onClick={() => set({ sheet: a.productId })}>
-              <td className={td}><span className="font-mono text-[11px] text-brand-700">{P(a.productId).code}</span> <span className="font-semibold text-ink-900">{P(a.productId).description}</span></td>
-              <td className={tdr}>{n0(a.stock.available)}</td><td className={tdr}>{n1(a.daily)}</td><td className={tdr}>{cov(a.coverage)}</td><td className={tdr}>{a.target === null ? 'SIN DATOS' : n0(a.target)}</td>
-              <td className={tdr + (a.overUnits ? ' font-bold text-orange-600' : '')}>{a.overUnits === null ? 'SIN DATOS' : n0(a.overUnits)}</td>
-              <td className={tdr}>{a.overUnits ? (a.overValue === null ? 'NO VALORIZADO' : gs(a.overValue)) : '—'}</td>
-              <td className={tdr} title={`Inventario promedio: ${AVG_LABEL[a.rotation.avgMethod]}${a.rotation.cogsBasis === 'estimado' ? ' · costo de ventas estimado (u. × costo)' : ''}`}>{a.rotation.financial !== null ? `${n2(a.rotation.financial)}×` : a.rotation.units !== null ? `${n2(a.rotation.units)}× u.` : 'SIN DATOS'}{a.rotation.avgMethod !== 'historico' && <span className="text-amber-600">*</span>}</td>
-              <td className={td}><StatusBadge s={a.status} /></td><td className={td + ' text-[11.5px] text-ink-700'}>{a.actions[0]}</td>
+          <Table r={[1, 2, 3, 4, 5, 6]} head={['Producto', 'Disponible', 'Cobertura', 'Objetivo', 'Sobrestock', 'Sobrestock ₲', 'Rotación', 'Estado']}>
+            {list.slice(0, 300).map(a => <tr key={a.productId} className="cursor-pointer" onClick={() => set({ sheet: a.productId })} title={a.actions[0] || undefined}>
+              <td className={td}><Prod code={P(a.productId).code} name={P(a.productId).description} /></td>
+              <td className={tdr} title={`${n1(a.daily)} u./día`}>{n0(a.stock.available)}</td><td className={tdr + ' font-medium text-ink-500'}>{cov(a.coverage)}</td><td className={tdr}>{a.target === null ? <Na /> : n0(a.target)}</td>
+              <td className={tdr + (a.overUnits ? ' !text-orange-600' : '')}>{a.overUnits === null ? <Na /> : a.overUnits ? n0(a.overUnits) : <span className="text-ink-300">—</span>}</td>
+              <td className={tdr}>{a.overUnits ? (a.overValue === null ? <NoVal /> : gs(a.overValue)) : <span className="text-ink-300">—</span>}</td>
+              <td className={tdr} title={`Inventario promedio: ${AVG_LABEL[a.rotation.avgMethod]}${a.rotation.cogsBasis === 'estimado' ? ' · costo de ventas estimado (u. × costo)' : ''}`}>{a.rotation.financial !== null ? `${n2(a.rotation.financial)}×` : a.rotation.units !== null ? `${n2(a.rotation.units)}× u.` : <Na />}{a.rotation.avgMethod !== 'historico' && <span className="text-amber-600">*</span>}</td>
+              <td className={td}><StatusBadge s={a.status} /></td>
             </tr>)}
           </Table>}
         <p className="px-5 pb-4 pt-2 text-[11px] text-ink-500">* Rotación con inventario promedio aproximado (no hay suficientes cortes históricos en el período).</p>

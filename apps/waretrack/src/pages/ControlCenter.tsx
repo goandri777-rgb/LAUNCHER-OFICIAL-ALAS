@@ -9,7 +9,7 @@ import { SceneControls } from './MapPage';
 import { Card, Kpi, gsShort, n0, n1, n2, pct, cov, gs, whName, StatusBadge } from '../ui/kit';
 import { PageHead } from '../ui/Shell';
 
-export const WH_COLOR = { CEN: '#2F5FE8', LSB: '#0EA5A4' } as const;
+export const WH_COLOR = { CEN: '#1466B0', LSB: '#0EA5A4' } as const;
 const tip = { contentStyle: { borderRadius: 12, border: '1px solid #E2E8F0', fontSize: 12 }, labelStyle: { fontWeight: 700, color: '#0F172A' } };
 export const axis = { fontSize: 11, fill: '#64748B' };
 

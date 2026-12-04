@@ -25,7 +25,8 @@ Al abrir por primera vez arranca en **MODO DEMO**: datos de ejemplo marcados, en
 
 - **Una sola vista a todo el ancho**, sin barra lateral. Arriba flota una cabecera de dos filas:
   - las secciones en pestañas, el modo, la hora, los avisos y el usuario;
-  - el buscador y **los filtros unidos**: depósito, período, categoría y producto.
+  - el buscador y **los filtros**: depósito en segmentos (Total · Central · Luque-Sanber), período y categoría en selectores desplegables, producto, fecha de la última actualización y botón para recargar.
+- Paleta del Tablero de Facturación Diaria (azul ALAS #0B4F8A). Tablas con encabezado azul, compactas, con chips; el detalle largo va en tooltips o en la ficha del producto.
 - El **Mapa 3D** es la vista principal y ocupa toda la pantalla debajo de la cabecera. Las demás secciones la reemplazan a pantalla completa, con la misma cabecera.
 - En DEMO, la cabecera muestra siempre la marca "DEMO · datos de ejemplo".
 

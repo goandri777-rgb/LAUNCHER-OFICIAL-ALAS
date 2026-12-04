@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { X } from 'lucide-react';
+import { Info, X } from 'lucide-react';
 import { STATUS_META, type Coverage, type StockStatus, type Rotation } from '../domain/calc';
 import type { WarehouseId, Scope } from '../domain/types';
 import { CountText, Count, EASE, gsap, reduced, useGSAP, useSlidePill, CLEAR } from './motion';
@@ -27,23 +27,29 @@ export const AVG_LABEL = { historico: 'saldos históricos', inicial_final: 'apro
 
 /* ───────── Componentes ───────── */
 export function Card({ title, sub, right, children, className = '', pad = true }: { title?: ReactNode; sub?: ReactNode; right?: ReactNode; children: ReactNode; className?: string; pad?: boolean }) {
+  const long = typeof sub === 'string' && sub.length > 48;
   return (
-    <section data-anim className={`rounded-2xl bg-white shadow-card ring-1 ring-ink-200/70 ${className}`}>
-      {(title || right) && <header className="flex items-start justify-between gap-3 px-5 pt-4"><div><h3 className="text-[15px] font-bold text-ink-900">{title}</h3>{sub && <p className="mt-0.5 text-xs text-ink-500">{sub}</p>}</div>{right}</header>}
-      <div className={pad ? 'p-5 pt-3' : ''}>{children}</div>
+    <section data-anim className={`overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-ink-200/70 ${className}`}>
+      {(title || right) && <header className="flex items-center justify-between gap-3 px-5 pb-1 pt-4">
+        <div className="flex min-w-0 items-center gap-2">
+          <h3 className="truncate text-[11.5px] font-extrabold uppercase tracking-[0.07em] text-ink-500">{title}</h3>
+          {sub && (long ? <span title={sub as string} className="cursor-help text-ink-300 transition-colors hover:text-brand-500"><Info size={14} /></span> : <span className="truncate text-[11.5px] font-semibold text-ink-400">{sub}</span>)}
+        </div>{right}
+      </header>}
+      <div className={pad ? 'p-5 pt-3' : title || right ? 'pt-2' : ''}>{children}</div>
     </section>
   );
 }
 
 export function Kpi({ icon, label, value, sub, tone = 'brand', onClick, warn }: { icon: ReactNode; label: string; value: ReactNode; sub?: ReactNode; tone?: 'brand' | 'orange' | 'green' | 'red' | 'violet' | 'slate'; onClick?: () => void; warn?: string }) {
-  const T = { brand: 'bg-brand-50 text-brand-600', orange: 'bg-orange-50 text-orange-600', green: 'bg-emerald-50 text-emerald-600', red: 'bg-red-50 text-red-600', violet: 'bg-violet-50 text-violet-600', slate: 'bg-ink-100 text-ink-500' }[tone];
+  const T = { brand: 'bg-brand-50 text-brand-500', orange: 'bg-orange-50 text-orange-600', green: 'bg-emerald-50 text-emerald-600', red: 'bg-red-50 text-red-600', violet: 'bg-violet-50 text-violet-600', slate: 'bg-ink-100 text-ink-500' }[tone];
   const El = onClick ? 'button' : 'div';
   return (
-    <El data-anim onClick={onClick} className={`flex min-w-0 items-center gap-3 rounded-2xl bg-white/95 p-3.5 text-left shadow-card ring-1 ring-ink-200/70 backdrop-blur ${onClick ? 'transition hover:-translate-y-0.5 hover:ring-brand-200' : ''}`}>
+    <El data-anim data-lift={onClick ? '' : undefined} onClick={onClick} className={`flex min-w-0 items-center gap-3 rounded-2xl bg-white/95 p-3.5 text-left shadow-card ring-1 ring-ink-200/70 ${onClick ? 'transition-colors hover:ring-brand-200' : ''}`}>
       <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${T}`}>{icon}</span>
       <span className="min-w-0">
-        <span className="block truncate text-[11.5px] font-semibold text-ink-500">{label}</span>
-        <span className="block truncate text-[20px] font-extrabold leading-tight tracking-tight text-ink-900">{typeof value === 'string' ? <CountText text={value} /> : typeof value === 'number' ? <Count v={value} fmt={n0} /> : value}</span>
+        <span className="block truncate text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-ink-500">{label}</span>
+        <span className="block truncate text-[20px] font-extrabold leading-tight tracking-tight text-brand-700">{typeof value === 'string' ? <CountText text={value} /> : typeof value === 'number' ? <Count v={value} fmt={n0} /> : value}</span>
         {sub && <span className="block truncate text-[11px] text-ink-400">{sub}</span>}
         {warn && <span className="block truncate text-[11px] font-semibold text-amber-600">{warn}</span>}
       </span>
@@ -51,17 +57,28 @@ export function Kpi({ icon, label, value, sub, tone = 'brand', onClick, warn }: 
   );
 }
 
+const CHIP = 'inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[11px] font-bold ring-1 ring-inset';
 export function StatusBadge({ s }: { s: StockStatus }) {
   const m = STATUS_META[s];
-  return <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold" style={{ background: m.soft, color: m.text }}><i className="h-2 w-2 rounded-full" style={{ background: m.color }} />{m.label}</span>;
+  return <span className={CHIP} style={{ background: m.soft, color: m.text, ['--tw-ring-color' as string]: m.color + '38' }}><i className="h-1.5 w-1.5 rounded-full" style={{ background: m.color }} />{m.label}</span>;
 }
-export function Pill({ children, tone = 'slate' }: { children: ReactNode; tone?: 'slate' | 'brand' | 'green' | 'amber' | 'red' | 'violet' }) {
-  const T = { slate: 'bg-ink-100 text-ink-700', brand: 'bg-brand-50 text-brand-700', green: 'bg-emerald-50 text-emerald-700', amber: 'bg-amber-50 text-amber-700', red: 'bg-red-50 text-red-700', violet: 'bg-violet-50 text-violet-700' }[tone];
-  return <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${T}`}>{children}</span>;
+const TONE = { slate: 'bg-ink-100 text-ink-600 ring-ink-200', brand: 'bg-brand-50 text-brand-700 ring-brand-200/70', green: 'bg-emerald-50 text-emerald-700 ring-emerald-200/70', amber: 'bg-amber-50 text-amber-700 ring-amber-200/70', red: 'bg-red-50 text-red-700 ring-red-200/70', violet: 'bg-violet-50 text-violet-700 ring-violet-200/70' } as const;
+const DOT = { slate: 'bg-ink-400', brand: 'bg-brand-500', green: 'bg-emerald-500', amber: 'bg-amber-500', red: 'bg-red-500', violet: 'bg-violet-500' } as const;
+export function Pill({ children, tone = 'slate', dot }: { children: ReactNode; tone?: keyof typeof TONE; dot?: boolean }) {
+  return <span className={`${CHIP} ${TONE[tone]}`}>{dot && <i className={`h-1.5 w-1.5 rounded-full ${DOT[tone]}`} />}{children}</span>;
 }
+/** Código de producto / documento como chip. */
+export const Code = ({ c }: { c: ReactNode }) => <span className="inline-flex shrink-0 rounded-md bg-brand-50 px-1.5 py-px font-mono text-[11px] font-bold text-brand-700 ring-1 ring-inset ring-brand-100">{c}</span>;
+/** Producto en una línea: código + descripción (la descripción completa queda en el tooltip). */
+export const Prod = ({ code, name, w = 'max-w-[260px]' }: { code: string; name: string; w?: string }) => <span className="flex min-w-0 items-center gap-2"><Code c={code} /><span className={`truncate font-semibold text-ink-900 ${w}`} title={name}>{name}</span></span>;
+/** Valor faltante: chip gris chico en lugar de texto en mayúsculas. */
+export const Na = ({ t = 'Sin datos' }: { t?: string }) => <span className="inline-flex h-5 items-center rounded-full bg-ink-100 px-2 text-[10.5px] font-bold text-ink-400">{t}</span>;
+export const NoVal = () => <span className="inline-flex h-5 items-center rounded-full bg-amber-50 px-2 text-[10.5px] font-bold text-amber-700 ring-1 ring-inset ring-amber-200/70" title="Producto sin costo cargado">No valorizado</span>;
+/** Depósito como chip corto. */
+export const Wh = ({ w }: { w: WarehouseId | Scope | null }) => <Pill tone={w === 'CEN' ? 'brand' : w === 'LSB' ? 'violet' : 'slate'} dot>{whName(w)}</Pill>;
 
 export function Btn({ children, onClick, kind = 'secondary', disabled, type = 'button', title, small }: { children: ReactNode; onClick?: () => void; kind?: 'primary' | 'secondary' | 'ghost' | 'danger'; disabled?: boolean; type?: 'button' | 'submit'; title?: string; small?: boolean }) {
-  const K = { primary: 'bg-brand-600 text-white hover:bg-brand-700 shadow-sm', secondary: 'bg-white text-ink-700 ring-1 ring-ink-200 hover:bg-ink-50', ghost: 'text-ink-700 hover:bg-ink-100', danger: 'bg-red-600 text-white hover:bg-red-700' }[kind];
+  const K = { primary: 'bg-brand-600 text-white hover:bg-brand-700 shadow-pill', secondary: 'bg-white text-ink-700 ring-1 ring-ink-200 hover:bg-ink-50', ghost: 'text-ink-700 hover:bg-ink-100', danger: 'bg-red-600 text-white hover:bg-red-700' }[kind];
   return <button type={type} title={title} disabled={disabled} onClick={onClick} className={`inline-flex items-center justify-center gap-1.5 rounded-xl font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 ${small ? 'px-2.5 py-1.5 text-xs' : 'px-3.5 py-2 text-[13px]'} ${K}`}>{children}</button>;
 }
 
@@ -69,9 +86,9 @@ export function Btn({ children, onClick, kind = 'secondary', disabled, type = 'b
 export function Seg<T extends string>({ value, options, onChange }: { value: T; options: { id: T; label: ReactNode }[]; onChange: (v: T) => void }) {
   const ref = useSlidePill(value);
   return (
-    <div ref={ref as React.RefObject<HTMLDivElement>} className="relative inline-flex rounded-xl bg-ink-100 p-1">
-      <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-lg bg-white shadow-sm" />
-      {options.map(o => <button key={o.id} data-active={value === o.id} onClick={() => onChange(o.id)} className={`relative whitespace-nowrap rounded-lg px-3 py-1.5 text-[12.5px] font-semibold transition-colors ${value === o.id ? 'text-brand-700' : 'text-ink-500 hover:text-ink-700'}`}>{o.label}</button>)}
+    <div ref={ref as React.RefObject<HTMLDivElement>} data-anim className="relative inline-flex rounded-2xl bg-white p-1 shadow-card ring-1 ring-ink-200/70">
+      <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-xl bg-brand-600 shadow-pill" />
+      {options.map(o => <button key={o.id} data-active={value === o.id} onClick={() => onChange(o.id)} className={`relative whitespace-nowrap rounded-xl px-3.5 py-2 text-[12.5px] font-extrabold transition-colors duration-300 ${value === o.id ? 'text-white' : 'text-ink-500 hover:text-brand-600'}`}>{o.label}</button>)}
     </div>
   );
 }
@@ -104,15 +121,15 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
   return <div data-anim className="grid place-items-center rounded-2xl border border-dashed border-ink-200 bg-ink-50/60 px-6 py-10 text-center"><div className="text-sm font-bold text-ink-700">{title}</div>{children && <div className="mt-1 max-w-md text-xs text-ink-500">{children}</div>}</div>;
 }
 
-export function Table({ head, children, dense }: { head: ReactNode[]; children: ReactNode; dense?: boolean }) {
+export function Table({ head, children, r = [] }: { head: ReactNode[]; children: ReactNode; dense?: boolean; r?: number[] }) {
   return (
     <div className="overflow-x-auto">
-      <table className={`w-full text-left ${dense ? 'text-[12px]' : 'text-[13px]'}`}>
-        <thead><tr className="border-b border-ink-200 text-[11px] uppercase tracking-wide text-ink-500">{head.map((h, i) => <th key={i} className="whitespace-nowrap px-3 py-2.5 font-bold">{h}</th>)}</tr></thead>
-        <tbody className="divide-y divide-ink-100">{children}</tbody>
+      <table className="w-full border-separate border-spacing-0 text-left text-[12.5px]">
+        <thead><tr>{head.map((h, i) => <th key={i} className={`sticky top-0 z-[1] whitespace-nowrap bg-brand-600 px-3 py-2 text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-white/90 first:pl-5 last:pr-5 ${r.includes(i) ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
+        <tbody className="[&>tr:nth-child(even)]:bg-brand-50/40 [&>tr:hover]:bg-brand-50 [&>tr>td:first-child]:pl-5 [&>tr>td:last-child]:pr-5 [&>tr>td]:border-b [&>tr>td]:border-ink-100 [&>tr]:transition-colors">{children}</tbody>
       </table>
     </div>
   );
 }
-export const td = 'px-3 py-2.5 align-middle';
-export const tdr = 'px-3 py-2.5 text-right align-middle tabular-nums whitespace-nowrap';
+export const td = 'px-3 py-2 align-middle';
+export const tdr = 'px-3 py-2 text-right align-middle font-semibold tabular-nums whitespace-nowrap text-ink-900';

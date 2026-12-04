@@ -9,10 +9,10 @@ La referencia visual está en `docs/referencias/waretrack.jpg`. Se tomó como gu
 | Camión de caja | `models.tsx` → `TruckModel` | Cabina adelantada (azul en flota propia, blanca en terceros), parabrisas, parrilla, faros, espejos, ruedas duales traseras, puertas que se abren al operar. Caja con **logo oficial ALAS** (`public/logo-alas.png`) o con el nombre del transportista | GLB con medidas reales de la flota |
 | Autoelevador | `models.tsx` → `ForkliftModel` | Amarillo, contrapeso, tanque de gas, techo de protección, mástil con cadenas y cilindros, horquillas animadas, baliza y luz azul de seguridad en el piso. Lleva **operario con chaleco y casco** | GLB de la marca usada |
 | Pallet + carga | `models.tsx` → `PalletModel`, `Scene.tsx` → `Pallets` | Pallet con estructura real (tablas, tacos y largueros); carga en cajas de cartón apiladas 2×2 o cajones de madera (ubicaciones de piso). La altura sigue la cantidad real de la ubicación | Variantes por tipo de carga |
-| Edificio | `Scene.tsx` → `Building` | Laterales y fondo de chapa azul, frente blanco con faja azul, techo por naves con lucernarios, muelles con marco azul, sello, nivelador, topes y número; techo con ventilaciones, equipos de aire y parapetos; cartel ALAS en el frente, aleros y luz en cada muelle, puerta de personal con salida de emergencia, bolardos; portón que sube cuando el camión opera; oficina anexa | Dimensiones reales de cada depósito (hoy son **medidas de escena** en `src/domain/seed.ts`) |
+| Edificio | `Scene.tsx` → `Building` | Laterales y fondo de chapa azul, frente blanco con faja azul, techo por naves con lucernarios, muelles con marco azul, sello, nivelador, topes y número; techo con ventilaciones, equipos de aire y parapetos; aleros y luz en cada muelle, puerta de personal con salida de emergencia, bolardos; portón que sube cuando el camión opera; oficina anexa | Dimensiones reales de cada depósito (hoy son **medidas de escena** en `src/domain/seed.ts`) |
 | Racks | `Scene.tsx` → `Racks` | Instanciados: parantes azules, largueros naranjas y bandejas | — |
 | Entorno | `models.tsx`, `Scene.tsx` → `Site` | Contenedores, playa de camiones estacionados, columnas de luz, contenedor de residuos, franja peatonal amarilla frente a los muelles, flechas y línea de pare, calles con veredas. **Playa de recepción** con lo pendiente de ubicación y pines de traslados entrantes y de mantenimiento (datos reales, sin inventar) | — |
-| Selección | `models.tsx` → `SelectBox`, `Pin` | Esquineros azules, base que pulsa, etiqueta flotante; pin azul sobre cada depósito | — |
+| Selección | `models.tsx` → `SelectBox`, `Pin` | Esquineros azules, base que pulsa, etiqueta flotante; etiqueta azul sobre cada depósito (nombre, unidades y alertas) | — |
 
 ## Simulación de muelles (solo DEMO)
 
@@ -33,7 +33,8 @@ Además de los camiones, un autoelevador por sector hace en DEMO un ciclo de gua
 - **Cámara en perspectiva** con campo visual de 30° (`CameraRig` en `Scene.tsx`). Los encuadres se siguen expresando como "zoom" (píxeles por metro) y se convierten a distancia. Los planos de recorte y la niebla se ajustan a la distancia, así el horizonte se funde con el fondo.
 - **Escala de maqueta** (`TOY = 1.2`): camiones, autoelevadores de muelle y pallets del patio se dibujan un 20 % más grandes que el edificio, al estilo diorama. Los autoelevadores entre racks quedan a escala real para que entren en los pasillos.
 - La playa de recepción va entre el cerco y el carril del muelle 1. Los camiones de ese muelle maniobran hacia la derecha, así que no la pisan.
-- Sin árboles ni edificios vecinos (pedido del usuario).
+- Sin árboles ni edificios vecinos, y sin logos sobre el techo ni en el frente de los depósitos (pedido del usuario). Colores: azul ALAS #0B4F8A / #1466B0, la misma paleta del Tablero de Facturación.
+- Nada flota con `backdrop-blur` sobre el 3D: cada desenfoque sobre un canvas que se redibuja cada cuadro bajó la vista de Central de 60 a 41 FPS en la GT 710.
 
 ## Rendimiento
 

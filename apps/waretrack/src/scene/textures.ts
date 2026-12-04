@@ -66,7 +66,7 @@ export const floorTex = (rx: number, ry: number) => make(`floor${rx}x${ry}`, 512
 }, [rx, ry]);
 /** Chapa trapezoidal azul del techo. */
 export const roofTex = (rx: number) => make(`roof${rx}`, 512, 128, (g, w, h) => {
-  trapezoid(g, w, h, 128, 'hsl(224,74%,55%)', 'hsl(224,78%,62%)', 'hsl(224,76%,47%)', 'hsl(225,78%,39%)');
+  trapezoid(g, w, h, 128, 'hsl(208,70%,40%)', 'hsl(208,66%,48%)', 'hsl(208,74%,33%)', 'hsl(209,80%,26%)');
   noise(g, w, h, 1200, 0.05, true, 41);
 }, [rx, 1]);
 /** (heredada) Muro claro con nervios. */
@@ -180,7 +180,7 @@ export function roofLogoTex() {
 /* ── v2: estilo "maqueta" limpio ───────────────────────────────────────────── */
 /** Chapa trapezoidal azul para muros laterales, con junta horizontal de paneles y leve suciedad abajo. */
 export const blueWallTex = (rx: number) => make(`bwall${rx}`, 512, 256, (g, w, h) => {
-  trapezoid(g, w, h, 64, 'hsl(222,68%,47%)', 'hsl(222,70%,54%)', 'hsl(222,70%,41%)', 'hsl(223,72%,33%)');
+  trapezoid(g, w, h, 64, 'hsl(208,80%,31%)', 'hsl(208,74%,38%)', 'hsl(208,82%,26%)', 'hsl(209,86%,20%)');
   g.fillStyle = 'rgba(10,25,70,.35)'; g.fillRect(0, Math.round(h * 0.5), w, 2); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(0, Math.round(h * 0.5) + 2, w, 1);
   const gr = g.createLinearGradient(0, h * 0.75, 0, h); gr.addColorStop(0, 'rgba(20,30,50,0)'); gr.addColorStop(1, 'rgba(20,30,50,.18)'); g.fillStyle = gr; g.fillRect(0, h * 0.75, w, h * 0.25);
 }, [rx, 1]);
