@@ -905,13 +905,14 @@ tr:hover .uc__t b{color:#0B5F8D}
 .ks{display:flex;align-items:center;gap:9px;padding:7px 15px;border-left:1px solid #e9eff5;text-align:left;transition:background var(--fast)}
 .ks:first-child{border-left:0}
 /* Dos bloques: datos (izquierda) y seleccionables (derecha) */
-#kStrip.kstrip{width:100%;justify-content:space-between;gap:12px;border:0;background:none;box-shadow:none;overflow:visible}
+#kStrip.kstrip{width:100%;justify-content:center;gap:12px;border:0;background:none;box-shadow:none;overflow:visible}
+.ks[hidden]{display:none!important}
 .ks-g{display:flex;border:1px solid #d6e3ef;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(15,23,42,.04);overflow:hidden}
 .ks-info{background:#F8FAFC}
 .ks-info .ks__i{background:#E8EEF4;color:#475569}
 .ks-act .ks{cursor:pointer}
 .ks-act .ks:not([disabled]):hover .ks__t small{color:#0B5F8D}
-@media (max-width:1250px){#kStrip.kstrip{flex-wrap:wrap}.ks-g{flex:1 1 100%;flex-wrap:wrap}.ks-act .ks{flex:1 1 33%}}
+@media (max-width:1100px){#kStrip.kstrip{flex-wrap:wrap}.ks-g{flex:1 1 100%;flex-wrap:wrap}.ks-act .ks{flex:1 1 33%}}
 @media (max-width:768px){.ks-act .ks{flex:1 1 50%}}
 .ks:not([disabled]):hover{background:#F4F8FB}
 .ks[disabled]{cursor:default}
@@ -1207,9 +1208,10 @@ function moveInd(tabs){if(!tabs)return;const on=tabs.querySelector("button.on"),
 
 /* ---------- filtro de sectores ---------- */
 function onVac(p,day){return S.events.some(e=>e.pid===p.id&&e.desde<=day&&e.hasta>=day);}
+const SEC_FILTRO=["LOGISTICA","PRODUCCION"];  /* sectores con botón propio en el filtro */
 function renderSeg(){
-  const all=S.people;const keys=Object.keys(SEC).filter(k=>all.some(p=>p.sector===k));
-  all.forEach(p=>{if(!keys.includes(p.sector))keys.push(p.sector);});
+  const all=S.people;const keys=SEC_FILTRO.filter(k=>all.some(p=>p.sector===k));
+  if(U.sector!=="ALL"&&!keys.includes(U.sector)){U.sector="ALL";U.area="ALL";}
   const hoy=ps=>ps.filter(p=>onVac(p,TODAY)).length;
   const it=(k,label,ps,ic)=>{const h=hoy(ps);return `<button type="button" class="seg__it${U.sector===k?" on":""}" data-sec="${esc(k)}">${ic}<span class="seg__col"><span class="seg__l">${esc(label)}</span><span class="seg__n tn">${ps.length}</span><span class="seg__s">${h?`<b>${h}</b> de vacaciones hoy`:"nadie fuera hoy"}</span></span></button>`;};
   const html=it("ALL","Todos",all,`<span class="seg__ic">${IC_USERS}</span>`)+keys.map(k=>it(k,sec(k).l,all.filter(p=>p.sector===k),`<span class="seg__ic"><i class="seg__dot" style="--c:${sec(k).c}"></i></span>`)).join("");
@@ -1805,11 +1807,11 @@ function renderKStrip(){
     o:'<path d="M3 3v18h18M7 14l4-4 4 4 5-6"/>',x:'<path d="M5 12h14M13 6l6 6-6 6"/>'};
   const it=(k,ic,v,l,cls,act)=>`<button type="button" class="ks${cls?" "+cls:""}" data-ks="${act||""}"${act?"":" disabled"}><span class="ks__i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${I[ic]}</svg></span><span class="ks__t"><b class="tn" id="${k}">0</b><small>${l}</small></span></button>`;
   /* Izquierda: solo datos. Derecha: los que se pueden tocar (filtran o abren otra vista). */
-  if(!$("#ksTot"))$("#kStrip").innerHTML=`<div class="ks-g ks-info" aria-label="Datos">`+it("ksTot","u",0,"colaboradores","","")+it("ksSal","x",0,"salidas previstas","","")+`</div>`
-    +`<div class="ks-g ks-act" aria-label="Filtros">`+it("ksHoy","s",0,"de vacaciones hoy","blue","cur")+it("ksProx","c",0,"salen en 30 días","","prog")
-    +it("ksDias","d",0,"días pendientes","","people")+it("ksAlr","a",0,"con alerta de saldo","red","alert")+it("ksNop","p",0,"sin programar","amb","noprog")
-    +it("ksCob","o",0,"días con cobertura excedida","red","cob")+`</div>`;
-  [["ksTot",base.length],["ksHoy",hoy],["ksProx",prox],["ksDias",tot],["ksAlr",alr],["ksNop",nop],["ksCob",cob],["ksSal",sal]].forEach(([id,v])=>{animNum($("#"+id),v);$("#"+id).closest(".ks").classList.toggle("zero",!v);});
+  if(!$("#ksHoy"))$("#kStrip").innerHTML=`<div class="ks-g ks-act" aria-label="Indicadores">`+it("ksHoy","s",0,"de vacaciones hoy","blue","cur")+it("ksProx","c",0,"salen en los próximos 30 días","","prog")
+    +it("ksNop","p",0,"con días pendientes sin programar","amb","noprog")+it("ksAlr","a",0,"con alerta de saldo","red","alert")
+    +it("ksCob","o",0,"días con demasiada gente fuera","red","cob")+`</div>`;
+  [["ksHoy",hoy],["ksProx",prox],["ksNop",nop],["ksAlr",alr],["ksCob",cob]].forEach(([id,v])=>{animNum($("#"+id),v);const k=$("#"+id).closest(".ks");k.classList.toggle("zero",!v);
+    if(id==="ksAlr"||id==="ksCob"||id==="ksNop")k.hidden=!v;});
 }
 $("#kStrip").addEventListener("click",e=>{const b=e.target.closest("[data-ks]");if(!b||!b.dataset.ks)return;const a=b.dataset.ks;
   if(a==="cur"||a==="prog"){U.sideT=a;$$("#sideTabs button").forEach(x=>x.classList.toggle("on",x.dataset.t===a));moveInd($("#sideTabs"));renderSide(true);renderTL(0);return;}

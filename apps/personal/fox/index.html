@@ -430,36 +430,49 @@ tr:hover .uchip{background:#E3EDFF;border-color:#C6D8FB}
 .anl-h{display:flex;flex-direction:column;gap:2px;margin-bottom:12px}
 .anl-h b{font-size:13px;font-weight:800;color:var(--gray-900,#0f172a)}
 .anl-h small{font-size:11.5px;color:var(--gray-500,#64748b);font-weight:500}
-.bd{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px;height:210px;align-items:end;border-bottom:1px solid var(--gray-200,#e5e9f0)}
+.anl-hr{flex-direction:row;justify-content:space-between;align-items:flex-start;gap:12px}
+.anl-hr>div{display:flex;flex-direction:column;gap:2px}
+.gchip{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:99px;background:#E8F7EE;border:1px solid #BFE6CD;color:#12703A;font-size:11px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1.3}
+.gchip.lg{font-size:13px;padding:5px 12px}
+.gchip.lg small{font-size:10.5px;font-weight:700;color:#3F8F5E}
+.anl-days{display:flex;flex-direction:column}
+#anlDays{flex:1;display:flex;flex-direction:column;min-height:0}
+.bd-wrap{position:relative;flex:1;min-height:240px;display:flex;flex-direction:column}
+.bd-grid{position:absolute;inset:0 0 0 0;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none}
+.bd-grid i{display:block;border-top:1px dashed #E6ECF2}.bd-grid i:last-child{border-top:0}
+.bd{position:relative;flex:1;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px;align-items:end;border-bottom:1px solid #CBD5E1}
 .bd-c{position:relative;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;border-radius:8px 8px 0 0;padding:0;transition:background .15s}
 .bd-c:hover{background:#F1F6FB}
-.bd-c i{display:block;width:min(70%,34px);height:calc(var(--h) * (100% - 44px));background:#1478b8;border-radius:5px 5px 0 0;transform-origin:bottom;transition:background .15s}
-.bd-c:hover i{background:#0B5F8D}
-.bd-c em{font-style:normal;font-size:10.5px;font-weight:700;color:var(--gray-600,#475569);margin-bottom:4px;font-variant-numeric:tabular-nums}
-.bd-c span{position:absolute;bottom:-34px;left:0;right:0;text-align:center;font-size:11px;font-weight:700;color:var(--gray-700,#334155);line-height:1.1}
-.bd-c span small{display:block;font-size:9.5px;font-weight:600;color:var(--gray-400,#94a3b8);text-transform:capitalize}
-.anl-days{padding-bottom:46px}
+.bd-c i{display:block;width:min(62%,56px);height:calc(var(--h) * (100% - 40px));background:linear-gradient(180deg,#1C8AD0,#0F6AA6);border-radius:6px 6px 0 0;transform-origin:bottom;transition:filter .15s}
+.bd-c:hover i{filter:brightness(.9)}
+.bd-c .gchip{margin-bottom:6px}
+.bd-c.mx .gchip{background:#12703A;border-color:#12703A;color:#fff}
+.gchip{font-style:normal}
+.bd-c span{position:absolute;bottom:-30px;left:0;right:0;text-align:center;font-size:11.5px;font-weight:800;color:var(--gray-700,#334155);line-height:1.1}
+.bd-c span small{display:inline;margin-left:4px;font-size:10.5px;font-weight:600;color:var(--gray-400,#94a3b8);text-transform:capitalize}
+.anl-days{padding-bottom:40px}
 .dn-bar{display:flex;height:12px;border-radius:99px;overflow:hidden;background:var(--gray-100,#f1f5f9);gap:2px}
 .dn-bar i{display:block;height:100%;transform-origin:left}
 .dn-bar i.dy,.dn-l i.dy{background:#5B8FF0}.dn-bar i.nt,.dn-l i.nt{background:var(--night)}
 .dn-l{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
-.dn-l span{display:flex;flex-direction:column;font-size:11.5px;font-weight:700;color:var(--gray-600,#475569)}
+.dn-l span{display:block;font-size:11.5px;font-weight:700;color:var(--gray-600,#475569)}
+.dn-l b,.dn-l small{display:block}
 .dn-l i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}
 .dn-l b{font-size:18px;font-weight:800;color:var(--gray-900,#0f172a);margin-top:2px}
 .dn-l small{font-size:11px;font-weight:600;color:var(--gray-500,#64748b)}
 .anl-ops{flex:1}
-.op-r{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) auto;align-items:center;gap:10px;padding:5px 0}
+.op-r{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 104px;align-items:center;gap:12px;padding:6px 0;border-top:1px solid #F1F5F9}.op-r:first-child{border-top:0}
 .op-n{display:flex;align-items:center;gap:8px;min-width:0}
 .op-n b{font-size:12.5px;font-weight:700;color:var(--gray-800,#1e293b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .op-b{height:8px;border-radius:99px;background:var(--gray-100,#f1f5f9);overflow:hidden}
 .op-b i{display:block;height:100%;background:#1478b8;border-radius:99px;transform-origin:left}
-.op-v{text-align:right;font-size:12px;font-weight:800;color:var(--gray-900,#0f172a);white-space:nowrap}
-.op-v small{display:block;font-size:10.5px;font-weight:600;color:var(--gray-500,#64748b)}
+.op-v{display:flex;flex-direction:column;align-items:flex-end;gap:2px;white-space:nowrap}
+.op-v small{font-size:10.5px;font-weight:700;color:var(--gray-500,#64748b);padding-right:4px}
 .sheet tbody tr.mx td:first-child::before{background:linear-gradient(180deg,#2a78d6,var(--night))}
 :where(button,a,[tabindex]):focus-visible{outline:2px solid #1478b8;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
 @media (max-width:1100px){.anl{grid-template-columns:1fr}}
-@media (max-width:768px){.bd{height:160px;gap:3px}.op-r{grid-template-columns:minmax(0,110px) minmax(0,1fr) auto}}
+@media (max-width:768px){.bd-wrap{min-height:170px}.bd{gap:3px}.bd-c .gchip{font-size:9.5px;padding:2px 5px}.op-r{grid-template-columns:minmax(0,110px) minmax(0,1fr) auto}}
 
 .modal-backdrop.m-bump .modal{animation:mBump .32s cubic-bezier(.22,1,.36,1)}
 @keyframes mBump{0%{transform:scale(1)}40%{transform:scale(1.018)}100%{transform:scale(1)}}
@@ -547,7 +560,7 @@ tr:hover .uchip{background:#E3EDFF;border-color:#C6D8FB}
           <div class="seg__it on"><span class="seg__ic"><span class="seg__gs">Gs</span></span><span class="seg__col"><span class="seg__l">Total del período</span><b class="seg__n tn" id="kTot">Gs 0</b><span class="seg__s" id="kTotSub">Sin registros</span></span></div>
         </div>
         <div class="anl" id="anl">
-          <div class="anl-c anl-days"><div class="anl-h"><b>Importe por día</b><small>Total con IVA de cada día registrado · tocá una barra para abrir su planilla</small></div><div id="anlDays"></div></div>
+          <div class="anl-c anl-days"><div class="anl-h anl-hr"><div><b>Importe por día</b><small>Total con IVA de cada día · tocá una barra para abrir su planilla</small></div><span class="gchip lg tn" id="anlTot"></span></div><div id="anlDays"></div></div>
           <div class="anl-side">
             <div class="anl-c"><div class="anl-h"><b>Diurnas y nocturnas</b><small>Horas del período</small></div><div id="anlDN"></div></div>
             <div class="anl-c anl-ops"><div class="anl-h"><b>Participación por operario</b><small>Parte del total del período</small></div><div id="anlOps"></div></div>
@@ -966,18 +979,21 @@ function renderCharts(){
   if(!dates.length){$("#anl").style.display="none";return;}$("#anl").style.display="";
   const W=["dom","lun","mar","mié","jue","vie","sáb"];
   const days=dates.map(d=>{let tot=0,h=0,n=0;S.records.filter(r=>r.date===d).forEach(r=>{tot+=calcRec(r).tot;h+=r.d+r.n;n++;});return{d,tot,h,n};});
-  const mx=Math.max(...days.map(x=>x.tot))||1,few=days.length<=16;
-  $("#anlDays").innerHTML=`<div class="bd" style="--n:${days.length}">${days.map(x=>{const dt=new Date(x.d+"T12:00");return `<button type="button" class="bd-c" data-date="${x.d}" title="${W[dt.getDay()]} ${fDate(x.d)} · ${gs(x.tot)} · ${hTxt(x.h)} · ${x.n} operario${x.n===1?"":"s"}">
-      ${few||x.tot===mx?`<em>${fmt.format(Math.round(x.tot/1000))}k</em>`:""}<i style="--h:${x.tot/mx}"></i><span>${dt.getDate()}<small>${W[dt.getDay()].slice(0,2)}</small></span></button>`;}).join("")}</div>`;
+  const mx=Math.max(...days.map(x=>x.tot))||1,few=days.length<=10;
+  $("#anlTot").innerHTML=`<small>Total</small> ${gs(t.tot)}`;
+  $("#anlDays").innerHTML=`<div class="bd-wrap"><div class="bd-grid" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="bd" style="--n:${days.length}">${days.map(x=>{const dt=new Date(x.d+"T12:00");return `<button type="button" class="bd-c${x.tot===mx&&days.length>1?" mx":""}" data-date="${x.d}" title="${W[dt.getDay()]} ${fDate(x.d)} · ${gs(x.tot)} · ${hTxt(x.h)} · ${x.n} operario${x.n===1?"":"s"}">
+      ${few||x.tot===mx?`<em class="gchip">${gs(x.tot)}</em>`:""}<i style="--h:${x.tot/mx}"></i><span>${dt.getDate()}<small>${W[dt.getDay()]}</small></span></button>`;}).join("")}</div></div>`;
   const hh=t.d+t.n||1;
   $("#anlDN").innerHTML=`<div class="dn-bar"><i class="dy" style="width:${t.d/hh*100}%"></i><i class="nt" style="width:${t.n/hh*100}%"></i></div>
     <div class="dn-l"><span><i class="dy"></i>Diurnas<b class="tn">${hTxt(t.d)}</b><small>${Math.round(t.d/hh*100)}% · ${gs(t.subD)} sin IVA</small></span>
     <span><i class="nt"></i>Nocturnas<b class="tn">${hTxt(t.n)}</b><small>${Math.round(t.n/hh*100)}% · ${gs(t.subN)} sin IVA</small></span></div>`;
   const ops=Object.entries(by).sort((a,b)=>b[1].tot-a[1].tot),tt=t.tot||1;
   $("#anlOps").innerHTML=ops.map(([id,a])=>`<div class="op-r"><span class="op-n">${avHtml(person(id),true)}<b>${esc(shortName(person(id).name))}</b></span>
-    <span class="op-b"><i style="width:${a.tot/tt*100}%"></i></span><span class="op-v tn">${gs(a.tot)}<small>${fmtH.format(Math.round(a.tot/tt*1000)/10)}%</small></span></div>`).join("");
+    <span class="op-b"><i style="width:${a.tot/tt*100}%"></i></span><span class="op-v tn"><em class="gchip">${gs(a.tot)}</em><small>${fmtH.format(Math.round(a.tot/tt*1000)/10)}%</small></span></div>`).join("");
   if(G){gsap.fromTo($$("#anlDays .bd-c i"),{scaleY:0},{scaleY:1,duration:.6,stagger:.02,ease:"power3.out",clearProps:"transform"});
-    gsap.fromTo($$("#anlOps .op-b i, #anlDN .dn-bar i"),{scaleX:0},{scaleX:1,duration:.6,stagger:.04,ease:"power3.out",clearProps:"transform"});}
+    gsap.fromTo($$("#anlOps .op-b i, #anlDN .dn-bar i"),{scaleX:0},{scaleX:1,duration:.6,stagger:.04,ease:"power3.out",clearProps:"transform"});
+    gsap.fromTo($$("#anlDays .gchip"),{opacity:0,y:8,scale:.9},{opacity:1,y:0,scale:1,duration:.4,stagger:.04,delay:.35,ease:"back.out(1.8)",clearProps:"transform,opacity"});
+    gsap.fromTo($$("#anlOps .gchip"),{opacity:0,x:8},{opacity:1,x:0,duration:.35,stagger:.04,delay:.25,ease:"power2.out",clearProps:"transform,opacity"});}
 }
 function renderKpis(){
   const{t,by}=agg();renderCharts();
