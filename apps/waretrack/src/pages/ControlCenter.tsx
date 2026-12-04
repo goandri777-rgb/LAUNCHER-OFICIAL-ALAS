@@ -7,7 +7,7 @@ import { overview, salesSeries, addDays, matchProduct } from '../domain/calc';
 import { WarehouseScene, type CamCmd } from '../scene/Scene';
 import { SceneControls } from './MapPage';
 import { Card, Kpi, gsShort, n0, n1, n2, pct, cov, gs, whName, StatusBadge } from '../ui/kit';
-import { FilterBar, PageHead } from '../ui/Shell';
+import { PageHead } from '../ui/Shell';
 
 export const WH_COLOR = { CEN: '#2F5FE8', LSB: '#0EA5A4' } as const;
 const tip = { contentStyle: { borderRadius: 12, border: '1px solid #E2E8F0', fontSize: 12 }, labelStyle: { fontWeight: 700, color: '#0F172A' } };
@@ -36,7 +36,6 @@ export function ControlCenter() {
   return (
     <div className="space-y-4 p-5">
       <PageHead title="Centro de control" sub={`Inteligencia logística · ${whName(scope)}${ds.mode === 'demo' ? ' · datos DEMO' : ''}`} />
-      <FilterBar />
       <div className="grid grid-cols-4 gap-3 max-xl:grid-cols-2">
         <Kpi icon={<Boxes size={20} />} label="Stock total" value={`${n0(ov.onHand)} u.`} sub={`${ov.productsWithStock} productos · disp. ${n0(ov.available)} · tránsito ${n0(ov.inTransit)}`} onClick={() => go('inventario')} />
         <Kpi icon={<Wallet size={20} />} label="Valor del inventario (costo)" value={gsShort(ov.value)} sub={`valorizado ${pct(ov.valuedShare)} de las unidades`} warn={ov.unvalued ? `${ov.unvalued} productos sin costo` : undefined} tone="green" onClick={() => go('inventario')} />

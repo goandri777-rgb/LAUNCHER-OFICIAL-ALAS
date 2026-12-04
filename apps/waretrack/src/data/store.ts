@@ -31,7 +31,7 @@ interface State {
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 const persist = (m: Mode, ds: Dataset) => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { idbSet(KEY(m), ds).catch(e => console.error('No se pudo guardar', e)); }, 250); };
-const routeFromHash = (): Route => { const h = location.hash.replace('#/', '') as Route; return (['control', 'mapa', 'inventario', 'inteligencia', 'ventas', 'sobrestock', 'traslados', 'trabajos', 'recursos', 'reportes', 'config'] as Route[]).includes(h) ? h : 'control'; };
+const routeFromHash = (): Route => { const h = location.hash.replace('#/', '') as Route; return (['control', 'mapa', 'inventario', 'inteligencia', 'ventas', 'sobrestock', 'traslados', 'trabajos', 'recursos', 'reportes', 'config'] as Route[]).includes(h) ? h : 'mapa'; };
 
 export const useStore = create<State>((set, get) => ({
   ready: false, mode: 'demo', ds: emptyDataset(),

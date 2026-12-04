@@ -4,7 +4,7 @@ import { useStore, useUser, usePeriod } from '../data/store';
 import { useTransferRecs } from '../data/hooks';
 import { analyze, makeCtx, matchProduct, can } from '../domain/calc';
 import { Btn, Card, StatusBadge, Table, cov, gs, n0, n1, td, tdr, whName, Empty } from '../ui/kit';
-import { FilterBar, PageHead } from '../ui/Shell';
+import { PageHead } from '../ui/Shell';
 import { Banner } from './ImportWizard';
 import type { WarehouseId } from '../domain/types';
 
@@ -27,7 +27,6 @@ export function IntelligencePage() {
   return (
     <div className="space-y-4 p-5">
       <PageHead title="Inteligencia de stock" sub="Compará cada producto entre Central y Luque-Sanber y aprovechá las existencias de ALAS antes de reponer o comprar." />
-      <FilterBar noScope />
       <Card title="Traslados sugeridos" sub="Origen con excedente sobre su stock objetivo → destino por debajo de su objetivo. Considera reservas, traslados ya comprometidos y mercadería en tránsito. Nada se ejecuta sin tu confirmación."
         right={chosen.length > 0 && can(u, 'traslado', chosen[0].origin) ? <Btn kind="primary" disabled={origins.size > 1} title={origins.size > 1 ? 'Elegí sugerencias con el mismo origen y destino' : ''} onClick={start}><Truck size={15} />Iniciar traslado ({chosen.length})</Btn> : undefined}>
         {origins.size > 1 && <div className="mb-3"><Banner tone="amber">Un traslado tiene un solo origen y destino: seleccioná sugerencias del mismo sentido.</Banner></div>}

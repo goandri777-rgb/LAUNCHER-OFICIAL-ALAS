@@ -6,7 +6,7 @@ import { useOverview } from '../data/hooks';
 import { overview, salesSeries, addDays, matchProduct, can, firstSaleDate } from '../domain/calc';
 import { exportXlsx } from '../data/importers';
 import { Btn, Card, Kpi, Table, gs, gsShort, n0, n1, td, tdr, whName, fdate, Empty } from '../ui/kit';
-import { FilterBar, PageHead } from '../ui/Shell';
+import { PageHead } from '../ui/Shell';
 import { ImportWizard } from './ImportWizard';
 import { NoData, WH_COLOR, axis } from './ControlCenter';
 
@@ -34,7 +34,6 @@ export function SalesPage() {
     <div className="space-y-4 p-5">
       <PageHead title="Ventas" sub={first ? `Historial cargado desde ${fdate(first)} · ${n0(ds.salesDocs.length)} documentos. Los traslados entre depósitos no son ventas.` : 'Sin historial de ventas cargado.'}
         right={<><Btn onClick={exportSales} disabled={!sold.length}><Download size={15} />Exportar</Btn>{can(u, 'importar') && <Btn kind="primary" onClick={() => setImp(true)}><Upload size={15} />Importar ventas</Btn>}</>} />
-      <FilterBar />
       {!ov.hasSales ? <Empty title="Rotación y promedios pendientes de información">Importá el historial de ventas (Excel o CSV) para calcular ventas, promedios, rotación y sobrestock. No se inventan ventas faltantes.</Empty> : <>
         <div className="grid grid-cols-3 gap-3 max-xl:grid-cols-2">
           <Kpi icon={<Receipt size={19} />} label="Ventas netas (₲)" value={gs(ov.sales.net)} sub={d(ov.sales.net, prev.sales.net)} />

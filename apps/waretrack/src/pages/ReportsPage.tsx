@@ -6,7 +6,7 @@ import { STATUS_META, stockOf } from '../domain/calc';
 import { exportXlsx } from '../data/importers';
 import { TRANSFER_STATUS, WORK_STATUS } from '../domain/types';
 import { Btn, Card, Modal, cov, gs, n0, n1, n2, pct, whName, fdate, fdt } from '../ui/kit';
-import { FilterBar, PageHead } from '../ui/Shell';
+import { PageHead } from '../ui/Shell';
 
 export function ReportsPage() {
   const ds = useStore(s => s.ds); const scope = useStore(s => s.scope); const period = usePeriod();
@@ -39,7 +39,6 @@ export function ReportsPage() {
   return (
     <div className="space-y-4 p-5">
       <PageHead title="Reportes gerenciales" sub="Exportación a Excel y resumen ejecutivo imprimible / PDF. Cada reporte usa el depósito y período de los filtros." right={<Btn kind="primary" onClick={() => setExec(true)}><FileText size={15} />Resumen ejecutivo</Btn>} />
-      <FilterBar />
       <div className="grid grid-cols-2 gap-4 max-xl:grid-cols-1">
         {R.map(g => <Card key={g.g} title={`Reportes ${g.g.toLowerCase()}s`.replace('ls', 'les').replace('ivos', 'ivos')}>
           <div className="divide-y divide-ink-100">{g.items.map(i => <div key={i.t} className="flex items-center justify-between gap-3 py-2.5"><div><div className="text-[13.5px] font-bold text-ink-900">{i.t}</div><div className="text-[12px] text-ink-500">{i.d}</div></div><Btn small onClick={i.run}><Download size={13} />Excel</Btn></div>)}</div>

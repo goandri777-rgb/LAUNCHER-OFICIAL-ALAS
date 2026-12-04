@@ -5,7 +5,7 @@ import { useOverview } from '../data/hooks';
 import { STATUS_META, type StockStatus } from '../domain/calc';
 import { exportXlsx } from '../data/importers';
 import { Btn, Card, StatusBadge, Table, cov, gs, gsShort, n0, n1, n2, td, tdr, whName, AVG_LABEL, Empty } from '../ui/kit';
-import { FilterBar, PageHead } from '../ui/Shell';
+import { PageHead } from '../ui/Shell';
 
 const ORDER: StockStatus[] = ['SOBRESTOCK', 'CRITICO', 'SIN_MOVIMIENTO', 'BAJA', 'NORMAL', 'ALTA', 'SIN_HISTORIAL'];
 
@@ -21,7 +21,6 @@ export function OverstockPage() {
   return (
     <div className="space-y-4 p-5">
       <PageHead title="Sobrestock y rotación" sub="Rotación y comportamiento del stock: qué rota bien, qué se vende lento y qué acumula existencias innecesarias." right={<Btn onClick={exp}><Download size={15} />Exportar análisis</Btn>} />
-      <FilterBar />
       <div className="grid grid-cols-7 gap-2 max-xl:grid-cols-4 max-md:grid-cols-2">
         {ORDER.map(s => { const m = STATUS_META[s]; return (
           <button key={s} data-anim onClick={() => setF(f === s ? 'ALL' : s)} className={`rounded-2xl bg-white p-3 text-left shadow-card ring-1 transition ${f === s ? 'ring-2' : 'ring-ink-200/70 hover:-translate-y-0.5'}`} style={f === s ? { boxShadow: `0 0 0 2px ${m.color}` } : undefined}>

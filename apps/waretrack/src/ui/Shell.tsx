@@ -1,25 +1,30 @@
 import { useMemo, useRef, useState, useEffect, type ReactNode } from 'react';
-import { Bell, Box, BrainCircuit, ChevronDown, ClipboardList, FileText, Gauge, Layers3, Map as MapIcon, Package, Receipt, Search, Settings, Truck, Users, FlaskConical, Database } from 'lucide-react';
+import { Bell, Box, BrainCircuit, CalendarDays, ChevronDown, ClipboardList, FileText, Gauge, Layers3, Map as MapIcon, Package, PackageSearch, Receipt, Search, Settings, Tag, Truck, Users, FlaskConical, Database } from 'lucide-react';
 import { useStore, useUser, usePeriod, type Route } from '../data/store';
 import type { Scope } from '../domain/types';
 import { ROLE_LABEL } from '../domain/types';
 import { PRESETS, can, type Preset } from '../domain/calc';
-import { fdate, inputCls, n0 } from './kit';
+import { fdate, n0 } from './kit';
 import { CLEAR, EASE, gsap, Pop, reduced, useBump, useGSAP, useSlidePill } from './motion';
 
-export const MENU: { id: Route; label: string; icon: ReactNode }[] = [
-  { id: 'control', label: 'Centro de control', icon: <Gauge size={18} /> },
-  { id: 'mapa', label: 'Mapa 3D', icon: <MapIcon size={18} /> },
-  { id: 'inventario', label: 'Inventario', icon: <Package size={18} /> },
-  { id: 'inteligencia', label: 'Inteligencia de stock', icon: <BrainCircuit size={18} /> },
-  { id: 'ventas', label: 'Ventas', icon: <Receipt size={18} /> },
-  { id: 'sobrestock', label: 'Sobrestock y rotación', icon: <Layers3 size={18} /> },
-  { id: 'traslados', label: 'Traslados', icon: <Truck size={18} /> },
-  { id: 'trabajos', label: 'Trabajos', icon: <ClipboardList size={18} /> },
-  { id: 'recursos', label: 'Personal y equipos', icon: <Users size={18} /> },
-  { id: 'reportes', label: 'Reportes', icon: <FileText size={18} /> },
-  { id: 'config', label: 'Configuración', icon: <Settings size={18} /> },
+export const MENU: { id: Route; label: string; short: string; icon: ReactNode }[] = [
+  { id: 'mapa', label: 'Mapa 3D', short: 'Mapa 3D', icon: <MapIcon size={16} /> },
+  { id: 'control', label: 'Centro de control', short: 'Control', icon: <Gauge size={16} /> },
+  { id: 'inventario', label: 'Inventario', short: 'Inventario', icon: <Package size={16} /> },
+  { id: 'inteligencia', label: 'Inteligencia de stock', short: 'Inteligencia', icon: <BrainCircuit size={16} /> },
+  { id: 'ventas', label: 'Ventas', short: 'Ventas', icon: <Receipt size={16} /> },
+  { id: 'sobrestock', label: 'Sobrestock y rotación', short: 'Sobrestock', icon: <Layers3 size={16} /> },
+  { id: 'traslados', label: 'Traslados', short: 'Traslados', icon: <Truck size={16} /> },
+  { id: 'trabajos', label: 'Trabajos', short: 'Trabajos', icon: <ClipboardList size={16} /> },
+  { id: 'recursos', label: 'Personal y equipos', short: 'Personal', icon: <Users size={16} /> },
+  { id: 'reportes', label: 'Reportes', short: 'Reportes', icon: <FileText size={16} /> },
+  { id: 'config', label: 'Configuración', short: 'Ajustes', icon: <Settings size={16} /> },
 ];
+
+/** Alto de la cabecera flotante (las secciones dejan este espacio arriba). */
+export const HEADER_H = 116;
+/** Vidrio: el estilo de todo lo que flota sobre el mapa. */
+export const GLASS = 'bg-white/90 backdrop-blur-md ring-1 ring-ink-200/80 shadow-[0_8px_24px_-12px_rgba(15,23,42,.28)]';
 
 export const SCOPES: { id: Scope; label: string; code: string }[] = [
   { id: 'ALL', label: 'Vista general ALAS', code: 'ALAS' },
@@ -29,14 +34,14 @@ export const SCOPES: { id: Scope; label: string; code: string }[] = [
 
 function useOutside(cb: () => void) { const r = useRef<HTMLDivElement>(null); useEffect(() => { const h = (e: MouseEvent) => { if (r.current && !r.current.contains(e.target as Node)) cb(); }; addEventListener('mousedown', h); return () => removeEventListener('mousedown', h); }, [cb]); return r; }
 
-function ScopeSelector() {
+function ScopeSelector({ disabled }: { disabled?: boolean }) {
   const scope = useStore(s => s.scope); const set = useStore(s => s.set); const ds = useStore(s => s.ds); const u = useUser();
   const [open, setOpen] = useState(false); const ref = useOutside(() => setOpen(false));
   const cur = SCOPES.find(s => s.id === scope)!;
   const units = (id: Scope) => ds.balances.reduce((a, b) => a + (id === 'ALL' || b.warehouseId === id ? b.qty : 0), 0);
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => setOpen(!open)} className="flex items-center gap-2.5 whitespace-nowrap rounded-xl bg-white px-2.5 py-1.5 ring-1 ring-ink-200 hover:ring-brand-200">
+      <button disabled={disabled} title={disabled ? 'Esta sección compara los dos depósitos' : 'Elegir depósito'} onClick={() => setOpen(!open)} className="flex items-center gap-2.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 transition hover:bg-ink-100/70 disabled:opacity-45">
         <span className="rounded-md bg-brand-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white">{cur.code}</span>
         <span className="text-left"><span className="block text-[13px] font-bold leading-tight text-ink-900">{cur.label}</span><span className="hidden text-[11px] leading-tight text-ink-500 2xl:block">{n0(units(scope))} unidades en stock</span></span>
         <ChevronDown size={16} className="text-ink-400" />
@@ -72,9 +77,9 @@ function GlobalSearch() {
     return out.slice(0, 10);
   }, [q, ds, go, set, scope]);
   return (
-    <div ref={ref} className="relative w-full min-w-[220px] max-w-md flex-1">
+    <div ref={ref} className={`relative w-[300px] shrink-0 rounded-2xl 2xl:w-[340px] ${GLASS}`}>
       <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-400" />
-      <input ref={inp} value={q} onChange={e => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} placeholder="Buscar depósitos, camiones, autoelevadores, productos…" className="w-full rounded-xl border-0 bg-ink-50 py-2 pl-9 pr-9 text-[13px] ring-1 ring-ink-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-400" />
+      <input ref={inp} value={q} onChange={e => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} placeholder="Buscar depósitos, camiones, productos…" className="w-full rounded-2xl border-0 bg-transparent py-2.5 pl-9 pr-9 text-[13px] focus:outline-none focus:ring-2 focus:ring-brand-400" />
       <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md bg-white px-1.5 text-[11px] font-semibold text-ink-400 ring-1 ring-ink-200">/</kbd>
       {open && res.length > 0 && (
         <Pop className="absolute left-0 right-0 top-full z-40 mt-2 rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-ink-200">
@@ -89,7 +94,7 @@ function Clock() {
   const mode = useStore(s => s.mode); const [now, setNow] = useState(new Date());
   useEffect(() => { const id = setInterval(() => setNow(new Date()), 15000); return () => clearInterval(id); }, []);
   const hh = now.toLocaleTimeString('es-PY', { hour: '2-digit', minute: '2-digit' });
-  return <span className="hidden items-center gap-1.5 whitespace-nowrap rounded-xl bg-ink-50 px-3 py-2 text-[12px] font-bold text-ink-700 ring-1 ring-ink-200 lg:flex" title={mode === 'demo' ? 'Simulación DEMO en curso' : 'Hora local'}>
+  return <span className={`hidden items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2.5 text-[12px] font-bold text-ink-700 lg:flex ${GLASS}`} title={mode === 'demo' ? 'Simulación DEMO en curso' : 'Hora local'}>
     {mode === 'demo' && <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" /><span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" /></span>}
     {mode === 'demo' ? 'En vivo' : 'Hora'} <span className="tabular-nums">{hh}</span></span>;
 }
@@ -130,76 +135,94 @@ function Notifications() {
   );
 }
 
-export function Topbar() {
-  const mode = useStore(s => s.mode); const setMode = useStore(s => s.setMode);
-  const ref = useRef<HTMLElement>(null);
-  useGSAP(() => {
-    if (reduced()) return;
-    gsap.timeline({ defaults: { ease: EASE.out } })
-      .from('[data-logo]', { autoAlpha: 0, x: -14, duration: 0.5, clearProps: CLEAR })
-      .from('[data-logo] svg', { rotation: -90, scale: 0.4, transformOrigin: '50% 50%', duration: 0.7, ease: 'back.out(2)', clearProps: CLEAR }, 0)
-      .from('[data-top] > *', { autoAlpha: 0, y: -10, duration: 0.4, stagger: 0.05, clearProps: CLEAR }, 0.12);
-  }, { scope: ref });
-  // al cambiar entre DEMO y DATOS REALES el botón "late"
-  const modeBtn = useBump<HTMLButtonElement>(mode);
-  return (
-    <header ref={ref} className="z-30 flex h-16 shrink-0 items-center gap-4 border-b border-ink-200 bg-white/90 px-4 backdrop-blur">
-      <div data-logo className="flex items-center gap-2.5 pr-2">
-        <svg width="34" height="34" viewBox="0 0 40 40"><path d="M20 3l15 8.5v17L20 37 5 28.5v-17z" fill="#2F5FE8" /><path d="M20 3l15 8.5L20 20 5 11.5z" fill="#5B86F5" /><path d="M20 20v17l15-8.5v-17z" fill="#1A3AA8" /></svg>
-        <div className="leading-none"><div className="text-[17px] font-extrabold tracking-tight text-ink-900">WARETRACK</div><div className="text-[10px] font-bold tracking-[0.3em] text-brand-600">ALAS</div></div>
-      </div>
-      <GlobalSearch />
-      <div data-top className="ml-auto flex items-center gap-2.5">
-        <ScopeSelector />
-        <Clock />
-        <button ref={modeBtn} onClick={() => setMode(mode === 'demo' ? 'real' : 'demo')} title="Cambiar entre datos de ejemplo y datos reales (nunca se mezclan)"
-          className={`flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-[12px] font-bold ring-1 ${mode === 'demo' ? 'bg-amber-50 text-amber-700 ring-amber-200' : 'bg-emerald-50 text-emerald-700 ring-emerald-200'}`}>
-          {mode === 'demo' ? <FlaskConical size={15} /> : <Database size={15} />}{mode === 'demo' ? 'MODO DEMO' : 'DATOS REALES'}
-        </button>
-        <Notifications />
-        <UserMenu />
-      </div>
-    </header>
-  );
+function Logo() {
+  return <div data-logo className={`flex shrink-0 items-center gap-2 rounded-2xl px-3 py-2 ${GLASS}`}>
+    <svg width="28" height="28" viewBox="0 0 40 40"><path d="M20 3l15 8.5v17L20 37 5 28.5v-17z" fill="#2F5FE8" /><path d="M20 3l15 8.5L20 20 5 11.5z" fill="#5B86F5" /><path d="M20 20v17l15-8.5v-17z" fill="#1A3AA8" /></svg>
+    <div className="leading-none"><div className="text-[15px] font-extrabold tracking-tight text-ink-900">WARETRACK</div><div className="text-[9px] font-bold tracking-[0.3em] text-brand-600">ALAS</div></div>
+  </div>;
 }
 
-export function Sidebar() {
+/** Secciones como pestañas: la píldora azul se desliza hasta la activa (GSAP). */
+function NavTabs() {
   const route = useStore(s => s.route); const go = useStore(s => s.go);
   const ref = useSlidePill(route);
-  useGSAP(() => {
-    if (reduced()) return;
-    gsap.from('[data-item]', { autoAlpha: 0, x: -14, duration: 0.45, stagger: 0.035, delay: 0.1, clearProps: CLEAR });
-  }, { scope: ref });
   return (
-    <nav ref={ref as React.RefObject<HTMLElement>} className="relative flex w-[218px] shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-ink-200 bg-white px-3 py-4 max-lg:w-[64px] max-lg:px-2">
+    <nav ref={ref as React.RefObject<HTMLElement>} className={`relative flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-2xl p-1 [scrollbar-width:none] ${GLASS}`}>
       <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-xl bg-brand-600 shadow-sm" />
       {MENU.map(m => (
-        <button key={m.id} data-item data-active={route === m.id} onClick={() => go(m.id)} title={m.label} className={`relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-semibold transition-colors duration-300 ease-in-out ${route === m.id ? 'text-white' : 'text-ink-700 hover:bg-ink-100'}`}>
-          {m.icon}<span className="truncate max-lg:hidden">{m.label}</span>
+        <button key={m.id} data-active={route === m.id} onClick={() => go(m.id)} title={m.label}
+          className={`relative flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-[12.5px] font-semibold transition-colors duration-300 ${route === m.id ? 'text-white' : 'text-ink-600 hover:bg-ink-100/80 hover:text-ink-900'}`}>
+          {m.icon}<span className={route === m.id ? '' : 'max-xl:hidden'}>{m.short}</span>
         </button>
       ))}
     </nav>
   );
 }
 
-/** Barra de filtros común: depósito, período, categoría y producto/código. */
-export function FilterBar({ noScope, extra }: { noScope?: boolean; extra?: ReactNode }) {
-  const s = useStore(); const period = usePeriod(); const pill = useSlidePill(s.scope);
+/** Filtros unidos en una sola píldora: depósito · período · categoría · producto. Valen para todas las secciones. */
+function Filters() {
+  const s = useStore(); const noScope = s.route === 'inteligencia';
+  const seg = 'flex items-center gap-1.5 px-3 text-ink-400';
+  const ctl = 'cursor-pointer bg-transparent py-2 text-[12.5px] font-semibold text-ink-800 focus:outline-none';
   return (
-    <div data-anim className="flex flex-wrap items-end gap-2.5">
-      {!noScope && <div ref={pill as React.RefObject<HTMLDivElement>} className="relative inline-flex rounded-xl bg-white p-1 ring-1 ring-ink-200"><span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-lg bg-brand-600" />{SCOPES.map(x => <button key={x.id} data-active={s.scope === x.id} onClick={() => s.set({ scope: x.id })} className={`relative rounded-lg px-3 py-1.5 text-[12.5px] font-semibold transition-colors ${s.scope === x.id ? 'text-white' : 'text-ink-500 hover:text-ink-900'}`}>{x.id === 'ALL' ? 'ALAS consolidado' : x.label.replace('Depósito ', '')}</button>)}</div>}
-      <select value={s.preset} onChange={e => s.set({ preset: e.target.value as Preset })} className={inputCls + ' !w-auto bg-white'}>{PRESETS.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}</select>
-      {s.preset === 'custom' && <>
-        <input type="date" value={s.custom.from} onChange={e => s.set({ custom: { ...s.custom, from: e.target.value } })} className={inputCls + ' !w-auto bg-white'} />
-        <input type="date" value={s.custom.to} onChange={e => s.set({ custom: { ...s.custom, to: e.target.value } })} className={inputCls + ' !w-auto bg-white'} />
-      </>}
-      <select value={s.categoryId ?? ''} onChange={e => s.set({ categoryId: e.target.value || null })} className={inputCls + ' !w-auto bg-white'}>
-        <option value="">Todas las categorías</option>{s.ds.categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-      </select>
-      <input value={s.query} onChange={e => s.set({ query: e.target.value })} placeholder="Producto o código" className={inputCls + ' !w-44 bg-white'} />
-      {extra}
-      <span className="ml-auto text-[11.5px] text-ink-500">Período {fdate(period.from)} – {fdate(period.to)} ({period.days} días) · datos al {new Date(s.ds.updatedAt).toLocaleString('es-PY', { dateStyle: 'short', timeStyle: 'short' })}</span>
+    <div className={`flex min-w-0 items-center divide-x divide-ink-200 rounded-2xl ${GLASS}`}>
+      <div className="px-1"><ScopeSelector disabled={noScope} /></div>
+      <label className={seg} title="Período de análisis"><CalendarDays size={15} />
+        <select value={s.preset} onChange={e => s.set({ preset: e.target.value as Preset })} className={ctl}>{PRESETS.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}</select>
+      </label>
+      {s.preset === 'custom' && <span className={seg}>
+        <input type="date" value={s.custom.from} onChange={e => s.set({ custom: { ...s.custom, from: e.target.value } })} className={ctl} />–
+        <input type="date" value={s.custom.to} onChange={e => s.set({ custom: { ...s.custom, to: e.target.value } })} className={ctl} />
+      </span>}
+      <label className={seg} title="Categoría"><Tag size={15} />
+        <select value={s.categoryId ?? ''} onChange={e => s.set({ categoryId: e.target.value || null })} className={ctl + ' max-w-[190px]'}>
+          <option value="">Todas las categorías</option>{s.ds.categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      </label>
+      <label className={seg} title="Filtrar por producto o código"><PackageSearch size={15} />
+        <input value={s.query} onChange={e => s.set({ query: e.target.value })} placeholder="Producto o código" className={ctl + ' w-36 cursor-text placeholder:font-normal placeholder:text-ink-400'} />
+      </label>
     </div>
+  );
+}
+
+/** Cabecera flotante a todo el ancho: no hay barra lateral. Fila 1: marca, secciones y cuenta. Fila 2: búsqueda y filtros.
+ *  Flota sobre el mapa (solo las píldoras reciben clics; entre ellas se puede seguir usando el 3D). */
+export function Topbar() {
+  const mode = useStore(s => s.mode); const setMode = useStore(s => s.setMode); const route = useStore(s => s.route); const updatedAt = useStore(s => s.ds.updatedAt);
+  const period = usePeriod();
+  const ref = useRef<HTMLElement>(null);
+  useGSAP(() => {
+    if (reduced()) return;
+    gsap.timeline({ defaults: { ease: EASE.out } })
+      .from('[data-row] > *', { autoAlpha: 0, y: -14, duration: 0.5, stagger: 0.05, clearProps: CLEAR })
+      .from('[data-logo] svg', { rotation: -90, scale: 0.4, transformOrigin: '50% 50%', duration: 0.7, ease: 'back.out(2)', clearProps: CLEAR }, 0);
+  }, { scope: ref });
+  const modeBtn = useBump<HTMLButtonElement>(mode); // al cambiar DEMO / DATOS REALES el botón "late"
+  return (
+    <header ref={ref} className="pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col gap-2 px-4 pt-3 [&>*>*]:pointer-events-auto">
+      <div data-row className="flex items-center gap-2.5">
+        <Logo />
+        <NavTabs />
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <button ref={modeBtn} onClick={() => setMode(mode === 'demo' ? 'real' : 'demo')} title="Cambiar entre datos de ejemplo y datos reales (nunca se mezclan)"
+            className={`flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2.5 text-[12px] font-bold shadow-sm ring-1 ${mode === 'demo' ? 'bg-amber-50 text-amber-700 ring-amber-200' : 'bg-emerald-50 text-emerald-700 ring-emerald-200'}`}>
+            {mode === 'demo' ? <FlaskConical size={15} /> : <Database size={15} />}{mode === 'demo' ? 'MODO DEMO' : 'DATOS REALES'}
+          </button>
+          <Clock />
+          <div className={`rounded-xl p-0.5 ${GLASS}`}><Notifications /></div>
+          <div className={`rounded-2xl ${GLASS}`}><UserMenu /></div>
+        </div>
+      </div>
+      <div data-row className="flex items-center gap-2.5">
+        <GlobalSearch />
+        <Filters />
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          {route !== 'mapa' && <span className={`hidden rounded-xl px-3 py-2 text-[11.5px] text-ink-500 2xl:inline ${GLASS}`}>{fdate(period.from)} – {fdate(period.to)} ({period.days} días) · datos al {new Date(updatedAt).toLocaleString('es-PY', { dateStyle: 'short', timeStyle: 'short' })}</span>}
+          {mode === 'demo' && <span className="whitespace-nowrap rounded-xl bg-amber-400 px-3 py-2 text-[11.5px] font-bold text-amber-950 shadow-sm">DEMO · datos de ejemplo, no se mezclan con los reales</span>}
+        </div>
+      </div>
+    </header>
   );
 }
 

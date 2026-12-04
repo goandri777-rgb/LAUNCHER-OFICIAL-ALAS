@@ -6,7 +6,7 @@ import { stockOf, inTransitOf, can, makeCtx, analyze } from '../domain/calc';
 import { relocate } from '../domain/ops';
 import { exportXlsx } from '../data/importers';
 import { Btn, Card, Kpi, Seg, StatusBadge, Table, gs, gsShort, n0, td, tdr, whName, fdt, inputCls, Empty, Pill, pct } from '../ui/kit';
-import { FilterBar, PageHead } from '../ui/Shell';
+import { PageHead } from '../ui/Shell';
 import { ImportWizard } from './ImportWizard';
 import { Boxes, Lock, ShieldCheck, Truck, Wallet } from 'lucide-react';
 
@@ -25,7 +25,6 @@ export function InventoryPage() {
     <div className="space-y-4 p-5">
       <PageHead title="Inventario" sub="Catálogo maestro y dos inventarios independientes. El consolidado suma ambos depósitos sin duplicar lo que está en tránsito."
         right={<><Btn onClick={exportStock}><Download size={15} />Exportar Excel</Btn>{can(u, 'importar') && <Btn kind="primary" onClick={() => setImp(true)}><Upload size={15} />Importar Excel / CSV</Btn>}</>} />
-      <FilterBar />
       <div className="grid grid-cols-5 gap-3 max-xl:grid-cols-2">
         <Kpi icon={<Boxes size={19} />} label={`Stock físico · ${whName(scope)}`} value={`${n0(ov.onHand)} u.`} sub={`${ov.productsWithStock} productos con stock de ${ov.products}`} />
         <Kpi icon={<ShieldCheck size={19} />} label="Disponible" value={`${n0(ov.available)} u.`} tone="green" sub="físico − reservado − bloqueado" />

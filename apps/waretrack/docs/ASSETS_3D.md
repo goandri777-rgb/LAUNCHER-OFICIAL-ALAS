@@ -11,7 +11,7 @@ La referencia visual está en `docs/referencias/waretrack.jpg`. Se tomó como gu
 | Pallet + carga | `models.tsx` → `PalletModel`, `Scene.tsx` → `Pallets` | Pallet con estructura real (tablas, tacos y largueros); carga en cajas de cartón apiladas 2×2 o cajones de madera (ubicaciones de piso). La altura sigue la cantidad real de la ubicación | Variantes por tipo de carga |
 | Edificio | `Scene.tsx` → `Building` | Laterales y fondo de chapa azul, frente blanco con faja azul, techo por naves con lucernarios, muelles con marco azul, sello, nivelador, topes y número; techo con ventilaciones, equipos de aire y parapetos; cartel ALAS en el frente, aleros y luz en cada muelle, puerta de personal con salida de emergencia, bolardos; portón que sube cuando el camión opera; oficina anexa | Dimensiones reales de cada depósito (hoy son **medidas de escena** en `src/domain/seed.ts`) |
 | Racks | `Scene.tsx` → `Racks` | Instanciados: parantes azules, largueros naranjas y bandejas | — |
-| Entorno | `models.tsx`, `Scene.tsx` → `Site` | Contenedores, playa de camiones estacionados, columnas de luz, contenedor de residuos, franja peatonal amarilla frente a los muelles, flechas y línea de pare, calles con veredas | — |
+| Entorno | `models.tsx`, `Scene.tsx` → `Site` | Contenedores, playa de camiones estacionados, columnas de luz, contenedor de residuos, franja peatonal amarilla frente a los muelles, flechas y línea de pare, calles con veredas. **Playa de recepción** con lo pendiente de ubicación y pines de traslados entrantes y de mantenimiento (datos reales, sin inventar) | — |
 | Selección | `models.tsx` → `SelectBox`, `Pin` | Esquineros azules, base que pulsa, etiqueta flotante; pin azul sobre cada depósito | — |
 
 ## Simulación de muelles (solo DEMO)
@@ -28,14 +28,21 @@ Arriba del mapa, en DEMO: **Iniciar**, **Pausar** y **Reiniciar el ciclo**. En p
 
 Además de los camiones, un autoelevador por sector hace en DEMO un ciclo de guardado: toma el pallet, va por el pasillo, lo sube a la altura del nivel, lo deja y vuelve. En DATOS REALES los autoelevadores quedan quietos.
 
+## Vista y escala
+
+- **Cámara en perspectiva** con campo visual de 30° (`CameraRig` en `Scene.tsx`). Los encuadres se siguen expresando como "zoom" (píxeles por metro) y se convierten a distancia. Los planos de recorte y la niebla se ajustan a la distancia, así el horizonte se funde con el fondo.
+- **Escala de maqueta** (`TOY = 1.2`): camiones, autoelevadores de muelle y pallets del patio se dibujan un 20 % más grandes que el edificio, al estilo diorama. Los autoelevadores entre racks quedan a escala real para que entren en los pasillos.
+- La playa de recepción va entre el cerco y el carril del muelle 1. Los camiones de ese muelle maniobran hacia la derecha, así que no la pisan.
+- Sin árboles ni edificios vecinos (pedido del usuario).
+
 ## Rendimiento
 
 Medido en la PC de referencia (NVIDIA GT 710, 1920×1080), en las mismas 4 vistas:
 
 | Vista | Antes | Después |
 |---|---|---|
-| General (2 depósitos) | 7 FPS | 60 FPS · 294 llamadas de dibujo |
-| Depósito Central | 6 FPS · 1.314 llamadas de dibujo · 672 mil triángulos | 60 FPS · 214 llamadas de dibujo · 75 mil triángulos |
+| General (2 depósitos) | 7 FPS | 60 FPS · 297 llamadas de dibujo |
+| Depósito Central | 6 FPS · 1.314 llamadas de dibujo · 672 mil triángulos | 60 FPS · 230 llamadas de dibujo · 83 mil triángulos |
 | Camión seleccionado | 6 FPS | 60 FPS |
 | Mapa de inteligencia | 7 FPS | 60 FPS |
 

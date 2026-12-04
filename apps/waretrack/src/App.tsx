@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useStore } from './data/store';
-import { Sidebar, Topbar } from './ui/Shell';
+import { HEADER_H, Topbar } from './ui/Shell';
 import { CLEAR, EASE, gsap, reduced, revealBlocks, useGSAP } from './ui/motion';
 import { ControlCenter } from './pages/ControlCenter';
 import { MapPage } from './pages/MapPage';
@@ -29,13 +29,11 @@ export default function App() {
   if (!ready) return <div className="grid h-screen place-items-center text-sm font-semibold text-ink-500">Cargando WARETRACK ALAS…</div>;
   const Page = PAGES[route];
   return (
-    <div className="flex h-screen flex-col">
+    // una sola vista a todo el ancho: la cabecera flota arriba; el mapa ocupa toda la pantalla debajo de ella
+    // y las demás secciones dejan el espacio de la cabecera arriba (la marca DEMO va en la cabecera)
+    <div className="relative h-screen overflow-hidden bg-gradient-to-b from-[#EEF2F9] to-[#E6EBF4]" data-mode={mode}>
       <Topbar />
-      {mode === 'demo' && <div className="shrink-0 bg-amber-400/90 px-4 py-1 text-center text-[11.5px] font-bold text-amber-950">MODO DEMO — datos de ejemplo identificados. No se mezclan con los datos reales.</div>}
-      <div className="flex min-h-0 flex-1">
-        <Sidebar />
-        <main ref={main} className={`min-w-0 flex-1 ${route === 'mapa' ? 'overflow-hidden' : 'overflow-y-auto'}`}><Page /></main>
-      </div>
+      <main ref={main} className={`absolute inset-0 ${route === 'mapa' ? 'overflow-hidden' : 'overflow-y-auto'}`} style={route === 'mapa' ? undefined : { paddingTop: HEADER_H }}><Page /></main>
       <ProductSheet />
       {toast && <div ref={toastRef} className={`fixed bottom-5 left-1/2 z-[60] -translate-x-1/2 rounded-xl px-4 py-2.5 text-[13px] font-semibold text-white shadow-2xl ${toast.kind === 'err' ? 'bg-red-600' : 'bg-ink-900'}`}>{toast.text}</div>}
     </div>

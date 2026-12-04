@@ -2,7 +2,7 @@
 
 Plataforma de gestión e inteligencia logística para **Depósito Central** y **Depósito Luque-Sanber**. Incluye:
 
-- escena 3D isométrica de los depósitos;
+- escena 3D de los depósitos en perspectiva, estilo maqueta;
 - inventario independiente por depósito y consolidado;
 - valorización, ventas, rotación, cobertura y sobrestock;
 - sugerencias de traslado, que nunca se ejecutan solas;
@@ -21,12 +21,26 @@ npm run build      # typecheck + build de producción en dist/
 
 Al abrir por primera vez arranca en **MODO DEMO**: datos de ejemplo marcados, en un espacio separado. Con el botón **MODO DEMO / DATOS REALES** se cambia al espacio real. Ese espacio empieza vacío y se carga desde **Inventario → Importar** con archivos Excel/CSV.
 
+### Pantalla
+
+- **Una sola vista a todo el ancho**, sin barra lateral. Arriba flota una cabecera de dos filas:
+  - las secciones en pestañas, el modo, la hora, los avisos y el usuario;
+  - el buscador y **los filtros unidos**: depósito, período, categoría y producto.
+- El **Mapa 3D** es la vista principal y ocupa toda la pantalla debajo de la cabecera. Las demás secciones la reemplazan a pantalla completa, con la misma cabecera.
+- En DEMO, la cabecera muestra siempre la marca "DEMO · datos de ejemplo".
+
 ### Mapa 3D
 
 - Zoom, rotación, desplazamiento y botón de centrar. Tocá un depósito para entrar y el botón de inicio para volver.
 - Tocá un camión, autoelevador, muelle o pallet para seleccionarlo: se marca con esquineros azules, la cámara se acerca y el panel derecho muestra su detalle.
 - Abajo: **Seguimiento de traslado**, que sigue al camión elegido, y **Mesa de operaciones** (muelles, autoelevadores, camiones), donde cada fila selecciona el objeto en el mapa.
 - Tecla **/** abre el buscador global (depósitos, camiones, autoelevadores, productos).
+- **Patio con datos vivos** (vista de un depósito):
+  - la playa de recepción muestra un pallet por cada producto que llegó y todavía no tiene ubicación, con el total de unidades;
+  - en el portón hay un pin por cada traslado que viene a ese depósito;
+  - los autoelevadores en mantenimiento llevan un pin ámbar.
+
+  Todo sale de los datos; tocar cualquiera de estos elementos lo selecciona.
 - En DEMO los camiones hacen el ciclo completo de muelle y los autoelevadores guardan pallets. Es solo visual y no toca datos. Se controla con **Iniciar / Pausar / Reiniciar**.
 - Al elegir un camión en tránsito o un traslado, el mapa muestra la ruta con **Origen** y **Destino**.
 - La calidad gráfica se ajusta sola al equipo. Detalle en `docs/ASSETS_3D.md`.
