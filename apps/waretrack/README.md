@@ -42,7 +42,7 @@ Al abrir por primera vez arranca en **MODO DEMO**: datos de ejemplo marcados, en
   - los autoelevadores en mantenimiento llevan un pin ámbar.
 
   Todo sale de los datos; tocar cualquiera de estos elementos lo selecciona.
-- En DEMO los camiones hacen el ciclo completo de muelle con reglas de patio reales: barrera de a uno, un solo camión maniobrando, reversa en arco al muelle, luces de freno, reversa y giro. Los autoelevadores guardan pallets. Es solo visual y no toca datos. Se controla con **Iniciar / Pausar / Reiniciar**. Las reglas están en [docs/ASSETS_3D.md](docs/ASSETS_3D.md).
+- En DEMO los camiones hacen el ciclo completo de muelle con reglas de patio reales: barrera de a uno, un solo camión maniobrando, cada depósito recibe y despacha por su extremo de la calle, traslados que salen y entran por los portones, reversa en arco al muelle, luces de freno, reversa y giro. Los autoelevadores guardan pallets. Es solo visual y no toca datos. Se controla con **Iniciar / Pausar / Reiniciar**. Las reglas están en [docs/ASSETS_3D.md](docs/ASSETS_3D.md).
 - Al elegir un camión o un autoelevador, la cámara lo sigue mientras se mueve.
 - Al elegir un camión en tránsito o un traslado, el mapa muestra la ruta con **Origen** y **Destino**.
 - La calidad gráfica se ajusta sola al equipo. Detalle en `docs/ASSETS_3D.md`.

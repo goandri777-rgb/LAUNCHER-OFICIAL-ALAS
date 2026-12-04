@@ -21,8 +21,8 @@ import { dockX, locationSlot, stagingSlots, LEVEL_H, zoneCell, type Slot } from 
 import { arrowTex, asphaltTex, blueWallTex, concreteTex, cartonTex, crateTex, doorTex, floorTex, numberTex, roofTex, whiteWallTex, woodTex } from './textures';
 import { Batch, UNIT_PLANE, basicMat, lamMat, setCheap, setMetalScale, stdMat, useCheap } from './batch';
 import { Blob, Bollard, Box, Car, Container, Cyl, Dumpster, ForkliftModel, Hvac, LightPole, PAL, PalletModel, Pin, Plane, REG, SelectBox, TruckModel } from './models';
-import { PHASE_LABEL, SIM, gateShouldOpen, opForklifts, simNow, truckDrive, truckSim, useSimPlaying } from './sim';
-import { LANE, ROAD_Z, SPEED, TOY, gateX, prof } from './yard';
+import { PHASE_LABEL, SIM, gateShouldOpen, opForklifts, simNow, transitSim, transitsOf, truckDrive, truckSim, useSimPlaying } from './sim';
+import { LANE, ROAD_Z, TOY, gateX, sitePositions } from './yard';
 import { PerfProbe } from './perf';
 import { gsap, Pop, reduced } from '../ui/motion';
 
@@ -48,15 +48,6 @@ const cursor = (on: boolean) => { document.body.style.cursor = on ? 'pointer' : 
 const hov = { onPointerOver: (e: ThreeEvent<PointerEvent>) => { e.stopPropagation(); cursor(true); }, onPointerOut: () => cursor(false) };
 const UNIT_BOX_GEO = new THREE.BoxGeometry(1, 1, 1);
 
-/** Posición de cada depósito en el mundo: uno a cada lado de la calle transversal, patios hacia la avenida. */
-export function sitePositions(ds: Dataset): Record<string, [number, number]> {
-  const out: Record<string, [number, number]> = {};
-  ds.warehouses.forEach((w, i) => {
-    const { building: b, yard } = w.layout; const z = ROAD_Z - 8.5 - (b.d / 2 + yard.d);
-    out[w.id] = [i === 0 ? -(b.w / 2 + 25) : b.w / 2 + 25 + (i - 1) * (b.w + 60), z];
-  });
-  return out;
-}
 
 /* ───────── Calidad adaptativa ───────── */
 interface Tier { name: string; dpr: number; ao: boolean; smaa: boolean; shadow: number; env: boolean; post: boolean }
@@ -350,7 +341,7 @@ function SimTruck({ t, c, sel, onSel }: { t: TruckT; c: DockCtx; sel: boolean; o
     if (sel) { const lb = `${t.plate} · ${PHASE_LABEL(s)}${c.demo ? ' · DEMO' : ''}`; if (lb !== label) setLabel(lb); }
     const d = c.demo ? truckDrive(s) : null;
     if (!d) { G.position.set(c.dx, 0, c.W.layout.building.d / 2 + 1.95); G.rotation.y = 0; return; }
-    G.position.set(d.x, 0, d.z); G.rotation.y = d.h;
+    G.position.set(d.x, 0, d.z); G.rotation.y = d.h; G.scale.setScalar(TOY * Math.max(0.001, d.fade)); G.visible = d.fade > 0.002;
     // luces: freno al frenar o detenido en la maniobra, blanca en marcha atrás, giro que titila antes de doblar
     const L = lights.current; if (!L) return; const m = lamp.current;
     if (!m.brake) for (const k of ['brake', 'rev', 'blL', 'blR']) m[k] = L.getObjectByName(k);
@@ -372,7 +363,7 @@ function SimTruck({ t, c, sel, onSel }: { t: TruckT; c: DockCtx; sel: boolean; o
 function GateArm({ W, ds, trucks, at }: { W: Warehouse; ds: Dataset; trucks: TruckT[]; at: [number, number, number] }) {
   const arm = useRef<THREE.Group>(null); const ang = useRef(0);
   useFrame((_, dt) => {
-    const want = ds.mode === 'demo' && trucks.length && gateShouldOpen(W, trucks, ds) ? 1.42 : 0;
+    const want = ds.mode === 'demo' && trucks.length && gateShouldOpen(W, ds) ? 1.42 : 0;
     ang.current += (want - ang.current) * (1 - Math.exp(-Math.min(dt, 0.1) * (want ? 4.5 : 3)));
     if (arm.current) arm.current.rotation.z = -ang.current;
   });
@@ -652,27 +643,28 @@ function Streets() {
     {Array.from({ length: 26 }).map((_, i) => <Box key={'e' + i} p={[0, 0.05, ROAD_Z - 12 - i * 6]} s={[0.22, 0.02, 3]} color="#FFFFFF" cast={false} recv={false} />)}
   </Batch>;
 }
-function TransitTrucks({ ds, pos, sel, onSelect }: { ds: Dataset; pos: Record<string, [number, number]>; sel: string | null; onSelect: (k: string) => void }) {
-  const list = ds.transfers.filter(t => TRANSIT.includes(t.status));
-  const refs = useRef<(THREE.Group | null)[]>([]); const lamps = useMemo(() => list.map(() => createRef<THREE.Group>()), [list.length]); // eslint-disable-line
-  const gx = (wh: WarehouseId) => { const W = ds.warehouses.find(w => w.id === wh)!; return pos[wh][0] + gateX(W); };
+function TransitTrucks({ ds, sel, onSelect }: { ds: Dataset; sel: string | null; onSelect: (k: string) => void }) {
+  const list = useMemo(() => transitsOf(ds), [ds]);
+  const refs = useRef<(THREE.Group | null)[]>([]); const lamps = useMemo(() => list.map(() => createRef<THREE.Group>()), [list]);
+  const pos = useMemo(() => sitePositions(ds), [ds]);
   useFrame(() => {
     list.forEach((t, i) => {
-      const g = refs.current[i]; if (!g) return; const a = gx(t.origin), b = gx(t.dest); const dir = Math.sign(b - a) || 1;
-      const x0 = a + dir * 6, len = Math.max(10, Math.abs(b - a) - 12); const P = prof(len, 0, SPEED.road, 0, 1.6);
-      g.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
-      if (ds.mode !== 'demo') { g.position.x = x0 + dir * len * 0.5; return; }
-      const cyc = P.T + 9; const k = (((simNow() + i * 23) % cyc) + cyc) % cyc;
-      const on = k < P.T; const x = Math.min(k, P.T);
-      // aparece/desaparece con un escalado corto en los portones (como entrar o salir del depósito)
-      const sc = on ? TOY * Math.min(1, x / 0.5, (P.T - x) / 0.5) : 0.001; g.scale.setScalar(Math.max(0.001, sc)); g.visible = on;
-      g.position.x = x0 + dir * P.s(x);
-      const br = lamps[i]?.current?.getObjectByName('brake'); if (br) br.visible = P.v(x + 0.15) < P.v(x) - 0.01;
+      const g = refs.current[i]; if (!g) return;
+      if (ds.mode !== 'demo') { // sin simulación: quieto a mitad de camino (posición ilustrativa)
+        const W = (id: string) => ds.warehouses.find(w => w.id === id)!; const xa = pos[t.origin][0] + gateX(W(t.origin)), xb = pos[t.dest][0] + gateX(W(t.dest));
+        g.position.set((xa + xb) / 2, 0, ROAD_Z + (xb > xa ? 2.6 : -2.6)); g.rotation.y = xb > xa ? Math.PI / 2 : -Math.PI / 2; return;
+      }
+      const st = transitSim(t, ds); const d = truckDrive(st);
+      if (!d || st.phase === 'fuera' || d.fade < 0.002) { g.visible = false; return; }
+      g.visible = true; g.position.set(d.x, 0, d.z); g.rotation.y = d.h; g.scale.setScalar(TOY * d.fade);
+      const L = lamps[i]?.current; if (!L) return; const blink = Math.floor(st.now * 2.6) % 2 === 0;
+      const br = L.getObjectByName('brake'), r = L.getObjectByName('blR'), l = L.getObjectByName('blL');
+      if (br) br.visible = d.brake; if (r) r.visible = d.turn > 0 && blink; if (l) l.visible = d.turn < 0 && blink;
     });
   });
   return <>{list.map((t, i) => {
     const k = t.truckId ? 'truck:' + t.truckId : 'trf:' + t.id; const tr = ds.trucks.find(x => x.id === t.truckId);
-    return <group key={t.id} ref={el => (refs.current[i] = el)} position={[0, 0, ROAD_Z + (gx(t.dest) > gx(t.origin) ? LANE : -LANE)]} scale={TOY} onClick={e => { e.stopPropagation(); onSelect(k); }} {...hov}>
+    return <group key={t.id} ref={el => (refs.current[i] = el)} scale={TOY} onClick={e => { e.stopPropagation(); onSelect(k); }} {...hov}>
       <TruckModel brand={!tr || /propio|alas/i.test(tr.carrier) ? 'alas' : 'third'} carrier={tr?.carrier ?? ''} lightsRef={lamps[i]} />
       {sel === k && <SelectBox size={[3.2, 4.4, 10.4]} center={[0, 2.2, 4.75]} label={`${tr?.plate ?? t.number} · En tránsito · posición ilustrativa`} />}
     </group>;
@@ -873,7 +865,7 @@ export function WarehouseScene(p: SceneProps) {
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow position={[0, -0.02, 0]} geometry={UNIT_PLANE} scale={[2400, 2400, 1]} material={lamMat('#EEF1F6')} />
       {p.ds.warehouses.map(W => <Site key={W.id} p={p} W={W} detail={p.scope === W.id} actors={!single || p.scope === W.id} pos={pos[W.id]} forkMap={forkMap} baked={T.shadow === 0} />)}
       <Streets />
-      <TransitTrucks ds={p.ds} pos={pos} sel={p.selected} onSelect={p.onSelect} />
+      <TransitTrucks ds={p.ds} sel={p.selected} onSelect={p.onSelect} />
       {route && <Route r={route} />}
       <CameraRig cmd={p.cmd} home={home} panel={p.panelRight} bottom={p.panelBottom} top={p.panelTop} selected={p.selected} routeFrame={routeFrame} />
       {T.post && !dbg.has('nopost') && <EffectComposer multisampling={0} enableNormalPass={false}>{effects}</EffectComposer>}

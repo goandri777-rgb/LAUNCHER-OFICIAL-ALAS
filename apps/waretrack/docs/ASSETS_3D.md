@@ -18,9 +18,12 @@ La referencia visual está en `docs/referencias/waretrack.jpg`. Se tomó como gu
 
 `src/scene/sim.ts` mueve los camiones demo en un ciclo: llega por la calle → espera en la barrera (control) → entra al patio → atraca de reversa → se carga o descarga pallet a pallet con un autoelevador → sale → anda en ruta → vuelve. Un único reloj gobierna la escena y los paneles (Inspector, Seguimiento, Mesa de operaciones), así muestran lo mismo.
 
-**Reglas de patio** (planificador por depósito, `planDepot`):
-- El patio es de **un solo carril**: maniobra un camión por vez. Si uno terminó de cargar y el patio está ocupado, queda en **Listo · espera patio libre**; si llega uno y hay otro maniobrando, espera en la barrera.
+**Reglas de patio** (un planificador para todo el mapa, `planAll`; cada depósito tiene tres recursos: patio, barrera y boca del portón):
+- El patio es de **un solo carril**: maniobra un camión por vez. Si uno terminó de cargar y el patio está ocupado, queda en **Listo · espera patio libre**.
 - La barrera atiende **de a un camión** y el control dura unos segundos. La barrera sube sola cuando el camión va a pasar y baja cuando termina de cruzar (`GateArm`).
+- La **boca del portón** no se comparte: el que llega se demora en la ruta hasta que el que sale ya dobló a la calle, y no se queda esperando en la barrera con la cola atravesada en la calle.
+- **Cada depósito recibe y despacha por su extremo de la calle** (Central por la izquierda, Luque-Sanber por la derecha). Los camiones entran y salen del mapa en el fin de la calle, achicándose suave; nunca aparecen ni desaparecen a mitad de calle ni pasan por delante del otro depósito.
+- Los **traslados** salen por el portón de origen y entran por el de destino. Al salir reservan el patio y la boca de su depósito; desde ese momento también reservan la barrera y el patio del destino para cuando lleguen. Se pierden de vista recién al pasar la barrera del destino (están adentro, descargando).
 - El tiempo en ruta varía por camión (entre un cuarto de minuto y unos 40 s de escena), así no llegan todos juntos.
 - Todo es determinista: el mismo reloj da siempre la misma escena, y pausar o reiniciar no la desordena.
 
@@ -29,10 +32,10 @@ La referencia visual está en `docs/referencias/waretrack.jpg`. Se tomó como gu
 - El camión gira sobre el **eje trasero**, como uno real: la cola sigue la curva y la trompa abre el giro, sin derrapes.
 - Velocidades con aceleración y frenado (perfil trapezoidal): calle, giro, patio y reversa lenta. Nunca hay saltos de posición.
 - **Luces**: freno al desacelerar, luz blanca de reversa al atracar y giro intermitente al doblar (`TruckLights` en `models.tsx`).
-- Los camiones en tránsito entre depósitos arrancan y frenan suave, se detienen un momento en destino y aparecen o desaparecen con un escalado, sin saltar.
+- Los traslados doblan para salir del portón, van por su carril (mano derecha), doblan para entrar al destino y esperan el control en la barrera como cualquier camión.
 - Al elegir un camión o un autoelevador, la cámara vuela hasta él y **lo sigue** mientras se mueve. Deja de seguirlo si el usuario mueve la cámara o el vehículo sale del depósito.
 
-`src/scene/sim.test.ts` verifica estas reglas sobre los datos de ejemplo: nunca dos camiones maniobrando a la vez, un camión por vez en la barrera, fases continuas y en orden, velocidades dentro de los límites y movimiento sin saltos.
+`src/scene/sim.test.ts` verifica estas reglas sobre los datos de ejemplo: nunca dos camiones maniobrando a la vez, un camión por vez en cada barrera, **dos camiones nunca se pisan** (calle, portón y patio), **ningún camión aparece ni desaparece a mitad de calle**, fases continuas y en orden, velocidades dentro de los límites y movimiento sin saltos.
 
 - No modifica el inventario ni ningún dato; los paneles lo indican con la etiqueta **DEMO**.
 - En **DATOS REALES** no se simula: el camión se ve quieto en el muelle registrado y no se muestra avance de pallets.
