@@ -15,7 +15,7 @@ import type { Dataset, Scope, WarehouseId, Truck as TruckT, Forklift as Forklift
 import { STATUS_META, TRANSIT, type StockStatus } from '../domain/calc';
 import { dockX, locationSlot, stagingSlots, LEVEL_H, zoneCell, type Slot } from './layout';
 import { asphaltTex, blueWallTex, concreteTex, cartonTex, crateTex, doorTex, floorTex, numberTex, roofLogoTex, roofTex, whiteWallTex, woodTex } from './textures';
-import { Blob, Box, Car, Container, ForkliftModel, LightPole, Mat, PAL, PalletModel, Pin, RB, REG, SelectBox, Trees, TruckModel } from './models';
+import { Blob, Box, Car, Container, ForkliftModel, LightPole, Mat, PAL, PalletModel, Pin, RB, REG, SelectBox, TruckModel } from './models';
 import { PHASE_LABEL, SIM, opForklifts, simNow, truckSim } from './sim';
 
 export type StatusMaps = Record<WarehouseId, Map<string, StockStatus>>;
@@ -359,14 +359,6 @@ function Site({ p, W, detail, pos, forkMap }: { p: SceneProps; W: Warehouse; det
   const dockOpen = (i: number) => { const t = docked.find(x => (x.dock! - 1) % W.layout.docks === i); return !!t && truckSim(t, ds.trucks.indexOf(t), demo).phase === 'operando'; };
   const sel = p.selected; const S = (k: string) => () => p.onSelect(k);
 
-  const trees = useMemo<[number, number, number][]>(() => {
-    const out: [number, number, number][] = []; const R = (k: number) => hash(k + (wh === 'CEN' ? 3 : 91));
-    for (let i = 0; i < 6; i++) out.push([-b.w / 2 - 21 - R(i) * 3, -b.d / 2 - 2 + i * (b.d / 5.5), 0.85 + R(i + 3) * 0.4]);
-    for (let i = 0; i < 6; i++) out.push([b.w / 2 + 5.5 + R(i + 7) * 2.5, -b.d / 2 + 3 + i * (b.d / 5.5), 0.85 + R(i + 5) * 0.4]);
-    for (let i = 0; i < 9; i++) out.push([-b.w / 2 + 2 + i * (b.w / 8), -b.d / 2 - 6.5 - R(i + 2) * 3, 0.8 + R(i) * 0.5]);
-    for (let i = 0; i < 3; i++) out.push([-b.w / 2 - 4 - i * 5, yf - 2.5, 0.7 + R(i + 11) * 0.3]);
-    return out;
-  }, [b.w, b.d, wh, yf]);
   const yardTex = useMemo(() => concreteTex(Math.round(yard.w / 6), Math.round(yard.d / 6)), [yard.w, yard.d]);
   const fPos = (f: ForkliftT, i: number): { pos: [number, number, number]; rot: number } => {
     const z = zones.find(x => x.id === f.zoneId);
@@ -425,7 +417,6 @@ function Site({ p, W, detail, pos, forkMap }: { p: SceneProps; W: Warehouse; det
           {f && <DockForklift t={t} f={f} c={c} sel={sel === 'fork:' + f.id} onSel={S('fork:' + f.id)} />}
         </group>; })}
       {others.map(f => { const inside = f.status === 'en_uso' && zones.find(x => x.id === f.zoneId)?.kind !== 'muelle'; const { pos: fp, rot } = fPos(f, inside ? 0 : parkI++); return <StaticForklift key={f.id} f={f} pos={fp} rot={rot} sel={sel === 'fork:' + f.id} onSel={S('fork:' + f.id)} />; })}
-      <Trees items={trees} />
       {!detail && <SitePin p={p} W={W} y={b.h + 7} />}
     </group>
   );
@@ -458,10 +449,6 @@ function Streets() {
     {[-3, -1.5, 0, 1.5, 3].map(x => <Box key={'zc' + x} p={[x, 0.05, ROAD_Z - 7.6]} s={[0.8, 0.02, 2.6]} color="#FFFFFF" cast={false} recv={false} />)}
     <Boxes items={dashes} cast={false} />
   </>;
-}
-function StreetTrees() {
-  const trees = useMemo<[number, number, number][]>(() => { const o: [number, number, number][] = []; for (let i = 0; i < 40; i++) o.push([-240 + i * 12 + hash(i) * 4, ROAD_Z + 10.5, 0.8 + hash(i + 1) * 0.4]); for (let i = 0; i < 14; i++) o.push([i % 2 ? 9.5 : -9.5, ROAD_Z - 16 - Math.floor(i / 2) * 12, 0.85]); return o; }, []);
-  return <Trees items={trees} />;
 }
 function TransitTrucks({ ds, pos, sel, onSelect }: { ds: Dataset; pos: Record<string, [number, number]>; sel: string | null; onSelect: (k: string) => void }) {
   const list = ds.transfers.filter(t => TRANSIT.includes(t.status));
@@ -544,7 +531,7 @@ export function WarehouseScene(p: SceneProps) {
       <directionalLight position={[-80, 60, -50]} intensity={0.35} color="#DCE6FF" />
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow position={[0, -0.02, 0]}><planeGeometry args={[2400, 2400]} /><meshStandardMaterial color="#F2F4F9" roughness={1} /></mesh>
       {p.ds.warehouses.map(W => <Site key={W.id} p={p} W={W} detail={p.scope === W.id} pos={pos[W.id]} forkMap={forkMap} />)}
-      <Streets /><StreetTrees />
+      <Streets />
       <TransitTrucks ds={p.ds} pos={pos} sel={p.selected} onSelect={p.onSelect} />
       <CameraRig cmd={p.cmd} home={home} panel={p.panelRight} selected={p.selected} />
       <EffectComposer multisampling={0} enableNormalPass={false}>
