@@ -247,3 +247,26 @@ export const arrowTex = () => make('arrow', 256, 512, (g, w, h) => {
   g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.95)';
   g.beginPath(); g.moveTo(w / 2, 16); g.lineTo(w - 20, 192); g.lineTo(w * 0.66, 192); g.lineTo(w * 0.66, h - 16); g.lineTo(w * 0.34, h - 16); g.lineTo(w * 0.34, 192); g.lineTo(20, 192); g.closePath(); g.fill();
 });
+
+/* ───────── Arquitectura de los depósitos reales (fotos del usuario) ───────── */
+/** Chapa de techo gris claro (como en las fotos): nervios finos, apenas de brillo. */
+export const metalRoofTex = (rx: number) => make(`mroof${rx}`, 512, 128, (g, w, h) => {
+  trapezoid(g, w, h, 64, '#DDE3EA', '#EEF2F6', '#C7CFD9', '#B3BDC9');
+  noise(g, w, h, 900, 0.04, true, 77); blotches(g, w, h, 6, '120,132,150', 0.05, 7);
+}, [rx, 1]);
+/** Zócalo de ladrillo visto (depósito de estilo clásico). */
+export const brickTex = (rx: number) => make(`brick${rx}`, 512, 256, (g, w, h) => {
+  g.fillStyle = '#E9E2DA'; g.fillRect(0, 0, w, h); // junta
+  const R = rng(311); const bh = 16, bw = 48;
+  for (let y = 0, row = 0; y < h; y += bh, row++) for (let x = (row % 2) * -bw / 2; x < w; x += bw) {
+    const l = 44 + R() * 8, s = 52 + R() * 10; g.fillStyle = `hsl(${12 + R() * 6},${s}%,${l}%)`; g.fillRect(x + 1.5, y + 1.5, bw - 3, bh - 3);
+  }
+  noise(g, w, h, 2500, 0.10, false, 312);
+}, [rx, 1]);
+/** Muro cortina de la oficina: vidrio azul oscuro con parantes y reflejo suave. */
+export const curtainTex = (cols: number) => make(`curtain${cols}`, 512, 256, (g, w, h) => {
+  const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#3E6A97'); gr.addColorStop(0.55, '#24486F'); gr.addColorStop(1, '#1B3858');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(255,255,255,.10)'; g.beginPath(); g.moveTo(w * 0.1, 0); g.lineTo(w * 0.35, 0); g.lineTo(w * 0.15, h); g.lineTo(-w * 0.1, h); g.fill();
+  g.fillStyle = '#CDD6E0'; for (let x = 0; x <= w; x += w / 8) g.fillRect(x - 2, 0, 4, h); g.fillRect(0, h / 2 - 2, w, 4);
+}, [cols, 1]);

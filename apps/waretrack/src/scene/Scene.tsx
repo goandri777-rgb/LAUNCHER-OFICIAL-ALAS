@@ -18,11 +18,13 @@ import type { OrbitControls as OC } from 'three-stdlib';
 import type { Dataset, Scope, WarehouseId, Truck as TruckT, Forklift as ForkliftT, ZoneLayout, Warehouse } from '../domain/types';
 import { STATUS_META, TRANSIT, type StockStatus } from '../domain/calc';
 import { dockX, locationSlot, stagingSlots, LEVEL_H, zoneCell, type Slot } from './layout';
-import { arrowTex, asphaltTex, blueWallTex, concreteTex, cartonTex, crateTex, doorTex, floorTex, numberTex, roofTex, whiteWallTex, woodTex } from './textures';
+import { arrowTex, asphaltTex, concreteTex, cartonTex, crateTex, doorTex, floorTex, numberTex, whiteWallTex, woodTex } from './textures';
 import { Batch, UNIT_PLANE, basicMat, lamMat, setCheap, setMetalScale, stdMat, useCheap } from './batch';
-import { Blob, Bollard, Box, Car, Container, Cyl, Dumpster, ForkliftModel, Hvac, LightPole, PAL, PalletModel, Pin, Plane, REG, SelectBox, TruckModel } from './models';
+import { Blob, Bollard, Box, Car, Container, Cyl, Dumpster, ForkliftModel, LightPole, PAL, PalletModel, Pin, Plane, REG, SelectBox, TruckModel } from './models';
 import { PHASE_LABEL, SIM, gateShouldOpen, opForklifts, simNow, transitSim, transitsOf, truckDrive, truckSim, useSimPlaying } from './sim';
 import { LANE, ROAD_Z, TOY, gateX, sitePositions } from './yard';
+import { DockCanopy, GableRoof, OfficeBlock, Trees, WaterTower, roofRise, styleOf } from './architecture';
+import { brickTex } from './textures';
 import { PerfProbe } from './perf';
 import { gsap, Pop, reduced } from '../ui/motion';
 
@@ -103,34 +105,6 @@ function Boxes({ items, geo, map, onClick, onHover, cast = true, rough = 0.75, m
 }
 
 /* ───────── Edificio ───────── */
-function Roof({ w, d, h }: { w: number; d: number; h: number }) {
-  const bays = Math.max(2, Math.round(w / 16)); const bw = w / bays; const ang = 0.13; const half = bw / 2 / Math.cos(ang);
-  const tex = useMemo(() => { const t = roofTex(Math.round(half * 1.6)).clone(); t.needsUpdate = true; t.repeat.set(Math.max(4, Math.round(d / 1.1)), 1); t.rotation = Math.PI / 2; return t; }, [half, d]);
-  useEffect(() => () => tex.dispose(), [tex]);
-  const top = Math.tan(ang) * bw / 2;
-  return (
-    <group position={[0, h, 0]}>
-      {Array.from({ length: bays }).map((_, i) => {
-        const cx = -w / 2 + (i + 0.5) * bw;
-        return <group key={i} position={[cx, 0, 0]}>
-          <Box p={[-bw / 4, top / 2 + 0.2, 0]} s={[half + 0.06, 0.3, d + 1.2]} r={[0, 0, ang]} map={tex} rough={0.38} metal={0.35} />
-          <Box p={[bw / 4, top / 2 + 0.2, 0]} s={[half + 0.06, 0.3, d + 1.2]} r={[0, 0, -ang]} map={tex} color="#DCE6FF" rough={0.38} metal={0.35} />
-          <Box p={[0, top + 0.38, 0]} s={[0.6, 0.18, d + 1.3]} color="#E8EEF9" metal={0.3} rough={0.35} />
-          {/* ventilaciones de cumbrera */}
-          {Array.from({ length: Math.floor(d / 7) }).map((_, k) => <Box key={'v' + k} p={[0, top + 0.6, -d / 2 + 4 + k * 7]} s={[0.9, 0.32, 1.4]} color="#F1F5F9" metal={0.3} rough={0.4} />)}
-          {/* canaleta entre naves */}
-          <Box p={[bw / 2 - 0.05, 0.28, 0]} s={[0.4, 0.34, d + 1.25]} color="#F4F7FB" cast={false} />
-          {[0.28, 0.72].map(k => { const x = -bw / 2 + k * bw; return <Box key={k} p={[x, Math.tan(ang) * (bw / 2 - Math.abs(x)) + 0.42, -d / 5]} s={[1.6, 0.14, 2.6]} color="#C9D8FB" rough={0.12} metal={0.3} cast={false} />; })}
-          {i % 2 === 1 && <Hvac p={[-bw / 4, Math.tan(ang) * bw / 4 + 0.35, d / 4]} />}
-        </group>;
-      })}
-      {/* cargas perimetrales */}
-      {[-1, 1].map(s => <Box key={'pf' + s} p={[0, 0.2, s * (d / 2 + 0.62)]} s={[w + 1.4, 0.6, 0.22]} />)}
-      {[-1, 1].map(s => <Box key={'ps' + s} p={[s * (w / 2 + 0.6), 0.2, 0]} s={[0.22, 0.6, d + 1.4]} />)}
-    </group>
-  );
-}
-
 /** Portón seccional: sube cuando hay un camión operando en el muelle. */
 function DockDoor({ open }: { open: () => boolean }) {
   const g = useRef<THREE.Group>(null); const st = useRef({ k: open() ? 1 : 0, target: open() ? 1 : 0 }); const inv = useThree(s => s.invalidate);
@@ -150,10 +124,14 @@ function DockDoor({ open }: { open: () => boolean }) {
 
 const pilasters = (len: number) => { const n = Math.max(1, Math.floor(len / 8)); return Array.from({ length: n - 1 }, (_, i) => -len / 2 + (i + 1) * (len / n)); };
 function Building({ W, interior, lo, docksOpen, onPick, onDock, sel }: { W: Warehouse; interior: boolean; lo: boolean; docksOpen: (i: number) => boolean; onPick: () => void; onDock: (i: number) => void; sel: string | null }) {
-  const { w, d, h } = W.layout.building; const t = 0.4; const low = 1.4;
+  const { w, d, h } = W.layout.building; const t = 0.4; const low = 1.4; const style = styleOf(W); const cl = style === 'clasico';
+  const trim = cl ? PAL.blue : '#C3CBD5'; const BR = 3.0; // alto del zócalo de ladrillo
   const docks = Array.from({ length: W.layout.docks }, (_, i) => dockX(W.layout, i));
-  const bw = useMemo(() => { const x = blueWallTex(Math.round(d / 3)).clone(); x.needsUpdate = true; return x; }, [d]);
-  const bb = useMemo(() => { const x = blueWallTex(Math.round(w / 3)).clone(); x.needsUpdate = true; return x; }, [w]);
+  const bw = useMemo(() => { const x = whiteWallTex(Math.round(d / 3)).clone(); x.needsUpdate = true; return x; }, [d]);
+  const bb = useMemo(() => { const x = whiteWallTex(Math.round(w / 3)).clone(); x.needsUpdate = true; return x; }, [w]);
+  const brW = useMemo(() => { const x = brickTex(Math.round(w / 2.5)).clone(); x.needsUpdate = true; return x; }, [w]);
+  const brD = useMemo(() => { const x = brickTex(Math.round(d / 2.5)).clone(); x.needsUpdate = true; return x; }, [d]);
+  const brS = useMemo(() => { const x = brickTex(2).clone(); x.needsUpdate = true; return x; }, []);
   const ww = useMemo(() => { const x = whiteWallTex(Math.round(w / 3)).clone(); x.needsUpdate = true; return x; }, [w]);
   const front = interior ? low : h; const right = interior ? low : h;
   const segs: [number, number][] = []; { let x0 = -w / 2; const dw = 3.7; for (const x of docks) { segs.push([x0, x - dw / 2]); x0 = x + dw / 2; } segs.push([x0, w / 2]); }
@@ -163,20 +141,31 @@ function Building({ W, interior, lo, docksOpen, onPick, onDock, sel }: { W: Ware
       <Batch>
         <Blob p={[0, 0.03, 0]} s={[w + 9, d + 9]} o={0.7} />
         <mesh position={[0, 0.12, 0]} receiveShadow scale={[w, 0.24, d]} geometry={UNIT_BOX_GEO} material={stdMat({ map: floorTex(Math.round(w / 6), Math.round(d / 6)), rough: 0.55 })} />
-        {/* muros: laterales y fondo de chapa azul con columnas; zócalo de hormigón */}
+        {/* muros: chapa blanca (como en las fotos), columnas grises; zócalo de hormigón o de ladrillo (clásico) */}
         <Box p={[0, h / 2, -d / 2]} s={[w, h, t]} map={bb} rough={0.45} metal={0.2} />
         <Box p={[-w / 2, h / 2, 0]} s={[t, h, d]} map={bw} rough={0.45} metal={0.2} />
         <Box p={[w / 2, right / 2, 0]} s={[t, right, d]} map={bw} rough={0.45} metal={0.2} />
         {!interior && !lo && <>
-          {pilasters(d).map(z => [-1, 1].map(s => <Box key={`pz${s}${z}`} p={[s * (w / 2 + 0.2), h / 2, z]} s={[0.32, h, 0.5]} color={PAL.blueDark} rough={0.4} metal={0.25} />))}
-          {pilasters(w).map(x => <Box key={'px' + x} p={[x, h / 2, -d / 2 - 0.2]} s={[0.5, h, 0.32]} color={PAL.blueDark} rough={0.4} metal={0.25} />)}
-          {[-1, 1].map(s => <Box key={'zs' + s} p={[s * (w / 2 + 0.24), 0.5, 0]} s={[0.12, 1.0, d]} color="#C7CED8" rough={0.85} cast={false} />)}
-          <Box p={[0, 0.5, -d / 2 - 0.24]} s={[w, 1.0, 0.12]} color="#C7CED8" rough={0.85} cast={false} />
+          {pilasters(d).map(z => [-1, 1].map(s => <Box key={`pz${s}${z}`} p={[s * (w / 2 + 0.2), h / 2, z]} s={[0.3, h, 0.42]} color="#DCE2E9" rough={0.5} metal={0.1} />))}
+          {pilasters(w).map(x => <Box key={'px' + x} p={[x, h / 2, -d / 2 - 0.2]} s={[0.42, h, 0.3]} color="#DCE2E9" rough={0.5} metal={0.1} />)}
+          {cl ? <>
+            {[-1, 1].map(s => <Box key={'zs' + s} p={[s * (w / 2 + 0.25), BR / 2, 0]} s={[0.12, BR, d]} map={brD} rough={0.9} cast={false} />)}
+            <Box p={[0, BR / 2, -d / 2 - 0.25]} s={[w, BR, 0.12]} map={brW} rough={0.9} cast={false} />
+          </> : <>
+            {[-1, 1].map(s => <Box key={'zs' + s} p={[s * (w / 2 + 0.24), 0.5, 0]} s={[0.12, 1.0, d]} color="#C7CED8" rough={0.85} cast={false} />)}
+            <Box p={[0, 0.5, -d / 2 - 0.24]} s={[w, 1.0, 0.12]} color="#C7CED8" rough={0.85} cast={false} />
+          </>}
+          {/* faja superior: azul en el clásico, gris en el moderno; puertas cortafuego rojas (fotos) */}
+          {[-1, 1].map(s => <Box key={'fj' + s} p={[s * (w / 2 + 0.27), h - (cl ? 0.6 : 0.25), 0]} s={[0.1, cl ? 1.2 : 0.5, d + 0.5]} color={trim} rough={0.4} metal={0.2} cast={false} />)}
+          <Box p={[0, h - (cl ? 0.6 : 0.25), -d / 2 - 0.27]} s={[w + 0.5, cl ? 1.2 : 0.5, 0.1]} color={trim} rough={0.4} metal={0.2} cast={false} />
+          <Box p={[w / 2 + 0.26, 1.15, d / 2 - 5]} s={[0.06, 2.3, 1.2]} color="#D92D2D" rough={0.5} cast={false} />
+          <Box p={[w / 2 + 0.26, 1.15, -d / 2 + 6]} s={[0.06, 2.3, 1.2]} color="#D92D2D" rough={0.5} cast={false} />
         </>}
         {/* frente: blanco entre muelles, con pilastras, guarda azul y luminarias (sin logos: pedido del usuario) */}
         {segs.map(([a, b], i) => <Box key={'fs' + i} p={[(a + b) / 2, front / 2, d / 2]} s={[b - a, front, t]} map={ww} rough={0.5} />)}
+        {cl && !interior && !lo && segs.map(([a, b], i) => b - a > 0.5 && <Box key={'fb' + i} p={[(a + b) / 2, BR / 2, d / 2 + 0.23]} s={[b - a, BR, 0.06]} map={brS} rough={0.9} cast={false} />)}
         {!interior && <Box p={[0, (h + 4.1) / 2, d / 2]} s={[w, h - 4.1, t]} map={ww} rough={0.5} />}
-        {!interior && <Box p={[0, h - 0.55, d / 2 + 0.26]} s={[w + 0.4, 1.1, 0.14]} color={PAL.blue} rough={0.35} metal={0.2} />}
+        {!interior && <Box p={[0, h - (cl ? 0.6 : 0.25), d / 2 + 0.26]} s={[w + 0.5, cl ? 1.2 : 0.5, 0.14]} color={trim} rough={0.35} metal={0.2} />}
         {!interior && !lo && <>
           {segs.slice(1, -1).map(([a, b], i) => <Box key={'fp' + i} p={[(a + b) / 2, h / 2 - 0.3, d / 2 + 0.16]} s={[0.55, h - 1.1, 0.3]} color="#E6EBF2" rough={0.5} />)}
           {segs.slice(1, -1).map(([a, b], i) => <Box key={'wl' + i} p={[(a + b) / 2, 5.9, d / 2 + 0.45]} s={[0.5, 0.16, 0.36]} color="#E2E8F0" emissive="#FFF7D6" cast={false} />)}
@@ -188,7 +177,7 @@ function Building({ W, interior, lo, docksOpen, onPick, onDock, sel }: { W: Ware
           {[[-w / 2 + 0.5, d / 2 + 0.9], [w / 2 - 0.5, d / 2 + 0.9], [doorX - 1.1, d / 2 + 1.4], [doorX + 1.1, d / 2 + 1.4]].map(([x, z], i) => <Bollard key={'bo' + i} p={[x, 0, z]} />)}
         </>}
         <Box p={[0, 0.45, d / 2 + 0.22]} s={[w, 0.9, 0.06]} color="#C9D2DF" cast={false} />
-        {[[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]].map(([x, z], i) => { const hh = interior && !(x < 0 && z < 0) && (z > 0 || x > 0) ? low : h; return <Box key={'c' + i} p={[x, hh / 2, z]} s={[0.75, hh, 0.75]} color={PAL.blue} rough={0.35} metal={0.25} />; })}
+        {[[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]].map(([x, z], i) => { const hh = interior && !(x < 0 && z < 0) && (z > 0 || x > 0) ? low : h; return <Box key={'c' + i} p={[x, hh / 2, z]} s={[0.7, hh, 0.7]} color={cl ? '#E3E8EE' : '#D5DCE4'} rough={0.45} metal={0.15} />; })}
         {interior && <><Box p={[0, h - 0.4, -d / 2 + 0.3]} s={[w, 0.5, 0.25]} color={PAL.blue} /><Box p={[-w / 2 + 0.3, h - 0.4, 0]} s={[0.25, 0.5, d]} color={PAL.blue} /></>}
         {/* muelles: marco azul, sello, nivelador, topes, alero, luz de muelle y número */}
         {docks.map((x, i) => (
@@ -203,8 +192,6 @@ function Building({ W, interior, lo, docksOpen, onPick, onDock, sel }: { W: Ware
             {[-1.55, 1.55].map(s => <Box key={'bp' + s} p={[s, 0.95, 1.93]} s={[0.36, 0.48, 0.18]} color="#111827" />)}
             {[-1.55, 1.55].map(s => <Box key={'yb' + s} p={[s, 0.32, 1.93]} s={[0.38, 0.64, 0.2]} color={C.yellow} cast={false} />)}
             {!lo && <>
-              <Box p={[0, 5.05, 0.95]} s={[4.7, 0.14, 1.3]} color={PAL.blue} rough={0.35} metal={0.25} />
-              {[-1, 1].map(s => <Box key={'ab' + s} p={[s * 2.2, 4.75, 0.7]} s={[0.08, 0.08, 0.9]} r={[-0.6, 0, 0]} color={PAL.blueDark} cast={false} />)}
               <Box p={[2.62, 2.7, 0.25]} s={[0.26, 0.48, 0.1]} color="#111827" cast={false} />
               <Box p={[2.62, 3.55, 0.55]} s={[0.06, 0.06, 0.7]} color="#334155" cast={false} />
               <Box p={[2.62, 3.5, 0.92]} s={[0.22, 0.16, 0.16]} color="#E2E8F0" emissive="#FFF4D0" cast={false} />
@@ -214,18 +201,14 @@ function Building({ W, interior, lo, docksOpen, onPick, onDock, sel }: { W: Ware
             {sel === `dock:${W.id}:${i + 1}` && <SelectBox size={[4.8, 5.4, 3.8]} center={[0, 2.7, 1.2]} label={`Muelle ${i + 1}`} />}
           </group>
         ))}
-        {!interior && <Roof w={w} d={d} h={h} />}
-        {/* oficinas */}
+        {!interior && <GableRoof w={w} d={d} h={h} style={style} />}
+        {!interior && <DockCanopy w={w} d={d} h={h} style={style} />}
+        {/* oficina de tres pisos con muro cortina (fotos) */}
         <group position={[-w / 2 - 6, 0, d / 2 - 9]}>
-          <Blob p={[0, 0.02, 0]} s={[14, 18]} o={0.6} />
-          <Box p={[0, 3, 0]} s={[11, 6, 14]} map={whiteWallTex(4)} rough={0.5} />
-          <Box p={[0, 6.15, 0]} s={[11.8, 0.4, 14.8]} color={PAL.blue} rough={0.35} metal={0.2} />
-          <Box p={[-5.53, 3.6, 0]} s={[0.06, 1.5, 12.6]} color="#9DB6F2" rough={0.08} metal={0.4} cast={false} />
-          <Box p={[0, 3.6, 7.03]} s={[9.6, 1.5, 0.06]} color="#9DB6F2" rough={0.08} metal={0.4} cast={false} />
-          <Box p={[2.5, 1.2, 7.04]} s={[1.8, 2.4, 0.06]} color={PAL.blueDark} cast={false} />
-          <Box p={[2.5, 2.7, 7.9]} s={[3.2, 0.18, 1.8]} />
-          {!lo && <Hvac p={[-2.5, 6.35, -3]} />}
+          <Blob p={[0, 0.02, 0]} s={[15, 19]} o={0.65} />
+          <OfficeBlock lo={lo} />
         </group>
+        {cl && <WaterTower p={[-w / 2 - 3.2, 0, d / 2 + 2.6]} />}
       </Batch>
     </group>
   );
@@ -493,7 +476,8 @@ function Site({ p, W, detail, actors, pos, forkMap, baked }: { p: SceneProps; W:
   const yardTex = useMemo(() => concreteTex(Math.round(yard.w / 6), Math.round(yard.d / 6)), [yard.w, yard.d]);
   let parkI = 0; const px = b.w / 2 + 4.4;
   const shBoxes = useMemo<SBox[]>(() => [
-    { x: 0, z: 0, w: b.w, d: b.d, h: b.h + 0.6 }, { x: -b.w / 2 - 6, z: b.d / 2 - 9, w: 11.8, d: 14.8, h: 6.35 }, { x: gx + 6.5, z: yf - 1.8, w: 3.8, d: 3.4, h: 3.2 },
+    { x: 0, z: 0, w: b.w, d: b.d, h: b.h + roofRise(b.d) * 0.6 }, { x: -b.w / 2 - 6, z: b.d / 2 - 9, w: 11.1, d: 14.1, h: 10.4 },
+    ...(styleOf(W) === 'clasico' ? [{ x: -b.w / 2 - 3.2, z: b.d / 2 + 2.6, w: 2.4, d: 2.4, h: 17 }] : []), { x: gx + 6.5, z: yf - 1.8, w: 3.8, d: 3.4, h: 3.2 },
     { x: -b.w / 2 - 13, z: b.d / 2 + 4, w: 2.44, d: 6.06, h: 5.2 }, { x: -b.w / 2 - 16.2, z: b.d / 2 + 4, w: 2.44, d: 6.06, h: 2.6 },
     ...parked.slice(0, 4).map((_, i) => ({ x: px + i * 3.6, z: -b.d / 2 + 3 + 4.8, w: 2.5, d: 9.6, h: 3.9 })),
   ], [b.w, b.d, b.h, gx, yf, px, parked.length]); // eslint-disable-line
@@ -803,6 +787,9 @@ function CameraRig({ cmd, home, panel = 0, bottom = 0, top = 0, selected, routeF
       const o = REG.get('__sel'); let vis = !!o; o?.traverseAncestors(a => { if (!a.visible) vis = false; });
       if (!o || !vis) { follow.current = null; return; } // salió del depósito: deja de seguir
       const p = o.getWorldPosition(new THREE.Vector3()).setY(0); const d = p.clone().sub(fl);
+      // se va del predio por la calle: la cámara se queda en el depósito (no lo acompaña hasta el fin del mapa)
+      const away = p.distanceTo(H.target), was = fl.distanceTo(H.target);
+      if (away > 48 && away > was + 1e-3) { follow.current = null; return; }
       if (d.lengthSq() > 1e-6 && d.lengthSq() < 400) { c.target.add(d); cam.position.add(d); c.update(); }
       fl.copy(p);
     }
@@ -862,7 +849,8 @@ export function WarehouseScene(p: SceneProps) {
       {/* sin mapa de entorno, las fachadas (verticales, de frente a la cámara) quedan grises: luz de relleno
           desde el lado de la cámara, sin sombra (costo nulo) */}
       {!T.env && <directionalLight position={[100, 60, 108]} intensity={0.55} color="#FFFFFF" />}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow position={[0, -0.02, 0]} geometry={UNIT_PLANE} scale={[2400, 2400, 1]} material={lamMat('#EEF1F6')} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow position={[0, -0.02, 0]} geometry={UNIT_PLANE} scale={[2400, 2400, 1]} material={lamMat('#D9E4CD')} />
+      <Trees ds={p.ds} />
       {p.ds.warehouses.map(W => <Site key={W.id} p={p} W={W} detail={p.scope === W.id} actors={!single || p.scope === W.id} pos={pos[W.id]} forkMap={forkMap} baked={T.shadow === 0} />)}
       <Streets />
       <TransitTrucks ds={p.ds} sel={p.selected} onSelect={p.onSelect} />

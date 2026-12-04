@@ -11,9 +11,9 @@ export const DEFAULT_SETTINGS: Settings = {
 
 export const WAREHOUSES: Warehouse[] = [
   { id: 'CEN', name: 'Depósito Central', short: 'Central', address: 'Escenario base — completar dirección',
-    layout: { building: { w: 64, d: 40, h: 11 }, docks: 6, yard: { w: 64, d: 26 }, overview: { x: -48, z: 0 } } },
+    layout: { building: { w: 64, d: 40, h: 11 }, docks: 6, yard: { w: 64, d: 26 }, overview: { x: -48, z: 0 }, style: 'moderno' } },
   { id: 'LSB', name: 'Depósito Luque-Sanber', short: 'Luque-Sanber', address: 'Escenario base — completar dirección',
-    layout: { building: { w: 48, d: 34, h: 10 }, docks: 4, yard: { w: 48, d: 24 }, overview: { x: 48, z: 4 } } },
+    layout: { building: { w: 48, d: 34, h: 10 }, docks: 4, yard: { w: 48, d: 24 }, overview: { x: 48, z: 4 }, style: 'clasico' } },
 ];
 
 export const DEFAULT_ZONES: ZoneLayout[] = [
