@@ -22,7 +22,7 @@ import { arrowTex, asphaltTex, blueWallTex, concreteTex, cartonTex, crateTex, do
 import { Batch, UNIT_PLANE, basicMat, lamMat, setCheap, setMetalScale, stdMat, useCheap } from './batch';
 import { Blob, Bollard, Box, Car, Container, Cyl, Dumpster, ForkliftModel, Hvac, LightPole, PAL, PalletModel, Pin, Plane, REG, SelectBox, TruckModel } from './models';
 import { PHASE_LABEL, SIM, opForklifts, simNow, truckSim, useSimPlaying } from './sim';
-import { PerfOverlay, PerfProbe } from './perf';
+import { PerfProbe } from './perf';
 import { gsap, Pop, reduced } from '../ui/motion';
 
 export type StatusMaps = Record<WarehouseId, Map<string, StockStatus>>;
@@ -788,7 +788,7 @@ export function WarehouseScene(p: SceneProps) {
       {route && <Route r={route} />}
       <CameraRig cmd={p.cmd} home={home} panel={p.panelRight} bottom={p.panelBottom} selected={p.selected} routeFrame={routeFrame} />
       {T.post && !dbg.has('nopost') && <EffectComposer multisampling={0} enableNormalPass={false}>{effects}</EffectComposer>}
-      <PerfProbe tier={T.name} />
-    </Canvas><PerfOverlay /></>
+      {import.meta.env.DEV && <PerfProbe tier={T.name} />}
+    </Canvas></>
   );
 }

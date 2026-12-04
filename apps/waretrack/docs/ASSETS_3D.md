@@ -78,7 +78,7 @@ Reglas:
 - Todo va dentro de `useGSAP`, que limpia solo.
 - Si el sistema pide "reducir movimiento", se muestra el estado final sin animar.
 
-Medidor (solo en desarrollo): `?perf=1` o **Ctrl+Shift+P** muestra FPS, tiempo de cuadro, llamadas de dibujo, triángulos, geometrías, texturas, programas, memoria y nivel de calidad.
+Medición (solo en desarrollo, sin nada en pantalla): `PerfProbe` deja FPS, tiempo de cuadro, llamadas de dibujo, triángulos, geometrías, texturas, programas, memoria y nivel de calidad en `window.__wtPerf`, para los scripts de prueba.
 
 ## Reemplazar por GLB
 

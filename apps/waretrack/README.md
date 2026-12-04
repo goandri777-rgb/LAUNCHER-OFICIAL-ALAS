@@ -29,7 +29,7 @@ Al abrir por primera vez arranca en **MODO DEMO**: datos de ejemplo marcados, en
 - Tecla **/** abre el buscador global (depósitos, camiones, autoelevadores, productos).
 - En DEMO los camiones hacen el ciclo completo de muelle y los autoelevadores guardan pallets. Es solo visual y no toca datos. Se controla con **Iniciar / Pausar / Reiniciar**.
 - Al elegir un camión en tránsito o un traslado, el mapa muestra la ruta con **Origen** y **Destino**.
-- La calidad gráfica se ajusta sola al equipo. Para medir el rendimiento: `?perf=1` o **Ctrl+Shift+P** (solo en desarrollo). Detalle en `docs/ASSETS_3D.md`.
+- La calidad gráfica se ajusta sola al equipo. Detalle en `docs/ASSETS_3D.md`.
 
 ## Estructura
 
