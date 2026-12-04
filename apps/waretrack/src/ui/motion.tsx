@@ -1,0 +1,154 @@
+/* Sistema de movimiento (GSAP) de WARETRACK ALAS.
+ *
+ * Reglas (para que sea fluido y no castigue al 3D):
+ *  - Solo se animan transform y opacity (autoAlpha). Nada de width/height/top/left: no fuerzan relayout.
+ *  - Al terminar se limpian SOLO las propiedades animadas (CLEAR). Nunca clearProps:'all': borra estilos
+ *    propios del elemento y reactiva animaciones CSS (bug visto en CajaVenta).
+ *  - Todo va dentro de useGSAP (contexto con limpieza automática al desmontar / cambiar dependencias).
+ *  - Los contadores escriben el texto directo en el DOM: cero estados de React por cuadro.
+ *  - Si el sistema pide "reducir movimiento", se muestra el estado final sin animar.
+ *  - Duraciones cortas (0,25–0,6 s) y eases suaves: la app es de trabajo, no una presentación. */
+import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
+import { useEffect, useRef, type ReactNode, type CSSProperties } from 'react';
+
+gsap.registerPlugin(useGSAP);
+gsap.defaults({ ease: 'power3.out', duration: 0.5 });
+
+export { gsap, useGSAP };
+export const EASE = { out: 'power3.out', inOut: 'power3.inOut', pop: 'back.out(1.7)', soft: 'power2.out', fly: 'power2.inOut' } as const;
+export const CLEAR = 'opacity,visibility,transform';
+
+const mq = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+export const reduced = () => !!mq?.matches;
+
+/** Entrada escalonada de los bloques marcados con data-anim dentro de `scope` (tarjetas, KPI, encabezados)
+ *  y de las primeras filas de las tablas. Se usa al cambiar de sección. */
+export function revealBlocks(scope: Element) {
+  if (reduced()) return;
+  const blocks = gsap.utils.toArray<HTMLElement>(scope.querySelectorAll('[data-anim]')).filter(el => el.offsetParent !== null).slice(0, 40);
+  const tl = gsap.timeline();
+  if (blocks.length) tl.from(blocks, { autoAlpha: 0, y: 18, duration: 0.55, stagger: { amount: Math.min(0.5, blocks.length * 0.05) }, clearProps: CLEAR }, 0);
+  const rows = gsap.utils.toArray<HTMLElement>(scope.querySelectorAll('tbody > tr')).slice(0, 24);
+  if (rows.length) tl.from(rows, { autoAlpha: 0, y: 6, duration: 0.35, stagger: 0.018, ease: EASE.soft, clearProps: CLEAR }, 0.18);
+  return tl;
+}
+
+/** Contenedor que anima su contenido cada vez que cambia `k` (panel del inspector, pestañas). */
+export function Enter({ k, children, className, from = 'up', stagger = true, style }: { k: string | number; children: ReactNode; className?: string; from?: 'up' | 'right' | 'left'; stagger?: boolean; style?: CSSProperties }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useGSAP(() => {
+    const el = ref.current; if (!el || reduced()) return;
+    const off = from === 'right' ? { x: 18 } : from === 'left' ? { x: -18 } : { y: 10 };
+    const kids = stagger ? Array.from(el.children).flatMap(c => (c.children.length > 1 ? Array.from(c.children) : [c])).slice(0, 18) : [el];
+    gsap.from(kids, { autoAlpha: 0, ...off, duration: 0.42, stagger: 0.035, clearProps: CLEAR });
+  }, { scope: ref, dependencies: [k] });
+  return <div ref={ref} className={className} style={style}>{children}</div>;
+}
+
+/** Menú desplegable / popover: aparece desde arriba con un leve escalado. */
+export function Pop({ children, className, origin = 'top left', items = true }: { children: ReactNode; className?: string; origin?: string; items?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useGSAP(() => {
+    const el = ref.current; if (!el || reduced()) return;
+    const tl = gsap.timeline();
+    tl.from(el, { autoAlpha: 0, y: -8, scale: 0.96, transformOrigin: origin, duration: 0.26, ease: EASE.out, clearProps: CLEAR });
+    if (items && el.children.length > 1) tl.from(Array.from(el.children).slice(0, 12), { autoAlpha: 0, y: -4, duration: 0.22, stagger: 0.02, clearProps: CLEAR }, 0.05);
+  }, { scope: ref });
+  return <div ref={ref} className={className}>{children}</div>;
+}
+
+/** Panel lateral (ficha de producto): el fondo se oscurece y el panel entra desde la derecha; luego sus bloques. */
+export function SlideIn({ children, className }: { children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLElement>(null);
+  useGSAP(() => {
+    const el = ref.current; if (!el || reduced()) return;
+    const tl = gsap.timeline();
+    if (el.parentElement) tl.from(el.parentElement, { backgroundColor: 'rgba(15,23,42,0)', duration: 0.3, ease: 'none', clearProps: 'backgroundColor' }, 0);
+    tl.from(el, { xPercent: 100, duration: 0.5, ease: EASE.out, clearProps: CLEAR }, 0)
+      .from(Array.from(el.children).slice(0, 10), { autoAlpha: 0, y: 12, duration: 0.4, stagger: 0.05, clearProps: CLEAR }, 0.18);
+  }, { scope: ref });
+  return <aside ref={ref} className={className}>{children}</aside>;
+}
+
+/** Número animado: cuenta desde el valor anterior. Escribe en el DOM directamente. */
+export function Count({ v, fmt }: { v: number; fmt: (n: number) => string }) {
+  // shown = lo que se ve en pantalla (no "el último valor pedido"): así el doble montaje de StrictMode
+  // o un cambio a mitad de la cuenta siguen desde donde quedó el número
+  const ref = useRef<HTMLSpanElement>(null); const shown = useRef(0); const final = fmt(v);
+  // React no pinta el texto (el span no tiene hijos): lo escribe GSAP antes del primer cuadro (layout effect)
+  useGSAP(() => {
+    const el = ref.current; if (!el) return;
+    const from = shown.current;
+    if (reduced() || from === v) { el.textContent = final; shown.current = v; return; }
+    const o = { n: from }; el.textContent = fmt(from);
+    gsap.to(o, { n: v, duration: from === 0 ? 0.9 : 0.6, ease: EASE.out, onUpdate: () => { shown.current = o.n; el.textContent = fmt(o.n); }, onComplete: () => { shown.current = v; el.textContent = final; } });
+  }, { dependencies: [v, final] });
+  return <span ref={ref} className="tabular-nums" />;
+}
+
+/* Texto con un número adentro ("21.027 u.", "₲ 4,9 mil M", "1,84×"): anima solo la parte numérica
+ * y respeta el formato es-PY (punto de miles, coma decimal). Si no hay número, lo muestra tal cual. */
+const NUM = /-?\d{1,3}(?:\.\d{3})+(?:,\d+)?|-?\d+(?:,\d+)?/;
+function parseNum(s: string) {
+  const m = s.match(NUM); if (!m || m.index === undefined) return null;
+  const raw = m[0]; const dec = raw.includes(',') ? raw.split(',')[1].length : 0;
+  return { pre: s.slice(0, m.index), post: s.slice(m.index + raw.length), n: Number(raw.replace(/\./g, '').replace(',', '.')), dec };
+}
+const fmtCache = new Map<number, Intl.NumberFormat>();
+const fmtDec = (dec: number) => { let f = fmtCache.get(dec); if (!f) { f = new Intl.NumberFormat('es-PY', { minimumFractionDigits: dec, maximumFractionDigits: dec }); fmtCache.set(dec, f); } return f; };
+export function CountText({ text }: { text: string }) {
+  const p = parseNum(text);
+  if (!p) return <>{text}</>;
+  return <Count v={p.n} fmt={n => (n === p.n ? text : p.pre + fmtDec(p.dec).format(n) + p.post)} />;
+}
+
+/** Barra de avance con transform (scaleX), sin animar width. */
+export function Meter({ frac, className = 'bg-brand-500' }: { frac: number; className?: string }) {
+  const ref = useRef<HTMLSpanElement>(null); const f = Math.max(0, Math.min(1, frac));
+  useGSAP(() => {
+    const el = ref.current; if (!el) return;
+    if (reduced()) { gsap.set(el, { scaleX: f }); return; }
+    gsap.to(el, { scaleX: f, duration: 0.7, ease: EASE.out, overwrite: true });
+  }, { dependencies: [f] });
+  return <span ref={ref} className={`block h-full origin-left rounded-full ${className}`} style={{ transform: 'scaleX(0)' }} />;
+}
+
+/** Píldora deslizante: un fondo que viaja hasta el botón activo ([data-active="true"]) del contenedor.
+ *  El contenedor debe ser `relative` y contener un elemento [data-pill] posicionado en absoluto. */
+export function useSlidePill(active: unknown) {
+  const ref = useRef<HTMLElement>(null); const placed = useRef(false);
+  useGSAP(() => {
+    const box = ref.current; if (!box) return;
+    const pill = box.querySelector<HTMLElement>('[data-pill]'); const on = box.querySelector<HTMLElement>('[data-active="true"]');
+    if (!pill) return;
+    if (!on) { gsap.to(pill, { autoAlpha: 0, duration: 0.2 }); return; }
+    const to = { x: on.offsetLeft, y: on.offsetTop, width: on.offsetWidth, height: on.offsetHeight, autoAlpha: 1 };
+    // primera vez (o si un desmontaje la dejó oculta): se ubica sin viajar desde la esquina
+    if (!placed.current || reduced() || getComputedStyle(pill).visibility === 'hidden') { gsap.set(pill, to); placed.current = true; return; }
+    gsap.to(pill, { ...to, duration: 0.42, ease: EASE.inOut, overwrite: true });
+  }, { scope: ref, dependencies: [active] });
+  // si cambia el tamaño (carga de fuentes, ventana) se recoloca sin animar
+  useEffect(() => {
+    const box = ref.current; if (!box || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      const pill = box.querySelector<HTMLElement>('[data-pill]'); const on = box.querySelector<HTMLElement>('[data-active="true"]');
+      if (pill && on && !gsap.isTweening(pill)) gsap.set(pill, { x: on.offsetLeft, y: on.offsetTop, width: on.offsetWidth, height: on.offsetHeight, autoAlpha: 1 });
+    });
+    ro.observe(box); return () => ro.disconnect();
+  }, []);
+  return ref;
+}
+
+/** Pequeño "salto" de un elemento cuando cambia un valor (paso actual del seguimiento, campana). */
+export function useBump<T extends HTMLElement>(value: unknown, kind: 'pop' | 'shake' = 'pop') {
+  const ref = useRef<T>(null); const prev = useRef<unknown>(value); // al montar no salta
+  useGSAP(() => {
+    const el = ref.current; if (!el || Object.is(prev.current, value)) return;
+    prev.current = value;
+    if (reduced()) return;
+    if (kind === 'shake') gsap.fromTo(el, { rotation: 0 }, { keyframes: { rotation: [0, -16, 13, -9, 6, 0] }, duration: 0.7, ease: 'none', transformOrigin: '50% 10%', clearProps: 'transform' });
+    else gsap.fromTo(el, { scale: 0.7 }, { scale: 1, duration: 0.5, ease: 'back.out(3)', clearProps: 'transform' });
+  }, { dependencies: [value] });
+  return ref;
+}

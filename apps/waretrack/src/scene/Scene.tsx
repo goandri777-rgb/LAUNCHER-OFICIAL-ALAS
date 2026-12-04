@@ -19,10 +19,11 @@ import type { Dataset, Scope, WarehouseId, Truck as TruckT, Forklift as Forklift
 import { STATUS_META, TRANSIT, type StockStatus } from '../domain/calc';
 import { dockX, locationSlot, stagingSlots, LEVEL_H, zoneCell, type Slot } from './layout';
 import { arrowTex, asphaltTex, blueWallTex, concreteTex, cartonTex, crateTex, doorTex, floorTex, numberTex, roofLogoTex, roofTex, signTex, whiteWallTex, woodTex } from './textures';
-import { Batch, UNIT_PLANE, basicMat, lamMat, setMetalScale, stdMat } from './batch';
+import { Batch, UNIT_PLANE, basicMat, lamMat, setCheap, setMetalScale, stdMat, useCheap } from './batch';
 import { Blob, Bollard, Box, Car, Container, Cyl, Dumpster, ForkliftModel, Hvac, LightPole, PAL, PalletModel, Pin, Plane, REG, SelectBox, TruckModel } from './models';
 import { PHASE_LABEL, SIM, opForklifts, simNow, truckSim, useSimPlaying } from './sim';
 import { PerfOverlay, PerfProbe } from './perf';
+import { gsap, Pop, reduced } from '../ui/motion';
 
 export type StatusMaps = Record<WarehouseId, Map<string, StockStatus>>;
 export type CamCmd = { n: number; kind: 'in' | 'out' | 'left' | 'right' | 'reset' };
@@ -38,7 +39,8 @@ const RANK: StockStatus[] = ['CRITICO', 'SOBRESTOCK', 'SIN_MOVIMIENTO', 'BAJA', 
 const worst = (a: StockStatus, b: StockStatus) => (RANK.indexOf(a) <= RANK.indexOf(b) ? a : b);
 const CARTON = ['#E7BF86', '#DDB277', '#EBC895', '#E2B983'];
 const hash = (i: number) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-const ease = (k: number) => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
+/** Curva de aceleración/frenado de vehículos (GSAP). El tiempo lo da el reloj de la simulación. */
+const ease = gsap.parseEase('power2.inOut') as (k: number) => number;
 const clamp01 = (k: number) => Math.min(1, Math.max(0, k));
 const cursor = (on: boolean) => { document.body.style.cursor = on ? 'pointer' : ''; };
 const hov = { onPointerOver: (e: ThreeEvent<PointerEvent>) => { e.stopPropagation(); cursor(true); }, onPointerOut: () => cursor(false) };
@@ -56,11 +58,12 @@ export function sitePositions(ds: Dataset): Record<string, [number, number]> {
 const gateX = (W: Warehouse) => W.layout.yard.w / 2 - 9;
 
 /* ───────── Calidad adaptativa ───────── */
-interface Tier { name: string; dpr: number; ao: boolean; smaa: boolean; shadow: number; env: boolean }
+interface Tier { name: string; dpr: number; ao: boolean; smaa: boolean; shadow: number; env: boolean; post: boolean }
 const TIERS: Tier[] = [
-  { name: 'bajo', dpr: 0.8, ao: false, smaa: false, shadow: 0, env: false },
-  { name: 'medio', dpr: 1, ao: false, smaa: true, shadow: 2048, env: false },
-  { name: 'alto', dpr: Math.min(1.5, typeof window !== 'undefined' ? window.devicePixelRatio : 1), ao: true, smaa: true, shadow: 2048, env: true },
+  // bajo: resolución nativa (nunca por debajo de 1: se ve borroso), sin pase de posproceso — el tono lo aplica el renderer
+  { name: 'bajo', dpr: 1, ao: false, smaa: false, shadow: 0, env: false, post: false },
+  { name: 'medio', dpr: 1, ao: false, smaa: true, shadow: 2048, env: false, post: true },
+  { name: 'alto', dpr: Math.min(1.5, typeof window !== 'undefined' ? window.devicePixelRatio : 1), ao: true, smaa: true, shadow: 2048, env: true, post: true },
 ];
 /** Calidad fija para pruebas: ?q=bajo|medio|alto en la URL, o localStorage 'wt-calidad'. Si no, es automática. */
 function forcedTier(): number | null {
@@ -90,13 +93,14 @@ function QualityGovernor({ tier, setTier }: { tier: number; setTier: (t: number)
 interface IBox { x: number; y: number; z: number; sx: number; sy: number; sz: number; color: string; ry?: number }
 function Boxes({ items, geo, map, onClick, onHover, cast = true, rough = 0.75, metal = 0.02 }: { items: IBox[]; geo?: THREE.BufferGeometry; map?: THREE.Texture; onClick?: (i: number, e: ThreeEvent<MouseEvent>) => void; onHover?: (i: number | null) => void; cast?: boolean; rough?: number; metal?: number }) {
   const ref = useRef<THREE.InstancedMesh>(null);
-  const mat = useMemo(() => new THREE.MeshStandardMaterial({ map: map ?? null, roughness: rough, metalness: metal }), [map, rough, metal]);
+  const cheap = useCheap();
+  const mat = useMemo(() => cheap ? new THREE.MeshLambertMaterial({ map: map ?? null }) : new THREE.MeshStandardMaterial({ map: map ?? null, roughness: rough, metalness: metal }), [map, rough, metal, cheap]);
   useEffect(() => () => mat.dispose(), [mat]);
   useLayoutEffect(() => {
     const m = ref.current; if (!m) return; const o = new THREE.Object3D(); const c = new THREE.Color();
     items.forEach((b, i) => { o.position.set(b.x, b.y, b.z); o.scale.set(b.sx, b.sy, b.sz); o.rotation.set(0, b.ry || 0, 0); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.set(b.color)); });
     m.count = items.length; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.computeBoundingSphere();
-  }, [items]);
+  }, [items, mat]);
   if (!items.length) return null;
   return (
     <instancedMesh key={items.length} ref={ref} args={[geo ?? UNIT_BOX_GEO, mat, items.length]} castShadow={cast} receiveShadow
@@ -141,12 +145,18 @@ function Roof({ w, d, h }: { w: number; d: number; h: number }) {
 
 /** Portón seccional: sube cuando hay un camión operando en el muelle. */
 function DockDoor({ open }: { open: () => boolean }) {
-  const g = useRef<THREE.Group>(null); const k = useRef(open() ? 1 : 0); const inv = useThree(s => s.invalidate);
-  useFrame((_, dt) => {
-    const t = open() ? 1 : 0; if (Math.abs(t - k.current) < 0.002) return;
-    k.current += (t - k.current) * Math.min(1, dt * 2.5); if (g.current) { const sy = 1 - k.current * 0.82; g.current.scale.y = sy; g.current.position.y = 4.0 - sy * 2.0; } inv();
+  const g = useRef<THREE.Group>(null); const st = useRef({ k: open() ? 1 : 0, target: open() ? 1 : 0 }); const inv = useThree(s => s.invalidate);
+  const tw = useRef<gsap.core.Tween | null>(null);
+  useEffect(() => () => { tw.current?.kill(); }, []);
+  useFrame(() => {
+    const t = open() ? 1 : 0; const S = st.current; if (t === S.target) return; S.target = t;
+    tw.current?.kill();
+    // abre con arranque suave y frena arriba; cierra un poco más rápido
+    tw.current = gsap.to(S, { k: t, duration: reduced() ? 0.01 : t ? 1.9 : 1.4, ease: t ? 'power2.inOut' : 'power3.in', onUpdate: () => {
+      if (g.current) { const sy = 1 - S.k * 0.82; g.current.scale.y = sy; g.current.position.y = 4.0 - sy * 2.0; } inv();
+    } });
   });
-  const sy0 = 1 - k.current * 0.82;
+  const sy0 = 1 - st.current.k * 0.82;
   return <group ref={g} userData={{ noMerge: true }} scale={[1, sy0, 1]} position={[0, 4.0 - sy0 * 2.0, 0]}><Box p={[0, 0, 0.1]} s={[3.6, 4.0, 0.08]} map={doorTex()} rough={0.45} metal={0.15} /></group>;
 }
 
@@ -264,15 +274,15 @@ function ZoneFloors({ zones, works, labels }: { zones: ZoneLayout[]; works: Data
       {[-1, 1].map(s => <Box key={'h' + s} p={[z.x, 0.25, z.z + s * (z.d / 2 + 0.3)]} s={[z.w + 0.75, 0.012, 0.16]} color={lc} cast={false} />)}
       {[-1, 1].map(s => <Box key={'v' + s} p={[z.x + s * (z.w / 2 + 0.3), 0.25, z.z]} s={[0.16, 0.012, z.d + 0.75]} color={lc} cast={false} />)}
       {labels && <Html position={[z.x - z.w / 2 + 0.4, 0.4, z.z - z.d / 2 - 0.4]} zIndexRange={[10, 0]}>
-        <div className="-translate-y-full whitespace-nowrap rounded-md bg-white/95 px-2 py-0.5 text-[11px] font-bold text-ink-700 shadow-sm ring-1 ring-ink-200">{z.name}</div>
+        <Pop items={false} origin="bottom left" className="-translate-y-full whitespace-nowrap rounded-md bg-white/95 px-2 py-0.5 text-[11px] font-bold text-ink-700 shadow-sm ring-1 ring-ink-200">{z.name}</Pop>
       </Html>}
       {labels && act.length > 0 && <group>
         <Pin p={[z.x + z.w / 2 - 3, 6.2, z.z - z.d / 4]} scale={0.9} />
         <Html position={[z.x + z.w / 2 - 3, 9.4, z.z - z.d / 4]} center zIndexRange={[30, 0]}>
-          <div className="whitespace-nowrap rounded-xl bg-white px-2.5 py-1.5 text-[11px] font-semibold text-ink-900 shadow-card ring-1 ring-ink-200">
+          <Pop origin="bottom center" className="whitespace-nowrap rounded-xl bg-white px-2.5 py-1.5 text-[11px] font-semibold text-ink-900 shadow-card ring-1 ring-ink-200">
             <div className="text-[10px] font-bold uppercase tracking-wide text-brand-600">{act.length} trabajo{act.length > 1 ? 's' : ''} activo{act.length > 1 ? 's' : ''}</div>
             {act.slice(0, 2).map(w => <div key={w.id}>{w.category}</div>)}
-          </div>
+          </Pop>
         </Html>
       </group>}
     </group>;
@@ -564,13 +574,13 @@ function SitePin({ p, W, y }: { p: SceneProps; W: Warehouse; y: number }) {
   const st = p.status[wh]; let over = 0, crit = 0; st?.forEach(s => { if (s === 'SOBRESTOCK') over++; if (s === 'CRITICO') crit++; });
   return <>
     <Pin p={[0, y - 1, 0]} scale={1.6} />
-    <Html position={[0, y + 5.5, 0]} center zIndexRange={[40, 0]}>
+    <Html position={[0, y + 5.5, 0]} center zIndexRange={[40, 0]}><Pop origin="bottom center" items={false}>
       <button onClick={() => p.onSelect('site:' + wh)} className="whitespace-nowrap rounded-2xl bg-white px-3.5 py-2 text-left shadow-card ring-1 ring-ink-200 transition hover:-translate-y-0.5">
         <div className="text-[10px] font-bold uppercase tracking-wide text-brand-600">{wh === 'CEN' ? 'WH-01' : 'WH-02'} · entrar</div>
         <div className="text-sm font-extrabold text-ink-900">{W.name}</div>
         <div className="mt-0.5 text-[11px] text-ink-500">{units.toLocaleString('es-PY')} u. · <span className="font-semibold text-orange-600">{over} sobrestock</span> · <span className="font-semibold text-red-600">{crit} críticos</span></div>
       </button>
-    </Html>
+    </Pop></Html>
   </>;
 }
 
@@ -616,7 +626,7 @@ function Route({ r }: { r: RouteT }) {
     {ends.map(([v, k, name], i) => <group key={i}>
       <Cyl p={[v.x, 0.08, r.lane]} r={1.1} h={0.06} color="#2563EB" cast={false} seg={24} />
       <Html position={[v.x, 3.5, r.lane]} center zIndexRange={[38, 0]}>
-        <div className="whitespace-nowrap rounded-xl bg-white px-2.5 py-1.5 text-center shadow-card ring-1 ring-brand-200"><div className="text-[10px] font-bold uppercase tracking-wide text-brand-600">{k}</div><div className="text-[12px] font-bold text-ink-900">{name}</div></div>
+        <Pop origin="bottom center" className="whitespace-nowrap rounded-xl bg-white px-2.5 py-1.5 text-center shadow-card ring-1 ring-brand-200"><div className="text-[10px] font-bold uppercase tracking-wide text-brand-600">{k}</div><div className="text-[12px] font-bold text-ink-900">{name}</div></Pop>
       </Html>
     </group>)}
   </group>;
@@ -675,13 +685,27 @@ function Sun({ cx, cz, half, mapSize }: { cx: number; cz: number; half: number; 
 
 /** Cámara isométrica ortográfica, algo más baja que la isométrica pura para dar más fachada. */
 const ISO = new THREE.Vector3(1, 0.8, 1.08).normalize(); const DIST = 320;
-interface Anim { t: number; dur: number; from: THREE.Vector3; to: () => THREE.Vector3; z0: number; z1: number; rot: number; done: number }
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
 interface Frame { target: THREE.Vector3; zoom: number }
 function CameraRig({ cmd, home, panel = 0, bottom = 0, selected, routeFrame }: { cmd: CamCmd; home: (w: number, h: number) => Frame; panel?: number; bottom?: number; selected: string | null; routeFrame: ((w: number, h: number) => Frame) | null }) {
-  const ctl = useRef<OC>(null); const { camera, size, invalidate } = useThree(); const anim = useRef<Anim | null>(null); const first = useRef(true); const pend = useRef(false);
+  const ctl = useRef<OC>(null); const { camera, size, invalidate } = useThree(); const tw = useRef<gsap.core.Tween | null>(null); const first = useRef(true); const pend = useRef(false);
   const wide = size.width >= 1100; const aw = size.width - (wide ? panel : 0), ah = size.height - (wide ? bottom : 0);
   const H = home(aw, ah);
-  const go = (to: () => THREE.Vector3, z1: number, dur = 1.3, rot = 0) => { const c = ctl.current; if (!c) return; anim.current = { t: 0, dur, from: c.target.clone(), to, z0: (camera as THREE.OrthographicCamera).zoom, z1, rot, done: 0 }; invalidate(); };
+  const go = (to: () => THREE.Vector3, z1: number, dur = 1.3, rot = 0) => {
+    const c = ctl.current; if (!c) return; const cam = camera as THREE.OrthographicCamera;
+    tw.current?.kill();
+    const from = c.target.clone(); const z0 = cam.zoom; const st = { k: 0, done: 0 };
+    tw.current = gsap.to(st, {
+      k: 1, duration: reduced() ? 0.01 : dur, ease: rot ? 'power2.inOut' : 'power3.inOut',
+      onUpdate: () => {
+        const k = st.k; const tgt = from.clone().lerp(to(), k); const off = cam.position.clone().sub(c.target);
+        if (rot) { const dr = rot * k - st.done; st.done += dr; off.applyAxisAngle(Y_AXIS, dr); }
+        c.target.copy(tgt); cam.position.copy(tgt).add(off); cam.zoom = z0 * Math.pow(z1 / z0, k); cam.updateProjectionMatrix(); c.update(); invalidate();
+      },
+      onComplete: () => { tw.current = null; },
+    });
+  };
+  useEffect(() => () => { tw.current?.kill(); }, []);
   useEffect(() => {
     const c = ctl.current; const cam = camera as THREE.OrthographicCamera; if (!c) return;
     if (first.current) { first.current = false; cam.position.copy(H.target.clone().add(ISO.clone().multiplyScalar(DIST))); cam.zoom = H.zoom; cam.updateProjectionMatrix(); c.target.copy(H.target); c.update(); invalidate(); return; }
@@ -699,17 +723,11 @@ function CameraRig({ cmd, home, panel = 0, bottom = 0, selected, routeFrame }: {
     pend.current = !!selected && !selected.startsWith('site:'); if (pend.current) invalidate();
   }, [selected, !!routeFrame]); // eslint-disable-line
   useEffect(() => { const c = camera as THREE.OrthographicCamera; const ox = wide ? panel / 2 : 0, oy = wide ? bottom / 2 : 0; c.setViewOffset(size.width, size.height, ox, oy, size.width, size.height); c.updateProjectionMatrix(); invalidate(); return () => { c.clearViewOffset(); }; }, [camera, size.width, size.height, panel, bottom, wide, invalidate]);
-  useFrame((_, dt) => {
+  useFrame(() => {
     const c = ctl.current; if (!c) return; const cam = camera as THREE.OrthographicCamera;
     if (pend.current) { const o = REG.get('__sel'); if (o) { pend.current = false; const kind = selected?.split(':')[0]; const f = kind === 'loc' || kind === 'pend' ? 2.4 : kind === 'fork' ? 2.0 : kind === 'truck' || kind === 'dock' ? 1.45 : 1.25; go(() => o.getWorldPosition(new THREE.Vector3()).setY(0), Math.max(cam.zoom, H.zoom * f), 1.4); } else invalidate(); }
-    const a = anim.current; if (!a) return;
-    a.t += Math.min(dt, 0.05); const k = ease(Math.min(1, a.t / a.dur));
-    const tgt = a.from.clone().lerp(a.to(), k); let off = cam.position.clone().sub(c.target);
-    if (a.rot) { const dr = a.rot * k - a.done; a.done += dr; off = off.applyAxisAngle(new THREE.Vector3(0, 1, 0), dr); }
-    c.target.copy(tgt); cam.position.copy(tgt).add(off); cam.zoom = a.z0 + (a.z1 - a.z0) * k; cam.updateProjectionMatrix(); c.update();
-    if (k >= 1) anim.current = null; else invalidate();
   });
-  return <OrbitControls ref={ctl as never} makeDefault enableDamping dampingFactor={0.09} minPolarAngle={0.4} maxPolarAngle={1.25} minZoom={H.zoom * 0.35} maxZoom={H.zoom * 7} screenSpacePanning />;
+  return <OrbitControls ref={ctl as never} onStart={() => { tw.current?.kill(); tw.current = null; }} makeDefault enableDamping dampingFactor={0.09} minPolarAngle={0.4} maxPolarAngle={1.25} minZoom={H.zoom * 0.35} maxZoom={H.zoom * 7} screenSpacePanning />;
 }
 
 export function WarehouseScene(p: SceneProps) {
@@ -718,7 +736,7 @@ export function WarehouseScene(p: SceneProps) {
   const playing = useSimPlaying(); const animated = p.ds.mode === 'demo' && playing;
   const forced = useMemo(forcedTier, []); const [tier, setTier] = useState(() => forced ?? Math.min(1, Number(localStorage.getItem(MAX_KEY) ?? 0))); const T = TIERS[tier];
   const single = p.scope !== 'ALL' ? p.ds.warehouses.find(x => x.id === p.scope) : undefined;
-  useLayoutEffect(() => { setMetalScale(T.env ? 1 : 0.4); }, [T.env]);
+  useLayoutEffect(() => { setMetalScale(T.env ? 1 : 0.4); setCheap(T.name === 'bajo'); }, [T.env, T.name]);
 
   const home = (w: number, h: number): Frame => {
     if (!single) {
@@ -752,7 +770,7 @@ export function WarehouseScene(p: SceneProps) {
 
   return (
     <><Canvas shadows={dbg.has('nosh') ? false : T.name === 'alto' ? 'soft' : 'percentage'} orthographic frameloop={animated ? 'always' : 'demand'} dpr={dbg.has('dpr') ? Number(dbg.get('dpr')) : T.dpr} camera={{ zoom: 6, near: 1, far: 1400, position: [300, 240, 310] }}
-      gl={{ antialias: false, stencil: false, powerPreference: 'high-performance' }}>
+      gl={{ antialias: false, stencil: false, powerPreference: 'high-performance' }} onCreated={({ gl }) => { gl.toneMapping = THREE.NeutralToneMapping; }}>
       {forced === null && animated && <QualityGovernor tier={tier} setTier={setTier} />}
       <color attach="background" args={['#E8ECF4']} />
       <fog attach="fog" args={['#E8ECF4', DIST + 70, DIST + 340]} />
@@ -769,7 +787,7 @@ export function WarehouseScene(p: SceneProps) {
       <TransitTrucks ds={p.ds} pos={pos} sel={p.selected} onSelect={p.onSelect} />
       {route && <Route r={route} />}
       <CameraRig cmd={p.cmd} home={home} panel={p.panelRight} bottom={p.panelBottom} selected={p.selected} routeFrame={routeFrame} />
-      {!dbg.has('nopost') && <EffectComposer multisampling={0} enableNormalPass={false}>{effects}</EffectComposer>}
+      {T.post && !dbg.has('nopost') && <EffectComposer multisampling={0} enableNormalPass={false}>{effects}</EffectComposer>}
       <PerfProbe tier={T.name} />
     </Canvas><PerfOverlay /></>
   );

@@ -38,7 +38,7 @@ src/domain/    tipos, cálculos puros (calc.ts), operaciones atómicas (ops.ts),
 src/data/      store (zustand + IndexedDB), importadores Excel/CSV, hooks, cliente Supabase opcional
 src/scene/     escena 3D (React Three Fiber): layout, texturas, modelos
 src/pages/     las 11 secciones del menú + ficha de producto
-src/ui/        componentes y formato
+src/ui/        componentes, formato y animaciones (motion.tsx, GSAP)
 supabase/      esquema SQL con RLS y RPC de traslados
 docs/          FORMULAS.md · SUPABASE.md · ASSETS_3D.md
 ```

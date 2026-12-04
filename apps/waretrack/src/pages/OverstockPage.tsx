@@ -24,7 +24,7 @@ export function OverstockPage() {
       <FilterBar />
       <div className="grid grid-cols-7 gap-2 max-xl:grid-cols-4 max-md:grid-cols-2">
         {ORDER.map(s => { const m = STATUS_META[s]; return (
-          <button key={s} onClick={() => setF(f === s ? 'ALL' : s)} className={`rounded-2xl bg-white p-3 text-left shadow-card ring-1 transition ${f === s ? 'ring-2' : 'ring-ink-200/70 hover:-translate-y-0.5'}`} style={f === s ? { boxShadow: `0 0 0 2px ${m.color}` } : undefined}>
+          <button key={s} data-anim onClick={() => setF(f === s ? 'ALL' : s)} className={`rounded-2xl bg-white p-3 text-left shadow-card ring-1 transition ${f === s ? 'ring-2' : 'ring-ink-200/70 hover:-translate-y-0.5'}`} style={f === s ? { boxShadow: `0 0 0 2px ${m.color}` } : undefined}>
             <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-ink-500"><i className="h-2.5 w-2.5 rounded-full" style={{ background: m.color }} />{m.label}</div>
             <div className="mt-1 text-2xl font-extrabold text-ink-900">{ov.byStatus[s]}</div>
             <div className="text-[10.5px] text-ink-400">productos</div>

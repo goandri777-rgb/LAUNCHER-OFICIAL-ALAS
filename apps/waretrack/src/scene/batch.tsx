@@ -10,7 +10,7 @@
  *    Lo que se anima por su cuenta (portones, horquillas, selección) se marca con userData.noMerge
  *    o tiene su propio <Batch> interno.
  *  Si el contenido cambia (otra cantidad de muelles, interior/exterior, puertas del camión), se vuelve a fusionar. */
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -57,6 +57,27 @@ const vcMats = new Map<string, THREE.MeshStandardMaterial>();
 function vcMat(src: THREE.MeshStandardMaterial, key: string) {
   let m = vcMats.get(key); if (!m) { m = src.clone(); m.color.set('#FFFFFF'); m.vertexColors = true; m.roughness = qr(src.roughness); m.userData.m0 = qm(src.userData.m0 ?? src.metalness); m.metalness = (m.userData.m0 as number) * metalK; vcMats.set(key, m); } return m;
 }
+/* Modo liviano (calidad baja): las mallas fusionadas usan Lambert (solo difuso) en lugar del material físico.
+ * Sin mapa de entorno el brillo especular casi no se ve y el sombreado físico es lo que más cuesta por píxel
+ * en placas de video modestas. Se cambia en caliente: no hace falta volver a fusionar. */
+const lamVc = new Map<string, THREE.MeshLambertMaterial>();
+function vcLam(src: THREE.MeshStandardMaterial, key: string) {
+  let m = lamVc.get(key);
+  if (!m) {
+    m = new THREE.MeshLambertMaterial({ map: src.map, vertexColors: true, emissive: src.emissive, emissiveIntensity: src.emissiveIntensity, transparent: src.transparent, opacity: src.opacity, side: src.side, depthWrite: src.depthWrite });
+    if (src.polygonOffset) { m.polygonOffset = true; m.polygonOffsetFactor = src.polygonOffsetFactor; m.polygonOffsetUnits = src.polygonOffsetUnits; }
+    lamVc.set(key, m);
+  }
+  return m;
+}
+let cheap = false; const live = new Set<THREE.Mesh>(); const cheapSubs = new Set<() => void>();
+export function setCheap(v: boolean) {
+  if (v === cheap) return; cheap = v;
+  for (const m of live) m.material = (cheap ? m.userData.lam : m.userData.std) as THREE.Material;
+  cheapSubs.forEach(f => f());
+}
+/** Para materiales que no pasan por <Batch> (instancias): true en calidad baja. */
+export const useCheap = () => useSyncExternalStore(f => { cheapSubs.add(f); return () => cheapSubs.delete(f); }, () => cheap);
 const rel = new THREE.Matrix4(); const inv = new THREE.Matrix4();
 
 function collect(o: THREE.Object3D, root: THREE.Object3D, out: THREE.Mesh[]) {
@@ -80,12 +101,12 @@ function rebuild(root: THREE.Group, st: BState) {
   clear(root, st); st.sig = sig;
   // Los materiales estándar se agrupan por textura/rugosidad/metal/emisión (no por color): el color pasa a los
   // vértices. Así un camión entero queda en ~5 llamadas de dibujo en lugar de una por color.
-  const groups = new Map<string, { mat: THREE.Material; cast: boolean; recv: boolean; order: number; geos: THREE.BufferGeometry[]; src: THREE.Mesh[] }>();
+  const groups = new Map<string, { mat: THREE.Material; lam: THREE.Material | null; cast: boolean; recv: boolean; order: number; geos: THREE.BufferGeometry[]; src: THREE.Mesh[] }>();
   meshes.forEach((m, i) => {
     const r = rels[i]; if (r.determinant() <= 0) return; // espejados: se dejan como están
     const src = m.material as THREE.Material; const std = (src as THREE.MeshStandardMaterial).isMeshStandardMaterial ? src as THREE.MeshStandardMaterial : null;
     const mk = std ? vcKey(std) : src.uuid; const k = `${mk}|${m.renderOrder}`;
-    let g = groups.get(k); if (!g) { g = { mat: std ? vcMat(std, mk) : src, cast: false, recv: true, order: m.renderOrder, geos: [], src: [] }; groups.set(k, g); }
+    let g = groups.get(k); if (!g) { g = { mat: std ? vcMat(std, mk) : src, lam: std ? vcLam(std, mk) : null, cast: false, recv: true, order: m.renderOrder, geos: [], src: [] }; groups.set(k, g); }
     if (m.castShadow) g.cast = true; if (!m.receiveShadow && !std) g.recv = false;
     const geo = m.geometry.clone();
     for (const name of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(name)) geo.deleteAttribute(name);
@@ -98,14 +119,15 @@ function rebuild(root: THREE.Group, st: BState) {
     const idx = g.geos.every(x => x.index); const list = idx ? g.geos : g.geos.map(x => (x.index ? x.toNonIndexed() : x));
     const merged = mergeGeometries(list, false); g.geos.forEach(x => x.dispose()); if (!idx) list.forEach(x => x.dispose());
     if (!merged) continue;
-    const mesh = new THREE.Mesh(merged, g.mat); mesh.castShadow = g.cast; mesh.receiveShadow = g.recv; mesh.renderOrder = g.order;
+    const mesh = new THREE.Mesh(merged, cheap && g.lam ? g.lam : g.mat); if (g.lam) { mesh.userData.std = g.mat; mesh.userData.lam = g.lam; live.add(mesh); }
+    mesh.castShadow = g.cast; mesh.receiveShadow = g.recv; mesh.renderOrder = g.order;
     mesh.userData.merged = true; mesh.raycast = () => {}; mesh.matrixAutoUpdate = false; mesh.updateMatrix();
     root.add(mesh); st.merged.push(mesh);
     for (const s of g.src) { s.visible = false; s.userData.batched = true; st.hidden.push(s); }
   }
 }
 function clear(root: THREE.Group, st: BState) {
-  for (const m of st.merged) { root.remove(m); m.geometry.dispose(); }
+  for (const m of st.merged) { root.remove(m); m.geometry.dispose(); live.delete(m); }
   for (const s of st.hidden) { s.visible = true; s.userData.batched = false; }
   st.merged = []; st.hidden = []; st.sig = '';
 }

@@ -1,12 +1,13 @@
 /* Modelos 3D propios (no hay GLB de ALAS disponibles): proporciones reales aproximadas, aristas redondeadas y
  * materiales PBR compartidos. Cada modelo se fusiona con <Batch> (pocas llamadas de dibujo por vehículo);
  * las partes que se mueven solas (carro de horquillas, carga, selección) quedan fuera de la fusión. */
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
-import { useMemo, useRef, type ReactNode, type RefObject } from 'react';
+import { useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three-stdlib';
 import { Batch, UNIT_BOX, UNIT_PLANE, basicMat, lamMat, stdMat, unitCyl, unitSphere, type MP } from './batch';
+import { gsap, Pop, reduced } from '../ui/motion';
 import { blobTex, cartonTex, carrierTex, containerTex, crateTex, trailerTex, woodTex } from './textures';
 
 /** Registro de objetos seleccionables (para centrar la cámara). */
@@ -219,11 +220,21 @@ export function SelectBox({ size, center = [0, size[1] / 2, 0], label }: { size:
     return out;
   }, [w, h, d, L]);
   const plate = useMemo(() => new THREE.MeshBasicMaterial({ color: '#2563EB', transparent: true, opacity: 0.15, depthWrite: false }), []);
-  useFrame(({ clock }) => { plate.opacity = 0.12 + (Math.sin(clock.elapsedTime * 3) + 1) * 0.06; });
+  const fade = useRef({ k: reduced() ? 1 : 0 });
+  useFrame(({ clock }) => { plate.opacity = (0.12 + (Math.sin(clock.elapsedTime * 3) + 1) * 0.06) * fade.current.k; });
+  // "enganche": los corchetes llegan desde afuera y se cierran sobre el objeto con un leve rebote
+  const inner = useRef<THREE.Group>(null); const inv = useThree(st => st.invalidate);
+  useLayoutEffect(() => {
+    const g = inner.current; if (!g || reduced()) return;
+    const tl = gsap.timeline({ onUpdate: inv });
+    tl.fromTo(g.scale, { x: 1.45, y: 1.45, z: 1.45 }, { x: 1, y: 1, z: 1, duration: 0.55, ease: 'back.out(1.8)' })
+      .to(fade.current, { k: 1, duration: 0.4, ease: 'power2.out' }, 0);
+    return () => { tl.kill(); };
+  }, [w, h, d, inv]);
   return <group position={center} ref={el => { if (el) REG.set('__sel', el); }} userData={{ noMerge: true }}>
-    <Batch>{arms.map((a, i) => <mesh key={i} geometry={UNIT_BOX} material={basicMat('#2563EB')} position={a.p} scale={a.s} />)}</Batch>
+    <group ref={inner}><Batch>{arms.map((a, i) => <mesh key={i} geometry={UNIT_BOX} material={basicMat('#2563EB')} position={a.p} scale={a.s} />)}</Batch></group>
     <mesh geometry={UNIT_PLANE} material={plate} position={[0, -h / 2 + 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[w + 0.4, d + 0.4, 1]} />
-    {label && <Html position={[0, h / 2 + 0.9, 0]} center zIndexRange={[35, 0]}><div className="whitespace-nowrap rounded-lg bg-brand-600 px-2.5 py-1 text-[11.5px] font-bold text-white shadow-lg">{label}</div></Html>}
+    {label && <Html position={[0, h / 2 + 0.9, 0]} center zIndexRange={[35, 0]}><Pop origin="bottom center" items={false} className="whitespace-nowrap rounded-lg bg-brand-600 px-2.5 py-1 text-[11.5px] font-bold text-white shadow-lg">{label}</Pop></Html>}
   </group>;
 }
 

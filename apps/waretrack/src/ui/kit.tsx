@@ -1,7 +1,8 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { STATUS_META, type Coverage, type StockStatus, type Rotation } from '../domain/calc';
 import type { WarehouseId, Scope } from '../domain/types';
+import { CountText, Count, EASE, gsap, reduced, useGSAP, useSlidePill, CLEAR } from './motion';
 
 /* ───────── Formatos ───────── */
 const nf = new Intl.NumberFormat('es-PY', { maximumFractionDigits: 0 });
@@ -27,7 +28,7 @@ export const AVG_LABEL = { historico: 'saldos históricos', inicial_final: 'apro
 /* ───────── Componentes ───────── */
 export function Card({ title, sub, right, children, className = '', pad = true }: { title?: ReactNode; sub?: ReactNode; right?: ReactNode; children: ReactNode; className?: string; pad?: boolean }) {
   return (
-    <section className={`rounded-2xl bg-white shadow-card ring-1 ring-ink-200/70 ${className}`}>
+    <section data-anim className={`rounded-2xl bg-white shadow-card ring-1 ring-ink-200/70 ${className}`}>
       {(title || right) && <header className="flex items-start justify-between gap-3 px-5 pt-4"><div><h3 className="text-[15px] font-bold text-ink-900">{title}</h3>{sub && <p className="mt-0.5 text-xs text-ink-500">{sub}</p>}</div>{right}</header>}
       <div className={pad ? 'p-5 pt-3' : ''}>{children}</div>
     </section>
@@ -38,11 +39,11 @@ export function Kpi({ icon, label, value, sub, tone = 'brand', onClick, warn }: 
   const T = { brand: 'bg-brand-50 text-brand-600', orange: 'bg-orange-50 text-orange-600', green: 'bg-emerald-50 text-emerald-600', red: 'bg-red-50 text-red-600', violet: 'bg-violet-50 text-violet-600', slate: 'bg-ink-100 text-ink-500' }[tone];
   const El = onClick ? 'button' : 'div';
   return (
-    <El onClick={onClick} className={`flex min-w-0 items-center gap-3 rounded-2xl bg-white/95 p-3.5 text-left shadow-card ring-1 ring-ink-200/70 backdrop-blur ${onClick ? 'transition hover:-translate-y-0.5 hover:ring-brand-200' : ''}`}>
+    <El data-anim onClick={onClick} className={`flex min-w-0 items-center gap-3 rounded-2xl bg-white/95 p-3.5 text-left shadow-card ring-1 ring-ink-200/70 backdrop-blur ${onClick ? 'transition hover:-translate-y-0.5 hover:ring-brand-200' : ''}`}>
       <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${T}`}>{icon}</span>
       <span className="min-w-0">
         <span className="block truncate text-[11.5px] font-semibold text-ink-500">{label}</span>
-        <span className="block truncate text-[20px] font-extrabold leading-tight tracking-tight text-ink-900">{value}</span>
+        <span className="block truncate text-[20px] font-extrabold leading-tight tracking-tight text-ink-900">{typeof value === 'string' ? <CountText text={value} /> : typeof value === 'number' ? <Count v={value} fmt={n0} /> : value}</span>
         {sub && <span className="block truncate text-[11px] text-ink-400">{sub}</span>}
         {warn && <span className="block truncate text-[11px] font-semibold text-amber-600">{warn}</span>}
       </span>
@@ -64,18 +65,27 @@ export function Btn({ children, onClick, kind = 'secondary', disabled, type = 'b
   return <button type={type} title={title} disabled={disabled} onClick={onClick} className={`inline-flex items-center justify-center gap-1.5 rounded-xl font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 ${small ? 'px-2.5 py-1.5 text-xs' : 'px-3.5 py-2 text-[13px]'} ${K}`}>{children}</button>;
 }
 
+/** Control segmentado: el fondo blanco se desliza hasta la opción elegida (GSAP). */
 export function Seg<T extends string>({ value, options, onChange }: { value: T; options: { id: T; label: ReactNode }[]; onChange: (v: T) => void }) {
+  const ref = useSlidePill(value);
   return (
-    <div className="inline-flex rounded-xl bg-ink-100 p-1">
-      {options.map(o => <button key={o.id} onClick={() => onChange(o.id)} className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-[12.5px] font-semibold transition ${value === o.id ? 'bg-white text-brand-700 shadow-sm' : 'text-ink-500 hover:text-ink-700'}`}>{o.label}</button>)}
+    <div ref={ref as React.RefObject<HTMLDivElement>} className="relative inline-flex rounded-xl bg-ink-100 p-1">
+      <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-lg bg-white shadow-sm" />
+      {options.map(o => <button key={o.id} data-active={value === o.id} onClick={() => onChange(o.id)} className={`relative whitespace-nowrap rounded-lg px-3 py-1.5 text-[12.5px] font-semibold transition-colors ${value === o.id ? 'text-brand-700' : 'text-ink-500 hover:text-ink-700'}`}>{o.label}</button>)}
     </div>
   );
 }
 
 export function Modal({ title, sub, onClose, children, wide, footer }: { title: ReactNode; sub?: ReactNode; onClose: () => void; children: ReactNode; wide?: boolean; footer?: ReactNode }) {
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [onClose]);
+  const back = useRef<HTMLDivElement>(null);
+  useGSAP(() => { // entrada: fondo que se oscurece y diálogo que sube con un leve rebote
+    if (reduced() || !back.current) return;
+    gsap.timeline().from(back.current, { autoAlpha: 0, duration: 0.22, ease: 'none', clearProps: CLEAR })
+      .from(back.current.firstElementChild, { autoAlpha: 0, y: 22, scale: 0.97, duration: 0.42, ease: EASE.pop, clearProps: CLEAR }, 0.04);
+  }, { scope: back });
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-ink-900/40 p-4 backdrop-blur-sm" onMouseDown={e => e.target === e.currentTarget && onClose()}>
+    <div ref={back} className="fixed inset-0 z-50 grid place-items-center bg-ink-900/40 p-4 backdrop-blur-sm" onMouseDown={e => e.target === e.currentTarget && onClose()}>
       <div className={`flex max-h-[92vh] w-full flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ${wide ? 'max-w-5xl' : 'max-w-xl'}`}>
         <header className="flex items-start justify-between gap-4 border-b border-ink-200 px-6 py-4"><div><h2 className="text-lg font-bold text-ink-900">{title}</h2>{sub && <p className="text-xs text-ink-500">{sub}</p>}</div><button onClick={onClose} className="rounded-lg p-1.5 text-ink-500 hover:bg-ink-100" aria-label="Cerrar"><X size={18} /></button></header>
         <div className="overflow-y-auto px-6 py-5">{children}</div>
@@ -91,7 +101,7 @@ export function Field({ label, children, hint }: { label: string; children: Reac
 export const inputCls = 'w-full rounded-xl border-0 bg-ink-50 px-3 py-2 text-[13px] text-ink-900 ring-1 ring-ink-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-400';
 
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
-  return <div className="grid place-items-center rounded-2xl border border-dashed border-ink-200 bg-ink-50/60 px-6 py-10 text-center"><div className="text-sm font-bold text-ink-700">{title}</div>{children && <div className="mt-1 max-w-md text-xs text-ink-500">{children}</div>}</div>;
+  return <div data-anim className="grid place-items-center rounded-2xl border border-dashed border-ink-200 bg-ink-50/60 px-6 py-10 text-center"><div className="text-sm font-bold text-ink-700">{title}</div>{children && <div className="mt-1 max-w-md text-xs text-ink-500">{children}</div>}</div>;
 }
 
 export function Table({ head, children, dense }: { head: ReactNode[]; children: ReactNode; dense?: boolean }) {

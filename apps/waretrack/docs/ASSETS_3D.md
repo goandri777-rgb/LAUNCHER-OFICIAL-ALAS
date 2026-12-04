@@ -34,10 +34,12 @@ Medido en la PC de referencia (NVIDIA GT 710, 1920×1080), en las mismas 4 vista
 
 | Vista | Antes | Después |
 |---|---|---|
-| General (2 depósitos) | 7 FPS | 60 FPS · 295 llamadas de dibujo |
-| Depósito Central | 6 FPS · 1.314 llamadas de dibujo · 672 mil triángulos | 55 FPS · 215 llamadas de dibujo · 75 mil triángulos |
-| Camión seleccionado | 6 FPS | 53 FPS |
-| Mapa de inteligencia | 7 FPS | 58 FPS |
+| General (2 depósitos) | 7 FPS | 60 FPS · 294 llamadas de dibujo |
+| Depósito Central | 6 FPS · 1.314 llamadas de dibujo · 672 mil triángulos | 60 FPS · 214 llamadas de dibujo · 75 mil triángulos |
+| Camión seleccionado | 6 FPS | 60 FPS |
+| Mapa de inteligencia | 7 FPS | 60 FPS |
+
+"Después" es a resolución completa (antes de la corrección de nitidez la calidad baja dibujaba al 80 % y se veía borroso).
 
 Qué se hizo:
 
@@ -45,13 +47,36 @@ Qué se hizo:
 - **Materiales y geometrías compartidos**: una caché por color y una geometría unitaria escalada, en lugar de crear una por pieza.
 - **Instancias** para racks, pallets y cajas. La carga usa cajas simples, no redondeadas.
 - **Niveles de calidad** (`TIERS` en `Scene.tsx`):
-  - *bajo*: sin sombras en tiempo real (usa sombras precalculadas según la posición del sol) y sin mapa de entorno.
+  - *bajo*: resolución completa (nunca menos: se ve borroso), sin pase de posproceso, material mate (Lambert) en las mallas fusionadas, sin sombras en tiempo real (usa sombras precalculadas según la posición del sol) y sin mapa de entorno.
   - *medio*: sombras y suavizado de bordes.
   - *alto*: mapa de entorno, sombras suaves y oclusión ambiental.
 
   La escena arranca en *bajo* y sube sola si la PC lo permite. Si una ventana de 2 s promedia más de 24 ms, baja de nivel y recuerda ese límite en esa PC. Se puede forzar con `?q=bajo|medio|alto`.
 - **Sin redibujar en reposo**: la escena solo se redibuja continuamente mientras la simulación DEMO corre. Si no, únicamente al mover la cámara o cuando algo cambia.
 - **Sin estado de React por cuadro**: las animaciones mueven los objetos por referencia.
+
+**Texturas**: se dibujan en canvas a 512 px o más (los carteles y los remolques a 2048 px), con mipmaps y filtrado anisotrópico. Chapa trapezoidal con cresta, flancos y valle; juntas de paneles; portones con ventanas; madera con veta, nudos y clavos; cajas con cinta, etiqueta y código de barras; hormigón con juntas de corte.
+
+## Animaciones (GSAP)
+
+Todo el movimiento de la interfaz usa GSAP (`src/ui/motion.tsx`):
+
+- **Cambio de sección**: las tarjetas, los KPI y las primeras filas de las tablas entran escalonados.
+- **Indicador del menú y controles segmentados**: una píldora se desliza hasta la opción elegida.
+- **Contadores**: los números de los KPI cuentan hasta su valor. Escriben directo en el DOM, sin estados de React por cuadro.
+- **Movimiento de paneles**: los menús desplegables, los diálogos y la ficha de producto entran con movimiento; el panel del mapa entra desde la derecha al cambiar la selección.
+- **Seguimiento de traslado**: el paso actual hace un pequeño salto al avanzar y las barras de avance crecen con `scaleX`.
+- **Mapa 3D**:
+  - La cámara vuela con GSAP, con zoom en escala logarítmica, y el vuelo se cancela si el usuario toma la cámara.
+  - Los portones suben y bajan con tweens.
+  - Los corchetes de selección se cierran sobre el objeto y las etiquetas aparecen con un leve escalado.
+- **Curvas de los vehículos**: usan eases de GSAP (`gsap.parseEase`). El tiempo lo sigue dando el reloj de la simulación, que se puede pausar y reiniciar.
+
+Reglas:
+- Solo se animan `transform` y `opacity`.
+- Al terminar se limpian solo esas propiedades (nunca `clearProps: 'all'`).
+- Todo va dentro de `useGSAP`, que limpia solo.
+- Si el sistema pide "reducir movimiento", se muestra el estado final sin animar.
 
 Medidor (solo en desarrollo): `?perf=1` o **Ctrl+Shift+P** muestra FPS, tiempo de cuadro, llamadas de dibujo, triángulos, geometrías, texturas, programas, memoria y nivel de calidad.
 

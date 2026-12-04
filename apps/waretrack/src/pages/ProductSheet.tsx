@@ -5,6 +5,7 @@ import { useStore, usePeriod } from '../data/store';
 import { useProductAnalysis } from '../data/hooks';
 import { salesSeries, addDays } from '../domain/calc';
 import { TRANSFER_STATUS } from '../domain/types';
+import { SlideIn } from '../ui/motion';
 import { StatusBadge, cov, gs, n0, n1, n2, whName, fdt, AVG_LABEL, Pill } from '../ui/kit';
 
 export function ProductSheet() {
@@ -19,7 +20,7 @@ export function ProductSheet() {
   const A = a.ALL;
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-ink-900/25 backdrop-blur-[2px]" onMouseDown={e => e.target === e.currentTarget && set({ sheet: null })}>
-      <aside className="h-full w-[560px] max-w-full overflow-y-auto bg-white shadow-2xl">
+      <SlideIn className="h-full w-[560px] max-w-full overflow-y-auto bg-white shadow-2xl">
         <header className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-ink-200 bg-white/95 px-6 py-4 backdrop-blur">
           <div><div className="font-mono text-[12px] text-brand-700">{p.code}</div><h2 className="text-lg font-extrabold leading-tight text-ink-900">{p.description}</h2><div className="mt-1 flex flex-wrap gap-1.5"><Pill>{cat}</Pill><Pill>{p.uom}</Pill><StatusBadge s={A.status} /></div></div>
           <button onClick={() => set({ sheet: null })} className="rounded-lg p-1.5 text-ink-500 hover:bg-ink-100"><X size={18} /></button>
@@ -50,7 +51,7 @@ export function ProductSheet() {
             {!trfs.length && !movs.length && <div className="text-[12px] text-ink-400">Sin movimientos registrados.</div>}
           </Sec>
         </div>
-      </aside>
+      </SlideIn>
     </div>
   );
 }

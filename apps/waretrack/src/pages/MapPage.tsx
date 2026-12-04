@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Boxes as BoxesIcon, ClipboardList, Eye, EyeOff, Home, Layers3, Minus, Plus, RotateCcw, RotateCw, Truck, Forklift as ForkliftIcon, ArrowRight, Check, MapPin, DoorOpen, Clock3, User as UserIcon, Play, Pause } from 'lucide-react';
 import { WarehouseScene, type CamCmd } from '../scene/Scene';
 import { useStore, usePeriod } from '../data/store';
@@ -9,20 +9,22 @@ import type { WarehouseId, Transfer, Truck as TruckT, Dataset } from '../domain/
 import { TRANSFER_STATUS, WORK_STATUS } from '../domain/types';
 import { Btn, StatusBadge, cov, gs, n0, n1, rot, whName, inputCls, Pill } from '../ui/kit';
 import { useUser } from '../data/store';
+import { Count, Enter, Meter, useBump, useSlidePill } from '../ui/motion';
 import { PHASE_LABEL, PHASE_TONE, inWords, opForklifts, truckSim, useSimTick, useSimPlaying, simPlay, simPause, simRestart, type TruckSim } from '../scene/sim';
 
 const FILTERS: StockStatus[] = ['SOBRESTOCK', 'BAJA', 'SIN_MOVIMIENTO', 'ALTA', 'CRITICO'];
 
 export function SceneControls({ onCmd }: { onCmd: (k: CamCmd['kind']) => void }) {
   const b = (k: CamCmd['kind'], icon: React.ReactNode, t: string) => <button key={k} title={t} onClick={() => onCmd(k)} className="grid h-9 w-9 place-items-center rounded-lg text-ink-700 transition hover:bg-ink-100 active:scale-95">{icon}</button>;
-  return <div className="flex flex-col gap-0.5 rounded-2xl bg-white/95 p-1 shadow-card ring-1 ring-ink-200">{b('in', <Plus size={17} />, 'Acercar')}{b('out', <Minus size={17} />, 'Alejar')}{b('left', <RotateCcw size={16} />, 'Girar a la izquierda')}{b('right', <RotateCw size={16} />, 'Girar a la derecha')}{b('reset', <Home size={16} />, 'Volver al inicio')}</div>;
+  return <div data-anim className="flex flex-col gap-0.5 rounded-2xl bg-white/95 p-1 shadow-card ring-1 ring-ink-200">{b('in', <Plus size={17} />, 'Acercar')}{b('out', <Minus size={17} />, 'Alejar')}{b('left', <RotateCcw size={16} />, 'Girar a la izquierda')}{b('right', <RotateCw size={16} />, 'Girar a la derecha')}{b('reset', <Home size={16} />, 'Volver al inicio')}</div>;
 }
 
 /** Controles de la simulación DEMO: iniciar / pausar / reiniciar. En pausa la escena deja de redibujarse. */
 function SimControls() {
-  const playing = useSimPlaying();
-  const b = (on: () => void, icon: React.ReactNode, t: string, active = false) => <button title={t} aria-label={t} onClick={on} className={`grid h-8 w-8 place-items-center rounded-lg transition active:scale-95 ${active ? 'bg-brand-600 text-white' : 'text-ink-700 hover:bg-ink-100'}`}>{icon}</button>;
-  return <div className="flex items-center gap-1 rounded-2xl bg-white/95 p-1 pl-2.5 shadow-card ring-1 ring-ink-200">
+  const playing = useSimPlaying(); const ref = useSlidePill(playing);
+  const b = (on: () => void, icon: React.ReactNode, t: string, active = false) => <button title={t} aria-label={t} data-active={active} onClick={on} className={`relative grid h-8 w-8 place-items-center rounded-lg transition-colors active:scale-95 ${active ? 'text-white' : 'text-ink-700 hover:bg-ink-100'}`}>{icon}</button>;
+  return <div ref={ref as React.RefObject<HTMLDivElement>} data-anim className="relative flex items-center gap-1 rounded-2xl bg-white/95 p-1 pl-2.5 shadow-card ring-1 ring-ink-200">
+    <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-lg bg-brand-600" />
     <span className="mr-1 text-[11px] font-bold uppercase tracking-wide text-amber-600">Simulación DEMO</span>
     {b(simPlay, <Play size={15} />, 'Iniciar', playing)}{b(simPause, <Pause size={15} />, 'Pausar', !playing)}{b(simRestart, <RotateCcw size={15} />, 'Reiniciar el ciclo')}
   </div>;
@@ -62,22 +64,22 @@ export function MapPage() {
       <TopCards />
       {/* capa de inteligencia */}
       <div className="absolute left-4 top-[100px] flex max-w-[calc(100%-760px)] flex-col items-start gap-2 max-xl:max-w-none"><div className="flex items-center gap-2">{ds.mode === 'demo' && <SimControls />}{single && 
-        <div className="flex items-center gap-1 rounded-2xl bg-white/95 p-1 shadow-card ring-1 ring-ink-200">
+        <div data-anim className="flex items-center gap-1 rounded-2xl bg-white/95 p-1 shadow-card ring-1 ring-ink-200">
           <button onClick={() => { const on = !intel; setIntel(on); if (on) setInterior(true); }} className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[12.5px] font-bold transition ${intel ? 'bg-brand-600 text-white' : 'text-ink-700 hover:bg-ink-100'}`}><Layers3 size={15} />Mapa de inteligencia</button>
           <button onClick={() => setInterior(!interior)} className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[12.5px] font-bold text-ink-700 hover:bg-ink-100">{interior ? <EyeOff size={15} /> : <Eye size={15} />}{interior ? 'Ver techo' : 'Ver interior'}</button>
         </div>}</div>
-        {single && intel && interior && <div className="flex flex-wrap gap-1.5">
+        {single && intel && interior && <Enter k="chips" stagger={false} className="flex flex-wrap gap-1.5"><div className="contents">
           {FILTERS.map(s => { const m = STATUS_META[s]; const on = !visible || visible.has(s);
             return <button key={s} onClick={() => toggle(s)} className={`flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[11.5px] font-semibold shadow-sm ring-1 transition ${visible?.has(s) ? 'ring-2' : 'ring-ink-200'} ${on ? '' : 'opacity-45'}`} style={visible?.has(s) ? { boxShadow: `0 0 0 2px ${m.color}` } : undefined}><i className="h-2.5 w-2.5 rounded-full" style={{ background: m.color }} />{m.label}</button>; })}
           <span className="flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[11.5px] font-semibold text-ink-500 shadow-sm ring-1 ring-ink-200"><i className="h-2.5 w-2.5 rounded-full bg-[#5B86F5]" />En traslado</span>
           {visible && <button onClick={() => setVisible(null)} className="rounded-full bg-ink-900 px-2.5 py-1 text-[11.5px] font-semibold text-white">Mostrar todo</button>}
-        </div>}
+        </div></Enter>}
       </div>
       <div className="absolute right-[372px] top-4 max-xl:right-4 max-xl:top-28"><SceneControls onCmd={k => setCmd(c => ({ n: c.n + 1, kind: k }))} /></div>
-      <aside className="absolute bottom-4 right-4 top-4 w-[344px] overflow-y-auto rounded-2xl bg-white/95 shadow-card ring-1 ring-ink-200 backdrop-blur max-xl:hidden">
-        <div key={panelKey} className="wt-fade">
+      <aside data-anim className="absolute bottom-4 right-4 top-4 w-[344px] overflow-y-auto rounded-2xl bg-white/95 shadow-card ring-1 ring-ink-200 backdrop-blur max-xl:hidden">
+        <Enter k={panelKey} from="right">
           {sel ? <Inspector k={sel} onClose={() => set({ mapSel: null })} /> : single ? <SitePanel wh={scope as WarehouseId} /> : <OverviewPanel />}
-        </div>
+        </Enter>
       </aside>
       <div className="pointer-events-none absolute bottom-4 left-4 right-[372px] flex items-end gap-3 max-xl:right-4 [&>*]:pointer-events-auto">
         <Tracking />
@@ -87,13 +89,7 @@ export function MapPage() {
   );
 }
 
-function CountUp({ v, fmt = n0 }: { v: number; fmt?: (n: number) => string }) {
-  const [x, setX] = useState(v); const from = useRef(v);
-  useEffect(() => { const a = from.current, t0 = performance.now(); let raf = 0;
-    const step = (t: number) => { const k = Math.min(1, (t - t0) / 600); const e = 1 - Math.pow(1 - k, 3); setX(a + (v - a) * e); if (k < 1) raf = requestAnimationFrame(step); else from.current = v; };
-    raf = requestAnimationFrame(step); return () => cancelAnimationFrame(raf); }, [v]);
-  return <>{fmt(Math.round(x))}</>;
-}
+const CountUp = ({ v, fmt = n0 }: { v: number; fmt?: (n: number) => string }) => <Count v={v} fmt={fmt} />;
 
 function TopCards() {
   const ds = useStore(s => s.ds); const scope = useStore(s => s.scope); useSimTick(ds.mode === 'demo');
@@ -104,7 +100,7 @@ function TopCards() {
   const onSite = docked.filter(s => s.phase !== 'fuera').length; const arriving = docked.filter(s => s.phase === 'llegando' || s.phase === 'atracando').length;
   const trf = ds.transfers.filter(t => !['finalizado', 'cancelado'].includes(t.status) && (inS(t.origin) || inS(t.dest)));
   const transit = trf.filter(t => TRANSIT.includes(t.status)).length;
-  const card = (icon: React.ReactNode, l: string, v: React.ReactNode, s: React.ReactNode, extra = '') => <div className={`flex items-center gap-3 rounded-2xl bg-white/95 px-3.5 py-2.5 shadow-card ring-1 ring-ink-200 backdrop-blur ${extra}`}><span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-50 text-brand-600">{icon}</span><span><span className="block text-[11px] font-semibold text-ink-500">{l}</span><span className="block text-[19px] font-extrabold leading-tight text-ink-900">{v}</span><span className="block text-[10.5px] text-ink-400">{s}</span></span></div>;
+  const card = (icon: React.ReactNode, l: string, v: React.ReactNode, s: React.ReactNode, extra = '') => <div data-anim className={`flex items-center gap-3 rounded-2xl bg-white/95 px-3.5 py-2.5 shadow-card ring-1 ring-ink-200 backdrop-blur ${extra}`}><span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-50 text-brand-600">{icon}</span><span><span className="block text-[11px] font-semibold text-ink-500">{l}</span><span className="block text-[19px] font-extrabold leading-tight text-ink-900">{v}</span><span className="block text-[10.5px] text-ink-400">{s}</span></span></div>;
   return <div className="pointer-events-none absolute left-4 top-4 flex gap-2.5 [&>*]:pointer-events-auto max-xl:hidden">
     {card(<BoxesIcon size={19} />, 'Stock en depósito', <CountUp v={units} />, <>unidades · {used}/{locs} ubicaciones</>)}
     {card(<Truck size={19} />, 'Camiones en planta', <CountUp v={onSite} />, <>{arriving ? <span className="font-semibold text-brand-600">{arriving} ingresando</span> : 'en muelles'} · {whName(scope)}</>)}
@@ -127,7 +123,7 @@ function Head({ icon, over, title, sub, onClose }: { icon: React.ReactNode; over
 }
 const Row = ({ l, v }: { l: string; v: React.ReactNode }) => <><dt className="text-ink-500">{l}</dt><dd className="text-right font-semibold text-ink-900">{v}</dd></>;
 function Progress({ done, total }: { done: number; total: number }) {
-  return <div className="mt-1 flex items-center gap-2"><div className="h-2 flex-1 overflow-hidden rounded-full bg-ink-100"><div className="h-full rounded-full bg-brand-500 transition-all duration-700" style={{ width: `${(done / total) * 100}%` }} /></div><b className="text-[12px] text-ink-900">{done}/{total}</b></div>;
+  return <div className="mt-1 flex items-center gap-2"><div className="h-2 flex-1 overflow-hidden rounded-full bg-ink-100"><Meter frac={done / total} /></div><b className="text-[12px] text-ink-900">{done}/{total}</b></div>;
 }
 const DemoNote = () => <div className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200">DEMO · ciclo de muelle simulado para mostrar la operación. No modifica el inventario.</div>;
 
@@ -307,21 +303,22 @@ function Tracking() {
   const selTruck = sel?.startsWith('truck:') ? ds.trucks.find(x => x.id === sel.slice(6)) : undefined;
   const t: Transfer | undefined = (selTruck && ds.transfers.find(x => x.truckId === selTruck.id && !['finalizado', 'cancelado'].includes(x.status)))
     ?? ds.transfers.find(x => !['finalizado', 'cancelado'].includes(x.status) && (scope === 'ALL' || x.origin === scope || x.dest === scope));
-  if (!t) return <div className="rounded-2xl bg-white/95 px-4 py-3 text-[12.5px] text-ink-500 shadow-card ring-1 ring-ink-200">Sin traslados activos{scope !== 'ALL' ? ` en ${whName(scope)}` : ''}.</div>;
+  if (!t) return <div data-anim className="rounded-2xl bg-white/95 px-4 py-3 text-[12.5px] text-ink-500 shadow-card ring-1 ring-ink-200">Sin traslados activos{scope !== 'ALL' ? ` en ${whName(scope)}` : ''}.</div>;
   const truck = ds.trucks.find(x => x.id === t.truckId); const s: TruckSim | null = truck && truck.status === 'en_muelle' && truck.dock ? simOf(ds, truck) : null;
   const loading = !!s && s.phase === 'operando' && ['preparacion', 'listo'].includes(t.status);
   const steps = ['pendiente', 'preparacion', 'listo', 'transito', 'recibido'] as const;
   const lab = ['Pendiente', 'Preparación', loading && s?.done !== null ? `Cargando ${s!.done}/${s!.total}` : 'Listo', 'En tránsito', 'Recibido'];
   const map: Record<string, number> = { pendiente: 0, preparacion: 1, listo: 2, despachado: 3, transito: 3, recepcion: 3, recibido: 4, diferencias: 4, finalizado: 4 };
   const cur = loading ? 2 : map[t.status] ?? 0; const p = ds.products.find(x => x.id === t.items[0]?.productId);
+  const curRef = useBump<HTMLSpanElement>(`${t.id}:${cur}`);
   const when = (i: number) => { const h = [...t.history].reverse().find(x => map[x.status] === i); if (!h) return ''; return h.date.length > 10 ? new Date(h.date).toLocaleTimeString('es-PY', { hour: '2-digit', minute: '2-digit' }) : h.date.slice(8, 10) + '/' + h.date.slice(5, 7); };
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-4 rounded-2xl bg-white/95 px-4 py-3 shadow-card ring-1 ring-ink-200 backdrop-blur">
+    <div data-anim className="flex min-w-0 flex-1 items-center gap-4 rounded-2xl bg-white/95 px-4 py-3 shadow-card ring-1 ring-ink-200 backdrop-blur">
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2"><b className="flex items-center gap-2 text-[13.5px] text-ink-900"><Truck size={16} className="text-brand-600" />Seguimiento de traslado</b><span className="truncate text-[11.5px] text-ink-500">{t.number} · {whName(t.origin)} → {whName(t.dest)}</span></div>
         <div className="mt-2 flex items-center">
           {steps.map((st, i) => <div key={st} className="flex flex-1 items-center last:flex-none">
-            <div className="flex flex-col items-center"><span className={`grid h-7 w-7 place-items-center rounded-full text-[11px] font-bold transition-all duration-500 ${i < cur ? 'bg-brand-600 text-white' : i === cur ? 'bg-white text-brand-700 ring-[3px] ring-brand-500' : 'bg-ink-100 text-ink-400'}`}>{i < cur ? '✓' : i + 1}</span><span className={`mt-1 whitespace-nowrap text-[10.5px] font-semibold ${i <= cur ? 'text-ink-900' : 'text-ink-400'}`}>{lab[i]}</span><span className="h-3 text-[9.5px] text-ink-400">{i <= cur ? when(i) : ''}</span></div>
+            <div className="flex flex-col items-center"><span ref={i === cur ? curRef : undefined} className={`grid h-7 w-7 place-items-center rounded-full text-[11px] font-bold transition-all duration-500 ${i < cur ? 'bg-brand-600 text-white' : i === cur ? 'bg-white text-brand-700 ring-[3px] ring-brand-500' : 'bg-ink-100 text-ink-400'}`}>{i < cur ? '✓' : i + 1}</span><span className={`mt-1 whitespace-nowrap text-[10.5px] font-semibold ${i <= cur ? 'text-ink-900' : 'text-ink-400'}`}>{lab[i]}</span><span className="h-3 text-[9.5px] text-ink-400">{i <= cur ? when(i) : ''}</span></div>
             {i < steps.length - 1 && <div className={`mx-1 mb-7 h-[3px] flex-1 rounded transition-colors duration-500 ${i < cur ? 'bg-brand-500' : 'bg-ink-200'}`} />}
           </div>)}
         </div>
@@ -336,7 +333,7 @@ function Tracking() {
 /* ───────── Mesa de operaciones (abajo a la derecha): las filas seleccionan el objeto en 3D ───────── */
 function OpsDesk() {
   const ds = useStore(s => s.ds); const scope = useStore(s => s.scope); const set = useStore(s => s.set); const sel = useStore(s => s.mapSel); useSimTick(ds.mode === 'demo');
-  const [tab, setTab] = useState<'docks' | 'lifts' | 'trucks'>('docks');
+  const [tab, setTab] = useState<'docks' | 'lifts' | 'trucks'>('docks'); const tabs = useSlidePill(tab);
   const whs = scope === 'ALL' ? ds.warehouses : ds.warehouses.filter(w => w.id === scope);
   const fm = opForklifts(ds);
   const pick = (k: string, wh: WarehouseId | null) => { if (wh && scope !== 'ALL' && wh !== scope) set({ scope: wh }); set({ mapSel: k }); };
@@ -345,20 +342,20 @@ function OpsDesk() {
   const docks = whs.flatMap(w => Array.from({ length: w.layout.docks }, (_, i) => ({ w, n: i + 1, t: ds.trucks.find(x => x.warehouseId === w.id && x.status === 'en_muelle' && x.dock === i + 1) })));
   const busyDocks = docks.filter(d => d.t && simOf(ds, d.t).phase !== 'fuera').length;
   const busyLifts = lifts.filter(f => f.status === 'en_uso' || [...fm.values()].includes(f.id)).length;
-  const T = (id: typeof tab, l: string, n: string) => <button onClick={() => setTab(id)} className={`rounded-lg px-2.5 py-1 text-[12px] font-semibold transition ${tab === id ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-500 hover:text-ink-700'}`}>{l} <span className="text-ink-400">{n}</span></button>;
+  const T = (id: typeof tab, l: string, n: string) => <button data-active={tab === id} onClick={() => setTab(id)} className={`relative rounded-lg px-2.5 py-1 text-[12px] font-semibold transition-colors ${tab === id ? 'text-ink-900' : 'text-ink-500 hover:text-ink-700'}`}>{l} <span className="text-ink-400">{n}</span></button>;
   const R = ({ k, wh, children }: { k: string; wh: WarehouseId | null; children: React.ReactNode }) => <button key={k} onClick={() => pick(k, wh)} className={`flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition hover:bg-ink-50 ${sel === k ? 'bg-brand-50 ring-1 ring-brand-200' : ''}`}>{children}</button>;
-  const Bar = ({ s }: { s: TruckSim }) => s.phase === 'operando' && s.done !== null && s.total ? <span className="h-1.5 w-12 overflow-hidden rounded-full bg-ink-100"><span className="block h-full rounded-full bg-brand-500 transition-all duration-700" style={{ width: `${(s.done / s.total) * 100}%` }} /></span> : <span className="w-12" />;
+  const Bar = ({ s }: { s: TruckSim }) => s.phase === 'operando' && s.done !== null && s.total ? <span className="h-1.5 w-12 overflow-hidden rounded-full bg-ink-100"><Meter frac={s.done / s.total} /></span> : <span className="w-12" />;
   return (
-    <div className="w-[430px] shrink-0 rounded-2xl bg-white/95 p-3 shadow-card ring-1 ring-ink-200 backdrop-blur max-2xl:w-[360px]">
-      <div className="mb-1.5 flex items-center justify-between"><div className="inline-flex rounded-xl bg-ink-100 p-0.5">{T('docks', 'Muelles', `${busyDocks}/${docks.length}`)}{T('lifts', 'Autoelevadores', `${busyLifts}/${lifts.length}`)}{T('trucks', 'Camiones', String(trucks.length))}</div>{ds.mode === 'demo' && <span className="text-[10px] font-bold text-amber-600">DEMO</span>}</div>
-      <div className="max-h-[124px] space-y-0.5 overflow-y-auto text-[12px]">
+    <div data-anim className="w-[430px] shrink-0 rounded-2xl bg-white/95 p-3 shadow-card ring-1 ring-ink-200 backdrop-blur max-2xl:w-[360px]">
+      <div className="mb-1.5 flex items-center justify-between"><div ref={tabs as React.RefObject<HTMLDivElement>} className="relative inline-flex rounded-xl bg-ink-100 p-0.5"><span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-lg bg-white shadow-sm" />{T('docks', 'Muelles', `${busyDocks}/${docks.length}`)}{T('lifts', 'Autoelevadores', `${busyLifts}/${lifts.length}`)}{T('trucks', 'Camiones', String(trucks.length))}</div>{ds.mode === 'demo' && <span className="text-[10px] font-bold text-amber-600">DEMO</span>}</div>
+      <Enter k={tab} from="left" className="max-h-[124px] overflow-y-auto text-[12px]"><div className="space-y-0.5">
         {tab === 'docks' && docks.map(({ w, n, t }) => { const s = t ? simOf(ds, t) : null; const occ = !!s && s.phase !== 'fuera';
           return R({ k: `dock:${w.id}:${n}`, wh: w.id, children: <><b className="w-[74px] shrink-0 text-ink-900">Muelle {n}<span className="block text-[10px] font-normal text-ink-400">{w.id === 'CEN' ? 'WH-01' : 'WH-02'}</span></b>{occ ? <><span className="w-[70px] shrink-0 font-mono text-brand-700">{t!.plate}</span><span className="flex-1" /><Pill tone={PHASE_TONE(s!)}>{PHASE_LABEL(s!)}</Pill><Bar s={s!} /></> : <><span className="flex-1 text-ink-400">Sin camión asignado</span><Pill>Libre</Pill><span className="w-12" /></>}</> }); })}
         {tab === 'lifts' && lifts.map(f => { const tid = [...fm.entries()].find(([, x]) => x === f.id)?.[0]; const t = tid ? ds.trucks.find(x => x.id === tid) : undefined; const s = t ? simOf(ds, t) : null;
           return R({ k: 'fork:' + f.id, wh: f.warehouseId, children: <><b className="w-14 shrink-0">{f.code}</b><span className="flex-1 truncate text-ink-500">{s && t ? `${PHASE_LABEL(s)} · ${t.plate}` : f.activity || '—'}</span><Pill tone={f.status === 'mantenimiento' ? 'amber' : f.status === 'en_uso' || s ? 'brand' : 'green'}>{f.status === 'mantenimiento' ? 'Mantenimiento' : f.status === 'en_uso' || s ? 'Trabajando' : 'Disponible'}</Pill></> }); })}
         {tab === 'trucks' && trucks.map(t => { const s = t.status === 'en_muelle' && t.dock ? simOf(ds, t) : null; const where = s ? (s.phase === 'fuera' ? 'En ruta' : `Muelle ${t.dock}`) : t.status === 'en_ruta' ? (t.operation.match(/hacia .+/)?.[0] ?? 'En ruta') : 'Patio';
           return R({ k: 'truck:' + t.id, wh: t.status === 'en_ruta' ? null : t.warehouseId, children: <><span className="w-[70px] shrink-0 font-mono text-brand-700">{t.plate}</span><span className="min-w-0 flex-1 truncate text-ink-500">{t.carrier} · {where}</span><Pill tone={s ? PHASE_TONE(s) : t.status === 'en_ruta' ? 'brand' : 'slate'}>{s ? PHASE_LABEL(s) : t.status === 'en_ruta' ? 'En ruta' : t.status === 'mantenimiento' ? 'Mantenimiento' : 'Disponible'}</Pill>{s ? <Bar s={s} /> : <span className="w-12" />}</> }); })}
-      </div>
+      </div></Enter>
     </div>
   );
 }
