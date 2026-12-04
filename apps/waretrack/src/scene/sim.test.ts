@@ -1,24 +1,19 @@
-/* Reglas del patio (simulación DEMO): se verifican sobre el plan real de los depósitos de ejemplo. */
+/* Reglas del patio (simulación DEMO): se verifican sobre el plan real de los depósitos de ejemplo, con el plano
+ * estándar y con planos movidos desde Configuración (depósito abajo de la calle, otras posiciones). */
 import { describe, expect, it } from 'vitest';
 import { demoDataset } from '../domain/seed';
+import type { Dataset, SitePlan } from '../domain/types';
 import { SIM, dockedOf, transitSim, transitsOf, truckDrive, truckSim, type Drive, type TruckSim } from './sim';
-import { EDGE, FRONT, ROAD_Z, SPEED, TOY, gateX, sitePositions } from './yard';
+import { END_IN, FRONT, ROAD_Z, SPEED, TOY, defaultPlan, planIssues, siteGeo, toWorld } from './yard';
 
-const ds = demoDataset('2026-12-04');
-const pos = sitePositions(ds);
-const MANEUVER = ['ingresando', 'atracando', 'saliendo'];
-const WH = ds.warehouses.map(w => w.id);
-
-/** Todos los vehículos que se ven en la calle y en los patios, en coordenadas del mundo. */
-function actors(now: number) {
-  const out: { id: string; s: TruckSim; d: Drive }[] = [];
-  for (const w of WH) for (const t of dockedOf(ds, w)) {
-    const s = truckSim(t, ds, now); const d = truckDrive(s)!;
-    out.push({ id: t.plate, s, d: { ...d, x: d.x + pos[w][0], z: d.z + pos[w][1] } });
-  }
-  for (const t of transitsOf(ds)) { const s = transitSim(t, ds, now); out.push({ id: t.number, s, d: truckDrive(s)! }); }
-  return out;
-}
+const base = demoDataset('2026-12-04');
+const std = defaultPlan(base);
+const PLANS: [string, SitePlan][] = [
+  ['plano estándar', std],
+  ['Luque-Sanber abajo de la calle', { road: { from: -300, to: 260 }, cross: [{ id: 'c1', x: 180, up: 175, down: 60 }], sites: { CEN: { x: -57, side: 'arriba', tower: 'izq' }, LSB: { x: 80, side: 'abajo', tower: 'der' } } }],
+  ['los dos portones del mismo lado del mapa', { road: { from: -280, to: 280 }, cross: [], sites: { CEN: { x: -57, side: 'arriba', tower: null }, LSB: { x: -150, side: 'abajo', tower: null } } }],
+  ['Central abajo, Luque-Sanber arriba lejos', { road: { from: -280, to: 280 }, cross: [], sites: { CEN: { x: -120, side: 'abajo', tower: null }, LSB: { x: 150, side: 'arriba', tower: 'izq' } } }],
+];
 /** ¿Se pisan dos camiones? (rectángulos orientados, con un margen chico). */
 function overlap(a: Drive, b: Drive) {
   const L = FRONT - 0.4, Wd = 2.5 * TOY / 2;
@@ -32,7 +27,32 @@ function overlap(a: Drive, b: Drive) {
   return true;
 }
 
-describe('simulación de patio', () => {
+describe('plano del predio', () => {
+  it('el plano estándar ubica los depósitos como siempre', () => {
+    const g = siteGeo(base);
+    expect([g.CEN.x, g.CEN.z, g.CEN.endL, g.LSB.x, g.LSB.endL]).toEqual([-57, 7.5, -215, 49, 223]);
+  });
+  it('los planos de prueba no tienen errores', () => { for (const [, p] of PLANS) expect(planIssues(base, p).filter(i => i.level === 'error')).toEqual([]); });
+  it('detecta depósitos superpuestos, portón fuera de la calle y calle que atraviesa un depósito', () => {
+    const bad: SitePlan = { road: { from: -100, to: 280 }, cross: [{ id: 'c1', x: 0, up: 100, down: 0 }], sites: { CEN: { x: -110, side: 'arriba', tower: null }, LSB: { x: -20, side: 'arriba', tower: null } } };
+    const t = planIssues(base, bad).filter(i => i.level === 'error').map(i => i.text).join(' | ');
+    expect(t).toMatch(/se superponen/); expect(t).toMatch(/portón/); expect(t).toMatch(/atraviesa/);
+  });
+});
+
+for (const [name, plan] of PLANS) describe(`simulación de patio · ${name}`, () => {
+  const ds: Dataset = { ...base, plan };
+  const geo = siteGeo(ds);
+  const MANEUVER = ['ingresando', 'atracando', 'saliendo'];
+  const WH = ds.warehouses.map(w => w.id);
+  /** Todos los vehículos que se ven en la calle y en los patios, en coordenadas del mundo. */
+  function actors(now: number) {
+    const out: { id: string; s: TruckSim; d: Drive }[] = [];
+    for (const w of WH) for (const t of dockedOf(ds, w)) { const s = truckSim(t, ds, now); out.push({ id: t.plate, s, d: toWorld(geo[w], truckDrive(s)!) }); }
+    for (const t of transitsOf(ds)) { const s = transitSim(t, ds, now); out.push({ id: t.number, s, d: truckDrive(s)! }); }
+    return out;
+  }
+
   it('hay camiones en muelle y traslados en el DEMO', () => {
     expect(WH.reduce((n, w) => n + dockedOf(ds, w).length, 0)).toBeGreaterThan(0);
     expect(transitsOf(ds).length).toBeGreaterThan(0);
@@ -68,13 +88,13 @@ describe('simulación de patio', () => {
   });
 
   it('ningún camión aparece ni desaparece a mitad de calle', () => {
-    const gates = ds.warehouses.map(w => pos[w.id][0] + gateX(w));
+    const gates = WH.map(w => geo[w]); const ends = [plan.road.from + END_IN, plan.road.to - END_IN];
     const prev = new Map<string, boolean>();
     for (let now = 0; now < 2400; now += 0.1) for (const a of actors(now)) {
       const vis = a.s.phase !== 'fuera' && a.d.fade > 0.002; const was = prev.get(a.id); prev.set(a.id, vis);
       if (was === undefined || was === vis) continue;
-      const atEdge = Math.abs(a.d.x) > EDGE - 20 && Math.abs(a.d.z - ROAD_Z) < 4;
-      const atGate = gates.some(g => Math.abs(a.d.x - g) < 6) && a.d.z < ROAD_Z;
+      const atEdge = ends.some(e => Math.abs(a.d.x - e) < 20) && Math.abs(a.d.z - ROAD_Z) < 4;
+      const atGate = gates.some(g => Math.abs(a.d.x - g.gate) < 6 && g.n * (a.d.z - ROAD_Z) > 0);
       expect(atEdge || atGate, `${a.id} ${vis ? 'aparece' : 'desaparece'} en x=${a.d.x.toFixed(1)} z=${a.d.z.toFixed(1)} (t=${now.toFixed(1)})`).toBe(true);
     }
   });

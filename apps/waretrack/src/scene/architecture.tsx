@@ -68,9 +68,6 @@ export function DockCanopy({ w, d, h, style }: { w: number; d: number; h: number
   </group>;
 }
 
-/** El tanque de agua está en Central (dato del usuario, 4 dic 2026). */
-export const hasTower = (W: Warehouse) => W.layout.tower ?? W.id === 'CEN';
-
 /** Gira el cilindro para que el centro del canvas (u = 0,5) mire hacia la cámara isométrica (+x, +z). */
 const FACE = Math.atan2(1, 1.08) - Math.PI;
 

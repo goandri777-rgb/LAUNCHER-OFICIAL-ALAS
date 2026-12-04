@@ -9,7 +9,7 @@
  *    se mueven a la misma velocidad, vayan al muelle 1 o al 6.
  * Coordenadas: las del depósito (origen = centro del edificio). La calle queda frente al portón. */
 import * as THREE from 'three';
-import type { Dataset, Warehouse } from '../domain/types';
+import type { Dataset, PlanSite, SitePlan, Warehouse } from '../domain/types';
 import { dockX } from './layout';
 
 export const ROAD_Z = 62; export const LANE = 2.6;
@@ -21,20 +21,71 @@ export const yardFront = (W: Warehouse) => W.layout.building.d / 2 + W.layout.ya
 /** Centro de la calle en coordenadas del depósito (los depósitos se ubican con el portón a 8,5 de la calle). */
 export const roadZ = (W: Warehouse) => yardFront(W) + 8.5;
 
-/** Ubicación de cada depósito en el mapa: uno al lado del otro sobre la misma calle, con el portón a 8,5 de ella. */
-export function sitePositions(ds: Pick<Dataset, 'warehouses'>): Record<string, [number, number]> {
-  const out: Record<string, [number, number]> = {};
-  ds.warehouses.forEach((w, i) => {
-    const { building: b, yard } = w.layout; const z = ROAD_Z - 8.5 - (b.d / 2 + yard.d);
-    out[w.id] = [i === 0 ? -(b.w / 2 + 25) : b.w / 2 + 25 + (i - 1) * (b.w + 60), z];
-  });
+/* ───────── Plano del predio (Configuración → Plano) ─────────
+ * La calle principal corre en x a la altura ROAD_Z. Cada depósito se apoya arriba (z menor) o abajo (z mayor) de
+ * ella, siempre con el portón hacia la calle: abajo es el mismo predio girado 180°. Todo lo del depósito (edificio,
+ * patio, camiones en muelle) se calcula en sus coordenadas locales, donde la calle queda en +z. */
+/** Los camiones terminan de aparecer / empiezan a desaparecer a esta distancia del extremo de la calle. */
+export const END_IN = 8;
+/** Terreno del predio a cada lado del edificio (estacionamiento, tanque, playa de camiones). */
+export const SITE_PAD = 22;
+/** Fondo del terreno detrás del edificio. */
+export const SITE_BACK = 14;
+/** Calle transversal: ancho de la calzada. */
+export const CROSS_W = 9;
+
+/** Ubicación estándar: los depósitos uno al lado del otro arriba de la calle, con una calle transversal entre ellos. */
+export function defaultPlan(ds: Pick<Dataset, 'warehouses'>): SitePlan {
+  const sites: Record<string, PlanSite> = {};
+  ds.warehouses.forEach((w, i) => { const b = w.layout.building; sites[w.id] = { x: i === 0 ? -(b.w / 2 + 25) : b.w / 2 + 25 + (i - 1) * (b.w + 60), side: 'arriba', tower: w.id === 'CEN' ? 'izq' : null }; });
+  return { road: { from: -280, to: 280 }, cross: [{ id: 'c1', x: 0, up: 175, down: 0 }], sites };
+}
+/** Plano vigente (el guardado o el estándar; un depósito sin ubicación guardada toma la estándar). */
+export function planOf(ds: Pick<Dataset, 'warehouses' | 'plan'>): SitePlan {
+  const def = defaultPlan(ds); const p = ds.plan; if (!p) return def;
+  return { road: p.road, cross: p.cross, sites: Object.fromEntries(ds.warehouses.map(w => [w.id, p.sites[w.id] ?? def.sites[w.id]])) };
+}
+export type Side = 1 | -1;
+export interface SiteGeo {
+  /** centro del edificio en el mundo */ x: number; z: number;
+  /** -1 = arriba de la calle (z menor), 1 = abajo */ n: Side; /** giro del predio */ rot: number;
+  /** x (mundo) del portón */ gate: number;
+  /** extremo de la calle por donde entran y salen sus camiones: x en el mundo y en coordenadas locales */ end: number; endL: number;
+  tower: PlanSite['tower'];
+}
+/** Geometría de cada depósito según el plano. Extremo de calle de cada uno: el del portón más a la izquierda usa el
+ *  extremo izquierdo y el del portón más a la derecha, el derecho (así los camiones de un depósito nunca pasan frente
+ *  al portón del otro ni comparten carril de llegada). Con 3 o más, los del medio usan el más cercano. */
+export function siteGeo(ds: Pick<Dataset, 'warehouses' | 'plan'>, plan = planOf(ds)): Record<string, SiteGeo> {
+  const out: Record<string, SiteGeo> = {}; const a = plan.road.from + END_IN, b = plan.road.to - END_IN;
+  const gateOf = (W: Warehouse) => plan.sites[W.id].x - (plan.sites[W.id].side === 'abajo' ? 1 : -1) * gateX(W);
+  const order = [...ds.warehouses].sort((p, q) => gateOf(p) - gateOf(q)); const first = order.length > 1 ? order[0].id : null, last = order.length > 1 ? order[order.length - 1].id : null;
+  for (const W of ds.warehouses) {
+    const s = plan.sites[W.id]; const n: Side = s.side === 'abajo' ? 1 : -1;
+    const gate = s.x - n * gateX(W); const end = W.id === first ? a : W.id === last ? b : Math.abs(gate - a) <= Math.abs(gate - b) ? a : b;
+    out[W.id] = { x: s.x, z: ROAD_Z + n * roadZ(W), n, rot: n < 0 ? 0 : Math.PI, gate, end, endL: n < 0 ? end - s.x : s.x - end, tower: s.tower };
+  }
   return out;
 }
-/** Fin de la calle dibujada (la calle mide 560 de punta a punta). Los camiones entran y salen del mapa
- *  por ahí, nunca a mitad de calle. Cada depósito usa SU extremo (el más cercano), así sus camiones no
- *  pasan por delante del otro depósito. */
-export const EDGE = 272;
-export const sideOf = (ox: number) => (ox < 0 ? -1 : 1);
+/** Centro de cada depósito en el mundo [x, z]. */
+export function sitePositions(ds: Pick<Dataset, 'warehouses' | 'plan'>): Record<string, [number, number]> {
+  const g = siteGeo(ds); return Object.fromEntries(Object.entries(g).map(([k, v]) => [k, [v.x, v.z]]));
+}
+/** Coordenadas locales de un depósito → mundo (y al revés). h = rumbo. */
+export function toWorld<T extends { x: number; z: number; h: number }>(g: SiteGeo, p: T): T {
+  return g.n < 0 ? { ...p, x: g.x + p.x, z: g.z + p.z } : { ...p, x: g.x - p.x, z: g.z - p.z, h: p.h + Math.PI };
+}
+export function toLocal<T extends { x: number; z: number; h: number }>(g: SiteGeo, p: T): T {
+  return g.n < 0 ? { ...p, x: p.x - g.x, z: p.z - g.z } : { ...p, x: g.x - p.x, z: g.z - p.z, h: p.h - Math.PI };
+}
+/** Rectángulo que ocupa lo construido del predio en el mundo (edificio, estacionamientos, tanque; hasta la vereda de la calle).
+ *  Es lo que no se puede pisar: el terreno de fondo (SITE_PAD) puede tocarse con el de al lado o con una vereda. */
+export const SITE_KEEP = 18;
+export function siteBox(W: Warehouse, g: SiteGeo) {
+  const b = W.layout.building; const hw = b.w / 2 + SITE_KEEP; const back = b.d / 2 + SITE_BACK, front = roadZ(W) - 5.3;
+  const z0 = g.n < 0 ? g.z - back : g.z - front, z1 = g.n < 0 ? g.z + front : g.z + back;
+  return { x0: g.x - hw, x1: g.x + hw, z0, z1 };
+}
 
 /** Medidas del camión desde la cola: eje trasero (pivote) y frente del paragolpes, ya a escala de maqueta. */
 export const AXLE = 2.15 * TOY, FRONT = 9.3 * TOY;
@@ -99,13 +150,13 @@ function firstS(p: Path, ok: (pt: THREE.Vector3, tg: THREE.Vector3) => boolean, 
 }
 
 const cache = new WeakMap<Warehouse, Map<string, DockRoute>>();
-/** Recorridos del muelle `dock` (0-based) del depósito ubicado en x = ox. Se calculan una vez.
+/** Recorridos del muelle `dock` (0-based). endL = x local del extremo de calle que usa el depósito (ver siteGeo). Se calculan una vez.
  *  Mano derecha: el que viene hacia el portón usa el carril del lado del depósito si llega desde +x. */
-export function dockRoute(W: Warehouse, dock: number, ox = 0): DockRoute {
+export function dockRoute(W: Warehouse, dock: number, endL: number): DockRoute {
   let m = cache.get(W); if (!m) cache.set(W, (m = new Map()));
-  const key = dock + ':' + ox; const hit = m.get(key); if (hit) return hit;
+  const key = dock + ':' + endL; const hit = m.get(key); if (hit) return hit;
   const b = W.layout.building; const gx = gateX(W), yf = yardFront(W), rz = roadZ(W);
-  const sg = sideOf(ox), far = sg * EDGE - ox; // extremo de la calle de este depósito, en coordenadas locales
+  const sg = Math.sign(endL) || 1, far = endL; // extremo de la calle de este depósito, en coordenadas locales
   const laneIn = rz - sg * LANE, laneOut = rz + sg * LANE;
   const dx = dockX(W.layout, dock); const s = Math.sign(gx - dx) || 1;
   // eje trasero con la cola apoyada en el muelle / en el punto de maniobra
@@ -153,21 +204,51 @@ export interface TransitRoute {
   /** ingreso: la cola pasó la barrera de destino */ tGate: number;
 }
 const tcache = new Map<string, TransitRoute>();
-/** xO / xD = x del portón de origen y de destino en el mundo. Mano derecha según el sentido del viaje. */
-export function transitRoute(xO: number, xD: number): TransitRoute {
-  const key = xO + '>' + xD; const hit = tcache.get(key); if (hit) return hit;
-  const dir = Math.sign(xD - xO) || 1, rz = ROAD_Z, yf = rz - 8.5, lane = rz + dir * LANE;
-  const path = mk(new THREE.CatmullRomCurve3([V(xO, yf - 5), V(xO, rz - 7), V(xO + dir * 4.5, lane > rz ? rz - 1 : rz - 3.6), V(xO + dir * 18, lane),
-    V(xD - dir * 16, lane), V(xD - dir * 3.2, rz - 4.7), V(xD, rz - 9), V(xD, yf - 3), V(xD, yf - 6)], false, 'centripetal', 0.5));
+/** xO / xD = x del portón de origen y de destino en el mundo; nO / nD = lado de la calle de cada uno (-1 arriba, 1 abajo).
+ *  Mano derecha según el sentido del viaje. */
+export function transitRoute(xO: number, xD: number, nO: Side = -1, nD: Side = -1): TransitRoute {
+  const key = `${xO}:${nO}>${xD}:${nD}`; const hit = tcache.get(key); if (hit) return hit;
+  const dir = Math.sign(xD - xO) || 1, rz = ROAD_Z, lane = rz + dir * LANE;
+  const yO = rz + nO * 8.5, yD = rz + nD * 8.5; // línea del portón de cada depósito
+  const merge = Math.sign(lane - rz) === nO ? rz + nO * 3.6 : rz + nO * 1; // carril de su lado: entra directo; si no, cruza
+  const path = mk(new THREE.CatmullRomCurve3([V(xO, yO + nO * 5), V(xO, rz + nO * 7), V(xO + dir * 4.5, merge), V(xO + dir * 18, lane),
+    V(xD - dir * 16, lane), V(xD - dir * 3.2, rz + nD * 4.7), V(xD, rz + nD * 9), V(xD, yD + nD * 3), V(xD, yD + nD * 6)], false, 'centripetal', 0.5));
   const reach = FRONT - AXLE;
   const sRoad = firstS(path, pt => dir * (pt.x - xO) >= 18), sEnd = firstS(path, pt => dir * (pt.x - (xD - dir * 16)) >= 0, sRoad);
-  const sGate = firstS(path, (pt, tg) => tg.z < -0.5 && pt.z + tg.z * reach <= yf + 0.9, sEnd);
+  const sGate = firstS(path, (pt, tg) => nD * tg.z > 0.5 && nD * (pt.z + tg.z * reach - yD) >= -0.9, sEnd);
   const rDrive = chain(prof(sRoad, 0, SPEED.turn, SPEED.turn), prof(sEnd - sRoad, SPEED.turn, SPEED.road, SPEED.turn), prof(sGate - sEnd, SPEED.turn, SPEED.turn, 0));
   const rEnter = chain(prof(path.len - sGate, 0, SPEED.yard, SPEED.yard * 0.7));
   const tail = (sv: number) => poseOn(path, sv);
-  let sC = 0; for (; sC < sRoad; sC += 0.2) if (tail(sC).z >= yf + 1.5) break;
+  let sC = 0; for (; sC < sRoad; sC += 0.2) if (-nO * (tail(sC).z - yO) >= 1.5) break;
   let sM = sC; for (; sM < sEnd; sM += 0.2) if (dir * (tail(sM).x - xO) >= 7) break;
-  let sG = sGate; for (; sG < path.len; sG += 0.2) if (tail(sG).z <= yf - 1) break;
+  let sG = sGate; for (; sG < path.len; sG += 0.2) if (nD * (tail(sG).z - yD) >= 1) break;
   const r: TransitRoute = { path, rDrive, rEnter, sGate, tClear: timeAt(rDrive, sC), tMouth: timeAt(rDrive, sM), tGate: timeAt(rEnter, Math.min(sG, path.len) - sGate) };
   tcache.set(key, r); return r;
+}
+/** Problemas de un plano antes de guardarlo. error = no se puede guardar; aviso = se puede, pero conviene saberlo. */
+export interface PlanIssue { level: 'error' | 'aviso'; text: string }
+export function planIssues(ds: Pick<Dataset, 'warehouses'>, plan: SitePlan): PlanIssue[] {
+  const out: PlanIssue[] = []; const P = planOf({ warehouses: ds.warehouses, plan }); const geo = siteGeo(ds, P);
+  const { from, to } = P.road;
+  if (to - from < 160) out.push({ level: 'error', text: 'La calle principal es muy corta: tiene que medir al menos 160.' });
+  const S = ds.warehouses.map(W => ({ W, g: geo[W.id], b: siteBox(W, geo[W.id]) }));
+  const hit = (a: { x0: number; x1: number; z0: number; z1: number }, b: typeof a) => a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a.z1;
+  for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++)
+    if (hit(S[i].b, S[j].b)) out.push({ level: 'error', text: `${S[i].W.name} y ${S[j].W.name} se superponen: separalos o ponelos en lados distintos de la calle.` });
+  for (const { W, g, b } of S) {
+    if (g.gate < from + 30 || g.gate > to - 30) out.push({ level: 'error', text: `El portón de ${W.name} queda fuera de la calle o pegado a un extremo: los camiones no tienen por dónde entrar.` });
+    else if (b.x0 < from || b.x1 > to) out.push({ level: 'aviso', text: `El terreno de ${W.name} sobresale del extremo de la calle.` });
+  }
+  P.cross.forEach((c, i) => {
+    if (c.x - CROSS_W / 2 < from + 10 || c.x + CROSS_W / 2 > to - 10) out.push({ level: 'error', text: `La calle transversal ${i + 1} quedó fuera de la calle principal.` });
+    for (const [s, len] of [[-1, c.up], [1, c.down]] as const) {
+      if (len <= 12) continue;
+      const arm = { x0: c.x - CROSS_W / 2 - 2.4, x1: c.x + CROSS_W / 2 + 2.4, z0: s < 0 ? ROAD_Z - len : ROAD_Z + 5.3, z1: s < 0 ? ROAD_Z - 5.3 : ROAD_Z + len };
+      for (const { W, b } of S) if (hit(arm, b)) out.push({ level: 'error', text: `La calle transversal ${i + 1} atraviesa ${W.name}.` });
+    }
+    P.cross.forEach((d, j) => { if (j > i && Math.abs(c.x - d.x) < CROSS_W + 6) out.push({ level: 'error', text: `Las calles transversales ${i + 1} y ${j + 1} se superponen.` }); });
+  });
+  const byEnd = new Map<number, string[]>(); for (const { W, g } of S) byEnd.set(g.end, [...(byEnd.get(g.end) ?? []), W.name]);
+  for (const names of byEnd.values()) if (names.length > 1) out.push({ level: 'aviso', text: `${names.join(' y ')} usan el mismo extremo de la calle: en la simulación DEMO sus camiones pueden cruzarse en la calle.` });
+  return out;
 }

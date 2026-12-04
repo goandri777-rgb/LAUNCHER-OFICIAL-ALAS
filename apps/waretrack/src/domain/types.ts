@@ -25,8 +25,21 @@ export interface WarehouseLayout {
   /** Estilo del galpón en el mapa 3D (según las fotos): moderno = todo blanco; clásico = zócalo de ladrillo,
    *  faja azul. Sin dato: Central moderno, Luque-Sanber clásico. */
   style?: 'moderno' | 'clasico';
-  /** Tanque de agua elevado en la esquina del predio (sin dato: solo Central). */
-  tower?: boolean;
+}
+
+/** Plano del predio para el mapa 3D (Configuración → Plano). Medidas de ESCENA, no reales.
+ *  La calle principal corre en horizontal; los depósitos se apoyan de un lado o del otro, con el portón hacia ella. */
+export type PlanSide = 'arriba' | 'abajo';
+export interface PlanSite {
+  /** centro del edificio sobre el eje de la calle */ x: number;
+  /** de qué lado de la calle está (visto en el plano, de arriba) */ side: PlanSide;
+  /** tanque de agua en la esquina delantera izquierda / derecha del predio (mirando desde la calle) */ tower: 'izq' | 'der' | null;
+}
+export interface PlanCross { id: string; /** eje de la calle */ x: number; /** largo hacia arriba y hacia abajo de la calle principal (0 = no sigue) */ up: number; down: number }
+export interface SitePlan {
+  /** extremos de la calle principal: por ahí entran y salen los camiones del mapa */ road: { from: number; to: number };
+  cross: PlanCross[];
+  sites: Record<string, PlanSite>;
 }
 
 export interface Warehouse { id: WarehouseId; name: string; short: string; address: string; layout: WarehouseLayout }
@@ -149,6 +162,8 @@ export interface Dataset {
   audit: AuditLog[];
   notifications: Notification[];
   settings: Settings;
+  /** Plano del predio (opcional: sin dato se usa la ubicación estándar). */
+  plan?: SitePlan;
 }
 
 export const WORK_CATEGORIES = [

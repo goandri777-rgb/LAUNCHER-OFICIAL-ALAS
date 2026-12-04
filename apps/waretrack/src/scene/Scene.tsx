@@ -15,15 +15,15 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { OrbitControls as OC } from 'three-stdlib';
-import type { Dataset, Scope, WarehouseId, Truck as TruckT, Forklift as ForkliftT, ZoneLayout, Warehouse } from '../domain/types';
+import type { Dataset, Scope, WarehouseId, Truck as TruckT, Forklift as ForkliftT, ZoneLayout, Warehouse, SitePlan } from '../domain/types';
 import { STATUS_META, TRANSIT, type StockStatus } from '../domain/calc';
 import { dockX, locationSlot, stagingSlots, LEVEL_H, zoneCell, type Slot } from './layout';
 import { arrowTex, asphaltTex, concreteTex, cartonTex, crateTex, doorTex, floorTex, numberTex, whiteWallTex, woodTex } from './textures';
 import { Batch, UNIT_PLANE, basicMat, lamMat, setCheap, setMetalScale, stdMat, useCheap } from './batch';
 import { Blob, Bollard, Box, Car, Cyl, Dumpster, ForkliftModel, LightPole, PAL, PalletModel, Pin, Plane, REG, SelectBox, TruckModel } from './models';
 import { PHASE_LABEL, SIM, gateShouldOpen, opForklifts, simNow, transitSim, transitsOf, truckDrive, truckSim, useSimPlaying } from './sim';
-import { LANE, ROAD_Z, TOY, gateX, sitePositions } from './yard';
-import { DockCanopy, GableRoof, WaterTower, hasTower, roofRise, styleOf } from './architecture';
+import { CROSS_W, LANE, ROAD_Z, SITE_BACK, SITE_PAD, TOY, gateX, planOf, roadZ, siteGeo, toWorld, type SiteGeo } from './yard';
+import { DockCanopy, GableRoof, WaterTower, roofRise, styleOf } from './architecture';
 import { brickTex } from './textures';
 import { PerfProbe } from './perf';
 import { gsap, Pop, reduced } from '../ui/motion';
@@ -125,7 +125,7 @@ function DockDoor({ open }: { open: () => boolean }) {
 }
 
 const pilasters = (len: number) => { const n = Math.max(1, Math.floor(len / 8)); return Array.from({ length: n - 1 }, (_, i) => -len / 2 + (i + 1) * (len / n)); };
-function Building({ W, interior, lo, docksOpen, onPick, onDock, sel }: { W: Warehouse; interior: boolean; lo: boolean; docksOpen: (i: number) => boolean; onPick: () => void; onDock: (i: number) => void; sel: string | null }) {
+function Building({ W, tower, interior, lo, docksOpen, onPick, onDock, sel }: { W: Warehouse; tower: SiteGeo['tower']; interior: boolean; lo: boolean; docksOpen: (i: number) => boolean; onPick: () => void; onDock: (i: number) => void; sel: string | null }) {
   const { w, d, h } = W.layout.building; const t = 0.4; const low = 1.4; const style = styleOf(W); const cl = style === 'clasico';
   const trim = cl ? PAL.blue : '#C3CBD5'; const BR = 3.0; // alto del zócalo de ladrillo
   const docks = Array.from({ length: W.layout.docks }, (_, i) => dockX(W.layout, i));
@@ -206,7 +206,7 @@ function Building({ W, interior, lo, docksOpen, onPick, onDock, sel }: { W: Ware
         {!interior && <GableRoof w={w} d={d} h={h} style={style} />}
         {!interior && <DockCanopy w={w} d={d} h={h} style={style} />}
         {/* tanque de agua en la esquina del predio (foto del usuario) */}
-        {hasTower(W) && <WaterTower p={[-w / 2 - TOWER_DX, 0, d / 2 + TOWER_DZ]} />}
+        {tower && <WaterTower p={[(tower === 'izq' ? -1 : 1) * (w / 2 + TOWER_DX), 0, d / 2 + TOWER_DZ]} />}
       </Batch>
     </group>
   );
@@ -438,10 +438,10 @@ function StaticForklift({ f, pos, rot, sel, onSel }: { f: ForkliftT; pos: [numbe
 }
 
 /* ───────── Un depósito ───────── */
-function Site({ p, W, detail, actors, pos, forkMap, baked }: { p: SceneProps; W: Warehouse; detail: boolean; actors: boolean; pos: [number, number]; forkMap: Map<string, string>; baked: boolean }) {
+function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: Warehouse; detail: boolean; actors: boolean; g: SiteGeo; forkMap: Map<string, string>; baked: boolean }) {
   const { ds } = p; const wh = W.id; const { building: b, yard } = W.layout; const demo = ds.mode === 'demo'; const lo = !detail;
   const zones = useMemo(() => ds.zones.filter(z => z.warehouseId === wh), [ds.zones, wh]);
-  const interior = detail && p.interior; const roadZl = ROAD_Z - pos[1]; const gx = gateX(W); const yf = b.d / 2 + yard.d;
+  const interior = detail && p.interior; const roadZl = roadZ(W); const gx = gateX(W); const yf = b.d / 2 + yard.d;
   const slots = useMemo<PSlot[]>(() => {
     if (!detail) return [];
     const zmap = new Map(zones.map(z => [z.id, z])); const lmap = new Map(ds.locations.map(l => [l.id, l]));
@@ -475,15 +475,15 @@ function Site({ p, W, detail, actors, pos, forkMap, baked }: { p: SceneProps; W:
   let parkI = 0; const px = b.w / 2 + 4.4;
   const shBoxes = useMemo<SBox[]>(() => [
     { x: 0, z: 0, w: b.w, d: b.d, h: b.h + roofRise(b.d) * 0.6 },
-    ...(hasTower(W) ? [{ x: -b.w / 2 - TOWER_DX, z: b.d / 2 + TOWER_DZ, w: 2.6, d: 2.6, h: 19 }] : []), { x: gx + 6.5, z: yf - 1.8, w: 3.8, d: 3.4, h: 3.2 },
+    ...(g.tower ? [{ x: (g.tower === 'izq' ? -1 : 1) * (b.w / 2 + TOWER_DX), z: b.d / 2 + TOWER_DZ, w: 2.6, d: 2.6, h: 19 }] : []), { x: gx + 6.5, z: yf - 1.8, w: 3.8, d: 3.4, h: 3.2 },
     ...parked.slice(0, 4).map((_, i) => ({ x: px + i * 3.6, z: -b.d / 2 + 3 + 4.8, w: 2.5, d: 9.6, h: 3.9 })),
-  ], [b.w, b.d, b.h, gx, yf, px, parked.length]); // eslint-disable-line
+  ], [b.w, b.d, b.h, gx, yf, px, parked.length, g.tower]); // eslint-disable-line
 
   return (
-    <group position={[pos[0], 0, pos[1]]} onPointerMissed={() => detail && p.onSelect(null)}>
+    <group position={[g.x, 0, g.z]} rotation={[0, g.rot, 0]} onPointerMissed={() => detail && p.onSelect(null)}>
       {/* plataforma, patio, demarcación, cerco, portón, garita y entorno (todo fusionado) */}
       <Batch>
-        <Plane p={[0, 0.012, (yf - b.d / 2 - 14) / 2]} s={[b.w + 44, yf + b.d / 2 + 14]} color={C.ground} lam />
+        <Plane p={[0, 0.012, (yf - b.d / 2 - SITE_BACK) / 2]} s={[b.w + 2 * SITE_PAD, yf + b.d / 2 + SITE_BACK]} color={C.ground} lam />
         <Plane p={[0, 0.03, b.d / 2 + yard.d / 2]} s={[yard.w, yard.d]} map={yardTex} color={C.yard} lam />
         <Plane p={[gx, 0.025, (yf + roadZl - 5.3) / 2]} s={[9, roadZl - 5.3 - yf + 0.2]} color={C.yard} lam />
         {/* playa de camiones estacionados (al costado del edificio, fuera del área de maniobra) */}
@@ -524,8 +524,8 @@ function Site({ p, W, detail, actors, pos, forkMap, baked }: { p: SceneProps; W:
         {sel === 'truck:' + t.id && <SelectBox size={[3.2, 4.4, 10.4]} center={[0, 2.2, 4.75]} label={`${t.plate} · ${t.status === 'mantenimiento' ? 'Mantenimiento' : 'Disponible'}`} />}
       </group>)}
 
-      {baked && <BakedShadows boxes={interior ? shBoxes.slice(1) : shBoxes} />}
-      <Building W={W} interior={interior} lo={lo} docksOpen={dockOpen} onPick={S('site:' + wh)} onDock={n => p.onSelect(`dock:${wh}:${n}`)} sel={sel} />
+      {baked && <BakedShadows boxes={interior ? shBoxes.slice(1) : shBoxes} flip={g.n > 0} />}
+      <Building W={W} tower={g.tower} interior={interior} lo={lo} docksOpen={dockOpen} onPick={S('site:' + wh)} onDock={n => p.onSelect(`dock:${wh}:${n}`)} sel={sel} />
       {sel === 'site:' + wh && detail && <SelectBox size={[b.w + 1.5, b.h + 2.5, b.d + 1.5]} center={[0, (b.h + 2.5) / 2, 0]} label={W.name} />}
       {detail && <>
         <ZoneFloors zones={zones} works={ds.works} labels={interior} />
@@ -609,27 +609,38 @@ function SitePin({ p, W, y }: { p: SceneProps; W: Warehouse; y: number }) {
 }
 
 /* ───────── Mundo: calles, traslados en ruta y recorrido de traslado ───────── */
-function Streets() {
+/** Calle principal y calles transversales según el plano. Las veredas de la principal se cortan donde entra una transversal. */
+function Streets({ plan }: { plan: SitePlan }) {
   const roadTex = useMemo(() => asphaltTex(60, 3), []);
+  const { from, to } = plan.road; const L = to - from;
+  const arms = plan.cross.flatMap(c => ([[-1, c.up], [1, c.down]] as const).filter(([, len]) => len > 12).map(([s, len]) => ({ c, s, len })));
+  const walks = ([-1, 1] as const).flatMap(s => {
+    const cuts = arms.filter(a => a.s === s).map(a => [a.c.x - CROSS_W / 2, a.c.x + CROSS_W / 2]).sort((a, b) => a[0] - b[0]);
+    const out: [number, number][] = []; let x = from;
+    for (const [a, b] of cuts) { if (a > x) out.push([x, Math.min(a, to)]); x = Math.max(x, b); }
+    if (x < to) out.push([x, to]); return out.map(([a, b]) => ({ s, a, b }));
+  });
   return <Batch>
-    <Plane p={[0, 0.02, ROAD_Z]} s={[560, 10.6]} map={roadTex} color={C.road} lam />
-    <Plane p={[0, 0.02, ROAD_Z - 90]} s={[9, 170]} map={roadTex} color={C.road} lam />
-    {[-1, 1].map(s => <Box key={'w' + s} p={[0, 0.09, ROAD_Z + s * 6.5]} s={[560, 0.18, 2.4]} color={C.walk} cast={false} />)}
-    {[-1, 1].map(s => <Box key={'v' + s} p={[s * 5.7, 0.09, ROAD_Z - 92]} s={[2.4, 0.18, 166]} color={C.walk} cast={false} />)}
-    {[-3, -1.5, 0, 1.5, 3].map(x => <Box key={'zc' + x} p={[x, 0.05, ROAD_Z - 7.6]} s={[0.8, 0.02, 2.6]} color="#FFFFFF" cast={false} recv={false} />)}
-    {Array.from({ length: 90 }).map((_, i) => <Box key={'d' + i} p={[-270 + i * 6, 0.05, ROAD_Z]} s={[3, 0.02, 0.22]} color="#FFFFFF" cast={false} recv={false} />)}
-    {Array.from({ length: 26 }).map((_, i) => <Box key={'e' + i} p={[0, 0.05, ROAD_Z - 12 - i * 6]} s={[0.22, 0.02, 3]} color="#FFFFFF" cast={false} recv={false} />)}
+    <Plane p={[(from + to) / 2, 0.02, ROAD_Z]} s={[L, 10.6]} map={roadTex} color={C.road} lam />
+    {walks.map(({ s, a, b }) => <Box key={`w${s}${a}`} p={[(a + b) / 2, 0.09, ROAD_Z + s * 6.5]} s={[b - a, 0.18, 2.4]} color={C.walk} cast={false} />)}
+    {Array.from({ length: Math.max(0, Math.floor((L - 20) / 6) + 1) }).map((_, i) => <Box key={'d' + i} p={[from + 10 + i * 6, 0.05, ROAD_Z]} s={[3, 0.02, 0.22]} color="#FFFFFF" cast={false} recv={false} />)}
+    {arms.map(({ c, s, len }) => <group key={c.id + s}>
+      <Plane p={[c.x, 0.02, ROAD_Z + s * (5 + len) / 2]} s={[CROSS_W, len - 5]} map={roadTex} color={C.road} lam />
+      {[-1, 1].map(k => <Box key={'v' + k} p={[c.x + k * 5.7, 0.09, ROAD_Z + s * (9 + len) / 2]} s={[2.4, 0.18, len - 9]} color={C.walk} cast={false} />)}
+      {[-3, -1.5, 0, 1.5, 3].map(x => <Box key={'zc' + x} p={[c.x + x, 0.05, ROAD_Z + s * 7.6]} s={[0.8, 0.02, 2.6]} color="#FFFFFF" cast={false} recv={false} />)}
+      {Array.from({ length: Math.max(0, Math.floor((len - 22) / 6) + 1) }).map((_, i) => <Box key={'e' + i} p={[c.x, 0.05, ROAD_Z + s * (12 + i * 6)]} s={[0.22, 0.02, 3]} color="#FFFFFF" cast={false} recv={false} />)}
+    </group>)}
   </Batch>;
 }
 function TransitTrucks({ ds, sel, onSelect }: { ds: Dataset; sel: string | null; onSelect: (k: string) => void }) {
   const list = useMemo(() => transitsOf(ds), [ds]);
   const refs = useRef<(THREE.Group | null)[]>([]); const lamps = useMemo(() => list.map(() => createRef<THREE.Group>()), [list]);
-  const pos = useMemo(() => sitePositions(ds), [ds]);
+  const geo = useMemo(() => siteGeo(ds), [ds]);
   useFrame(() => {
     list.forEach((t, i) => {
       const g = refs.current[i]; if (!g) return;
       if (ds.mode !== 'demo') { // sin simulación: quieto a mitad de camino (posición ilustrativa)
-        const W = (id: string) => ds.warehouses.find(w => w.id === id)!; const xa = pos[t.origin][0] + gateX(W(t.origin)), xb = pos[t.dest][0] + gateX(W(t.dest));
+        const xa = geo[t.origin].gate, xb = geo[t.dest].gate;
         g.position.set((xa + xb) / 2, 0, ROAD_Z + (xb > xa ? 2.6 : -2.6)); g.rotation.y = xb > xa ? Math.PI / 2 : -Math.PI / 2; return;
       }
       const st = transitSim(t, ds); const d = truckDrive(st);
@@ -649,7 +660,7 @@ function TransitTrucks({ ds, sel, onSelect }: { ds: Dataset; sel: string | null;
   })}</>;
 }
 /** Recorrido de un traslado: línea azul sobre la calle entre el portón de origen y el de destino. */
-interface RouteT { a: THREE.Vector3; b: THREE.Vector3; origin: string; dest: string; lane: number }
+interface RouteT { a: THREE.Vector3; b: THREE.Vector3; origin: string; dest: string; lane: number; /** z del encuadre */ zc: number }
 function Route({ r }: { r: RouteT }) {
   const n = Math.max(2, Math.floor(Math.abs(r.b.x - r.a.x) / 2.2)); const mat = basicMat('#2563EB', { opacity: 0.9 });
   const ends: [THREE.Vector3, string, string][] = [[r.a, 'Origen', r.origin], [r.b, 'Destino', r.dest]];
@@ -683,9 +694,9 @@ function hull(pts: [number, number][]) {
 }
 interface SBox { x: number; z: number; w: number; d: number; h: number }
 const SH_MATS = [0.17, 0.07, 0.045].map(o => new THREE.MeshBasicMaterial({ color: '#0F1B33', transparent: true, opacity: o, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
-function BakedShadows({ boxes }: { boxes: SBox[] }) {
+function BakedShadows({ boxes, flip = false }: { boxes: SBox[]; flip?: boolean }) {
   const geos = useMemo(() => {
-    const ox = -SUN[0] / SUN[1], oz = -SUN[2] / SUN[1];
+    const k = flip ? -1 : 1; const ox = -k * SUN[0] / SUN[1], oz = -k * SUN[2] / SUN[1]; // predio girado 180°: el sol llega del otro lado
     return [0, 0.7, 1.5].map(e => {
       const list = boxes.map(b => {
         const c: [number, number][] = [[b.x - b.w / 2, b.z - b.d / 2], [b.x + b.w / 2, b.z - b.d / 2], [b.x + b.w / 2, b.z + b.d / 2], [b.x - b.w / 2, b.z + b.d / 2]];
@@ -695,7 +706,7 @@ function BakedShadows({ boxes }: { boxes: SBox[] }) {
       });
       const g = mergeGeometries(list, false); list.forEach(x => x.dispose()); return g;
     });
-  }, [boxes]);
+  }, [boxes, flip]);
   useEffect(() => () => geos.forEach(g => g?.dispose()), [geos]);
   return <group userData={{ noMerge: true }}>{geos.map((g, i) => g && <mesh key={i} geometry={g} material={SH_MATS[i]} position={[0, 0.056, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2} raycast={() => null} />)}</group>;
 }
@@ -720,8 +731,10 @@ function Sun({ cx, cz, half, mapSize }: { cx: number; cz: number; half: number; 
  *  con FOV fijo, lo visible en el objetivo mide 2·d·tan(fov/2) de alto, igual a alto/zoom. */
 export const FOV = 30; const TAN = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
 const ISO = new THREE.Vector3(1, 0.95, 1.08).normalize();
+/** Mismo ángulo, del otro lado: para un depósito ubicado abajo de la calle (girado 180°). */
+const ISO_BACK = new THREE.Vector3(-ISO.x, ISO.y, -ISO.z);
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
-interface Frame { target: THREE.Vector3; zoom: number }
+interface Frame { target: THREE.Vector3; zoom: number; /** ángulo de la cámara (sin dato: el estándar) */ dir?: THREE.Vector3 }
 function CameraRig({ cmd, home, panel = 0, bottom = 0, top = 0, selected, routeFrame }: { cmd: CamCmd; home: (w: number, h: number) => Frame; panel?: number; bottom?: number; top?: number; selected: string | null; routeFrame: ((w: number, h: number) => Frame) | null }) {
   const ctl = useRef<OC>(null); const { camera, size, invalidate, scene } = useThree(); const cam = camera as THREE.PerspectiveCamera;
   const tw = useRef<gsap.core.Tween | null>(null); const first = useRef(true); const pend = useRef(false);
@@ -757,15 +770,15 @@ function CameraRig({ cmd, home, panel = 0, bottom = 0, top = 0, selected, routeF
   useEffect(() => () => { tw.current?.kill(); }, []);
   useEffect(() => {
     const c = ctl.current; if (!c) return;
-    if (first.current) { first.current = false; place(c, H.target.clone(), ISO, H.zoom); invalidate(); return; }
-    const T = H.target.clone(); go(() => T, H.zoom, 1.6, 0, ISO);
-  }, [H.target.x, H.target.z, H.zoom]); // eslint-disable-line
+    if (first.current) { first.current = false; place(c, H.target.clone(), H.dir ?? ISO, H.zoom); invalidate(); return; }
+    const T = H.target.clone(); go(() => T, H.zoom, 1.6, 0, H.dir ?? ISO);
+  }, [H.target.x, H.target.z, H.zoom, H.dir]); // eslint-disable-line
   useEffect(() => {
     const c = ctl.current; if (!c || !cmd.n) return; const here = c.target.clone(); const z = zoomNow();
     if (cmd.kind === 'in') go(() => here, Math.min(H.zoom * 7, z * 1.35), 0.5);
     else if (cmd.kind === 'out') go(() => here, Math.max(H.zoom * 0.35, z / 1.35), 0.5);
     else if (cmd.kind === 'left' || cmd.kind === 'right') go(() => here, z, 0.7, cmd.kind === 'left' ? 0.45 : -0.45);
-    else { const T = H.target.clone(); go(() => T, H.zoom, 1.2, 0, ISO); }
+    else { const T = H.target.clone(); go(() => T, H.zoom, 1.2, 0, H.dir ?? ISO); }
   }, [cmd]); // eslint-disable-line
   useEffect(() => {
     if (routeFrame) { const f = routeFrame(aw, ah); pend.current = false; go(() => f.target, f.zoom, 1.5); return; }
@@ -793,7 +806,8 @@ function CameraRig({ cmd, home, panel = 0, bottom = 0, top = 0, selected, routeF
 }
 
 export function WarehouseScene(p: SceneProps) {
-  const pos = useMemo(() => sitePositions(p.ds), [p.ds]);
+  const plan = useMemo(() => planOf(p.ds), [p.ds]);
+  const geo = useMemo(() => siteGeo(p.ds, plan), [p.ds, plan]);
   const forkMap = useMemo(() => opForklifts(p.ds), [p.ds]);
   const playing = useSimPlaying(); const animated = p.ds.mode === 'demo' && playing;
   const forced = useMemo(forcedTier, []); const [tier, setTier] = useState(() => forced ?? Math.min(1, Number(localStorage.getItem(MAX_KEY) ?? 0))); const T = TIERS[tier];
@@ -802,31 +816,35 @@ export function WarehouseScene(p: SceneProps) {
 
   const home = (w: number, h: number): Frame => {
     if (!single) {
-      const xs = p.ds.warehouses.flatMap(W => [pos[W.id][0] - W.layout.building.w / 2 - 20, pos[W.id][0] + W.layout.building.w / 2 + 16]);
+      const xs = p.ds.warehouses.flatMap(W => [geo[W.id].x - W.layout.building.w / 2 - 20, geo[W.id].x + W.layout.building.w / 2 + 16]);
       const lo = Math.min(...xs), hi = Math.max(...xs);
-      return { target: new THREE.Vector3((hi + lo) / 2, 0, ROAD_Z - 30), zoom: Math.max(1.5, Math.min(w, h * 1.55) / (hi - lo)) };
+      // todos arriba de la calle (estándar): encuadre de siempre; con depósitos de los dos lados, centrado en la calle
+      const ns = p.ds.warehouses.map(W => geo[W.id].n); const both = ns.includes(1) && ns.includes(-1);
+      const zspan = both ? Math.max(...p.ds.warehouses.map(W => 2 * (roadZ(W) + W.layout.building.d / 2))) * 1.15 : 0;
+      return { target: new THREE.Vector3((hi + lo) / 2, 0, ROAD_Z + (both ? 0 : 30 * ns[0])), zoom: Math.max(1.5, Math.min(w, h * 1.55) / Math.max(hi - lo, zspan)) };
     }
-    const [x, z] = pos[single.id]; const b = single.layout.building;
-    // el depósito protagonista: fachada, muelles y patio ocupan la pantalla
-    return { target: new THREE.Vector3(x, 0, z + b.d * 0.3 + 4), zoom: Math.max(2, Math.min(w, h * 1.45) / (b.w * 0.98 + 10)) };
+    const g = geo[single.id]; const b = single.layout.building;
+    // el depósito protagonista: fachada, muelles y patio ocupan la pantalla (del lado de abajo, la cámara lo mira desde la calle)
+    const t = toWorld(g, { x: 0, z: b.d * 0.3 + 4, h: 0 });
+    return { target: new THREE.Vector3(t.x, 0, t.z), zoom: Math.max(2, Math.min(w, h * 1.45) / (b.w * 0.98 + 10)), dir: g.n > 0 ? ISO_BACK : ISO };
   };
   // traslado: camión en ruta o traslado seleccionado → encuadre origen–destino con el recorrido
   const route = useMemo<RouteT | null>(() => {
     const s = p.selected; if (!s) return null; const [kind, id] = s.split(':');
     const tr = kind === 'trf' ? p.ds.transfers.find(t => t.id === id) : kind === 'truck' ? p.ds.transfers.find(t => t.truckId === id && TRANSIT.includes(t.status)) : undefined;
     if (!tr || !TRANSIT.includes(tr.status)) return null;
-    const gx = (wh: WarehouseId) => { const W = p.ds.warehouses.find(w => w.id === wh)!; return pos[wh][0] + gateX(W); };
+    const gx = (wh: WarehouseId) => geo[wh].gate;
     const a = gx(tr.origin), b = gx(tr.dest);
-    return { a: new THREE.Vector3(a, 0, ROAD_Z), b: new THREE.Vector3(b, 0, ROAD_Z), origin: p.ds.warehouses.find(w => w.id === tr.origin)!.name, dest: p.ds.warehouses.find(w => w.id === tr.dest)!.name, lane: ROAD_Z + (b > a ? LANE : -LANE) };
-  }, [p.selected, p.ds, pos]);
-  const routeFrame = route ? (w: number, h: number): Frame => ({ target: new THREE.Vector3((route.a.x + route.b.x) / 2, 0, ROAD_Z - 22), zoom: Math.min(w, h * 1.5) / (Math.abs(route.b.x - route.a.x) + 70) }) : null;
+    return { a: new THREE.Vector3(a, 0, ROAD_Z), b: new THREE.Vector3(b, 0, ROAD_Z), origin: p.ds.warehouses.find(w => w.id === tr.origin)!.name, dest: p.ds.warehouses.find(w => w.id === tr.dest)!.name, lane: ROAD_Z + (b > a ? LANE : -LANE), zc: ROAD_Z + 11 * (geo[tr.origin].n + geo[tr.dest].n) };
+  }, [p.selected, p.ds, geo]);
+  const routeFrame = route ? (w: number, h: number): Frame => ({ target: new THREE.Vector3((route.a.x + route.b.x) / 2, 0, route.zc), zoom: Math.min(w, h * 1.5) / (Math.abs(route.b.x - route.a.x) + 70) }) : null;
 
   // sombras: solo el área que se está mirando
   const sh = useMemo(() => {
-    if (single) { const [x, z] = pos[single.id]; const b = single.layout.building; return { cx: x + 4, cz: z + b.d * 0.25, half: Math.max(b.w, b.d + single.layout.yard.d) / 2 + 22 }; }
-    const xs = p.ds.warehouses.map(W => pos[W.id][0]); const zs = p.ds.warehouses.map(W => pos[W.id][1]);
+    if (single) { const g = geo[single.id]; const b = single.layout.building; const c = toWorld(g, { x: 4, z: b.d * 0.25, h: 0 }); return { cx: c.x, cz: c.z, half: Math.max(b.w, b.d + single.layout.yard.d) / 2 + 22 }; }
+    const xs = p.ds.warehouses.map(W => geo[W.id].x); const zs = p.ds.warehouses.map(W => geo[W.id].z);
     return { cx: (Math.min(...xs) + Math.max(...xs)) / 2, cz: (Math.min(...zs) + Math.max(...zs)) / 2 + 10, half: (Math.max(...xs) - Math.min(...xs)) / 2 + 70 };
-  }, [single, pos, p.ds.warehouses]);
+  }, [single, geo, p.ds.warehouses]);
   const dbg = useMemo(() => (import.meta.env.DEV ? new URLSearchParams(location.search) : new URLSearchParams()), []);
   const effects = [T.ao && <N8AO key="ao" aoRadius={3} distanceFalloff={1.2} intensity={2.2} color="#16213A" halfRes quality="performance" />, T.smaa && <SMAA key="aa" />, <ToneMapping key="tm" mode={ToneMappingMode.NEUTRAL} />].filter(Boolean) as JSX.Element[];
 
@@ -844,8 +862,8 @@ export function WarehouseScene(p: SceneProps) {
           desde el lado de la cámara, sin sombra (costo nulo) */}
       {!T.env && <directionalLight position={[100, 60, 108]} intensity={0.55} color="#FFFFFF" />}
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow position={[0, -0.02, 0]} geometry={UNIT_PLANE} scale={[2400, 2400, 1]} material={lamMat('#EEF1F6')} />
-      {p.ds.warehouses.map(W => <Site key={W.id} p={p} W={W} detail={p.scope === W.id} actors={!single || p.scope === W.id} pos={pos[W.id]} forkMap={forkMap} baked={T.shadow === 0} />)}
-      <Streets />
+      {p.ds.warehouses.map(W => <Site key={W.id} p={p} W={W} detail={p.scope === W.id} actors={!single || p.scope === W.id} g={geo[W.id]} forkMap={forkMap} baked={T.shadow === 0} />)}
+      <Streets plan={plan} />
       <TransitTrucks ds={p.ds} sel={p.selected} onSelect={p.onSelect} />
       {route && <Route r={route} />}
       <CameraRig cmd={p.cmd} home={home} panel={p.panelRight} bottom={p.panelBottom} top={p.panelTop} selected={p.selected} routeFrame={routeFrame} />

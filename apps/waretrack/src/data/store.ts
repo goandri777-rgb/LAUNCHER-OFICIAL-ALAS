@@ -4,13 +4,18 @@
 import { create } from 'zustand';
 import { useMemo } from 'react';
 import { get as idbGet, set as idbSet, del as idbDel } from 'idb-keyval';
-import type { Dataset, Scope } from '../domain/types';
+import type { Dataset, Scope, SitePlan } from '../domain/types';
+import { withAudit } from '../domain/ops';
 import { demoDataset, emptyDataset } from '../domain/seed';
 import { iso, periodRange, type Period, type Preset } from '../domain/calc';
 
 export type Mode = 'demo' | 'real';
 const KEY = (m: Mode) => `waretrack-alas:${m}`;
 const MODE_KEY = 'waretrack-alas:mode';
+/** Plano del predio: es el mismo lugar físico en DEMO y en REAL, así que se guarda aparte y se aplica a los dos. */
+const PLAN_KEY = 'waretrack-alas:plano';
+const storedPlan = (): SitePlan | null => { try { const p = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null'); return p && p.road && p.sites && Array.isArray(p.cross) ? p : null; } catch { return null; } };
+const withPlan = (ds: Dataset): Dataset => { const p = storedPlan(); return p ? { ...ds, plan: p } : ds; };
 
 export type Route = 'control' | 'mapa' | 'inventario' | 'inteligencia' | 'ventas' | 'sobrestock' | 'traslados' | 'trabajos' | 'recursos' | 'reportes' | 'config';
 
@@ -25,6 +30,8 @@ interface State {
   commit: (fn: (ds: Dataset) => Dataset, ok?: string) => boolean;
   replace: (ds: Dataset) => void;
   resetCurrent: () => Promise<void>;
+  /** Guarda el plano del predio (null = volver al estándar). */
+  savePlan: (plan: SitePlan | null) => void;
   go: (r: Route) => void;
   set: (p: Partial<Pick<State, 'scope' | 'preset' | 'custom' | 'categoryId' | 'query' | 'sheet' | 'transferDraft' | 'mapSel'>>) => void;
   notify: (text: string, kind?: 'ok' | 'err') => void;
@@ -43,12 +50,12 @@ export const useStore = create<State>((set, get) => ({
     const mode = (localStorage.getItem(MODE_KEY) as Mode) || 'demo';
     let ds = (await idbGet(KEY(mode))) as Dataset | undefined;
     if (!ds) { ds = mode === 'demo' ? demoDataset() : emptyDataset(); await idbSet(KEY(mode), ds); }
-    set({ ready: true, mode, ds });
+    set({ ready: true, mode, ds: withPlan(ds) });
     window.addEventListener('hashchange', () => set({ route: routeFromHash() }));
   },
   async reload() {
     const { mode, ds } = get(); clearTimeout(saveTimer); await idbSet(KEY(mode), ds);
-    const next = (await idbGet(KEY(mode))) as Dataset | undefined; if (next) set({ ds: next });
+    const next = (await idbGet(KEY(mode))) as Dataset | undefined; if (next) set({ ds: withPlan(next) });
     get().notify('Datos actualizados');
   },
   async setMode(m) {
@@ -56,7 +63,7 @@ export const useStore = create<State>((set, get) => ({
     clearTimeout(saveTimer); await idbSet(KEY(mode), ds);
     let next = (await idbGet(KEY(m))) as Dataset | undefined;
     if (!next) { next = m === 'demo' ? demoDataset() : emptyDataset(); await idbSet(KEY(m), next); }
-    localStorage.setItem(MODE_KEY, m); set({ mode: m, ds: next, sheet: null, transferDraft: null });
+    localStorage.setItem(MODE_KEY, m); set({ mode: m, ds: withPlan(next), sheet: null, transferDraft: null });
     get().notify(m === 'demo' ? 'Modo DEMO: datos de ejemplo' : 'Modo REAL: tus datos cargados');
   },
   commit(fn, ok) {
@@ -66,7 +73,11 @@ export const useStore = create<State>((set, get) => ({
   replace(ds) { set({ ds }); persist(get().mode, ds); },
   async resetCurrent() {
     const m = get().mode; await idbDel(KEY(m)); const ds = m === 'demo' ? demoDataset() : emptyDataset(); await idbSet(KEY(m), ds);
-    set({ ds, sheet: null }); get().notify(m === 'demo' ? 'DEMO regenerado' : 'Datos reales borrados');
+    set({ ds: withPlan(ds), sheet: null }); get().notify(m === 'demo' ? 'DEMO regenerado' : 'Datos reales borrados');
+  },
+  savePlan(plan) {
+    if (plan) localStorage.setItem(PLAN_KEY, JSON.stringify(plan)); else localStorage.removeItem(PLAN_KEY);
+    get().commit(d => { const { plan: _old, ...rest } = d; void _old; return withAudit(plan ? { ...rest, plan } : rest, 'configurar', 'plano', plan ? 'Plano del predio actualizado' : 'Plano del predio vuelto al estándar'); }, plan ? 'Plano guardado: el mapa ya usa la nueva ubicación' : 'Plano estándar restablecido');
   },
   go(r) { location.hash = '#/' + r; set({ route: r }); },
   set(p) { set(p); },

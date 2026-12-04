@@ -10,6 +10,7 @@ import { supabaseConfigured } from '../data/supabase';
 import { Btn, Card, Field, Modal, Pill, Table, inputCls, td, whName, n0, fdt } from '../ui/kit';
 import { PageHead } from '../ui/Shell';
 import { Banner } from './ImportWizard';
+import { SitePlanEditor } from './SitePlanEditor';
 
 const TH: { k: keyof Thresholds; l: string; h: string }[] = [
   { k: 'criticalDays', l: 'Stock crítico: cobertura ≤ (días)', h: 'Por debajo: stock crítico' },
@@ -34,8 +35,9 @@ export function SettingsPage() {
   const num = (v: string) => Math.max(0, +v || 0);
   return (
     <div className="space-y-4 p-5">
-      <PageHead title="Configuración" sub="Parámetros de análisis, escenario de cada depósito, usuarios y datos." />
+      <PageHead title="Configuración" sub="Plano del predio, parámetros de análisis, escenario de cada depósito, usuarios y datos." />
       {!editable && <Banner tone="amber">Tu perfil puede ver la configuración pero no modificarla.</Banner>}
+      <SitePlanEditor />
       <div className="grid grid-cols-2 gap-4 max-xl:grid-cols-1">
         <Card title="Clasificación y sobrestock" sub="Umbrales generales (se pueden ajustar por categoría abajo)" right={editable && <Btn kind="primary" small onClick={saveSettings}><Save size={14} />Guardar</Btn>}>
           <div className="grid grid-cols-2 gap-3">{TH.map(t => <Field key={t.k} label={t.l} hint={t.h}><input type="number" min={0} value={s[t.k]} onChange={e => setS({ ...s, [t.k]: num(e.target.value) })} className={inputCls} disabled={!editable} /></Field>)}</div>
