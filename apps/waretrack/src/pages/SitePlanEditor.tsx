@@ -73,6 +73,14 @@ export function SitePlanEditor() {
   const upCross = (id: string, p: Partial<PlanCross>, record = true) => edit({ ...plan, cross: plan.cross.map(c => (c.id === id ? { ...c, ...p } : c)) }, record);
   const props = plan.props ?? [];
   const upProp = (id: string, p: Partial<PlanProp>, record = true) => edit({ ...plan, props: props.map(q => (q.id === id ? { ...q, ...p } : q)) }, record);
+  const propOk = (q: PlanProp, list: PlanProp[]) => { const nm = propName(q, list); return !planIssues(ds, { ...plan, props: list }).some(i => i.level === 'error' && i.text.startsWith(nm + ' ')); };
+  const NUDGE = Array.from({ length: 31 * 31 }, (_, i) => ({ dx: ((i % 31) - 15) * 2, dz: (Math.floor(i / 31) - 15) * 2 })).sort((a, b) => Math.hypot(a.dx, a.dz) - Math.hypot(b.dx, b.dz));
+  /** Gira 90° sobre su centro; si así pisa una calle o un depósito, se corre al lugar libre más cercano (hasta 30). */
+  const rotProp = (q: PlanProp, rot90 = !q.rot90) => {
+    const base = { ...q, rot90: rot90 || undefined };
+    for (const { dx, dz } of NUDGE) { const nq = { ...base, x: q.x + dx, z: q.z + dz }; const list = props.map(x => (x.id === q.id ? nq : x)); if (propOk(nq, list)) { edit({ ...plan, props: list }); return; } }
+    upProp(q.id, { rot90: base.rot90 });
+  };
   const delProp = (id: string) => { edit({ ...plan, props: props.filter(q => q.id !== id) }); setSel(null); };
   /** Agrega un edificio del predio en el primer lugar libre cerca del centro de la vista (arriba de la calle). */
   const addProp = (kind: PropKind) => {
@@ -96,7 +104,12 @@ export function SitePlanEditor() {
   };
   const move = (e: RPE) => {
     const d = drag.current; if (!d) return; const w = svgPt(e);
-    if (d.kind === 'site') { const W = ds.warehouses.find(x => x.id === d.id); if (W) upSite(d.id, placeAt(W, w.x - d.dx, w.z - d.dz), false); }
+    if (d.kind === 'site') { const W = ds.warehouses.find(x => x.id === d.id); if (!W) return; const ps = eff.sites[W.id]; const c = ps.head ? plan.cross.find(x => x.id === ps.street) : undefined;
+      if (c) { // en la punta: mientras siga a la altura de la punta, se mueve la calle entera con el depósito
+        const sg = (ps.at ?? -1) < 0 ? -1 : 1; const hz = ROAD_Z + sg * (sg < 0 ? c.up : c.down) + sg * yardFront(W);
+        if (Math.abs(w.z - d.dz - hz) < 45) { upCross(c.id, { x: snap(clamp(w.x - d.dx - sg * gateX(W), -ROAD_MAX, ROAD_MAX)) }, false); return; }
+      }
+      upSite(d.id, placeAt(W, w.x - d.dx, w.z - d.dz), false); }
     else if (d.kind === 'prop') upProp(d.id, { x: snap(clamp(w.x - d.dx, -ROAD_MAX - 100, ROAD_MAX + 100)), z: snap(clamp(w.z - d.dz, ROAD_Z - 330, ROAD_Z + 330)) }, false);
     else if (d.kind === 'psize') { const q = props.find(x => x.id === d.id); if (q) { const m = PROP_MIN[q.kind];
       const ax = Math.abs(w.x - q.x) * 2, az = Math.abs(w.z - q.z) * 2; const along = q.rot90 ? az : ax, across = q.rot90 ? ax : az;
@@ -146,13 +159,15 @@ export function SitePlanEditor() {
     if (!editable || !sel || sel.kind === 'road') return; const k = e.shiftKey ? 10 : 1;
     if (sel.kind === 'prop') { const q = props.find(x => x.id === sel.id); if (!q) return;
       if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); delProp(q.id); return; }
+      if (e.key === 'r' || e.key === 'R') { e.preventDefault(); rotProp(q); return; }
       const mx = e.key === 'ArrowLeft' ? -k : e.key === 'ArrowRight' ? k : 0, mz = e.key === 'ArrowUp' ? -k : e.key === 'ArrowDown' ? k : 0;
       if (mx || mz) { e.preventDefault(); upProp(q.id, { x: q.x + mx, z: q.z + mz }); } return; }
     const dx = e.key === 'ArrowLeft' ? -k : e.key === 'ArrowRight' ? k : 0;
     const ps = sel.kind === 'site' ? eff.sites[sel.id] : undefined;
     if (ps?.street && ps.head) { // en la punta: arriba/abajo pasan al tramo de ese lado (si tiene largo)
       const c = plan.cross.find(x => x.id === ps.street); const sg = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
-      if (c && sg && (sg < 0 ? c.up : c.down) > 0) { e.preventDefault(); upSite(sel.id, { at: sg }); } return;
+      if (c && sg && (sg < 0 ? c.up : c.down) > 0) { e.preventDefault(); upSite(sel.id, { at: sg }); }
+      if (c && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); upCross(c.id, { x: c.x + (e.key === 'ArrowLeft' ? -k : k) }); } return;
     }
     if (ps?.street) { // sobre una transversal: arriba/abajo la corren por la calle; izquierda/derecha cambian de lado
       const dz = e.key === 'ArrowUp' ? -k : e.key === 'ArrowDown' ? k : 0;
@@ -201,6 +216,8 @@ export function SitePlanEditor() {
             {plan.cross.map(c => { const on = sel?.kind === 'cross' && sel.id === c.id;
               return <g key={c.id}>
                 {armsOf(c).filter(([, l]) => l > hw).map(([s, l]) => <rect key={s} x={c.x - CROSS_W / 2 - WALK} y={s < 0 ? ROAD_Z - l : ROAD_Z + hw} width={CROSS_W + 2 * WALK} height={l - hw} fill="#F7F8FB" />)}
+                {armsOf(c).filter(([, l]) => l > hw).map(([s, l]) => <rect key={'h' + s} x={c.x - CROSS_W / 2 - 6} y={s < 0 ? ROAD_Z - l : ROAD_Z + hw} width={CROSS_W + 12} height={l - hw} fill="transparent"
+                  className={editable ? 'cursor-ew-resize' : 'cursor-pointer'} onPointerDown={e => start({ kind: 'cross', id: c.id, dx: svgPt(e).x - c.x }, { kind: 'cross', id: c.id })(e)} />)}
                 {armsOf(c).filter(([, l]) => l > hw).map(([s, l]) => <rect key={'r' + s} x={c.x - CROSS_W / 2} y={s < 0 ? ROAD_Z - l : ROAD_Z + hw - 0.3} width={CROSS_W} height={l - hw + 0.3} fill={on ? '#AFC2EE' : '#C9D0EA'}
                   className={editable ? 'cursor-ew-resize' : 'cursor-pointer'} onPointerDown={e => start({ kind: 'cross', id: c.id, dx: svgPt(e).x - c.x }, { kind: 'cross', id: c.id })(e)} />)}
                 {c.round && <g className={editable ? 'cursor-ew-resize' : 'cursor-pointer'} onPointerDown={e => start({ kind: 'cross', id: c.id, dx: svgPt(e).x - c.x }, { kind: 'cross', id: c.id })(e)}>
@@ -215,7 +232,7 @@ export function SitePlanEditor() {
             {/* edificios del predio (debajo de los depósitos: se ven las superposiciones) */}
             {props.map(q => <PropShape key={q.id} q={q} plan={plan} name={propName(q, props)} sel={sel?.kind === 'prop' && sel.id === q.id} bad={badP(q)} editable={editable}
               onDown={e => { const w = svgPt(e); start({ kind: 'prop', id: q.id, dx: w.x - q.x, dz: w.z - q.z }, { kind: 'prop', id: q.id })(e); }}
-              onSize={start({ kind: 'psize', id: q.id }, { kind: 'prop', id: q.id })} />)}
+              onSize={start({ kind: 'psize', id: q.id }, { kind: 'prop', id: q.id })} onRot={e => { e.stopPropagation(); if (editable) rotProp(q); }} />)}
             {/* depósitos */}
             {ds.warehouses.map(W => <SiteShape key={W.id} W={W} g={geo[W.id]} sel={sel?.kind === 'site' && sel.id === W.id} bad={bad(W)} editable={editable}
               onDown={e => { const q = svgPt(e); start({ kind: 'site', id: W.id, dx: q.x - geo[W.id].x, dz: q.z - geo[W.id].z }, { kind: 'site', id: W.id })(e); }} />)}
@@ -245,6 +262,7 @@ export function SitePlanEditor() {
             {c && s.head ? <>
               <Grp label="Tramo"><Seg<PlanSide> value={tramo} onChange={v => { if (!editable || v === tramo) return; if ((v === 'arriba' ? c.up : c.down) > 0) upSite(selW.id, { at: v === 'arriba' ? -1 : 1 }); }}
                 options={[{ id: 'arriba', label: 'Arriba' }, { id: 'abajo', label: 'Abajo' }]} /></Grp>
+              <Row label="Posición de la calle a lo largo de la principal"><input type="number" step={1} disabled={!editable} value={c.x} onChange={e => upCross(c.id, { x: clamp(num(e.target.value, c.x), -ROAD_MAX, ROAD_MAX) })} className={inputCls} /></Row>
               <Row label="Largo de la transversal (lleva al portón)"><input type="number" step={5} min={0} disabled={!editable} value={at < 0 ? c.up : c.down} onChange={e => { const v = clamp(num(e.target.value, at < 0 ? c.up : c.down), 0, 230); upCross(c.id, at < 0 ? { up: v } : { down: v }); }} className={inputCls} /></Row>
             </> : c ? <>
               <Grp label="Lado de la transversal"><Seg<'izq' | 'der'> value={s.cside ?? 'izq'} onChange={v => editable && upSite(selW.id, { cside: v })} options={[{ id: 'izq', label: 'Izquierda' }, { id: 'der', label: 'Derecha' }]} /></Grp>
@@ -256,7 +274,7 @@ export function SitePlanEditor() {
               <Row label="Posición a lo largo de la calle"><input type="number" step={1} disabled={!editable} value={s.x} onChange={e => upSite(selW.id, { x: clamp(num(e.target.value, s.x), -ROAD_MAX, ROAD_MAX) })} className={inputCls} /></Row>
             </>}
             <Grp label="Tanque de agua"><Seg<'no' | 'izq' | 'der'> value={s.tower ?? 'no'} onChange={v => editable && upSite(selW.id, { tower: v === 'no' ? null : v })} options={[{ id: 'no', label: 'Sin' }, { id: 'izq', label: 'Izquierda' }, { id: 'der', label: 'Derecha' }]} /></Grp>
-            <p className="text-[11.5px] text-ink-500">{c && s.head ? 'En la punta: la calle termina en el portón y los camiones llegan de frente por la transversal, desde la calle principal.' : c ? 'Girado 90°: el portón mira a la transversal y sus camiones entran y salen por la punta de ese tramo.' : 'El portón siempre queda hacia la calle.'} Tanque: izquierda y derecha mirando el depósito desde su calle.</p>
+            <p className="text-[11.5px] text-ink-500">{c && s.head ? 'En la punta: la calle termina en el portón y los camiones llegan de frente por la transversal. Arrastrá el depósito de costado (o flechas izquierda/derecha) para correr la calle entera con él.' : c ? 'Girado 90°: el portón mira a la transversal y sus camiones entran y salen por la punta de ese tramo.' : 'El portón siempre queda hacia la calle.'} Tanque: izquierda y derecha mirando el depósito desde su calle.</p>
           </div>; })()}
           {selC && <div className="space-y-3 rounded-2xl bg-ink-50 p-3 ring-1 ring-ink-200">
             <div className="flex items-center justify-between"><span className="text-[13px] font-bold text-ink-900">Calle transversal {plan.cross.indexOf(selC) + 1}</span>
@@ -277,8 +295,8 @@ export function SitePlanEditor() {
                 <Row label={wall ? 'Largo' : 'Ancho'}><input type="number" step={1} min={m.w} disabled={!editable} value={selP.w} onChange={e => upProp(selP.id, { w: clamp(num(e.target.value, selP.w), m.w, wall ? 600 : 300) })} className={inputCls} /></Row>
                 {!wall && <Row label="Profundidad"><input type="number" step={1} min={m.d} disabled={!editable} value={selP.d} onChange={e => upProp(selP.id, { d: clamp(num(e.target.value, selP.d), m.d, 300) })} className={inputCls} /></Row>}
               </div>
-              <Grp label="Orientación"><Seg<'h' | 'v'> value={selP.rot90 ? 'v' : 'h'} onChange={v => editable && upProp(selP.id, { rot90: v === 'v' || undefined })} options={[{ id: 'h', label: wall ? 'Horizontal' : 'Normal' }, { id: 'v', label: wall ? 'Vertical' : 'Girado 90°' }]} /></Grp>
-              <p className="text-[11.5px] text-ink-500">{wall ? 'Donde la muralla cruza una calle se abre sola con un portón. Puede cerrar el predio por delante de los edificios.' : 'Arrastralo para moverlo; el círculo de la esquina cambia su tamaño. No puede quedar sobre una calle ni sobre un depósito.'}</p>
+              <Grp label="Orientación"><Seg<'h' | 'v'> value={selP.rot90 ? 'v' : 'h'} onChange={v => editable && (v === 'v') !== !!selP.rot90 && rotProp(selP, v === 'v')} options={[{ id: 'h', label: wall ? 'Horizontal' : 'Normal' }, { id: 'v', label: wall ? 'Vertical' : 'Girado 90°' }]} /></Grp>
+              <p className="text-[11.5px] text-ink-500">{wall ? 'Donde la muralla cruza una calle se abre sola con un portón. Puede cerrar el predio por delante de los edificios.' : 'Arrastralo para moverlo; el círculo de abajo cambia su tamaño y el azul de arriba lo gira 90° (tecla R). Si al girar pisa algo, se corre al lugar libre más cercano. No puede quedar sobre una calle ni sobre un depósito.'}</p>
             </div>; })()}
           {sel?.kind === 'road' && <div className="space-y-3 rounded-2xl bg-ink-50 p-3 ring-1 ring-ink-200">
             <div className="text-[13px] font-bold text-ink-900">Calle principal</div>
@@ -359,7 +377,11 @@ function SiteShape({ W, g, sel, bad, editable, onDown }: { W: Warehouse; g: Site
   </g>;
 }
 /** Edificio del predio visto desde arriba. La muralla se dibuja con sus portones (donde la cruza una calle). */
-function PropShape({ q, plan, name, sel, bad, editable, onDown, onSize }: { q: PlanProp; plan: SitePlan; name: string; sel: boolean; bad: boolean; editable: boolean; onDown: (e: RPE) => void; onSize: (e: RPE) => void }) {
+function RotHandle({ x, z, onDown }: { x: number; z: number; onDown: (e: RPE) => void }) {
+  return <g style={{ cursor: 'pointer' }} onPointerDown={onDown}><title>Girar 90° (tecla R)</title><circle cx={x} cy={z} r={7} fill="transparent" />
+    <circle cx={x} cy={z} r={4.2} fill="#0B4F8A" /><path d={`M ${x - 2} ${z + 1.2} A 2.2 2.2 0 1 1 ${x + 1.6} ${z + 1.6}`} stroke="#fff" strokeWidth={0.8} fill="none" /><path d={`M ${x + 2.6} ${z + 0.4} l -1 1.4 l -1.4 -0.8`} stroke="#fff" strokeWidth={0.8} fill="none" /></g>;
+}
+function PropShape({ q, plan, name, sel, bad, editable, onDown, onSize, onRot }: { q: PlanProp; plan: SitePlan; name: string; sel: boolean; bad: boolean; editable: boolean; onDown: (e: RPE) => void; onSize: (e: RPE) => void; onRot: (e: RPE) => void }) {
   const b = propBox(q); const stroke = bad ? '#DC2626' : sel ? '#0B4F8A' : '#94A3B8'; const cur = editable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer';
   if (q.kind === 'muralla') {
     const half = q.w / 2; const gaps = wallGaps(q, plan); const segs: [number, number][] = []; let a = -half;
@@ -372,6 +394,7 @@ function PropShape({ q, plan, name, sel, bad, editable, onDown, onSize }: { q: P
         {gaps.map(([g0, g1]) => { const m = P((g0 + g1) / 2); return <text key={g0} x={m.x} y={m.z + (q.rot90 ? 0 : -3)} textAnchor="middle" fontSize={4.6} fontWeight={800} fill="#9A4B2A" pointerEvents="none">PORTÓN</text>; })}
       </g>
       {sel && editable && <Handle x={end.x} z={end.z} cursor={q.rot90 ? 'ns-resize' : 'ew-resize'} title="Largo de la muralla" onDown={onSize} />}
+      {sel && editable && <RotHandle x={q.x} z={q.z + (q.rot90 ? 0 : -8)} onDown={onRot} />}
     </g>;
   }
   const corp = q.kind === 'corporativo'; const w = b.x1 - b.x0, d = b.z1 - b.z0;
@@ -384,5 +407,6 @@ function PropShape({ q, plan, name, sel, bad, editable, onDown, onSize }: { q: P
       <text x={q.x} y={q.z + 2} textAnchor="middle" fontSize={Math.min(6.5, w / 7)} fontWeight={800} fill="#132437" pointerEvents="none">{corp ? 'CORPORATIVO' : 'FÁBRICA'}</text>
     </g>
     {sel && editable && <Handle x={b.x1} z={b.z1} cursor="nwse-resize" title="Tamaño" onDown={onSize} />}
+    {sel && editable && <RotHandle x={b.x1} z={b.z0} onDown={onRot} />}
   </g>;
 }

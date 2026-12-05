@@ -20,7 +20,7 @@ La referencia visual está en `docs/referencias/waretrack.jpg`. Se tomó como gu
 
 **Reglas de patio** (un planificador para todo el mapa, `planAll`; cada depósito tiene tres recursos: patio, barrera y boca del portón):
 - El patio es de **un solo carril**: maniobra un camión por vez. Si uno terminó de cargar y el patio está ocupado, queda en **Listo · espera patio libre**.
-- La barrera atiende **de a un camión** y el control dura unos segundos. La barrera sube sola cuando el camión va a pasar y baja cuando termina de cruzar (`GateArm`).
+- La entrada atiende **de a un camión**: frena un segundo y entra cuando el patio está libre. Desde el 6 dic 2026 los depósitos **no tienen portería ni brazo de barrera** (pedido del usuario); "barrera" queda como nombre interno del recurso de entrada en el planificador.
 - La **boca del portón** no se comparte: el que llega se demora en la ruta hasta que el que sale ya dobló a la calle, y no se queda esperando en la barrera con la cola atravesada en la calle.
 - **Cada depósito recibe y despacha por su extremo de la calle** (Central por la izquierda, Luque-Sanber por la derecha). Los camiones entran y salen del mapa en el fin de la calle, achicándose suave; nunca aparecen ni desaparecen a mitad de calle ni pasan por delante del otro depósito.
 - Los **traslados** salen por el portón de origen y entran por el de destino. Al salir reservan el patio y la boca de su depósito; desde ese momento también reservan la barrera y el patio del destino para cuando lleguen. Se pierden de vista recién al pasar la barrera del destino (están adentro, descargando).

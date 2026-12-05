@@ -21,7 +21,7 @@ import { TRANSIT } from '../domain/calc';
 import type { Dataset, Transfer, Truck, Warehouse } from '../domain/types';
 import { dockRoute, gateX, planOf, poseOn, runAt, siteGeo, toLocal, transitRoute, turnAhead, yardFront, type DockRoute, type Pose, type Run, type TransitRoute } from './yard';
 
-export const SIM = { perPallet: 9, pallets: 6, gateCheck: 2.5, horizon: 7200 };
+export const SIM = { perPallet: 9, pallets: 6, gateCheck: 1, horizon: 7200 };
 export type Phase = 'llegando' | 'porton' | 'ingresando' | 'atracando' | 'operando' | 'listo' | 'saliendo' | 'fuera';
 interface Seg { ph: Phase; t0: number; t1: number }
 interface Plan {
@@ -206,7 +206,7 @@ export const ARRIVING: Phase[] = ['llegando', 'porton', 'ingresando', 'atracando
 
 export const PHASE_LABEL = (s: TruckSim) =>
   s.phase === 'llegando' ? (s.k < 0.6 ? 'En camino' : 'Llegando al portón')
-    : s.phase === 'porton' ? 'En portón · control'
+    : s.phase === 'porton' ? 'En la entrada'
       : s.phase === 'ingresando' ? 'Ingresando al patio'
         : s.phase === 'atracando' ? 'Atracando'
           : s.phase === 'operando' ? `${s.op === 'carga' ? 'Cargando' : 'Descargando'}${s.done !== null ? ` ${s.done}/${s.total}` : ''}`

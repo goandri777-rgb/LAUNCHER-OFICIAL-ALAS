@@ -23,7 +23,7 @@ import { dockX, locationSlot, stagingSlots, LEVEL_H, zoneCell, type Slot } from 
 import { arrowTex, asphaltTex, blueWallTex, concreteTex, cartonTex, crateTex, doorTex, floorTex, numberTex, whiteWallTex, woodTex } from './textures';
 import { Batch, TOY_METAL, TOY_ROUGH, UNIT_PLANE, basicMat, lamMat, setCheap, setMetalScale, stdMat, useCheap } from './batch';
 import { Blob, Bollard, Box, Car, Cyl, Dumpster, ForkliftModel, PAL, PalletModel, Pin, Plane, RB, REG, Round, SelectBox, TruckModel } from './models';
-import { PHASE_LABEL, SIM, gateShouldOpen, opForklifts, simNow, transitSim, transitsOf, truckDrive, truckSim, useSimPlaying } from './sim';
+import { PHASE_LABEL, SIM, opForklifts, simNow, transitSim, transitsOf, truckDrive, truckSim, useSimPlaying } from './sim';
 import { CROSS, CROSS_W, ROAD_Z, SITE_BACK, SITE_PAD, TOY, WALK, gateX, mainProf, planOf, poseOn, propBox, roundIsland, roundPave, siteBoxes, siteGeo, toWorld, transitRoute, type Box as SiteBox, type SiteGeo } from './yard';
 import { DockCanopy, GableRoof, WaterTower, roofRise, styleOf } from './architecture';
 import { PerfProbe } from './perf';
@@ -330,17 +330,6 @@ function SimTruck({ t, c, sel, onSel }: { t: TruckT; c: DockCtx; sel: boolean; o
 
 /** Barrera del portón: sube sola cuando un camión está por pasar y baja cuando terminó de pasar.
  *  Movimiento amortiguado (no instantáneo), como un brazo motorizado. */
-function GateArm({ W, ds, trucks, at }: { W: Warehouse; ds: Dataset; trucks: TruckT[]; at: [number, number, number] }) {
-  const arm = useRef<THREE.Group>(null); const ang = useRef(0);
-  useFrame((_, dt) => {
-    const want = ds.mode === 'demo' && trucks.length && gateShouldOpen(W, ds) ? 1.42 : 0;
-    ang.current += (want - ang.current) * (1 - Math.exp(-Math.min(dt, 0.1) * (want ? 4.5 : 3)));
-    if (arm.current) arm.current.rotation.z = -ang.current;
-  });
-  return <group position={at} userData={{ noMerge: true }}>
-    <group ref={arm}>{[0, 1, 2, 3].map(i => <mesh key={i} geometry={UNIT_BOX_GEO} material={stdMat({ color: i % 2 ? '#FFFFFF' : PAL.red, rough: 0.5 })} position={[-0.65 - i * 1.3, 0, 0]} scale={[1.3, 0.14, 0.14]} castShadow />)}</group>
-  </group>;
-}
 
 /** Autoelevador que carga/descarga el camión pallet a pallet (DEMO). Sigue el mismo reloj que el camión.
  *  Todo se mueve por refs: ningún setState por cuadro. */
@@ -470,7 +459,7 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
 
   return (
     <group position={[g.x, 0, g.z]} rotation={[0, g.rot, 0]} onPointerMissed={() => detail && p.onSelect(null)}>
-      {/* plataforma, patio, demarcación, cerco, portón, garita y entorno (todo fusionado) */}
+      {/* plataforma, patio, demarcación, cordón y entorno (todo fusionado). Sin portería ni barrera: pedido del usuario (6 dic 2026) */}
       <Batch>
         <Plane p={[0, 0.012, (yf - b.d / 2 - SITE_BACK) / 2]} s={[b.w + 2 * SITE_PAD, yf + b.d / 2 + SITE_BACK]} color={C.ground} lam />
         <Plane p={[0, 0.03, b.d / 2 + yard.d / 2]} s={[yard.w, yard.d]} map={yardTex} color={C.yard} lam />
@@ -488,13 +477,6 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
         {/* límite del patio: cordón bajo y macizo (estilo maqueta; el cerco translúcido con postes se veía fotográfico) */}
         {[-1, 1].map(s => <Round key={'fn' + s} p={[s * (yard.w / 2 + 0.4), 0.3, b.d / 2 + yard.d / 2]} s={[0.5, 0.6, yard.d]} rad={0.24} color="#F7F9FC" />)}
         <Round p={[(-yard.w / 2 + gx - 4.6) / 2, 0.3, yf + 0.3]} s={[gx - 4.6 + yard.w / 2, 0.6, 0.5]} rad={0.24} color="#F7F9FC" />
-        <group position={[gx + 6.5, 0, yf - 1.8]}>
-          <Box p={[0, 1.45, 0]} s={[3.2, 2.9, 2.8]} map={whiteWallTex(1)} />
-          <Box p={[0, 3.05, 0]} s={[3.8, 0.3, 3.4]} color={PAL.blue} />
-          <Box p={[-1.62, 1.8, 0]} s={[0.04, 1.0, 2.0]} color="#8FA9DE" cast={false} />
-          <Box p={[-1.7, 0.55, 1.2]} s={[0.3, 1.1, 0.3]} color="#E2E8F0" />
-          {!lo && [[-1.9, 1.9], [1.9, 1.9]].map(([x, z], i) => <Bollard key={i} p={[x, 0, z]} />)}
-        </group>
         {/* estacionamiento del personal, residuos, pallets vacíos (equipamiento, no stock) */}
         {!lo && <>
           {[0, 1, 2, 3, 4].map(i => <Box key={'pk' + i} p={[-b.w / 2 - 15.5, 0.045, -b.d / 2 + 11.4 + i * 3.2]} s={[5, 0.02, 0.12]} color="#FFFFFF" cast={false} recv={false} />)}
@@ -529,7 +511,6 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
         if (f.status === 'en_uso' && z && z.kind !== 'muelle') return detail ? <ZoneForklift key={f.id} f={f} z={z} demo={demo} idx={k} sel={sel === 'fork:' + f.id} onSel={S('fork:' + f.id)} /> : null;
         const i = parkI++; return <StaticForklift key={f.id} f={f} pos={[b.w / 2 - 2 - i * 2.3, 0, b.d / 2 + 3.2]} rot={Math.PI * 0.92} sel={sel === 'fork:' + f.id} onSel={S('fork:' + f.id)} />;
       })}
-      <GateArm W={W} ds={ds} trucks={actors ? docked : []} at={[gx + 6.5 - 1.6, 1.05, yf - 1.8 + 1.2]} />
       {!detail && <SitePin p={p} W={W} y={b.h + 7} />}
       {detail && <YardReception p={p} W={W} />}
       {detail && <InboundPins p={p} W={W} />}
