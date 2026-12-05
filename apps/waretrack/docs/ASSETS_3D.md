@@ -6,12 +6,12 @@ La referencia visual está en `docs/referencias/waretrack.jpg`. Se tomó como gu
 
 | Elemento | Archivo | Estado actual | Pendiente para la versión final |
 |---|---|---|---|
-| Camión de caja | `models.tsx` → `TruckModel` | Cabina adelantada (azul en flota propia, blanca en terceros), parabrisas, parrilla, faros, espejos, ruedas duales traseras, puertas que se abren al operar. Caja con **logo oficial ALAS** (`public/logo-alas.png`) o con el nombre del transportista | GLB con medidas reales de la flota |
-| Autoelevador | `models.tsx` → `ForkliftModel` | Amarillo, contrapeso, tanque de gas, techo de protección, mástil con cadenas y cilindros, horquillas animadas, baliza y luz azul de seguridad en el piso. Lleva **operario con chaleco y casco** | GLB de la marca usada |
-| Pallet + carga | `models.tsx` → `PalletModel`, `Scene.tsx` → `Pallets` | Pallet con estructura real (tablas, tacos y largueros); carga en cajas de cartón apiladas 2×2 o cajones de madera (ubicaciones de piso). La altura sigue la cantidad real de la ubicación | Variantes por tipo de carga |
-| Edificio | `Scene.tsx` → `Building`, `architecture.tsx` | Según las **fotos reales** de los depósitos: chapa blanca, techo a dos aguas gris claro con lucernarios, canaletas y hastiales, marquesina corrida sobre los muelles, puertas cortafuego rojas. Dos estilos (`layout.style`): *moderno* (todo blanco, remates grises) y *clásico* (zócalo de ladrillo y faja azul). Sin edificio corporativo (quitado a pedido). **Tanque de agua** en la esquina de Central como en la foto: columna blanca con "ALAS" en vertical y tanque con el triángulo del logo (`layout.tower`). Muelles con marco azul, sello, nivelador, topes y número; portón que sube cuando el camión opera | Dimensiones reales de cada depósito (hoy son **medidas de escena** en `src/domain/seed.ts`) y cuál edificio de la foto es cada depósito |
+| Camión de caja | `models.tsx` → `TruckModel` | Estilizado: cabina adelantada (azul en flota propia, blanca en terceros), parabrisas mate, faros, espejos simples, ruedas duales traseras, puertas que se abren al operar. Caja blanca con **logo oficial ALAS** (`public/logo-alas.png`) o con el nombre del transportista | GLB con medidas reales de la flota |
+| Autoelevador | `models.tsx` → `ForkliftModel` | Estilizado: cuerpo amarillo, mástil y contrapeso gris azulado, techo de protección redondeado, horquillas animadas, baliza y luz azul de seguridad en el piso. Lleva **operario con casco** | GLB de la marca usada |
+| Pallet + carga | `models.tsx` → `PalletModel`, `Scene.tsx` → `Pallets` | Base de madera maciza (un bloque, sin tablas sueltas) y cajas de cartón 2×2 o cajones de madera (ubicaciones de piso). La altura sigue la cantidad real de la ubicación | Variantes por tipo de carga |
+| Edificio | `Scene.tsx` → `Building`, `architecture.tsx` | Dirección de arte "maqueta" (5 dic): muros laterales y techo de **chapa azul** con nervios suaves, fachada de muelles blanca, remates y canaletas blancos, techo limpio a dos aguas, marquesina corrida sobre los muelles, puertas cortafuego rojas. Los dos depósitos usan el mismo lenguaje (`layout.style` ya no cambia el aspecto). **Tanque de agua** en la esquina de Central con "ALAS" en vertical y el triángulo del logo (`layout.tower`). Muelles con marco azul, sello, nivelador, topes amarillos y número; portón que sube cuando el camión opera | Dimensiones reales de cada depósito (hoy son **medidas de escena** en `src/domain/seed.ts`) |
 | Racks | `Scene.tsx` → `Racks` | Instanciados: parantes azules, largueros naranjas y bandejas | — |
-| Entorno | `models.tsx`, `Scene.tsx` → `Site` | Playa de camiones estacionados, columnas de luz, contenedor de residuos, franja peatonal amarilla frente a los muelles, flechas y línea de pare, calles con veredas. **Playa de recepción** con lo pendiente de ubicación y pines de traslados entrantes y de mantenimiento (datos reales, sin inventar) | — |
+| Entorno | `models.tsx`, `Scene.tsx` → `Site`, `DecorPallets` | Playa de camiones estacionados, columnas de luz, franja peatonal amarilla frente a los muelles, flechas y línea de pare, calles con veredas. **Pallets decorativos** en bloques compactos junto al patio (no se pueden tocar, no son stock y esquivan calles, tanque y otros depósitos). **Playa de recepción** con lo pendiente de ubicación y pines de traslados entrantes y de mantenimiento (datos reales, sin inventar) | — |
 | Selección | `models.tsx` → `SelectBox`, `Pin` | Esquineros azules, base que pulsa, etiqueta flotante; etiqueta azul sobre cada depósito (nombre, unidades y alertas) | — |
 
 ## Simulación de muelles (solo DEMO)
@@ -49,11 +49,21 @@ Además de los camiones, un autoelevador por sector hace en DEMO un ciclo de gua
 
 ## Vista y escala
 
-- **Cámara en perspectiva** con campo visual de 30° (`CameraRig` en `Scene.tsx`). Los encuadres se siguen expresando como "zoom" (píxeles por metro) y se convierten a distancia. Los planos de recorte y la niebla se ajustan a la distancia, así el horizonte se funde con el fondo.
+- **Cámara casi isométrica**: perspectiva con campo visual de 14° (`FOV` en `Scene.tsx`), desde lejos y en ángulo elevado fijo, así las líneas paralelas casi no fugan (aspecto de maqueta). Si se quiere isométrica pura (ortográfica), es un cambio acotado en `CameraRig`. Los encuadres se siguen expresando como "zoom" (píxeles por metro) y se convierten a distancia. Los planos de recorte y la niebla se ajustan a la distancia, así el horizonte se funde con el fondo.
 - **Escala de maqueta** (`TOY = 1.2`): camiones, autoelevadores de muelle y pallets del patio se dibujan un 20 % más grandes que el edificio, al estilo diorama. Los autoelevadores entre racks quedan a escala real para que entren en los pasillos.
 - La playa de recepción va entre el cerco y el carril del muelle 1. Los camiones de ese muelle maniobran hacia la derecha, así que no la pisan.
-- Sin árboles, sin pasto verde y sin edificios vecinos (pedido del usuario, ratificado el 4 dic). Sin logos en los galpones; el tanque de Central sí lleva la marca, como el real (foto del usuario, 4 dic). Sin contenedores en el piso. Colores: chapa blanca y gris, acentos azul ALAS #0B4F8A / #1466B0.
+- Sin árboles, sin pasto verde y sin edificios vecinos (pedido del usuario, ratificado el 4 dic). Sin logos en los galpones; el tanque de Central sí lleva la marca, como el real (foto del usuario, 4 dic). Sin contenedores en el piso. Los pallets decorativos sí se pidieron (5 dic), aceptando que se pueden confundir con stock.
 - Nada flota con `backdrop-blur` sobre el 3D: cada desenfoque sobre un canvas que se redibuja cada cuadro bajó la vista de Central de 60 a 41 FPS en la GT 710.
+
+## Dirección de arte (5 dic 2026)
+
+Maqueta digital estilizada, guiada por `docs/referencias/waretrack.jpg`:
+
+- **Paleta**: chapa azul `#4174E4` / techo `#5585EE`, fachada blanca `#FAFBFD`, pavimento gris muy claro (`#E4E8EF` patio, `#EEF1F6` suelo), calle lavanda clara `#CDD2EC`, autoelevadores amarillos `#F7C21B`, madera `#D7A86E`, cartón `#F2E2C6`. Las texturas del piso y la calle son blancas y el color lo pone el material, así la calle y la rotonda tienen el mismo tono.
+- **Materiales**: todos mate o satinados. `stdMat` (`batch.tsx`) impone rugosidad mínima 0,66 y metalicidad máxima 0,04 (`TOY_ROUGH` / `TOY_METAL`); sin reflejos metálicos ni texturas fotográficas.
+- **Luz**: hemisférica blanca con rebote frío claro, sol cálido suave y luz de relleno para que el lado en sombra quede azul medio y no negro. Sombras de contacto suaves (`shadow-radius` 7, intensidad 0,62) en *medio*; en *bajo*, sombras precalculadas en 4 capas difusas.
+- **Modelos**: se sacó detalle que ensuciaba sin sumar (barras, cadenas, rejillas, guardabarros, lucernarios, equipos de techo, ladrillo). Camiones, autoelevadores, pallets y cajas comparten bordes redondeados y la misma paleta.
+- **Animación**: la cámara y los paneles usan GSAP con curvas suaves (ver *Animaciones*).
 
 ## Rendimiento
 
@@ -61,12 +71,12 @@ Medido en la PC de referencia (NVIDIA GT 710, 1920×1080), en las mismas 4 vista
 
 | Vista | Antes | Después |
 |---|---|---|
-| General (2 depósitos) | 7 FPS | 60 FPS · 297 llamadas de dibujo |
-| Depósito Central | 6 FPS · 1.314 llamadas de dibujo · 672 mil triángulos | 60 FPS · 230 llamadas de dibujo · 83 mil triángulos |
+| General (2 depósitos) | 7 FPS | 60 FPS · 172 llamadas de dibujo |
+| Depósito Central | 6 FPS · 1.314 llamadas de dibujo · 672 mil triángulos | 60 FPS · 146 llamadas de dibujo · 83 mil triángulos |
 | Camión seleccionado | 6 FPS | 60 FPS |
 | Mapa de inteligencia | 7 FPS | 60 FPS |
 
-"Después" es a resolución completa (antes de la corrección de nitidez la calidad baja dibujaba al 80 % y se veía borroso).
+"Después" es a resolución completa, con el estilo maqueta (5 dic) y con la calidad ya estabilizada (unos 30 s después de abrir) (antes de la corrección de nitidez la calidad baja dibujaba al 80 % y se veía borroso).
 
 Qué se hizo:
 
@@ -78,11 +88,11 @@ Qué se hizo:
   - *medio*: sombras y suavizado de bordes.
   - *alto*: mapa de entorno, sombras suaves y oclusión ambiental.
 
-  La escena arranca en *bajo* y sube sola si la PC lo permite. Si una ventana de 2 s promedia más de 24 ms, baja de nivel y recuerda ese límite en esa PC. Se puede forzar con `?q=bajo|medio|alto`.
+  La escena arranca en *bajo* y sube sola si la PC lo permite. Si una ventana de 2 s promedia más de 24 ms, o dos seguidas más de 18,5 ms, baja de nivel y recuerda ese límite en esa PC. En la GT 710 el nivel *alto* da unos 19 FPS, por eso la escena se queda en *bajo* o *medio*. Se puede forzar con `?q=bajo|medio|alto`.
 - **Sin redibujar en reposo**: la escena solo se redibuja continuamente mientras la simulación DEMO corre. Si no, únicamente al mover la cámara o cuando algo cambia.
 - **Sin estado de React por cuadro**: las animaciones mueven los objetos por referencia.
 
-**Texturas**: se dibujan en canvas a 512 px o más (los carteles y los remolques a 2048 px), con mipmaps y filtrado anisotrópico. Chapa trapezoidal con cresta, flancos y valle; juntas de paneles; portones con ventanas; madera con veta, nudos y clavos; cajas con cinta, etiqueta y código de barras; hormigón con juntas de corte.
+**Texturas**: se dibujan en canvas a 512 px o más (los carteles y los remolques a 2048 px), con mipmaps y filtrado anisotrópico. Estilizadas, de colores planos: chapa en dos tonos con un filo claro, portones de paneles con franja de ventanas, madera en 4 tablas, cajas con cinta y etiqueta blanca, piso con juntas apenas marcadas. Sin ruido ni granulado.
 
 ## Animaciones (GSAP)
 

@@ -18,13 +18,12 @@ import type { OrbitControls as OC } from 'three-stdlib';
 import type { Dataset, Scope, WarehouseId, Truck as TruckT, Forklift as ForkliftT, ZoneLayout, Warehouse, SitePlan, PlanCross } from '../domain/types';
 import { STATUS_META, TRANSIT, type StockStatus } from '../domain/calc';
 import { dockX, locationSlot, stagingSlots, LEVEL_H, zoneCell, type Slot } from './layout';
-import { arrowTex, asphaltTex, concreteTex, cartonTex, crateTex, doorTex, floorTex, numberTex, whiteWallTex, woodTex } from './textures';
-import { Batch, UNIT_PLANE, basicMat, lamMat, setCheap, setMetalScale, stdMat, useCheap } from './batch';
-import { Blob, Bollard, Box, Car, Cyl, Dumpster, ForkliftModel, LightPole, PAL, PalletModel, Pin, Plane, REG, SelectBox, TruckModel } from './models';
+import { arrowTex, asphaltTex, blueWallTex, concreteTex, cartonTex, crateTex, doorTex, floorTex, numberTex, whiteWallTex, woodTex } from './textures';
+import { Batch, TOY_METAL, TOY_ROUGH, UNIT_PLANE, basicMat, lamMat, setCheap, setMetalScale, stdMat, useCheap } from './batch';
+import { Blob, Bollard, Box, Car, Cyl, Dumpster, ForkliftModel, LightPole, PAL, PalletModel, Pin, Plane, RB, REG, SelectBox, TruckModel } from './models';
 import { PHASE_LABEL, SIM, gateShouldOpen, opForklifts, simNow, transitSim, transitsOf, truckDrive, truckSim, useSimPlaying } from './sim';
-import { CROSS, CROSS_W, ROAD_Z, SITE_BACK, SITE_PAD, TOY, WALK, gateX, mainProf, planOf, poseOn, roundIsland, roundPave, siteBoxes, siteGeo, toWorld, transitRoute, type SiteGeo } from './yard';
+import { CROSS, CROSS_W, ROAD_Z, SITE_BACK, SITE_PAD, TOY, WALK, gateX, mainProf, planOf, poseOn, roundIsland, roundPave, siteBoxes, siteGeo, toWorld, transitRoute, type Box as SiteBox, type SiteGeo } from './yard';
 import { DockCanopy, GableRoof, WaterTower, roofRise, styleOf } from './architecture';
-import { brickTex } from './textures';
 import { PerfProbe } from './perf';
 import { gsap, Pop, reduced } from '../ui/motion';
 
@@ -34,11 +33,15 @@ export interface SceneProps {
   ds: Dataset; scope: Scope; intel: boolean; interior: boolean; visible: Set<StockStatus> | null;
   status: StatusMaps; selected: string | null; onSelect: (key: string | null) => void; cmd: CamCmd; highlight?: Set<string>;
   /** píxeles que tapa un panel a la derecha / abajo: se corre el encuadre la mitad */ panelRight?: number; panelBottom?: number; panelTop?: number;
+  /** (interno) zonas del mundo ocupadas por otros predios y calles: ahí no van pallets de adorno */ keepOut?: Record<string, SiteBox[]>;
 }
 
 /* ROAD_Z, LANE, TOY y gateX viven en yard.ts (los comparte la simulación). Los autoelevadores dentro de los
  * racks quedan a escala real para que entren en los pasillos. */
-const C = { rack: '#2457D6', beam: '#F08A24', dim: '#DCE2EA', yellow: '#F5B800', road: '#C9D0EA', walk: '#F7F8FB', ground: '#ECEFF5', yard: '#E3E7EF' };
+/* Paleta maqueta (5 dic 2026): azul intenso para edificios, blanco para fachadas, gris muy claro para el pavimento,
+ * amarillo para autoelevadores y demarcación. Sin negros dominantes. */
+const C = { rack: '#2F62D6', beam: '#F59E2E', dim: '#DCE2EA', yellow: '#F7C21B', road: '#CDD2EC', walk: '#F8F9FC', ground: '#EEF1F6', yard: '#E4E8EF' };
+const BLUE = '#3A6CE0', BLUE_D = '#3060CF', WHITE = '#F5F7FB';
 const RANK: StockStatus[] = ['CRITICO', 'SOBRESTOCK', 'SIN_MOVIMIENTO', 'BAJA', 'ALTA', 'NORMAL', 'SIN_HISTORIAL'];
 const worst = (a: StockStatus, b: StockStatus) => (RANK.indexOf(a) <= RANK.indexOf(b) ? a : b);
 /** Tanque de agua: esquina delantera izquierda del predio, donde antes estaban los contenedores. */
@@ -93,7 +96,7 @@ interface IBox { x: number; y: number; z: number; sx: number; sy: number; sz: nu
 function Boxes({ items, geo, map, onClick, onHover, cast = true, rough = 0.75, metal = 0.02 }: { items: IBox[]; geo?: THREE.BufferGeometry; map?: THREE.Texture; onClick?: (i: number, e: ThreeEvent<MouseEvent>) => void; onHover?: (i: number | null) => void; cast?: boolean; rough?: number; metal?: number }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const cheap = useCheap();
-  const mat = useMemo(() => cheap ? new THREE.MeshLambertMaterial({ map: map ?? null }) : new THREE.MeshStandardMaterial({ map: map ?? null, roughness: rough, metalness: metal }), [map, rough, metal, cheap]);
+  const mat = useMemo(() => cheap ? new THREE.MeshLambertMaterial({ map: map ?? null }) : new THREE.MeshStandardMaterial({ map: map ?? null, roughness: Math.max(rough, TOY_ROUGH), metalness: Math.min(metal, TOY_METAL) }), [map, rough, metal, cheap]);
   useEffect(() => () => mat.dispose(), [mat]);
   useLayoutEffect(() => {
     const m = ref.current; if (!m) return; const o = new THREE.Object3D(); const c = new THREE.Color();
@@ -129,14 +132,12 @@ function DockDoor({ open }: { open: () => boolean }) {
 
 const pilasters = (len: number) => { const n = Math.max(1, Math.floor(len / 8)); return Array.from({ length: n - 1 }, (_, i) => -len / 2 + (i + 1) * (len / n)); };
 function Building({ W, tower, interior, lo, docksOpen, onPick, onDock, sel }: { W: Warehouse; tower: SiteGeo['tower']; interior: boolean; lo: boolean; docksOpen: (i: number) => boolean; onPick: () => void; onDock: (i: number) => void; sel: string | null }) {
-  const { w, d, h } = W.layout.building; const t = 0.4; const low = 1.4; const style = styleOf(W); const cl = style === 'clasico';
-  const trim = cl ? PAL.blue : '#C3CBD5'; const BR = 3.0; // alto del zócalo de ladrillo
+  const { w, d, h } = W.layout.building; const t = 0.4; const low = 1.4; const style = styleOf(W);
+  const trim = WHITE; // remates blancos sobre la chapa azul (estilo maqueta)
   const docks = Array.from({ length: W.layout.docks }, (_, i) => dockX(W.layout, i));
-  const bw = useMemo(() => { const x = whiteWallTex(Math.round(d / 3)).clone(); x.needsUpdate = true; return x; }, [d]);
-  const bb = useMemo(() => { const x = whiteWallTex(Math.round(w / 3)).clone(); x.needsUpdate = true; return x; }, [w]);
-  const brW = useMemo(() => { const x = brickTex(Math.round(w / 2.5)).clone(); x.needsUpdate = true; return x; }, [w]);
-  const brD = useMemo(() => { const x = brickTex(Math.round(d / 2.5)).clone(); x.needsUpdate = true; return x; }, [d]);
-  const brS = useMemo(() => { const x = brickTex(2).clone(); x.needsUpdate = true; return x; }, []);
+  const rib = (len: number) => { const x = blueWallTex(1).clone(); x.wrapS = x.wrapT = THREE.RepeatWrapping; x.repeat.set(Math.max(1, Math.round(len / 5)), 1); x.needsUpdate = true; return x; };
+  const bw = useMemo(() => rib(d), [d]); const bb = useMemo(() => rib(w), [w]);
+  useEffect(() => () => { bw.dispose(); bb.dispose(); }, [bw, bb]);
   const ww = useMemo(() => { const x = whiteWallTex(Math.round(w / 3)).clone(); x.needsUpdate = true; return x; }, [w]);
   const front = interior ? low : h; const right = interior ? low : h;
   const segs: [number, number][] = []; { let x0 = -w / 2; const dw = 3.7; for (const x of docks) { segs.push([x0, x - dw / 2]); x0 = x + dw / 2; } segs.push([x0, w / 2]); }
@@ -146,34 +147,27 @@ function Building({ W, tower, interior, lo, docksOpen, onPick, onDock, sel }: { 
       <Batch>
         <Blob p={[0, 0.03, 0]} s={[w + 9, d + 9]} o={0.7} />
         <mesh position={[0, 0.12, 0]} receiveShadow scale={[w, 0.24, d]} geometry={UNIT_BOX_GEO} material={stdMat({ map: floorTex(Math.round(w / 6), Math.round(d / 6)), rough: 0.55 })} />
-        {/* muros: chapa blanca (como en las fotos), columnas grises; zócalo de hormigón o de ladrillo (clásico) */}
+        {/* muros: chapa nervada azul intenso; la fachada de muelles es blanca */}
         <Box p={[0, h / 2, -d / 2]} s={[w, h, t]} map={bb} rough={0.45} metal={0.2} />
         <Box p={[-w / 2, h / 2, 0]} s={[t, h, d]} map={bw} rough={0.45} metal={0.2} />
         <Box p={[w / 2, right / 2, 0]} s={[t, right, d]} map={bw} rough={0.45} metal={0.2} />
         {!interior && !lo && <>
-          {pilasters(d).map(z => [-1, 1].map(s => <Box key={`pz${s}${z}`} p={[s * (w / 2 + 0.2), h / 2, z]} s={[0.3, h, 0.42]} color="#DCE2E9" rough={0.5} metal={0.1} />))}
-          {pilasters(w).map(x => <Box key={'px' + x} p={[x, h / 2, -d / 2 - 0.2]} s={[0.42, h, 0.3]} color="#DCE2E9" rough={0.5} metal={0.1} />)}
-          {cl ? <>
-            {[-1, 1].map(s => <Box key={'zs' + s} p={[s * (w / 2 + 0.25), BR / 2, 0]} s={[0.12, BR, d]} map={brD} rough={0.9} cast={false} />)}
-            <Box p={[0, BR / 2, -d / 2 - 0.25]} s={[w, BR, 0.12]} map={brW} rough={0.9} cast={false} />
-          </> : <>
-            {[-1, 1].map(s => <Box key={'zs' + s} p={[s * (w / 2 + 0.24), 0.5, 0]} s={[0.12, 1.0, d]} color="#C7CED8" rough={0.85} cast={false} />)}
-            <Box p={[0, 0.5, -d / 2 - 0.24]} s={[w, 1.0, 0.12]} color="#C7CED8" rough={0.85} cast={false} />
-          </>}
-          {/* faja superior: azul en el clásico, gris en el moderno; puertas cortafuego rojas (fotos) */}
-          {[-1, 1].map(s => <Box key={'fj' + s} p={[s * (w / 2 + 0.27), h - (cl ? 0.6 : 0.25), 0]} s={[0.1, cl ? 1.2 : 0.5, d + 0.5]} color={trim} rough={0.4} metal={0.2} cast={false} />)}
-          <Box p={[0, h - (cl ? 0.6 : 0.25), -d / 2 - 0.27]} s={[w + 0.5, cl ? 1.2 : 0.5, 0.1]} color={trim} rough={0.4} metal={0.2} cast={false} />
+          {pilasters(d).map(z => [-1, 1].map(s => <Box key={`pz${s}${z}`} p={[s * (w / 2 + 0.2), h / 2, z]} s={[0.3, h, 0.42]} color={BLUE_D} />))}
+          {pilasters(w).map(x => <Box key={'px' + x} p={[x, h / 2, -d / 2 - 0.2]} s={[0.42, h, 0.3]} color={BLUE_D} />)}
+          {/* zócalo y faja superior blancos; puertas cortafuego rojas */}
+          {[-1, 1].map(s => <Box key={'zs' + s} p={[s * (w / 2 + 0.24), 0.45, 0]} s={[0.14, 0.9, d + 0.4]} color={WHITE} cast={false} />)}
+          <Box p={[0, 0.45, -d / 2 - 0.24]} s={[w + 0.4, 0.9, 0.14]} color={WHITE} cast={false} />
+          {[-1, 1].map(s => <Box key={'fj' + s} p={[s * (w / 2 + 0.27), h - 0.35, 0]} s={[0.12, 0.7, d + 0.5]} color={trim} cast={false} />)}
+          <Box p={[0, h - 0.35, -d / 2 - 0.27]} s={[w + 0.5, 0.7, 0.12]} color={trim} cast={false} />
           <Box p={[w / 2 + 0.26, 1.15, d / 2 - 5]} s={[0.06, 2.3, 1.2]} color="#D92D2D" rough={0.5} cast={false} />
           <Box p={[w / 2 + 0.26, 1.15, -d / 2 + 6]} s={[0.06, 2.3, 1.2]} color="#D92D2D" rough={0.5} cast={false} />
         </>}
         {/* frente: blanco entre muelles, con pilastras, guarda azul y luminarias (sin logos: pedido del usuario) */}
         {segs.map(([a, b], i) => <Box key={'fs' + i} p={[(a + b) / 2, front / 2, d / 2]} s={[b - a, front, t]} map={ww} rough={0.5} />)}
-        {cl && !interior && !lo && segs.map(([a, b], i) => b - a > 0.5 && <Box key={'fb' + i} p={[(a + b) / 2, BR / 2, d / 2 + 0.23]} s={[b - a, BR, 0.06]} map={brS} rough={0.9} cast={false} />)}
         {!interior && <Box p={[0, (h + 4.1) / 2, d / 2]} s={[w, h - 4.1, t]} map={ww} rough={0.5} />}
-        {!interior && <Box p={[0, h - (cl ? 0.6 : 0.25), d / 2 + 0.26]} s={[w + 0.5, cl ? 1.2 : 0.5, 0.14]} color={trim} rough={0.35} metal={0.2} />}
+        {!interior && <Box p={[0, h - 0.4, d / 2 + 0.26]} s={[w + 0.5, 0.8, 0.16]} color={BLUE} />}
         {!interior && !lo && <>
-          {segs.slice(1, -1).map(([a, b], i) => <Box key={'fp' + i} p={[(a + b) / 2, h / 2 - 0.3, d / 2 + 0.16]} s={[0.55, h - 1.1, 0.3]} color="#E6EBF2" rough={0.5} />)}
-          {segs.slice(1, -1).map(([a, b], i) => <Box key={'wl' + i} p={[(a + b) / 2, 5.9, d / 2 + 0.45]} s={[0.5, 0.16, 0.36]} color="#E2E8F0" emissive="#FFF7D6" cast={false} />)}
+          {segs.slice(1, -1).map(([a, b], i) => <Box key={'fp' + i} p={[(a + b) / 2, h / 2 - 0.3, d / 2 + 0.16]} s={[0.55, h - 1.1, 0.3]} color="#E8EDF5" />)}
           {/* puerta de personal con alero, escalón y salida de emergencia */}
           <Box p={[doorX, 1.38, d / 2 + 0.22]} s={[1.15, 2.3, 0.08]} color={PAL.blueDark} rough={0.4} />
           <Box p={[doorX, 2.75, d / 2 + 0.75]} s={[1.9, 0.1, 1.2]} />
@@ -181,26 +175,20 @@ function Building({ W, tower, interior, lo, docksOpen, onPick, onDock, sel }: { 
           <Box p={[doorX, 2.95, d / 2 + 0.24]} s={[0.55, 0.22, 0.04]} color="#16A34A" emissive="#16A34A" cast={false} />
           {[[-w / 2 + 0.5, d / 2 + 0.9], [w / 2 - 0.5, d / 2 + 0.9], [doorX - 1.1, d / 2 + 1.4], [doorX + 1.1, d / 2 + 1.4]].map(([x, z], i) => <Bollard key={'bo' + i} p={[x, 0, z]} />)}
         </>}
-        <Box p={[0, 0.45, d / 2 + 0.22]} s={[w, 0.9, 0.06]} color="#C9D2DF" cast={false} />
-        {[[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]].map(([x, z], i) => { const hh = interior && !(x < 0 && z < 0) && (z > 0 || x > 0) ? low : h; return <Box key={'c' + i} p={[x, hh / 2, z]} s={[0.7, hh, 0.7]} color={cl ? '#E3E8EE' : '#D5DCE4'} rough={0.45} metal={0.15} />; })}
+        <Box p={[0, 0.45, d / 2 + 0.22]} s={[w, 0.9, 0.06]} color="#DCE3EE" cast={false} />
+        {[[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]].map(([x, z], i) => { const hh = interior && !(x < 0 && z < 0) && (z > 0 || x > 0) ? low : h; return <Box key={'c' + i} p={[x, hh / 2, z]} s={[0.8, hh, 0.8]} color={WHITE} />; })}
         {interior && <><Box p={[0, h - 0.4, -d / 2 + 0.3]} s={[w, 0.5, 0.25]} color={PAL.blue} /><Box p={[-w / 2 + 0.3, h - 0.4, 0]} s={[0.25, 0.5, d]} color={PAL.blue} /></>}
         {/* muelles: marco azul, sello, nivelador, topes, alero, luz de muelle y número */}
         {docks.map((x, i) => (
           <group key={i} position={[x, 0, d / 2]} onClick={e => { e.stopPropagation(); onDock(i + 1); }}>
-            <Box p={[0, 4.35, 0.32]} s={[4.5, 0.55, 0.5]} color={PAL.blue} rough={0.3} metal={0.25} />
-            {[-1, 1].map(s => <Box key={s} p={[s * 2.05, 2.2, 0.32]} s={[0.42, 4.4, 0.5]} color={PAL.blue} rough={0.3} metal={0.25} />)}
-            {[-1, 1].map(s => <Box key={'sh' + s} p={[s * 1.78, 2.4, 0.75]} s={[0.18, 3.4, 0.5]} color="#2D3440" rough={0.9} cast={false} />)}
-            <Box p={[0, 4.02, 0.75]} s={[3.7, 0.22, 0.5]} color="#2D3440" rough={0.9} cast={false} />
-            {!interior && <Box p={[0, 2.0, -0.05]} s={[3.6, 4.0, 0.05]} color="#3B4556" rough={0.9} cast={false} />}
-            <Box p={[0, 0.6, 1.05]} s={[3.6, 1.2, 1.7]} color="#C9D1DC" />
-            <Box p={[0, 1.215, 1.05]} s={[2.4, 0.03, 1.6]} color="#8E9AAB" metal={0.5} rough={0.4} cast={false} />
-            {[-1.55, 1.55].map(s => <Box key={'bp' + s} p={[s, 0.95, 1.93]} s={[0.36, 0.48, 0.18]} color="#111827" />)}
-            {[-1.55, 1.55].map(s => <Box key={'yb' + s} p={[s, 0.32, 1.93]} s={[0.38, 0.64, 0.2]} color={C.yellow} cast={false} />)}
-            {!lo && <>
-              <Box p={[2.62, 2.7, 0.25]} s={[0.26, 0.48, 0.1]} color="#111827" cast={false} />
-              <Box p={[2.62, 3.55, 0.55]} s={[0.06, 0.06, 0.7]} color="#334155" cast={false} />
-              <Box p={[2.62, 3.5, 0.92]} s={[0.22, 0.16, 0.16]} color="#E2E8F0" emissive="#FFF4D0" cast={false} />
-            </>}
+            <Box p={[0, 4.35, 0.32]} s={[4.5, 0.55, 0.5]} color={BLUE} />
+            {[-1, 1].map(s => <Box key={s} p={[s * 2.05, 2.2, 0.32]} s={[0.42, 4.4, 0.5]} color={BLUE} />)}
+            {[-1, 1].map(s => <Box key={'sh' + s} p={[s * 1.78, 2.4, 0.72]} s={[0.18, 3.4, 0.44]} color="#55607A" cast={false} />)}
+            <Box p={[0, 4.02, 0.72]} s={[3.7, 0.22, 0.44]} color="#55607A" cast={false} />
+            {!interior && <Box p={[0, 2.0, -0.05]} s={[3.6, 4.0, 0.05]} color="#4A5570" cast={false} />}
+            <Box p={[0, 0.6, 1.05]} s={[3.6, 1.2, 1.7]} color="#D3DAE5" />
+            <Box p={[0, 1.215, 1.05]} s={[2.4, 0.03, 1.6]} color="#AEB8C7" cast={false} />
+            {[-1.55, 1.55].map(s => <Box key={'yb' + s} p={[s, 0.62, 1.93]} s={[0.4, 1.0, 0.22]} color={C.yellow} cast={false} />)}
             <mesh geometry={UNIT_PLANE} material={stdMat({ map: numberTex(i + 1), rough: 0.4 })} position={[0, 4.36, 0.58]} scale={[0.5, 0.5, 1]} />
             {!interior && <DockDoor open={() => docksOpen(i)} />}
             {sel === `dock:${W.id}:${i + 1}` && <SelectBox size={[4.8, 5.4, 3.8]} center={[0, 2.7, 1.2]} label={`Muelle ${i + 1}`} />}
@@ -275,11 +263,9 @@ function Pallets({ slots, intel, visible, selected, onSelect }: { slots: PSlot[]
       if (p.hl && intel) tint = '#5B86F5';
       const dark = hover === p.key;
       if (selected === p.key && !sel) sel = p;
-      // base: 3 tablas inferiores, 9 tacos, 5 tablas superiores
-      const base = p.crate ? plastic : wood; const top = p.crate ? '#2453C9' : '#FFFFFF'; const lowc = p.crate ? '#1A43B8' : '#D9C09A';
-      for (const k of [-1, 0, 1]) base.push({ x, y: y + 0.012, z: z + k * d * 0.4, sx: w, sy: 0.024, sz: d * 0.13, color: lowc });
-      for (const a of [-1, 0, 1]) for (const k of [-1, 0, 1]) base.push({ x: x + a * w * 0.42, y: y + 0.065, z: z + k * d * 0.4, sx: w * 0.12, sy: 0.085, sz: d * 0.13, color: lowc });
-      for (let k = 0; k < 5; k++) base.push({ x: x - w * 0.44 + k * w * 0.22, y: y + 0.13, z, sx: w * 0.12, sy: 0.026, sz: d, color: top });
+      // base maciza (estilo maqueta): una pieza por pallet; las tablas las dibuja la textura
+      const base = p.crate ? plastic : wood;
+      base.push({ x, y: y + 0.072, z, sx: w, sy: 0.144, sz: d, color: p.crate ? '#3567DC' : '#FFFFFF' });
       // cajas: 2×2 grandes o 3×2 medianas según la ubicación; capas según la cantidad
       const layers = p.qty <= 20 ? 1 : p.qty <= 250 ? 2 : 3; const nx = !p.crate && hash(i * 7 + 3) > 0.62 ? 3 : 2;
       const bw = w / nx * 0.95, bd = d / 2 * 0.95, bh = p.crate ? 0.34 : nx === 3 ? 0.3 : 0.38;
@@ -508,7 +494,7 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
         <group position={[gx + 6.5, 0, yf - 1.8]}>
           <Box p={[0, 1.45, 0]} s={[3.2, 2.9, 2.8]} map={whiteWallTex(1)} />
           <Box p={[0, 3.05, 0]} s={[3.8, 0.3, 3.4]} color={PAL.blue} />
-          <Box p={[-1.62, 1.8, 0]} s={[0.04, 1.0, 2.0]} color="#9DB6F2" rough={0.1} metal={0.3} cast={false} />
+          <Box p={[-1.62, 1.8, 0]} s={[0.04, 1.0, 2.0]} color="#8FA9DE" cast={false} />
           <Box p={[-1.7, 0.55, 1.2]} s={[0.3, 1.1, 0.3]} color="#E2E8F0" />
           {!lo && [[-1.9, 1.9], [1.9, 1.9]].map(([x, z], i) => <Bollard key={i} p={[x, 0, z]} />)}
         </group>
@@ -528,6 +514,7 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
       </group>)}
 
       {baked && <BakedShadows boxes={interior ? shBoxes.slice(1) : shBoxes} rot={g.rot} />}
+      <DecorPallets W={W} g={g} keepOut={p.keepOut?.[wh] ?? []} />
       <Building W={W} tower={g.tower} interior={interior} lo={lo} docksOpen={dockOpen} onPick={S('site:' + wh)} onDock={n => p.onSelect(`dock:${wh}:${n}`)} sel={sel} />
       {sel === 'site:' + wh && detail && <SelectBox size={[b.w + 1.5, b.h + 2.5, b.d + 1.5]} center={[0, (b.h + 2.5) / 2, 0]} label={W.name} />}
       {detail && <>
@@ -552,6 +539,32 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
       {detail && <InboundPins p={p} W={W} />}
     </group>
   );
+}
+
+/** Pallets de ADORNO (pedido del usuario, 5 dic 2026): pilas de cajas en el lado visible del predio, fuera del patio
+ *  de maniobra y de la playa de camiones. NO representan stock: no se pueden tocar ni tienen etiqueta. Si el plano pone
+ *  otro predio o una calle encima, esas pilas no se dibujan. Instanciado: 4 llamadas de dibujo por predio. */
+function DecorPallets({ W, g, keepOut }: { W: Warehouse; g: SiteGeo; keepOut: SiteBox[] }) {
+  const { wood, cartons } = useMemo(() => {
+    const b = W.layout.building, yf = b.d / 2 + W.layout.yard.d; const wood: IBox[] = [], cartons: IBox[] = [];
+    const tw = g.tower ? { x: (g.tower === 'der' ? 1 : -1) * (b.w / 2 + TOWER_DX), z: b.d / 2 + TOWER_DZ } : null;
+    // bloques compactos de 3×2 pallets (como una playa de expedición), con algún hueco y alturas distintas: dos al frente
+    // a la derecha del patio y uno al frente a la izquierda (afuera del cerco), que es el que queda a la vista cuando el
+    // panel lateral tapa la derecha
+    const P = 1.32 * TOY, Q = 1.12 * TOY; let i = 0;
+    const blocks = [[b.w / 2 + 5.2, b.d / 2 + 6.2], [b.w / 2 + 5.2 + 3 * P + 1.6, b.d / 2 + 6.2], [-b.w / 2 - 5.2 - 2 * P, b.d / 2 + 10.5]];
+    for (const [bx, bz] of blocks) for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++, i++) {
+      const x = bx + c * P, z = bz + r * Q; if (z > yf - 8 || hash(i * 5 + 1) < 0.12) continue;
+      if (tw && Math.hypot(x - tw.x, z - tw.z) < 5) continue;
+      const wp = toWorld(g, { x, z, h: 0 }); if (keepOut.some(k => wp.x > k.x0 - 2 && wp.x < k.x1 + 2 && wp.z > k.z0 - 2 && wp.z < k.z1 + 2)) continue;
+      const S = TOY; wood.push({ x, y: 0.075 * S, z, sx: 1.2 * S, sy: 0.15 * S, sz: 1.0 * S, color: '#DDAE74' });
+      const layers = 1 + Math.floor(hash(i * 7 + 3) * 2.6), bh = 0.4 * S;
+      for (let l = 0; l < layers; l++) for (const a2 of [-1, 1]) for (const c2 of [-1, 1])
+        cartons.push({ x: x + a2 * 0.29 * S, y: 0.15 * S + bh / 2 + l * (bh + 0.015), z: z + c2 * 0.24 * S, sx: 0.56 * S, sy: bh, sz: 0.46 * S, color: CARTON[Math.floor(hash(i * 13 + l * 3 + a2 + c2 * 2 + 9) * 4)] });
+    }
+    return { wood, cartons };
+  }, [W, g, keepOut]);
+  return <><Boxes items={wood} map={woodTex()} rough={0.85} /><Boxes items={cartons} geo={RB} map={cartonTex()} rough={0.85} /></>;
 }
 
 /** Playa de recepción (patio, junto al primer muelle): un pallet por cada producto que llegó y todavía no tiene
@@ -724,12 +737,12 @@ function hull(pts: [number, number][]) {
   return [...lo.slice(0, -1), ...up.slice(0, -1)];
 }
 interface SBox { x: number; z: number; w: number; d: number; h: number }
-const SH_MATS = [0.17, 0.07, 0.045].map(o => new THREE.MeshBasicMaterial({ color: '#0F1B33', transparent: true, opacity: o, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+const SH_MATS = [0.1, 0.06, 0.04, 0.03].map(o => new THREE.MeshBasicMaterial({ color: '#0F1B33', transparent: true, opacity: o, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
 function BakedShadows({ boxes, rot = 0 }: { boxes: SBox[]; rot?: number }) {
   const geos = useMemo(() => {
     // la sombra cae según el sol del mundo: se pasa a las coordenadas del predio girado
     const wx = -SUN[0] / SUN[1], wz = -SUN[2] / SUN[1]; const ox = wx * Math.cos(rot) - wz * Math.sin(rot), oz = wx * Math.sin(rot) + wz * Math.cos(rot);
-    return [0, 0.7, 1.5].map(e => {
+    return [0, 1.1, 2.4, 4].map(e => { // capas cada vez más anchas y tenues: borde muy difuso (maqueta)
       const list = boxes.map(b => {
         const c: [number, number][] = [[b.x - b.w / 2, b.z - b.d / 2], [b.x + b.w / 2, b.z - b.d / 2], [b.x + b.w / 2, b.z + b.d / 2], [b.x - b.w / 2, b.z + b.d / 2]];
         let h = hull([...c, ...c.map(([x, z]) => [x + ox * b.h, z + oz * b.h] as [number, number])]);
@@ -755,13 +768,14 @@ function Sun({ cx, cz, half, mapSize }: { cx: number; cz: number; half: number; 
     if (mapSize > 0 && l.shadow.mapSize.x !== mapSize) { l.shadow.mapSize.set(mapSize, mapSize); l.shadow.map?.dispose(); (l.shadow as unknown as { map: null }).map = null; }
     l.shadow.needsUpdate = true; inv();
   }, [cx, cz, half, mapSize, target, inv]);
-  return <directionalLight ref={light} intensity={2.0} color="#FFF6EA" castShadow={mapSize > 0} shadow-bias={-0.0005} shadow-normalBias={0.06} />;
+  return <directionalLight ref={light} intensity={1.55} color="#FFF8EE" castShadow={mapSize > 0} shadow-bias={-0.0005} shadow-normalBias={0.06} shadow-radius={7} shadow-intensity={0.62} />;
 }
 
-/** Cámara en perspectiva leve (maqueta vista de cerca). Los encuadres se siguen expresando como "zoom"
+/** Cámara casi isométrica: perspectiva de teleobjetivo (FOV 14°), las líneas quedan prácticamente paralelas como en un
+ *  diorama, sin perder la perspectiva elegida por el usuario. Los encuadres se siguen expresando como "zoom"
  *  (píxeles por metro en el plano del objetivo, como la cámara ortográfica de antes) y se traducen a distancia:
  *  con FOV fijo, lo visible en el objetivo mide 2·d·tan(fov/2) de alto, igual a alto/zoom. */
-export const FOV = 30; const TAN = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+export const FOV = 14; const TAN = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
 const ISO = new THREE.Vector3(1, 0.95, 1.08).normalize();
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 /** Mismo ángulo, girado con el predio (abajo de la calle o sobre una transversal): la cámara lo mira desde su calle.
@@ -843,6 +857,11 @@ export function WarehouseScene(p: SceneProps) {
   const plan = useMemo(() => planOf(p.ds), [p.ds]);
   const geo = useMemo(() => siteGeo(p.ds, plan), [p.ds, plan]);
   const forkMap = useMemo(() => opForklifts(p.ds), [p.ds]);
+  const keepOut = useMemo(() => {
+    const arms: SiteBox[] = plan.cross.flatMap(c => [{ x0: c.x - 8, x1: c.x + 8, z0: ROAD_Z - c.up, z1: ROAD_Z + c.down }]);
+    return Object.fromEntries(p.ds.warehouses.map(W => [W.id, [...arms, ...p.ds.warehouses.filter(o => o.id !== W.id).flatMap(o => siteBoxes(o, geo[o.id]))]]));
+  }, [p.ds.warehouses, plan, geo]);
+  const ps = useMemo(() => ({ ...p, keepOut }), [p, keepOut]);
   const playing = useSimPlaying(); const animated = p.ds.mode === 'demo' && playing;
   const forced = useMemo(forcedTier, []); const [tier, setTier] = useState(() => forced ?? Math.min(1, Number(localStorage.getItem(MAX_KEY) ?? 0))); const T = TIERS[tier];
   const single = p.scope !== 'ALL' ? p.ds.warehouses.find(x => x.id === p.scope) : undefined;
@@ -894,20 +913,20 @@ export function WarehouseScene(p: SceneProps) {
   const effects = [T.ao && <N8AO key="ao" aoRadius={3} distanceFalloff={1.2} intensity={2.2} color="#16213A" halfRes quality="performance" />, T.smaa && <SMAA key="aa" />, <ToneMapping key="tm" mode={ToneMappingMode.NEUTRAL} />].filter(Boolean) as JSX.Element[];
 
   return (
-    <><Canvas shadows={dbg.has('nosh') ? false : T.name === 'alto' ? 'soft' : 'percentage'} frameloop={animated ? 'always' : 'demand'} dpr={dbg.has('dpr') ? Number(dbg.get('dpr')) : T.dpr} camera={{ fov: FOV, near: 1, far: 4000, position: [300, 240, 310] }}
+    <><Canvas shadows={dbg.has('nosh') ? false : 'percentage'} frameloop={animated ? 'always' : 'demand'} dpr={dbg.has('dpr') ? Number(dbg.get('dpr')) : T.dpr} camera={{ fov: FOV, near: 1, far: 4000, position: [300, 240, 310] }}
       gl={{ antialias: false, stencil: false, powerPreference: 'high-performance' }} onCreated={({ gl }) => { gl.toneMapping = THREE.NeutralToneMapping; }}>
       {forced === null && animated && <QualityGovernor tier={tier} setTier={setTier} />}
-      <color attach="background" args={['#E8ECF4']} />
-      <fog attach="fog" args={['#E8ECF4', 400, 1400]} />
+      <color attach="background" args={['#EDF1F8']} />
+      <fog attach="fog" args={['#EDF1F8', 400, 1400]} />
       {T.env && !dbg.has('noenv') && <Env />}
-      <hemisphereLight args={['#FFFFFF', '#C9D2E2', T.env ? 0.72 : 1.05]} />
+      <hemisphereLight args={['#FFFFFF', '#E2E8F2', T.env ? 0.95 : 1.3]} />
       <Sun cx={sh.cx} cz={sh.cz} half={sh.half} mapSize={T.shadow} />
       <directionalLight position={[-80, 60, -50]} intensity={0.35} color="#DCE6FF" />
       {/* sin mapa de entorno, las fachadas (verticales, de frente a la cámara) quedan grises: luz de relleno
           desde el lado de la cámara, sin sombra (costo nulo) */}
-      {!T.env && <directionalLight position={[100, 60, 108]} intensity={0.55} color="#FFFFFF" />}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow position={[0, -0.02, 0]} geometry={UNIT_PLANE} scale={[2400, 2400, 1]} material={lamMat('#EEF1F6')} />
-      {p.ds.warehouses.map(W => <Site key={W.id} p={p} W={W} detail={p.scope === W.id} actors={!single || p.scope === W.id} g={geo[W.id]} forkMap={forkMap} baked={T.shadow === 0} />)}
+      {!T.env && <directionalLight position={[100, 60, 108]} intensity={0.75} color="#FFFFFF" />}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow position={[0, -0.02, 0]} geometry={UNIT_PLANE} scale={[2400, 2400, 1]} material={lamMat('#F0F3F8')} />
+      {p.ds.warehouses.map(W => <Site key={W.id} p={ps} W={W} detail={p.scope === W.id} actors={!single || p.scope === W.id} g={geo[W.id]} forkMap={forkMap} baked={T.shadow === 0} />)}
       <Streets plan={plan} geo={geo} />
       <TransitTrucks ds={p.ds} sel={p.selected} onSelect={p.onSelect} />
       {route && <Route r={route} />}

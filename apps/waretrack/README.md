@@ -2,7 +2,7 @@
 
 Plataforma de gestión e inteligencia logística para **Depósito Central** y **Depósito Luque-Sanber**. Incluye:
 
-- escena 3D de los depósitos en perspectiva, estilo maqueta;
+- escena 3D de los depósitos estilo maqueta digital: cámara casi isométrica, chapa azul, colores planos y materiales mate;
 - inventario independiente por depósito y consolidado;
 - valorización, ventas, rotación, cobertura y sobrestock;
 - sugerencias de traslado, que nunca se ejecutan solas;
