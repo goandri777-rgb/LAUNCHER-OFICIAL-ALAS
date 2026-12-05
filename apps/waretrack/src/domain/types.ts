@@ -37,6 +37,7 @@ export interface PlanSite {
   /** Girado 90°: id de la calle transversal a la que da el portón. Sin dato = calle principal (usa x y side). */ street?: string;
   /** Sobre la transversal: centro del edificio medido desde el eje de la calle principal (negativo = tramo de arriba). */ at?: number;
   /** Sobre la transversal: a la izquierda o a la derecha de ella (visto en el plano). */ cside?: 'izq' | 'der';
+  /** Portón a la izquierda del frente (mirando el depósito desde su calle). Sin dato = a la derecha, como siempre. */ gate?: 'izq';
   /** En la punta del tramo (el de arriba si at < 0, el de abajo si at > 0): el portón mira de frente a la calle que llega. */ head?: boolean;
 }
 /** Elementos fijos del predio (no son depósitos): edificio corporativo, fábrica, muralla de ladrillo visto.

@@ -12,7 +12,7 @@ import { useStore, useUser } from '../data/store';
 import { can } from '../domain/calc';
 import type { PlanCross, PlanProp, PlanSide, PlanSite, PropKind, SitePlan, Warehouse } from '../domain/types';
 import { dockX } from '../scene/layout';
-import { CROSS, CROSS_W, ROAD_Z, SITE_BACK, SITE_PAD, WALK, defaultPlan, gateX, mainProf, planIssues, planOf, PROP_NAME, PROP_SIZE, propBox, propName, roadZ, wallGaps, roundIsland, roundPave, siteBoxes, siteGeo, yardFront, type SiteGeo } from '../scene/yard';
+import { CROSS, CROSS_W, ROAD_Z, SITE_BACK, SITE_PAD, WALK, defaultPlan, gateSign, gateX, mainProf, planIssues, planOf, PROP_NAME, PROP_SIZE, propBox, propName, roadZ, wallGaps, roundIsland, roundPave, siteBoxes, siteGeo, yardFront, type SiteGeo } from '../scene/yard';
 import { Btn, Card, Seg, inputCls } from '../ui/kit';
 
 const ROAD_MAX = 400, ROAD_MIN_LEN = 160;
@@ -107,7 +107,7 @@ export function SitePlanEditor() {
     if (d.kind === 'site') { const W = ds.warehouses.find(x => x.id === d.id); if (!W) return; const ps = eff.sites[W.id]; const c = ps.head ? plan.cross.find(x => x.id === ps.street) : undefined;
       if (c) { // en la punta: mientras siga a la altura de la punta, se mueve la calle entera con el depósito
         const sg = (ps.at ?? -1) < 0 ? -1 : 1; const hz = ROAD_Z + sg * (sg < 0 ? c.up : c.down) + sg * yardFront(W);
-        if (Math.abs(w.z - d.dz - hz) < 45) { upCross(c.id, { x: snap(clamp(w.x - d.dx - sg * gateX(W), -ROAD_MAX, ROAD_MAX)) }, false); return; }
+        if (Math.abs(w.z - d.dz - hz) < 45) { upCross(c.id, { x: snap(clamp(w.x - d.dx - sg * gateX(W, gateSign(ps)), -ROAD_MAX, ROAD_MAX)) }, false); return; }
       }
       upSite(d.id, placeAt(W, w.x - d.dx, w.z - d.dz), false); }
     else if (d.kind === 'prop') upProp(d.id, { x: snap(clamp(w.x - d.dx, -ROAD_MAX - 100, ROAD_MAX + 100)), z: snap(clamp(w.z - d.dz, ROAD_Z - 330, ROAD_Z + 330)) }, false);
@@ -131,7 +131,7 @@ export function SitePlanEditor() {
     }
     // en la punta de un tramo: el depósito queda más allá del final de la calle, con el portón de frente a ella
     for (const c of plan.cross) for (const [sg, len] of armsOf(c)) {
-      const tip = ROAD_Z + sg * len; const hx = c.x + sg * gateX(W), hz = tip + sg * yardFront(W);
+      const tip = ROAD_Z + sg * len; const hx = c.x + sg * gateX(W, gateSign(eff.sites[W.id])), hz = tip + sg * yardFront(W);
       const dist = Math.hypot(cx - hx, cz - hz); if (dist > 45) continue;
       const score = dist * 0.5 - 3 - (cur === c.id && eff.sites[W.id].head ? 6 : 0);
       if (score < best.score) best = { score, p: { street: c.id, head: true, cside: undefined, at: sg } };
@@ -148,7 +148,7 @@ export function SitePlanEditor() {
     edit({ ...plan, cross: [...plan.cross, { id, x: snap((r.from + r.to) / 2), up: 120, down: 0 }] }); setSel({ kind: 'cross', id });
   };
   // al quitar una transversal, los depósitos que daban a ella vuelven a la principal
-  const delCross = (id: string) => { edit({ ...plan, cross: plan.cross.filter(c => c.id !== id), sites: Object.fromEntries(Object.entries(plan.sites).map(([k, v]) => [k, v.street === id ? { x: v.x, side: v.side, tower: v.tower } : v])) }); setSel(null); };
+  const delCross = (id: string) => { edit({ ...plan, cross: plan.cross.filter(c => c.id !== id), sites: Object.fromEntries(Object.entries(plan.sites).map(([k, v]) => [k, v.street === id ? { x: v.x, side: v.side, tower: v.tower, gate: v.gate } : v])) }); setSel(null); };
   /** Pasar un depósito a la principal o a una transversal (a mitad de su tramo más largo, del lado donde está). */
   const moveTo = (W: Warehouse, street: string) => {
     if (street === 'main') { const g = geo[W.id]; upSite(W.id, { street: undefined, at: undefined, cside: undefined, head: undefined, x: snap(clamp(g.street === 'main' ? plan.sites[W.id].x : g.x, -ROAD_MAX, ROAD_MAX)) }); return; }
@@ -273,6 +273,7 @@ export function SitePlanEditor() {
               <Grp label="Lado de la calle"><Seg<PlanSide> value={s.side} onChange={v => editable && upSite(selW.id, { side: v })} options={[{ id: 'arriba', label: 'Arriba' }, { id: 'abajo', label: 'Abajo' }]} /></Grp>
               <Row label="Posición a lo largo de la calle"><input type="number" step={1} disabled={!editable} value={s.x} onChange={e => upSite(selW.id, { x: clamp(num(e.target.value, s.x), -ROAD_MAX, ROAD_MAX) })} className={inputCls} /></Row>
             </>}
+            <Grp label="Portón (mirando el depósito desde su calle)"><Seg<'izq' | 'der'> value={s.gate === 'izq' ? 'izq' : 'der'} onChange={v => editable && upSite(selW.id, { gate: v === 'izq' ? 'izq' : undefined })} options={[{ id: 'izq', label: 'A la izquierda' }, { id: 'der', label: 'A la derecha' }]} /></Grp>
             <Grp label="Tanque de agua"><Seg<'no' | 'izq' | 'der'> value={s.tower ?? 'no'} onChange={v => editable && upSite(selW.id, { tower: v === 'no' ? null : v })} options={[{ id: 'no', label: 'Sin' }, { id: 'izq', label: 'Izquierda' }, { id: 'der', label: 'Derecha' }]} /></Grp>
             <p className="text-[11.5px] text-ink-500">{c && s.head ? 'En la punta: la calle termina en el portón y los camiones llegan de frente por la transversal. Arrastrá el depósito de costado (o flechas izquierda/derecha) para correr la calle entera con él.' : c ? 'Girado 90°: el portón mira a la transversal y sus camiones entran y salen por la punta de ese tramo.' : 'El portón siempre queda hacia la calle.'} Tanque: izquierda y derecha mirando el depósito desde su calle.</p>
           </div>; })()}
@@ -356,7 +357,7 @@ function Handle({ x, z, cursor, title, onDown }: { x: number; z: number; cursor:
 }
 /** Un depósito visto desde arriba, en sus coordenadas locales (su calle en +z) y girado como en el mapa. */
 function SiteShape({ W, g, sel, bad, editable, onDown }: { W: Warehouse; g: SiteGeo; sel: boolean; bad: boolean; editable: boolean; onDown: (e: RPE) => void }) {
-  const { building: b, yard, docks } = W.layout; const yf = yardFront(W), gx = gateX(W), rz = g.rz, hw = g.prof.hw;
+  const { building: b, yard, docks } = W.layout; const yf = yardFront(W), gx = gateX(W, g.gs), rz = g.rz, hw = g.prof.hw;
   const stroke = bad ? '#DC2626' : sel ? '#0B4F8A' : '#94A3B8';
   const lab = ptW(g, gx, yf - 3.6); const side = g.street !== 'main' && !g.head; // etiqueta dentro del patio, junto al portón
   return <g>

@@ -187,7 +187,7 @@ export function truckDrive(s: TruckSim): Drive | null {
 
 /** ¿Hay que levantar la barrera del portón? Sí si un vehículo está por pasar o pasando (muelles y traslados). */
 export function gateShouldOpen(W: Warehouse, ds: Dataset, now = simNow()) {
-  const gx = gateX(W), yf = yardFront(W); const g = siteGeo(ds)[W.id];
+  const g = siteGeo(ds)[W.id]; const gx = gateX(W, g.gs), yf = yardFront(W);
   for (const p of plansOf(ds).values()) {
     if (p.wh !== W.id && p.dest !== W.id) continue;
     const s = sample(p, p.op, now); if (!s.seg) continue;

@@ -133,10 +133,10 @@ function DockDoor({ open }: { open: () => boolean }) {
   return <group ref={g} userData={{ noMerge: true }} scale={[1, sy0, 1]} position={[0, 4.0 - sy0 * 2.0, 0]}><Box p={[0, 0, 0.1]} s={[3.6, 4.0, 0.08]} map={doorTex()} rough={0.45} metal={0.15} /></group>;
 }
 
-function Building({ W, tower, interior, lo, docksOpen, onPick, onDock, sel }: { W: Warehouse; tower: SiteGeo['tower']; interior: boolean; lo: boolean; docksOpen: (i: number) => boolean; onPick: () => void; onDock: (i: number) => void; sel: string | null }) {
+function Building({ W, gs, tower, interior, lo, docksOpen, onPick, onDock, sel }: { W: Warehouse; gs: 1 | -1; tower: SiteGeo['tower']; interior: boolean; lo: boolean; docksOpen: (i: number) => boolean; onPick: () => void; onDock: (i: number) => void; sel: string | null }) {
   const { w, d, h } = W.layout.building; const t = 0.4; const low = 1.4; const style = styleOf(W);
   const trim = WHITE; // remates blancos sobre la chapa azul (estilo maqueta)
-  const docks = Array.from({ length: W.layout.docks }, (_, i) => dockX(W.layout, i));
+  const docks = Array.from({ length: W.layout.docks }, (_, i) => gs * dockX(W.layout, i)); // con el portón a la izquierda, el muelle 1 queda a la derecha
   const rib = (len: number) => { const x = blueWallTex(1).clone(); x.wrapS = x.wrapT = THREE.RepeatWrapping; x.repeat.set(Math.max(1, Math.round(len / 5)), 1); x.needsUpdate = true; return x; };
   const bw = useMemo(() => rib(d), [d]); const bb = useMemo(() => rib(w), [w]);
   useEffect(() => () => { bw.dispose(); bb.dispose(); }, [bw, bb]);
@@ -419,7 +419,7 @@ function StaticForklift({ f, pos, rot, sel, onSel }: { f: ForkliftT; pos: [numbe
 function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: Warehouse; detail: boolean; actors: boolean; g: SiteGeo; forkMap: Map<string, string>; baked: boolean }) {
   const { ds } = p; const wh = W.id; const { building: b, yard } = W.layout; const demo = ds.mode === 'demo'; const lo = !detail;
   const zones = useMemo(() => ds.zones.filter(z => z.warehouseId === wh), [ds.zones, wh]);
-  const interior = detail && p.interior; const roadZl = g.rz; const hwl = g.prof.hw; const gx = gateX(W); const yf = b.d / 2 + yard.d;
+  const interior = detail && p.interior; const roadZl = g.rz; const hwl = g.prof.hw; const gx = gateX(W, g.gs); const yf = b.d / 2 + yard.d;
   const slots = useMemo<PSlot[]>(() => {
     if (!detail) return [];
     const zmap = new Map(zones.map(z => [z.id, z])); const lmap = new Map(ds.locations.map(l => [l.id, l]));
@@ -476,7 +476,7 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
         {[0, 1, 2].map(i => <group key={'fp' + i}>{[-1, 1].map(s => <Box key={s} p={[b.w / 2 - 2 - i * 2.3 + s * 1.05, 0.045, b.d / 2 + 3.2]} s={[0.12, 0.02, 3.6]} color={C.yellow} cast={false} recv={false} />)}</group>)}
         {/* límite del patio: cordón bajo y macizo (estilo maqueta; el cerco translúcido con postes se veía fotográfico) */}
         {[-1, 1].map(s => <Round key={'fn' + s} p={[s * (yard.w / 2 + 0.4), 0.3, b.d / 2 + yard.d / 2]} s={[0.5, 0.6, yard.d]} rad={0.24} color="#F7F9FC" />)}
-        <Round p={[(-yard.w / 2 + gx - 4.6) / 2, 0.3, yf + 0.3]} s={[gx - 4.6 + yard.w / 2, 0.6, 0.5]} rad={0.24} color="#F7F9FC" />
+        {(g.gs > 0 ? [[-yard.w / 2, gx - 4.6]] : [[gx + 4.6, yard.w / 2]]).map(([a, b2]) => <Round key="cf" p={[(a + b2) / 2, 0.3, yf + 0.3]} s={[b2 - a, 0.6, 0.5]} rad={0.24} color="#F7F9FC" />)}
         {/* estacionamiento del personal, residuos, pallets vacíos (equipamiento, no stock) */}
         {!lo && <>
           {[0, 1, 2, 3, 4].map(i => <Box key={'pk' + i} p={[-b.w / 2 - 15.5, 0.045, -b.d / 2 + 11.4 + i * 3.2]} s={[5, 0.02, 0.12]} color="#FFFFFF" cast={false} recv={false} />)}
@@ -493,14 +493,14 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
 
       {baked && <BakedShadows boxes={interior ? shBoxes.slice(1) : shBoxes} rot={g.rot} />}
       <DecorPallets W={W} g={g} keepOut={p.keepOut?.[wh] ?? []} />
-      <Building W={W} tower={g.tower} interior={interior} lo={lo} docksOpen={dockOpen} onPick={S('site:' + wh)} onDock={n => p.onSelect(`dock:${wh}:${n}`)} sel={sel} />
+      <Building W={W} gs={g.gs} tower={g.tower} interior={interior} lo={lo} docksOpen={dockOpen} onPick={S('site:' + wh)} onDock={n => p.onSelect(`dock:${wh}:${n}`)} sel={sel} />
       {sel === 'site:' + wh && detail && <SelectBox size={[b.w + 1.5, b.h + 2.5, b.d + 1.5]} center={[0, (b.h + 2.5) / 2, 0]} label={W.name} />}
       {detail && <>
         <ZoneFloors zones={zones} works={ds.works} labels={interior} />
         <Racks zones={zones} />
         <Pallets slots={slots} intel={p.intel && interior} visible={p.visible} selected={sel} onSelect={p.onSelect} />
       </>}
-      {actors && docked.map(t => { const c: DockCtx = { W, dx: dockX(W.layout, (t.dock! - 1) % W.layout.docks), demo, ds };
+      {actors && docked.map(t => { const c: DockCtx = { W, dx: g.gs * dockX(W.layout, (t.dock! - 1) % W.layout.docks), demo, ds };
         const fid = forkMap.get(t.id); const f = fid ? ds.forklifts.find(x => x.id === fid) : undefined;
         return <group key={t.id}>
           <SimTruck t={t} c={c} sel={sel === 'truck:' + t.id} onSel={S('truck:' + t.id)} />
@@ -513,7 +513,7 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
       })}
       {!detail && <SitePin p={p} W={W} y={b.h + 7} />}
       {detail && <YardReception p={p} W={W} />}
-      {detail && <InboundPins p={p} W={W} />}
+      {detail && <InboundPins p={p} W={W} gs={g.gs} />}
     </group>
   );
 }
@@ -569,10 +569,10 @@ function YardReception({ p, W }: { p: SceneProps; W: Warehouse }) {
   </group>;
 }
 /** Traslados que vienen a este depósito: pin en el portón con el número (dato real). Tocarlo muestra el recorrido. */
-function InboundPins({ p, W }: { p: SceneProps; W: Warehouse }) {
+function InboundPins({ p, W, gs }: { p: SceneProps; W: Warehouse; gs: 1 | -1 }) {
   const list = p.ds.transfers.filter(t => t.dest === W.id && TRANSIT.includes(t.status)).slice(0, 2);
   if (!list.length) return null;
-  const gx = gateX(W); const yf = W.layout.building.d / 2 + W.layout.yard.d;
+  const gx = gateX(W, gs); const yf = W.layout.building.d / 2 + W.layout.yard.d;
   return <>{list.map((t, i) => <group key={t.id} position={[gx - 3 + i * 3.2, 0, yf + 2.2]} onClick={e => { e.stopPropagation(); p.onSelect('trf:' + t.id); }} {...hov}>
     <Pin p={[0, 0.6, 0]} scale={1} />
     <Html position={[0, 4.6, 0]} center zIndexRange={[30, 0]}><Pop origin="bottom center" items={false} className="whitespace-nowrap rounded-xl bg-white px-2.5 py-1 text-[11px] font-semibold text-ink-900 shadow-card ring-1 ring-brand-200"><span className="text-brand-600">Llega</span> {t.number}</Pop></Html>
