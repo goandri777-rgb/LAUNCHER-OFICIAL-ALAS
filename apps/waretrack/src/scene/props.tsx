@@ -9,14 +9,15 @@ import { Batch } from './batch';
 import { Box, Cyl, Round } from './models';
 import { brickTex, whiteWallTex } from './textures';
 import { wallGaps } from './yard';
+import { WaterTower } from './architecture';
 
 const GLASS = '#86ABF5', SLAB = '#F6F8FC', FACT_WALL = '#E4E9F2', SAW = '#5F7CC4', SAW_GLASS = '#C9DAFB';
 
 export function Props({ plan }: { plan: SitePlan }) {
   const ps = plan.props ?? []; if (!ps.length) return null;
   return <Batch>{[...ps].sort((a, b) => Number(b.kind === 'pasto') - Number(a.kind === 'pasto')).map(p => (
-    <group key={p.id} position={[p.x, 0, p.z]} rotation={[0, p.rot90 ? Math.PI / 2 : 0, 0]}>
-      {p.kind === 'corporativo' ? <Corporate w={p.w} d={p.d} /> : p.kind === 'fabrica' ? <Factory w={p.w} d={p.d} /> : p.kind === 'pasto' ? <Grass w={p.w} d={p.d} /> : <Wall p={p} plan={plan} />}
+    <group key={p.id} position={[p.x, 0, p.z]} rotation={[0, p.rot90 && p.kind !== 'tanque' ? Math.PI / 2 : 0, 0]}>
+      {p.kind === 'corporativo' ? <Corporate w={p.w} d={p.d} /> : p.kind === 'fabrica' ? <Factory w={p.w} d={p.d} /> : p.kind === 'pasto' ? <Grass w={p.w} d={p.d} /> : p.kind === 'tanque' ? <WaterTower p={[0, 0, 0]} /> : <Wall p={p} plan={plan} />}
     </group>))}
   </Batch>;
 }

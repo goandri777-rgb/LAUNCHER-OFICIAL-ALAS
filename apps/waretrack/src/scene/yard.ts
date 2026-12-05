@@ -512,9 +512,9 @@ export function planIssues(ds: Pick<Dataset, 'warehouses'>, plan: SitePlan): Pla
 }
 /** Nombre para mostrar: "Fábrica", o "Fábrica 2" si hay más de una. */
 export const propName = (p: PlanProp, all: PlanProp[]) => { const same = all.filter(q => q.kind === p.kind); return PROP_NAME[p.kind] + (same.length > 1 ? ` ${same.indexOf(p) + 1}` : ''); };
-export const PROP_NAME: Record<PlanProp['kind'], string> = { corporativo: 'Edificio corporativo', fabrica: 'Fábrica', muralla: 'Muralla', pasto: 'Pasto' };
+export const PROP_NAME: Record<PlanProp['kind'], string> = { corporativo: 'Edificio corporativo', fabrica: 'Fábrica', muralla: 'Muralla', pasto: 'Pasto', tanque: 'Tanque de agua' };
 /** Medidas por defecto de cada elemento al agregarlo. */
-export const PROP_SIZE: Record<PlanProp['kind'], { w: number; d: number }> = { corporativo: { w: 26, d: 16 }, fabrica: { w: 60, d: 40 }, muralla: { w: 90, d: 0.8 }, pasto: { w: 30, d: 20 } };
+export const PROP_SIZE: Record<PlanProp['kind'], { w: number; d: number }> = { corporativo: { w: 26, d: 16 }, fabrica: { w: 60, d: 40 }, muralla: { w: 90, d: 0.8 }, pasto: { w: 30, d: 20 }, tanque: { w: 3.4, d: 3.4 } };
 /** Rectángulo (mundo) que ocupa un elemento del predio. */
 export function propBox(p: PlanProp): Box { const w = p.rot90 ? p.d : p.w, d = p.rot90 ? p.w : p.d; return { x0: p.x - w / 2, x1: p.x + w / 2, z0: p.z - d / 2, z1: p.z + d / 2 }; }
 /** Huecos de la muralla donde la cruza una calle (en su eje, desde el centro): ahí va el portón. */
