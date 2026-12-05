@@ -43,7 +43,7 @@ export interface SceneProps {
  * racks quedan a escala real para que entren en los pasillos. */
 /* Paleta maqueta (5 dic 2026): azul intenso para edificios, blanco para fachadas, gris muy claro para el pavimento,
  * amarillo para autoelevadores y demarcación. Sin negros dominantes. */
-const C = { rack: '#2F62D6', beam: '#F59E2E', dim: '#DCE2EA', yellow: '#F7C21B', road: '#CDD2EC', walk: '#F8F9FC', ground: '#EEF1F6', yard: '#E4E8EF' };
+const C = { rack: '#2F62D6', beam: '#F59E2E', dim: '#DCE2EA', yellow: '#F7C21B', road: '#CDD2EC', walk: '#F8F9FC', ground: '#EEF1F6', lot: '#E8ECF2', yard: '#E4E8EF' };
 const BLUE = '#3A6CE0', WHITE = '#F5F7FB';
 const RANK: StockStatus[] = ['CRITICO', 'SOBRESTOCK', 'SIN_MOVIMIENTO', 'BAJA', 'ALTA', 'NORMAL', 'SIN_HISTORIAL'];
 const worst = (a: StockStatus, b: StockStatus) => (RANK.indexOf(a) <= RANK.indexOf(b) ? a : b);
@@ -461,7 +461,12 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
     <group position={[g.x, 0, g.z]} rotation={[0, g.rot, 0]} onPointerMissed={() => detail && p.onSelect(null)}>
       {/* plataforma, patio, demarcación, cordón y entorno (todo fusionado). Sin portería ni barrera: pedido del usuario (6 dic 2026) */}
       <Batch>
-        <Plane p={[0, 0.012, (yf - b.d / 2 - SITE_BACK) / 2]} s={[b.w + 2 * SITE_PAD, yf + b.d / 2 + SITE_BACK]} color={C.ground} lam />
+        {/* terreno del predio = el recuadro punteado del plano: tono propio y cordón en todo el borde, así lo que se apoya
+            en él en el plano (una muralla, otro elemento) se ve apoyado también en 3D (6 dic 2026) */}
+        <Plane p={[0, 0.012, (yf - b.d / 2 - SITE_BACK) / 2]} s={[b.w + 2 * SITE_PAD, yf + b.d / 2 + SITE_BACK]} color={C.lot} lam />
+        {[-1, 1].map(s => <Round key={'lt' + s} p={[s * (b.w / 2 + SITE_PAD - 0.25), 0.2, (yf - b.d / 2 - SITE_BACK) / 2]} s={[0.5, 0.4, yf + b.d / 2 + SITE_BACK]} rad={0.16} color="#F7F9FC" cast={false} />)}
+        <Round p={[0, 0.2, -b.d / 2 - SITE_BACK + 0.25]} s={[b.w + 2 * SITE_PAD, 0.4, 0.5]} rad={0.16} color="#F7F9FC" cast={false} />
+        {[-1, 1].map(s => { const a = yard.w / 2 + 0.7, e = b.w / 2 + SITE_PAD; return e - a > 1 && <Round key={'lf' + s} p={[s * (a + e) / 2, 0.2, yf + 0.3]} s={[e - a, 0.4, 0.5]} rad={0.16} color="#F7F9FC" cast={false} />; })}
         <Plane p={[0, 0.03, b.d / 2 + yard.d / 2]} s={[yard.w, yard.d]} map={yardTex} color={C.yard} lam />
         <Plane p={[gx, 0.025, (yf + roadZl - hwl) / 2]} s={[9, roadZl - hwl - yf + 0.2]} color={C.yard} lam />
         {/* playa de camiones estacionados (al costado del edificio, fuera del área de maniobra) */}
