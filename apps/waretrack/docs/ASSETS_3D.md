@@ -126,3 +126,11 @@ Medición (solo en desarrollo, sin nada en pantalla): `PerfProbe` deja FPS, tiem
 Cargar el modelo con `useGLTF` de drei dentro del mismo componente (`TruckModel`, `ForkliftModel`, `PalletModel`) y respetar su origen local: el camión tiene el origen en las puertas traseras y se extiende hacia +z.
 
 Los archivos van en `public/models/`, sin descargas remotas, comprimidos con Draco (geometría) y KTX2 (texturas); drei trae los decodificadores. Hoy no se usan porque no hay modelos GLB de ALAS.
+
+## Edificios del predio (6 dic 2026)
+
+`src/scene/props.tsx`, a pedido del usuario: su edificio corporativo, su fábrica y la muralla de ladrillo visto con el portón. Procedurales, mismo lenguaje maqueta que los depósitos y fusionados con `<Batch>`.
+
+- **Corporativo**: 3 pisos con losas blancas redondeadas, bandas de vidrio azul claro, parteluces, núcleo de escalera en la terraza y marquesina de acceso hacia +z.
+- **Fábrica**: si es bastante más ancha que profunda, dos naves; muros claros con faja azul, techo en diente de sierra (faldón azul + vidriado), portones de carga y chimenea blanca con anillo azul. Se distingue de los depósitos, que tienen techo a dos aguas.
+- **Muralla**: textura `brickTex` (hiladas en traba, terracota plano, juntas claras), coronamiento, pilares cada ~12 y, en cada cruce con una calle (`wallGaps`), pilares más altos y un portón corredizo abierto detrás del muro.

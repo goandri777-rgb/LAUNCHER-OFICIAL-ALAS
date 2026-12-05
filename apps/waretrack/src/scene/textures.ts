@@ -168,3 +168,12 @@ export const metalRoofTex = (rx: number) => make(`mroof${rx}`, 256, 64, (g, w, h
   ribs(g, w, h, 128, '#6694F4', '#5B8AF0', 'rgba(255,255,255,.22)');
 }, [rx, 1]);
 
+/** Ladrillo visto (muralla): hiladas en traba, tono terracota plano con juntas claras; 1 repetición ≈ 3 de largo. */
+export const brickTex = (rx: number) => make(`brick${rx}`, 256, 128, (g, w, h) => {
+  g.fillStyle = "#EADBCB"; g.fillRect(0, 0, w, h);
+  const rows = 8, bw = 64, rh = h / rows, tones = ["#C8734C", "#BF6944", "#CF7B53", "#C26E48"];
+  for (let r = 0; r < rows; r++) for (let x = -bw; x < w + bw; x += bw) {
+    const ox = r % 2 ? bw / 2 : 0; g.fillStyle = tones[(r * 3 + Math.round(x / bw)) % tones.length];
+    g.fillRect(Math.round(x + ox + 2), Math.round(r * rh + 2), bw - 4, Math.round(rh - 4));
+  }
+}, [rx, 1]);

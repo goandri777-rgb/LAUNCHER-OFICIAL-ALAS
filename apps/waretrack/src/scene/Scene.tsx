@@ -24,9 +24,10 @@ import { arrowTex, asphaltTex, blueWallTex, concreteTex, cartonTex, crateTex, do
 import { Batch, TOY_METAL, TOY_ROUGH, UNIT_PLANE, basicMat, lamMat, setCheap, setMetalScale, stdMat, useCheap } from './batch';
 import { Blob, Bollard, Box, Car, Cyl, Dumpster, ForkliftModel, PAL, PalletModel, Pin, Plane, RB, REG, Round, SelectBox, TruckModel } from './models';
 import { PHASE_LABEL, SIM, gateShouldOpen, opForklifts, simNow, transitSim, transitsOf, truckDrive, truckSim, useSimPlaying } from './sim';
-import { CROSS, CROSS_W, ROAD_Z, SITE_BACK, SITE_PAD, TOY, WALK, gateX, mainProf, planOf, poseOn, roundIsland, roundPave, siteBoxes, siteGeo, toWorld, transitRoute, type Box as SiteBox, type SiteGeo } from './yard';
+import { CROSS, CROSS_W, ROAD_Z, SITE_BACK, SITE_PAD, TOY, WALK, gateX, mainProf, planOf, poseOn, propBox, roundIsland, roundPave, siteBoxes, siteGeo, toWorld, transitRoute, type Box as SiteBox, type SiteGeo } from './yard';
 import { DockCanopy, GableRoof, WaterTower, roofRise, styleOf } from './architecture';
 import { PerfProbe } from './perf';
+import { Props } from './props';
 import { gsap, Pop, reduced } from '../ui/motion';
 
 export type StatusMaps = Record<WarehouseId, Map<string, StockStatus>>;
@@ -856,7 +857,8 @@ export function WarehouseScene(p: SceneProps) {
   const forkMap = useMemo(() => opForklifts(p.ds), [p.ds]);
   const keepOut = useMemo(() => {
     const arms: SiteBox[] = plan.cross.flatMap(c => [{ x0: c.x - 8, x1: c.x + 8, z0: ROAD_Z - c.up, z1: ROAD_Z + c.down }]);
-    return Object.fromEntries(p.ds.warehouses.map(W => [W.id, [...arms, ...p.ds.warehouses.filter(o => o.id !== W.id).flatMap(o => siteBoxes(o, geo[o.id]))]]));
+    const props: SiteBox[] = (plan.props ?? []).map(propBox);
+    return Object.fromEntries(p.ds.warehouses.map(W => [W.id, [...arms, ...props, ...p.ds.warehouses.filter(o => o.id !== W.id).flatMap(o => siteBoxes(o, geo[o.id]))]]));
   }, [p.ds.warehouses, plan, geo]);
   const ps = useMemo(() => ({ ...p, keepOut }), [p, keepOut]);
   const playing = useSimPlaying(); const animated = p.ds.mode === 'demo' && playing;
@@ -867,7 +869,7 @@ export function WarehouseScene(p: SceneProps) {
   const home = (w: number, h: number): Frame => {
     if (!single) {
       if (p.ds.warehouses.every(W => geo[W.id].street === 'main')) {
-        const xs = p.ds.warehouses.flatMap(W => [geo[W.id].x - W.layout.building.w / 2 - 20, geo[W.id].x + W.layout.building.w / 2 + 16]);
+        const xs = [...p.ds.warehouses.flatMap(W => [geo[W.id].x - W.layout.building.w / 2 - 20, geo[W.id].x + W.layout.building.w / 2 + 16]), ...(plan.props ?? []).map(propBox).flatMap(b => [b.x0 - 6, b.x1 + 6])];
         const lo = Math.min(...xs), hi = Math.max(...xs);
         // todos arriba de la calle (estándar): encuadre de siempre; con depósitos de los dos lados, centrado en la calle
         const ns = p.ds.warehouses.map(W => geo[W.id].n); const both = ns.includes(1) && ns.includes(-1);
@@ -875,7 +877,7 @@ export function WarehouseScene(p: SceneProps) {
         return { target: new THREE.Vector3((hi + lo) / 2, 0, ROAD_Z + (both ? 0 : 30 * ns[0])), zoom: Math.max(1.5, Math.min(w, h * 1.55) / Math.max(hi - lo, zspan)) };
       }
       // alguno sobre una transversal: encuadre de todo lo construido
-      const bs = p.ds.warehouses.flatMap(W => siteBoxes(W, geo[W.id]));
+      const bs = [...p.ds.warehouses.flatMap(W => siteBoxes(W, geo[W.id])), ...(plan.props ?? []).map(propBox)];
       const x0 = Math.min(...bs.map(b => b.x0)), x1 = Math.max(...bs.map(b => b.x1)), z0 = Math.min(ROAD_Z, ...bs.map(b => b.z0)), z1 = Math.max(ROAD_Z, ...bs.map(b => b.z1));
       return { target: new THREE.Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2), zoom: Math.max(1.2, Math.min(w / (x1 - x0 + 30), (h * 1.55) / ((z1 - z0) * 1.1 + 30))) };
     }
@@ -925,6 +927,7 @@ export function WarehouseScene(p: SceneProps) {
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow position={[0, -0.02, 0]} geometry={UNIT_PLANE} scale={[2400, 2400, 1]} material={lamMat('#F0F3F8')} />
       {p.ds.warehouses.map(W => <Site key={W.id} p={ps} W={W} detail={p.scope === W.id} actors={!single || p.scope === W.id} g={geo[W.id]} forkMap={forkMap} baked={T.shadow === 0} />)}
       <Streets plan={plan} geo={geo} />
+      <Props plan={plan} />
       <TransitTrucks ds={p.ds} sel={p.selected} onSelect={p.onSelect} />
       {route && <Route r={route} />}
       <CameraRig cmd={p.cmd} home={home} panel={p.panelRight} bottom={p.panelBottom} top={p.panelTop} selected={p.selected} routeFrame={routeFrame} />

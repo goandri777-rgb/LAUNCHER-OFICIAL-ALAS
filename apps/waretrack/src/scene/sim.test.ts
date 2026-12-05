@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { demoDataset } from '../domain/seed';
 import type { Dataset, SitePlan } from '../domain/types';
 import { SIM, dockedOf, transitSim, transitsOf, truckDrive, truckSim, type Drive, type TruckSim } from './sim';
-import { FRONT, SPEED, TOY, defaultPlan, gateX, planEnds, planIssues, planOf, siteGeo, toLocal, toWorld, yardFront } from './yard';
+import { CROSS, FRONT, SPEED, TOY, WALK, defaultPlan, gateX, planEnds, planIssues, planOf, siteGeo, toLocal, toWorld, wallGaps, yardFront } from './yard';
 
 const base = demoDataset('2026-12-04');
 const std = defaultPlan(base);
@@ -15,6 +15,8 @@ const PLANS: [string, SitePlan][] = [
   ['Central abajo, Luque-Sanber arriba lejos', { road: { from: -280, to: 280 }, cross: [], sites: { CEN: { x: -120, side: 'abajo', tower: null }, LSB: { x: 150, side: 'arriba', tower: 'izq' } } }],
   ['avenida de 4 carriles con rotonda', { road: { from: -280, to: 280, lanes: 4 }, cross: [{ id: 'c1', x: 0, up: 175, down: 0, round: true }], sites: { CEN: { x: -70, side: 'arriba', tower: 'izq' }, LSB: { x: 49, side: 'arriba', tower: null } } }],
   ['Luque-Sanber girado 90° sobre la transversal', { road: { from: -280, to: 280 }, cross: [{ id: 'c1', x: 0, up: 175, down: 0 }], sites: { CEN: { x: -57, side: 'arriba', tower: 'izq' }, LSB: { x: 49, side: 'arriba', tower: null, street: 'c1', at: -110, cside: 'der' } } }],
+  ['Central en la punta de la transversal (plano del usuario)', { road: { from: -280, to: 220 }, cross: [{ id: 'c1', x: 120, up: 170, down: 0 }], sites: { CEN: { x: 0, side: 'arriba', tower: 'izq', street: 'c1', at: -1, head: true }, LSB: { x: -90, side: 'arriba', tower: null } },
+    props: [{ id: 'f1', kind: 'fabrica', x: 162, z: 0, w: 50, d: 34 }, { id: 'k1', kind: 'corporativo', x: 150, z: -50, w: 24, d: 14 }, { id: 'm1', kind: 'muralla', x: 150, z: 40, w: 110, d: 0.8 }] }],
   ['Central girado con rotonda en avenida', { road: { from: -280, to: 280, lanes: 4 }, cross: [{ id: 'c1', x: 60, up: 175, down: 160, round: true }], sites: { CEN: { x: -57, side: 'arriba', tower: 'izq', street: 'c1', at: 80, cside: 'izq' }, LSB: { x: -60, side: 'arriba', tower: null } } }],
 ];
 /** ¿Se pisan dos camiones? (rectángulos orientados, con un margen chico). */
@@ -36,6 +38,20 @@ describe('plano del predio', () => {
     expect([g.CEN.x, g.CEN.z, g.CEN.endL, g.LSB.x, g.LSB.endL]).toEqual([-57, 7.5, -215, 49, 223]);
   });
   it('los planos de prueba no tienen errores', () => { for (const [, p] of PLANS) expect(planIssues(base, p).filter(i => i.level === 'error')).toEqual([]); });
+  it('en la punta: el portón queda en el final de la transversal, de frente a la calle', () => {
+    const user = PLANS.find(([n]) => n.includes('plano del usuario'))![1]; const g = siteGeo(base, user).CEN;
+    expect(g.gate.x).toBeCloseTo(120); expect(g.gate.z).toBeCloseTo(62 - 170); expect(g.head).toBeTruthy();
+    const short = { ...user, cross: [{ ...user.cross[0], up: 40 }] };
+    expect(planIssues(base, short).some(i => i.level === 'error' && i.text.includes('muy corta'))).toBe(true);
+  });
+  it('edificios del predio: la muralla se abre donde la cruza una calle y el resto no puede pisar calles', () => {
+    const user = PLANS.find(([n]) => n.includes('plano del usuario'))![1]; const wall = user.props!.find(p => p.kind === 'muralla')!;
+    expect(wallGaps(wall, user)).toEqual([[120 - 150 - CROSS.hw - WALK, 120 - 150 + CROSS.hw + WALK]]);
+    const onRoad = { ...user, props: [{ id: 'x', kind: 'fabrica' as const, x: 120, z: 0, w: 40, d: 30 }] };
+    expect(planIssues(base, onRoad).some(i => i.level === 'error' && i.text.startsWith('Fábrica queda sobre una calle'))).toBe(true);
+    const onDepot = { ...user, props: [{ id: 'y', kind: 'corporativo' as const, x: siteGeo(base, user).LSB.x, z: siteGeo(base, user).LSB.z, w: 20, d: 12 }] };
+    expect(planIssues(base, onDepot).some(i => i.level === 'error' && i.text.includes('pisa'))).toBe(true);
+  });
   it('detecta depósitos superpuestos, portón fuera de la calle y calle que atraviesa un depósito', () => {
     const bad: SitePlan = { road: { from: -100, to: 280 }, cross: [{ id: 'c1', x: 0, up: 100, down: 0 }], sites: { CEN: { x: -110, side: 'arriba', tower: null }, LSB: { x: -20, side: 'arriba', tower: null } } };
     const t = planIssues(base, bad).filter(i => i.level === 'error').map(i => i.text).join(' | ');

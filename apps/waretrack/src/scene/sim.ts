@@ -64,6 +64,8 @@ function planAll(ds: Dataset): Map<string, Plan> {
   const n = SIM.pallets, svc = n * SIM.perPallet, MARGIN = 4;
   /** el traslado entra cruzando el carril contrario: la barrera queda reservada un poco más (nadie se le acerca por el otro carril) */
   const CROSS = 4;
+  /** en la punta de una transversal el siguiente llega por la misma recta, detrás del que pasa la barrera: más separación */
+  const HEAD = (id: string) => (geo[id]?.head ? 6 : 0);
   const yard: Record<string, number> = {}, gate: Record<string, number> = {}, mouth: Record<string, number> = {};
   type Actor = { id: string; p: Plan; k: number; W: Warehouse; D: Warehouse | null };
   type Ev = { at: number; kind: 'out' | 'in' | 'tout'; a: Actor };
@@ -110,7 +112,7 @@ function planAll(ds: Dataset): Map<string, Plan> {
       segs.push({ ph: 'porton', t0: atGate, t1: enter });
       const atP = enter + R.rEnter.T, docked = atP + R.rBack.T;
       segs.push({ ph: 'ingresando', t0: enter, t1: atP }, { ph: 'atracando', t0: atP, t1: docked }, { ph: 'operando', t0: docked, t1: docked + svc });
-      yard[w] = docked; gate[w] = enter + R.tGate;
+      yard[w] = docked; gate[w] = enter + R.tGate + HEAD(w);
       evs.push({ at: docked + svc, kind: 'out', a: e.a });
     } else {
       const T = p.tr!; const d = e.a.D!.id; const drive = T.rDrive.T;
@@ -121,7 +123,7 @@ function planAll(ds: Dataset): Map<string, Plan> {
       const atGate = start + drive, enter = atGate + SIM.gateCheck, gone = enter + T.rEnter.T;
       segs.push({ ph: 'llegando', t0: start, t1: atGate }, { ph: 'porton', t0: atGate, t1: enter }, { ph: 'ingresando', t0: enter, t1: gone });
       yard[w] = Math.max(yard[w], start + T.tClear); mouth[w] = Math.max(mouth[w], start + T.tAway);
-      gate[d] = Math.max(gate[d], enter + T.tGate + CROSS); yard[d] = Math.max(yard[d], gone);
+      gate[d] = Math.max(gate[d], enter + T.tGate + CROSS + HEAD(d)); yard[d] = Math.max(yard[d], gone);
       const stay = 12 + 18 * hash(e.a.id + ':' + e.a.k++); // adentro del destino: descarga y vuelve (fuera de cuadro)
       segs.push({ ph: 'fuera', t0: gone, t1: gone + stay });
       evs.push({ at: gone + stay, kind: 'tout', a: e.a });
