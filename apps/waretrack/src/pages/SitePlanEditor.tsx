@@ -43,7 +43,8 @@ type Drag =
   | { kind: 'arm'; id: string; s: -1 | 1 }
   | { kind: 'end'; which: 'from' | 'to' }
   | { kind: 'prop'; id: string; dx: number; dz: number }
-  | { kind: 'psize'; id: string };
+  | { kind: 'psize'; id: string }
+  | { kind: 'gate'; id: string };
 
 export function SitePlanEditor() {
   const ds = useStore(s => s.ds); const savePlan = useStore(s => s.savePlan); const go = useStore(s => s.go); const u = useUser();
@@ -71,6 +72,16 @@ export function SitePlanEditor() {
   const undo = () => setHist(h => { if (!h.length) return h; setPlan(h[h.length - 1]); return h.slice(0, -1); });
   const upSite = (id: string, p: Partial<PlanSite>, record = true) => edit({ ...plan, sites: { ...plan.sites, [id]: { ...plan.sites[id], ...p } } }, record);
   const upCross = (id: string, p: Partial<PlanCross>, record = true) => edit({ ...plan, cross: plan.cross.map(c => (c.id === id ? { ...c, ...p } : c)) }, record);
+  /** Pasa el portón a la izquierda o a la derecha del frente. En la punta de una transversal el depósito queda
+   *  quieto y la calle se corre a la otra punta del frente. */
+  const setGate = (W: Warehouse, side: 'izq' | 'der', record = true) => {
+    const s = plan.sites[W.id]; if ((s.gate === 'izq') === (side === 'izq')) return;
+    const gate = side === 'izq' ? 'izq' as const : undefined; const sites = { ...plan.sites, [W.id]: { ...s, gate } };
+    const c = s.head && s.street ? plan.cross.find(x => x.id === s.street) : undefined;
+    if (!c) { edit({ ...plan, sites }, record); return; }
+    const sg = (s.at ?? -1) < 0 ? -1 : 1; const dx = gateX(W, gateSign({ ...s, gate })) - gateX(W, gateSign(s));
+    edit({ ...plan, sites, cross: plan.cross.map(x => (x.id === c.id ? { ...x, x: clamp(x.x - sg * dx, -ROAD_MAX, ROAD_MAX) } : x)) }, record);
+  };
   const props = plan.props ?? [];
   const upProp = (id: string, p: Partial<PlanProp>, record = true) => edit({ ...plan, props: props.map(q => (q.id === id ? { ...q, ...p } : q)) }, record);
   const propOk = (q: PlanProp, list: PlanProp[]) => { const nm = propName(q, list); return !planIssues(ds, { ...plan, props: list }).some(i => i.level === 'error' && i.text.startsWith(nm + ' ')); };
@@ -110,6 +121,8 @@ export function SitePlanEditor() {
         if (Math.abs(w.z - d.dz - hz) < 45) { upCross(c.id, { x: snap(clamp(w.x - d.dx - sg * gateX(W, gateSign(ps)), -ROAD_MAX, ROAD_MAX)) }, false); return; }
       }
       upSite(d.id, placeAt(W, w.x - d.dx, w.z - d.dz), false); }
+    else if (d.kind === 'gate') { const W = ds.warehouses.find(x => x.id === d.id); if (W) { const g = geo[W.id]; const dX = w.x - g.x, dZ = w.z - g.z;
+      const lx = dX * Math.cos(g.rot) - dZ * Math.sin(g.rot); setGate(W, lx < 0 ? 'izq' : 'der', false); } }
     else if (d.kind === 'prop') upProp(d.id, { x: snap(clamp(w.x - d.dx, -ROAD_MAX - 100, ROAD_MAX + 100)), z: snap(clamp(w.z - d.dz, ROAD_Z - 330, ROAD_Z + 330)) }, false);
     else if (d.kind === 'psize') { const q = props.find(x => x.id === d.id); if (q) { const m = PROP_MIN[q.kind];
       const ax = Math.abs(w.x - q.x) * 2, az = Math.abs(w.z - q.z) * 2; const along = q.rot90 ? az : ax, across = q.rot90 ? ax : az;
@@ -235,7 +248,8 @@ export function SitePlanEditor() {
               onSize={start({ kind: 'psize', id: q.id }, { kind: 'prop', id: q.id })} onRot={e => { e.stopPropagation(); if (editable) rotProp(q); }} />)}
             {/* depósitos */}
             {ds.warehouses.map(W => <SiteShape key={W.id} W={W} g={geo[W.id]} sel={sel?.kind === 'site' && sel.id === W.id} bad={bad(W)} editable={editable}
-              onDown={e => { const q = svgPt(e); start({ kind: 'site', id: W.id, dx: q.x - geo[W.id].x, dz: q.z - geo[W.id].z }, { kind: 'site', id: W.id })(e); }} />)}
+              onDown={e => { const q = svgPt(e); start({ kind: 'site', id: W.id, dx: q.x - geo[W.id].x, dz: q.z - geo[W.id].z }, { kind: 'site', id: W.id })(e); }}
+              onGate={start({ kind: 'gate', id: W.id }, { kind: 'site', id: W.id })} />)}
             {/* extremos de la calle: por ahí entran y salen los camiones */}
             {(['from', 'to'] as const).map(k => { const x = plan.road[k]; const s = k === 'from' ? 1 : -1;
               return <g key={k}>
@@ -273,9 +287,9 @@ export function SitePlanEditor() {
               <Grp label="Lado de la calle"><Seg<PlanSide> value={s.side} onChange={v => editable && upSite(selW.id, { side: v })} options={[{ id: 'arriba', label: 'Arriba' }, { id: 'abajo', label: 'Abajo' }]} /></Grp>
               <Row label="Posición a lo largo de la calle"><input type="number" step={1} disabled={!editable} value={s.x} onChange={e => upSite(selW.id, { x: clamp(num(e.target.value, s.x), -ROAD_MAX, ROAD_MAX) })} className={inputCls} /></Row>
             </>}
-            <Grp label="Portón (mirando el depósito desde su calle)"><Seg<'izq' | 'der'> value={s.gate === 'izq' ? 'izq' : 'der'} onChange={v => editable && upSite(selW.id, { gate: v === 'izq' ? 'izq' : undefined })} options={[{ id: 'izq', label: 'A la izquierda' }, { id: 'der', label: 'A la derecha' }]} /></Grp>
+            <Grp label="Portón (mirando el depósito desde su calle)"><Seg<'izq' | 'der'> value={s.gate === 'izq' ? 'izq' : 'der'} onChange={v => editable && setGate(selW, v)} options={[{ id: 'izq', label: 'A la izquierda' }, { id: 'der', label: 'A la derecha' }]} /></Grp>
             <Grp label="Tanque de agua"><Seg<'no' | 'izq' | 'der'> value={s.tower ?? 'no'} onChange={v => editable && upSite(selW.id, { tower: v === 'no' ? null : v })} options={[{ id: 'no', label: 'Sin' }, { id: 'izq', label: 'Izquierda' }, { id: 'der', label: 'Derecha' }]} /></Grp>
-            <p className="text-[11.5px] text-ink-500">{c && s.head ? 'En la punta: la calle termina en el portón y los camiones llegan de frente por la transversal. Arrastrá el depósito de costado (o flechas izquierda/derecha) para correr la calle entera con él.' : c ? 'Girado 90°: el portón mira a la transversal y sus camiones entran y salen por la punta de ese tramo.' : 'El portón siempre queda hacia la calle.'} Tanque: izquierda y derecha mirando el depósito desde su calle.</p>
+            <p className="text-[11.5px] text-ink-500">{c && s.head ? 'En la punta: la calle termina en el portón y los camiones llegan de frente por la transversal. Arrastrá el depósito de costado (o flechas izquierda/derecha) para correr la calle entera con él.' : c ? 'Girado 90°: el portón mira a la transversal y sus camiones entran y salen por la punta de ese tramo.' : 'El portón siempre queda hacia la calle.'} Tanque y portón: izquierda y derecha mirando el depósito desde su calle. El portón también se arrastra a la otra punta del frente.</p>
           </div>; })()}
           {selC && <div className="space-y-3 rounded-2xl bg-ink-50 p-3 ring-1 ring-ink-200">
             <div className="flex items-center justify-between"><span className="text-[13px] font-bold text-ink-900">Calle transversal {plan.cross.indexOf(selC) + 1}</span>
@@ -356,7 +370,7 @@ function Handle({ x, z, cursor, title, onDown }: { x: number; z: number; cursor:
   return <g style={{ cursor }} onPointerDown={onDown}><title>{title}</title><circle cx={x} cy={z} r={7} fill="transparent" /><circle cx={x} cy={z} r={3.6} fill="#fff" stroke="#0B4F8A" strokeWidth={1.4} /></g>;
 }
 /** Un depósito visto desde arriba, en sus coordenadas locales (su calle en +z) y girado como en el mapa. */
-function SiteShape({ W, g, sel, bad, editable, onDown }: { W: Warehouse; g: SiteGeo; sel: boolean; bad: boolean; editable: boolean; onDown: (e: RPE) => void }) {
+function SiteShape({ W, g, sel, bad, editable, onDown, onGate }: { W: Warehouse; g: SiteGeo; sel: boolean; bad: boolean; editable: boolean; onDown: (e: RPE) => void; onGate: (e: RPE) => void }) {
   const { building: b, yard, docks } = W.layout; const yf = yardFront(W), gx = gateX(W, g.gs), rz = g.rz, hw = g.prof.hw;
   const stroke = bad ? '#DC2626' : sel ? '#0B4F8A' : '#94A3B8';
   const lab = ptW(g, gx, yf - 3.6); const side = g.street !== 'main' && !g.head; // etiqueta dentro del patio, junto al portón
@@ -371,6 +385,12 @@ function SiteShape({ W, g, sel, bad, editable, onDown }: { W: Warehouse; g: Site
       {Array.from({ length: docks }, (_, i) => <rect key={i} x={dockX(W.layout, i) - 1.9} y={b.d / 2 - 0.4} width={3.8} height={1.2} fill="#1466B0" />)}
       <rect x={gx - 4.3} y={yf - 0.6} width={8.6} height={1.2} fill="#0B4F8A" />
       {g.tower && <circle cx={(g.tower === 'izq' ? -1 : 1) * (b.w / 2 + 9)} cy={b.d / 2 + 4} r={2.2} fill="#fff" stroke="#1466B0" strokeWidth={0.9} />}
+    </g>
+    {/* el portón se arrastra a la otra punta del frente */}
+    <g transform={`translate(${g.x} ${g.z}) rotate(${(-g.rot * 180) / Math.PI})`} style={{ cursor: editable ? 'ew-resize' : 'pointer' }} onPointerDown={onGate}>
+      <title>Portón: arrastralo a la otra punta del frente</title>
+      <rect x={gx - 7} y={yf - 7} width={14} height={11} fill="transparent" />
+      {sel && editable && <><path d={`M ${gx - 6.5} ${yf + 2.4} l 2 -1.6 v 3.2 z M ${gx + 6.5} ${yf + 2.4} l -2 -1.6 v 3.2 z`} fill="#0B4F8A" /></>}
     </g>
     <text x={g.x} y={g.z + 3} textAnchor="middle" fontSize={8.5} fontWeight={800} fill="#132437" pointerEvents="none">{W.name.replace(/^Depósito /, '')}</text>
     {(side || g.head) && <text x={g.x} y={g.z + 11} textAnchor="middle" fontSize={5} fontWeight={700} fill="#64748B" pointerEvents="none">{g.head ? 'EN LA PUNTA' : 'GIRADO 90°'}</text>}
