@@ -22,7 +22,7 @@ import { STATUS_META, TRANSIT, type StockStatus } from '../domain/calc';
 import { dockX, locationSlot, stagingSlots, LEVEL_H, zoneCell, type Slot } from './layout';
 import { arrowTex, asphaltTex, blueWallTex, concreteTex, cartonTex, crateTex, doorTex, floorTex, numberTex, whiteWallTex, woodTex } from './textures';
 import { Batch, TOY_METAL, TOY_ROUGH, UNIT_PLANE, basicMat, lamMat, setCheap, setMetalScale, stdMat, useCheap } from './batch';
-import { Blob, Bollard, Box, Car, Cyl, Dumpster, ForkliftModel, PAL, PalletModel, Pin, Plane, RB, REG, Round, SelectBox, TruckModel } from './models';
+import { Blob, Bollard, Box, Cyl, Dumpster, ForkliftModel, PAL, PalletModel, Pin, Plane, RB, REG, Round, SelectBox, TruckModel } from './models';
 import { PHASE_LABEL, SIM, opForklifts, simNow, transitSim, transitsOf, truckDrive, truckSim, useSimPlaying } from './sim';
 import { CROSS, CROSS_W, ROAD_Z, SITE_BACK, SITE_PAD, TOY, WALK, gateX, mainProf, planOf, poseOn, propBox, roundIsland, roundPave, siteBoxes, siteGeo, toWorld, transitRoute, type Box as SiteBox, type SiteGeo } from './yard';
 import { DockCanopy, GableRoof, WaterTower, roofRise, styleOf } from './architecture';
@@ -477,10 +477,8 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
         {/* límite del patio: cordón bajo y macizo (estilo maqueta; el cerco translúcido con postes se veía fotográfico) */}
         {[-1, 1].map(s => <Round key={'fn' + s} p={[s * (yard.w / 2 + 0.4), 0.3, b.d / 2 + yard.d / 2]} s={[0.5, 0.6, yard.d]} rad={0.24} color="#F7F9FC" />)}
         {(g.gs > 0 ? [[-yard.w / 2, gx - 4.6]] : [[gx + 4.6, yard.w / 2]]).map(([a, b2]) => <Round key="cf" p={[(a + b2) / 2, 0.3, yf + 0.3]} s={[b2 - a, 0.6, 0.5]} rad={0.24} color="#F7F9FC" />)}
-        {/* estacionamiento del personal, residuos, pallets vacíos (equipamiento, no stock) */}
+        {/* residuos y pallets vacíos (equipamiento, no stock). Autos y estacionamiento del personal quitados a pedido (6 dic 2026) */}
         {!lo && <>
-          {[0, 1, 2, 3, 4].map(i => <Box key={'pk' + i} p={[-b.w / 2 - 15.5, 0.045, -b.d / 2 + 11.4 + i * 3.2]} s={[5, 0.02, 0.12]} color="#FFFFFF" cast={false} recv={false} />)}
-          {(['#E2E8F0', '#2F5FE8', '#64748B'] as const).map((col, i) => <Car key={col} p={[-b.w / 2 - 15.5, 0, -b.d / 2 + 13 + [0, 1, 3][i] * 3.2]} r={Math.PI / 2} color={col} />)}
           <Dumpster p={[-b.w / 2 - 13, 0, -b.d / 2 + 3]} r={Math.PI / 2} />
           <group position={[-b.w / 2 + 2.6, 0, b.d / 2 + 3.4]}>{[0, 1, 2, 3, 4, 5].map(k => <Box key={k} p={[0, 0.08 + k * 0.15, 0]} s={[1.2, 0.13, 1.0]} map={woodTex()} rough={0.9} />)}</group>
           <group position={[-b.w / 2 + 4.2, 0, b.d / 2 + 3.4]}>{[0, 1, 2, 3].map(k => <Box key={k} p={[0, 0.08 + k * 0.15, 0]} s={[1.2, 0.13, 1.0]} color="#2453C9" rough={0.5} />)}</group>
