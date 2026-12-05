@@ -84,10 +84,12 @@ export function trailerTex(brand: 'alas' | 'third') {
     g.setTransform(2, 0, 0, 2, 0, 0); // se dibuja en coordenadas 1024×256 al doble de resolución
     trailerBase(g, 1024, 256);
     if (brand === 'alas') {
-      g.fillStyle = '#1F5FD1'; g.fillRect(0, 204, 1024, 28); g.fillStyle = '#0F3A8C'; g.fillRect(0, 232, 1024, 5);
+      // banda inferior de color con un corte en diagonal (estilo juego, como la referencia)
+      g.fillStyle = '#2F62D6'; g.beginPath(); g.moveTo(0, 168); g.lineTo(560, 168); g.lineTo(640, 196); g.lineTo(1024, 196); g.lineTo(1024, 256); g.lineTo(0, 256); g.closePath(); g.fill();
+      g.fillStyle = '#5C8CF2'; g.beginPath(); g.moveTo(560, 168); g.lineTo(600, 168); g.lineTo(680, 196); g.lineTo(640, 196); g.closePath(); g.fill();
       if (logoImg?.naturalWidth) { const lw = 560, lh = lw * (logoImg.naturalHeight / logoImg.naturalWidth); g.drawImage(logoImg, 70, 104 - lh / 2, lw, lh); }
       g.fillStyle = '#334155'; g.font = '600 30px Inter, Arial'; g.fillText('Logística · Distribución', 690, 118);
-    } else { g.fillStyle = '#0F172A'; g.fillRect(0, 210, 1024, 18); g.fillStyle = '#475569'; g.font = '700 54px Inter, Arial'; g.fillText('TRANSPORTE TERCERIZADO', 90, 130); }
+    } else { g.fillStyle = '#16A3A0'; g.fillRect(0, 186, 1024, 70); g.fillStyle = '#475569'; g.font = '700 54px Inter, Arial'; g.fillText('TRANSPORTE TERCERIZADO', 90, 130); }
     g.setTransform(1, 0, 0, 1, 0, 0); t.needsUpdate = true;
   };
   paint(); if (brand === 'alas') loadLogo(paint);
@@ -147,7 +149,7 @@ export function carrierTex(name: string) {
   return make('carrier' + name, 2048, 512, (g) => {
     g.setTransform(2, 0, 0, 2, 0, 0);
     trailerBase(g, 1024, 256);
-    g.fillStyle = '#E5EAF2'; g.fillRect(0, 222, 1024, 34);
+    g.fillStyle = '#16A3A0'; g.beginPath(); g.moveTo(0, 176); g.lineTo(520, 176); g.lineTo(600, 204); g.lineTo(1024, 204); g.lineTo(1024, 256); g.lineTo(0, 256); g.closePath(); g.fill();
     g.fillStyle = '#1E3A8A'; g.beginPath(); g.moveTo(80, 170); g.lineTo(140, 70); g.lineTo(200, 170); g.closePath(); g.fill();
     g.fillStyle = '#1E293B'; g.font = '800 72px Inter, Arial'; g.textBaseline = 'middle'; g.fillText(name.toUpperCase().slice(0, 18), 240, 124);
     g.setTransform(1, 0, 0, 1, 0, 0);

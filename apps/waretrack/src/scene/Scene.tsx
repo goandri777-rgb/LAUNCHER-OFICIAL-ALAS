@@ -8,7 +8,8 @@
  * según los FPS medidos, sombras ajustadas al área visible y redibujado solo cuando hay movimiento. */
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Html, OrbitControls } from '@react-three/drei';
-import { EffectComposer, N8AO, SMAA, ToneMapping } from '@react-three/postprocessing';
+import { EffectComposer, FXAA, N8AO, SMAA, TiltShift2, ToneMapping } from '@react-three/postprocessing';
+import { MotionBlur } from './motionBlur';
 import { ToneMappingMode } from 'postprocessing';
 import { createRef, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -58,12 +59,12 @@ const UNIT_BOX_GEO = new THREE.BoxGeometry(1, 1, 1);
 
 
 /* ───────── Calidad adaptativa ───────── */
-interface Tier { name: string; dpr: number; ao: boolean; smaa: boolean; shadow: number; env: boolean; post: boolean }
+interface Tier { name: string; dpr: number; ao: boolean; smaa: boolean; shadow: number; env: boolean; post: boolean; /** MSAA del pase de posproceso (sin SMAA) */ msaa: number; tilt: boolean; /** suavizado barato de un solo pase */ fxaa?: boolean }
 const TIERS: Tier[] = [
-  // bajo: resolución nativa (nunca por debajo de 1: se ve borroso), sin pase de posproceso — el tono lo aplica el renderer
-  { name: 'bajo', dpr: 1, ao: false, smaa: false, shadow: 0, env: false, post: false },
-  { name: 'medio', dpr: 1, ao: false, smaa: true, shadow: 2048, env: false, post: true },
-  { name: 'alto', dpr: Math.min(1.5, typeof window !== 'undefined' ? window.devicePixelRatio : 1), ao: true, smaa: true, shadow: 2048, env: true, post: true },
+  // bajo: resolución nativa (nunca por debajo de 1: se ve borroso); pase liviano: MSAA 4x + desenfoque de movimiento de cámara
+  { name: 'bajo', dpr: 1, ao: false, smaa: false, fxaa: true, shadow: 0, env: false, post: true, msaa: 0, tilt: false },
+  { name: 'medio', dpr: 1, ao: false, smaa: true, shadow: 2048, env: false, post: true, msaa: 0, tilt: true },
+  { name: 'alto', dpr: Math.min(1.5, typeof window !== 'undefined' ? window.devicePixelRatio : 1), ao: true, smaa: true, shadow: 2048, env: true, post: true, msaa: 0, tilt: true },
 ];
 /** Calidad fija para pruebas: ?q=bajo|medio|alto en la URL, o localStorage 'wt-calidad'. Si no, es automática. */
 function forcedTier(): number | null {
@@ -765,16 +766,18 @@ function Sun({ cx, cz, half, mapSize }: { cx: number; cz: number; half: number; 
   return <directionalLight ref={light} intensity={1.15} color="#FFF8EE" castShadow={mapSize > 0} shadow-bias={-0.0005} shadow-normalBias={0.06} shadow-radius={7} shadow-intensity={0.62} />;
 }
 
-/** Cámara casi isométrica: perspectiva de teleobjetivo (FOV 14°), las líneas quedan prácticamente paralelas como en un
- *  diorama, sin perder la perspectiva elegida por el usuario. Los encuadres se siguen expresando como "zoom"
+/** Cámara de juego (6 dic 2026): perspectiva de 30° (antes 14°, casi isométrica: se veía "a escala",
+ *  como un plano). Al elegir un camión o autoelevador la cámara baja a un primer plano (closeFor). Los encuadres se siguen expresando como "zoom"
  *  (píxeles por metro en el plano del objetivo, como la cámara ortográfica de antes) y se traducen a distancia:
  *  con FOV fijo, lo visible en el objetivo mide 2·d·tan(fov/2) de alto, igual a alto/zoom. */
-export const FOV = 14; const TAN = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+export const FOV = 30; const TAN = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
 const ISO = new THREE.Vector3(1, 0.95, 1.08).normalize();
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 /** Mismo ángulo, girado con el predio (abajo de la calle o sobre una transversal): la cámara lo mira desde su calle.
  *  Un vector por giro, siempre el mismo objeto (la cámara se mueve cuando cambia). */
 const isoCache = new Map<number, THREE.Vector3>();
+/** Primer plano "de juego" para un vehículo elegido: mismo acimut que la vista del depósito, más bajo (unos 34°). */
+const closeFor = (base: THREE.Vector3) => new THREE.Vector3().setFromSpherical(new THREE.Spherical().setFromVector3(base).set(1, 0.98, new THREE.Spherical().setFromVector3(base).theta));
 const isoFor = (rot: number) => { const k = Math.round(rot * 1000); let v = isoCache.get(k); if (!v) isoCache.set(k, (v = k === 0 ? ISO : ISO.clone().applyAxisAngle(Y_AXIS, rot))); return v; };
 interface Frame { target: THREE.Vector3; zoom: number; /** ángulo de la cámara (sin dato: el estándar) */ dir?: THREE.Vector3 }
 function CameraRig({ cmd, home, panel = 0, bottom = 0, top = 0, selected, routeFrame }: { cmd: CamCmd; home: (w: number, h: number) => Frame; panel?: number; bottom?: number; top?: number; selected: string | null; routeFrame: ((w: number, h: number) => Frame) | null }) {
@@ -829,16 +832,16 @@ function CameraRig({ cmd, home, panel = 0, bottom = 0, top = 0, selected, routeF
   // el área libre (sin paneles) es la que se encuadra: se corre el centro óptico
   useEffect(() => { const ox = wide ? panel / 2 : 0, oy = wide ? (bottom - top) / 2 : 0; cam.setViewOffset(size.width, size.height, ox, oy, size.width, size.height); cam.updateProjectionMatrix(); invalidate(); return () => { cam.clearViewOffset(); }; }, [cam, size.width, size.height, panel, bottom, top, wide, invalidate]);
   useFrame(() => {
-    if (pend.current) { const o = REG.get('__sel'); if (o) { pend.current = false; const kind = selected?.split(':')[0]; const f = kind === 'loc' || kind === 'pend' ? 2.4 : kind === 'fork' ? 2.0 : kind === 'truck' || kind === 'dock' ? 1.45 : 1.25; const moving = kind === 'truck' || kind === 'fork';
-        go(() => o.getWorldPosition(new THREE.Vector3()).setY(0), Math.max(zoomNow(), H.zoom * f), 1.4, 0, undefined, moving ? () => { follow.current = o.getWorldPosition(new THREE.Vector3()).setY(0); } : undefined); } else invalidate(); }
+    if (pend.current) { const o = REG.get('__sel'); if (o) { pend.current = false; const kind = selected?.split(':')[0]; const f = kind === 'loc' || kind === 'pend' ? 2.4 : kind === 'fork' ? 2.3 : kind === 'truck' ? 1.8 : kind === 'dock' ? 1.5 : 1.25; const moving = kind === 'truck' || kind === 'fork';
+        go(() => o.getWorldPosition(new THREE.Vector3()).setY(0), Math.max(zoomNow(), H.zoom * f), 1.5, 0, moving ? closeFor(H.dir ?? ISO) : undefined, moving ? () => { follow.current = o.getWorldPosition(new THREE.Vector3()).setY(0); } : undefined); } else invalidate(); }
     const fl = follow.current; const c = ctl.current;
     if (fl && c && !tw.current) {
       const o = REG.get('__sel'); let vis = !!o; o?.traverseAncestors(a => { if (!a.visible) vis = false; });
       if (!o || !vis) { follow.current = null; return; } // salió del depósito: deja de seguir
       const p = o.getWorldPosition(new THREE.Vector3()).setY(0); const d = p.clone().sub(fl);
-      // se va del predio por la calle: la cámara se queda en el depósito (no lo acompaña hasta el fin del mapa)
+      // se va del predio por la calle: la cámara vuelve, suave, a la vista del depósito (no lo acompaña hasta el fin del mapa)
       const away = p.distanceTo(H.target), was = fl.distanceTo(H.target);
-      if (away > 48 && away > was + 1e-3) { follow.current = null; return; }
+      if (away > 48 && away > was + 1e-3) { follow.current = null; const T = H.target.clone(); go(() => T, H.zoom, 1.8, 0, H.dir ?? ISO); return; }
       if (d.lengthSq() > 1e-6 && d.lengthSq() < 400) { c.target.add(d); cam.position.add(d); c.update(); }
       fl.copy(p);
     }
@@ -879,7 +882,7 @@ export function WarehouseScene(p: SceneProps) {
     const g = geo[single.id]; const b = single.layout.building;
     // el depósito protagonista: fachada, muelles y patio ocupan la pantalla (la cámara lo mira desde su calle)
     const t = toWorld(g, { x: 0, z: b.d * 0.3 + 4, h: 0 });
-    return { target: new THREE.Vector3(t.x, 0, t.z), zoom: Math.max(2, Math.min(w, h * 1.45) / (b.w * 0.98 + 10)), dir: isoFor(g.rot) };
+    return { target: new THREE.Vector3(t.x, 0, t.z), zoom: Math.max(2, Math.min(w, h * 1.45) / (b.w * 0.84 + 6)), dir: isoFor(g.rot) };
   };
   // traslado: camión en ruta o traslado seleccionado → encuadre origen–destino con el recorrido
   const route = useMemo<RouteT | null>(() => {
@@ -904,7 +907,7 @@ export function WarehouseScene(p: SceneProps) {
     return { cx: (Math.min(...xs) + Math.max(...xs)) / 2, cz: (Math.min(...zs) + Math.max(...zs)) / 2 + 10, half: (Math.max(...xs) - Math.min(...xs)) / 2 + 70 };
   }, [single, geo, p.ds.warehouses]);
   const dbg = useMemo(() => (import.meta.env.DEV ? new URLSearchParams(location.search) : new URLSearchParams()), []);
-  const effects = [T.ao && <N8AO key="ao" aoRadius={3} distanceFalloff={1.2} intensity={2.2} color="#16213A" halfRes quality="performance" />, T.smaa && <SMAA key="aa" />, <ToneMapping key="tm" mode={ToneMappingMode.NEUTRAL} />].filter(Boolean) as JSX.Element[];
+  const effects = [T.ao && <N8AO key="ao" aoRadius={3} distanceFalloff={1.2} intensity={2.2} color="#16213A" halfRes quality="performance" />, T.smaa && <SMAA key="aa" />, T.fxaa && <FXAA key="fx" />, !dbg.has('noblur') && <MotionBlur key="mb" />, T.tilt && <TiltShift2 key="ts" blur={0.07} taper={0.6} start={[0, 0.55]} end={[1, 0.55]} samples={6} />, <ToneMapping key="tm" mode={ToneMappingMode.NEUTRAL} />].filter(Boolean) as JSX.Element[];
 
   return (
     <><Canvas shadows={dbg.has('nosh') ? false : 'percentage'} frameloop={animated ? 'always' : 'demand'} dpr={dbg.has('dpr') ? Number(dbg.get('dpr')) : T.dpr} camera={{ fov: FOV, near: 1, far: 4000, position: [300, 240, 310] }}
@@ -925,7 +928,7 @@ export function WarehouseScene(p: SceneProps) {
       <TransitTrucks ds={p.ds} sel={p.selected} onSelect={p.onSelect} />
       {route && <Route r={route} />}
       <CameraRig cmd={p.cmd} home={home} panel={p.panelRight} bottom={p.panelBottom} top={p.panelTop} selected={p.selected} routeFrame={routeFrame} />
-      {T.post && !dbg.has('nopost') && <EffectComposer multisampling={0} enableNormalPass={false}>{effects}</EffectComposer>}
+      {T.post && !dbg.has('nopost') && <EffectComposer multisampling={T.msaa} enableNormalPass={false}>{effects}</EffectComposer>}
       {import.meta.env.DEV && <PerfProbe tier={T.name} />}
     </Canvas></>
   );

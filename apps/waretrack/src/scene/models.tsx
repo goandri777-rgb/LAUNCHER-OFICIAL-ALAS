@@ -14,8 +14,10 @@ import { blobTex, cartonTex, carrierTex, containerTex, crateTex, trailerTex, woo
 export const REG = new Map<string, THREE.Object3D>();
 
 export const RB = new RoundedBoxGeometry(1, 1, 1, 1, 0.06);
-const BODY = new RoundedBoxGeometry(2.5, 2.7, 6.6, 2, 0.1);
-const CAB = new RoundedBoxGeometry(2.45, 2.35, 2.2, 3, 0.3);
+const BODY = new RoundedBoxGeometry(2.5, 2.9, 6.6, 4, 0.34);
+const CAB = new RoundedBoxGeometry(2.45, 2.55, 2.25, 4, 0.5);
+const BUMPER = new RoundedBoxGeometry(2.56, 0.5, 0.42, 3, 0.18);
+const GLASS = new RoundedBoxGeometry(2.2, 1.12, 0.1, 3, 0.18);
 const FL_BODY = new RoundedBoxGeometry(1.2, 0.72, 1.9, 2, 0.14);
 const FL_CW = new RoundedBoxGeometry(1.22, 0.9, 0.6, 2, 0.22);
 const VEST = new RoundedBoxGeometry(0.46, 0.58, 0.3, 2, 0.1);
@@ -51,11 +53,13 @@ export function Plane({ p, s, r = [-Math.PI / 2, 0, 0], recv = true, lam, ...m }
 export function Blob({ p, s, o = 1 }: { p: V3; s: [number, number]; o?: number }) {
   return <mesh geometry={UNIT_PLANE} material={basicMat('#FFFFFF', { map: blobTex(), opacity: o })} position={p} rotation={[-Math.PI / 2, 0, 0]} scale={[s[0], s[1], 1]} renderOrder={1} />;
 }
-function Wheel({ p, r = 0.5, w = 0.38, dual = false }: { p: V3; r?: number; w?: number; dual?: boolean }) {
+/** Rueda de juguete: cubierta gruesa y masa blanca grande. */
+function Wheel({ p, r = 0.56, w = 0.42, dual = false }: { p: V3; r?: number; w?: number; dual?: boolean }) {
   const side = p[0] > 0 ? 1 : -1;
-  return <group position={p}>
-    <Cyl p={[0, 0, 0]} r={r} h={dual ? w * 1.9 : w} rot={[0, 0, Math.PI / 2]} color={PAL.tire} rough={0.92} seg={18} />
-    <Cyl p={[side * (dual ? w * 0.96 : w / 2 + 0.01), 0, 0]} r={r * 0.58} h={0.03} rot={[0, 0, Math.PI / 2]} color={PAL.rim} metal={0.55} rough={0.35} cast={false} seg={16} />
+  return <group position={[p[0], r, p[2]]}>
+    <Cyl p={[0, 0, 0]} r={r} h={dual ? w * 1.9 : w} rot={[0, 0, Math.PI / 2]} color={PAL.tire} rough={0.92} seg={22} />
+    <Cyl p={[side * (dual ? w * 0.96 : w / 2 + 0.01), 0, 0]} r={r * 0.62} h={0.05} rot={[0, 0, Math.PI / 2]} color="#F1F4F9" cast={false} seg={20} />
+    <Cyl p={[side * (dual ? w * 0.96 + 0.03 : w / 2 + 0.04), 0, 0]} r={r * 0.24} h={0.05} rot={[0, 0, Math.PI / 2]} color="#B9C3D2" cast={false} seg={12} />
   </group>;
 }
 
@@ -88,9 +92,9 @@ export function TruckModel({ brand, carrier, doorsOpen = false, cargo = 0, light
       <Batch>
         <Blob p={[0, 0.025, 4.5]} s={[4.4, 12]} o={0.9} />
         {/* furgón */}
-        <mesh geometry={BODY} material={stdMat({ color: '#FFFFFF', rough: 0.42, metal: 0.04 })} position={[0, 2.5, 3.3]} castShadow receiveShadow />
-        {[-1, 1].map(s => <mesh key={s} geometry={UNIT_PLANE} material={stdMat({ map: side, rough: 0.5, polygonOffset: true })} position={[s * 1.256, 2.48, 3.35]} rotation={[0, s * Math.PI / 2, 0]} scale={[6.15, 2.35, 1]} />)}
-        <Box p={[0, 1.08, 3.3]} s={[2.52, 0.12, 6.5]} color={trim} cast={false} />
+        <mesh geometry={BODY} material={stdMat({ color: '#FFFFFF', rough: 0.42, metal: 0.04 })} position={[0, 2.6, 3.3]} castShadow receiveShadow />
+        {[-1, 1].map(s => <mesh key={s} geometry={UNIT_PLANE} material={stdMat({ map: side, rough: 0.5, polygonOffset: true })} position={[s * 1.256, 2.6, 3.3]} rotation={[0, s * Math.PI / 2, 0]} scale={[5.9, 2.2, 1]} />)}
+        <Box p={[0, 1.1, 3.3]} s={[2.3, 0.14, 6.4]} color={trim} cast={false} />
         {/* puertas traseras */}
         {doorsOpen
           ? [-1, 1].map(s => <Box key={s} p={[s * 1.25, 2.5, -0.55]} s={[0.05, 2.45, 1.15]} color="#EEF2F7" rough={0.4} />)
@@ -102,22 +106,20 @@ export function TruckModel({ brand, carrier, doorsOpen = false, cargo = 0, light
         <Box p={[0, 0.62, 0.05]} s={[2.2, 0.14, 0.12]} color={PAL.dark} />
         {/* chasis, guardabarros, guardas laterales, tanque */}
         <Box p={[0, 0.82, 4.3]} s={[1.05, 0.28, 8.2]} color={PAL.dark} />
-        {[-1, 1].map(s => <Box key={'fd' + s} p={[s * 1.18, 1.12, 2.15]} s={[0.22, 0.08, 2.6]} color={PAL.dark} cast={false} />)}
-        <Cyl p={[-0.95, 0.85, 5.6]} r={0.3} h={1.0} rot={[Math.PI / 2, 0, 0]} color="#C9D1DD" />
-        <Wheel p={[-1.02, 0.5, 1.55]} dual /><Wheel p={[1.02, 0.5, 1.55]} dual />
-        <Wheel p={[-1.02, 0.5, 2.75]} dual /><Wheel p={[1.02, 0.5, 2.75]} dual />
+        <Wheel p={[-1.02, 0, 1.5]} dual /><Wheel p={[1.02, 0, 1.5]} dual />
+        <Wheel p={[-1.02, 0, 2.8]} dual /><Wheel p={[1.02, 0, 2.8]} dual />
         {/* cabina */}
         <group position={[0, 0, 7.85]}>
-          <mesh geometry={CAB} material={stdMat({ color: cab, rough: 0.3, metal: 0.2 })} position={[0, 2.1, 0]} castShadow receiveShadow />
-          <Box p={[0, 3.45, -0.55]} s={[2.3, 0.12, 1.3]} r={[-0.42, 0, 0]} color={cab} rough={0.3} metal={0.2} />
-          <mesh geometry={UNIT_PLANE} material={stdMat({ color: PAL.glass })} position={[0, 2.62, 1.105]} rotation={[-0.06, 0, 0]} scale={[2.12, 1.0, 1]} />
-          {[-1, 1].map(s => <mesh key={'sw' + s} geometry={UNIT_PLANE} material={stdMat({ color: PAL.glass })} position={[s * 1.228, 2.65, 0.35]} rotation={[0, s * Math.PI / 2, 0]} scale={[0.95, 0.85, 1]} />)}
-          <Box p={[0, 3.18, 1.04]} s={[2.2, 0.07, 0.28]} color={PAL.dark} cast={false} />
-          <Box p={[0, 1.55, 1.1]} s={[1.5, 0.55, 0.05]} color={PAL.dark} cast={false} />
-          {[-0.92, 0.92].map(x => <Box key={'hl' + x} p={[x, 1.42, 1.11]} s={[0.36, 0.22, 0.04]} color="#FFFFFF" emissive="#FFF4D0" cast={false} />)}
-          <Box p={[0, 1.05, 1.12]} s={[2.5, 0.38, 0.28]} color={PAL.dark} rough={0.5} />
-          {[-1, 1].map(s => <Box key={'mi' + s} p={[s * 1.42, 2.7, 0.85]} s={[0.12, 0.55, 0.22]} color={PAL.dark} />)}
-          <Wheel p={[-1.05, 0.5, 0.05]} /><Wheel p={[1.05, 0.5, 0.05]} />
+          <mesh geometry={CAB} material={stdMat({ color: cab, rough: 0.4 })} position={[0, 2.25, 0]} castShadow receiveShadow />
+          {/* parabrisas grande y oscuro, ventanillas laterales, parrilla con listones, faros y paragolpes */}
+          <mesh geometry={GLASS} material={stdMat({ color: '#1C2333', rough: 0.5 })} position={[0, 2.78, 1.11]} rotation={[-0.08, 0, 0]} />
+          {[-1, 1].map(s => <mesh key={'sw' + s} geometry={UNIT_PLANE} material={stdMat({ color: '#1C2333', rough: 0.5, polygonOffset: true })} position={[s * 1.23, 2.8, 0.3]} rotation={[0, s * Math.PI / 2, 0]} scale={[1.05, 0.9, 1]} />)}
+          <Box p={[0, 1.72, 1.13]} s={[1.3, 0.62, 0.06]} color="#2A3245" cast={false} />
+          {[1.56, 1.72, 1.88].map(y => <Box key={'gr' + y} p={[0, y, 1.17]} s={[1.18, 0.06, 0.03]} color="#8C97AB" cast={false} />)}
+          {[-0.92, 0.92].map(x => <Box key={'hl' + x} p={[x, 1.62, 1.12]} s={[0.34, 0.24, 0.05]} color="#FFFFFF" emissive="#FFF4D0" cast={false} />)}
+          <mesh geometry={BUMPER} material={stdMat({ color: '#E6EBF2' })} position={[0, 1.12, 1.08]} castShadow />
+          {[-1, 1].map(s => <Round key={'mi' + s} p={[s * 1.42, 2.75, 0.85]} s={[0.14, 0.62, 0.26]} rad={0.06} color="#2A3245" />)}
+          <Wheel p={[-1.05, 0, 0.05]} /><Wheel p={[1.05, 0, 0.05]} />
         </group>
       </Batch>
       {lightsRef && <TruckLights lightsRef={lightsRef} />}
@@ -144,8 +146,8 @@ export function ForkliftModel({ liftRef, loadRef, load, maint, beacon, driver }:
         {[-0.45, 0.45].map(x => <Box key={'tl' + x} p={[x, 0.85, -1.23]} s={[0.12, 0.1, 0.03]} color={PAL.red} emissive="#B91C1C" cast={false} />)}
         {[-1, 1].map(s => <Box key={'sp' + s} p={[s * 0.63, 0.42, 0.0]} s={[0.06, 0.06, 0.42]} color="#111827" cast={false} />)}
         {/* techo de protección y faros */}
-        {[[-0.5, 0.62], [0.5, 0.62], [-0.5, -0.62], [0.5, -0.62]].map(([x, z], i) => <Box key={i} p={[x, 1.6, z]} s={[0.09, 1.25, 0.09]} color="#3E485D" />)}
-        <RBox p={[0, 2.24, 0]} s={[1.14, 0.1, 1.38]} color="#3E485D" />
+        {[[-0.5, 0.62], [0.5, 0.62], [-0.5, -0.62], [0.5, -0.62]].map(([x, z], i) => <Round key={i} p={[x, 1.6, z]} s={[0.15, 1.25, 0.15]} rad={0.06} color="#2F3747" />)}
+        <Round p={[0, 2.26, 0]} s={[1.22, 0.18, 1.46]} rad={0.08} color="#2F3747" />
         {[-0.5, 0.5].map(x => <Box key={'hl' + x} p={[x, 2.08, 0.68]} s={[0.14, 0.1, 0.06]} color="#FFFFFF" emissive="#FFF7D6" cast={false} />)}
         {beacon && <mesh geometry={unitSphere(10, 8)} material={stdMat({ color: PAL.amber, emissive: PAL.amber })} position={[0, 2.38, -0.5]} scale={0.09} />}
         {/* luz azul de seguridad proyectada al piso (solo trabajando) */}
@@ -163,11 +165,11 @@ export function ForkliftModel({ liftRef, loadRef, load, maint, beacon, driver }:
           <mesh geometry={unitSphere(14, 8, true)} material={stdMat({ color: '#FFFFFF', rough: 0.35 })} position={[0, 1.99, 0]} scale={0.17} castShadow />
         </group>}
         {/* mástil, cadenas y cilindros de inclinación */}
-        {[-0.38, 0.38].map(x => <Box key={'m' + x} p={[x, 1.32, 1.0]} s={[0.14, 2.5, 0.18]} color="#4A5570" />)}
+        {[-0.38, 0.38].map(x => <Round key={'m' + x} p={[x, 1.32, 1.0]} s={[0.2, 2.5, 0.22]} rad={0.07} color="#3B4558" />)}
         {[0.45, 1.5, 2.52].map(y => <Box key={'mx' + y} p={[0, y, 1.0]} s={[0.88, 0.1, 0.12]} color="#4A5570" />)}
         {[[-0.56, 0.55, 0.32], [0.56, 0.55, 0.32], [-0.52, -0.78, 0.26], [0.52, -0.78, 0.26]].map(([x, z, r], i) => <group key={'w' + i}>
-          <Cyl p={[x, r, z]} r={r} h={0.26} rot={[0, 0, Math.PI / 2]} color={PAL.tire} rough={0.95} />
-          <Cyl p={[x + Math.sign(x) * 0.135, r, z]} r={r * 0.55} h={0.02} rot={[0, 0, Math.PI / 2]} color={PAL.rim} metal={0.5} rough={0.35} cast={false} seg={12} />
+          <Cyl p={[x, r * 1.12, z]} r={r * 1.12} h={0.32} rot={[0, 0, Math.PI / 2]} color={PAL.tire} rough={0.95} seg={20} />
+          <Cyl p={[x + Math.sign(x) * 0.165, r * 1.12, z]} r={r * 0.68} h={0.03} rot={[0, 0, Math.PI / 2]} color="#F1F4F9" cast={false} seg={16} />
         </group>)}
       </Batch>
       <group ref={liftRef} userData={{ noMerge: true }}>
