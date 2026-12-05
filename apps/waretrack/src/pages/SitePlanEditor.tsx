@@ -40,7 +40,7 @@ const PROP_ICON = { corporativo: Building2, fabrica: Factory, muralla: BrickWall
 type Drag =
   | { kind: 'site'; id: string; dx: number; dz: number }
   | { kind: 'cross'; id: string; dx: number }
-  | { kind: 'arm'; id: string; s: -1 | 1 }
+  | { kind: 'arm'; id: string; s: -1 | 1; dx: number; x0: number; free?: boolean }
   | { kind: 'end'; which: 'from' | 'to' }
   | { kind: 'prop'; id: string; dx: number; dz: number }
   | { kind: 'psize'; id: string }
@@ -128,7 +128,10 @@ export function SitePlanEditor() {
       const ax = Math.abs(w.x - q.x) * 2, az = Math.abs(w.z - q.z) * 2; const along = q.rot90 ? az : ax, across = q.rot90 ? ax : az;
       upProp(q.id, q.kind === 'muralla' ? { w: snap(clamp(along, m.w, 600)) } : { w: snap(clamp(along, m.w, 300)), d: snap(clamp(across, m.d, 300)) }, false); } }
     else if (d.kind === 'cross') upCross(d.id, { x: snap(clamp(w.x - d.dx, -ROAD_MAX, ROAD_MAX)) }, false);
-    else if (d.kind === 'arm') { const len = snap(clamp(d.s * (w.z - ROAD_Z), 0, 230), 5); upCross(d.id, d.s < 0 ? { up: len < 15 ? 0 : len } : { down: len < 15 ? 0 : len }, false); }
+    else if (d.kind === 'arm') { const len = snap(clamp(d.s * (w.z - ROAD_Z), 0, 230), 5);
+      // de costado (pasado un margen, para no correrla sin querer al estirarla) también mueve la calle
+      if (!d.free && Math.abs(w.x - d.x0) > 4) d.free = true; const x = d.free ? { x: snap(clamp(w.x - d.dx, -ROAD_MAX, ROAD_MAX)) } : {};
+      upCross(d.id, { ...x, ...(d.s < 0 ? { up: len < 15 ? 0 : len } : { down: len < 15 ? 0 : len }) }, false); }
     else { const r = plan.road; const v = snap(clamp(w.x, -ROAD_MAX, ROAD_MAX), 5);
       edit({ ...plan, road: d.which === 'from' ? { ...r, from: Math.min(v, r.to - ROAD_MIN_LEN) } : { ...r, to: Math.max(v, r.from + ROAD_MIN_LEN) } }, false); }
   };
@@ -239,8 +242,6 @@ export function SitePlanEditor() {
                   <circle cx={c.x} cy={ROAD_Z} r={pave - 0.6} fill="none" stroke="#fff" strokeWidth={0.4} />
                   <circle cx={c.x} cy={ROAD_Z} r={isl} fill="#D6DBE3" stroke="#F2F4F7" strokeWidth={0.7} />
                 </g>}
-                {on && editable && ([-1, 1] as const).map(s => { const l = s < 0 ? c.up : c.down; const z = ROAD_Z + s * Math.max(l, 14);
-                  return <Handle key={s} x={c.x} z={z} cursor="ns-resize" title={s < 0 ? 'Largo hacia arriba' : 'Largo hacia abajo'} onDown={start({ kind: 'arm', id: c.id, s }, { kind: 'cross', id: c.id })} />; })}
               </g>; })}
             {/* edificios del predio (debajo de los depósitos: se ven las superposiciones) */}
             {props.map(q => <PropShape key={q.id} q={q} plan={plan} name={propName(q, props)} sel={sel?.kind === 'prop' && sel.id === q.id} bad={badP(q)} editable={editable}
@@ -250,6 +251,9 @@ export function SitePlanEditor() {
             {ds.warehouses.map(W => <SiteShape key={W.id} W={W} g={geo[W.id]} sel={sel?.kind === 'site' && sel.id === W.id} bad={bad(W)} editable={editable}
               onDown={e => { const q = svgPt(e); start({ kind: 'site', id: W.id, dx: q.x - geo[W.id].x, dz: q.z - geo[W.id].z }, { kind: 'site', id: W.id })(e); }}
               onGate={start({ kind: 'gate', id: W.id }, { kind: 'site', id: W.id })} />)}
+            {/* círculos de la transversal elegida: encima de todo (el portón de un depósito en su punta no los tapa) */}
+                {selC && editable && ([-1, 1] as const).map(s => { const c = selC; const l = s < 0 ? c.up : c.down; const z = ROAD_Z + s * Math.max(l, 14);
+                  return <Handle key={s} x={c.x} z={z} cursor="move" title={s < 0 ? 'Largo hacia arriba (y de costado, mueve la calle)' : 'Largo hacia abajo (y de costado, mueve la calle)'} onDown={e => { const q = svgPt(e); start({ kind: 'arm', id: c.id, s, dx: q.x - c.x, x0: q.x }, { kind: 'cross', id: c.id })(e); }} />; })}
             {/* extremos de la calle: por ahí entran y salen los camiones */}
             {(['from', 'to'] as const).map(k => { const x = plan.road[k]; const s = k === 'from' ? 1 : -1;
               return <g key={k}>
@@ -300,7 +304,7 @@ export function SitePlanEditor() {
               <Row label="Largo hacia abajo"><input type="number" min={0} step={5} disabled={!editable} value={selC.down} onChange={e => upCross(selC.id, { down: clamp(num(e.target.value, selC.down), 0, 230) })} className={inputCls} /></Row>
             </div>
             <Grp label="Cruce con la principal"><Seg<'simple' | 'rotonda'> value={selC.round ? 'rotonda' : 'simple'} onChange={v => editable && upCross(selC.id, { round: v === 'rotonda' || undefined })} options={[{ id: 'simple', label: 'Simple' }, { id: 'rotonda', label: 'Rotonda' }]} /></Grp>
-            <p className="text-[11.5px] text-ink-500">0 = no sigue para ese lado. Un depósito puede dar a esta calle (girado 90°). En una rotonda los camiones van más despacio y la rodean en sentido contrario al reloj.</p>
+            <p className="text-[11.5px] text-ink-500">Para correrla, arrastrá la calle o sus círculos de costado (o flechas izquierda/derecha). 0 = no sigue para ese lado. Un depósito puede dar a esta calle (girado 90°). En una rotonda los camiones van más despacio y la rodean en sentido contrario al reloj.</p>
           </div>}
           {selP && (() => { const m = PROP_MIN[selP.kind]; const wall = selP.kind === 'muralla';
             return <div className="space-y-3 rounded-2xl bg-ink-50 p-3 ring-1 ring-ink-200">
