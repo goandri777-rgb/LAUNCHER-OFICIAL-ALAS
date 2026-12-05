@@ -1,6 +1,7 @@
 /* Editor del plano del predio (Configuración → Plano del predio).
- * Vista desde arriba del mapa 3D: se arrastran los depósitos (y se pasan de un lado al otro de la calle), las calles
- * transversales y los extremos de la calle principal. Se valida en vivo con las mismas reglas que usa la escena
+ * Vista desde arriba del mapa 3D: se arrastran los depósitos (de un lado al otro de la calle principal, o a una
+ * transversal, girados 90° con el portón hacia ella), las calles transversales y los extremos de la calle principal.
+ * La principal puede ser de 2 carriles o avenida de 4 con cantero; cada cruce puede ser simple o rotonda. Se valida en vivo con las mismas reglas que usa la escena
  * (planIssues); con errores no se puede guardar. Al guardar, el mapa 3D y la simulación DEMO usan el plano nuevo.
  * Medidas de ESCENA, no reales. */
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPE } from 'react';
@@ -9,7 +10,7 @@ import { useStore, useUser } from '../data/store';
 import { can } from '../domain/calc';
 import type { PlanCross, PlanSide, PlanSite, SitePlan, Warehouse } from '../domain/types';
 import { dockX } from '../scene/layout';
-import { CROSS_W, ROAD_Z, SITE_BACK, SITE_PAD, defaultPlan, gateX, planIssues, planOf, roadZ, siteGeo, yardFront } from '../scene/yard';
+import { CROSS, CROSS_W, ROAD_Z, SITE_BACK, SITE_PAD, WALK, defaultPlan, gateX, mainProf, planIssues, planOf, roadZ, roundIsland, roundPave, siteBoxes, siteGeo, yardFront, type SiteGeo } from '../scene/yard';
 import { Btn, Card, Seg, inputCls } from '../ui/kit';
 
 const ROAD_MAX = 400, ROAD_MIN_LEN = 160;
@@ -18,16 +19,22 @@ const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const same = (a: SitePlan, b: SitePlan) => JSON.stringify(a) === JSON.stringify(b);
 /** Encuadre: la calle, los depósitos y las transversales, con lugar para pasar un depósito al otro lado de la calle. */
 function fitView(ds: { warehouses: Warehouse[] }, plan: SitePlan) {
-  const geo = siteGeo(ds, plan); const deep = Math.max(...ds.warehouses.map(W => roadZ(W) + W.layout.building.d / 2 + SITE_BACK));
-  const xs = [plan.road.from, plan.road.to, ...ds.warehouses.flatMap(W => [geo[W.id].x - W.layout.building.w / 2 - SITE_PAD, geo[W.id].x + W.layout.building.w / 2 + SITE_PAD])];
-  const up = Math.max(deep, ...plan.cross.map(c => c.up)) + 16, down = Math.max(deep, ...plan.cross.map(c => c.down)) + 16;
+  const geo = siteGeo(ds, plan); const hw = mainProf(plan).hw;
+  const deep = Math.max(...ds.warehouses.map(W => roadZ(W, hw) + W.layout.building.d / 2 + SITE_BACK));
+  const bs = ds.warehouses.flatMap(W => siteBoxes(W, geo[W.id]));
+  const xs = [plan.road.from, plan.road.to, ...bs.flatMap(b => [b.x0 - 6, b.x1 + 6])];
+  const up = Math.max(deep, ...plan.cross.map(c => c.up), ...bs.map(b => ROAD_Z - b.z0)) + 16, down = Math.max(deep, ...plan.cross.map(c => c.down), ...bs.map(b => b.z1 - ROAD_Z)) + 16;
   const x0 = Math.floor((Math.min(...xs) - 24) / 20) * 20, x1 = Math.ceil((Math.max(...xs) + 24) / 20) * 20;
   return { x0, x1, z0: ROAD_Z - up, z1: ROAD_Z + down };
 }
+/** Local del predio → plano (mismo giro que la escena: rotation.y). */
+const ptW = (g: SiteGeo, x: number, z: number) => ({ x: g.x + x * Math.cos(g.rot) + z * Math.sin(g.rot), z: g.z - x * Math.sin(g.rot) + z * Math.cos(g.rot) });
+/** Tramos de una transversal con largo: donde puede apoyarse un depósito. */
+const armsOf = (c: PlanCross) => ([[-1, c.up], [1, c.down]] as const).filter(([, l]) => l > 0);
 
 type Sel = { kind: 'site'; id: string } | { kind: 'cross'; id: string } | { kind: 'road' } | null;
 type Drag =
-  | { kind: 'site'; id: string; dx: number }
+  | { kind: 'site'; id: string; dx: number; dz: number }
   | { kind: 'cross'; id: string; dx: number }
   | { kind: 'arm'; id: string; s: -1 | 1 }
   | { kind: 'end'; which: 'from' | 'to' };
@@ -47,7 +54,10 @@ export function SitePlanEditor() {
 
   const issues = useMemo(() => planIssues(ds, plan), [ds, plan]);
   const errors = issues.filter(i => i.level === 'error');
-  const geo = useMemo(() => siteGeo(ds, plan), [ds, plan]);
+  /** lo que se dibuja: un depósito apoyado en un tramo sin largo vuelve a la principal (igual que en el mapa) */
+  const eff = useMemo(() => planOf({ warehouses: ds.warehouses, plan }), [ds.warehouses, plan]);
+  const geo = useMemo(() => siteGeo(ds, eff), [ds, eff]);
+  const MP = mainProf(plan); const hw = MP.hw; const pave = roundPave(MP), isl = roundIsland(MP);
   const dirty = !same(plan, saved); const isStd = same(plan, defaultPlan(ds));
 
   /** Cambio con deshacer (un paso por gesto: el arrastre guarda el estado al empezar). */
@@ -56,7 +66,7 @@ export function SitePlanEditor() {
   const upSite = (id: string, p: Partial<PlanSite>, record = true) => edit({ ...plan, sites: { ...plan.sites, [id]: { ...plan.sites[id], ...p } } }, record);
   const upCross = (id: string, p: Partial<PlanCross>, record = true) => edit({ ...plan, cross: plan.cross.map(c => (c.id === id ? { ...c, ...p } : c)) }, record);
 
-  const toWorld = (e: { clientX: number; clientY: number }) => {
+  const svgPt = (e: { clientX: number; clientY: number }) => {
     const el = svg.current; const m = el?.getScreenCTM(); if (!el || !m) return { x: 0, z: 0 };
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()); return { x: p.x, z: p.y };
   };
@@ -65,12 +75,24 @@ export function SitePlanEditor() {
     (e.target as Element).setPointerCapture?.(e.pointerId); drag.current = d; setHist(h => [...h.slice(-49), plan]);
   };
   const move = (e: RPE) => {
-    const d = drag.current; if (!d) return; const w = toWorld(e);
-    if (d.kind === 'site') upSite(d.id, { x: snap(clamp(w.x - d.dx, -ROAD_MAX, ROAD_MAX)), side: w.z < ROAD_Z ? 'arriba' : 'abajo' }, false);
+    const d = drag.current; if (!d) return; const w = svgPt(e);
+    if (d.kind === 'site') { const W = ds.warehouses.find(x => x.id === d.id); if (W) upSite(d.id, placeAt(W, w.x - d.dx, w.z - d.dz), false); }
     else if (d.kind === 'cross') upCross(d.id, { x: snap(clamp(w.x - d.dx, -ROAD_MAX, ROAD_MAX)) }, false);
     else if (d.kind === 'arm') { const len = snap(clamp(d.s * (w.z - ROAD_Z), 0, 230), 5); upCross(d.id, d.s < 0 ? { up: len < 15 ? 0 : len } : { down: len < 15 ? 0 : len }, false); }
     else { const r = plan.road; const v = snap(clamp(w.x, -ROAD_MAX, ROAD_MAX), 5);
       edit({ ...plan, road: d.which === 'from' ? { ...r, from: Math.min(v, r.to - ROAD_MIN_LEN) } : { ...r, to: Math.max(v, r.from + ROAD_MIN_LEN) } }, false); }
+  };
+  /** Ubicación más cercana para el centro (cx, cz): la principal (arriba o abajo) o un tramo de transversal (a su
+   *  izquierda o derecha). La calle actual tiene preferencia (6 u) para que no salte de una a otra en el límite. */
+  const placeAt = (W: Warehouse, cx: number, cz: number): Partial<PlanSite> => {
+    const cur = eff.sites[W.id].street ?? 'main'; const rzM = roadZ(W, hw), rzC = roadZ(W, CROSS.hw);
+    let best: { score: number; p: Partial<PlanSite> } = { score: Math.abs(Math.abs(cz - ROAD_Z) - rzM) - (cur === 'main' ? 6 : 0), p: { street: undefined, at: undefined, cside: undefined, x: snap(clamp(cx, -ROAD_MAX, ROAD_MAX)), side: cz < ROAD_Z ? 'arriba' : 'abajo' } };
+    for (const c of plan.cross) for (const [sg, len] of armsOf(c)) {
+      const at = cz - ROAD_Z; if (sg * at < 0 || Math.abs(at) > len + 10) continue;
+      const score = Math.abs(Math.abs(cx - c.x) - rzC) - (cur === c.id ? 6 : 0);
+      if (score < best.score) best = { score, p: { street: c.id, cside: cx < c.x ? 'izq' : 'der', at: snap(clamp(at, sg < 0 ? -len : 0, sg < 0 ? 0 : len)) } };
+    }
+    return best.p;
   };
   const end = () => { if (drag.current) { drag.current = null; setVb(fitView(ds, plan)); } };
 
@@ -81,10 +103,24 @@ export function SitePlanEditor() {
     for (const x of cands) { const next = { ...plan, cross: [...plan.cross, { id, x, up: 120, down: 0 }] }; if (!planIssues(ds, next).some(i => i.level === 'error' && i.text.includes('transversal'))) { edit(next); setSel({ kind: 'cross', id }); return; } }
     edit({ ...plan, cross: [...plan.cross, { id, x: snap((r.from + r.to) / 2), up: 120, down: 0 }] }); setSel({ kind: 'cross', id });
   };
-  const delCross = (id: string) => { edit({ ...plan, cross: plan.cross.filter(c => c.id !== id) }); setSel(null); };
+  // al quitar una transversal, los depósitos que daban a ella vuelven a la principal
+  const delCross = (id: string) => { edit({ ...plan, cross: plan.cross.filter(c => c.id !== id), sites: Object.fromEntries(Object.entries(plan.sites).map(([k, v]) => [k, v.street === id ? { x: v.x, side: v.side, tower: v.tower } : v])) }); setSel(null); };
+  /** Pasar un depósito a la principal o a una transversal (a mitad de su tramo más largo, del lado donde está). */
+  const moveTo = (W: Warehouse, street: string) => {
+    if (street === 'main') { const g = geo[W.id]; upSite(W.id, { street: undefined, at: undefined, cside: undefined, x: snap(clamp(g.street === 'main' ? plan.sites[W.id].x : g.x, -ROAD_MAX, ROAD_MAX)) }); return; }
+    const c = plan.cross.find(x => x.id === street); if (!c) return; const up = c.up >= c.down;
+    upSite(W.id, { street, cside: geo[W.id].x < c.x ? 'izq' : 'der', at: snap(up ? -c.up * 0.6 : c.down * 0.6, 5) });
+  };
   const onKey = (e: React.KeyboardEvent) => {
     if (!editable || !sel || sel.kind === 'road') return; const k = e.shiftKey ? 10 : 1;
     const dx = e.key === 'ArrowLeft' ? -k : e.key === 'ArrowRight' ? k : 0;
+    const ps = sel.kind === 'site' ? eff.sites[sel.id] : undefined;
+    if (ps?.street) { // sobre una transversal: arriba/abajo la corren por la calle; izquierda/derecha cambian de lado
+      const dz = e.key === 'ArrowUp' ? -k : e.key === 'ArrowDown' ? k : 0;
+      if (dz) { e.preventDefault(); upSite(sel.id, { at: (ps.at ?? 0) + dz }); return; }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); upSite(sel.id, { cside: e.key === 'ArrowLeft' ? 'izq' : 'der' }); }
+      return;
+    }
     if (sel.kind === 'site' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); upSite(sel.id, { side: e.key === 'ArrowUp' ? 'arriba' : 'abajo' }); return; }
     if (!dx) { if (sel.kind === 'cross' && (e.key === 'Delete' || e.key === 'Backspace')) delCross(sel.id); return; }
     e.preventDefault();
@@ -113,27 +149,36 @@ export function SitePlanEditor() {
             <Grid vb={vb} />
             {/* calle principal */}
             <g onPointerDown={e => { e.stopPropagation(); setSel({ kind: 'road' }); }} className="cursor-pointer">
-              <rect x={from} y={ROAD_Z - 7.7} width={to - from} height={15.4} fill="#F7F8FB" />
-              <rect x={from} y={ROAD_Z - 5.3} width={to - from} height={10.6} fill={sel?.kind === 'road' ? '#AFC2EE' : '#C9D0EA'} />
-              <line x1={from + 10} x2={to - 10} y1={ROAD_Z} y2={ROAD_Z} stroke="#fff" strokeWidth={0.5} strokeDasharray="3 3" />
+              <rect x={from} y={ROAD_Z - hw - WALK} width={to - from} height={2 * (hw + WALK)} fill="#F7F8FB" />
+              <rect x={from} y={ROAD_Z - hw} width={to - from} height={2 * hw} fill={sel?.kind === 'road' ? '#AFC2EE' : '#C9D0EA'} />
+              {MP.med ? <>
+                <rect x={from + 4} y={ROAD_Z - MP.med / 2} width={to - from - 8} height={MP.med} fill="#F7F8FB" />
+                {[-1, 1].map(k => <line key={k} x1={from + 10} x2={to - 10} y1={ROAD_Z + k * (MP.med / 2 + (hw - MP.med / 2) / 2)} y2={ROAD_Z + k * (MP.med / 2 + (hw - MP.med / 2) / 2)} stroke="#fff" strokeWidth={0.4} strokeDasharray="3 3" />)}
+              </> : <line x1={from + 10} x2={to - 10} y1={ROAD_Z} y2={ROAD_Z} stroke="#fff" strokeWidth={0.5} strokeDasharray="3 3" />}
             </g>
             {/* calles transversales */}
             {plan.cross.map(c => { const on = sel?.kind === 'cross' && sel.id === c.id;
               return <g key={c.id}>
-                {([[-1, c.up], [1, c.down]] as const).filter(([, l]) => l > 0).map(([s, l]) => <rect key={s} x={c.x - CROSS_W / 2 - 2.4} y={s < 0 ? ROAD_Z - l : ROAD_Z + 5.3} width={CROSS_W + 4.8} height={l - 5.3} fill="#F7F8FB" />)}
-                {([[-1, c.up], [1, c.down]] as const).filter(([, l]) => l > 0).map(([s, l]) => <rect key={'r' + s} x={c.x - CROSS_W / 2} y={s < 0 ? ROAD_Z - l : ROAD_Z + 5} width={CROSS_W} height={l - 5} fill={on ? '#AFC2EE' : '#C9D0EA'}
-                  className={editable ? 'cursor-ew-resize' : 'cursor-pointer'} onPointerDown={e => start({ kind: 'cross', id: c.id, dx: toWorld(e).x - c.x }, { kind: 'cross', id: c.id })(e)} />)}
+                {armsOf(c).filter(([, l]) => l > hw).map(([s, l]) => <rect key={s} x={c.x - CROSS_W / 2 - WALK} y={s < 0 ? ROAD_Z - l : ROAD_Z + hw} width={CROSS_W + 2 * WALK} height={l - hw} fill="#F7F8FB" />)}
+                {armsOf(c).filter(([, l]) => l > hw).map(([s, l]) => <rect key={'r' + s} x={c.x - CROSS_W / 2} y={s < 0 ? ROAD_Z - l : ROAD_Z + hw - 0.3} width={CROSS_W} height={l - hw + 0.3} fill={on ? '#AFC2EE' : '#C9D0EA'}
+                  className={editable ? 'cursor-ew-resize' : 'cursor-pointer'} onPointerDown={e => start({ kind: 'cross', id: c.id, dx: svgPt(e).x - c.x }, { kind: 'cross', id: c.id })(e)} />)}
+                {c.round && <g className={editable ? 'cursor-ew-resize' : 'cursor-pointer'} onPointerDown={e => start({ kind: 'cross', id: c.id, dx: svgPt(e).x - c.x }, { kind: 'cross', id: c.id })(e)}>
+                  <title>Rotonda</title>
+                  <circle cx={c.x} cy={ROAD_Z} r={pave} fill={on ? '#AFC2EE' : '#C9D0EA'} />
+                  <circle cx={c.x} cy={ROAD_Z} r={pave - 0.6} fill="none" stroke="#fff" strokeWidth={0.4} />
+                  <circle cx={c.x} cy={ROAD_Z} r={isl} fill="#D6DBE3" stroke="#F2F4F7" strokeWidth={0.7} />
+                </g>}
                 {on && editable && ([-1, 1] as const).map(s => { const l = s < 0 ? c.up : c.down; const z = ROAD_Z + s * Math.max(l, 14);
                   return <Handle key={s} x={c.x} z={z} cursor="ns-resize" title={s < 0 ? 'Largo hacia arriba' : 'Largo hacia abajo'} onDown={start({ kind: 'arm', id: c.id, s }, { kind: 'cross', id: c.id })} />; })}
               </g>; })}
             {/* depósitos */}
             {ds.warehouses.map(W => <SiteShape key={W.id} W={W} g={geo[W.id]} sel={sel?.kind === 'site' && sel.id === W.id} bad={bad(W)} editable={editable}
-              onDown={e => start({ kind: 'site', id: W.id, dx: toWorld(e).x - plan.sites[W.id].x }, { kind: 'site', id: W.id })(e)} />)}
+              onDown={e => { const q = svgPt(e); start({ kind: 'site', id: W.id, dx: q.x - geo[W.id].x, dz: q.z - geo[W.id].z }, { kind: 'site', id: W.id })(e); }} />)}
             {/* extremos de la calle: por ahí entran y salen los camiones */}
             {(['from', 'to'] as const).map(k => { const x = plan.road[k]; const s = k === 'from' ? 1 : -1;
               return <g key={k}>
-                <path d={`M ${x + s * 14} ${ROAD_Z - 2.6} l ${-s * 7} 0 m ${s * 2.5} -2.2 l ${-s * 2.5} 2.2 l ${s * 2.5} 2.2`} stroke="#0B4F8A" strokeWidth={0.8} fill="none" opacity={0.7} />
-                <path d={`M ${x + s * 7} ${ROAD_Z + 2.6} l ${s * 7} 0 m ${-s * 2.5} -2.2 l ${s * 2.5} 2.2 l ${-s * 2.5} 2.2`} stroke="#0B4F8A" strokeWidth={0.8} fill="none" opacity={0.7} />
+                <path d={`M ${x + s * 14} ${ROAD_Z - MP.lane} l ${-s * 7} 0 m ${s * 2.5} -2.2 l ${-s * 2.5} 2.2 l ${s * 2.5} 2.2`} stroke="#0B4F8A" strokeWidth={0.8} fill="none" opacity={0.7} />
+                <path d={`M ${x + s * 7} ${ROAD_Z + MP.lane} l ${s * 7} 0 m ${-s * 2.5} -2.2 l ${s * 2.5} 2.2 l ${-s * 2.5} 2.2`} stroke="#0B4F8A" strokeWidth={0.8} fill="none" opacity={0.7} />
                 {editable && <Handle x={x} z={ROAD_Z} cursor="ew-resize" title="Extremo de la calle: entrada y salida de camiones" onDown={start({ kind: 'end', which: k }, { kind: 'road' })} />}
               </g>; })}
             <text x={vb.x0 + 6} y={vb.z0 + 10} fontSize={6.5} fill="#64748B" fontWeight={700}>ARRIBA DE LA CALLE</text>
@@ -143,12 +188,23 @@ export function SitePlanEditor() {
         </div>
 
         <div className="space-y-3">
-          {selW && (() => { const s = plan.sites[selW.id]; return <div className="space-y-3 rounded-2xl bg-ink-50 p-3 ring-1 ring-ink-200">
+          {selW && (() => { const s = eff.sites[selW.id]; const c = s.street ? plan.cross.find(x => x.id === s.street) : undefined;
+            const streets = [{ id: 'main', label: 'Principal' }, ...plan.cross.filter(x => armsOf(x).length).map(x => ({ id: x.id, label: `Transversal ${plan.cross.indexOf(x) + 1}` }))];
+            const at = s.at ?? 0; const tramo = at < 0 ? 'arriba' : 'abajo';
+            return <div className="space-y-3 rounded-2xl bg-ink-50 p-3 ring-1 ring-ink-200">
             <div className="text-[13px] font-bold text-ink-900">{selW.name}</div>
-            <Row label="Lado de la calle"><Seg<PlanSide> value={s.side} onChange={v => editable && upSite(selW.id, { side: v })} options={[{ id: 'arriba', label: 'Arriba' }, { id: 'abajo', label: 'Abajo' }]} /></Row>
-            <Row label="Posición a lo largo de la calle"><input type="number" step={1} disabled={!editable} value={s.x} onChange={e => upSite(selW.id, { x: clamp(num(e.target.value, s.x), -ROAD_MAX, ROAD_MAX) })} className={inputCls} /></Row>
-            <Row label="Tanque de agua"><Seg<'no' | 'izq' | 'der'> value={s.tower ?? 'no'} onChange={v => editable && upSite(selW.id, { tower: v === 'no' ? null : v })} options={[{ id: 'no', label: 'Sin' }, { id: 'izq', label: 'Izquierda' }, { id: 'der', label: 'Derecha' }]} /></Row>
-            <p className="text-[11.5px] text-ink-500">Izquierda y derecha mirando el depósito desde la calle. El portón siempre queda hacia la calle.</p>
+            <Grp label="Calle a la que da el portón"><Seg<string> value={c ? c.id : 'main'} onChange={v => editable && moveTo(selW, v)} options={streets} /></Grp>
+            {c ? <>
+              <Grp label="Lado de la transversal"><Seg<'izq' | 'der'> value={s.cside ?? 'izq'} onChange={v => editable && upSite(selW.id, { cside: v })} options={[{ id: 'izq', label: 'Izquierda' }, { id: 'der', label: 'Derecha' }]} /></Grp>
+              <Grp label="Tramo"><Seg<PlanSide> value={tramo} onChange={v => { if (!editable || v === tramo) return; const len = v === 'arriba' ? c.up : c.down; if (len > 0) upSite(selW.id, { at: (v === 'arriba' ? -1 : 1) * Math.min(Math.abs(at) || len * 0.6, len) }); }}
+                options={[{ id: 'arriba', label: 'Arriba' }, { id: 'abajo', label: 'Abajo' }]} /></Grp>
+              <Row label="Distancia desde la calle principal"><input type="number" step={1} min={0} disabled={!editable} value={Math.abs(at)} onChange={e => { const len = at < 0 ? c.up : c.down; upSite(selW.id, { at: (at < 0 ? -1 : 1) * clamp(num(e.target.value, Math.abs(at)), 0, len) }); }} className={inputCls} /></Row>
+            </> : <>
+              <Grp label="Lado de la calle"><Seg<PlanSide> value={s.side} onChange={v => editable && upSite(selW.id, { side: v })} options={[{ id: 'arriba', label: 'Arriba' }, { id: 'abajo', label: 'Abajo' }]} /></Grp>
+              <Row label="Posición a lo largo de la calle"><input type="number" step={1} disabled={!editable} value={s.x} onChange={e => upSite(selW.id, { x: clamp(num(e.target.value, s.x), -ROAD_MAX, ROAD_MAX) })} className={inputCls} /></Row>
+            </>}
+            <Grp label="Tanque de agua"><Seg<'no' | 'izq' | 'der'> value={s.tower ?? 'no'} onChange={v => editable && upSite(selW.id, { tower: v === 'no' ? null : v })} options={[{ id: 'no', label: 'Sin' }, { id: 'izq', label: 'Izquierda' }, { id: 'der', label: 'Derecha' }]} /></Grp>
+            <p className="text-[11.5px] text-ink-500">{c ? 'Girado 90°: el portón mira a la transversal y sus camiones entran y salen por la punta de ese tramo.' : 'El portón siempre queda hacia la calle.'} Tanque: izquierda y derecha mirando el depósito desde su calle.</p>
           </div>; })()}
           {selC && <div className="space-y-3 rounded-2xl bg-ink-50 p-3 ring-1 ring-ink-200">
             <div className="flex items-center justify-between"><span className="text-[13px] font-bold text-ink-900">Calle transversal {plan.cross.indexOf(selC) + 1}</span>
@@ -158,7 +214,8 @@ export function SitePlanEditor() {
               <Row label="Largo hacia arriba"><input type="number" min={0} step={5} disabled={!editable} value={selC.up} onChange={e => upCross(selC.id, { up: clamp(num(e.target.value, selC.up), 0, 230) })} className={inputCls} /></Row>
               <Row label="Largo hacia abajo"><input type="number" min={0} step={5} disabled={!editable} value={selC.down} onChange={e => upCross(selC.id, { down: clamp(num(e.target.value, selC.down), 0, 230) })} className={inputCls} /></Row>
             </div>
-            <p className="text-[11.5px] text-ink-500">0 = no sigue para ese lado. Es solo de paisaje: los camiones usan la calle principal.</p>
+            <Grp label="Cruce con la principal"><Seg<'simple' | 'rotonda'> value={selC.round ? 'rotonda' : 'simple'} onChange={v => editable && upCross(selC.id, { round: v === 'rotonda' || undefined })} options={[{ id: 'simple', label: 'Simple' }, { id: 'rotonda', label: 'Rotonda' }]} /></Grp>
+            <p className="text-[11.5px] text-ink-500">0 = no sigue para ese lado. Un depósito puede dar a esta calle (girado 90°). En una rotonda los camiones van más despacio y la rodean en sentido contrario al reloj.</p>
           </div>}
           {sel?.kind === 'road' && <div className="space-y-3 rounded-2xl bg-ink-50 p-3 ring-1 ring-ink-200">
             <div className="text-[13px] font-bold text-ink-900">Calle principal</div>
@@ -166,15 +223,16 @@ export function SitePlanEditor() {
               <Row label="Extremo izquierdo"><input type="number" step={5} disabled={!editable} value={from} onChange={e => edit({ ...plan, road: { ...plan.road, from: clamp(num(e.target.value, from), -ROAD_MAX, to - ROAD_MIN_LEN) } })} className={inputCls} /></Row>
               <Row label="Extremo derecho"><input type="number" step={5} disabled={!editable} value={to} onChange={e => edit({ ...plan, road: { ...plan.road, to: clamp(num(e.target.value, to), from + ROAD_MIN_LEN, ROAD_MAX) } })} className={inputCls} /></Row>
             </div>
-            <p className="text-[11.5px] text-ink-500">Los camiones entran y salen del mapa por los extremos: el depósito de la izquierda usa el extremo izquierdo y el de la derecha, el derecho.</p>
+            <Grp label="Carriles"><Seg<'2' | '4'> value={plan.road.lanes === 4 ? '4' : '2'} onChange={v => editable && edit({ ...plan, road: { ...plan.road, lanes: v === '4' ? 4 : undefined } })} options={[{ id: '2', label: '2 carriles' }, { id: '4', label: 'Avenida 4 carriles' }]} /></Grp>
+            <p className="text-[11.5px] text-ink-500">Los camiones entran y salen del mapa por los extremos: el depósito de la izquierda usa el extremo izquierdo y el de la derecha, el derecho (uno sobre una transversal usa la punta de su tramo). En la avenida el cantero central se abre frente a cada portón y en los cruces.</p>
           </div>}
           {!sel && <div className="rounded-2xl bg-ink-50 p-3 text-[12px] text-ink-600 ring-1 ring-ink-200">
             <div className="mb-1.5 text-[13px] font-bold text-ink-900">Cómo se usa</div>
             <ul className="list-disc space-y-1 pl-4">
-              <li>Arrastrá un depósito a lo largo de la calle, o al otro lado para ponerlo abajo.</li>
+              <li>Arrastrá un depósito a lo largo de la calle, al otro lado para ponerlo abajo, o junto a una transversal para girarlo 90°.</li>
               <li>Arrastrá una calle transversal para moverla; elegila y estirá sus puntas.</li>
               <li>Los círculos en las puntas de la calle principal cambian su largo.</li>
-              <li>Tocá un elemento para ver y escribir sus valores.</li>
+              <li>Tocá un elemento para ver y escribir sus valores: carriles de la principal, rotonda en un cruce.</li>
             </ul>
           </div>}
           {editable && <Btn small onClick={addCross}><Plus size={14} />Agregar calle transversal</Btn>}
@@ -191,6 +249,10 @@ export function SitePlanEditor() {
   );
 }
 
+/** Selector con título (grupo: un <label> pasaría el clic del título al primer botón). */
+function Grp({ label, children }: { label: string; children: React.ReactNode }) {
+  return <div role="group" aria-label={label}><span className="mb-1 block text-[11.5px] font-semibold text-ink-600">{label}</span>{children}</div>;
+}
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return <label className="block"><span className="mb-1 block text-[11.5px] font-semibold text-ink-600">{label}</span>{children}</label>;
 }
@@ -207,16 +269,17 @@ function Grid({ vb }: { vb: { x0: number; x1: number; z0: number; z1: number } }
 function Handle({ x, z, cursor, title, onDown }: { x: number; z: number; cursor: string; title: string; onDown: (e: RPE) => void }) {
   return <g style={{ cursor }} onPointerDown={onDown}><title>{title}</title><circle cx={x} cy={z} r={7} fill="transparent" /><circle cx={x} cy={z} r={3.6} fill="#fff" stroke="#0B4F8A" strokeWidth={1.4} /></g>;
 }
-/** Un depósito visto desde arriba, en sus coordenadas locales (la calle en +z) y girado según el lado. */
-function SiteShape({ W, g, sel, bad, editable, onDown }: { W: Warehouse; g: ReturnType<typeof siteGeo>[string]; sel: boolean; bad: boolean; editable: boolean; onDown: (e: RPE) => void }) {
-  const { building: b, yard, docks } = W.layout; const yf = yardFront(W), gx = gateX(W), rz = roadZ(W);
+/** Un depósito visto desde arriba, en sus coordenadas locales (su calle en +z) y girado como en el mapa. */
+function SiteShape({ W, g, sel, bad, editable, onDown }: { W: Warehouse; g: SiteGeo; sel: boolean; bad: boolean; editable: boolean; onDown: (e: RPE) => void }) {
+  const { building: b, yard, docks } = W.layout; const yf = yardFront(W), gx = gateX(W), rz = g.rz, hw = g.prof.hw;
   const stroke = bad ? '#DC2626' : sel ? '#0B4F8A' : '#94A3B8';
+  const lab = ptW(g, gx, yf - 3.6); const side = g.street !== 'main'; // etiqueta dentro del patio, junto al portón
   return <g>
-    <g transform={`translate(${g.x} ${g.z}) rotate(${g.n < 0 ? 0 : 180})`} className={editable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} onPointerDown={onDown}>
+    <g transform={`translate(${g.x} ${g.z}) rotate(${(-g.rot * 180) / Math.PI})`} className={editable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} onPointerDown={onDown}>
       <title>{W.name}: arrastralo para moverlo</title>
       <rect x={-b.w / 2 - SITE_PAD} y={-b.d / 2 - SITE_BACK} width={b.w + 2 * SITE_PAD} height={yf + b.d / 2 + SITE_BACK} fill={sel ? '#E4ECF8' : '#E6EAF1'} stroke={stroke} strokeWidth={sel || bad ? 1.2 : 0.5} strokeDasharray={sel || bad ? undefined : '3 2'} rx={2} />
       <rect x={-yard.w / 2} y={b.d / 2} width={yard.w} height={yard.d} fill="#DCE1EA" />
-      <rect x={gx - 4.5} y={yf} width={9} height={rz - 5.3 - yf} fill="#DCE1EA" />
+      <rect x={gx - 4.5} y={yf} width={9} height={rz - hw - yf} fill="#DCE1EA" />
       <rect x={-b.w / 2} y={-b.d / 2} width={b.w} height={b.d} fill="#FFFFFF" stroke="#B8C2D1" strokeWidth={0.6} />
       <line x1={-b.w / 2} x2={b.w / 2} y1={0} y2={0} stroke="#CBD3DF" strokeWidth={0.6} />
       {Array.from({ length: docks }, (_, i) => <rect key={i} x={dockX(W.layout, i) - 1.9} y={b.d / 2 - 0.4} width={3.8} height={1.2} fill="#1466B0" />)}
@@ -224,6 +287,7 @@ function SiteShape({ W, g, sel, bad, editable, onDown }: { W: Warehouse; g: Retu
       {g.tower && <circle cx={(g.tower === 'izq' ? -1 : 1) * (b.w / 2 + 9)} cy={b.d / 2 + 4} r={2.2} fill="#fff" stroke="#1466B0" strokeWidth={0.9} />}
     </g>
     <text x={g.x} y={g.z + 3} textAnchor="middle" fontSize={8.5} fontWeight={800} fill="#132437" pointerEvents="none">{W.name.replace(/^Depósito /, '')}</text>
-    <text x={g.gate} y={g.n < 0 ? ROAD_Z - 10.5 : ROAD_Z + 14} textAnchor="middle" fontSize={5.5} fontWeight={700} fill="#0B4F8A" pointerEvents="none">PORTÓN</text>
+    {side && <text x={g.x} y={g.z + 11} textAnchor="middle" fontSize={5} fontWeight={700} fill="#64748B" pointerEvents="none">GIRADO 90°</text>}
+    <text x={lab.x} y={lab.z + 2} textAnchor="middle" fontSize={5.5} fontWeight={700} fill="#0B4F8A" pointerEvents="none" transform={side ? `rotate(-90 ${lab.x} ${lab.z + 2})` : undefined}>PORTÓN</text>
   </g>;
 }

@@ -31,13 +31,20 @@ export interface WarehouseLayout {
  *  La calle principal corre en horizontal; los depósitos se apoyan de un lado o del otro, con el portón hacia ella. */
 export type PlanSide = 'arriba' | 'abajo';
 export interface PlanSite {
-  /** centro del edificio sobre el eje de la calle */ x: number;
-  /** de qué lado de la calle está (visto en el plano, de arriba) */ side: PlanSide;
+  /** centro del edificio sobre el eje de la calle principal */ x: number;
+  /** de qué lado de la calle principal está (visto en el plano, de arriba) */ side: PlanSide;
   /** tanque de agua en la esquina delantera izquierda / derecha del predio (mirando desde la calle) */ tower: 'izq' | 'der' | null;
+  /** Girado 90°: id de la calle transversal a la que da el portón. Sin dato = calle principal (usa x y side). */ street?: string;
+  /** Sobre la transversal: centro del edificio medido desde el eje de la calle principal (negativo = tramo de arriba). */ at?: number;
+  /** Sobre la transversal: a la izquierda o a la derecha de ella (visto en el plano). */ cside?: 'izq' | 'der';
 }
-export interface PlanCross { id: string; /** eje de la calle */ x: number; /** largo hacia arriba y hacia abajo de la calle principal (0 = no sigue) */ up: number; down: number }
+export interface PlanCross {
+  id: string; /** eje de la calle */ x: number; /** largo hacia arriba y hacia abajo de la calle principal (0 = no sigue) */ up: number; down: number;
+  /** rotonda en el cruce con la calle principal */ round?: boolean;
+}
 export interface SitePlan {
-  /** extremos de la calle principal: por ahí entran y salen los camiones del mapa */ road: { from: number; to: number };
+  /** extremos de la calle principal: por ahí entran y salen los camiones del mapa; lanes 4 = avenida con cantero central */
+  road: { from: number; to: number; lanes?: 2 | 4 };
   cross: PlanCross[];
   sites: Record<string, PlanSite>;
 }

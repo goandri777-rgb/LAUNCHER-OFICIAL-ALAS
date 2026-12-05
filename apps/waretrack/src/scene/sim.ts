@@ -19,7 +19,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { TRANSIT } from '../domain/calc';
 import type { Dataset, Transfer, Truck, Warehouse } from '../domain/types';
-import { dockRoute, gateX, poseOn, runAt, siteGeo, toLocal, transitRoute, turnAhead, yardFront, type DockRoute, type Pose, type Run, type TransitRoute } from './yard';
+import { dockRoute, gateX, planOf, poseOn, runAt, siteGeo, toLocal, transitRoute, turnAhead, yardFront, type DockRoute, type Pose, type Run, type TransitRoute } from './yard';
 
 export const SIM = { perPallet: 9, pallets: 6, gateCheck: 2.5, horizon: 7200 };
 export type Phase = 'llegando' | 'porton' | 'ingresando' | 'atracando' | 'operando' | 'listo' | 'saliendo' | 'fuera';
@@ -60,7 +60,7 @@ export const transitsOf = (ds: Dataset) => ds.transfers.filter(t => TRANSIT.incl
  * Un traslado reserva el patio y la boca de su origen al salir y, desde ese momento, la barrera y el patio del destino
  * para cuando llegue: así nunca encuentra la entrada ocupada. */
 function planAll(ds: Dataset): Map<string, Plan> {
-  const out = new Map<string, Plan>(); const geo = siteGeo(ds);
+  const out = new Map<string, Plan>(); const plan = planOf(ds); const geo = siteGeo(ds, plan);
   const n = SIM.pallets, svc = n * SIM.perPallet, MARGIN = 4;
   /** el traslado entra cruzando el carril contrario: la barrera queda reservada un poco más (nadie se le acerca por el otro carril) */
   const CROSS = 4;
@@ -71,7 +71,7 @@ function planAll(ds: Dataset): Map<string, Plan> {
   for (const W of ds.warehouses) {
     yard[W.id] = gate[W.id] = mouth[W.id] = -1e9;
     dockedOf(ds, W.id).forEach((t, i) => {
-      const route = dockRoute(W, (t.dock! - 1) % W.layout.docks, geo[W.id].endL);
+      const route = dockRoute(W, (t.dock! - 1) % W.layout.docks, geo[W.id]);
       // arranca como el dato registrado: en el muelle, en plena operación (desfasados entre sí)
       const doneAt = svc - (((i * 2 + 1) % n) * SIM.perPallet + 2);
       const p: Plan = { kind: 'dock', segs: [{ ph: 'operando', t0: doneAt - svc, t1: doneAt }], route, tr: null, op: opOf(t), n, wh: W.id, dest: null };
@@ -81,7 +81,7 @@ function planAll(ds: Dataset): Map<string, Plan> {
   const whs = new Map(ds.warehouses.map(w => [w.id as string, w]));
   transitsOf(ds).forEach((t, i) => {
     const O = whs.get(t.origin), D = whs.get(t.dest); if (!O || !D) return;
-    const tr = transitRoute(geo[O.id].gate, geo[D.id].gate, geo[O.id].n, geo[D.id].n);
+    const tr = transitRoute(O, geo[O.id], D, geo[D.id], plan);
     const first = 4 + i * 13; // arranca adentro del depósito de origen, terminando de cargar
     const p: Plan = { kind: 'transit', segs: [{ ph: 'fuera', t0: -60, t1: first }], route: null, tr, op: 'carga', n, wh: O.id, dest: D.id };
     out.set('trf:' + t.id, p); evs.push({ at: first, kind: 'tout', a: { id: t.id, p, k: 0, W: O, D } });
@@ -95,7 +95,7 @@ function planAll(ds: Dataset): Map<string, Plan> {
       const R = p.route!; const start = Math.max(e.at, yard[w]);
       if (start > e.at) segs.push({ ph: 'listo', t0: e.at, t1: start });
       segs.push({ ph: 'saliendo', t0: start, t1: start + R.rOut.T });
-      yard[w] = start + R.tClear; mouth[w] = Math.max(mouth[w], start + R.tMouth);
+      yard[w] = start + R.tClear; mouth[w] = Math.max(mouth[w], start + R.tAway); // el siguiente entra cuando el que salió ya se alejó del portón
       const away = 14 + 26 * hash(e.a.id + ':' + e.a.k++); const back = start + R.rOut.T;
       segs.push({ ph: 'fuera', t0: back, t1: back + away });
       evs.push({ at: back + away + R.rIn.T, kind: 'in', a: e.a }); // hora estimada en la barrera
@@ -120,7 +120,7 @@ function planAll(ds: Dataset): Map<string, Plan> {
       if (last.ph === 'fuera') last.t1 = start;
       const atGate = start + drive, enter = atGate + SIM.gateCheck, gone = enter + T.rEnter.T;
       segs.push({ ph: 'llegando', t0: start, t1: atGate }, { ph: 'porton', t0: atGate, t1: enter }, { ph: 'ingresando', t0: enter, t1: gone });
-      yard[w] = Math.max(yard[w], start + T.tClear); mouth[w] = Math.max(mouth[w], start + T.tMouth);
+      yard[w] = Math.max(yard[w], start + T.tClear); mouth[w] = Math.max(mouth[w], start + T.tAway);
       gate[d] = Math.max(gate[d], enter + T.tGate + CROSS); yard[d] = Math.max(yard[d], gone);
       const stay = 12 + 18 * hash(e.a.id + ':' + e.a.k++); // adentro del destino: descarga y vuelve (fuera de cuadro)
       segs.push({ ph: 'fuera', t0: gone, t1: gone + stay });

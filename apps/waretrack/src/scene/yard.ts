@@ -4,12 +4,13 @@
  *  - El punto que sigue el recorrido es el EJE TRASERO (pivote real de un camión al girar): así la trompa abre
  *    la curva y la cola acompaña por dentro, sin "patinar" de costado.
  *  - La velocidad es física: acelera, va a velocidad de crucero y frena hasta detenerse (perfil trapezoidal).
- *    En la calle va más rápido, en la curva y el patio más despacio, y marcha atrás muy despacio.
+ *    En la calle va más rápido, en curvas, rotondas y patio más despacio, y marcha atrás muy despacio.
  *  - La duración de cada tramo sale del largo del recorrido, no de un número fijo: todos los camiones
  *    se mueven a la misma velocidad, vayan al muelle 1 o al 6.
- * Coordenadas: las del depósito (origen = centro del edificio). La calle queda frente al portón. */
+ *  - Mano derecha. Las rotondas se recorren en sentido antihorario (visto desde arriba).
+ * Coordenadas: las del depósito (origen = centro del edificio). La calle queda frente al portón, en +z. */
 import * as THREE from 'three';
-import type { Dataset, PlanSite, SitePlan, Warehouse } from '../domain/types';
+import type { Dataset, PlanCross, PlanSite, SitePlan, Warehouse } from '../domain/types';
 import { dockX } from './layout';
 
 export const ROAD_Z = 62; export const LANE = 2.6;
@@ -18,21 +19,39 @@ export const TOY = 1.2;
 export const gateX = (W: Warehouse) => W.layout.yard.w / 2 - 9;
 /** Frente del patio (línea del cerco y del portón). */
 export const yardFront = (W: Warehouse) => W.layout.building.d / 2 + W.layout.yard.d;
-/** Centro de la calle en coordenadas del depósito (los depósitos se ubican con el portón a 8,5 de la calle). */
-export const roadZ = (W: Warehouse) => yardFront(W) + 8.5;
+
+/* ───────── Calles ───────── */
+/** Perfil de una calle: media calzada, eje del carril que usan los camiones (el de la derecha) y medio cantero central. */
+export interface StreetProf { hw: number; lane: number; med: number }
+/** Calle principal de 2 carriles. */
+export const MAIN2: StreetProf = { hw: 5.3, lane: LANE, med: 0 };
+/** Avenida de 4 carriles con cantero central: los camiones van por el carril de afuera. */
+export const MAIN4: StreetProf = { hw: 8.4, lane: 6.6, med: 1.2 };
+/** Calle transversal (2 carriles). */
+export const CROSS: StreetProf = { hw: 4.5, lane: 2.4, med: 0 };
+export const CROSS_W = CROSS.hw * 2;
+export const WALK = 2.4;
+export const mainProf = (plan: Pick<SitePlan, 'road'>) => (plan.road.lanes === 4 ? MAIN4 : MAIN2);
+/** Centro de la calle en coordenadas del depósito: el portón queda a 3,2 de la vereda (con la calle estándar, a 8,5 del eje). */
+export const roadZ = (W: Warehouse, hw = MAIN2.hw) => yardFront(W) + hw + 3.2;
+/** Rotonda: radio por donde circulan los camiones, del pavimento y de la isla central. */
+export const roundR = (p: StreetProf) => p.lane + 6;
+export const roundPave = (p: StreetProf) => roundR(p) + 3;
+export const roundIsland = (p: StreetProf) => roundR(p) - 3.5;
 
 /* ───────── Plano del predio (Configuración → Plano) ─────────
- * La calle principal corre en x a la altura ROAD_Z. Cada depósito se apoya arriba (z menor) o abajo (z mayor) de
- * ella, siempre con el portón hacia la calle: abajo es el mismo predio girado 180°. Todo lo del depósito (edificio,
- * patio, camiones en muelle) se calcula en sus coordenadas locales, donde la calle queda en +z. */
-/** Los camiones terminan de aparecer / empiezan a desaparecer a esta distancia del extremo de la calle. */
+ * La calle principal corre en x a la altura ROAD_Z; las transversales, en z. Cada depósito se apoya en una calle con
+ * el portón hacia ella: en la principal arriba (giro 0) o abajo (180°); en una transversal a su izquierda (90°) o a su
+ * derecha (-90°). Todo lo del depósito (edificio, patio, camiones en muelle) se calcula en sus coordenadas locales,
+ * donde su calle queda en +z y corre a lo largo de x. */
+/** Los camiones terminan de aparecer / empiezan a desaparecer a esta distancia de la punta de la calle. */
 export const END_IN = 8;
 /** Terreno del predio a cada lado del edificio (estacionamiento, tanque, playa de camiones). */
 export const SITE_PAD = 22;
 /** Fondo del terreno detrás del edificio. */
 export const SITE_BACK = 14;
-/** Calle transversal: ancho de la calzada. */
-export const CROSS_W = 9;
+/** Lo construido a cada lado del edificio (estacionamientos, tanque): lo que no se puede pisar. */
+export const SITE_KEEP = 18;
 
 /** Ubicación estándar: los depósitos uno al lado del otro arriba de la calle, con una calle transversal entre ellos. */
 export function defaultPlan(ds: Pick<Dataset, 'warehouses'>): SitePlan {
@@ -40,57 +59,93 @@ export function defaultPlan(ds: Pick<Dataset, 'warehouses'>): SitePlan {
   ds.warehouses.forEach((w, i) => { const b = w.layout.building; sites[w.id] = { x: i === 0 ? -(b.w / 2 + 25) : b.w / 2 + 25 + (i - 1) * (b.w + 60), side: 'arriba', tower: w.id === 'CEN' ? 'izq' : null }; });
   return { road: { from: -280, to: 280 }, cross: [{ id: 'c1', x: 0, up: 175, down: 0 }], sites };
 }
-/** Plano vigente (el guardado o el estándar; un depósito sin ubicación guardada toma la estándar). */
+/** Plano vigente (el guardado o el estándar). Un depósito sin ubicación guardada toma la estándar; uno apoyado en una
+ *  transversal que ya no existe (o en un tramo sin largo) vuelve a la calle principal. */
 export function planOf(ds: Pick<Dataset, 'warehouses' | 'plan'>): SitePlan {
   const def = defaultPlan(ds); const p = ds.plan; if (!p) return def;
-  return { road: p.road, cross: p.cross, sites: Object.fromEntries(ds.warehouses.map(w => [w.id, p.sites[w.id] ?? def.sites[w.id]])) };
+  const fix = (s: PlanSite): PlanSite => {
+    if (!s.street) return s; const c = p.cross.find(x => x.id === s.street); const at = s.at ?? 0;
+    return c && (at < 0 ? c.up : c.down) > 0 ? s : { x: s.x, side: s.side, tower: s.tower };
+  };
+  return { road: p.road, cross: p.cross, sites: Object.fromEntries(ds.warehouses.map(w => [w.id, fix(p.sites[w.id] ?? def.sites[w.id])])) };
 }
 export type Side = 1 | -1;
+export interface XZ { x: number; z: number }
 export interface SiteGeo {
-  /** centro del edificio en el mundo */ x: number; z: number;
-  /** -1 = arriba de la calle (z menor), 1 = abajo */ n: Side; /** giro del predio */ rot: number;
-  /** x (mundo) del portón */ gate: number;
-  /** extremo de la calle por donde entran y salen sus camiones: x en el mundo y en coordenadas locales */ end: number; endL: number;
+  /** centro del edificio en el mundo */ x: number; z: number; /** giro del predio (rotation.y) */ rot: number;
+  /** calle a la que da el portón: 'main' o id de la transversal */ street: string; prof: StreetProf;
+  /** eje de su calle en coordenadas locales */ rz: number;
+  /** principal: -1 arriba / 1 abajo; transversal: -1 izquierda / 1 derecha */ n: Side;
+  /** portón (mundo, sobre la línea del cerco) */ gate: XZ;
+  /** punta de calle por donde entran y salen sus camiones: en el mundo y su x local */ end: XZ; endL: number;
+  /** rotondas que cruzan sus camiones entre la punta y el portón: x local del centro */ rounds: number[];
   tower: PlanSite['tower'];
 }
-/** Geometría de cada depósito según el plano. Extremo de calle de cada uno: el del portón más a la izquierda usa el
- *  extremo izquierdo y el del portón más a la derecha, el derecho (así los camiones de un depósito nunca pasan frente
- *  al portón del otro ni comparten carril de llegada). Con 3 o más, los del medio usan el más cercano. */
+/** Local → mundo con el giro del predio (rotation.y de three). */
+const rotV = (x: number, z: number, a: number): XZ => ({ x: x * Math.cos(a) + z * Math.sin(a), z: -x * Math.sin(a) + z * Math.cos(a) });
+export function toWorld<T extends { x: number; z: number; h: number }>(g: SiteGeo, p: T): T {
+  const r = rotV(p.x, p.z, g.rot); return { ...p, x: g.x + r.x, z: g.z + r.z, h: p.h + g.rot };
+}
+export function toLocal<T extends { x: number; z: number; h: number }>(g: SiteGeo, p: T): T {
+  const r = rotV(p.x - g.x, p.z - g.z, -g.rot); return { ...p, x: r.x, z: r.z, h: p.h - g.rot };
+}
+const ptW = (g: SiteGeo, x: number, z: number): XZ => { const r = rotV(x, z, g.rot); return { x: g.x + r.x, z: g.z + r.z }; };
+const ptL = (g: SiteGeo, p: XZ): XZ => rotV(p.x - g.x, p.z - g.z, -g.rot);
+
+/** Puntas de calle (mundo): extremos de la principal y puntas de las transversales. */
+export function planEnds(plan: SitePlan): XZ[] {
+  const out: XZ[] = [{ x: plan.road.from + END_IN, z: ROAD_Z }, { x: plan.road.to - END_IN, z: ROAD_Z }];
+  for (const c of plan.cross) { if (c.up > 0) out.push({ x: c.x, z: ROAD_Z - c.up + END_IN }); if (c.down > 0) out.push({ x: c.x, z: ROAD_Z + c.down - END_IN }); }
+  return out;
+}
+
+/** Geometría de cada depósito según el plano.
+ *  Punta de calle de cada uno: los apoyados en una transversal usan la punta de su tramo. En la principal, el que tiene
+ *  el acceso más a la izquierda usa el extremo izquierdo y el de más a la derecha, el derecho (el acceso de uno en una
+ *  transversal es su cruce): así los camiones de un depósito nunca pasan por donde salen o entran los de otro. */
 export function siteGeo(ds: Pick<Dataset, 'warehouses' | 'plan'>, plan = planOf(ds)): Record<string, SiteGeo> {
-  const out: Record<string, SiteGeo> = {}; const a = plan.road.from + END_IN, b = plan.road.to - END_IN;
-  const gateOf = (W: Warehouse) => plan.sites[W.id].x - (plan.sites[W.id].side === 'abajo' ? 1 : -1) * gateX(W);
-  const order = [...ds.warehouses].sort((p, q) => gateOf(p) - gateOf(q)); const first = order.length > 1 ? order[0].id : null, last = order.length > 1 ? order[order.length - 1].id : null;
+  const out: Record<string, SiteGeo> = {}; const MP = mainProf(plan); const a = plan.road.from + END_IN, b = plan.road.to - END_IN;
+  const crossOf = (s: PlanSite) => (s.street ? plan.cross.find(c => c.id === s.street) : undefined);
+  const base = (W: Warehouse) => {
+    const s = plan.sites[W.id]; const c = crossOf(s);
+    if (c) { const n: Side = s.cside === 'der' ? 1 : -1; const rz = roadZ(W, CROSS.hw); return { street: c.id, prof: CROSS, rz, n, rot: n < 0 ? Math.PI / 2 : -Math.PI / 2, x: c.x + n * rz, z: ROAD_Z + (s.at ?? 0), c }; }
+    const n: Side = s.side === 'abajo' ? 1 : -1; const rz = roadZ(W, MP.hw); return { street: 'main', prof: MP, rz, n, rot: n < 0 ? 0 : Math.PI, x: s.x, z: ROAD_Z + n * rz, c: undefined };
+  };
+  const B = new Map(ds.warehouses.map(W => [W.id, base(W)]));
+  const gateOf = (W: Warehouse) => { const q = B.get(W.id)!; const r = rotV(gateX(W), yardFront(W), q.rot); return { x: q.x + r.x, z: q.z + r.z }; };
+  const access = (W: Warehouse) => { const q = B.get(W.id)!; return q.c ? q.c.x : gateOf(W).x; };
+  const order = [...ds.warehouses].sort((p, q) => access(p) - access(q)); const first = order.length > 1 ? order[0].id : null, last = order.length > 1 ? order[order.length - 1].id : null;
+  const R = roundR(MP);
   for (const W of ds.warehouses) {
-    const s = plan.sites[W.id]; const n: Side = s.side === 'abajo' ? 1 : -1;
-    const gate = s.x - n * gateX(W); const end = W.id === first ? a : W.id === last ? b : Math.abs(gate - a) <= Math.abs(gate - b) ? a : b;
-    out[W.id] = { x: s.x, z: ROAD_Z + n * roadZ(W), n, rot: n < 0 ? 0 : Math.PI, gate, end, endL: n < 0 ? end - s.x : s.x - end, tower: s.tower };
+    const q = B.get(W.id)!; const gate = gateOf(W); let end: XZ; let rounds: number[] = [];
+    const g0 = { x: q.x, z: q.z, rot: q.rot } as SiteGeo;
+    if (q.c) { const at = plan.sites[W.id].at ?? 0; end = { x: q.c.x, z: at < 0 ? ROAD_Z - q.c.up + END_IN : ROAD_Z + q.c.down - END_IN }; }
+    else {
+      const ex = W.id === first ? a : W.id === last ? b : Math.abs(gate.x - a) <= Math.abs(gate.x - b) ? a : b; end = { x: ex, z: ROAD_Z };
+      rounds = plan.cross.filter(c => c.round && (c.x - ex) * (c.x - gate.x) < 0 && Math.abs(c.x - gate.x) > R).map(c => ptL(g0, { x: c.x, z: ROAD_Z }).x);
+    }
+    out[W.id] = { x: q.x, z: q.z, rot: q.rot, street: q.street, prof: q.prof, rz: q.rz, n: q.n, gate, end, endL: ptL(g0, end).x, rounds, tower: plan.sites[W.id].tower };
   }
   return out;
 }
-/** Centro de cada depósito en el mundo [x, z]. */
-export function sitePositions(ds: Pick<Dataset, 'warehouses' | 'plan'>): Record<string, [number, number]> {
-  const g = siteGeo(ds); return Object.fromEntries(Object.entries(g).map(([k, v]) => [k, [v.x, v.z]]));
-}
-/** Coordenadas locales de un depósito → mundo (y al revés). h = rumbo. */
-export function toWorld<T extends { x: number; z: number; h: number }>(g: SiteGeo, p: T): T {
-  return g.n < 0 ? { ...p, x: g.x + p.x, z: g.z + p.z } : { ...p, x: g.x - p.x, z: g.z - p.z, h: p.h + Math.PI };
-}
-export function toLocal<T extends { x: number; z: number; h: number }>(g: SiteGeo, p: T): T {
-  return g.n < 0 ? { ...p, x: p.x - g.x, z: p.z - g.z } : { ...p, x: g.x - p.x, z: g.z - p.z, h: p.h - Math.PI };
-}
-/** Rectángulo que ocupa lo construido del predio en el mundo (edificio, estacionamientos, tanque; hasta la vereda de la calle).
- *  Es lo que no se puede pisar: el terreno de fondo (SITE_PAD) puede tocarse con el de al lado o con una vereda. */
-export const SITE_KEEP = 18;
-export function siteBox(W: Warehouse, g: SiteGeo) {
-  const b = W.layout.building; const hw = b.w / 2 + SITE_KEEP; const back = b.d / 2 + SITE_BACK, front = roadZ(W) - 5.3;
-  const z0 = g.n < 0 ? g.z - back : g.z - front, z1 = g.n < 0 ? g.z + front : g.z + back;
-  return { x0: g.x - hw, x1: g.x + hw, z0, z1 };
+/** Rectángulos (mundo) de lo construido de un predio: núcleo (edificio + estacionamientos + tanque) y frente (patio
+ *  hasta la vereda de su calle). Es lo que no se puede pisar; el terreno de fondo puede tocarse con el de al lado. */
+export interface Box { x0: number; x1: number; z0: number; z1: number }
+export function siteBoxes(W: Warehouse, g: SiteGeo): Box[] {
+  const b = W.layout.building, y = W.layout.yard; const hw = b.w / 2 + SITE_KEEP;
+  const rect = (x0: number, x1: number, z0: number, z1: number): Box => {
+    const ps = [ptW(g, x0, z0), ptW(g, x1, z0), ptW(g, x0, z1), ptW(g, x1, z1)];
+    return { x0: Math.min(...ps.map(p => p.x)), x1: Math.max(...ps.map(p => p.x)), z0: Math.min(...ps.map(p => p.z)), z1: Math.max(...ps.map(p => p.z)) };
+  };
+  return [rect(-hw, hw, -b.d / 2 - SITE_BACK, b.d / 2 + 6), rect(-y.w / 2 - 0.5, y.w / 2 + 0.5, b.d / 2, g.rz - g.prof.hw - WALK)];
 }
 
 /** Medidas del camión desde la cola: eje trasero (pivote) y frente del paragolpes, ya a escala de maqueta. */
 export const AXLE = 2.15 * TOY, FRONT = 9.3 * TOY;
 /** Velocidades en unidades de escena por segundo y aceleración (la misma para frenar). */
-export const SPEED = { road: 11, turn: 3.0, yard: 3.2, reverse: 1.25, acc: 2.0 };
+export const SPEED = { road: 11, round: 4.5, turn: 3.0, yard: 3.2, reverse: 1.25, acc: 2.0 };
+/** Distancia al portón (sobre la calle) a la que el que sale ya no estorba al que entra (su giro arranca a 16). */
+const AWAY = 26;
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -126,6 +181,42 @@ export function runAt(r: Run, t: number) {
 }
 /** Primer instante en que el recorrido alcanza la distancia s (búsqueda binaria). */
 export function timeAt(r: Run, s: number) { let a = 0, b = r.T; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (runAt(r, m).s < s) a = m; else b = m; } return b; }
+/** Recorrido de largo `len` con zonas de velocidad máxima (curvas, rotondas); fuera de ellas va a `vBase`.
+ *  En cada borde de zona la velocidad es la menor de las dos: frena antes de entrar y acelera al salir. */
+interface Zone { a: number; b: number; v: number }
+function zoned(len: number, zones: Zone[], vBase: number, v0: number, v1: number): Run {
+  const zs = zones.map(z => ({ a: clamp(z.a, 0, len), b: clamp(z.b, 0, len), v: z.v })).filter(z => z.b - z.a > 0.05).sort((p, q) => p.a - q.a);
+  const segs: Zone[] = []; let x = 0;
+  for (const z of zs) {
+    const a = Math.max(z.a, x); if (a >= z.b) { const l = segs[segs.length - 1]; if (l) l.v = Math.min(l.v, z.v); continue; }
+    if (a > x + 0.05) segs.push({ a: x, b: a, v: vBase }); else if (a > x && segs.length) segs[segs.length - 1].b = a; else if (a > x) segs.push({ a: x, b: a, v: vBase });
+    segs.push({ a, b: z.b, v: z.v }); x = z.b;
+  }
+  if (len > x + 1e-6) segs.push({ a: x, b: len, v: vBase });
+  const ps = segs.map((s, i) => {
+    const vin = i === 0 ? Math.min(v0, s.v) : Math.min(s.v, segs[i - 1].v), vout = i === segs.length - 1 ? Math.min(v1, s.v) : Math.min(s.v, segs[i + 1].v);
+    return prof(s.b - s.a, vin, s.v, vout);
+  });
+  return chain(...ps);
+}
+
+/* ───────── Cruces y rotondas ───────── */
+const right = (d: XZ): XZ => ({ x: -d.z, z: d.x }); // costado derecho de quien va en la dirección d (vista de arriba)
+/** Puntos para pasar por un cruce: rotonda (sentido antihorario, del carril de entrada al de salida) o giro simple
+ *  (cuarto de círculo de radio 11 entre los dos carriles). Seguir derecho por un cruce simple no agrega puntos. */
+function nodePts(c: XZ, din: XZ, lin: number, dout: XZ, lout: number, R: number): XZ[] {
+  const P = (x: number, z: number) => ({ x: c.x + x, z: c.z + z });
+  if (R > 0) {
+    const ein = { x: -din.x * R + right(din).x * lin, z: -din.z * R + right(din).z * lin }, eout = { x: dout.x * R + right(dout).x * lout, z: dout.z * R + right(dout).z * lout };
+    const a0 = Math.atan2(ein.z, ein.x), a1 = Math.atan2(eout.z, eout.x); let d = a0 - a1; while (d <= 0.05) d += Math.PI * 2;
+    const out = [P(-din.x * (R + 5) + right(din).x * lin, -din.z * (R + 5) + right(din).z * lin)];
+    const n = Math.max(2, Math.ceil(d / 0.45)); for (let i = 0; i <= n; i++) { const a = a0 - (d * i) / n; out.push(P(Math.cos(a) * R, Math.sin(a) * R)); }
+    out.push(P(dout.x * (R + 5) + right(dout).x * lout, dout.z * (R + 5) + right(dout).z * lout)); return out;
+  }
+  if (Math.abs(din.x * dout.x + din.z * dout.z) > 0.5) return []; // derecho
+  const C = { x: right(din).x * lin + right(dout).x * lout, z: right(din).z * lin + right(dout).z * lout }; const r = 11, k = 0.293 * r;
+  return [P(C.x - din.x * r, C.z - din.z * r), P(C.x + k * (dout.x - din.x), C.z + k * (dout.z - din.z)), P(C.x + dout.x * r, C.z + dout.z * r)];
+}
 
 /* ───────── Recorridos de cada muelle ───────── */
 export interface Path { c: THREE.Curve<THREE.Vector3>; len: number }
@@ -140,44 +231,67 @@ export interface DockRoute {
   /** segundos de la salida en que la cola ya dejó el patio (el patio queda libre) */ tClear: number;
   /** segundos de la salida en que el camión entero ya dejó la boca del portón (ya va por la calle) */ tMouth: number;
   /** segundos del ingreso en que la cola ya pasó la barrera (la barrera queda libre) */ tGate: number;
+  /** segundos de la salida en que la cola ya está lejos del portón: el que llega cruzando el carril contrario ya no lo encuentra */ tAway: number;
   /** distancia (sobre `arrive`/`depart`) a la que el camión termina de entrar / empieza a salir del mapa */ fade: number;
 }
 const V = (x: number, z: number) => new THREE.Vector3(x, 0, z);
+const VV = (p: XZ) => V(p.x, p.z);
 /** Primer punto del recorrido que cumple la condición (muestreo fino por distancia). */
 function firstS(p: Path, ok: (pt: THREE.Vector3, tg: THREE.Vector3) => boolean, from = 0) {
-  for (let i = 0; i <= 600; i++) { const s = from + ((p.len - from) * i) / 600; const u = s / p.len; if (ok(p.c.getPointAt(u), p.c.getTangentAt(u))) return s; }
+  for (let i = 0; i <= 600; i++) { const s = Math.min(p.len, from + ((p.len - from) * i) / 600); const u = clamp(s / p.len, 0, 1); if (ok(p.c.getPointAt(u), p.c.getTangentAt(u))) return s; }
   return p.len;
 }
+/** Distancia sobre el recorrido del punto más cercano a P (desde `from`). */
+function sNear(p: Path, P: XZ, from = 0) {
+  let best = from, bd = Infinity;
+  for (let i = 0; i <= 900; i++) { const s = Math.min(p.len, from + ((p.len - from) * i) / 900); const q = p.c.getPointAt(clamp(s / p.len, 0, 1)); const d = (q.x - P.x) ** 2 + (q.z - P.z) ** 2; if (d < bd) { bd = d; best = s; } }
+  return best;
+}
+/** Zona del recorrido cerca de un punto (para frenar en una rotonda o una curva). */
+function zoneNear(p: Path, c: XZ, rad: number, v: number, from = 0): Zone | null {
+  const near = (pt: THREE.Vector3) => (pt.x - c.x) ** 2 + (pt.z - c.z) ** 2 <= rad * rad;
+  const a = firstS(p, near, from); if (a >= p.len) return null; return { a, b: firstS(p, pt => !near(pt), a), v };
+}
+/** Saca puntos repetidos (la curva no admite dos puntos iguales seguidos). */
+const dedupe = (ps: THREE.Vector3[]) => ps.filter((q, i) => i === 0 || q.distanceTo(ps[i - 1]) > 0.4);
 
 const cache = new WeakMap<Warehouse, Map<string, DockRoute>>();
-/** Recorridos del muelle `dock` (0-based). endL = x local del extremo de calle que usa el depósito (ver siteGeo). Se calculan una vez.
- *  Mano derecha: el que viene hacia el portón usa el carril del lado del depósito si llega desde +x. */
-export function dockRoute(W: Warehouse, dock: number, endL: number): DockRoute {
+/** Recorridos del muelle `dock` (0-based) del depósito con geometría g (coordenadas locales). Se calculan una vez.
+ *  Llega desde la punta de su calle por el carril derecho, pasa las rotondas que haya y dobla al portón. */
+export function dockRoute(W: Warehouse, dock: number, g: Pick<SiteGeo, 'endL' | 'rz' | 'prof' | 'rounds'>): DockRoute {
   let m = cache.get(W); if (!m) cache.set(W, (m = new Map()));
-  const key = dock + ':' + endL; const hit = m.get(key); if (hit) return hit;
-  const b = W.layout.building; const gx = gateX(W), yf = yardFront(W), rz = roadZ(W);
-  const sg = Math.sign(endL) || 1, far = endL; // extremo de la calle de este depósito, en coordenadas locales
-  const laneIn = rz - sg * LANE, laneOut = rz + sg * LANE;
+  const key = [dock, g.endL, g.rz, g.prof.lane, g.prof.med, ...g.rounds].join(':'); const hit = m.get(key); if (hit) return hit;
+  const b = W.layout.building; const gx = gateX(W), yf = yardFront(W), rz = g.rz, { hw, lane, med } = g.prof;
+  const sg = Math.sign(g.endL) || 1, far = g.endL; // punta de la calle de este depósito, en coordenadas locales
+  const laneIn = rz - sg * lane, laneOut = rz + sg * lane; const R = roundR(g.prof);
   const dx = dockX(W.layout, dock); const s = Math.sign(gx - dx) || 1;
+  // rotondas entre la punta y el portón, ordenadas desde la punta
+  const rs = [...g.rounds].sort((p, q) => Math.abs(far - p) - Math.abs(far - q));
+  const inPts = rs.flatMap(cx => nodePts({ x: cx, z: rz }, { x: -sg, z: 0 }, lane, { x: -sg, z: 0 }, lane, R)).map(VV);
+  const outPts = [...rs].reverse().flatMap(cx => nodePts({ x: cx, z: rz }, { x: sg, z: 0 }, lane, { x: sg, z: 0 }, lane, R)).map(VV);
   // eje trasero con la cola apoyada en el muelle / en el punto de maniobra
   const D = V(dx, b.d / 2 + 1.95 + AXLE), P = V(dx + s * 1.2, b.d / 2 + 18 + AXLE);
-  const arrive = mk(new THREE.CatmullRomCurve3([V(far, laneIn), V(gx + sg * 16, laneIn), V(gx + sg * 3.2, rz - 4.7), V(gx, rz - 9), V(gx - 0.5, yf - 3), V(dx + s * 8, b.d / 2 + 15), P], false, 'centripetal', 0.5));
+  const arrive = mk(new THREE.CatmullRomCurve3(dedupe([V(far, laneIn), ...inPts, V(gx + sg * 16, laneIn), V(gx + sg * 3.2, rz - hw + 0.6), V(gx, yf - 0.5), V(gx - 0.5, yf - 3), V(dx + s * 8, b.d / 2 + 15), P]), false, 'centripetal', 0.5));
   // marcha atrás: sale en la dirección contraria a la que llegó y termina derecho contra el muelle
   const tP = arrive.c.getTangentAt(1); const back = mk(new THREE.CubicBezierCurve3(P.clone(), P.clone().addScaledVector(tP, -6), D.clone().add(V(0, 7)), D.clone()));
-  const depart = mk(new THREE.CatmullRomCurve3([D.clone(), V(dx, b.d / 2 + 13), V(dx + s * 3, b.d / 2 + 19), V(gx - 2, yf - 3), V(gx, rz - 9), V(gx + sg * 4.5, laneOut > rz ? rz - 1 : rz - 3.6), V(gx + sg * 18, laneOut), V(far, laneOut)], false, 'centripetal', 0.5));
+  const merge = laneOut > rz ? (med ? rz : rz - 1) : rz - lane - 1; // a su carril: entra directo; al de enfrente: cruza (por el corte del cantero)
+  const depart = mk(new THREE.CatmullRomCurve3(dedupe([D.clone(), V(dx, b.d / 2 + 13), V(dx + s * 3, b.d / 2 + 19), V(gx - 2, yf - 3), V(gx, yf - 0.5), V(gx + sg * 4.5, merge), V(gx + sg * 18, laneOut), ...outPts, V(far, laneOut)]), false, 'centripetal', 0.5));
 
   const reach = FRONT - AXLE;
-  const sTurn = firstS(arrive, pt => pt.x <= gx + 16);
+  const sTurn = firstS(arrive, pt => sg * (pt.x - gx) <= 16);
   const sGate = firstS(arrive, (pt, tg) => pt.z + tg.z * reach <= yf + 0.9, sTurn); // frente frente a la barrera
-  const rIn = chain(prof(sTurn, SPEED.road, SPEED.road, SPEED.turn), prof(sGate - sTurn, SPEED.turn, SPEED.turn, 0));
+  const zin = rs.map(cx => zoneNear(arrive, { x: cx, z: rz }, R + 5, SPEED.round)).filter((z): z is Zone => !!z);
+  const rIn = zoned(sGate, [...zin, { a: sTurn, b: sGate, v: SPEED.turn }], SPEED.road, SPEED.road, 0);
   const rEnter = chain(prof(arrive.len - sGate, 0, SPEED.yard, 0));
   const rBack = chain(prof(back.len, 0, SPEED.reverse, 0, 1.2));
-  const sOut = firstS(depart, pt => pt.z >= rz - 9); // pasa el portón
-  const rOut = chain(prof(sOut, 0, SPEED.yard, SPEED.turn), prof(depart.len - sOut, SPEED.turn, SPEED.road, SPEED.road));
+  const sOut = firstS(depart, pt => pt.z >= yf - 0.5); // pasa el portón
+  const zout = rs.map(cx => zoneNear(depart, { x: cx, z: rz }, R + 5, SPEED.round, sOut)).filter((z): z is Zone => !!z);
+  const rOut = zoned(depart.len, [{ a: 0, b: sOut, v: SPEED.yard }, ...zout], SPEED.road, 0, SPEED.road);
   const sClear = firstS(depart, (pt, tg) => pt.z - tg.z * AXLE >= yf + 1.5, sOut * 0.5); // la cola salió del patio
   const sMouth = firstS(depart, (pt, tg) => { const h = Math.atan2(tg.x, tg.z); const tx = pt.x - Math.sin(h) * AXLE; return sg * (tx - gx) >= 7; }, sOut);
+  const sAway = firstS(depart, (pt, tg) => { const h = Math.atan2(tg.x, tg.z); const tx = pt.x - Math.sin(h) * AXLE; return sg * (tx - gx) >= AWAY; }, sMouth);
   const sGateIn = firstS(arrive, (pt, tg) => pt.z - tg.z * AXLE <= yf - 1, sGate); // la cola pasó la barrera
-  const r: DockRoute = { arrive, back, depart, sGate, rIn, rEnter, rBack, rOut, tClear: timeAt(rOut, sClear), tMouth: timeAt(rOut, sMouth), tGate: timeAt(rEnter, sGateIn - sGate), fade: 14 };
+  const r: DockRoute = { arrive, back, depart, sGate, rIn, rEnter, rBack, rOut, tClear: timeAt(rOut, sClear), tMouth: timeAt(rOut, sMouth), tGate: timeAt(rEnter, sGateIn - sGate), tAway: timeAt(rOut, sAway), fade: 14 };
   m.set(key, r); return r;
 }
 
@@ -201,54 +315,109 @@ export interface TransitRoute {
   /** de adentro del portón de origen hasta la barrera del destino */ rDrive: Run;
   /** de la barrera del destino hacia adentro (ahí se pierde de vista) */ rEnter: Run;
   sGate: number; /** salida: la cola dejó el patio de origen */ tClear: number; /** salida: ya está en la calle */ tMouth: number;
-  /** ingreso: la cola pasó la barrera de destino */ tGate: number;
+  /** ingreso: la cola pasó la barrera de destino */ tGate: number; /** salida: la cola ya está lejos del portón de origen */ tAway: number;
+  /** tramo por la calle (para dibujar el recorrido): desde que dobla a la calle hasta que encara el portón de destino */ sRoad: number; sEnd: number;
 }
 const tcache = new Map<string, TransitRoute>();
-/** xO / xD = x del portón de origen y de destino en el mundo; nO / nD = lado de la calle de cada uno (-1 arriba, 1 abajo).
- *  Mano derecha según el sentido del viaje. */
-export function transitRoute(xO: number, xD: number, nO: Side = -1, nD: Side = -1): TransitRoute {
-  const key = `${xO}:${nO}>${xD}:${nD}`; const hit = tcache.get(key); if (hit) return hit;
-  const dir = Math.sign(xD - xO) || 1, rz = ROAD_Z, lane = rz + dir * LANE;
-  const yO = rz + nO * 8.5, yD = rz + nD * 8.5; // línea del portón de cada depósito
-  const merge = Math.sign(lane - rz) === nO ? rz + nO * 3.6 : rz + nO * 1; // carril de su lado: entra directo; si no, cruza
-  const path = mk(new THREE.CatmullRomCurve3([V(xO, yO + nO * 5), V(xO, rz + nO * 7), V(xO + dir * 4.5, merge), V(xO + dir * 18, lane),
-    V(xD - dir * 16, lane), V(xD - dir * 3.2, rz + nD * 4.7), V(xD, rz + nD * 9), V(xD, yD + nD * 3), V(xD, yD + nD * 6)], false, 'centripetal', 0.5));
+/** Dirección (mundo) a lo largo de x local del predio. */
+const axisX = (g: SiteGeo): XZ => rotV(1, 0, g.rot);
+/** Recorrido de un traslado: sale por el portón de origen, sigue su calle (y la principal si hace falta), pasa los
+ *  cruces y rotondas del camino y entra por el portón de destino. Mano derecha. */
+export function transitRoute(Wo: Warehouse, go: SiteGeo, Wd: Warehouse, gd: SiteGeo, plan: SitePlan): TransitRoute {
+  const key = JSON.stringify([go.street, go.gate, go.rot, go.rz, gd.street, gd.gate, gd.rot, gd.rz, plan.road.lanes ?? 2, plan.cross.map(c => [c.x, c.round ? 1 : 0])]);
+  const hit = tcache.get(key); if (hit) return hit;
+  const MP = mainProf(plan); const R = roundR(MP); const cross = (id: string) => plan.cross.find(c => c.id === id)!;
+  const laneOf = (st: string) => (st === 'main' ? MP.lane : CROSS.lane);
+  const pts: XZ[] = []; const nodes: { c: XZ; R: number; turn: boolean }[] = [];
+  /** cruces de la principal con rotonda entre x0 y x1 (se pasan derecho) */
+  const along = (x0: number, x1: number) => { const d = Math.sign(x1 - x0);
+    for (const c of plan.cross.filter(k => k.round && (k.x - x0) * (k.x - x1) < 0).sort((p, q) => d * (p.x - q.x))) {
+      const n = { x: c.x, z: ROAD_Z }; nodes.push({ c: n, R, turn: false }); pts.push(...nodePts(n, { x: d, z: 0 }, MP.lane, { x: d, z: 0 }, MP.lane, R));
+    } };
+  const turnAt = (c: PlanCross, din: XZ, lin: number, dout: XZ, lout: number) => { const n = { x: c.x, z: ROAD_Z }; const r = c.round ? R : 0; nodes.push({ c: n, R: r, turn: true }); pts.push(...nodePts(n, din, lin, dout, lout, r)); };
+  // dirección de viaje al salir (mundo) y al llegar
+  let dOut: XZ, dIn: XZ;
+  if (go.street === gd.street) {
+    if (go.street === 'main') { const d = Math.sign(gd.gate.x - go.gate.x) || 1; dOut = dIn = { x: d, z: 0 }; along(go.gate.x, gd.gate.x); }
+    else { const c = cross(go.street); const d = Math.sign(gd.gate.z - go.gate.z) || 1; dOut = dIn = { x: 0, z: d };
+      if ((ROAD_Z - go.gate.z) * (ROAD_Z - gd.gate.z) < 0) { const n = { x: c.x, z: ROAD_Z }; const r = c.round ? R : 0; nodes.push({ c: n, R: r, turn: false }); pts.push(...nodePts(n, dOut, CROSS.lane, dOut, CROSS.lane, r)); } }
+  } else {
+    const xo = go.street === 'main' ? go.gate.x : cross(go.street).x, xd = gd.street === 'main' ? gd.gate.x : cross(gd.street).x;
+    const dm = { x: Math.sign(xd - xo) || 1, z: 0 };
+    if (go.street === 'main') dOut = dm; else { dOut = { x: 0, z: Math.sign(ROAD_Z - go.gate.z) }; turnAt(cross(go.street), dOut, CROSS.lane, dm, MP.lane); }
+    along(xo, xd);
+    if (gd.street === 'main') dIn = dm; else { dIn = { x: 0, z: Math.sign(gd.gate.z - ROAD_Z) }; turnAt(cross(gd.street), dm, MP.lane, dIn, CROSS.lane); }
+  }
+  // salida y entrada en coordenadas locales de cada predio
+  const yfO = yardFront(Wo), yfD = yardFront(Wd), gxO = gateX(Wo), gxD = gateX(Wd);
+  const dirO = Math.sign(axisX(go).x * dOut.x + axisX(go).z * dOut.z) || 1, dirD = Math.sign(axisX(gd).x * dIn.x + axisX(gd).z * dIn.z) || 1;
+  const lo = laneOf(go.street), ld = laneOf(gd.street); const medO = go.street === 'main' ? MP.med : 0;
+  const laneO = go.rz + dirO * lo; const merge = laneO > go.rz ? (medO ? go.rz : go.rz - 1) : go.rz - lo - 1;
+  const P18 = ptW(go, gxO + dirO * 18, laneO), P16 = ptW(gd, gxD - dirD * 16, gd.rz + dirD * ld);
+  const exit = [ptW(go, gxO, yfO - 5), ptW(go, gxO, go.rz - go.prof.hw - 1.7), ptW(go, gxO + dirO * 4.5, merge), P18];
+  const enter = [P16, ptW(gd, gxD - dirD * 3.2, gd.rz - gd.prof.hw + 0.6), ptW(gd, gxD, yfD - 0.5), ptW(gd, gxD, yfD - 3), ptW(gd, gxD, yfD - 6)];
+  const path = mk(new THREE.CatmullRomCurve3(dedupe([...exit, ...pts, ...enter].map(VV)), false, 'centripetal', 0.5));
+
   const reach = FRONT - AXLE;
-  const sRoad = firstS(path, pt => dir * (pt.x - xO) >= 18), sEnd = firstS(path, pt => dir * (pt.x - (xD - dir * 16)) >= 0, sRoad);
-  const sGate = firstS(path, (pt, tg) => nD * tg.z > 0.5 && nD * (pt.z + tg.z * reach - yD) >= -0.9, sEnd);
-  const rDrive = chain(prof(sRoad, 0, SPEED.turn, SPEED.turn), prof(sEnd - sRoad, SPEED.turn, SPEED.road, SPEED.turn), prof(sGate - sEnd, SPEED.turn, SPEED.turn, 0));
+  const sRoad = sNear(path, P18), sEnd = sNear(path, P16, sRoad);
+  const locD = (pt: THREE.Vector3) => ptL(gd, pt), dirL = (g: SiteGeo, tg: THREE.Vector3) => rotV(tg.x, tg.z, -g.rot);
+  const sGate = firstS(path, (pt, tg) => { const l = locD(pt), t = dirL(gd, tg); return t.z < -0.5 && l.z + t.z * reach <= yfD + 0.9; }, sEnd);
+  const zones: Zone[] = [{ a: 0, b: sRoad, v: SPEED.turn }, { a: sEnd, b: sGate, v: SPEED.turn }];
+  for (const n of nodes) { if (!n.turn && !n.R) continue; const z = zoneNear(path, n.c, n.R ? n.R + 5 : 14, n.R ? SPEED.round : SPEED.turn, sRoad); if (z) zones.push(z); }
+  const rDrive = zoned(sGate, zones, SPEED.road, 0, 0);
   const rEnter = chain(prof(path.len - sGate, 0, SPEED.yard, SPEED.yard * 0.7));
   const tail = (sv: number) => poseOn(path, sv);
-  let sC = 0; for (; sC < sRoad; sC += 0.2) if (-nO * (tail(sC).z - yO) >= 1.5) break;
-  let sM = sC; for (; sM < sEnd; sM += 0.2) if (dir * (tail(sM).x - xO) >= 7) break;
-  let sG = sGate; for (; sG < path.len; sG += 0.2) if (nD * (tail(sG).z - yD) >= 1) break;
-  const r: TransitRoute = { path, rDrive, rEnter, sGate, tClear: timeAt(rDrive, sC), tMouth: timeAt(rDrive, sM), tGate: timeAt(rEnter, Math.min(sG, path.len) - sGate) };
+  let sC = 0; for (; sC < sRoad; sC += 0.2) if (ptL(go, tail(sC)).z >= yfO + 1.5) break;
+  let sM = sC; for (; sM < sEnd; sM += 0.2) if (dirO * (ptL(go, tail(sM)).x - gxO) >= 7) break;
+  let sG = sGate; for (; sG < path.len; sG += 0.2) if (ptL(gd, tail(sG)).z <= yfD - 1) break;
+  let sA = sM; for (; sA < sEnd; sA += 0.2) if (dirO * (ptL(go, tail(sA)).x - gxO) >= AWAY) break;
+  const r: TransitRoute = { path, rDrive, rEnter, sGate, tClear: timeAt(rDrive, sC), tMouth: timeAt(rDrive, sM), tGate: timeAt(rEnter, Math.min(sG, path.len) - sGate), tAway: timeAt(rDrive, sA), sRoad, sEnd };
   tcache.set(key, r); return r;
 }
+
+/* ───────── Validación del plano ───────── */
 /** Problemas de un plano antes de guardarlo. error = no se puede guardar; aviso = se puede, pero conviene saberlo. */
 export interface PlanIssue { level: 'error' | 'aviso'; text: string }
+const hit = (a: Box, b: Box) => a.x0 < b.x1 - 0.01 && b.x0 < a.x1 - 0.01 && a.z0 < b.z1 - 0.01 && b.z0 < a.z1 - 0.01;
 export function planIssues(ds: Pick<Dataset, 'warehouses'>, plan: SitePlan): PlanIssue[] {
   const out: PlanIssue[] = []; const P = planOf({ warehouses: ds.warehouses, plan }); const geo = siteGeo(ds, P);
-  const { from, to } = P.road;
+  const { from, to } = P.road; const MP = mainProf(P); const R = roundR(MP), pave = roundPave(MP);
+  const cn = (c: PlanCross) => `calle transversal ${P.cross.indexOf(c) + 1}`;
   if (to - from < 160) out.push({ level: 'error', text: 'La calle principal es muy corta: tiene que medir al menos 160.' });
-  const S = ds.warehouses.map(W => ({ W, g: geo[W.id], b: siteBox(W, geo[W.id]) }));
-  const hit = (a: { x0: number; x1: number; z0: number; z1: number }, b: typeof a) => a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a.z1;
+  const S = ds.warehouses.map(W => ({ W, g: geo[W.id], bs: siteBoxes(W, geo[W.id]) }));
+  const hitAny = (a: Box[], b: Box[]) => a.some(x => b.some(y => hit(x, y)));
   for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++)
-    if (hit(S[i].b, S[j].b)) out.push({ level: 'error', text: `${S[i].W.name} y ${S[j].W.name} se superponen: separalos o ponelos en lados distintos de la calle.` });
-  for (const { W, g, b } of S) {
-    if (g.gate < from + 30 || g.gate > to - 30) out.push({ level: 'error', text: `El portón de ${W.name} queda fuera de la calle o pegado a un extremo: los camiones no tienen por dónde entrar.` });
-    else if (b.x0 < from || b.x1 > to) out.push({ level: 'aviso', text: `El terreno de ${W.name} sobresale del extremo de la calle.` });
+    if (hitAny(S[i].bs, S[j].bs)) out.push({ level: 'error', text: `${S[i].W.name} y ${S[j].W.name} se superponen: separalos o ponelos en otro lado de la calle.` });
+  const mainBox: Box = { x0: from, x1: to, z0: ROAD_Z - MP.hw - WALK, z1: ROAD_Z + MP.hw + WALK };
+  for (const { W, g, bs } of S) {
+    if (g.street === 'main') {
+      if (g.gate.x < from + 30 || g.gate.x > to - 30) out.push({ level: 'error', text: `El portón de ${W.name} queda fuera de la calle o pegado a un extremo: los camiones no tienen por dónde entrar.` });
+      else if (bs[0].x0 < from || bs[0].x1 > to) out.push({ level: 'aviso', text: `El terreno de ${W.name} sobresale del extremo de la calle.` });
+      for (const c of P.cross) { if (!c.round && c.up <= 12 && c.down <= 12) continue; const need = c.round ? R + 22 : 30; if (Math.abs(g.gate.x - c.x) < need) out.push({ level: 'error', text: `El portón de ${W.name} queda pegado al cruce de la ${cn(c)}${c.round ? ' (rotonda)' : ''}: corré uno de los dos.` }); }
+    } else {
+      const c = P.cross.find(k => k.id === g.street)!; const up = g.gate.z < ROAD_Z; const len = up ? c.up : c.down; const d = Math.abs(g.gate.z - ROAD_Z);
+      if (d < (c.round ? pave : MP.hw) + 30 || d > len - 30) out.push({ level: 'error', text: `El portón de ${W.name} queda pegado al cruce o a la punta de la ${cn(c)}: movelo o alargá la calle.` });
+      if (bs.some(b => hit(b, mainBox))) out.push({ level: 'error', text: `${W.name} se mete en la calle principal: alejalo del cruce.` });
+      const tip = up ? ROAD_Z - len : ROAD_Z + len; if (bs.some(b => (up ? b.z0 < tip : b.z1 > tip))) out.push({ level: 'aviso', text: `El terreno de ${W.name} sobresale de la punta de la ${cn(c)}.` });
+    }
   }
   P.cross.forEach((c, i) => {
     if (c.x - CROSS_W / 2 < from + 10 || c.x + CROSS_W / 2 > to - 10) out.push({ level: 'error', text: `La calle transversal ${i + 1} quedó fuera de la calle principal.` });
+    if (c.round && (c.x - pave < from + 20 || c.x + pave > to - 20)) out.push({ level: 'error', text: `La rotonda de la calle transversal ${i + 1} queda pegada a un extremo de la calle principal.` });
     for (const [s, len] of [[-1, c.up], [1, c.down]] as const) {
       if (len <= 12) continue;
-      const arm = { x0: c.x - CROSS_W / 2 - 2.4, x1: c.x + CROSS_W / 2 + 2.4, z0: s < 0 ? ROAD_Z - len : ROAD_Z + 5.3, z1: s < 0 ? ROAD_Z - 5.3 : ROAD_Z + len };
-      for (const { W, b } of S) if (hit(arm, b)) out.push({ level: 'error', text: `La calle transversal ${i + 1} atraviesa ${W.name}.` });
+      const arm = { x0: c.x - CROSS.hw - WALK, x1: c.x + CROSS.hw + WALK, z0: s < 0 ? ROAD_Z - len : ROAD_Z + MP.hw, z1: s < 0 ? ROAD_Z - MP.hw : ROAD_Z + len };
+      for (const { W, bs } of S) if (bs.some(b => hit(arm, b))) out.push({ level: 'error', text: `La calle transversal ${i + 1} atraviesa ${W.name}.` });
     }
-    P.cross.forEach((d, j) => { if (j > i && Math.abs(c.x - d.x) < CROSS_W + 6) out.push({ level: 'error', text: `Las calles transversales ${i + 1} y ${j + 1} se superponen.` }); });
+    if (c.round) { const rb = { x0: c.x - pave, x1: c.x + pave, z0: ROAD_Z - pave, z1: ROAD_Z + pave };
+      for (const { W, bs } of S) if (bs.some(b => hit(rb, b) && circleHits(c.x, ROAD_Z, pave, b))) out.push({ level: 'error', text: `La rotonda de la calle transversal ${i + 1} pisa ${W.name}.` }); }
+    P.cross.forEach((d, j) => { const need = (c.round ? pave : CROSS.hw + 3) + (d.round ? pave : CROSS.hw + 3) + 6; if (j > i && Math.abs(c.x - d.x) < need) out.push({ level: 'error', text: `Las calles transversales ${i + 1} y ${j + 1} están demasiado juntas.` }); });
   });
-  const byEnd = new Map<number, string[]>(); for (const { W, g } of S) byEnd.set(g.end, [...(byEnd.get(g.end) ?? []), W.name]);
-  for (const names of byEnd.values()) if (names.length > 1) out.push({ level: 'aviso', text: `${names.join(' y ')} usan el mismo extremo de la calle: en la simulación DEMO sus camiones pueden cruzarse en la calle.` });
+  const byEnd = new Map<string, string[]>(); for (const { W, g } of S) { const k = `${g.end.x},${g.end.z}`; byEnd.set(k, [...(byEnd.get(k) ?? []), W.name]); }
+  for (const names of byEnd.values()) if (names.length > 1) out.push({ level: 'aviso', text: `${names.join(' y ')} usan la misma punta de calle: en la simulación DEMO sus camiones pueden cruzarse en la calle.` });
   return out;
+}
+/** ¿El círculo (cx, cz, r) toca el rectángulo? */
+function circleHits(cx: number, cz: number, r: number, b: Box) {
+  const x = clamp(cx, b.x0, b.x1), z = clamp(cz, b.z0, b.z1); return (x - cx) ** 2 + (z - cz) ** 2 < r * r - 0.01;
 }

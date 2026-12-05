@@ -15,14 +15,14 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { OrbitControls as OC } from 'three-stdlib';
-import type { Dataset, Scope, WarehouseId, Truck as TruckT, Forklift as ForkliftT, ZoneLayout, Warehouse, SitePlan } from '../domain/types';
+import type { Dataset, Scope, WarehouseId, Truck as TruckT, Forklift as ForkliftT, ZoneLayout, Warehouse, SitePlan, PlanCross } from '../domain/types';
 import { STATUS_META, TRANSIT, type StockStatus } from '../domain/calc';
 import { dockX, locationSlot, stagingSlots, LEVEL_H, zoneCell, type Slot } from './layout';
 import { arrowTex, asphaltTex, concreteTex, cartonTex, crateTex, doorTex, floorTex, numberTex, whiteWallTex, woodTex } from './textures';
 import { Batch, UNIT_PLANE, basicMat, lamMat, setCheap, setMetalScale, stdMat, useCheap } from './batch';
 import { Blob, Bollard, Box, Car, Cyl, Dumpster, ForkliftModel, LightPole, PAL, PalletModel, Pin, Plane, REG, SelectBox, TruckModel } from './models';
 import { PHASE_LABEL, SIM, gateShouldOpen, opForklifts, simNow, transitSim, transitsOf, truckDrive, truckSim, useSimPlaying } from './sim';
-import { CROSS_W, LANE, ROAD_Z, SITE_BACK, SITE_PAD, TOY, gateX, planOf, roadZ, siteGeo, toWorld, type SiteGeo } from './yard';
+import { CROSS, CROSS_W, ROAD_Z, SITE_BACK, SITE_PAD, TOY, WALK, gateX, mainProf, planOf, poseOn, roundIsland, roundPave, siteBoxes, siteGeo, toWorld, transitRoute, type SiteGeo } from './yard';
 import { DockCanopy, GableRoof, WaterTower, roofRise, styleOf } from './architecture';
 import { brickTex } from './textures';
 import { PerfProbe } from './perf';
@@ -72,15 +72,18 @@ function forcedTier(): number | null {
  *  sube solo si se sostiene en 60 FPS durante 6 s y el techo lo permite. Así no oscila ni se traba al cambiar de vista. */
 const MAX_KEY = 'wt-calidad-max';
 function QualityGovernor({ tier, setTier }: { tier: number; setTier: (t: number) => void }) {
-  const acc = useRef({ t: 0, n: 0, good: 0, skip: 1.5 });
+  const acc = useRef({ t: 0, n: 0, good: 0, skip: 1.5, slow: 0 });
   useFrame((_, dt) => {
     const a = acc.current; if (a.skip > 0) { a.skip -= dt; return; } // tras un cambio se ignora la recompilación
     a.t += dt; a.n++; if (a.t < 2) return;
     const ms = (a.t / a.n) * 1000; a.t = 0; a.n = 0;
     const max = Number(localStorage.getItem(MAX_KEY) ?? TIERS.length - 1);
-    if (ms > 24 && tier > 0) { localStorage.setItem(MAX_KEY, String(tier - 1)); a.good = 0; a.skip = 1.5; setTier(tier - 1); return; }
+    // por encima del mínimo, la calidad se queda solo si sostiene ~60 FPS: muy lento, o algo lento dos ventanas seguidas
+    // (unos 4 s), baja y no vuelve a subir. Sin esto se quedaba en ~45 FPS, entre los dos umbrales.
+    a.slow = ms > 18.5 ? a.slow + 1 : 0;
+    if (tier > 0 && (ms > 24 || a.slow >= 2)) { localStorage.setItem(MAX_KEY, String(tier - 1)); a.good = 0; a.slow = 0; a.skip = 1.5; setTier(tier - 1); return; }
     if (ms < 17.6) a.good++; else a.good = 0;
-    if (a.good >= 3 && tier < max) { a.good = 0; a.skip = 1.5; setTier(tier + 1); }
+    if (a.good >= 3 && tier < max) { a.good = 0; a.slow = 0; a.skip = 1.5; setTier(tier + 1); }
   });
   return null;
 }
@@ -441,7 +444,7 @@ function StaticForklift({ f, pos, rot, sel, onSel }: { f: ForkliftT; pos: [numbe
 function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: Warehouse; detail: boolean; actors: boolean; g: SiteGeo; forkMap: Map<string, string>; baked: boolean }) {
   const { ds } = p; const wh = W.id; const { building: b, yard } = W.layout; const demo = ds.mode === 'demo'; const lo = !detail;
   const zones = useMemo(() => ds.zones.filter(z => z.warehouseId === wh), [ds.zones, wh]);
-  const interior = detail && p.interior; const roadZl = roadZ(W); const gx = gateX(W); const yf = b.d / 2 + yard.d;
+  const interior = detail && p.interior; const roadZl = g.rz; const hwl = g.prof.hw; const gx = gateX(W); const yf = b.d / 2 + yard.d;
   const slots = useMemo<PSlot[]>(() => {
     if (!detail) return [];
     const zmap = new Map(zones.map(z => [z.id, z])); const lmap = new Map(ds.locations.map(l => [l.id, l]));
@@ -485,7 +488,7 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
       <Batch>
         <Plane p={[0, 0.012, (yf - b.d / 2 - SITE_BACK) / 2]} s={[b.w + 2 * SITE_PAD, yf + b.d / 2 + SITE_BACK]} color={C.ground} lam />
         <Plane p={[0, 0.03, b.d / 2 + yard.d / 2]} s={[yard.w, yard.d]} map={yardTex} color={C.yard} lam />
-        <Plane p={[gx, 0.025, (yf + roadZl - 5.3) / 2]} s={[9, roadZl - 5.3 - yf + 0.2]} color={C.yard} lam />
+        <Plane p={[gx, 0.025, (yf + roadZl - hwl) / 2]} s={[9, roadZl - hwl - yf + 0.2]} color={C.yard} lam />
         {/* playa de camiones estacionados (al costado del edificio, fuera del área de maniobra) */}
         <Plane p={[px + 5.2, 0.028, -2]} s={[12.6, b.d - 4]} map={yardTex} color={C.yard} lam />
         {[0, 1, 2, 3, 4].map(i => <Box key={'pl' + i} p={[px - 1.8 + i * 3.6, 0.045, -2]} s={[0.12, 0.02, b.d - 8]} color="#FFFFFF" cast={false} recv={false} />)}
@@ -524,7 +527,7 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
         {sel === 'truck:' + t.id && <SelectBox size={[3.2, 4.4, 10.4]} center={[0, 2.2, 4.75]} label={`${t.plate} · ${t.status === 'mantenimiento' ? 'Mantenimiento' : 'Disponible'}`} />}
       </group>)}
 
-      {baked && <BakedShadows boxes={interior ? shBoxes.slice(1) : shBoxes} flip={g.n > 0} />}
+      {baked && <BakedShadows boxes={interior ? shBoxes.slice(1) : shBoxes} rot={g.rot} />}
       <Building W={W} tower={g.tower} interior={interior} lo={lo} docksOpen={dockOpen} onPick={S('site:' + wh)} onDock={n => p.onSelect(`dock:${wh}:${n}`)} sel={sel} />
       {sel === 'site:' + wh && detail && <SelectBox size={[b.w + 1.5, b.h + 2.5, b.d + 1.5]} center={[0, (b.h + 2.5) / 2, 0]} label={W.name} />}
       {detail && <>
@@ -609,40 +612,68 @@ function SitePin({ p, W, y }: { p: SceneProps; W: Warehouse; y: number }) {
 }
 
 /* ───────── Mundo: calles, traslados en ruta y recorrido de traslado ───────── */
-/** Calle principal y calles transversales según el plano. Las veredas de la principal se cortan donde entra una transversal. */
-function Streets({ plan }: { plan: SitePlan }) {
+/** Calle principal (2 carriles o avenida de 4 con cantero central) y transversales según el plano, con rotondas en los
+ *  cruces que la tengan. Las veredas se cortan donde entra una transversal o una rotonda; el cantero, frente a cada
+ *  portón y en cada cruce (por ahí cruzan los camiones). */
+function Streets({ plan, geo }: { plan: SitePlan; geo: Record<string, SiteGeo> }) {
   const roadTex = useMemo(() => asphaltTex(60, 3), []);
-  const { from, to } = plan.road; const L = to - from;
+  const ringGeo = useMemo(() => new THREE.RingGeometry(0.92, 1, 64), []);
+  useEffect(() => () => ringGeo.dispose(), [ringGeo]);
+  const white = basicMat('#FFFFFF');
+  const { from, to } = plan.road; const L = to - from; const MP = mainProf(plan); const hw = MP.hw;
+  const pave = roundPave(MP), isl = roundIsland(MP); const four = plan.road.lanes === 4;
+  const rounds = plan.cross.filter(c => c.round);
   const arms = plan.cross.flatMap(c => ([[-1, c.up], [1, c.down]] as const).filter(([, len]) => len > 12).map(([s, len]) => ({ c, s, len })));
-  const walks = ([-1, 1] as const).flatMap(s => {
-    const cuts = arms.filter(a => a.s === s).map(a => [a.c.x - CROSS_W / 2, a.c.x + CROSS_W / 2]).sort((a, b) => a[0] - b[0]);
+  /** tramos [a, b] de [from, to] que quedan fuera de los cortes */
+  const keep = (cuts: [number, number][]) => {
     const out: [number, number][] = []; let x = from;
-    for (const [a, b] of cuts) { if (a > x) out.push([x, Math.min(a, to)]); x = Math.max(x, b); }
-    if (x < to) out.push([x, to]); return out.map(([a, b]) => ({ s, a, b }));
-  });
+    for (const [a, b] of [...cuts].sort((p, q) => p[0] - q[0])) { if (a > x) out.push([x, Math.min(a, to)]); x = Math.max(x, b); }
+    if (x < to) out.push([x, to]); return out;
+  };
+  const roundCut = Math.sqrt(Math.max(0, pave * pave - hw * hw)); // donde el disco de la rotonda toca el borde de la calzada
+  const walks = ([-1, 1] as const).flatMap(s => keep([...arms.filter(a => a.s === s && !a.c.round).map(a => [a.c.x - CROSS_W / 2, a.c.x + CROSS_W / 2] as [number, number]), ...rounds.map(c => [c.x - roundCut, c.x + roundCut] as [number, number])]).map(([a, b]) => ({ s, a, b })));
+  const noDash = rounds.map(c => [c.x - pave - 2, c.x + pave + 2] as [number, number]);
+  const dashes = (z: number) => keep(noDash).flatMap(([a, b]) => Array.from({ length: Math.max(0, Math.floor((b - a - 8) / 6) + 1) }, (_, i) => ({ x: a + 5.5 + i * 6, z })));
+  const gates = Object.values(geo).filter(g => g.street === 'main').map(g => [g.gate.x - 13, g.gate.x + 13] as [number, number]);
+  const median = four ? keep([...gates, ...arms.map(a => [a.c.x - CROSS.hw - 6, a.c.x + CROSS.hw + 6] as [number, number]), ...rounds.map(c => [c.x - pave - 1, c.x + pave + 1] as [number, number])]).filter(([a, b]) => b - a > 3) : [];
+  const armStart = (c: PlanCross) => (c.round ? Math.sqrt(pave * pave - CROSS.hw * CROSS.hw) - 0.5 : hw - 0.3);
+  const walkStart = (c: PlanCross) => (c.round ? Math.sqrt(pave * pave - (CROSS.hw + WALK) ** 2) + 0.4 : hw + WALK + 1.3);
   return <Batch>
-    <Plane p={[(from + to) / 2, 0.02, ROAD_Z]} s={[L, 10.6]} map={roadTex} color={C.road} lam />
-    {walks.map(({ s, a, b }) => <Box key={`w${s}${a}`} p={[(a + b) / 2, 0.09, ROAD_Z + s * 6.5]} s={[b - a, 0.18, 2.4]} color={C.walk} cast={false} />)}
-    {Array.from({ length: Math.max(0, Math.floor((L - 20) / 6) + 1) }).map((_, i) => <Box key={'d' + i} p={[from + 10 + i * 6, 0.05, ROAD_Z]} s={[3, 0.02, 0.22]} color="#FFFFFF" cast={false} recv={false} />)}
-    {arms.map(({ c, s, len }) => <group key={c.id + s}>
-      <Plane p={[c.x, 0.02, ROAD_Z + s * (5 + len) / 2]} s={[CROSS_W, len - 5]} map={roadTex} color={C.road} lam />
-      {[-1, 1].map(k => <Box key={'v' + k} p={[c.x + k * 5.7, 0.09, ROAD_Z + s * (9 + len) / 2]} s={[2.4, 0.18, len - 9]} color={C.walk} cast={false} />)}
-      {[-3, -1.5, 0, 1.5, 3].map(x => <Box key={'zc' + x} p={[c.x + x, 0.05, ROAD_Z + s * 7.6]} s={[0.8, 0.02, 2.6]} color="#FFFFFF" cast={false} recv={false} />)}
-      {Array.from({ length: Math.max(0, Math.floor((len - 22) / 6) + 1) }).map((_, i) => <Box key={'e' + i} p={[c.x, 0.05, ROAD_Z + s * (12 + i * 6)]} s={[0.22, 0.02, 3]} color="#FFFFFF" cast={false} recv={false} />)}
+    <Plane p={[(from + to) / 2, 0.02, ROAD_Z]} s={[L, 2 * hw]} map={roadTex} color={C.road} lam />
+    {walks.map(({ s, a, b }) => <Box key={`w${s}${a}`} p={[(a + b) / 2, 0.09, ROAD_Z + s * (hw + WALK / 2)]} s={[b - a, 0.18, WALK]} color={C.walk} cast={false} />)}
+    {four ? <>
+      {median.map(([a, b]) => <Box key={'m' + a} p={[(a + b) / 2, 0.12, ROAD_Z]} s={[b - a, 0.24, MP.med]} color="#DDE2EA" cast={false} />)}
+      {[-1, 1].flatMap(k => dashes(ROAD_Z + k * (MP.med / 2 + (hw - MP.med / 2) / 2))).map(d => <Box key={`d${d.x}${d.z}`} p={[d.x, 0.05, d.z]} s={[3, 0.02, 0.22]} color="#FFFFFF" cast={false} recv={false} />)}
+    </> : dashes(ROAD_Z).map(d => <Box key={'d' + d.x} p={[d.x, 0.05, d.z]} s={[3, 0.02, 0.22]} color="#FFFFFF" cast={false} recv={false} />)}
+    {rounds.map(c => <group key={'r' + c.id}>
+      <Cyl p={[c.x, 0.025, ROAD_Z]} r={pave} h={0.02} color={C.road} cast={false} seg={56} />
+      <mesh geometry={ringGeo} material={white} position={[c.x, 0.045, ROAD_Z]} rotation={[-Math.PI / 2, 0, 0]} scale={[pave - 0.5, pave - 0.5, 1]} />
+      <Cyl p={[c.x, 0.16, ROAD_Z]} r={isl + 0.35} h={0.3} color="#F2F4F7" cast={false} seg={48} />
+      <Cyl p={[c.x, 0.22, ROAD_Z]} r={isl} h={0.36} color="#D6DBE3" seg={48} />
     </group>)}
+    {arms.map(({ c, s, len }) => { const a0 = armStart(c), w0 = walkStart(c), zc = c.round ? w0 + 2.5 : hw + 2.3;
+      return <group key={c.id + s}>
+        <Plane p={[c.x, 0.02, ROAD_Z + s * (a0 + len) / 2]} s={[CROSS_W, len - a0]} map={roadTex} color={C.road} lam />
+        {[-1, 1].map(k => <Box key={'v' + k} p={[c.x + k * (CROSS.hw + WALK / 2), 0.09, ROAD_Z + s * (w0 + len) / 2]} s={[WALK, 0.18, len - w0]} color={C.walk} cast={false} />)}
+        {[-3, -1.5, 0, 1.5, 3].map(x => <Box key={'zc' + x} p={[c.x + x, 0.05, ROAD_Z + s * zc]} s={[0.8, 0.02, 2.6]} color="#FFFFFF" cast={false} recv={false} />)}
+        {Array.from({ length: Math.max(0, Math.floor((len - zc - 10) / 6) + 1) }).map((_, i) => <Box key={'e' + i} p={[c.x, 0.05, ROAD_Z + s * (zc + 4.4 + i * 6)]} s={[0.22, 0.02, 3]} color="#FFFFFF" cast={false} recv={false} />)}
+      </group>; })}
   </Batch>;
 }
 function TransitTrucks({ ds, sel, onSelect }: { ds: Dataset; sel: string | null; onSelect: (k: string) => void }) {
   const list = useMemo(() => transitsOf(ds), [ds]);
   const refs = useRef<(THREE.Group | null)[]>([]); const lamps = useMemo(() => list.map(() => createRef<THREE.Group>()), [list]);
-  const geo = useMemo(() => siteGeo(ds), [ds]);
+  // sin simulación: quieto a mitad del recorrido por la calle (posición ilustrativa)
+  const still = useMemo(() => {
+    if (ds.mode === 'demo') return [];
+    const plan = planOf(ds); const geo = siteGeo(ds, plan); const wh = (id: string) => ds.warehouses.find(w => w.id === id);
+    return list.map(t => { const Wo = wh(t.origin), Wd = wh(t.dest); if (!Wo || !Wd) return null;
+      const R = transitRoute(Wo, geo[Wo.id], Wd, geo[Wd.id], plan); return poseOn(R.path, (R.sRoad + R.sEnd) / 2); });
+  }, [ds, list]);
   useFrame(() => {
     list.forEach((t, i) => {
       const g = refs.current[i]; if (!g) return;
-      if (ds.mode !== 'demo') { // sin simulación: quieto a mitad de camino (posición ilustrativa)
-        const xa = geo[t.origin].gate, xb = geo[t.dest].gate;
-        g.position.set((xa + xb) / 2, 0, ROAD_Z + (xb > xa ? 2.6 : -2.6)); g.rotation.y = xb > xa ? Math.PI / 2 : -Math.PI / 2; return;
-      }
+      if (ds.mode !== 'demo') { const q = still[i]; if (!q) { g.visible = false; return; } g.position.set(q.x, 0, q.z); g.rotation.y = q.h; return; }
       const st = transitSim(t, ds); const d = truckDrive(st);
       if (!d || st.phase === 'fuera' || d.fade < 0.002) { g.visible = false; return; }
       g.visible = true; g.position.set(d.x, 0, d.z); g.rotation.y = d.h; g.scale.setScalar(TOY * d.fade);
@@ -659,16 +690,16 @@ function TransitTrucks({ ds, sel, onSelect }: { ds: Dataset; sel: string | null;
     </group>;
   })}</>;
 }
-/** Recorrido de un traslado: línea azul sobre la calle entre el portón de origen y el de destino. */
-interface RouteT { a: THREE.Vector3; b: THREE.Vector3; origin: string; dest: string; lane: number; /** z del encuadre */ zc: number }
+/** Recorrido de un traslado: línea azul por la calle (con sus cruces y rotondas) entre el portón de origen y el de destino. */
+interface RouteT { dashes: { x: number; z: number; a: number }[]; a: THREE.Vector3; b: THREE.Vector3; origin: string; dest: string; /** encuadre */ box: { x0: number; x1: number; z0: number; z1: number } }
 function Route({ r }: { r: RouteT }) {
-  const n = Math.max(2, Math.floor(Math.abs(r.b.x - r.a.x) / 2.2)); const mat = basicMat('#2563EB', { opacity: 0.9 });
+  const mat = basicMat('#2563EB', { opacity: 0.9 });
   const ends: [THREE.Vector3, string, string][] = [[r.a, 'Origen', r.origin], [r.b, 'Destino', r.dest]];
   return <group userData={{ noMerge: true }}>
-    <Batch>{Array.from({ length: n }).map((_, i) => { const x = r.a.x + (r.b.x - r.a.x) * (i + 0.5) / n; return <mesh key={i} geometry={UNIT_PLANE} material={mat} position={[x, 0.07, r.lane]} rotation={[-Math.PI / 2, 0, 0]} scale={[1.2, 0.5, 1]} />; })}</Batch>
+    <Batch>{r.dashes.map((d, i) => <mesh key={i} geometry={UNIT_PLANE} material={mat} position={[d.x, 0.07, d.z]} rotation={[-Math.PI / 2, d.a, 0, 'YXZ']} scale={[1.2, 0.5, 1]} />)}</Batch>
     {ends.map(([v, k, name], i) => <group key={i}>
-      <Cyl p={[v.x, 0.08, r.lane]} r={1.1} h={0.06} color="#2563EB" cast={false} seg={24} />
-      <Html position={[v.x, 3.5, r.lane]} center zIndexRange={[38, 0]}>
+      <Cyl p={[v.x, 0.08, v.z]} r={1.1} h={0.06} color="#2563EB" cast={false} seg={24} />
+      <Html position={[v.x, 3.5, v.z]} center zIndexRange={[38, 0]}>
         <Pop origin="bottom center" className="whitespace-nowrap rounded-xl bg-white px-2.5 py-1.5 text-center shadow-card ring-1 ring-brand-200"><div className="text-[10px] font-bold uppercase tracking-wide text-brand-600">{k}</div><div className="text-[12px] font-bold text-ink-900">{name}</div></Pop>
       </Html>
     </group>)}
@@ -694,9 +725,10 @@ function hull(pts: [number, number][]) {
 }
 interface SBox { x: number; z: number; w: number; d: number; h: number }
 const SH_MATS = [0.17, 0.07, 0.045].map(o => new THREE.MeshBasicMaterial({ color: '#0F1B33', transparent: true, opacity: o, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
-function BakedShadows({ boxes, flip = false }: { boxes: SBox[]; flip?: boolean }) {
+function BakedShadows({ boxes, rot = 0 }: { boxes: SBox[]; rot?: number }) {
   const geos = useMemo(() => {
-    const k = flip ? -1 : 1; const ox = -k * SUN[0] / SUN[1], oz = -k * SUN[2] / SUN[1]; // predio girado 180°: el sol llega del otro lado
+    // la sombra cae según el sol del mundo: se pasa a las coordenadas del predio girado
+    const wx = -SUN[0] / SUN[1], wz = -SUN[2] / SUN[1]; const ox = wx * Math.cos(rot) - wz * Math.sin(rot), oz = wx * Math.sin(rot) + wz * Math.cos(rot);
     return [0, 0.7, 1.5].map(e => {
       const list = boxes.map(b => {
         const c: [number, number][] = [[b.x - b.w / 2, b.z - b.d / 2], [b.x + b.w / 2, b.z - b.d / 2], [b.x + b.w / 2, b.z + b.d / 2], [b.x - b.w / 2, b.z + b.d / 2]];
@@ -706,7 +738,7 @@ function BakedShadows({ boxes, flip = false }: { boxes: SBox[]; flip?: boolean }
       });
       const g = mergeGeometries(list, false); list.forEach(x => x.dispose()); return g;
     });
-  }, [boxes, flip]);
+  }, [boxes, rot]);
   useEffect(() => () => geos.forEach(g => g?.dispose()), [geos]);
   return <group userData={{ noMerge: true }}>{geos.map((g, i) => g && <mesh key={i} geometry={g} material={SH_MATS[i]} position={[0, 0.056, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2} raycast={() => null} />)}</group>;
 }
@@ -731,9 +763,11 @@ function Sun({ cx, cz, half, mapSize }: { cx: number; cz: number; half: number; 
  *  con FOV fijo, lo visible en el objetivo mide 2·d·tan(fov/2) de alto, igual a alto/zoom. */
 export const FOV = 30; const TAN = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
 const ISO = new THREE.Vector3(1, 0.95, 1.08).normalize();
-/** Mismo ángulo, del otro lado: para un depósito ubicado abajo de la calle (girado 180°). */
-const ISO_BACK = new THREE.Vector3(-ISO.x, ISO.y, -ISO.z);
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
+/** Mismo ángulo, girado con el predio (abajo de la calle o sobre una transversal): la cámara lo mira desde su calle.
+ *  Un vector por giro, siempre el mismo objeto (la cámara se mueve cuando cambia). */
+const isoCache = new Map<number, THREE.Vector3>();
+const isoFor = (rot: number) => { const k = Math.round(rot * 1000); let v = isoCache.get(k); if (!v) isoCache.set(k, (v = k === 0 ? ISO : ISO.clone().applyAxisAngle(Y_AXIS, rot))); return v; };
 interface Frame { target: THREE.Vector3; zoom: number; /** ángulo de la cámara (sin dato: el estándar) */ dir?: THREE.Vector3 }
 function CameraRig({ cmd, home, panel = 0, bottom = 0, top = 0, selected, routeFrame }: { cmd: CamCmd; home: (w: number, h: number) => Frame; panel?: number; bottom?: number; top?: number; selected: string | null; routeFrame: ((w: number, h: number) => Frame) | null }) {
   const ctl = useRef<OC>(null); const { camera, size, invalidate, scene } = useThree(); const cam = camera as THREE.PerspectiveCamera;
@@ -816,28 +850,39 @@ export function WarehouseScene(p: SceneProps) {
 
   const home = (w: number, h: number): Frame => {
     if (!single) {
-      const xs = p.ds.warehouses.flatMap(W => [geo[W.id].x - W.layout.building.w / 2 - 20, geo[W.id].x + W.layout.building.w / 2 + 16]);
-      const lo = Math.min(...xs), hi = Math.max(...xs);
-      // todos arriba de la calle (estándar): encuadre de siempre; con depósitos de los dos lados, centrado en la calle
-      const ns = p.ds.warehouses.map(W => geo[W.id].n); const both = ns.includes(1) && ns.includes(-1);
-      const zspan = both ? Math.max(...p.ds.warehouses.map(W => 2 * (roadZ(W) + W.layout.building.d / 2))) * 1.15 : 0;
-      return { target: new THREE.Vector3((hi + lo) / 2, 0, ROAD_Z + (both ? 0 : 30 * ns[0])), zoom: Math.max(1.5, Math.min(w, h * 1.55) / Math.max(hi - lo, zspan)) };
+      if (p.ds.warehouses.every(W => geo[W.id].street === 'main')) {
+        const xs = p.ds.warehouses.flatMap(W => [geo[W.id].x - W.layout.building.w / 2 - 20, geo[W.id].x + W.layout.building.w / 2 + 16]);
+        const lo = Math.min(...xs), hi = Math.max(...xs);
+        // todos arriba de la calle (estándar): encuadre de siempre; con depósitos de los dos lados, centrado en la calle
+        const ns = p.ds.warehouses.map(W => geo[W.id].n); const both = ns.includes(1) && ns.includes(-1);
+        const zspan = both ? Math.max(...p.ds.warehouses.map(W => 2 * (geo[W.id].rz + W.layout.building.d / 2))) * 1.15 : 0;
+        return { target: new THREE.Vector3((hi + lo) / 2, 0, ROAD_Z + (both ? 0 : 30 * ns[0])), zoom: Math.max(1.5, Math.min(w, h * 1.55) / Math.max(hi - lo, zspan)) };
+      }
+      // alguno sobre una transversal: encuadre de todo lo construido
+      const bs = p.ds.warehouses.flatMap(W => siteBoxes(W, geo[W.id]));
+      const x0 = Math.min(...bs.map(b => b.x0)), x1 = Math.max(...bs.map(b => b.x1)), z0 = Math.min(ROAD_Z, ...bs.map(b => b.z0)), z1 = Math.max(ROAD_Z, ...bs.map(b => b.z1));
+      return { target: new THREE.Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2), zoom: Math.max(1.2, Math.min(w / (x1 - x0 + 30), (h * 1.55) / ((z1 - z0) * 1.1 + 30))) };
     }
     const g = geo[single.id]; const b = single.layout.building;
-    // el depósito protagonista: fachada, muelles y patio ocupan la pantalla (del lado de abajo, la cámara lo mira desde la calle)
+    // el depósito protagonista: fachada, muelles y patio ocupan la pantalla (la cámara lo mira desde su calle)
     const t = toWorld(g, { x: 0, z: b.d * 0.3 + 4, h: 0 });
-    return { target: new THREE.Vector3(t.x, 0, t.z), zoom: Math.max(2, Math.min(w, h * 1.45) / (b.w * 0.98 + 10)), dir: g.n > 0 ? ISO_BACK : ISO };
+    return { target: new THREE.Vector3(t.x, 0, t.z), zoom: Math.max(2, Math.min(w, h * 1.45) / (b.w * 0.98 + 10)), dir: isoFor(g.rot) };
   };
   // traslado: camión en ruta o traslado seleccionado → encuadre origen–destino con el recorrido
   const route = useMemo<RouteT | null>(() => {
     const s = p.selected; if (!s) return null; const [kind, id] = s.split(':');
     const tr = kind === 'trf' ? p.ds.transfers.find(t => t.id === id) : kind === 'truck' ? p.ds.transfers.find(t => t.truckId === id && TRANSIT.includes(t.status)) : undefined;
     if (!tr || !TRANSIT.includes(tr.status)) return null;
-    const gx = (wh: WarehouseId) => geo[wh].gate;
-    const a = gx(tr.origin), b = gx(tr.dest);
-    return { a: new THREE.Vector3(a, 0, ROAD_Z), b: new THREE.Vector3(b, 0, ROAD_Z), origin: p.ds.warehouses.find(w => w.id === tr.origin)!.name, dest: p.ds.warehouses.find(w => w.id === tr.dest)!.name, lane: ROAD_Z + (b > a ? LANE : -LANE), zc: ROAD_Z + 11 * (geo[tr.origin].n + geo[tr.dest].n) };
-  }, [p.selected, p.ds, geo]);
-  const routeFrame = route ? (w: number, h: number): Frame => ({ target: new THREE.Vector3((route.a.x + route.b.x) / 2, 0, route.zc), zoom: Math.min(w, h * 1.5) / (Math.abs(route.b.x - route.a.x) + 70) }) : null;
+    const Wo = p.ds.warehouses.find(w => w.id === tr.origin), Wd = p.ds.warehouses.find(w => w.id === tr.dest); if (!Wo || !Wd) return null;
+    const R = transitRoute(Wo, geo[Wo.id], Wd, geo[Wd.id], plan); const c = R.path.c, len = R.path.len;
+    const at = (sv: number) => c.getPointAt(Math.min(1, Math.max(0, sv / len)));
+    const n = Math.max(2, Math.floor((R.sEnd - R.sRoad) / 2.2)); const tg = new THREE.Vector3();
+    const dashes = Array.from({ length: n }, (_, i) => { const sv = R.sRoad + ((R.sEnd - R.sRoad) * (i + 0.5)) / n; const q = at(sv); c.getTangentAt(Math.min(1, sv / len), tg); return { x: q.x, z: q.z, a: Math.atan2(-tg.z, tg.x) }; });
+    const pts = Array.from({ length: 41 }, (_, i) => at((len * i) / 40));
+    const box = { x0: Math.min(...pts.map(q => q.x)), x1: Math.max(...pts.map(q => q.x)), z0: Math.min(...pts.map(q => q.z)), z1: Math.max(...pts.map(q => q.z)) };
+    return { dashes, a: at(R.sRoad), b: at(R.sEnd), origin: Wo.name, dest: Wd.name, box };
+  }, [p.selected, p.ds, geo, plan]);
+  const routeFrame = route ? (w: number, h: number): Frame => { const b = route.box; return { target: new THREE.Vector3((b.x0 + b.x1) / 2, 0, (b.z0 + b.z1) / 2 - 10), zoom: Math.min(w, h * 1.5) / (b.x1 - b.x0 + (b.z1 - b.z0) * 0.9 + 70) }; } : null; // vista isométrica: x y z suman en pantalla
 
   // sombras: solo el área que se está mirando
   const sh = useMemo(() => {
@@ -863,7 +908,7 @@ export function WarehouseScene(p: SceneProps) {
       {!T.env && <directionalLight position={[100, 60, 108]} intensity={0.55} color="#FFFFFF" />}
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow position={[0, -0.02, 0]} geometry={UNIT_PLANE} scale={[2400, 2400, 1]} material={lamMat('#EEF1F6')} />
       {p.ds.warehouses.map(W => <Site key={W.id} p={p} W={W} detail={p.scope === W.id} actors={!single || p.scope === W.id} g={geo[W.id]} forkMap={forkMap} baked={T.shadow === 0} />)}
-      <Streets plan={plan} />
+      <Streets plan={plan} geo={geo} />
       <TransitTrucks ds={p.ds} sel={p.selected} onSelect={p.onSelect} />
       {route && <Route r={route} />}
       <CameraRig cmd={p.cmd} home={home} panel={p.panelRight} bottom={p.panelBottom} top={p.panelTop} selected={p.selected} routeFrame={routeFrame} />

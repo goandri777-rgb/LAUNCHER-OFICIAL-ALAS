@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { demoDataset } from '../domain/seed';
 import type { Dataset, SitePlan } from '../domain/types';
 import { SIM, dockedOf, transitSim, transitsOf, truckDrive, truckSim, type Drive, type TruckSim } from './sim';
-import { END_IN, FRONT, ROAD_Z, SPEED, TOY, defaultPlan, planIssues, siteGeo, toWorld } from './yard';
+import { FRONT, SPEED, TOY, defaultPlan, gateX, planEnds, planIssues, planOf, siteGeo, toLocal, toWorld, yardFront } from './yard';
 
 const base = demoDataset('2026-12-04');
 const std = defaultPlan(base);
@@ -13,6 +13,9 @@ const PLANS: [string, SitePlan][] = [
   ['Luque-Sanber abajo de la calle', { road: { from: -300, to: 260 }, cross: [{ id: 'c1', x: 180, up: 175, down: 60 }], sites: { CEN: { x: -57, side: 'arriba', tower: 'izq' }, LSB: { x: 80, side: 'abajo', tower: 'der' } } }],
   ['los dos portones del mismo lado del mapa', { road: { from: -280, to: 280 }, cross: [], sites: { CEN: { x: -57, side: 'arriba', tower: null }, LSB: { x: -150, side: 'abajo', tower: null } } }],
   ['Central abajo, Luque-Sanber arriba lejos', { road: { from: -280, to: 280 }, cross: [], sites: { CEN: { x: -120, side: 'abajo', tower: null }, LSB: { x: 150, side: 'arriba', tower: 'izq' } } }],
+  ['avenida de 4 carriles con rotonda', { road: { from: -280, to: 280, lanes: 4 }, cross: [{ id: 'c1', x: 0, up: 175, down: 0, round: true }], sites: { CEN: { x: -70, side: 'arriba', tower: 'izq' }, LSB: { x: 49, side: 'arriba', tower: null } } }],
+  ['Luque-Sanber girado 90° sobre la transversal', { road: { from: -280, to: 280 }, cross: [{ id: 'c1', x: 0, up: 175, down: 0 }], sites: { CEN: { x: -57, side: 'arriba', tower: 'izq' }, LSB: { x: 49, side: 'arriba', tower: null, street: 'c1', at: -110, cside: 'der' } } }],
+  ['Central girado con rotonda en avenida', { road: { from: -280, to: 280, lanes: 4 }, cross: [{ id: 'c1', x: 60, up: 175, down: 160, round: true }], sites: { CEN: { x: -57, side: 'arriba', tower: 'izq', street: 'c1', at: 80, cside: 'izq' }, LSB: { x: -60, side: 'arriba', tower: null } } }],
 ];
 /** ¿Se pisan dos camiones? (rectángulos orientados, con un margen chico). */
 function overlap(a: Drive, b: Drive) {
@@ -88,13 +91,13 @@ for (const [name, plan] of PLANS) describe(`simulación de patio · ${name}`, ()
   });
 
   it('ningún camión aparece ni desaparece a mitad de calle', () => {
-    const gates = WH.map(w => geo[w]); const ends = [plan.road.from + END_IN, plan.road.to - END_IN];
+    const ends = planEnds(planOf(ds));
     const prev = new Map<string, boolean>();
     for (let now = 0; now < 2400; now += 0.1) for (const a of actors(now)) {
       const vis = a.s.phase !== 'fuera' && a.d.fade > 0.002; const was = prev.get(a.id); prev.set(a.id, vis);
       if (was === undefined || was === vis) continue;
-      const atEdge = ends.some(e => Math.abs(a.d.x - e) < 20) && Math.abs(a.d.z - ROAD_Z) < 4;
-      const atGate = gates.some(g => Math.abs(a.d.x - g.gate) < 6 && g.n * (a.d.z - ROAD_Z) > 0);
+      const atEdge = ends.some(e => Math.hypot(a.d.x - e.x, a.d.z - e.z) < 20);
+      const atGate = ds.warehouses.some(W => { const l = toLocal(geo[W.id], a.d); return Math.abs(l.x - gateX(W)) < 6 && l.z < yardFront(W) + 1; });
       expect(atEdge || atGate, `${a.id} ${vis ? 'aparece' : 'desaparece'} en x=${a.d.x.toFixed(1)} z=${a.d.z.toFixed(1)} (t=${now.toFixed(1)})`).toBe(true);
     }
   });
