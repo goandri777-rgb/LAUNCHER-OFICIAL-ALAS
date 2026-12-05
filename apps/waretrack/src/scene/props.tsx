@@ -1,7 +1,8 @@
 /* Construcciones propias del predio que no son depósitos (6 dic 2026, a pedido del usuario): edificio corporativo,
  * fábrica y muralla de ladrillo visto con su portón. Se ubican desde el editor del plano (plan.props).
  * Mismo lenguaje maqueta que los depósitos (remates blancos redondeados, colores planos), pero cada uno se distingue:
- * el corporativo por sus bandas de vidrio, la fábrica por el techo en diente de sierra y la muralla por el ladrillo.
+ * el corporativo por sus bandas de vidrio, la fábrica por el techo en diente de sierra y la muralla por el ladrillo
+ * (o gris, revocada). El pasto (pedido del usuario, 6 dic 2026) es un cantero verde plano con cordón blanco, sin árboles.
  * Medidas de escena, no reales. Todo es estático: se fusiona con <Batch>. */
 import type { PlanProp, SitePlan } from '../domain/types';
 import { Batch } from './batch';
@@ -13,11 +14,19 @@ const GLASS = '#86ABF5', SLAB = '#F6F8FC', FACT_WALL = '#E4E9F2', SAW = '#5F7CC4
 
 export function Props({ plan }: { plan: SitePlan }) {
   const ps = plan.props ?? []; if (!ps.length) return null;
-  return <Batch>{ps.map(p => (
+  return <Batch>{[...ps].sort((a, b) => Number(b.kind === 'pasto') - Number(a.kind === 'pasto')).map(p => (
     <group key={p.id} position={[p.x, 0, p.z]} rotation={[0, p.rot90 ? Math.PI / 2 : 0, 0]}>
-      {p.kind === 'corporativo' ? <Corporate w={p.w} d={p.d} /> : p.kind === 'fabrica' ? <Factory w={p.w} d={p.d} /> : <Wall p={p} plan={plan} />}
+      {p.kind === 'corporativo' ? <Corporate w={p.w} d={p.d} /> : p.kind === 'fabrica' ? <Factory w={p.w} d={p.d} /> : p.kind === 'pasto' ? <Grass w={p.w} d={p.d} /> : <Wall p={p} plan={plan} />}
     </group>))}
   </Batch>;
+}
+
+/** Cantero de pasto: cordón blanco redondeado y césped verde suave, apenas elevado (no tapa las sombras). */
+function Grass({ w, d }: { w: number; d: number }) {
+  return <>
+    <Round p={[0, 0.12, 0]} s={[w, 0.24, d]} rad={0.12} color="#F2F4F7" cast={false} />
+    <Round p={[0, 0.2, 0]} s={[Math.max(0.5, w - 0.7), 0.2, Math.max(0.5, d - 0.7)]} rad={0.1} color="#8CCB7E" cast={false} />
+  </>;
 }
 
 /** Oficinas de 3 pisos: losas blancas gruesas y bandas de vidrio azul; acceso con marquesina hacia +z. */
@@ -77,17 +86,19 @@ function Wall({ p, plan }: { p: PlanProp; plan: SitePlan }) {
   const segs: [number, number][] = []; let a = -half;
   for (const [g0, g1] of gaps) { if (g0 > a) segs.push([a, g0]); a = Math.max(a, g1); }
   if (a < half) segs.push([a, half]);
-  const brick = (len: number) => brickTex(Math.max(1, Math.round(len / 3)));
+  const gray = p.finish === 'gris'; const CAP = gray ? '#E4E7EC' : '#EFE7DD';
+  // ladrillo: textura y blanco; gris: color plano de revoque (sin textura)
+  const face = (len: number) => (gray ? { color: '#A9B0BB' } : { map: brickTex(Math.max(1, Math.round(len / 3))), color: '#FFFFFF' });
   const pier = (x: number, k: string, big = false) => { const s = big ? 1.3 : 0.95, hh = big ? WALL_H + 0.7 : WALL_H + 0.25;
     return <group key={k}>
-      <Box p={[x, hh / 2, 0]} s={[s, hh, s]} map={brickTex(1)} color="#FFFFFF" />
-      <Round p={[x, hh + 0.12, 0]} s={[s + 0.3, 0.3, s + 0.3]} rad={0.1} color="#EFE7DD" />
+      <Box p={[x, hh / 2, 0]} s={[s, hh, s]} {...(gray ? { color: '#9CA4B0' } : face(3))} />
+      <Round p={[x, hh + 0.12, 0]} s={[s + 0.3, 0.3, s + 0.3]} rad={0.1} color={CAP} />
     </group>; };
   return <>
     {segs.map(([x0, x1]) => { const len = x1 - x0, cx = (x0 + x1) / 2; const n = Math.max(0, Math.floor(len / 12) - 1);
       return <group key={x0}>
-        <Box p={[cx, WALL_H / 2, 0]} s={[len, WALL_H, WALL_T]} map={brick(len)} color="#FFFFFF" />
-        <Round p={[cx, WALL_H + 0.1, 0]} s={[len, 0.24, WALL_T + 0.22]} rad={0.08} color="#EFE7DD" />
+        <Box p={[cx, WALL_H / 2, 0]} s={[len, WALL_H, WALL_T]} {...face(len)} />
+        <Round p={[cx, WALL_H + 0.1, 0]} s={[len, 0.24, WALL_T + 0.22]} rad={0.08} color={CAP} />
         {Array.from({ length: n }, (_, i) => pier(x0 + (len * (i + 1)) / (n + 1), 'q' + i))}
         {pier(x0, 'a')}{pier(x1, 'b')}
       </group>; })}

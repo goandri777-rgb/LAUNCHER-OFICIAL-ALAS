@@ -489,7 +489,7 @@ export function planIssues(ds: Pick<Dataset, 'warehouses'>, plan: SitePlan): Pla
     const nm = propName(p, P.props!); const pb = propBox(p);
     for (const { W, bs } of S) if (bs.some(b => hit(b, pb))) out.push({ level: p.kind === 'muralla' ? 'aviso' : 'error', text: `${nm} pisa ${W.name}.` });
     if (p.kind !== 'muralla' && [mainBox, ...crossBoxes].some(r => hit(r, pb))) out.push({ level: 'error', text: `${nm} queda sobre una calle: corrélo.` });
-    (P.props ?? []).forEach((q, j) => { if (j > i && p.kind !== 'muralla' && q.kind !== 'muralla' && hit(pb, propBox(q))) out.push({ level: 'aviso', text: `${nm} y ${PROP_NAME[q.kind].toLowerCase()} se superponen.` }); });
+    (P.props ?? []).forEach((q, j) => { if (j > i && ![p.kind, q.kind].some(k => k === 'muralla' || k === 'pasto') && hit(pb, propBox(q))) out.push({ level: 'aviso', text: `${nm} y ${PROP_NAME[q.kind].toLowerCase()} se superponen.` }); });
   });
   const byEnd = new Map<string, string[]>(); for (const { W, g } of S) { const k = `${g.end.x},${g.end.z}`; byEnd.set(k, [...(byEnd.get(k) ?? []), W.name]); }
   for (const names of byEnd.values()) if (names.length > 1) out.push({ level: 'aviso', text: `${names.join(' y ')} usan la misma punta de calle: en la simulación DEMO sus camiones pueden cruzarse en la calle.` });
@@ -497,9 +497,9 @@ export function planIssues(ds: Pick<Dataset, 'warehouses'>, plan: SitePlan): Pla
 }
 /** Nombre para mostrar: "Fábrica", o "Fábrica 2" si hay más de una. */
 export const propName = (p: PlanProp, all: PlanProp[]) => { const same = all.filter(q => q.kind === p.kind); return PROP_NAME[p.kind] + (same.length > 1 ? ` ${same.indexOf(p) + 1}` : ''); };
-export const PROP_NAME: Record<PlanProp['kind'], string> = { corporativo: 'Edificio corporativo', fabrica: 'Fábrica', muralla: 'Muralla' };
+export const PROP_NAME: Record<PlanProp['kind'], string> = { corporativo: 'Edificio corporativo', fabrica: 'Fábrica', muralla: 'Muralla', pasto: 'Pasto' };
 /** Medidas por defecto de cada elemento al agregarlo. */
-export const PROP_SIZE: Record<PlanProp['kind'], { w: number; d: number }> = { corporativo: { w: 26, d: 16 }, fabrica: { w: 60, d: 40 }, muralla: { w: 90, d: 0.8 } };
+export const PROP_SIZE: Record<PlanProp['kind'], { w: number; d: number }> = { corporativo: { w: 26, d: 16 }, fabrica: { w: 60, d: 40 }, muralla: { w: 90, d: 0.8 }, pasto: { w: 30, d: 20 } };
 /** Rectángulo (mundo) que ocupa un elemento del predio. */
 export function propBox(p: PlanProp): Box { const w = p.rot90 ? p.d : p.w, d = p.rot90 ? p.w : p.d; return { x0: p.x - w / 2, x1: p.x + w / 2, z0: p.z - d / 2, z1: p.z + d / 2 }; }
 /** Huecos de la muralla donde la cruza una calle (en su eje, desde el centro): ahí va el portón. */

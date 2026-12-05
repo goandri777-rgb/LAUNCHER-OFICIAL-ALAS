@@ -42,11 +42,12 @@ export interface PlanSite {
 }
 /** Elementos fijos del predio (no son depósitos): edificio corporativo, fábrica, muralla de ladrillo visto.
  *  La muralla se abre sola con un portón donde la cruza una calle. Medidas de escena. */
-export type PropKind = 'corporativo' | 'fabrica' | 'muralla';
+export type PropKind = 'corporativo' | 'fabrica' | 'muralla' | 'pasto';
 export interface PlanProp {
   id: string; kind: PropKind; /** centro */ x: number; z: number;
   /** largo (a lo largo de x, o de z si va girado) y fondo; la muralla usa solo el largo */ w: number; d: number;
   /** girado 90° */ rot90?: boolean;
+  /** muralla: terminación gris (revoque) en vez de ladrillo visto */ finish?: 'gris';
 }
 export interface PlanCross {
   id: string; /** eje de la calle */ x: number; /** largo hacia arriba y hacia abajo de la calle principal (0 = no sigue) */ up: number; down: number;

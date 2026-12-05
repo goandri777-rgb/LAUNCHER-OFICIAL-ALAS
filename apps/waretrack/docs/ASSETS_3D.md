@@ -134,3 +134,5 @@ Los archivos van en `public/models/`, sin descargas remotas, comprimidos con Dra
 - **Corporativo**: 3 pisos con losas blancas redondeadas, bandas de vidrio azul claro, parteluces, núcleo de escalera en la terraza y marquesina de acceso hacia +z.
 - **Fábrica**: si es bastante más ancha que profunda, dos naves; muros claros con faja azul, techo en diente de sierra (faldón azul + vidriado), portones de carga y chimenea blanca con anillo azul. Se distingue de los depósitos, que tienen techo a dos aguas.
 - **Muralla**: textura `brickTex` (hiladas en traba, terracota plano, juntas claras), coronamiento, pilares cada ~12 y, en cada cruce con una calle (`wallGaps`), pilares más altos y un portón corredizo abierto detrás del muro.
+- **Muralla gris**: misma forma, revoque gris plano (`finish: 'gris'`), coronamiento claro.
+- **Pasto**: cantero plano (cordón blanco + césped #8CCB7E), se dibuja primero para quedar debajo de lo demás. Sin árboles.
