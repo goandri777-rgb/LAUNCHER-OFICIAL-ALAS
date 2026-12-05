@@ -61,7 +61,10 @@ Maqueta digital estilizada, guiada por `docs/referencias/waretrack.jpg`:
 
 - **Paleta**: chapa azul `#4174E4` / techo `#5585EE`, fachada blanca `#FAFBFD`, pavimento gris muy claro (`#E4E8EF` patio, `#EEF1F6` suelo), calle lavanda clara `#CDD2EC`, autoelevadores amarillos `#F7C21B`, madera `#D7A86E`, cartón `#F2E2C6`. Las texturas del piso y la calle son blancas y el color lo pone el material, así la calle y la rotonda tienen el mismo tono.
 - **Materiales**: todos mate o satinados. `stdMat` (`batch.tsx`) impone rugosidad mínima 0,66 y metalicidad máxima 0,04 (`TOY_ROUGH` / `TOY_METAL`); sin reflejos metálicos ni texturas fotográficas.
-- **Luz**: hemisférica blanca con rebote frío claro, sol cálido suave y luz de relleno para que el lado en sombra quede azul medio y no negro. Sombras de contacto suaves (`shadow-radius` 7, intensidad 0,62) en *medio*; en *bajo*, sombras precalculadas en 4 capas difusas.
+- **Luz de animación** (`src/scene/softLight.ts`): sombreado envolvente (wrap 0,55) en lugar del Lambert físico, con mucha luz ambiente (hemisférica 2,1) y sol más bajo (1,15). Las caras de costado no quedan oscuras y el paso de luz a sombra es gradual, como en la referencia. Sombras de contacto suaves (`shadow-radius` 7, intensidad 0,62) en *medio*; en *bajo*, sombras precalculadas en 4 capas difusas.
+- **Volumen de maqueta**: remates gruesos y redondeados (`Round` en `models.tsx`, radio real) en canaletas, hastiales, cumbrera, marquesina y esquinas; el patio se limita con un cordón bajo blanco. Sin columnas de luz, cerco translúcido, tensores ni pilastras finas.
+- **Suavizado de bordes**: MSAA del navegador en todos los niveles (antes la calidad baja no tenía ninguno y los bordes salían dentados); en *medio* y *alto* se suma SMAA. Sigue en 60 FPS en la GT 710.
+- **Escala de juguete**: `TOY` queda en 1,2. Con 1,3 o más los camiones vecinos se pisan al entrar a muelle (lo detectan las pruebas de `sim.test.ts`).
 - **Modelos**: se sacó detalle que ensuciaba sin sumar (barras, cadenas, rejillas, guardabarros, lucernarios, equipos de techo, ladrillo). Camiones, autoelevadores, pallets y cajas comparten bordes redondeados y la misma paleta.
 - **Animación**: la cámara y los paneles usan GSAP con curvas suaves (ver *Animaciones*).
 

@@ -34,6 +34,13 @@ export function Box({ p, s, r, cast = true, recv = true, ...m }: { p: V3; s: V3;
 export function RBox({ p, s, r, cast = true, ...m }: { p: V3; s: V3; r?: V3; cast?: boolean } & MP) {
   return <mesh geometry={RB} material={stdMat(m)} position={p} scale={s} rotation={r} castShadow={cast} receiveShadow />;
 }
+const rounds = new Map<string, THREE.BufferGeometry>();
+/** Caja con bordes redondeados de radio real (no escalada): para remates gruesos del estilo maqueta. Geometría en caché por medida. */
+export function Round({ p, s, rad = 0.2, r, cast = true, ...m }: { p: V3; s: V3; rad?: number; r?: V3; cast?: boolean } & MP) {
+  const k = s.map(v => v.toFixed(2)).join("x") + "|" + rad; let g = rounds.get(k);
+  if (!g) { g = new RoundedBoxGeometry(s[0], s[1], s[2], 3, Math.min(rad, Math.min(...s) / 2 - 0.005)); rounds.set(k, g); }
+  return <mesh geometry={g} material={stdMat(m)} position={p} rotation={r} castShadow={cast} receiveShadow />;
+}
 export function Cyl({ p, r = 0.5, h = 1, rot, seg = 16, cast = true, ...m }: { p: V3; r?: number; h?: number; rot?: V3; seg?: number; cast?: boolean } & MP) {
   return <mesh geometry={unitCyl(seg)} material={stdMat(m)} position={p} rotation={rot} scale={[r, h, r]} castShadow={cast} receiveShadow />;
 }

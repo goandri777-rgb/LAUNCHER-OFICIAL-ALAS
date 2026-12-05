@@ -122,11 +122,11 @@ export function towerTankTex() {
 /* ── v2: estilo "maqueta" limpio ───────────────────────────────────────────── */
 /** Chapa nervada azul intenso para muros laterales y traseros (estilo maqueta). */
 export const blueWallTex = (rx: number) => make(`bwall${rx}`, 256, 128, (g, w, h) => {
-  ribs(g, w, h, 64, '#4174E4', '#3564D3', 'rgba(255,255,255,.28)');
+  ribs(g, w, h, 128, '#5686F0', '#4D7EEC', 'rgba(255,255,255,.14)');
 }, [rx, 1]);
 /** Fachada blanca con nervios muy suaves. */
 export const whiteWallTex = (rx: number) => make(`wwall${rx}`, 256, 128, (g, w, h) => {
-  ribs(g, w, h, 64, '#FAFBFD', '#E9EEF6', 'rgba(255,255,255,.9)');
+  ribs(g, w, h, 128, '#FAFBFD', '#F0F3F9', 'rgba(255,255,255,.9)');
 }, [rx, 1]);
 /** Cajón plástico azul simple, con dos calados. */
 export const crateTex = () => make('crate', 128, 128, (g, w, h) => {
@@ -163,6 +163,6 @@ export const arrowTex = () => make('arrow', 256, 512, (g, w, h) => {
 /* ───────── Arquitectura de los depósitos reales (fotos del usuario) ───────── */
 /** Techo de chapa azul intenso, nervios suaves en dos tonos (estilo maqueta). */
 export const metalRoofTex = (rx: number) => make(`mroof${rx}`, 256, 64, (g, w, h) => {
-  ribs(g, w, h, 64, '#5585EE', '#4374E2', 'rgba(255,255,255,.4)');
+  ribs(g, w, h, 128, '#6694F4', '#5B8AF0', 'rgba(255,255,255,.22)');
 }, [rx, 1]);
 

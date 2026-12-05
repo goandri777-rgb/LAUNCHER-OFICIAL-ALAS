@@ -14,13 +14,14 @@ import { createRef, useEffect, useLayoutEffect, useMemo, useRef, useState } from
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import './softLight';
 import type { OrbitControls as OC } from 'three-stdlib';
 import type { Dataset, Scope, WarehouseId, Truck as TruckT, Forklift as ForkliftT, ZoneLayout, Warehouse, SitePlan, PlanCross } from '../domain/types';
 import { STATUS_META, TRANSIT, type StockStatus } from '../domain/calc';
 import { dockX, locationSlot, stagingSlots, LEVEL_H, zoneCell, type Slot } from './layout';
 import { arrowTex, asphaltTex, blueWallTex, concreteTex, cartonTex, crateTex, doorTex, floorTex, numberTex, whiteWallTex, woodTex } from './textures';
 import { Batch, TOY_METAL, TOY_ROUGH, UNIT_PLANE, basicMat, lamMat, setCheap, setMetalScale, stdMat, useCheap } from './batch';
-import { Blob, Bollard, Box, Car, Cyl, Dumpster, ForkliftModel, LightPole, PAL, PalletModel, Pin, Plane, RB, REG, SelectBox, TruckModel } from './models';
+import { Blob, Bollard, Box, Car, Cyl, Dumpster, ForkliftModel, PAL, PalletModel, Pin, Plane, RB, REG, Round, SelectBox, TruckModel } from './models';
 import { PHASE_LABEL, SIM, gateShouldOpen, opForklifts, simNow, transitSim, transitsOf, truckDrive, truckSim, useSimPlaying } from './sim';
 import { CROSS, CROSS_W, ROAD_Z, SITE_BACK, SITE_PAD, TOY, WALK, gateX, mainProf, planOf, poseOn, roundIsland, roundPave, siteBoxes, siteGeo, toWorld, transitRoute, type Box as SiteBox, type SiteGeo } from './yard';
 import { DockCanopy, GableRoof, WaterTower, roofRise, styleOf } from './architecture';
@@ -41,7 +42,7 @@ export interface SceneProps {
 /* Paleta maqueta (5 dic 2026): azul intenso para edificios, blanco para fachadas, gris muy claro para el pavimento,
  * amarillo para autoelevadores y demarcación. Sin negros dominantes. */
 const C = { rack: '#2F62D6', beam: '#F59E2E', dim: '#DCE2EA', yellow: '#F7C21B', road: '#CDD2EC', walk: '#F8F9FC', ground: '#EEF1F6', yard: '#E4E8EF' };
-const BLUE = '#3A6CE0', BLUE_D = '#3060CF', WHITE = '#F5F7FB';
+const BLUE = '#3A6CE0', WHITE = '#F5F7FB';
 const RANK: StockStatus[] = ['CRITICO', 'SOBRESTOCK', 'SIN_MOVIMIENTO', 'BAJA', 'ALTA', 'NORMAL', 'SIN_HISTORIAL'];
 const worst = (a: StockStatus, b: StockStatus) => (RANK.indexOf(a) <= RANK.indexOf(b) ? a : b);
 /** Tanque de agua: esquina delantera izquierda del predio, donde antes estaban los contenedores. */
@@ -130,7 +131,6 @@ function DockDoor({ open }: { open: () => boolean }) {
   return <group ref={g} userData={{ noMerge: true }} scale={[1, sy0, 1]} position={[0, 4.0 - sy0 * 2.0, 0]}><Box p={[0, 0, 0.1]} s={[3.6, 4.0, 0.08]} map={doorTex()} rough={0.45} metal={0.15} /></group>;
 }
 
-const pilasters = (len: number) => { const n = Math.max(1, Math.floor(len / 8)); return Array.from({ length: n - 1 }, (_, i) => -len / 2 + (i + 1) * (len / n)); };
 function Building({ W, tower, interior, lo, docksOpen, onPick, onDock, sel }: { W: Warehouse; tower: SiteGeo['tower']; interior: boolean; lo: boolean; docksOpen: (i: number) => boolean; onPick: () => void; onDock: (i: number) => void; sel: string | null }) {
   const { w, d, h } = W.layout.building; const t = 0.4; const low = 1.4; const style = styleOf(W);
   const trim = WHITE; // remates blancos sobre la chapa azul (estilo maqueta)
@@ -152,8 +152,6 @@ function Building({ W, tower, interior, lo, docksOpen, onPick, onDock, sel }: { 
         <Box p={[-w / 2, h / 2, 0]} s={[t, h, d]} map={bw} rough={0.45} metal={0.2} />
         <Box p={[w / 2, right / 2, 0]} s={[t, right, d]} map={bw} rough={0.45} metal={0.2} />
         {!interior && !lo && <>
-          {pilasters(d).map(z => [-1, 1].map(s => <Box key={`pz${s}${z}`} p={[s * (w / 2 + 0.2), h / 2, z]} s={[0.3, h, 0.42]} color={BLUE_D} />))}
-          {pilasters(w).map(x => <Box key={'px' + x} p={[x, h / 2, -d / 2 - 0.2]} s={[0.42, h, 0.3]} color={BLUE_D} />)}
           {/* zócalo y faja superior blancos; puertas cortafuego rojas */}
           {[-1, 1].map(s => <Box key={'zs' + s} p={[s * (w / 2 + 0.24), 0.45, 0]} s={[0.14, 0.9, d + 0.4]} color={WHITE} cast={false} />)}
           <Box p={[0, 0.45, -d / 2 - 0.24]} s={[w + 0.4, 0.9, 0.14]} color={WHITE} cast={false} />
@@ -176,7 +174,7 @@ function Building({ W, tower, interior, lo, docksOpen, onPick, onDock, sel }: { 
           {[[-w / 2 + 0.5, d / 2 + 0.9], [w / 2 - 0.5, d / 2 + 0.9], [doorX - 1.1, d / 2 + 1.4], [doorX + 1.1, d / 2 + 1.4]].map(([x, z], i) => <Bollard key={'bo' + i} p={[x, 0, z]} />)}
         </>}
         <Box p={[0, 0.45, d / 2 + 0.22]} s={[w, 0.9, 0.06]} color="#DCE3EE" cast={false} />
-        {[[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]].map(([x, z], i) => { const hh = interior && !(x < 0 && z < 0) && (z > 0 || x > 0) ? low : h; return <Box key={'c' + i} p={[x, hh / 2, z]} s={[0.8, hh, 0.8]} color={WHITE} />; })}
+        {[[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]].map(([x, z], i) => { const hh = interior && !(x < 0 && z < 0) && (z > 0 || x > 0) ? low : h; return <Round key={'c' + i} p={[x, hh / 2, z]} s={[1.0, hh, 1.0]} rad={0.4} color={WHITE} />; })}
         {interior && <><Box p={[0, h - 0.4, -d / 2 + 0.3]} s={[w, 0.5, 0.25]} color={PAL.blue} /><Box p={[-w / 2 + 0.3, h - 0.4, 0]} s={[0.25, 0.5, d]} color={PAL.blue} /></>}
         {/* muelles: marco azul, sello, nivelador, topes, alero, luz de muelle y número */}
         {docks.map((x, i) => (
@@ -485,12 +483,9 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
         {!lo && [[gx - 1.6, yf - 8, Math.PI], [gx + 1.6, yf - 8, 0]].map(([x, z, r], i) => <Plane key={'ar' + i} p={[x, 0.05, z]} s={[1.4, 2.8]} r={[-Math.PI / 2, 0, r]} map={arrowTex()} opacity={0.95} />)}
         <Box p={[gx, 0.046, yf - 1.4]} s={[8.6, 0.02, 0.3]} color="#FFFFFF" cast={false} recv={false} />
         {[0, 1, 2].map(i => <group key={'fp' + i}>{[-1, 1].map(s => <Box key={s} p={[b.w / 2 - 2 - i * 2.3 + s * 1.05, 0.045, b.d / 2 + 3.2]} s={[0.12, 0.02, 3.6]} color={C.yellow} cast={false} recv={false} />)}</group>)}
-        {/* cerco y portón */}
-        {[-1, 1].map(s => <group key={'fn' + s}>
-          <Box p={[s * (yard.w / 2 + 0.4), 0.9, b.d / 2 + yard.d / 2]} s={[0.06, 1.6, yard.d]} color="#CBD5E1" opacity={0.55} cast={false} />
-          {!lo && Array.from({ length: Math.floor(yard.d / 3) + 1 }).map((_, i) => <Box key={i} p={[s * (yard.w / 2 + 0.4), 0.9, b.d / 2 + i * 3]} s={[0.1, 1.8, 0.1]} color="#94A3B8" metal={0.4} />)}
-        </group>)}
-        <Box p={[(-yard.w / 2 + gx - 4.6) / 2, 0.9, yf + 0.3]} s={[gx - 4.6 + yard.w / 2, 1.6, 0.06]} color="#CBD5E1" opacity={0.55} cast={false} />
+        {/* límite del patio: cordón bajo y macizo (estilo maqueta; el cerco translúcido con postes se veía fotográfico) */}
+        {[-1, 1].map(s => <Round key={'fn' + s} p={[s * (yard.w / 2 + 0.4), 0.3, b.d / 2 + yard.d / 2]} s={[0.5, 0.6, yard.d]} rad={0.24} color="#F7F9FC" />)}
+        <Round p={[(-yard.w / 2 + gx - 4.6) / 2, 0.3, yf + 0.3]} s={[gx - 4.6 + yard.w / 2, 0.6, 0.5]} rad={0.24} color="#F7F9FC" />
         <group position={[gx + 6.5, 0, yf - 1.8]}>
           <Box p={[0, 1.45, 0]} s={[3.2, 2.9, 2.8]} map={whiteWallTex(1)} />
           <Box p={[0, 3.05, 0]} s={[3.8, 0.3, 3.4]} color={PAL.blue} />
@@ -498,7 +493,6 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
           <Box p={[-1.7, 0.55, 1.2]} s={[0.3, 1.1, 0.3]} color="#E2E8F0" />
           {!lo && [[-1.9, 1.9], [1.9, 1.9]].map(([x, z], i) => <Bollard key={i} p={[x, 0, z]} />)}
         </group>
-        {!lo && [[-yard.w / 2 + 1, b.d / 2 + 6], [yard.w / 2 - 1, b.d / 2 + 6], [-yard.w / 2 + 1, yf - 9], [yard.w / 2 - 1, yf - 9]].map(([x, z], i) => <LightPole key={i} p={[x, 0, z]} r={x < 0 ? 0 : Math.PI} />)}
         {/* estacionamiento del personal, residuos, pallets vacíos (equipamiento, no stock) */}
         {!lo && <>
           {[0, 1, 2, 3, 4].map(i => <Box key={'pk' + i} p={[-b.w / 2 - 15.5, 0.045, -b.d / 2 + 11.4 + i * 3.2]} s={[5, 0.02, 0.12]} color="#FFFFFF" cast={false} recv={false} />)}
@@ -768,7 +762,7 @@ function Sun({ cx, cz, half, mapSize }: { cx: number; cz: number; half: number; 
     if (mapSize > 0 && l.shadow.mapSize.x !== mapSize) { l.shadow.mapSize.set(mapSize, mapSize); l.shadow.map?.dispose(); (l.shadow as unknown as { map: null }).map = null; }
     l.shadow.needsUpdate = true; inv();
   }, [cx, cz, half, mapSize, target, inv]);
-  return <directionalLight ref={light} intensity={1.55} color="#FFF8EE" castShadow={mapSize > 0} shadow-bias={-0.0005} shadow-normalBias={0.06} shadow-radius={7} shadow-intensity={0.62} />;
+  return <directionalLight ref={light} intensity={1.15} color="#FFF8EE" castShadow={mapSize > 0} shadow-bias={-0.0005} shadow-normalBias={0.06} shadow-radius={7} shadow-intensity={0.62} />;
 }
 
 /** Cámara casi isométrica: perspectiva de teleobjetivo (FOV 14°), las líneas quedan prácticamente paralelas como en un
@@ -914,12 +908,12 @@ export function WarehouseScene(p: SceneProps) {
 
   return (
     <><Canvas shadows={dbg.has('nosh') ? false : 'percentage'} frameloop={animated ? 'always' : 'demand'} dpr={dbg.has('dpr') ? Number(dbg.get('dpr')) : T.dpr} camera={{ fov: FOV, near: 1, far: 4000, position: [300, 240, 310] }}
-      gl={{ antialias: false, stencil: false, powerPreference: 'high-performance' }} onCreated={({ gl }) => { gl.toneMapping = THREE.NeutralToneMapping; }}>
+      gl={{ antialias: true, stencil: false, powerPreference: 'high-performance' }} onCreated={({ gl }) => { gl.toneMapping = THREE.NeutralToneMapping; }}>
       {forced === null && animated && <QualityGovernor tier={tier} setTier={setTier} />}
       <color attach="background" args={['#EDF1F8']} />
       <fog attach="fog" args={['#EDF1F8', 400, 1400]} />
       {T.env && !dbg.has('noenv') && <Env />}
-      <hemisphereLight args={['#FFFFFF', '#E2E8F2', T.env ? 0.95 : 1.3]} />
+      <hemisphereLight args={['#FFFFFF', '#E6ECF6', T.env ? 1.4 : 2.1]} />
       <Sun cx={sh.cx} cz={sh.cz} half={sh.half} mapSize={T.shadow} />
       <directionalLight position={[-80, 60, -50]} intensity={0.35} color="#DCE6FF" />
       {/* sin mapa de entorno, las fachadas (verticales, de frente a la cámara) quedan grises: luz de relleno

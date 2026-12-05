@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { useEffect, useMemo } from 'react';
 import type { Warehouse } from '../domain/types';
 import { stdMat } from './batch';
-import { Box, Cyl } from './models';
+import { Box, Cyl, Round } from './models';
 import { metalRoofTex, towerColumnTex, towerTankTex } from './textures';
 
 export type BStyle = 'moderno' | 'clasico';
@@ -30,17 +30,18 @@ export function GableRoof({ w, d, h }: { w: number; d: number; h: number; style?
     const g = new THREE.ExtrudeGeometry(s, { depth: 0.4, bevelEnabled: false }); g.rotateY(Math.PI / 2); g.translate(-0.2, 0, 0); return g;
   }, [d]);
   useEffect(() => () => gable.dispose(), [gable]);
-  const wallMat = stdMat({ color: '#2C5BC8' }); // hastiales en el azul de los muros
+  const wallMat = stdMat({ color: '#5282EE' }); // hastiales en el azul de los muros
   return (
     <group position={[0, h, 0]}>
       {[-1, 1].map(sd => (
         <group key={sd} position={[0, rise / 2 + 0.15, sd * half / 2]} rotation={[sd * PITCH, 0, 0]}>
-          <Box p={[0, 0, 0]} s={[w + 1.2, 0.22, L]} map={tex} />
-          {/* canaleta en el borde */}
-          <Box p={[0, -0.05, sd * (L / 2 - 0.1)]} s={[w + 1.3, 0.34, 0.3]} color="#F2F5FA" />
+          <Box p={[0, 0, 0]} s={[w + 1.2, 0.45, L]} map={tex} />
+          {/* remates gruesos y redondeados (estilo maqueta): canaleta y bordes de los hastiales */}
+          <Round rad={0.3} p={[0, 0, sd * (L / 2 - 0.15)]} s={[w + 1.7, 0.75, 0.6]} color="#F4F7FB" />
+          {[-1, 1].map(sx => <Round rad={0.3} key={sx} p={[sx * (w / 2 + 0.6), 0.05, 0]} s={[0.55, 0.7, L + 0.2]} color="#F4F7FB" />)}
         </group>
       ))}
-      <Box p={[0, rise + 0.3, 0]} s={[w + 1.3, 0.22, 0.95]} color="#F2F5FA" />
+      <Round rad={0.3} p={[0, rise + 0.42, 0]} s={[w + 1.6, 0.5, 1.3]} color="#F4F7FB" />
       {[-1, 1].map(sx => <mesh key={sx} geometry={gable} material={wallMat} position={[sx * w / 2, 0, 0]} castShadow receiveShadow />)}
     </group>
   );
@@ -51,12 +52,10 @@ export function GableRoof({ w, d, h }: { w: number; d: number; h: number; style?
 export function DockCanopy({ w, d, h }: { w: number; d: number; h: number; style?: BStyle }) {
   const tex = useMemo(() => { const t = metalRoofTex(1).clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(Math.round(w / 4.4), 1); return t; }, [w]);
   useEffect(() => () => tex.dispose(), [tex]);
-  const y = Math.min(6.8, h - 2.6), dep = 2.8; const nRod = Math.max(2, Math.floor(w / 9)); const rods = Array.from({ length: nRod }, (_, i) => -w / 2 + (i + 0.5) * (w / nRod));
-  const top = Math.min(h - 0.6, y + 2.4); const len = Math.hypot(top - y, dep - 0.2); const ang = Math.atan2(top - y, dep - 0.2);
+  const y = Math.min(6.8, h - 2.6), dep = 2.8;
   return <group position={[0, 0, d / 2]}>
-    <Box p={[0, y, dep / 2]} s={[w + 0.8, 0.2, dep]} r={[0.05, 0, 0]} map={tex} />
-    <Box p={[0, y - 0.18, dep]} s={[w + 0.8, 0.5, 0.14]} color="#F2F5FA" />
-    {rods.map(x => <Box key={x} p={[x, (y + top) / 2, (dep + 0.2) / 2]} s={[0.07, 0.07, len]} r={[ang, 0, 0]} color="#8E9AAB" metal={0.4} cast={false} />)}
+    <Box p={[0, y, dep / 2]} s={[w + 0.8, 0.36, dep]} r={[0.05, 0, 0]} map={tex} />
+    <Round rad={0.3} p={[0, y - 0.15, dep]} s={[w + 1.0, 0.7, 0.4]} color="#F4F7FB" />
   </group>;
 }
 
