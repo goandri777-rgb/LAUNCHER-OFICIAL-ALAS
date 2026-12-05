@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { demoDataset } from '../domain/seed';
 import type { Dataset, SitePlan } from '../domain/types';
 import { SIM, dockedOf, transitSim, transitsOf, truckDrive, truckSim, type Drive, type TruckSim } from './sim';
-import { CROSS, FRONT, SPEED, TOY, WALK, defaultPlan, gateX, planEnds, planIssues, planOf, siteGeo, toLocal, toWorld, wallGaps, yardFront } from './yard';
+import { CROSS, FRONT, SPEED, TOY, WALK, defaultPlan, planEnds, planIssues, planOf, siteGeo, toLocal, toWorld, wallGaps, yardFront } from './yard';
 
 const base = demoDataset('2026-12-04');
 const std = defaultPlan(base);
@@ -19,6 +19,8 @@ const PLANS: [string, SitePlan][] = [
     props: [{ id: 'f1', kind: 'fabrica', x: 162, z: 0, w: 50, d: 34 }, { id: 'k1', kind: 'corporativo', x: 150, z: -50, w: 24, d: 14 }, { id: 'm1', kind: 'muralla', x: 150, z: 40, w: 110, d: 0.8 }] }],
   ['portones a la izquierda (Central en la punta, Luque-Sanber en la principal)', { road: { from: -280, to: 220 }, cross: [{ id: 'c1', x: 120, up: 170, down: 0 }], sites: { CEN: { x: 0, side: 'arriba', tower: 'der', street: 'c1', at: -1, head: true, gate: 'izq' }, LSB: { x: -90, side: 'arriba', tower: null, gate: 'izq' } } }],
   ['Luque-Sanber girado con portón a la izquierda', { road: { from: -280, to: 280 }, cross: [{ id: 'c1', x: 0, up: 175, down: 0 }], sites: { CEN: { x: -57, side: 'arriba', tower: 'izq' }, LSB: { x: 49, side: 'arriba', tower: null, street: 'c1', at: -110, cside: 'der', gate: 'izq' } } }],
+  ['portón en el medio del frente (Central en la punta)', { road: { from: -280, to: 220 }, cross: [{ id: 'c1', x: 120, up: 170, down: 0 }], sites: { CEN: { x: 0, side: 'arriba', tower: 'izq', street: 'c1', at: -1, head: true, gateX: 0 }, LSB: { x: -90, side: 'arriba', tower: null, gateX: -8 } } }],
+  ['portón corrido a un tercio del frente', { road: { from: -280, to: 280 }, cross: [], sites: { CEN: { x: -57, side: 'arriba', tower: 'izq', gateX: 9 }, LSB: { x: 120, side: 'abajo', tower: null, gateX: -15 } } }],
   ['Central girado con rotonda en avenida', { road: { from: -280, to: 280, lanes: 4 }, cross: [{ id: 'c1', x: 60, up: 175, down: 160, round: true }], sites: { CEN: { x: -57, side: 'arriba', tower: 'izq', street: 'c1', at: 80, cside: 'izq' }, LSB: { x: -60, side: 'arriba', tower: null } } }],
 ];
 /** ¿Se pisan dos camiones? (rectángulos orientados, con un margen chico). */
@@ -115,7 +117,7 @@ for (const [name, plan] of PLANS) describe(`simulación de patio · ${name}`, ()
       const vis = a.s.phase !== 'fuera' && a.d.fade > 0.002; const was = prev.get(a.id); prev.set(a.id, vis);
       if (was === undefined || was === vis) continue;
       const atEdge = ends.some(e => Math.hypot(a.d.x - e.x, a.d.z - e.z) < 20);
-      const atGate = ds.warehouses.some(W => { const l = toLocal(geo[W.id], a.d); return Math.abs(l.x - gateX(W, geo[W.id].gs)) < 6 && l.z < yardFront(W) + 1; });
+      const atGate = ds.warehouses.some(W => { const l = toLocal(geo[W.id], a.d); return Math.abs(l.x - geo[W.id].gx) < 6 && l.z < yardFront(W) + 1; });
       expect(atEdge || atGate, `${a.id} ${vis ? 'aparece' : 'desaparece'} en x=${a.d.x.toFixed(1)} z=${a.d.z.toFixed(1)} (t=${now.toFixed(1)})`).toBe(true);
     }
   });

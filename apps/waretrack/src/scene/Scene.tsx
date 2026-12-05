@@ -24,7 +24,7 @@ import { arrowTex, asphaltTex, blueWallTex, concreteTex, cartonTex, crateTex, do
 import { Batch, TOY_METAL, TOY_ROUGH, UNIT_PLANE, basicMat, lamMat, setCheap, setMetalScale, stdMat, useCheap } from './batch';
 import { Blob, Bollard, Box, Cyl, Dumpster, ForkliftModel, PAL, PalletModel, Pin, Plane, RB, REG, Round, SelectBox, TruckModel } from './models';
 import { PHASE_LABEL, SIM, opForklifts, simNow, transitSim, transitsOf, truckDrive, truckSim, useSimPlaying } from './sim';
-import { CROSS, CROSS_W, ROAD_Z, SITE_BACK, SITE_PAD, TOY, WALK, gateX, mainProf, planOf, poseOn, propBox, roundIsland, roundPave, siteBoxes, siteGeo, toWorld, transitRoute, type Box as SiteBox, type SiteGeo } from './yard';
+import { CROSS, CROSS_W, ROAD_Z, SITE_BACK, SITE_PAD, TOY, WALK, mainProf, planOf, poseOn, propBox, roundIsland, roundPave, siteBoxes, siteGeo, toWorld, transitRoute, type Box as SiteBox, type SiteGeo } from './yard';
 import { DockCanopy, GableRoof, WaterTower, roofRise, styleOf } from './architecture';
 import { PerfProbe } from './perf';
 import { Props } from './props';
@@ -419,7 +419,7 @@ function StaticForklift({ f, pos, rot, sel, onSel }: { f: ForkliftT; pos: [numbe
 function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: Warehouse; detail: boolean; actors: boolean; g: SiteGeo; forkMap: Map<string, string>; baked: boolean }) {
   const { ds } = p; const wh = W.id; const { building: b, yard } = W.layout; const demo = ds.mode === 'demo'; const lo = !detail;
   const zones = useMemo(() => ds.zones.filter(z => z.warehouseId === wh), [ds.zones, wh]);
-  const interior = detail && p.interior; const roadZl = g.rz; const hwl = g.prof.hw; const gx = gateX(W, g.gs); const yf = b.d / 2 + yard.d;
+  const interior = detail && p.interior; const roadZl = g.rz; const hwl = g.prof.hw; const gx = g.gx; const yf = b.d / 2 + yard.d;
   const slots = useMemo<PSlot[]>(() => {
     if (!detail) return [];
     const zmap = new Map(zones.map(z => [z.id, z])); const lmap = new Map(ds.locations.map(l => [l.id, l]));
@@ -476,7 +476,7 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
         {[0, 1, 2].map(i => <group key={'fp' + i}>{[-1, 1].map(s => <Box key={s} p={[b.w / 2 - 2 - i * 2.3 + s * 1.05, 0.045, b.d / 2 + 3.2]} s={[0.12, 0.02, 3.6]} color={C.yellow} cast={false} recv={false} />)}</group>)}
         {/* límite del patio: cordón bajo y macizo (estilo maqueta; el cerco translúcido con postes se veía fotográfico) */}
         {[-1, 1].map(s => <Round key={'fn' + s} p={[s * (yard.w / 2 + 0.4), 0.3, b.d / 2 + yard.d / 2]} s={[0.5, 0.6, yard.d]} rad={0.24} color="#F7F9FC" />)}
-        {(g.gs > 0 ? [[-yard.w / 2, gx - 4.6]] : [[gx + 4.6, yard.w / 2]]).map(([a, b2]) => <Round key="cf" p={[(a + b2) / 2, 0.3, yf + 0.3]} s={[b2 - a, 0.6, 0.5]} rad={0.24} color="#F7F9FC" />)}
+        {[[-yard.w / 2, gx - 4.6], [gx + 4.6, yard.w / 2]].filter(([a, b2]) => b2 - a > 1).map(([a, b2]) => <Round key={'cf' + a} p={[(a + b2) / 2, 0.3, yf + 0.3]} s={[b2 - a, 0.6, 0.5]} rad={0.24} color="#F7F9FC" />)}
         {/* residuos y pallets vacíos (equipamiento, no stock). Autos y estacionamiento del personal quitados a pedido (6 dic 2026) */}
         {!lo && <>
           <Dumpster p={[-b.w / 2 - 13, 0, -b.d / 2 + 3]} r={Math.PI / 2} />
@@ -511,7 +511,7 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
       })}
       {!detail && <SitePin p={p} W={W} y={b.h + 7} />}
       {detail && <YardReception p={p} W={W} />}
-      {detail && <InboundPins p={p} W={W} gs={g.gs} />}
+      {detail && <InboundPins p={p} W={W} gx={g.gx} />}
     </group>
   );
 }
@@ -567,10 +567,10 @@ function YardReception({ p, W }: { p: SceneProps; W: Warehouse }) {
   </group>;
 }
 /** Traslados que vienen a este depósito: pin en el portón con el número (dato real). Tocarlo muestra el recorrido. */
-function InboundPins({ p, W, gs }: { p: SceneProps; W: Warehouse; gs: 1 | -1 }) {
+function InboundPins({ p, W, gx }: { p: SceneProps; W: Warehouse; gx: number }) {
   const list = p.ds.transfers.filter(t => t.dest === W.id && TRANSIT.includes(t.status)).slice(0, 2);
   if (!list.length) return null;
-  const gx = gateX(W, gs); const yf = W.layout.building.d / 2 + W.layout.yard.d;
+  const yf = W.layout.building.d / 2 + W.layout.yard.d;
   return <>{list.map((t, i) => <group key={t.id} position={[gx - 3 + i * 3.2, 0, yf + 2.2]} onClick={e => { e.stopPropagation(); p.onSelect('trf:' + t.id); }} {...hov}>
     <Pin p={[0, 0.6, 0]} scale={1} />
     <Html position={[0, 4.6, 0]} center zIndexRange={[30, 0]}><Pop origin="bottom center" items={false} className="whitespace-nowrap rounded-xl bg-white px-2.5 py-1 text-[11px] font-semibold text-ink-900 shadow-card ring-1 ring-brand-200"><span className="text-brand-600">Llega</span> {t.number}</Pop></Html>

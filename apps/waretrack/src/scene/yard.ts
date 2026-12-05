@@ -18,7 +18,11 @@ export const ROAD_Z = 62; export const LANE = 2.6;
 export const TOY = 1.2;
 /** x local del portón: a la derecha del frente (gs = 1, estándar) o a la izquierda (gs = -1), mirando desde la calle. */
 export const gateX = (W: Warehouse, gs: 1 | -1 = 1) => gs * (W.layout.yard.w / 2 - 9);
-export const gateSign = (s: PlanSite | undefined): 1 | -1 => (s?.gate === 'izq' ? -1 : 1);
+export const gateSign = (s: PlanSite | undefined): 1 | -1 => (s?.gateX !== undefined ? (s.gateX < 0 ? -1 : 1) : s?.gate === 'izq' ? -1 : 1);
+/** Hasta dónde puede correrse el portón desde el centro del frente. */
+export const gateMax = (W: Warehouse) => W.layout.yard.w / 2 - 9;
+/** x local del portón según el plano: libre a lo largo del frente (gateX) o en una de sus puntas (gate). */
+export const gateLX = (W: Warehouse, s: PlanSite | undefined) => (s?.gateX !== undefined ? clamp(s.gateX, -gateMax(W), gateMax(W)) : gateSign(s) * gateMax(W));
 /** Frente del patio (línea del cerco y del portón). */
 export const yardFront = (W: Warehouse) => W.layout.building.d / 2 + W.layout.yard.d;
 
@@ -76,7 +80,8 @@ export function planOf(ds: Pick<Dataset, 'warehouses' | 'plan'>): SitePlan {
 export type Side = 1 | -1;
 export interface XZ { x: number; z: number }
 export interface SiteGeo {
-  /** lado del portón: 1 derecha (estándar), -1 izquierda */ gs: 1 | -1;
+  /** lado del portón: 1 derecha (estándar), -1 izquierda (muelles numerados en espejo) */ gs: 1 | -1;
+  /** x local del portón */ gx: number;
   /** centro del edificio en el mundo */ x: number; z: number; /** giro del predio (rotation.y) */ rot: number;
   /** calle a la que da el portón: 'main' o id de la transversal */ street: string; prof: StreetProf;
   /** eje de su calle en coordenadas locales */ rz: number;
@@ -116,16 +121,16 @@ export function siteGeo(ds: Pick<Dataset, 'warehouses' | 'plan'>, plan = planOf(
   const out: Record<string, SiteGeo> = {}; const MP = mainProf(plan); const a = plan.road.from + END_IN, b = plan.road.to - END_IN;
   const crossOf = (s: PlanSite) => (s.street ? plan.cross.find(c => c.id === s.street) : undefined);
   const base = (W: Warehouse) => {
-    const s = plan.sites[W.id]; const c = crossOf(s); const gs = gateSign(s);
+    const s = plan.sites[W.id]; const c = crossOf(s); const gx = gateLX(W, s); const gs: 1 | -1 = gx < 0 ? -1 : 1;
     if (c && s.head) { // en la punta del tramo, mirando a la calle que llega (giro 0 arriba, 180° abajo)
       const sg: Side = (s.at ?? -1) < 0 ? -1 : 1; const tip = ROAD_Z + sg * (sg < 0 ? c.up : c.down); const rot = sg < 0 ? 0 : Math.PI;
-      const o = rotV(gateX(W, gs), yardFront(W), rot); return { gs, street: c.id, prof: CROSS, rz: yardFront(W) + CROSS.hw + WALK, n: sg, rot, x: c.x - o.x, z: tip - o.z, c, head: true as const };
+      const o = rotV(gx, yardFront(W), rot); return { gs, gx, street: c.id, prof: CROSS, rz: yardFront(W) + CROSS.hw + WALK, n: sg, rot, x: c.x - o.x, z: tip - o.z, c, head: true as const };
     }
-    if (c) { const n: Side = s.cside === 'der' ? 1 : -1; const rz = roadZ(W, CROSS.hw); return { gs, street: c.id, prof: CROSS, rz, n, rot: n < 0 ? Math.PI / 2 : -Math.PI / 2, x: c.x + n * rz, z: ROAD_Z + (s.at ?? 0), c, head: false }; }
-    const n: Side = s.side === 'abajo' ? 1 : -1; const rz = roadZ(W, MP.hw); return { gs, street: 'main', prof: MP, rz, n, rot: n < 0 ? 0 : Math.PI, x: s.x, z: ROAD_Z + n * rz, c: undefined, head: false };
+    if (c) { const n: Side = s.cside === 'der' ? 1 : -1; const rz = roadZ(W, CROSS.hw); return { gs, gx, street: c.id, prof: CROSS, rz, n, rot: n < 0 ? Math.PI / 2 : -Math.PI / 2, x: c.x + n * rz, z: ROAD_Z + (s.at ?? 0), c, head: false }; }
+    const n: Side = s.side === 'abajo' ? 1 : -1; const rz = roadZ(W, MP.hw); return { gs, gx, street: 'main', prof: MP, rz, n, rot: n < 0 ? 0 : Math.PI, x: s.x, z: ROAD_Z + n * rz, c: undefined, head: false };
   };
   const B = new Map(ds.warehouses.map(W => [W.id, base(W)]));
-  const gateOf = (W: Warehouse) => { const q = B.get(W.id)!; const r = rotV(gateX(W, q.gs), yardFront(W), q.rot); return { x: q.x + r.x, z: q.z + r.z }; };
+  const gateOf = (W: Warehouse) => { const q = B.get(W.id)!; const r = rotV(q.gx, yardFront(W), q.rot); return { x: q.x + r.x, z: q.z + r.z }; };
   const access = (W: Warehouse) => { const q = B.get(W.id)!; return q.c ? q.c.x : gateOf(W).x; };
   const P = (p: XZ, d: XZ, l: number): XZ => ({ x: p.x + right(d).x * l, z: p.z + right(d).z * l });
   /** rotondas de la principal entre x0 y x1 (se pasan derecho), en orden de marcha */
@@ -154,7 +159,7 @@ export function siteGeo(ds: Pick<Dataset, 'warehouses' | 'plan'>, plan = planOf(
       const ex = W.id === first ? a : W.id === last ? b : Math.abs(gate.x - a) <= Math.abs(gate.x - b) ? a : b; end = { x: ex, z: ROAD_Z };
       rounds = plan.cross.filter(c => c.round && (c.x - ex) * (c.x - gate.x) < 0 && Math.abs(c.x - gate.x) > R).map(c => ptL(g0, { x: c.x, z: ROAD_Z }).x);
     }
-    out[W.id] = { gs: q.gs, x: q.x, z: q.z, rot: q.rot, street: q.street, prof: q.prof, rz: q.rz, n: q.n, gate, end, endL: ptL(g0, end).x, rounds, tower: plan.sites[W.id].tower, head };
+    out[W.id] = { gs: q.gs, gx: q.gx, x: q.x, z: q.z, rot: q.rot, street: q.street, prof: q.prof, rz: q.rz, n: q.n, gate, end, endL: ptL(g0, end).x, rounds, tower: plan.sites[W.id].tower, head };
   }
   return out;
 }
@@ -288,25 +293,30 @@ const dedupe = (ps: THREE.Vector3[]) => ps.filter((q, i) => i === 0 || q.distanc
 const cache = new WeakMap<Warehouse, Map<string, DockRoute>>();
 /** Recorridos del muelle `dock` (0-based) del depósito con geometría g (coordenadas locales). Se calculan una vez.
  *  Llega desde la punta de su calle por el carril derecho, pasa las rotondas que haya y dobla al portón. */
-export function dockRoute(W: Warehouse, dock: number, g: Pick<SiteGeo, 'endL' | 'rz' | 'prof' | 'rounds' | 'head' | 'gs'>): DockRoute {
+export function dockRoute(W: Warehouse, dock: number, g: Pick<SiteGeo, 'endL' | 'rz' | 'prof' | 'rounds' | 'head' | 'gs' | 'gx'>): DockRoute {
   let m = cache.get(W); if (!m) cache.set(W, (m = new Map()));
-  const key = [dock, g.gs, g.endL, g.rz, g.prof.lane, g.prof.med, ...g.rounds, g.head ? JSON.stringify(g.head) : ''].join(':'); const hit = m.get(key); if (hit) return hit;
-  if (g.head) { const r = headRoute(W, dock, g.head, g.gs); m.set(key, r); return r; }
-  const b = W.layout.building; const gs = g.gs, gx = gateX(W, gs), yf = yardFront(W), rz = g.rz, { hw, lane, med } = g.prof;
+  const key = [dock, g.gs, g.gx, g.endL, g.rz, g.prof.lane, g.prof.med, ...g.rounds, g.head ? JSON.stringify(g.head) : ''].join(':'); const hit = m.get(key); if (hit) return hit;
+  if (g.head) { const r = headRoute(W, dock, g.head, g.gs, g.gx); m.set(key, r); return r; }
+  const b = W.layout.building; const gs = g.gs, gx = g.gx, yf = yardFront(W), rz = g.rz, { hw, lane, med } = g.prof;
   const sg = Math.sign(g.endL) || 1, far = g.endL; // punta de la calle de este depósito, en coordenadas locales
   const laneIn = rz - sg * lane, laneOut = rz + sg * lane; const R = roundR(g.prof);
-  const dx = gs * dockX(W.layout, dock); const s = Math.sign(gx - dx) || 1; // portón a la izquierda: muelles numerados en espejo
+  const dx = gs * dockX(W.layout, dock); const s0 = Math.sign(gx - dx) || 1; // portón a la izquierda: muelles numerados en espejo
+  // muelle pegado al portón: el camión pasa de largo y maniobra del otro lado (si no, la curva se cierra en punta)
+  const s = s0, edge = W.layout.yard.w / 2 - 2;
+  // muelle frente al portón: sigue de costado (hacia donde haya lugar) y desde ahí da marcha atrás en L al muelle
+  const near = Math.abs(gx - dx) < 12; const sN = Math.abs(dx + s0 * 13) <= edge ? s0 : -s0;
   // rotondas entre la punta y el portón, ordenadas desde la punta
   const rs = [...g.rounds].sort((p, q) => Math.abs(far - p) - Math.abs(far - q));
   const inPts = rs.flatMap(cx => nodePts({ x: cx, z: rz }, { x: -sg, z: 0 }, lane, { x: -sg, z: 0 }, lane, R)).map(VV);
   const outPts = [...rs].reverse().flatMap(cx => nodePts({ x: cx, z: rz }, { x: sg, z: 0 }, lane, { x: sg, z: 0 }, lane, R)).map(VV);
   // eje trasero con la cola apoyada en el muelle / en el punto de maniobra
-  const D = V(dx, b.d / 2 + 1.95 + AXLE), P = V(dx + s * 1.2, b.d / 2 + 18 + AXLE);
-  const arrive = mk(new THREE.CatmullRomCurve3(dedupe([V(far, laneIn), ...inPts, V(gx + sg * 16, laneIn), V(gx + sg * 3.2, rz - hw + 0.6), V(gx, yf - 0.5), V(gx - gs * 0.5, yf - 3), V(dx + s * 8, b.d / 2 + 15), P]), false, 'centripetal', 0.5));
+  const D = V(dx, b.d / 2 + 1.95 + AXLE), P = near ? V(clamp(dx + sN * 13, -edge, edge), b.d / 2 + 18 + AXLE) : V(dx + s * 1.2, b.d / 2 + 18 + AXLE);
+  const tail = near ? [V(gx + sN * 5, yf - 5.5), P] : [V(dx + s * 8, b.d / 2 + 15), P];
+  const arrive = mk(new THREE.CatmullRomCurve3(dedupe([V(far, laneIn), ...inPts, V(gx + sg * 16, laneIn), V(gx + sg * 3.2, rz - hw + 0.6), V(gx, yf - 0.5), V(gx - gs * 0.5, yf - 3), ...tail]), false, 'centripetal', 0.5));
   // marcha atrás: sale en la dirección contraria a la que llegó y termina derecho contra el muelle
   const tP = arrive.c.getTangentAt(1); const back = mk(new THREE.CubicBezierCurve3(P.clone(), P.clone().addScaledVector(tP, -6), D.clone().add(V(0, 7)), D.clone()));
   const merge = laneOut > rz ? (med ? rz : rz - 1) : rz - lane - 1; // a su carril: entra directo; al de enfrente: cruza (por el corte del cantero)
-  const depart = mk(new THREE.CatmullRomCurve3(dedupe([D.clone(), V(dx, b.d / 2 + 13), V(dx + s * 3, b.d / 2 + 19), V(gx - gs * 2, yf - 3), V(gx, yf - 0.5), V(gx + sg * 4.5, merge), V(gx + sg * 18, laneOut), ...outPts, V(far, laneOut)]), false, 'centripetal', 0.5));
+  const depart = mk(new THREE.CatmullRomCurve3(dedupe([D.clone(), V(dx, b.d / 2 + 13), V(dx + s0 * 3, b.d / 2 + 19), V(gx - gs * 2, yf - 3), V(gx, yf - 0.5), V(gx + sg * 4.5, merge), V(gx + sg * 18, laneOut), ...outPts, V(far, laneOut)]), false, 'centripetal', 0.5));
 
   const reach = FRONT - AXLE;
   const sTurn = firstS(arrive, pt => sg * (pt.x - gx) <= 16);
@@ -328,15 +338,20 @@ export function dockRoute(W: Warehouse, dock: number, g: Pick<SiteGeo, 'endL' | 
 
 /** Muelle de un depósito en la punta de una transversal: llega de frente por la calle (carril derecho), pasa la barrera
  *  derecho y hace la misma maniobra de patio; sale por el otro carril. Coordenadas locales (la calle llega por +z). */
-function headRoute(W: Warehouse, dock: number, h: NonNullable<SiteGeo['head']>, gs: 1 | -1): DockRoute {
-  const b = W.layout.building; const gx = gateX(W, gs), yf = yardFront(W);
-  const dx = gs * dockX(W.layout, dock); const s = Math.sign(gx - dx) || 1; // portón a la izquierda: muelles numerados en espejo
-  const D = V(dx, b.d / 2 + 1.95 + AXLE), P = V(dx + s * 1.2, b.d / 2 + 18 + AXLE);
+function headRoute(W: Warehouse, dock: number, h: NonNullable<SiteGeo['head']>, gs: 1 | -1, gx: number): DockRoute {
+  const b = W.layout.building; const yf = yardFront(W);
+  const dx = gs * dockX(W.layout, dock); const s0 = Math.sign(gx - dx) || 1; // portón a la izquierda: muelles numerados en espejo
+  // muelle pegado al portón: el camión pasa de largo y maniobra del otro lado (si no, la curva se cierra en punta)
+  const s = s0, edge = W.layout.yard.w / 2 - 2;
+  // muelle frente al portón: sigue de costado (hacia donde haya lugar) y desde ahí da marcha atrás en L al muelle
+  const near = Math.abs(gx - dx) < 12; const sN = Math.abs(dx + s0 * 13) <= edge ? s0 : -s0;
+  const D = V(dx, b.d / 2 + 1.95 + AXLE), P = near ? V(clamp(dx + sN * 13, -edge, edge), b.d / 2 + 18 + AXLE) : V(dx + s * 1.2, b.d / 2 + 18 + AXLE);
+  const tail = near ? [V(gx + sN * 5, yf - 5.5), P] : [V(dx + s * 8, b.d / 2 + 15), P];
   const ap = h.approach.map(VV), lv = h.leave.map(VV); const a0 = ap[ap.length - 1];
-  const arrive = mk(new THREE.CatmullRomCurve3(dedupe([...ap, V((a0.x + gx) / 2, yf + 5), V(gx, yf - 0.5), V(gx - gs * 0.5, yf - 3), V(dx + s * 8, b.d / 2 + 15), P]), false, 'centripetal', 0.5));
+  const arrive = mk(new THREE.CatmullRomCurve3(dedupe([...ap, V((a0.x + gx) / 2, yf + 5), V(gx, yf - 0.5), V(gx - gs * 0.5, yf - 3), ...tail]), false, 'centripetal', 0.5));
   const tP = arrive.c.getTangentAt(1); const back = mk(new THREE.CubicBezierCurve3(P.clone(), P.clone().addScaledVector(tP, -6), D.clone().add(V(0, 7)), D.clone()));
   const l0 = lv[0];
-  const depart = mk(new THREE.CatmullRomCurve3(dedupe([D.clone(), V(dx, b.d / 2 + 13), V(dx + s * 3, b.d / 2 + 19), V(gx - gs * 2, yf - 3), V(gx, yf - 0.5), V((l0.x + gx) / 2, yf + 6), ...lv]), false, 'centripetal', 0.5));
+  const depart = mk(new THREE.CatmullRomCurve3(dedupe([D.clone(), V(dx, b.d / 2 + 13), V(dx + s0 * 3, b.d / 2 + 19), V(gx - gs * 2, yf - 3), V(gx, yf - 0.5), V((l0.x + gx) / 2, yf + 6), ...lv]), false, 'centripetal', 0.5));
   const reach = FRONT - AXLE; const G = { x: gx, z: yf };
   const sTurn = firstS(arrive, pt => Math.hypot(pt.x - gx, pt.z - yf) <= 18);
   const sGate = firstS(arrive, (pt, tg) => pt.z + tg.z * reach <= yf + 0.9, sTurn);
@@ -409,7 +424,7 @@ export function transitRoute(Wo: Warehouse, go: SiteGeo, Wd: Warehouse, gd: Site
     if (gd.street === 'main') dIn = dm; else { dIn = { x: 0, z: Math.sign(gd.gate.z - ROAD_Z) }; turnAt(cross(gd.street), dm, MP.lane, dIn, gd.head ? HEAD_LANE : CROSS.lane); }
   }
   // salida y entrada en coordenadas locales de cada predio
-  const yfO = yardFront(Wo), yfD = yardFront(Wd), gxO = gateX(Wo, go.gs), gxD = gateX(Wd, gd.gs);
+  const yfO = yardFront(Wo), yfD = yardFront(Wd), gxO = go.gx, gxD = gd.gx;
   const dirO = Math.sign(axisX(go).x * dOut.x + axisX(go).z * dOut.z) || 1, dirD = Math.sign(axisX(gd).x * dIn.x + axisX(gd).z * dIn.z) || 1;
   const lo = go.head ? HEAD_LANE : laneOf(go.street), ld = gd.head ? HEAD_LANE : laneOf(gd.street); const medO = go.street === 'main' ? MP.med : 0;
   const laneO = go.rz + dirO * lo; const merge = laneO > go.rz ? (medO ? go.rz : go.rz - 1) : go.rz - lo - 1;

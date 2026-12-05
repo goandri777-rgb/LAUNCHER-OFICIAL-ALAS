@@ -19,7 +19,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { TRANSIT } from '../domain/calc';
 import type { Dataset, Transfer, Truck, Warehouse } from '../domain/types';
-import { dockRoute, gateX, planOf, poseOn, runAt, siteGeo, toLocal, transitRoute, turnAhead, yardFront, type DockRoute, type Pose, type Run, type TransitRoute } from './yard';
+import { dockRoute, planOf, poseOn, runAt, siteGeo, toLocal, transitRoute, turnAhead, yardFront, type DockRoute, type Pose, type Run, type TransitRoute } from './yard';
 
 export const SIM = { perPallet: 9, pallets: 6, gateCheck: 1, horizon: 7200 };
 export type Phase = 'llegando' | 'porton' | 'ingresando' | 'atracando' | 'operando' | 'listo' | 'saliendo' | 'fuera';
@@ -187,7 +187,7 @@ export function truckDrive(s: TruckSim): Drive | null {
 
 /** ¿Hay que levantar la barrera del portón? Sí si un vehículo está por pasar o pasando (muelles y traslados). */
 export function gateShouldOpen(W: Warehouse, ds: Dataset, now = simNow()) {
-  const g = siteGeo(ds)[W.id]; const gx = gateX(W, g.gs), yf = yardFront(W);
+  const g = siteGeo(ds)[W.id]; const gx = g.gx, yf = yardFront(W);
   for (const p of plansOf(ds).values()) {
     if (p.wh !== W.id && p.dest !== W.id) continue;
     const s = sample(p, p.op, now); if (!s.seg) continue;
