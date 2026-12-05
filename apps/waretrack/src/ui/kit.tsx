@@ -42,7 +42,7 @@ export function Card({ title, sub, right, children, className = '', pad = true }
 }
 
 export function Kpi({ icon, label, value, sub, tone = 'brand', onClick, warn }: { icon: ReactNode; label: string; value: ReactNode; sub?: ReactNode; tone?: 'brand' | 'orange' | 'green' | 'red' | 'violet' | 'slate'; onClick?: () => void; warn?: string }) {
-  const T = { brand: 'bg-brand-50 text-brand-500', orange: 'bg-orange-50 text-orange-600', green: 'bg-emerald-50 text-emerald-600', red: 'bg-red-50 text-red-600', violet: 'bg-violet-50 text-violet-600', slate: 'bg-ink-100 text-ink-500' }[tone];
+  const T = { brand: 'wt-icon text-brand-600', orange: 'bg-orange-50 text-orange-600', green: 'bg-emerald-50 text-emerald-600', red: 'bg-red-50 text-red-600', violet: 'bg-violet-50 text-violet-600', slate: 'bg-ink-100 text-ink-500' }[tone];
   const El = onClick ? 'button' : 'div';
   return (
     <El data-anim data-lift={onClick ? '' : undefined} onClick={onClick} className={`flex min-w-0 items-center gap-3 rounded-2xl bg-white/95 p-3.5 text-left shadow-card ring-1 ring-ink-200/70 ${onClick ? 'transition-colors hover:ring-brand-200' : ''}`}>
@@ -57,15 +57,16 @@ export function Kpi({ icon, label, value, sub, tone = 'brand', onClick, warn }: 
   );
 }
 
-const CHIP = 'inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[11px] font-bold ring-1 ring-inset';
+const CHIP = 'inline-flex h-[23px] items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[11px] font-bold ring-1 ring-inset shadow-[0_1px_2px_rgba(19,36,55,.05)] transition-colors duration-300';
 export function StatusBadge({ s }: { s: StockStatus }) {
   const m = STATUS_META[s];
-  return <span className={CHIP} style={{ background: m.soft, color: m.text, ['--tw-ring-color' as string]: m.color + '38' }}><i className="h-1.5 w-1.5 rounded-full" style={{ background: m.color }} />{m.label}</span>;
+  return <span className={CHIP} style={{ background: m.soft, color: m.text, ['--tw-ring-color' as string]: m.color + '38' }}><i className="wt-dot h-1.5 w-1.5 rounded-full" style={{ background: m.color, color: m.color }} />{m.label}</span>;
 }
 const TONE = { slate: 'bg-ink-100 text-ink-600 ring-ink-200', brand: 'bg-brand-50 text-brand-700 ring-brand-200/70', green: 'bg-emerald-50 text-emerald-700 ring-emerald-200/70', amber: 'bg-amber-50 text-amber-700 ring-amber-200/70', red: 'bg-red-50 text-red-700 ring-red-200/70', violet: 'bg-violet-50 text-violet-700 ring-violet-200/70' } as const;
-const DOT = { slate: 'bg-ink-400', brand: 'bg-brand-500', green: 'bg-emerald-500', amber: 'bg-amber-500', red: 'bg-red-500', violet: 'bg-violet-500' } as const;
-export function Pill({ children, tone = 'slate', dot }: { children: ReactNode; tone?: keyof typeof TONE; dot?: boolean }) {
-  return <span className={`${CHIP} ${TONE[tone]}`}>{dot && <i className={`h-1.5 w-1.5 rounded-full ${DOT[tone]}`} />}{children}</span>;
+const DOT = { slate: 'bg-ink-400 text-ink-400', brand: 'bg-brand-500 text-brand-500', green: 'bg-emerald-500 text-emerald-500', amber: 'bg-amber-500 text-amber-500', red: 'bg-red-500 text-red-500', violet: 'bg-violet-500 text-violet-500' } as const;
+/** live = operación en curso: punto con pulso suave. */
+export function Pill({ children, tone = 'slate', dot, live }: { children: ReactNode; tone?: keyof typeof TONE; dot?: boolean; live?: boolean }) {
+  return <span className={`${CHIP} ${TONE[tone]}`}>{(dot || live) && <i className={`wt-dot h-1.5 w-1.5 shrink-0 rounded-full ${DOT[tone]} ${live ? 'wt-live' : ''}`} />}{children}</span>;
 }
 /** Código de producto / documento como chip. */
 export const Code = ({ c }: { c: ReactNode }) => <span className="inline-flex shrink-0 rounded-md bg-brand-50 px-1.5 py-px font-mono text-[11px] font-bold text-brand-700 ring-1 ring-inset ring-brand-100">{c}</span>;

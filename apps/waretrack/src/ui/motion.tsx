@@ -147,7 +147,7 @@ export function Meter({ frac, className = 'bg-brand-500' }: { frac: number; clas
     if (reduced()) { gsap.set(el, { scaleX: f }); return; }
     gsap.to(el, { scaleX: f, duration: 0.7, ease: EASE.out, overwrite: true });
   }, { dependencies: [f] });
-  return <span ref={ref} className={`block h-full origin-left rounded-full ${className}`} style={{ transform: 'scaleX(0)' }} />;
+  return <span ref={ref} className={`wt-meter block h-full origin-left rounded-full ${className}`} style={{ transform: 'scaleX(0)' }} />;
 }
 
 /** Píldora deslizante: un fondo que viaja hasta el botón activo ([data-active="true"]) del contenedor.

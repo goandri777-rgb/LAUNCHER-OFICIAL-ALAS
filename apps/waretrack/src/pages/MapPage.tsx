@@ -100,7 +100,7 @@ function TopCards() {
   const onSite = docked.filter(s => s.phase !== 'fuera').length; const arriving = docked.filter(s => ARRIVING.includes(s.phase)).length;
   const trf = ds.transfers.filter(t => !['finalizado', 'cancelado'].includes(t.status) && (inS(t.origin) || inS(t.dest)));
   const transit = trf.filter(t => TRANSIT.includes(t.status)).length;
-  const card = (icon: React.ReactNode, l: string, v: React.ReactNode, s: React.ReactNode, extra = '') => <div data-anim className={`flex items-center gap-3 rounded-2xl bg-white/95 px-3.5 py-2.5 shadow-card ring-1 ring-ink-200 ${extra}`}><span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-50 text-brand-600">{icon}</span><span><span className="block text-[11px] font-semibold text-ink-500">{l}</span><span className="block text-[19px] font-extrabold leading-tight text-ink-900">{v}</span><span className="block text-[10.5px] text-ink-400">{s}</span></span></div>;
+  const card = (icon: React.ReactNode, l: string, v: React.ReactNode, s: React.ReactNode, extra = '') => <div data-anim className={`flex items-center gap-3 rounded-2xl bg-white/95 px-3.5 py-2.5 shadow-card ring-1 ring-ink-200 ${extra}`}><span className="grid h-10 w-10 place-items-center rounded-xl wt-icon text-brand-600">{icon}</span><span><span className="block text-[11px] font-semibold text-ink-500">{l}</span><span className="block text-[19px] font-extrabold leading-tight text-ink-900">{v}</span><span className="block text-[10.5px] text-ink-400">{s}</span></span></div>;
   return <div className="pointer-events-none absolute left-4 top-[124px] flex gap-2.5 [&>*]:pointer-events-auto max-xl:hidden">
     {card(<BoxesIcon size={19} />, 'Stock en depósito', <CountUp v={units} />, <>unidades · {used}/{locs} ubicaciones</>)}
     {card(<Truck size={19} />, 'Camiones en planta', <CountUp v={onSite} />, <>{arriving ? <span className="font-semibold text-brand-600">{arriving} ingresando</span> : 'en muelles'} · {whName(scope)}</>)}
@@ -119,11 +119,11 @@ function Inspector({ k, onClose }: { k: string; onClose: () => void }) {
   return <SelectionPanel k={k} onClose={onClose} />;
 }
 function Head({ icon, over, title, sub, onClose }: { icon: React.ReactNode; over: string; title: string; sub?: React.ReactNode; onClose: () => void }) {
-  return <div className="flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600">{icon}</span><div className="min-w-0 flex-1"><div className="text-[10.5px] font-bold uppercase tracking-wide text-brand-600">{over}</div><div className="truncate text-[17px] font-extrabold text-ink-900">{title}</div>{sub && <div className="text-[11.5px] text-ink-500">{sub}</div>}</div><Close onClose={onClose} /></div>;
+  return <div className="flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl wt-icon text-brand-600">{icon}</span><div className="min-w-0 flex-1"><div className="text-[10.5px] font-bold uppercase tracking-wide text-brand-600">{over}</div><div className="truncate text-[17px] font-extrabold text-ink-900">{title}</div>{sub && <div className="text-[11.5px] text-ink-500">{sub}</div>}</div><Close onClose={onClose} /></div>;
 }
 const Row = ({ l, v }: { l: string; v: React.ReactNode }) => <><dt className="text-ink-500">{l}</dt><dd className="text-right font-semibold text-ink-900">{v}</dd></>;
 function Progress({ done, total }: { done: number; total: number }) {
-  return <div className="mt-1 flex items-center gap-2"><div className="h-2 flex-1 overflow-hidden rounded-full bg-ink-100"><Meter frac={done / total} /></div><b className="text-[12px] text-ink-900">{done}/{total}</b></div>;
+  return <div className="mt-1 flex items-center gap-2"><div className="wt-track h-2 flex-1 overflow-hidden rounded-full bg-ink-100"><Meter frac={done / total} /></div><b className="text-[12px] text-ink-900">{done}/{total}</b></div>;
 }
 const DemoNote = () => <div className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200">DEMO · ciclo de muelle simulado para mostrar la operación. No modifica el inventario.</div>;
 
@@ -136,7 +136,7 @@ function TruckPanel({ id, onClose }: { id: string; onClose: () => void }) {
   const st = s ? PHASE_LABEL(s) : t.status === 'en_ruta' ? 'En ruta' : t.status === 'mantenimiento' ? 'Mantenimiento' : 'Disponible';
   return <div className="p-4">
     <Head icon={<Truck size={20} />} over={`${t.carrier} · camión`} title={t.plate} sub={t.driver ? <span className="inline-flex items-center gap-1"><UserIcon size={12} />{t.driver}</span> : undefined} onClose={onClose} />
-    <div className="mt-3 flex flex-wrap gap-1.5"><Pill tone={s ? PHASE_TONE(s) : t.status === 'en_ruta' ? 'brand' : 'slate'}>{st}</Pill>{t.dock && <Pill>Muelle {t.dock}</Pill>}<Pill>{whName(t.warehouseId)}</Pill></div>
+    <div className="mt-3 flex flex-wrap gap-1.5"><Pill tone={s ? PHASE_TONE(s) : t.status === 'en_ruta' ? 'brand' : 'slate'} live={s?.phase === 'operando'}>{st}</Pill>{t.dock && <Pill>Muelle {t.dock}</Pill>}<Pill>{whName(t.warehouseId)}</Pill></div>
     {s && s.done !== null && s.total !== null && <div className="mt-3 rounded-xl bg-ink-50 p-3 ring-1 ring-ink-100"><div className="text-[11px] font-semibold text-ink-500">{s.op === 'carga' ? 'Pallets cargados' : 'Pallets descargados'}</div><Progress done={s.done} total={s.total} /><div className="mt-1 text-[11px] text-ink-500">{s.left === null ? (s.op === 'carga' ? 'Carga terminada' : 'Descarga terminada') : `Termina en ${inWords(s.left)}`}</div></div>}
     <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-[12.5px]">
       <Row l="Operación" v={t.operation || '—'} />
@@ -182,7 +182,7 @@ function DockPanel({ wh, n, onClose }: { wh: WarehouseId; n: number; onClose: ()
   const occ = !!s && s.phase !== 'fuera';
   return <div className="p-4">
     <Head icon={<DoorOpen size={20} />} over={`Muelle · ${whName(wh)}`} title={`Muelle ${n}`} onClose={onClose} />
-    <div className="mt-3"><Pill tone={occ ? (s!.phase === 'operando' ? 'green' : 'brand') : 'slate'}>{occ ? PHASE_LABEL(s!) : 'Libre'}</Pill></div>
+    <div className="mt-3"><Pill tone={occ ? (s!.phase === 'operando' ? 'green' : 'brand') : 'slate'} live={occ && s!.phase === 'operando'}>{occ ? PHASE_LABEL(s!) : 'Libre'}</Pill></div>
     {t ? <button onClick={() => set({ mapSel: 'truck:' + t.id })} className="mt-3 block w-full rounded-xl bg-ink-50 p-3 text-left ring-1 ring-ink-100 hover:ring-brand-200">
       <div className="text-[11px] font-semibold text-ink-500">Camión asignado</div><div className="font-mono text-[14px] font-bold text-brand-700">{t.plate}</div><div className="text-[12px] text-ink-600">{t.carrier} · {t.operation}</div>
       {s && s.done !== null && s.total !== null && s.phase === 'operando' && <Progress done={s.done} total={s.total} />}
@@ -205,7 +205,7 @@ function SitePanel({ wh }: { wh: WarehouseId }) {
   const over = as.filter(a => a.status === 'SOBRESTOCK').length, crit = as.filter(a => a.status === 'CRITICO').length;
   return (
     <div className="p-4">
-      <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-brand-50 text-brand-600"><BoxesIcon size={20} /></span><div><div className="text-[10.5px] font-bold uppercase tracking-wide text-brand-600">Depósito · {wh === 'CEN' ? 'WH-01' : 'WH-02'}</div><div className="text-[17px] font-extrabold text-ink-900">{W.name}</div><div className="text-[11.5px] text-ink-500">{W.address}</div></div></div>
+      <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl wt-icon text-brand-600"><BoxesIcon size={20} /></span><div><div className="text-[10.5px] font-bold uppercase tracking-wide text-brand-600">Depósito · {wh === 'CEN' ? 'WH-01' : 'WH-02'}</div><div className="text-[17px] font-extrabold text-ink-900">{W.name}</div><div className="text-[11.5px] text-ink-500">{W.address}</div></div></div>
       <div className="mt-3 flex flex-wrap gap-1.5"><Pill tone="green">Operativo</Pill><Pill>{docks}/{W.layout.docks} muelles ocupados</Pill>{over > 0 && <Pill tone="amber">{over} con sobrestock</Pill>}{crit > 0 && <Pill tone="red">{crit} críticos</Pill>}</div>
       <div className="mt-3 grid grid-cols-2 gap-2">
         <Stat l="Unidades en stock" v={n0(units)} bar={locs ? used / locs : 0} s={`${used}/${locs} ubicaciones`} />
@@ -225,7 +225,7 @@ function SitePanel({ wh }: { wh: WarehouseId }) {
   );
 }
 function Stat({ l, v, s, bar }: { l: string; v: string; s?: string; bar?: number }) {
-  return <div className="rounded-xl bg-ink-50 p-2.5 ring-1 ring-ink-100"><div className="text-[11px] font-semibold text-ink-500">{l}</div><div className="truncate text-[15px] font-extrabold text-ink-900">{v}</div>{bar !== undefined && <div className="mt-1 h-1.5 rounded-full bg-ink-200"><div className="h-full rounded-full bg-brand-500" style={{ width: `${Math.min(100, bar * 100)}%` }} /></div>}{s && <div className="text-[10.5px] text-ink-400">{s}</div>}</div>;
+  return <div className="rounded-xl bg-ink-50 p-2.5 ring-1 ring-ink-100"><div className="text-[11px] font-semibold text-ink-500">{l}</div><div className="truncate text-[15px] font-extrabold text-ink-900">{v}</div>{bar !== undefined && <div className="wt-track mt-1 h-1.5 overflow-hidden rounded-full bg-ink-200"><Meter frac={bar} /></div>}{s && <div className="text-[10.5px] text-ink-400">{s}</div>}</div>;
 }
 
 function OverviewPanel() {
@@ -318,7 +318,7 @@ function Tracking() {
         <div className="flex items-center justify-between gap-2"><b className="flex items-center gap-2 text-[13.5px] text-ink-900"><Truck size={16} className="text-brand-600" />Seguimiento de traslado</b><span className="truncate text-[11.5px] text-ink-500">{t.number} · {whName(t.origin)} → {whName(t.dest)}</span></div>
         <div className="mt-2 flex items-center">
           {steps.map((st, i) => <div key={st} className="flex flex-1 items-center last:flex-none">
-            <div className="flex flex-col items-center"><span ref={i === cur ? curRef : undefined} className={`grid h-7 w-7 place-items-center rounded-full text-[11px] font-bold transition-all duration-500 ${i < cur ? 'bg-brand-600 text-white' : i === cur ? 'bg-white text-brand-700 ring-[3px] ring-brand-500' : 'bg-ink-100 text-ink-400'}`}>{i < cur ? '✓' : i + 1}</span><span className={`mt-1 whitespace-nowrap text-[10.5px] font-semibold ${i <= cur ? 'text-ink-900' : 'text-ink-400'}`}>{lab[i]}</span><span className="h-3 text-[9.5px] text-ink-400">{i <= cur ? when(i) : ''}</span></div>
+            <div className="flex flex-col items-center"><span ref={i === cur ? curRef : undefined} className={`grid h-7 w-7 place-items-center rounded-full text-[11px] font-bold transition-all duration-500 ${i < cur ? 'bg-brand-600 text-white' : i === cur ? 'wt-step-now bg-white text-brand-700 ring-[3px] ring-brand-500' : 'bg-ink-100 text-ink-400'}`}>{i < cur ? '✓' : i + 1}</span><span className={`mt-1 whitespace-nowrap text-[10.5px] font-semibold ${i <= cur ? 'text-ink-900' : 'text-ink-400'}`}>{lab[i]}</span><span className="h-3 text-[9.5px] text-ink-400">{i <= cur ? when(i) : ''}</span></div>
             {i < steps.length - 1 && <div className={`mx-1 mb-7 h-[3px] flex-1 rounded transition-colors duration-500 ${i < cur ? 'bg-brand-500' : 'bg-ink-200'}`} />}
           </div>)}
         </div>
@@ -344,17 +344,18 @@ function OpsDesk() {
   const busyLifts = lifts.filter(f => f.status === 'en_uso' || [...fm.values()].includes(f.id)).length;
   const T = (id: typeof tab, l: string, n: string) => <button data-active={tab === id} onClick={() => setTab(id)} className={`relative rounded-lg px-2.5 py-1 text-[12px] font-semibold transition-colors ${tab === id ? 'text-ink-900' : 'text-ink-500 hover:text-ink-700'}`}>{l} <span className="text-ink-400">{n}</span></button>;
   const R = ({ k, wh, children }: { k: string; wh: WarehouseId | null; children: React.ReactNode }) => <button key={k} onClick={() => pick(k, wh)} className={`flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition hover:bg-ink-50 ${sel === k ? 'bg-brand-50 ring-1 ring-brand-200' : ''}`}>{children}</button>;
-  const Bar = ({ s }: { s: TruckSim }) => s.phase === 'operando' && s.done !== null && s.total ? <span className="h-1.5 w-12 overflow-hidden rounded-full bg-ink-100"><Meter frac={s.done / s.total} /></span> : <span className="w-12" />;
+  // función, no componente: un componente definido acá se remontaría cada segundo y la barra volvería a 0
+  const bar = (s: TruckSim) => s.phase === 'operando' && s.done !== null && s.total ? <span className="wt-track h-1.5 w-12 overflow-hidden rounded-full bg-ink-100"><Meter frac={s.done / s.total} className={({ green: 'bg-emerald-500', amber: 'bg-amber-500', brand: 'bg-brand-500', slate: 'bg-ink-400' } as const)[PHASE_TONE(s)]} /></span> : <span className="w-12" />;
   return (
     <div data-anim className="w-[430px] shrink-0 rounded-2xl bg-white/95 p-3 shadow-card ring-1 ring-ink-200 max-2xl:w-[360px]">
       <div className="mb-1.5 flex items-center justify-between"><div ref={tabs as React.RefObject<HTMLDivElement>} className="relative inline-flex rounded-xl bg-ink-100 p-0.5"><span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-lg bg-white shadow-sm" />{T('docks', 'Muelles', `${busyDocks}/${docks.length}`)}{T('lifts', 'Autoelevadores', `${busyLifts}/${lifts.length}`)}{T('trucks', 'Camiones', String(trucks.length))}</div>{ds.mode === 'demo' && <span className="text-[10px] font-bold text-amber-600">DEMO</span>}</div>
       <Enter k={tab} from="left" className="max-h-[124px] overflow-y-auto text-[12px]"><div className="space-y-0.5">
         {tab === 'docks' && docks.map(({ w, n, t }) => { const s = t ? simOf(ds, t) : null; const occ = !!s && s.phase !== 'fuera';
-          return R({ k: `dock:${w.id}:${n}`, wh: w.id, children: <><b className="w-[74px] shrink-0 text-ink-900">Muelle {n}<span className="block text-[10px] font-normal text-ink-400">{w.id === 'CEN' ? 'WH-01' : 'WH-02'}</span></b>{occ ? <><span className="w-[70px] shrink-0 font-mono text-brand-700">{t!.plate}</span><span className="flex-1" /><Pill tone={PHASE_TONE(s!)}>{PHASE_LABEL(s!)}</Pill><Bar s={s!} /></> : <><span className="flex-1 text-ink-400">Sin camión asignado</span><Pill>Libre</Pill><span className="w-12" /></>}</> }); })}
+          return R({ k: `dock:${w.id}:${n}`, wh: w.id, children: <><b className="w-[74px] shrink-0 text-ink-900">Muelle {n}<span className="block text-[10px] font-normal text-ink-400">{w.id === 'CEN' ? 'WH-01' : 'WH-02'}</span></b>{occ ? <><span className="w-[70px] shrink-0 font-mono text-brand-700">{t!.plate}</span><span className="flex-1" /><Pill tone={PHASE_TONE(s!)} live={s!.phase === 'operando'}>{PHASE_LABEL(s!)}</Pill>{bar(s!)}</> : <><span className="flex-1 text-ink-400">Sin camión asignado</span><Pill>Libre</Pill><span className="w-12" /></>}</> }); })}
         {tab === 'lifts' && lifts.map(f => { const tid = [...fm.entries()].find(([, x]) => x === f.id)?.[0]; const t = tid ? ds.trucks.find(x => x.id === tid) : undefined; const s = t ? simOf(ds, t) : null;
-          return R({ k: 'fork:' + f.id, wh: f.warehouseId, children: <><b className="w-14 shrink-0">{f.code}</b><span className="flex-1 truncate text-ink-500">{s && t ? `${PHASE_LABEL(s)} · ${t.plate}` : f.activity || '—'}</span><Pill tone={f.status === 'mantenimiento' ? 'amber' : f.status === 'en_uso' || s ? 'brand' : 'green'}>{f.status === 'mantenimiento' ? 'Mantenimiento' : f.status === 'en_uso' || s ? 'Trabajando' : 'Disponible'}</Pill></> }); })}
+          return R({ k: 'fork:' + f.id, wh: f.warehouseId, children: <><b className="w-14 shrink-0">{f.code}</b><span className="flex-1 truncate text-ink-500">{s && t ? `${PHASE_LABEL(s)} · ${t.plate}` : f.activity || '—'}</span><Pill tone={f.status === 'mantenimiento' ? 'amber' : f.status === 'en_uso' || s ? 'brand' : 'green'} live={f.status !== 'mantenimiento' && (f.status === 'en_uso' || !!s)}>{f.status === 'mantenimiento' ? 'Mantenimiento' : f.status === 'en_uso' || s ? 'Trabajando' : 'Disponible'}</Pill></> }); })}
         {tab === 'trucks' && trucks.map(t => { const s = t.status === 'en_muelle' && t.dock ? simOf(ds, t) : null; const where = s ? (s.phase === 'fuera' ? 'En ruta' : `Muelle ${t.dock}`) : t.status === 'en_ruta' ? (t.operation.match(/hacia .+/)?.[0] ?? 'En ruta') : 'Patio';
-          return R({ k: 'truck:' + t.id, wh: t.status === 'en_ruta' ? null : t.warehouseId, children: <><span className="w-[70px] shrink-0 font-mono text-brand-700">{t.plate}</span><span className="min-w-0 flex-1 truncate text-ink-500">{t.carrier} · {where}</span><Pill tone={s ? PHASE_TONE(s) : t.status === 'en_ruta' ? 'brand' : 'slate'}>{s ? PHASE_LABEL(s) : t.status === 'en_ruta' ? 'En ruta' : t.status === 'mantenimiento' ? 'Mantenimiento' : 'Disponible'}</Pill>{s ? <Bar s={s} /> : <span className="w-12" />}</> }); })}
+          return R({ k: 'truck:' + t.id, wh: t.status === 'en_ruta' ? null : t.warehouseId, children: <><span className="w-[70px] shrink-0 font-mono text-brand-700">{t.plate}</span><span className="min-w-0 flex-1 truncate text-ink-500">{t.carrier} · {where}</span><Pill tone={s ? PHASE_TONE(s) : t.status === 'en_ruta' ? 'brand' : 'slate'} live={s?.phase === 'operando'}>{s ? PHASE_LABEL(s) : t.status === 'en_ruta' ? 'En ruta' : t.status === 'mantenimiento' ? 'Mantenimiento' : 'Disponible'}</Pill>{s ? bar(s) : <span className="w-12" />}</> }); })}
       </div></Enter>
     </div>
   );
