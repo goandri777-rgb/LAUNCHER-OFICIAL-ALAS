@@ -2011,8 +2011,93 @@
     });
   }
 
+  /* ── Cálculo de la meta: los pedidos del mes repartidos por estado, con las cuentas a la vista ──
+     Cada número es un botón que abre el Detalle de pedidos con exactamente esos pedidos. */
+  var MC_EST = [
+    ['otif', 'En tiempo y forma', '#16a34a'],
+    ['incompleto', 'A tiempo pero incompletos', '#8B5CF6'],
+    ['sincerrar', 'Sin cerrar (se toman a tiempo)', '#94A3B8'],
+    ['tarde', 'Fuera de plazo (completos)', '#F59E0B'],
+    ['tarde_inc', 'Fuera de plazo e incompletos', '#DC2626'],
+    ['noent', 'No entregados (06)', '#475569']
+  ];
+  function calcMeta(evs) {
+    var L = { todos: evs, sindesp: [], sinreg: [], otif: [], incompleto: [], sincerrar: [], tarde: [], tarde_inc: [], noent: [] };
+    evs.forEach(function (o) {
+      if (o.estado === 'sin_despacho') L.sindesp.push(o);
+      else if (o.estado === 'sin_registro') L.sinreg.push(o);      // salió sin entrega registrada y no se toma a tiempo: no se evalúa
+      else L[estadoDe(o)].push(o);                                  // evaluados (los "sin cerrar" acá son los que se dan a tiempo)
+    });
+    L.eval = [].concat(L.otif, L.incompleto, L.sincerrar, L.tarde, L.tarde_inc, L.noent);
+    L.ot = [].concat(L.otif, L.incompleto, L.sincerrar);
+    L.fuera = [].concat(L.tarde, L.tarde_inc, L.noent);
+    L.comp = L.eval.filter(function (o) { return o.inf; });
+    L.inc = L.eval.filter(function (o) { return !o.inf; });
+    L.otifAll = L.eval.filter(function (o) { return o.otif; });
+    L.cerca = L.fuera.filter(function (o) { return o.ciclo != null && o.ciclo - o.sla <= .5; });
+    return L;
+  }
+  var MC_LBL = { todos: 'Todos los pedidos del mes', sindesp: 'Sin despachar', sinreg: 'Salieron sin entrega registrada (no se evalúan)', eval: 'Pedidos evaluados', ot: 'A tiempo', fuera: 'Fuera de plazo (todos)', comp: 'Completos', inc: 'Incompletos', otifAll: 'En tiempo y forma', cerca: 'Fuera de plazo por medio día o menos' };
+  MC_EST.forEach(function (e) { MC_LBL[e[0]] = e[1]; });
+  function htmlCalcMeta(L, meta) {
+    var N = L.eval.length, pc = function (n) { return N ? n / N * 100 : null; };
+    var nec = Math.ceil(meta / 100 * N - 1e-9);
+    var falt = function (n) { return Math.max(0, nec - n); };
+    var n = function (k, cls) { var c = L[k].length; return '<button type="button" class="mc-n' + (cls ? ' ' + cls : '') + '" data-calc="' + k + '"' + (c ? '' : ' disabled') + ' title="Ver ' + esc(MC_LBL[k].toLowerCase()) + ' en el detalle"><b>' + nf(c) + '</b><small>' + esc(MC_LBL[k]) + '</small></button>'; };
+    var op = function (s) { return '<span class="mc-op">' + s + '</span>'; };
+    var kpiBox = function (t, k, p, f, sub) {
+      var ok = p != null && p >= meta;
+      return '<div class="mc-k ' + (p == null ? '' : ok ? 'ok' : 'bad') + '"><div class="mc-k__t">' + t + '</div>' +
+        '<div class="mc-k__v"><button type="button" class="mc-big" data-calc="' + k + '" title="Ver estos pedidos">' + pf(p) + '</button><span class="mc-k__m">meta ' + pf(meta, 0) + '</span></div>' +
+        '<div class="mc-k__f">' + sub + '</div>' +
+        (f == null ? '' : '<div class="mc-k__g">' + (f === 0 ? 'Meta cumplida' : 'Faltan <b>' + nf(f) + '</b> pedidos para el ' + pf(meta, 0)) + '</div>') + '</div>';
+    };
+    var div = function (a, b) { return '<button type="button" class="mc-q" data-calc="' + a + '">' + nf(L[a].length) + '</button> ÷ <button type="button" class="mc-q" data-calc="' + b + '">' + nf(L[b].length) + '</button>'; };
+    // dónde están los fuera de plazo: por condición de envío
+    var porCond = new Map(); L.fuera.forEach(function (o) { var c = o.p.cond_exp || '—'; if (!porCond.has(c)) porCond.set(c, []); porCond.get(c).push(o); });
+    var conds = Array.from(porCond.entries()).sort(function (a, b) { return b[1].length - a[1].length; }).slice(0, 5);
+    MC_COND = {}; conds.forEach(function (e) { MC_COND[e[0]] = e[1]; });
+    var maxC = conds.length ? conds[0][1].length : 1;
+    return '<div class="ot-card mc" id="tpCalc"><div class="ot-card__h"><h3>Cálculo de la meta · ' + esc(periodoLbl()) + '</h3><small>tocá cualquier número para ver esos pedidos en el detalle</small></div>' +
+      '<div class="mc-kpis">' +
+        kpiBox('A tiempo', 'ot', pc(L.ot.length), falt(L.ot.length), 'a tiempo ÷ evaluados = ' + div('ot', 'eval')) +
+        kpiBox('Completos', 'comp', pc(L.comp.length), null, 'completos ÷ evaluados = ' + div('comp', 'eval')) +
+        kpiBox('En tiempo y forma', 'otifAll', pc(L.otifAll.length), falt(L.otifAll.length), 'a tiempo y completos ÷ evaluados = ' + div('otifAll', 'eval')) +
+      '</div>' +
+      '<div class="mc-bar" role="img" aria-label="Reparto de los pedidos evaluados por estado">' + MC_EST.map(function (e) { var c = L[e[0]].length; return c ? '<button type="button" class="mc-seg" data-calc="' + e[0] + '" style="background:' + e[2] + '" data-w="' + (c / (N || 1) * 100).toFixed(2) + '" title="' + esc(e[1]) + ': ' + nf(c) + ' (' + pf(pc(c)) + ')"></button>' : ''; }).join('') +
+        '<i class="mc-meta" style="left:' + meta + '%"><em>meta ' + pf(meta, 0) + '</em></i></div>' +
+      '<div class="mc-leg">' + MC_EST.map(function (e) { var c = L[e[0]].length; return c ? '<button type="button" data-calc="' + e[0] + '"><i style="background:' + e[2] + '"></i>' + esc(e[1]) + ' <b>' + nf(c) + '</b> <span>' + pf(pc(c)) + '</span></button>' : ''; }).join('') + '</div>' +
+      '<div class="mc-eq">' +
+        '<div class="mc-r"><span class="mc-r__t">Evaluados</span>' + n('todos') + op('−') + n('sindesp') + (L.sinreg.length ? op('−') + n('sinreg') : '') + op('=') + n('eval', 'tot') + '</div>' +
+        '<div class="mc-r"><span class="mc-r__t">A tiempo</span>' + n('otif', 'ok') + op('+') + n('incompleto') + (L.sincerrar.length ? op('+') + n('sincerrar') : '') + op('=') + n('ot', 'tot') + '<span class="mc-res">' + pf(pc(L.ot.length)) + ' de ' + nf(N) + '</span></div>' +
+        '<div class="mc-r"><span class="mc-r__t">Fuera de plazo</span>' + n('tarde') + op('+') + n('tarde_inc', 'bad') + op('+') + n('noent') + op('=') + n('fuera', 'tot bad') + '<span class="mc-res">' + pf(pc(L.fuera.length)) + ' de ' + nf(N) + '</span></div>' +
+        '<div class="mc-r"><span class="mc-r__t">Meta</span><span class="mc-txt">' + pf(meta, 0) + ' de ' + nf(N) + ' evaluados = <b>' + nf(nec) + '</b> pedidos a tiempo. Hay <b>' + nf(L.ot.length) + '</b> a tiempo y <b>' + nf(L.otifAll.length) + '</b> en tiempo y forma.</span></div>' +
+      '</div>' +
+      (L.fuera.length ? '<div class="mc-why"><div class="mc-why__h">Dónde están los fuera de plazo <small>por condición de envío</small></div>' +
+        conds.map(function (e) { return '<button type="button" class="mc-wr" data-cond="' + esc(e[0]) + '"><span>' + esc(e[0]) + ' · ' + esc(COND_TXT[e[0]] || 'Sin definir') + '</span><i><s data-w="' + (e[1].length / maxC * 100).toFixed(1) + '"></s></i><b>' + nf(e[1].length) + '</b><em>' + pf(e[1].length / L.fuera.length * 100, 0) + '</em></button>'; }).join('') +
+        (L.cerca.length ? '<button type="button" class="mc-cerca" data-calc="cerca"><b>' + nf(L.cerca.length) + '</b> se pasaron por medio día o menos' + (falt(L.ot.length) ? ': ' + (L.cerca.length >= falt(L.ot.length) ? 'con esos alcanzaba para la meta' : 'cubren ' + pf(L.cerca.length / falt(L.ot.length) * 100, 0) + ' de lo que falta') : '') + '</button>' : '') +
+      '</div>' : '') +
+    '</div>';
+  }
+  var MC_COND = {};
+  function verEnDetalle(lista, lbl) {
+    var docs = {}; lista.forEach(function (o) { docs[o.p.doc_vtas] = 1; });
+    DET.q = ''; DET.estado = DET.zona = DET.depto = DET.vend = DET.cond = DET.ciu = ''; DET.limit = 200; DET.marca = null;
+    DET.solo = { docs: docs, n: Object.keys(docs).length, lbl: lbl };
+    ir('detalle');
+  }
+  function wireCalcMeta(root, L) {
+    qa('#tpCalc [data-calc]', root).forEach(function (b) {
+      b.addEventListener('click', function () { var k = b.dataset.calc; if (L[k] && L[k].length) verEnDetalle(L[k], MC_LBL[k]); });
+    });
+    qa('#tpCalc [data-cond]', root).forEach(function (b) {
+      b.addEventListener('click', function () { var c = b.dataset.cond; verEnDetalle(MC_COND[c] || [], 'Fuera de plazo · ' + c + ' ' + (COND_TXT[c] || 'Sin definir')); });
+    });
+  }
+
   function renderTiempos(body, entrada) {
     var evs = EVS.filter(enScope), g = CALC.resumen(evs);
+    var metaT = +CFG.meta_otif || 85, LC = calcMeta(evs);
     q('#tbTitle').textContent = 'Tiempos de entrega';
     q('#tbSub').textContent = 'Medido en horario laboral · ' + periodoLbl() + ' · ' + ({ tot: 'Total', fer: 'Ferretería', hie: 'Hierros' }[SCOPE]);
     var filas = TRAMOS.map(function (t) { var a = g.tramos[t[0]] || []; return { t: t, med: g.tramosMed[t[0]], lento: p90(a) }; });
@@ -2030,6 +2115,7 @@
     var thMarg = slaProm != null && g.cicloMed != null ? slaProm - g.cicloMed : null, thPos = slaProm ? Math.min(100, (g.cicloMed || 0) / slaProm * 100) : 0;
     body.innerHTML =
       '<div class="tp-page">' +
+      htmlCalcMeta(LC, metaT) +
       '<div class="ot-grid2 tp-grid">' +
         '<div class="ot-card" id="tpEtapas"><div class="ot-card__h"><h3>Tiempo por etapa</h3><small>tocá una etapa para ver sus pedidos</small></div>' +
           '<div class="tp-rows">' + filas.map(function (f) {
@@ -2051,11 +2137,13 @@
       '</div>';
     wireConfigHorario(body);
     wireEtapas(body, 'tiempos');
+    wireCalcMeta(body, LC);
     pintarMateriales(evs, entrada);
 
-    var bars = qa('#tpEtapas .tp-bar span, #tpDist .tp-col__bar span, #tpHero .th-bar i');
+    var bars = qa('#tpEtapas .tp-bar span, #tpDist .tp-col__bar span, #tpHero .th-bar i, #tpCalc .mc-seg, #tpCalc .mc-wr s');
     bars.forEach(function (s, i) { if (GS && entrada !== false) gsap.fromTo(s, { width: '0%' }, { width: s.dataset.w + '%', duration: .9, delay: .1 + i * .04, ease: 'power3.out' }); else s.style.width = s.dataset.w + '%'; });
     if (GS && entrada !== false) {
+      gsap.from('#tpCalc .mc-k, #tpCalc .mc-r, #tpCalc .mc-why', { opacity: 0, y: 10, duration: .4, stagger: .05, delay: .1, ease: 'power3.out', clearProps: 'transform,opacity' });
       gsap.from('.tp-grid .ot-card', { opacity: 0, y: 16, duration: .45, stagger: .08, delay: .15, ease: 'power3.out', clearProps: 'transform,opacity' });
       if (q('#tpBig')) gsap.from('#tpBig', { opacity: 0, scale: .9, transformOrigin: '0% 50%', duration: .6, delay: .15, ease: 'back.out(1.8)', clearProps: 'transform,opacity' });
       gsap.from('.tp-row, .tp-col', { opacity: 0, x: -8, duration: .3, stagger: .04, delay: .1, ease: 'power2.out', clearProps: 'transform,opacity' });
@@ -3504,7 +3592,7 @@
   /* ════════════════════════════════════════════════════════════
      DETALLE DE PEDIDOS — tabla filtrable + panel con la línea de tiempo
      ════════════════════════════════════════════════════════════ */
-  var DET = { q: '', estado: '', zona: '', depto: '', ciu: '', vend: '', cond: '', sort: 'fecha', dir: 1, limit: 200, marca: null };
+  var DET = { q: '', estado: '', zona: '', depto: '', ciu: '', vend: '', cond: '', sort: 'fecha', dir: 1, limit: 200, marca: null, solo: null };   // solo: {docs, n, lbl} = mostrar solo esos pedidos (viene del Cálculo de la meta)
   var ESTADOS = [
     ['otif', 'En tiempo y forma', 'ok'],
     ['tarde', 'Fuera de plazo', 'bad'],
@@ -3532,6 +3620,7 @@
     var t = DET.q.toLowerCase().trim();
     return evs.filter(function (o) {
       var p = o.p;
+      if (DET.solo && !DET.solo.docs[p.doc_vtas]) return false;
       if (DET.estado && !coincide(DET.estado, estadoDe(o))) return false;
       if (DET.zona && !coincide(DET.zona, p.zona)) return false;
       if (DET.depto && !coincide(DET.depto, p.departamento)) return false;
@@ -3587,11 +3676,18 @@
         '<div class="det-actions"><button class="btn btn--sm" type="button" id="detLimpiar">Limpiar</button><button class="btn btn--sm btn--primary" type="button" id="detExport">' + IC.upload.replace('M17 8l-5-5-5 5M12 3v12', 'M7 10l5 5 5-5M12 15V3') + ' Excel</button></div>' +
       '</div>' +
       '<div class="det-chips" id="detChips"></div>' +
+      '<div id="detSolo"></div>' +
       '<div class="ot-blue det-kpis" id="detKpis"></div>' +
       '<div class="ot-card det-card"><div class="det-tblwrap" id="detTabla"></div></div>';
 
     function pintar(animar) {
       var f = filtrarDetalle(evs), g = CALC.resumen(f);
+      // Pedidos elegidos desde el Cálculo de la meta (Tiempos de entrega)
+      var sb = q('#detSolo');
+      if (sb) {
+        sb.innerHTML = DET.solo ? '<div class="det-marca det-solo"><i>' + SV('<path d="M4 5h16l-6 7.5V19l-4-2v-4.5z"/>') + '</i><span>Mostrando solo <b>' + nf(DET.solo.n) + '</b> pedido' + (DET.solo.n === 1 ? '' : 's') + ': <b>' + esc(DET.solo.lbl) + '</b></span><button type="button" id="detSoloX">Ver todos</button></div>' : '';
+        var sx = q('#detSoloX'); if (sx) sx.addEventListener('click', function () { DET.solo = null; pintar(false); });
+      }
       // KPIs del filtro
       var faltan = faltanParaMeta(g, meta);
       var est = estadoMeta(g.pOtif, meta);
@@ -3714,7 +3810,7 @@
       q('#' + x[0]).addEventListener('change', function (e) { DET[x[1]] = valorFiltro(e.target); DET.limit = 200; e.target.classList.toggle('on', !!DET[x[1]]); pintar(); });
       if (DET[x[1]]) q('#' + x[0]).classList.add('on');
     });
-    q('#detLimpiar').addEventListener('click', function () { DET.q = DET.estado = DET.zona = DET.depto = DET.vend = DET.cond = DET.ciu = ''; DET.limit = 200; DET.marca = null; renderDetalle(body, false); mejorarFiltros(body); });
+    q('#detLimpiar').addEventListener('click', function () { DET.q = DET.estado = DET.zona = DET.depto = DET.vend = DET.cond = DET.ciu = ''; DET.limit = 200; DET.marca = null; DET.solo = null; renderDetalle(body, false); mejorarFiltros(body); });
     q('#detExport').addEventListener('click', exportarDetalle);
     pintar();
     if (GS && entrada !== false) {
@@ -3863,7 +3959,7 @@
   }
   function ir(v) {
     var cambio = VIEW !== v;
-    if (VIEW === 'detalle' && v !== 'detalle') DET.marca = null;
+    if (VIEW === 'detalle' && v !== 'detalle') { DET.marca = null; DET.solo = null; }
     // Al volver a Zonas desde otro apartado: arranca limpia (país completo, sin selección ni vista especial)
     if (v === 'zonas' && cambio) { ZN.deps = []; ZN.dist = null; ZN._pendDist = null; ZN.abierto = null; ZN.sel = null; ZN.lente = 'red'; ZN.orden = 'faltan'; ZN.dtab = 'dist'; }
     VIEW = v; setNav(v);
@@ -4044,7 +4140,7 @@
   }
   async function irMes(ym, dir) {
     TODOS = false;
-    CUR = ym;
+    CUR = ym; DET.solo = null;   // los pedidos elegidos eran de otro mes
     var cur = q('#mnCur'); if (cur) { cur.textContent = periodoLbl(); if (GS) gsap.fromTo(cur, { y: dir > 0 ? 8 : -8, opacity: .2 }, { y: 0, opacity: 1, duration: .3, ease: 'power2.out', clearProps: 'transform,opacity' }); }
     if (MCACHE[ym]) { await cargarMes(); renderShell(); return; }
     var ld = loaderMes(mesLbl(ym));
