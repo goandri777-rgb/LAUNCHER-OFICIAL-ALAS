@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Factory, Warehouse } from 'lucide-react';
 import { planOf, propName } from '../scene/yard';
 import { factoryStock } from '../domain/factory';
-import { Boxes as BoxesIcon, ClipboardList, Eye, EyeOff, Home, Layers3, Minus, Plus, RotateCcw, RotateCw, Truck, Forklift as ForkliftIcon, ArrowRight, Check, MapPin, DoorOpen, User as UserIcon, Play, Pause, Sun, Moon, Clock3, Camera, Undo2 } from 'lucide-react';
+import { Boxes as BoxesIcon, Eye, EyeOff, Home, Layers3, Minus, Plus, RotateCcw, RotateCw, Truck, Forklift as ForkliftIcon, ArrowRight, Check, MapPin, DoorOpen, User as UserIcon, Play, Pause, Sun, Moon, Clock3, Camera, Undo2 } from 'lucide-react';
 import { forgetCamView, useCamViews } from '../scene/camView';
 import { NIGHT_FROM, NIGHT_TO, useIsNight, useNightMode, type NightMode } from '../scene/night';
 import { WarehouseScene, type CamCmd } from '../scene/Scene';
@@ -15,7 +15,7 @@ import { TRANSFER_STATUS, WORK_STATUS } from '../domain/types';
 import { Btn, StatusBadge, cov, gs, n0, n1, rot, whName, inputCls, Pill } from '../ui/kit';
 import { useUser } from '../data/store';
 import { CLEAR, EASE, revealBlocks, Count, Enter, Meter, gsap, reduced, useGSAP, useSlidePill } from '../ui/motion';
-import { simStats, ARRIVING, PHASE_LABEL, PHASE_TONE, inWords, opForklifts, truckSim, useSimTick, useSimPlaying, simPlay, simPause, simRestart } from '../scene/sim';
+import { simStats, PHASE_LABEL, PHASE_TONE, inWords, opForklifts, truckSim, useSimTick, useSimPlaying, simPlay, simPause, simRestart } from '../scene/sim';
 
 const FILTERS: StockStatus[] = ['SOBRESTOCK', 'BAJA', 'SIN_MOVIMIENTO', 'ALTA', 'CRITICO'];
 
@@ -95,8 +95,7 @@ export function MapPage({ active = true }: { active?: boolean }) {
 
   return (
     <div ref={root} className="relative h-full min-h-[640px] overflow-hidden">
-      <div className="absolute inset-0 isolate"><WarehouseScene active={active} ds={ds} scope={scope} intel={intel} interior={interior} visible={visible} status={status} selected={sel} onSelect={onSelect} cmd={cmd} highlight={highlight} panelRight={372} panelBottom={16} panelTop={196} /></div>
-      <TopCards />
+      <div className="absolute inset-0 isolate"><WarehouseScene active={active} ds={ds} scope={scope} intel={intel} interior={interior} visible={visible} status={status} selected={sel} onSelect={onSelect} cmd={cmd} highlight={highlight} panelRight={372} panelBottom={16} panelTop={156} /></div>
       {/* capa de inteligencia */}
       <div className="pointer-events-none absolute bottom-5 left-0 right-[372px] flex flex-col-reverse items-center gap-2 px-4 max-xl:right-0 2xl:right-0 [&>*]:pointer-events-auto"><div className="flex items-center gap-2">{ds.mode === 'demo' && <SimControls />}<NightControls />{single && 
         <div data-anim className="flex items-center gap-1 rounded-2xl bg-white/95 p-1 shadow-card ring-1 ring-ink-200">
@@ -110,8 +109,8 @@ export function MapPage({ active = true }: { active?: boolean }) {
           {visible && <button onClick={() => setVisible(null)} className="rounded-full bg-ink-900 px-2.5 py-1 text-[11.5px] font-semibold text-white">Mostrar todo</button>}
         </div></Enter>}
       </div>
-      <div className="absolute right-[372px] top-[124px] max-xl:right-4 max-xl:top-[204px]"><SceneControls scope={scope} onCmd={k => setCmd(c => ({ n: c.n + 1, kind: k }))} /></div>
-      <aside ref={side} className="absolute right-4 top-[124px] max-h-[calc(100%-140px)] w-[344px] overflow-y-auto rounded-2xl bg-white/95 shadow-card ring-1 ring-ink-200 max-xl:hidden">
+      <div className="absolute right-[372px] top-[156px] max-xl:right-4"><SceneControls scope={scope} onCmd={k => setCmd(c => ({ n: c.n + 1, kind: k }))} /></div>
+      <aside ref={side} className="absolute right-4 top-[156px] max-h-[calc(100%-172px)] w-[344px] overflow-y-auto rounded-2xl bg-white/95 shadow-card ring-1 ring-ink-200 max-xl:hidden">
         <Enter k={panelKey} from="right">
           {sel ? <Inspector k={sel} onClose={() => set({ mapSel: null })} /> : single ? <SitePanel wh={scope as WarehouseId} /> : <OverviewPanel />}
         </Enter>
@@ -120,33 +119,6 @@ export function MapPage({ active = true }: { active?: boolean }) {
   );
 }
 
-const CountUp = ({ v, fmt = n0 }: { v: number; fmt?: (n: number) => string }) => <Count v={v} fmt={fmt} />;
-
-function TopCards() {
-  const ds = useStore(s => s.ds); const scope = useStore(s => s.scope); useSimTick(ds.mode === 'demo');
-  const inS = (w: WarehouseId) => scope === 'ALL' || w === scope;
-  const units = ds.balances.reduce((a, b) => a + (inS(b.warehouseId) ? b.qty : 0), 0);
-  const locs = ds.locations.filter(l => inS(l.warehouseId)).length; const used = new Set(ds.balances.filter(b => b.locationId && inS(b.warehouseId)).map(b => b.locationId)).size;
-  const docked = ds.trucks.filter(t => inS(t.warehouseId) && t.status === 'en_muelle' && t.dock).map(t => simOf(ds, t));
-  const onSite = docked.filter(s => s.phase !== 'fuera').length; const arriving = docked.filter(s => ARRIVING.includes(s.phase)).length;
-  const trf = ds.transfers.filter(t => !['finalizado', 'cancelado'].includes(t.status) && (inS(t.origin) || inS(t.dest)));
-  const transit = trf.filter(t => TRANSIT.includes(t.status)).length;
-  const st = simStats(ds, scope); // mismo reloj que el 3D: cada pallet y cada despacho se cuentan cuando pasan en la escena
-  // una sola barra centrada (como el encabezado), con separadores: más limpia que cuatro tarjetas sueltas
-  const item = (icon: React.ReactNode, l: string, v: React.ReactNode, sub: React.ReactNode, extra = '') => <div className={`flex items-center gap-3 px-4 py-2.5 ${extra}`}>
-    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl wt-icon text-brand-600">{icon}</span>
-    <span className="min-w-0"><span className="block text-[10.5px] font-bold uppercase tracking-wide text-ink-400">{l}</span><b className="block text-[19px] font-extrabold leading-tight tabular-nums text-ink-900">{v}</b><span className="block whitespace-nowrap text-[10.5px] text-ink-500">{sub}</span></span>
-  </div>;
-  return <div className="pointer-events-none absolute left-0 right-[372px] top-[124px] flex justify-center px-4 max-xl:hidden 2xl:right-0">
-    <div data-anim className="pointer-events-auto flex divide-x divide-ink-100 rounded-2xl bg-white/95 shadow-card ring-1 ring-ink-200">
-      {item(<BoxesIcon size={18} />, 'Stock en depósitos', <CountUp v={units} />, <>unidades · {used}/{locs} ubicaciones</>)}
-      {item(<Truck size={18} />, 'Camiones en planta', <CountUp v={onSite} />, arriving ? <span className="font-semibold text-brand-600">{arriving} ingresando · {st.busy}/{st.docks} muelles</span> : `${st.busy}/${st.docks} muelles ocupados`)}
-      {ds.mode === 'demo' && item(<Layers3 size={18} />, 'Pallets movidos', <CountUp v={st.pallets} />, `${st.desp} despachos · ${st.recep} recepciones`)}
-      {item(<ArrowRight size={18} />, 'Traslados activos', <CountUp v={trf.length} />, <>{transit} en tránsito</>)}
-      {item(<ClipboardList size={18} />, 'Trabajos activos', <CountUp v={ds.works.filter(w => inS(w.warehouseId) && ['pendiente', 'asignado', 'proceso'].includes(w.status)).length} />, 'pendientes y en proceso', 'max-2xl:hidden')}
-    </div>
-  </div>;
-}
 
 /* ───────── Inspector según la selección ───────── */
 function Inspector({ k, onClose }: { k: string; onClose: () => void }) {

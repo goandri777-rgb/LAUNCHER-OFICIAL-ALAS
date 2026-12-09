@@ -183,3 +183,11 @@ Los archivos van en `public/models/`, sin descargas remotas, comprimidos con Dra
 - Showroom unido a la Central de punta a punta y a la altura de su alero: adelante la sala vidriada con la faja "ALAS | SHOWROOM", atrás el bloque en chapa azul como el galpón. Sin personas.
 - Botón "Guardar esta vista como inicio" repuesto en los controles de cámara (`camView.ts`, una vista por alcance) y "Volver al inicio original".
 - El layout de los depósitos sale siempre del código, también en datos ya guardados en el navegador (`withLayout` en `store.ts`).
+
+## Fábrica 2 unida, Fábrica 1 con 4 portones, showroom minimalista, cabecera nueva y calle movible (9 dic 2026)
+
+- **Fábrica 2**: un solo galpón que ocupa toda la loma hasta la calle, con un solo techo (`SplitRoof` en `props.tsx`: misma cumbrera y faldón de atrás; el de adelante no cubre la rampa). La rampa es más ancha (12) y el portón más grande (9,5 × hasta 7,2); la rampa queda a cielo abierto.
+- **Fábrica 1**: 4 portones; todo el acopio (caños afuera, chapas adentro, con pasillo) va en su patio, con el recuadro hasta el frente; dos filas por columna, sin exagerar las estibas.
+- **Showroom**: un solo volumen cerrado con el muro azul del galpón, frente blanco con la faja y el cartel, y una entrada de dos hojas de vidrio corredizas que se abren solas (ciclo de 9 s, quietas en calidad baja). Sin vidrieras ni interior.
+- **Mapa**: sin la barra de KPIs de arriba. Cabecera: una barra ancha de lado a lado (marca · secciones · modo y cuenta) y, debajo, el filtro de almacenes centrado en una sola pieza con las unidades de cada uno.
+- **Plano del predio**: la calle principal se arrastra (o flechas / botones en su panel). Como depósitos y transversales cuelgan de ella, se corre el resto del predio al revés; en pantalla la calle sigue al mouse y lo demás queda quieto.

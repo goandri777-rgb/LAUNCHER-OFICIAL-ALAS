@@ -16,7 +16,7 @@ export const MENU: { id: Route; label: string; short: string; icon: ReactNode }[
 ];
 
 /** Alto de la cabecera flotante (las secciones dejan este espacio arriba). */
-export const HEADER_H = 116;
+export const HEADER_H = 150;
 /** Estilo de todo lo que flota sobre el mapa. SIN backdrop-blur: sobre un canvas 3D que se redibuja cada cuadro, cada desenfoque cuesta FPS (medido: 60 → 41 en GT 710). */
 export const GLASS = 'bg-white/95 ring-1 ring-ink-200/80 shadow-[0_8px_24px_-12px_rgba(15,23,42,.28)]';
 
@@ -25,25 +25,32 @@ export const SCOPES: { id: Scope; label: string; short: string; code: string; ic
   { id: 'CEN', label: 'Depósito Central', short: 'Central', code: 'WH-01', icon: <Warehouse size={16} /> },
   { id: 'LSB', label: 'Depósito Luque-Sanber', short: 'Luque-Sanber', code: 'WH-02', icon: <Warehouse size={16} /> },
 ];
-/** Alto común de los controles de la cabecera (como el tablero de Facturación: todos a la misma altura). */
-const CTL_H = 'h-11';
 
 function useOutside(cb: () => void) { const r = useRef<HTMLDivElement>(null); useEffect(() => { const h = (e: MouseEvent) => { if (r.current && !r.current.contains(e.target as Node)) cb(); }; addEventListener('mousedown', h); return () => removeEventListener('mousedown', h); }, [cb]); return r; }
 
-/** Depósito como control segmentado (Total · Central · Luque-Sanber): la píldora azul se desliza hasta el elegido. */
+/** Filtro de almacenes (pedido del usuario, 9 dic 2026): una sola pieza centrada, segmentos unidos con ícono, nombre
+ *  en versalitas y las unidades en stock de cada uno; el elegido se llena de azul (la píldora se desliza hasta él). */
 function ScopeSeg({ disabled }: { disabled?: boolean }) {
   const scope = useStore(s => s.scope); const set = useStore(s => s.set); const ds = useStore(s => s.ds); const u = useUser();
   const ref = useSlidePill(scope);
   const units = (id: Scope) => ds.balances.reduce((a, b) => a + (id === 'ALL' || b.warehouseId === id ? b.qty : 0), 0);
+  const idx = SCOPES.findIndex(x => x.id === scope);
   return (
-    <div ref={ref as React.RefObject<HTMLDivElement>} title={disabled ? 'Esta sección compara los dos depósitos' : undefined} className={`relative inline-flex shrink-0 items-center rounded-2xl p-1 ${CTL_H} ${GLASS} ${disabled ? 'opacity-50' : ''}`}>
-      <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-xl bg-brand-600 shadow-pill" />
-      {SCOPES.map(x => {
+    <div ref={ref as React.RefObject<HTMLDivElement>} title={disabled ? 'Esta sección compara los dos depósitos' : undefined} className={`relative inline-flex shrink-0 items-center rounded-2xl p-1 ${GLASS} ${disabled ? 'opacity-50' : ''}`}>
+      <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 shadow-pill" />
+      {SCOPES.map((x, i) => {
         const ok = x.id === 'ALL' || can(u, 'ver', x.id); const on = scope === x.id;
-        return <button key={x.id} data-active={on} disabled={disabled || !ok} onClick={() => set({ scope: x.id })} title={ok ? `${x.label} · ${n0(units(x.id))} unidades` : 'Sin permiso'}
-          className={`relative flex h-full items-center gap-2 whitespace-nowrap rounded-xl px-3.5 text-[13px] font-extrabold transition-colors duration-300 disabled:cursor-not-allowed ${on ? 'text-white' : 'text-ink-500 hover:text-brand-600'}`}>
-          <span className={`transition-colors duration-300 ${on ? 'text-white' : 'text-brand-500'}`}>{x.icon}</span>{x.short}
-        </button>;
+        return <div key={x.id} className="contents">
+          {i > 0 && <span aria-hidden className={`h-8 w-px shrink-0 bg-ink-200 transition-opacity duration-300 ${i === idx || i - 1 === idx ? 'opacity-0' : ''}`} />}
+          <button data-active={on} disabled={disabled || !ok} onClick={() => set({ scope: x.id })} title={ok ? `${x.label} · ${n0(units(x.id))} unidades en stock` : 'Sin permiso'}
+            className="group relative flex h-[50px] items-center gap-3 whitespace-nowrap rounded-xl pl-3.5 pr-6 text-left transition-colors duration-300 disabled:cursor-not-allowed">
+            <span className={`grid h-8 w-8 place-items-center rounded-lg transition-colors duration-300 ${on ? 'bg-white/15 text-white' : 'text-ink-400 group-hover:text-brand-600'}`}>{x.icon}</span>
+            <span className="flex flex-col leading-none">
+              <span className={`text-[10.5px] font-bold uppercase tracking-[0.08em] transition-colors duration-300 ${on ? 'text-white/85' : 'text-ink-400'}`}>{x.short}</span>
+              <span className={`mt-1 text-[17px] font-extrabold tabular-nums tracking-tight transition-colors duration-300 ${on ? 'text-white' : 'text-ink-900'}`}>{n0(units(x.id))}<span className={`ml-1 text-[11px] font-bold ${on ? 'text-white/70' : 'text-ink-400'}`}>u.</span></span>
+            </span>
+          </button>
+        </div>;
       })}
     </div>
   );
@@ -86,7 +93,7 @@ function Notifications() {
 }
 
 function Logo({ className = '' }: { className?: string }) {
-  return <div data-logo className={`${className} flex h-[46px] shrink-0 items-center gap-2.5 rounded-2xl px-3.5 ${GLASS}`}>
+  return <div data-logo className={`${className} flex h-[46px] shrink-0 items-center gap-2.5 px-2`}>
     <img src="/logo-alas.png" alt="ALAS" className="h-[22px] w-auto" draggable={false} />
     <span className="h-5 w-px bg-ink-200" />
     <span className="text-[14px] font-extrabold tracking-tight text-brand-600">WARETRACK</span>
@@ -98,7 +105,7 @@ function NavTabs() {
   const route = useStore(s => s.route); const go = useStore(s => s.go);
   const ref = useSlidePill(route);
   return (
-    <nav ref={ref as React.RefObject<HTMLElement>} className={`relative flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-2xl p-1 [scrollbar-width:none] ${GLASS}`}>
+    <nav ref={ref as React.RefObject<HTMLElement>} className="relative flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-2xl bg-ink-100/80 p-1 ring-1 ring-ink-200/70 [scrollbar-width:none]">
       <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-xl bg-brand-600 shadow-pill" />
       {MENU.map(m => (
         <button key={m.id} data-active={route === m.id} onClick={() => go(m.id)} title={m.label}
@@ -110,8 +117,8 @@ function NavTabs() {
   );
 }
 
-/** Cabecera flotante, centrada y mínima (9 dic 2026): fila 1 = marca · secciones (al centro) · modo y cuenta;
- *  fila 2 = depósito, al centro. Sin buscadores, período, categoría ni reloj (pedido: quitar lo innecesario).
+/** Cabecera (9 dic 2026): fila 1 = una barra ancha de lado a lado con marca · secciones (al centro) · modo y cuenta;
+ *  fila 2 = filtro de almacenes, centrado (pedido del usuario). Sin buscadores, período, categoría ni reloj (pedido: quitar lo innecesario).
  *  Flota sobre el mapa: solo las píldoras reciben clics. */
 export function Topbar() {
   const mode = useStore(s => s.mode); const setMode = useStore(s => s.setMode);
@@ -124,8 +131,8 @@ export function Topbar() {
   }, { scope: ref });
   const modeBtn = useBump<HTMLButtonElement>(mode); // al cambiar DEMO / DATOS REALES el botón "late"
   return (
-    <header ref={ref} className="pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col gap-2 px-4 pt-3 [&>*>*]:pointer-events-auto">
-      <div data-row className="grid grid-cols-[1fr_auto_1fr] items-center gap-2.5">
+    <header ref={ref} className="pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col gap-2.5 px-4 pt-3 [&>*]:pointer-events-auto">
+      <div data-row className={`grid h-[62px] grid-cols-[1fr_auto_1fr] items-center gap-2.5 rounded-2xl px-2.5 ${GLASS}`}>
         <Logo className="justify-self-start" />
         <NavTabs />
         <div className="flex items-center gap-2 justify-self-end">
@@ -133,11 +140,12 @@ export function Topbar() {
             className={`flex h-[42px] items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-[12px] font-bold shadow-sm ring-1 ${mode === 'demo' ? 'bg-amber-50 text-amber-700 ring-amber-200' : 'bg-emerald-50 text-emerald-700 ring-emerald-200'}`}>
             {mode === 'demo' ? <FlaskConical size={15} /> : <Database size={15} />}{mode === 'demo' ? 'MODO DEMO' : 'DATOS REALES'}
           </button>
-          <div className={`rounded-xl p-0.5 ${GLASS}`}><Notifications /></div>
-          <div className={`rounded-2xl ${GLASS}`}><UserMenu /></div>
+          <span className="mx-0.5 h-7 w-px bg-ink-200" />
+          <Notifications />
+          <UserMenu />
         </div>
       </div>
-      <div data-row className="flex justify-center"><ScopeSeg /></div>
+      <div data-row className="pointer-events-none flex justify-center [&>*]:pointer-events-auto"><ScopeSeg /></div>
     </header>
   );
 }
