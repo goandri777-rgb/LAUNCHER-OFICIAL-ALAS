@@ -8,6 +8,7 @@
  * según los FPS medidos, sombras ajustadas al área visible y redibujado solo cuando hay movimiento. */
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Html, OrbitControls, SoftShadows } from '@react-three/drei';
+import { CrispHtml } from './crisp';
 import { BrightnessContrast, EffectComposer, FXAA, HueSaturation, N8AO, SMAA, TiltShift2, ToneMapping } from '@react-three/postprocessing';
 import { MotionBlur } from './motionBlur';
 import { ToneMappingMode } from 'postprocessing';
@@ -19,7 +20,7 @@ import './softLight';
 import type { OrbitControls as OC } from 'three-stdlib';
 import type { Dataset, Scope, WarehouseId, Truck as TruckT, Forklift as ForkliftT, ZoneLayout, Warehouse, SitePlan, PlanCross } from '../domain/types';
 import { STATUS_META, TRANSIT, type StockStatus } from '../domain/calc';
-import { dockX, locationSlot, stagingSlots, LEVEL_H, zoneCell, type Slot } from './layout';
+import { dockX, floorLift, locationSlot, stagingSlots, LEVEL_H, zoneCell, type Slot } from './layout';
 import { arrowTex, asphaltTex, blueWallTex, cartonTex, crateTex, doorTex, floorTex, numberTex, STUDIO_EDGE, studioFloorTex, whiteWallTex, woodTex } from './textures';
 import { Batch, TOY_METAL, TOY_ROUGH, UNIT_PLANE, basicMat, lamMat, setCheap, setMetalScale, stdMat, useCheap } from './batch';
 import { Blob, Bollard, Box, Cyl, Dumpster, ForkliftModel, PAL, PalletModel, Pin, Plane, RB, REG, Round, SelectBox, TruckModel } from './models';
@@ -156,10 +157,24 @@ function Building({ W, gs, tower, interior, lo, docksOpen, dockState, onPick, on
   const front = interior ? low : h; const right = interior ? low : h;
   const segs: [number, number][] = []; { let x0 = -w / 2; const dw = 3.7 * K; for (const x of docks) { segs.push([x0, x - dw / 2]); x0 = x + dw / 2; } segs.push([x0, w / 2]); }
   const doorX = -w / 2 + 2.4;
+  // piso a nivel de andén (Central, dato del usuario): el galpón va sobre una base de hormigón a la altura de la caja del camión
+  const L = floorLift(W.layout), Lk = L / K, STEP = 0.18, nSt = Math.ceil(L / STEP), RUN = 0.3;
   return (
     <group onClick={e => { e.stopPropagation(); onPick(); }} {...hov}>
       <Batch>
         <Blob p={[0, 0.03, 0]} s={[w + 9, d + 9]} o={0.7} />
+        {L > 0 && <>
+          <Box p={[0, L / 2, 0]} s={[w + 0.3, L, d + 0.3]} color="#C9CED6" rough={0.85} />
+          <Box p={[0, L - 0.08, d / 2 + 0.16]} s={[w + 0.3, 0.16, 0.06]} color={C.yellow} cast={false} />
+          {/* escalera de personal: descanso frente a la puerta y escalones paralelos a la fachada, con baranda */}
+          {!lo && <>
+            <Box p={[doorX, L / 2, d / 2 + 0.85]} s={[1.9, L, 1.4]} color="#C9CED6" rough={0.85} />
+            {Array.from({ length: nSt }, (_, k) => { const top = L - (k + 1) * STEP; return top > 0.01 && <Box key={'st' + k} p={[doorX + 0.95 + (k + 0.5) * RUN, top / 2, d / 2 + 0.85]} s={[RUN, top, 1.3]} color="#D4D9E0" rough={0.85} cast={false} />; })}
+            <Box p={[doorX + 0.95 + (nSt * RUN) / 2, L / 2 + 0.95, d / 2 + 1.5]} s={[Math.hypot(nSt * RUN, L), 0.06, 0.06]} r={[0, 0, -Math.atan2(L, nSt * RUN)]} color={C.yellow} cast={false} />
+            <Box p={[doorX, L + 0.95, d / 2 + 1.53]} s={[1.9, 0.06, 0.06]} color={C.yellow} cast={false} />
+          </>}
+        </>}
+        <group position={[0, L, 0]}>
         <mesh position={[0, 0.12, 0]} receiveShadow scale={[w, 0.24, d]} geometry={UNIT_BOX_GEO} material={stdMat({ map: floorTex(Math.round(w / 6), Math.round(d / 6)), rough: 0.55 })} />
         {/* muros: chapa nervada azul intenso; la fachada de muelles es blanca */}
         <Box p={[0, h / 2, -d / 2]} s={[w, h, t]} map={bb} rough={0.45} metal={0.2} />
@@ -185,7 +200,6 @@ function Building({ W, gs, tower, interior, lo, docksOpen, dockState, onPick, on
           <Box p={[doorX, 2.75, d / 2 + 0.75]} s={[1.9, 0.1, 1.2]} />
           <Box p={[doorX, 0.12, d / 2 + 0.7]} s={[1.7, 0.24, 1.0]} color="#CBD5E1" cast={false} />
           <Box p={[doorX, 2.95, d / 2 + 0.24]} s={[0.55, 0.22, 0.04]} color="#16A34A" emissive="#16A34A" cast={false} />
-          {[[-w / 2 + 0.5, d / 2 + 0.9], [w / 2 - 0.5, d / 2 + 0.9], [doorX - 1.1, d / 2 + 1.4], [doorX + 1.1, d / 2 + 1.4]].map(([x, z], i) => <Bollard key={'bo' + i} p={[x, 0, z]} />)}
         </>}
         <Box p={[0, 0.45, d / 2 + 0.22]} s={[w, 0.9, 0.06]} color="#DCE3EE" cast={false} />
         {[[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]].map(([x, z], i) => { const hh = interior && !(x < 0 && z < 0) && (z > 0 || x > 0) ? low : h; return <Round key={'c' + i} p={[x, hh / 2, z]} s={[1.0, hh, 1.0]} rad={0.4} color={WHITE} />; })}
@@ -198,9 +212,16 @@ function Building({ W, gs, tower, interior, lo, docksOpen, dockState, onPick, on
             {[-1, 1].map(s => <Box key={'sh' + s} p={[s * 1.78, 2.4, 0.72]} s={[0.18, 3.4, 0.44]} color="#55607A" cast={false} />)}
             <Box p={[0, 4.02, 0.72]} s={[3.7, 0.22, 0.44]} color="#55607A" cast={false} />
             {!interior && <Box p={[0, 2.0, -0.05]} s={[3.6, 4.0, 0.05]} color="#4A5570" cast={false} />}
-            <Box p={[0, 0.6, 1.05]} s={[3.6, 1.2, 1.7]} color="#D3DAE5" />
-            <Box p={[0, 1.215, 1.05]} s={[2.4, 0.03, 1.6]} color="#AEB8C7" cast={false} />
-            {[-1.55, 1.55].map(s => <Box key={'yb' + s} p={[s, 0.62, 1.93]} s={[0.4, 1.0, 0.22]} color={C.yellow} cast={false} />)}
+            {/* andén: con el piso elevado, el nivelador queda a ras del piso (a la altura de la caja) y los topes debajo */}
+            {Lk > 0 ? <>
+              <Box p={[0, (0.144 - Lk) / 2, 1.05]} s={[3.6, Lk + 0.144, 1.7]} color="#D3DAE5" />
+              <Box p={[0, 0.16, 1.05]} s={[2.4, 0.03, 1.6]} color="#AEB8C7" cast={false} />
+              {[-1.55, 1.55].map(s => <Box key={'yb' + s} p={[s, -0.42, 1.93]} s={[0.4, 0.9, 0.22]} color="#1F2937" cast={false} />)}
+            </> : <>
+              <Box p={[0, 0.6, 1.05]} s={[3.6, 1.2, 1.7]} color="#D3DAE5" />
+              <Box p={[0, 1.215, 1.05]} s={[2.4, 0.03, 1.6]} color="#AEB8C7" cast={false} />
+              {[-1.55, 1.55].map(s => <Box key={'yb' + s} p={[s, 0.62, 1.93]} s={[0.4, 1.0, 0.22]} color={C.yellow} cast={false} />)}
+            </>}
             <mesh geometry={UNIT_PLANE} material={stdMat({ map: numberTex(i + 1), rough: 0.4 })} position={[0, 4.36, 0.58]} scale={[0.5, 0.5, 1]} />
             {!interior && <DockDoor open={() => docksOpen(i)} />}
             {!lo && <DockLed state={() => dockState(i)} />}
@@ -209,6 +230,8 @@ function Building({ W, gs, tower, interior, lo, docksOpen, dockState, onPick, on
         ))}
         {!interior && <GableRoof w={w} d={d} h={h} style={style} />}
         {!interior && <DockCanopy w={w} d={d} h={h} style={style} />}
+        </group>
+        {!interior && !lo && [[-w / 2 + 0.5, d / 2 + 0.9], [w / 2 - 0.5, d / 2 + 0.9], ...(L > 0 ? [] : [[doorX - 1.1, d / 2 + 1.4], [doorX + 1.1, d / 2 + 1.4]])].map(([x, z], i) => <Bollard key={'bo' + i} p={[x, 0, z]} />)}
         {/* tanque de agua en la esquina del predio (foto del usuario) */}
         {tower && <WaterTower p={[(tower === 'izq' ? -1 : 1) * (w / 2 + TOWER_DX), 0, d / 2 + TOWER_DZ]} />}
       </Batch>
@@ -250,12 +273,12 @@ function ZoneFloors({ zones, works, labels }: { zones: ZoneLayout[]; works: Data
       </Html>}
       {labels && act.length > 0 && <group>
         <Pin p={[z.x + z.w / 2 - 3, 6.2, z.z - z.d / 4]} scale={0.9} />
-        <Html position={[z.x + z.w / 2 - 3, 9.4, z.z - z.d / 4]} center zIndexRange={[30, 0]}>
-          <Pop origin="bottom center" className="whitespace-nowrap rounded-xl bg-white px-2.5 py-1.5 text-[11px] font-semibold text-ink-900 shadow-card ring-1 ring-ink-200">
+        <CrispHtml position={[z.x + z.w / 2 - 3, 9.4, z.z - z.d / 4]} zIndexRange={[30, 0]}>
+          <Pop crisp origin="bottom center" className="whitespace-nowrap rounded-xl bg-white px-2.5 py-1.5 text-[11px] font-semibold text-ink-900 shadow-card ring-1 ring-ink-200">
             <div className="text-[10px] font-bold uppercase tracking-wide text-brand-600">{act.length} trabajo{act.length > 1 ? 's' : ''} activo{act.length > 1 ? 's' : ''}</div>
             {act.slice(0, 2).map(w => <div key={w.id}>{w.category}</div>)}
           </Pop>
-        </Html>
+        </CrispHtml>
       </group>}
     </group>;
   })}</Batch>;
@@ -430,7 +453,7 @@ function StaticForklift({ f, pos, rot, sel, onSel }: { f: ForkliftT; pos: [numbe
 
 /* ───────── Un depósito ───────── */
 function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: Warehouse; detail: boolean; actors: boolean; g: SiteGeo; forkMap: Map<string, string>; baked: boolean }) {
-  const { ds } = p; const wh = W.id; const b = W.layout.building; const yard = { ...W.layout.yard, d: yardD(W) }; const demo = ds.mode === 'demo'; const lo = !detail;
+  const { ds } = p; const wh = W.id; const b = W.layout.building; const yard = { ...W.layout.yard, d: yardD(W) }; const demo = ds.mode === 'demo'; const lo = !detail; const FL = floorLift(W.layout);
   const zones = useMemo(() => ds.zones.filter(z => z.warehouseId === wh), [ds.zones, wh]);
   const interior = detail && p.interior; const roadZl = g.rz; const hwl = g.prof.hw; const gx = g.gx; const yf = b.d / 2 + yard.d;
   const slots = useMemo<PSlot[]>(() => {
@@ -470,11 +493,11 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
   const [padL, padR] = lotSides(W, g.tower); const lx0 = -b.w / 2 - padL, lx1 = b.w / 2 + padR, lw = lx1 - lx0, lcx = (lx0 + lx1) / 2;
   const fronts = ([[lx0, -yard.w / 2 - 0.7], [yard.w / 2 + 0.7, lx1]] as [number, number][]).flatMap(([a, b2]) => (sr && sr.cx > a && sr.cx < b2 ? [[a, sr.cx - 1.9], [sr.cx + 1.9, b2]] as [number, number][] : [[a, b2]] as [number, number][])).filter(([a, b2]) => b2 - a > 1);
   const shBoxes = useMemo<SBox[]>(() => [
-    { x: 0, z: 0, w: b.w, d: b.d, h: b.h + roofRise(b.d) * 0.6 },
+    { x: 0, z: 0, w: b.w, d: b.d, h: FL + b.h + roofRise(b.d) * 0.6 },
     ...(g.tower ? [{ x: (g.tower === 'izq' ? -1 : 1) * (b.w / 2 + TOWER_DX), z: b.d / 2 + TOWER_DZ, w: 2.6, d: 2.6, h: 19 }] : []), { x: gx + 6.5, z: yf - 1.8, w: 3.8, d: 3.4, h: 3.2 },
     ...parked.slice(0, 3).map((_, i) => ({ x: PX(i) + 4.8 * K, z: PZ, w: 9.6 * K, d: 2.5 * K, h: 3.9 * K })),
     ...(sr ? [{ x: sr.cx, z: sr.cz, w: SHOW.w, d: SHOW.d, h: SHOW.h + 0.7 }] : []),
-  ], [b.w, b.d, b.h, gx, yf, parked.length, g.tower, sr?.cx]); // eslint-disable-line
+  ], [b.w, b.d, b.h, FL, gx, yf, parked.length, g.tower, sr?.cx]); // eslint-disable-line
 
   return (
     <group position={[g.x, 0, g.z]} rotation={[0, g.rot, 0]} onPointerMissed={() => detail && p.onSelect(null)}>
@@ -517,24 +540,24 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
       <StockApron W={W} />
       {show && <Showroom W={W} side={show} lo={lo} />}
       <Building W={W} gs={g.gs} tower={g.tower} interior={interior} lo={lo} docksOpen={dockOpen} dockState={dockState} onPick={S('site:' + wh)} onDock={n => p.onSelect(`dock:${wh}:${n}`)} sel={sel} />
-      {sel === 'site:' + wh && detail && <SelectBox size={[b.w + 1.5, b.h + 2.5, b.d + 1.5]} center={[0, (b.h + 2.5) / 2, 0]} label={W.name} />}
-      {detail && <>
+      {sel === 'site:' + wh && detail && <SelectBox size={[b.w + 1.5, FL + b.h + 2.5, b.d + 1.5]} center={[0, (FL + b.h + 2.5) / 2, 0]} label={W.name} />}
+      {detail && <group position={[0, FL, 0]}>
         <ZoneFloors zones={zones} works={ds.works} labels={interior} />
         <Racks zones={zones} />
         <Pallets slots={slots} intel={p.intel && interior} visible={p.visible} selected={sel} onSelect={p.onSelect} />
-      </>}
+      </group>}
       {actors && docked.map(t => { const c: DockCtx = { W, dx: g.gs * dockX(W.layout, (t.dock! - 1) % W.layout.docks), demo, ds };
         const fid = forkMap.get(t.id); const f = fid ? ds.forklifts.find(x => x.id === fid) : undefined;
         return <group key={t.id}>
           <SimTruck t={t} c={c} sel={sel === 'truck:' + t.id} onSel={S('truck:' + t.id)} />
-          {f && <DockForklift t={t} f={f} c={c} sel={sel === 'fork:' + f.id} onSel={S('fork:' + f.id)} />}
+          {f && <group position={[0, FL, 0]}><DockForklift t={t} f={f} c={c} sel={sel === 'fork:' + f.id} onSel={S('fork:' + f.id)} /></group>}
         </group>; })}
       {actors && others.map((f, k) => {
         const z = zones.find(x => x.id === f.zoneId);
-        if (f.status === 'en_uso' && z && z.kind !== 'muelle') return detail ? <ZoneForklift key={f.id} f={f} z={z} demo={demo} idx={k} sel={sel === 'fork:' + f.id} onSel={S('fork:' + f.id)} /> : null;
+        if (f.status === 'en_uso' && z && z.kind !== 'muelle') return detail ? <group key={f.id} position={[0, FL, 0]}><ZoneForklift f={f} z={z} demo={demo} idx={k} sel={sel === 'fork:' + f.id} onSel={S('fork:' + f.id)} /></group> : null;
         const i = parkI++; return <StaticForklift key={f.id} f={f} pos={[b.w / 2 - 2 - i * 2.3, 0, b.d / 2 + 3.2]} rot={Math.PI * 0.92} sel={sel === 'fork:' + f.id} onSel={S('fork:' + f.id)} />;
       })}
-      {!detail && <SitePin p={p} W={W} y={b.h + 7} />}
+      {!detail && <SitePin p={p} W={W} y={FL + b.h + 7} />}
       {detail && <YardReception p={p} W={W} />}
       {detail && <InboundPins p={p} W={W} gx={g.gx} />}
     </group>
@@ -590,10 +613,10 @@ function YardReception({ p, W }: { p: SceneProps; W: Warehouse }) {
     </Batch>
     {cells.map(([x, z], i) => <group key={i} position={[x, 0.05, z]} scale={TOY}><PalletModel layers={avg > 60 ? 3 : 2} seed={i + 3} /></group>)}
     <Pin p={[cx, 3.6, cz]} scale={1.1} />
-    <Html position={[cx, 7.4, cz]} center zIndexRange={[30, 0]}><Pop origin="bottom center" className="whitespace-nowrap rounded-xl bg-white px-2.5 py-1.5 text-[11px] font-semibold text-ink-900 shadow-card ring-1 ring-ink-200">
+    <CrispHtml position={[cx, 7.4, cz]} zIndexRange={[30, 0]}><Pop crisp origin="bottom center" className="whitespace-nowrap rounded-xl bg-white px-2.5 py-1.5 text-[11px] font-semibold text-ink-900 shadow-card ring-1 ring-ink-200">
       <div className="text-[10px] font-bold uppercase tracking-wide text-amber-600">Recepción · sin ubicar</div>
       <div>{n} producto{n > 1 ? 's' : ''} · {qty.toLocaleString('es-PY')} u.</div>
-    </Pop></Html>
+    </Pop></CrispHtml>
     {p.selected === k && <SelectBox size={[4, 2.6, dz + 0.2]} center={[cx, 1.3, cz]} label="Pendiente de ubicación" />}
   </group>;
 }
@@ -604,7 +627,7 @@ function InboundPins({ p, W, gx }: { p: SceneProps; W: Warehouse; gx: number }) 
   const yf = W.layout.building.d / 2 + yardD(W);
   return <>{list.map((t, i) => <group key={t.id} position={[gx - 3 + i * 3.2, 0, yf + 2.2]} onClick={e => { e.stopPropagation(); p.onSelect('trf:' + t.id); }} {...hov}>
     <Pin p={[0, 0.6, 0]} scale={1} />
-    <Html position={[0, 4.6, 0]} center zIndexRange={[30, 0]}><Pop origin="bottom center" items={false} className="whitespace-nowrap rounded-xl bg-white px-2.5 py-1 text-[11px] font-semibold text-ink-900 shadow-card ring-1 ring-brand-200"><span className="text-brand-600">Llega</span> {t.number}</Pop></Html>
+    <CrispHtml position={[0, 4.6, 0]} zIndexRange={[30, 0]}><Pop crisp origin="bottom center" items={false} className="whitespace-nowrap rounded-xl bg-white px-2.5 py-1 text-[11px] font-semibold text-ink-900 shadow-card ring-1 ring-brand-200"><span className="text-brand-600">Llega</span> {t.number}</Pop></CrispHtml>
   </group>)}</>;
 }
 
@@ -612,10 +635,10 @@ function SitePin({ p, W, y }: { p: SceneProps; W: Warehouse; y: number }) {
   const wh = W.id; let units = 0; for (const b of p.ds.balances) if (b.warehouseId === wh) units += b.qty;
   const st = p.status[wh]; let over = 0, crit = 0; st?.forEach(s => { if (s === 'SOBRESTOCK') over++; if (s === 'CRITICO') crit++; });
   const name = wh === 'CEN' ? 'Central' : 'Luque-Sanber';
-  return <Html position={[0, y, 0]} center zIndexRange={[40, 0]}><Pop origin="bottom center" items={false}>
+  return <CrispHtml position={[0, y, 0]} zIndexRange={[40, 0]}><Pop crisp origin="bottom center" items={false}>
     <MapTag icon={<WarehouseIcon size={17} />} over={`Depósito · ${wh === 'CEN' ? 'WH-01' : 'WH-02'}`} name={name} onClick={() => p.onSelect('site:' + wh)} title={`Entrar a ${W.name}`}
       stats={<><TagStat v={<b className="text-ink-900">{units.toLocaleString('es-PY')} u.</b>} />{over > 0 && <TagStat dot="bg-amber-400" v={`${over} sobrestock`} />}{crit > 0 && <TagStat dot="bg-red-500" v={`${crit} críticos`} />}</>} />
-  </Pop></Html>;
+  </Pop></CrispHtml>;
 }
 
 /* ───────── Mundo: calles, traslados en ruta y recorrido de traslado ───────── */
@@ -706,9 +729,9 @@ function Route({ r }: { r: RouteT }) {
     <Batch>{r.dashes.map((d, i) => <mesh key={i} geometry={UNIT_PLANE} material={mat} position={[d.x, 0.07, d.z]} rotation={[-Math.PI / 2, d.a, 0, 'YXZ']} scale={[1.2, 0.5, 1]} />)}</Batch>
     {ends.map(([v, k, name], i) => <group key={i}>
       <Cyl p={[v.x, 0.08, v.z]} r={1.1} h={0.06} color="#2563EB" cast={false} seg={24} />
-      <Html position={[v.x, 3.5, v.z]} center zIndexRange={[38, 0]}>
-        <Pop origin="bottom center" className="whitespace-nowrap rounded-xl bg-white px-2.5 py-1.5 text-center shadow-card ring-1 ring-brand-200"><div className="text-[10px] font-bold uppercase tracking-wide text-brand-600">{k}</div><div className="text-[12px] font-bold text-ink-900">{name}</div></Pop>
-      </Html>
+      <CrispHtml position={[v.x, 3.5, v.z]} zIndexRange={[38, 0]}>
+        <Pop crisp origin="bottom center" className="whitespace-nowrap rounded-xl bg-white px-2.5 py-1.5 text-center shadow-card ring-1 ring-brand-200"><div className="text-[10px] font-bold uppercase tracking-wide text-brand-600">{k}</div><div className="text-[12px] font-bold text-ink-900">{name}</div></Pop>
+      </CrispHtml>
     </group>)}
   </group>;
 }

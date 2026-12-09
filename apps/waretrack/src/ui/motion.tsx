@@ -82,14 +82,18 @@ export function Enter({ k, children, className, from = 'up', stagger = true, sty
   return <div ref={ref} className={className} style={style}>{children}</div>;
 }
 
-/** Menú desplegable / popover: aparece desde arriba con un leve escalado. */
-export function Pop({ children, className, origin = 'top left', items = true }: { children: ReactNode; className?: string; origin?: string; items?: boolean }) {
+/** Píxeles enteros en transformaciones: el texto no se re-muestrea a mitad de la animación. */
+const PX = gsap.utils.unitize((n: number) => Math.round(n));
+/** Menú desplegable / popover: aparece desde arriba con un leve escalado.
+ *  crisp (carteles del mapa 3D): sin escalado y moviéndose de a píxel entero, así el texto se ve nítido también
+ *  mientras entra (el escalado convierte el cartel en una imagen y se ve borroso un instante). */
+export function Pop({ children, className, origin = 'top left', items = true, crisp = false }: { children: ReactNode; className?: string; origin?: string; items?: boolean; crisp?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useGSAP(() => {
     const el = ref.current; if (!el || reduced()) return;
-    const tl = gsap.timeline();
-    tl.from(el, { autoAlpha: 0, y: -8, scale: 0.96, transformOrigin: origin, duration: 0.26, ease: EASE.out, clearProps: CLEAR });
-    if (items && el.children.length > 1) tl.from(Array.from(el.children).slice(0, 12), { autoAlpha: 0, y: -4, duration: 0.22, stagger: 0.02, clearProps: CLEAR }, 0.05);
+    const tl = gsap.timeline(); const sharp = crisp ? { force3D: false, modifiers: { y: PX } } : {};
+    tl.from(el, { autoAlpha: 0, y: crisp ? -6 : -8, ...(crisp ? {} : { scale: 0.96, transformOrigin: origin }), duration: 0.26, ease: EASE.out, clearProps: CLEAR, ...sharp });
+    if (items && el.children.length > 1) tl.from(Array.from(el.children).slice(0, 12), { autoAlpha: 0, y: -4, duration: 0.22, stagger: 0.02, clearProps: CLEAR, ...sharp }, 0.05);
   }, { scope: ref });
   return <div ref={ref} className={className}>{children}</div>;
 }

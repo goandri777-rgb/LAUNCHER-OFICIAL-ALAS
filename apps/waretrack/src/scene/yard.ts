@@ -552,6 +552,9 @@ export function propFlip(p: PlanProp, plan?: SitePlan): boolean {
   return flip;
 }
 /** Almacén de fábrica: fondo del patio que tiene delante (maniobra y acopio); el resto es el galpón. */
+/** La fábrica está sobre un terreno más alto que la calle (dato del usuario: unos 5 m); se entra por una rampa. */
+export const FACTORY_LEVEL = 5;
+export const propLevel = (p: PlanProp) => (p.kind === 'fabrica' ? p.level ?? FACTORY_LEVEL : 0);
 export const factoryApron = (d: number) => Math.min(24, Math.max(Math.min(14, d - 10), d * 0.45));
 /** Rectángulo (mundo) que ocupa un elemento del predio. */
 export function propBox(p: PlanProp): Box { const w = p.rot90 ? p.d : p.w, d = p.rot90 ? p.w : p.d; return { x0: p.x - w / 2, x1: p.x + w / 2, z0: p.z - d / 2, z1: p.z + d / 2 }; }

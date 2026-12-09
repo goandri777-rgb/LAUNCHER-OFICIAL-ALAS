@@ -4,6 +4,10 @@
 import type { Location, ZoneLayout, Warehouse } from '../domain/types';
 
 export const LEVEL_H = 1.7;
+/** Cama de la caja del camión (modelo 1.2 × TOY 2.0) y espesor de la losa del piso del depósito. */
+const BED_Y = 2.4, SLAB = 0.24;
+/** Cuánto se eleva el edificio cuando su piso está a nivel de andén (la losa queda a la altura de la caja del camión). */
+export const floorLift = (l: { dockLevel?: boolean }) => (l.dockLevel ? BED_Y - SLAB : 0);
 export interface Slot { x: number; y: number; z: number; w: number; d: number }
 
 export function zoneCell(z: ZoneLayout) {

@@ -2,6 +2,9 @@ import { useEffect, useRef, type PointerEvent, type ReactNode } from 'react';
 import { gsap, reduced } from '../ui/motion';
 import { ChevronRight } from 'lucide-react';
 
+/** Imán del hover en píxeles enteros y sin capa 3D: el texto del cartel no se desenfoca mientras sigue al cursor. */
+const SHARP = { force3D: false, modifiers: { x: gsap.utils.unitize((n: number) => Math.round(n)), y: gsap.utils.unitize((n: number) => Math.round(n)) } };
+
 /** Cartel flotante de un almacén sobre el mapa 3D (depósitos y fábrica, mismo diseño): tarjeta blanca con ícono,
  *  rótulo, nombre y una línea de datos con puntos de color (no pastillas chillonas). La colita apunta al edificio.
  *  Si es clicable, al pasar el mouse se eleva apenas y acompaña al cursor unos píxeles (efecto imán, GSAP) y la
@@ -21,7 +24,7 @@ export function MapTag({ icon, over, name, stats, onClick, title, demo }: {
   const box = useRef<HTMLSpanElement>(null); const to = useRef<{ x: (v: number) => void; y: (v: number) => void } | null>(null);
   useEffect(() => {
     const el = box.current; if (!el || !onClick || reduced()) return;
-    to.current = { x: gsap.quickTo(el, 'x', { duration: 0.55, ease: 'power3.out' }), y: gsap.quickTo(el, 'y', { duration: 0.55, ease: 'power3.out' }) };
+    to.current = { x: gsap.quickTo(el, 'x', { duration: 0.55, ease: 'power3.out', ...SHARP }), y: gsap.quickTo(el, 'y', { duration: 0.55, ease: 'power3.out', ...SHARP }) };
     return () => { gsap.killTweensOf(el); to.current = null; };
   }, [onClick]);
   const follow = (e: PointerEvent<HTMLElement>) => {
@@ -30,7 +33,7 @@ export function MapTag({ icon, over, name, stats, onClick, title, demo }: {
   };
   const rest = () => { to.current?.x(0); to.current?.y(0); };
   const cls = 'group flex items-center gap-2.5 whitespace-nowrap rounded-2xl bg-white/95 py-2 pl-2 pr-2.5 text-left shadow-[0_14px_32px_-14px_rgba(15,23,42,.45)] ring-1 ring-ink-200/80';
-  return <span ref={box} className="flex flex-col items-center will-change-transform">
+  return <span ref={box} className="flex flex-col items-center">
     {onClick
       ? <button onClick={onClick} aria-label={title ?? name} onPointerMove={follow} onPointerLeave={rest} className={`${cls} transition-[box-shadow,--tw-ring-color] duration-300 hover:shadow-[0_22px_40px_-16px_rgba(15,23,42,.5)] hover:ring-brand-300`}>{body}</button>
       : <span aria-label={title} className={`${cls} pointer-events-none`}>{body}</span>}

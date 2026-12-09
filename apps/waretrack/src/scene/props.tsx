@@ -8,14 +8,14 @@
  * Medidas de escena, no reales. Lo construido y el acopio se fusionan con <Batch>; los vehículos llevan su propio Batch. */
 import type { PlanProp, SitePlan } from '../domain/types';
 import { Batch } from './batch';
-import { Html } from '@react-three/drei';
+import { CrispHtml } from './crisp';
 import { Factory as FactoryIcon } from 'lucide-react';
 import { Box, Cyl, ForkliftModel, PAL, Plane, Round, TruckModel } from './models';
 import { Pop } from '../ui/motion';
 import { MapTag, TagStat } from './tag';
 import { factoryStock } from '../domain/factory';
 import { blueWallTex, brickTex, whiteWallTex } from './textures';
-import { TOY, factoryApron, propName, propRot, wallGaps } from './yard';
+import { TOY, factoryApron, propLevel, propName, propRot, wallGaps } from './yard';
 import { DockCanopy, GableRoof, WaterTower } from './architecture';
 
 const GLASS = '#86ABF5', SLAB = '#F6F8FC';
@@ -25,11 +25,11 @@ export function Props({ plan, pins = false, mode = 'real' }: { plan: SitePlan; p
   const ps = plan.props ?? []; if (!ps.length) return null;
   return <>
     <Batch>{[...ps].sort((a, b) => Number(b.kind === 'pasto') - Number(a.kind === 'pasto')).map(p => (
-      <group key={p.id} position={[p.x, 0, p.z]} rotation={[0, propRot(p, plan), 0]}>
-        {p.kind === 'corporativo' ? <Corporate w={p.w} d={p.d} /> : p.kind === 'fabrica' ? <Factory w={p.w} d={p.d} /> : p.kind === 'pasto' ? <Grass w={p.w} d={p.d} /> : p.kind === 'tanque' ? <WaterTower p={[0, 0, 0]} /> : p.kind === 'bobinas' ? <Coils w={p.w} d={p.d} /> : <Wall p={p} plan={plan} />}
+      <group key={p.id} position={[p.x, propLevel(p), p.z]} rotation={[0, propRot(p, plan), 0]}>
+        {p.kind === 'corporativo' ? <Corporate w={p.w} d={p.d} /> : p.kind === 'fabrica' ? <Factory w={p.w} d={p.d} lv={propLevel(p)} /> : p.kind === 'pasto' ? <Grass w={p.w} d={p.d} /> : p.kind === 'tanque' ? <WaterTower p={[0, 0, 0]} /> : p.kind === 'bobinas' ? <Coils w={p.w} d={p.d} /> : <Wall p={p} plan={plan} />}
       </group>))}
     </Batch>
-    {ps.filter(p => p.kind === 'fabrica').map(p => <group key={'v' + p.id} position={[p.x, 0, p.z]} rotation={[0, propRot(p, plan), 0]}><FactoryFleet w={p.w} d={p.d} />
+    {ps.filter(p => p.kind === 'fabrica').map(p => <group key={'v' + p.id} position={[p.x, propLevel(p), p.z]} rotation={[0, propRot(p, plan), 0]}><FactoryFleet w={p.w} d={p.d} />
       {pins && <FactoryPin p={p} mode={mode} name={propName(p, ps).replace('Almacén de fábrica', 'Fábrica')} />}</group>)}
   </>;
 }
@@ -66,11 +66,12 @@ function Corporate({ w, d }: { w: number; d: number }) {
  * Coordenadas locales: frente hacia +z. Al fondo el galpón (techo a dos aguas, chapa azul, fachada blanca con muelles
  * y marquesina); adelante el patio: a la izquierda el acopio de caños galvanizados, a la derecha el de chapas y en el
  * medio la playa de muelles con los camiones. Si el elemento es chico, se achica el acopio y quedan menos muelles. */
+const CONC = '#C4CAD3', ASPH = '#858B94';
 const ZINC = '#C3CBD6', ZINC_HI = '#DCE2EA', STRAP = '#2B3A55', SLEEPER = '#C99A60';
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 function factoryLayout(w: number, d: number) {
   const A = factoryApron(d), bd = d - A, fz = -d / 2 + bd, bz = -d / 2 + bd / 2, h = clamp(7 + bd * 0.12, 8, 11);
-  const zw = clamp((w - 24) / 2, 0, PIPE_L + 2.4); // ancho de cada acopio: una sola columna de estibas (pedido: sin exagerar)
+  const zw = clamp((w - 24) / 2, 0, PL + 2.4); // ancho de cada acopio: una sola columna de estibas (pedido: sin exagerar)
   const cx0 = -w / 2 + 1.5 + zw + (zw > 0 ? 1 : 0), cx1 = -cx0, cw = cx1 - cx0;
   // dos almacenes gemelos con un pasillo en el medio (pedido del usuario, 9 dic 2026); si es angosto, uno solo
   const G = w >= 40 ? 4.5 : 0;
@@ -81,6 +82,9 @@ function factoryLayout(w: number, d: number) {
   return { A, bd, fz, bz, h, zw, cx0, cx1, cw, G, halls, hallDoors, doors, trucks: A >= 13.5 };
 }
 const PIPE_L = 5.6, PIPE_ROWS = [3, 4, 3], PIPE_R = 0.11;
+/** Escala de las estibas de caños y chapas de la fábrica (9 dic 2026, pedido: más grandes, en línea con camiones y
+ *  montacargas agrandados). Cada estiba se dibuja a su medida real y se agranda en bloque; los acopios se recalculan. */
+const IND = 1.35, PL = PIPE_L * IND;
 /** Atado de caños galvanizados (a lo largo de x), apoyado en y = 0: caños en tresbolillo y tres flejes. */
 function PipeBundle({ p, len = PIPE_L }: { p: [number, number, number]; len?: number }) {
   const R = PIPE_R, dz = 2 * R, dy = R * Math.sqrt(3); const W = Math.max(...PIPE_ROWS) * dz, H = (PIPE_ROWS.length - 1) * dy + 2 * R;
@@ -103,28 +107,33 @@ function SheetBundle({ p, len = PIPE_L, w = 1.1, h = 0.34 }: { p: [number, numbe
 const Sleepers = ({ x, y, z, dep, len = PIPE_L }: { x: number; y: number; z: number; dep: number; len?: number }) =>
   <>{[-0.4, 0, 0.4].map(t => <Box key={t} p={[x + t * len, y + 0.08, z]} s={[0.26, 0.16, dep]} color={SLEEPER} cast={false} />)}</>;
 
-function Factory({ w, d }: { w: number; d: number }) {
+function Factory({ w, d, lv = 0 }: { w: number; d: number; lv?: number }) {
   const L = factoryLayout(w, d); const { A, bd, fz, bz, h, zw, cx0, cx1, doors, G, halls, hallDoors } = L;
   const yardZ = fz + A / 2, x0 = -w / 2 + 1.5;
+  // terreno elevado (lv m sobre la calle): plataforma con muro de contención y rampa de asfalto gris que sigue el eje del
+  // pasillo entre los galpones y baja hasta la calle, entre los camiones de los muelles (pedido del usuario, 9 dic 2026)
+  const RW = 7, RL = Math.min(20, A - 3), rx = G ? 0 : w / 2 - RW / 2 - 0.6, rz0 = d / 2 - RL, ra = Math.atan2(lv, RL), rlen = Math.hypot(RL, lv);
+  const slot = lv > 0 ? [rx - RW / 2, rx + RW / 2] : null;
+  const yardParts: [number, number, number, number][] = slot ? [[-w / 2, slot[0], fz, d / 2], [slot[1], w / 2, fz, d / 2], [slot[0], slot[1], fz, rz0]] : [[-w / 2, w / 2, fz, d / 2]];
   // acopios: columnas de estibas a lo ancho de cada zona y filas hacia el frente, con pasillo entre filas
-  const cols = zw >= PIPE_L + 1 ? Math.floor((zw + 0.7) / (PIPE_L + 0.7)) : 0;
-  const colX = (c: number, side: -1 | 1) => side * (w / 2 - 1.5 - PIPE_L / 2 - c * (PIPE_L + 0.7));
-  const PD = 4 * (PB_W + 0.06), SD = 2.56; // fondo de una estiba de caños / de chapas
-  const pipeRows = A > 5.2 + PD ? Math.min(2, Math.floor((A - 5.2 - PD) / 4.6) + 1) : 0, sheetRows = A > 5.2 + SD ? Math.min(2, Math.floor((A - 5.2 - SD) / 4.4) + 1) : 0;
+  const cols = zw >= PL + 1 ? Math.floor((zw + 0.7) / (PL + 0.7)) : 0;
+  const colX = (c: number, side: -1 | 1) => side * (w / 2 - 1.5 - PL / 2 - c * (PL + 0.7));
+  const PD = 4 * (PB_W + 0.06) * IND, SD = 2.56 * IND, RP = 4.6 * IND, RS = 4.4 * IND; // fondo y paso de las estibas (ya agrandadas)
+  const pipeRows = A > 5.2 + PD ? Math.min(2, Math.floor((A - 5.2 - PD) / RP) + 1) : 0, sheetRows = A > 5.2 + SD ? Math.min(2, Math.floor((A - 5.2 - SD) / RS) + 1) : 0;
   const pipes: JSX.Element[] = [], sheets: JSX.Element[] = [];
   for (let c = 0; c < cols; c++) {
     const xp = colX(c, -1), xs = colX(c, 1);
-    for (let r = 0; r < pipeRows; r++) { const z = fz + 4 + PD / 2 + r * 4.6; const n = 4, dep = PD;
-      pipes.push(<group key={`p${c}-${r}`}>
-        <Sleepers x={xp} y={0} z={z} dep={dep + 0.3} />
-        {Array.from({ length: n }, (_, i) => <PipeBundle key={i} p={[xp, 0.16, z - dep / 2 + (i + 0.5) * (PB_W + 0.06)]} />)}
-        {(r + c) % 3 !== 2 && <><Sleepers x={xp} y={0.16 + PB_H} z={z} dep={dep - 0.4} />
-          {Array.from({ length: n - 1 }, (_, i) => <PipeBundle key={'b' + i} p={[xp, 0.32 + PB_H, z - dep / 2 + (i + 1) * (PB_W + 0.06)]} />)}</>}
+    for (let r = 0; r < pipeRows; r++) { const z = fz + 4 + PD / 2 + r * RP; const n = 4, dep = PD / IND;
+      pipes.push(<group key={`p${c}-${r}`} position={[xp, 0, z]} scale={IND}>
+        <Sleepers x={0} y={0} z={0} dep={dep + 0.3} />
+        {Array.from({ length: n }, (_, i) => <PipeBundle key={i} p={[0, 0.16, -dep / 2 + (i + 0.5) * (PB_W + 0.06)]} />)}
+        {(r + c) % 3 !== 2 && <><Sleepers x={0} y={0.16 + PB_H} z={0} dep={dep - 0.4} />
+          {Array.from({ length: n - 1 }, (_, i) => <PipeBundle key={'b' + i} p={[0, 0.32 + PB_H, -dep / 2 + (i + 1) * (PB_W + 0.06)]} />)}</>}
       </group>); }
-    for (let r = 0; r < sheetRows; r++) { const z = fz + 4 + SD / 2 + r * 4.4; const lv = 2;
-      sheets.push(<group key={`s${c}-${r}`}>{[-0.68, 0.68].map(o => Array.from({ length: lv }, (_, k) => <group key={o + '-' + k}>
-        <Sleepers x={xs} y={k * 0.52} z={z + o} dep={1.2} />
-        <SheetBundle p={[xs, k * 0.52 + 0.16, z + o]} />
+    for (let r = 0; r < sheetRows; r++) { const z = fz + 4 + SD / 2 + r * RS; const lv = 2;
+      sheets.push(<group key={`s${c}-${r}`} position={[xs, 0, z]} scale={IND}>{[-0.68, 0.68].map(o => Array.from({ length: lv }, (_, k) => <group key={o + '-' + k}>
+        <Sleepers x={0} y={k * 0.52} z={o} dep={1.2} />
+        <SheetBundle p={[0, k * 0.52 + 0.16, o]} />
       </group>))}</group>); }
   }
   const wallBlue = (len: number) => blueWallTex(Math.max(1, Math.round(len / 5)));
@@ -169,11 +178,27 @@ function Factory({ w, d }: { w: number; d: number }) {
         <Box p={[0, 0.12, 0.7]} s={[1.7, 0.24, 1.0]} color="#CBD5E1" cast={false} />
       </group>
     </group>
-    {/* patio de maniobra y acopio */}
-    <mesh position={[0, 0.025, yardZ]} rotation={[-Math.PI / 2, 0, 0]} scale={[w, A, 1]} receiveShadow>
+    {/* patio de maniobra y acopio (con el terreno elevado, abierto donde baja la rampa) */}
+    {yardParts.filter(([a, b, c, e]) => b - a > 0.1 && e - c > 0.1).map(([a, b, c, e]) => <mesh key={'yd' + a + c} position={[(a + b) / 2, 0.025, (c + e) / 2]} rotation={[-Math.PI / 2, 0, 0]} scale={[b - a, e - c, 1]} receiveShadow>
       <planeGeometry args={[1, 1]} />
       <meshLambertMaterial color="#D3D7DD" />
-    </mesh>
+    </mesh>)}
+    {slot && <>
+      {/* plataforma: bloque detrás de la rampa y a sus dos lados; los lados de la rampa son el mismo muro de contención */}
+      <Box p={[0, -lv / 2, (rz0 - d / 2) / 2]} s={[w, lv, rz0 + d / 2]} color={CONC} rough={0.9} />
+      {([[-w / 2, slot[0]], [slot[1], w / 2]] as [number, number][]).filter(([a, b]) => b - a > 0.1).map(([a, b]) => <Box key={'pf' + a} p={[(a + b) / 2, -lv / 2, rz0 + RL / 2]} s={[b - a, lv, RL]} color={CONC} rough={0.9} />)}
+      {/* rampa: losa de asfalto gris con líneas de borde blancas */}
+      <group position={[rx, -lv / 2, rz0 + RL / 2]} rotation={[ra, 0, 0]}>
+        <Box p={[0, -0.15, 0]} s={[RW, 0.3, rlen]} color={ASPH} rough={0.95} />
+        {[-1, 1].map(s => <Box key={s} p={[s * (RW / 2 - 0.4), 0.01, 0]} s={[0.14, 0.02, rlen - 0.6]} color="#FFFFFF" cast={false} recv={false} />)}
+        <Box p={[0, 0.01, 0]} s={[0.12, 0.02, rlen - 0.6]} color={PAL.yellow} cast={false} recv={false} />
+      </group>
+      {/* parapetos: borde de la plataforma hacia la calle y a los lados de la rampa */}
+      {([[-w / 2, slot[0]], [slot[1], w / 2]] as [number, number][]).filter(([a, b]) => b - a > 1).map(([a, b]) => <Round key={'pp' + a} p={[(a + b) / 2, 0.45, d / 2 - 0.25]} s={[b - a, 0.9, 0.5]} rad={0.16} color="#F7F9FC" />)}
+      {[-1, 1].map(s => <Round key={'rp' + s} p={[rx + s * (RW / 2 + 0.25), 0.45, rz0 + RL / 2]} s={[0.5, 0.9, RL]} rad={0.16} color="#F7F9FC" />)}
+      {/* coronamiento y zócalo del muro de contención (frente a la calle) */}
+      {([[-w / 2, slot[0]], [slot[1], w / 2]] as [number, number][]).filter(([a, b]) => b - a > 1).map(([a, b]) => <Box key={'zc' + a} p={[(a + b) / 2, -lv + 0.35, d / 2 + 0.04]} s={[b - a, 0.7, 0.1]} color="#A7AEB9" cast={false} />)}
+    </>}
     {[-1, 1].map(s => <Round key={'cb' + s} p={[s * (w / 2 - 0.25), 0.2, yardZ]} s={[0.5, 0.4, A]} rad={0.16} color="#F7F9FC" cast={false} />)}
     {/* demarcación: carriles de cada muelle y recuadros de los acopios */}
     {doors.map((x, i) => <group key={'ln' + i}>{[-2.4, 2.4].map(s => <Box key={s} p={[x + s, 0.045, fz + 0.5 + Math.min(14, A - 2) / 2]} s={[0.16, 0.02, Math.min(14, A - 2)]} color={PAL.yellow} cast={false} recv={false} />)}</group>)}
@@ -212,10 +237,10 @@ function FlatbedTruck() {
  *  Sin unidades ni alertas: la fábrica no tiene stock cargado en el sistema, y no se inventan datos. */
 function FactoryPin({ p, name, mode }: { p: PlanProp; name: string; mode: 'demo' | 'real' }) {
   const { bz, h, bd } = factoryLayout(p.w, p.d); const st = factoryStock(mode);
-  return <Html position={[0, h + bd * 0.06 + 6, bz]} center zIndexRange={[40, 0]}><Pop origin="bottom center" items={false} className="pointer-events-none">
+  return <CrispHtml position={[0, h + bd * 0.06 + 6, bz]} zIndexRange={[40, 0]}><Pop crisp origin="bottom center" items={false} className="pointer-events-none">
     <MapTag icon={<FactoryIcon size={17} />} over="Almacén de fábrica" name={name} demo={!!st}
       stats={st ? <><TagStat v={<b className="text-ink-900">{st.units.toLocaleString('es-PY')} u.</b>} />{st.over > 0 && <TagStat dot="bg-amber-400" v={`${st.over} sobrestock`} />}{st.crit > 0 && <TagStat dot="bg-red-500" v={`${st.crit} críticos`} />}</> : <TagStat v="Sin datos" />} />
-  </Pop></Html>;
+  </Pop></CrispHtml>;
 }
 
 /** Vehículos del almacén de fábrica: camión ALAS en un muelle, playo con caños en otro y montacargas trabajando. */
@@ -232,12 +257,12 @@ function FactoryFleet({ w, d }: { w: number; d: number }) {
     {/* montacargas con un atado de caños, saliendo del acopio de caños hacia los muelles */}
     {work && <group position={[cx0 + 2.4, 0, lane]} rotation={[0, Math.PI / 2, 0]} scale={TOY}>
       <ForkliftModel driver beacon />
-      <group position={[0, 0.22, 1.75]} scale={1 / TOY}><PipeBundle p={[0, 0, 0]} len={4.4} /></group>
+      <group position={[0, 0.22, 1.75]} scale={IND / TOY}><PipeBundle p={[0, 0, 0]} len={4.4} /></group>
     </group>}
     {/* montacargas con un atado de chapas, saliendo del acopio de chapas hacia los muelles */}
     {work && zw > 0 && <group position={[cx1 - 2.4, 0, lane]} rotation={[0, -Math.PI / 2, 0]} scale={TOY}>
       <ForkliftModel driver beacon />
-      <group position={[0, 0.22, 1.75]} scale={1 / TOY}><SheetBundle p={[0, 0, 0]} len={4.4} w={1.0} /></group>
+      <group position={[0, 0.22, 1.75]} scale={IND / TOY}><SheetBundle p={[0, 0, 0]} len={4.4} w={1.0} /></group>
     </group>}
     {/* montacargas estacionado en la vereda de la fachada, frente al acopio de caños */}
     {zw > 0 && <group position={[-w / 2 + 8, 0, fz + 1.8]} rotation={[0, -Math.PI / 2, 0]} scale={TOY}><ForkliftModel /></group>}
@@ -282,7 +307,7 @@ function Wall({ p, plan }: { p: PlanProp; plan: SitePlan }) {
 /* ───────── Bobinas de chapa (pedido del usuario, 6 dic 2026, con fotos de referencia) ─────────
  * Bobinas galvanizadas acostadas, con el ojo a la vista, en filas sobre cunas de madera; en la fila del medio
  * algunas montadas encima, entre dos de abajo. Se pueden poner sobre el pasto. Sin exagerar: hasta 3 filas. */
-const COIL_R = 0.78, COIL_W = 1.05, COIL_EYE = 0.32;
+const COIL_R = 0.78 * 1.35, COIL_W = 1.05 * 1.35, COIL_EYE = 0.32 * 1.35; // bobinas 35 % más grandes (9 dic 2026)
 function Coil({ p }: { p: [number, number, number] }) {
   return <group position={p}>
     <Cyl p={[0, 0, 0]} r={COIL_R} h={COIL_W} rot={[Math.PI / 2, 0, 0]} seg={20} color={ZINC} />

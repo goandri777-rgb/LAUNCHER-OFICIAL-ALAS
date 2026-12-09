@@ -19,6 +19,7 @@ import { Batch, UNIT_BOX, UNIT_PLANE, setEmissiveScale } from './batch';
 import { Box, Cyl } from './models';
 import { STUDIO_EDGE } from './textures';
 import { CROSS, ROAD_Z, WALK, mainProf, propBox, roundPave, siteBoxes, toWorld, type Box as SiteBox, type SiteGeo } from './yard';
+import { floorLift } from './layout';
 
 /* ───────── Modo y hora ───────── */
 export type NightMode = 'auto' | 'dia' | 'noche';
@@ -148,7 +149,7 @@ export function lampLayout(plan: SitePlan, geo: Record<string, SiteGeo>, warehou
   }
   // depósitos: LED sobre las paredes, cada ~12 m, en las cuatro caras
   for (const W of warehouses) {
-    const g = geo[W.id]; if (!g) continue; const b = W.layout.building; const y = b.h - 1.1;
+    const g = geo[W.id]; if (!g) continue; const b = W.layout.building; const y = floorLift(W.layout) + b.h - 1.1;
     const faces: { len: number; at: (t: number) => { x: number; z: number }; nx: number; nz: number; pool: number }[] = [
       { len: b.w, at: t => ({ x: t, z: b.d / 2 }), nx: 0, nz: 1, pool: 7.5 },   // frente de muelles: luz más ancha sobre el patio
       { len: b.w, at: t => ({ x: t, z: -b.d / 2 }), nx: 0, nz: -1, pool: 5 },
