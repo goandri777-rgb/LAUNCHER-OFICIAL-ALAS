@@ -6,7 +6,7 @@ import { useMemo } from 'react';
 import { get as idbGet, set as idbSet, del as idbDel } from 'idb-keyval';
 import type { Dataset, Scope, SitePlan } from '../domain/types';
 import { withAudit } from '../domain/ops';
-import { demoDataset, emptyDataset } from '../domain/seed';
+import { WAREHOUSES, demoDataset, emptyDataset } from '../domain/seed';
 import { iso, periodRange, type Period, type Preset } from '../domain/calc';
 
 export type Mode = 'demo' | 'real';
@@ -15,7 +15,10 @@ const MODE_KEY = 'waretrack-alas:mode';
 /** Plano del predio: es el mismo lugar físico en DEMO y en REAL, así que se guarda aparte y se aplica a los dos. */
 const PLAN_KEY = 'waretrack-alas:plano';
 const storedPlan = (): SitePlan | null => { try { const p = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null'); return p && p.road && p.sites && Array.isArray(p.cross) ? p : null; } catch { return null; } };
-const withPlan = (ds: Dataset): Dataset => { const p = storedPlan(); return p ? { ...ds, plan: p } : ds; };
+/** La geometría de cada depósito (medidas, muelles, nivel de andén, showroom) la define el código, no el usuario: un dataset
+ *  guardado antes de un cambio de layout la toma igual al cargarse (antes quedaba con la versión vieja en el navegador). */
+const withLayout = (ds: Dataset): Dataset => ({ ...ds, warehouses: ds.warehouses.map(w => { const s = WAREHOUSES.find(x => x.id === w.id); return s ? { ...w, layout: s.layout } : w; }) });
+const withPlan = (ds: Dataset): Dataset => { const p = storedPlan(); const d = withLayout(ds); return p ? { ...d, plan: p } : d; };
 
 export type Route = 'control' | 'mapa' | 'inventario' | 'inteligencia' | 'ventas' | 'sobrestock' | 'traslados' | 'trabajos' | 'recursos' | 'reportes' | 'config';
 
