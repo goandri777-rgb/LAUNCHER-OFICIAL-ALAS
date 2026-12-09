@@ -1,10 +1,11 @@
 /* Stock del depósito al entrar desde el mapa (pedido del usuario, 9 dic 2026): cuando la cámara termina de acercarse al
  * depósito, la escena se apaga detrás de un velo y sube un panel ancho con el stock por ubicación. "Volver al mapa"
- * lo achica y la cámara se aleja a la vista general al mismo tiempo; "Ver en 3D" lo cierra y deja el depósito en 3D.
+ * lo achica y la cámara se aleja a la vista general al mismo tiempo. Al tocar una fila se despliega, dentro del panel, el
+ * detalle de ese producto EN ESTE depósito (solo lo necesario para decidir; la ficha completa queda a un clic).
  * Todo con datos reales del dataset: estado = el mismo análisis del resto del sistema; la barra compara el stock del
  * producto en el depósito con su stock objetivo (si no hay historial suficiente no hay objetivo y se dice). */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Box as BoxIcon, Download, MapPin, Search, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Download, Lightbulb, MapPin, Search, X } from 'lucide-react';
 import { useStore, usePeriod } from '../data/store';
 import { analyze, makeCtx, STATUS_META, iso, addDays, type ProductAnalysis, type StockStatus } from '../domain/calc';
 import type { WarehouseId } from '../domain/types';
@@ -20,7 +21,7 @@ export interface SheetCtl { exit: (then: () => void) => void; exiting: boolean }
 
 interface Row { id: string; pid: string; code: string; name: string; uom: string; loc: string | null; zone: string; qty: number; reserved: number; blocked: number; a: ProductAnalysis; last: string | null }
 
-export function StockSheet({ wh, ctl, onBack, onView3D }: { wh: WarehouseId; ctl: React.MutableRefObject<SheetCtl | null>; onBack: () => void; onView3D: () => void }) {
+export function StockSheet({ wh, ctl, onBack }: { wh: WarehouseId; ctl: React.MutableRefObject<SheetCtl | null>; onBack: () => void }) {
   const ds = useStore(s => s.ds); const set = useStore(s => s.set); const period = usePeriod();
   const W = ds.warehouses.find(w => w.id === wh)!;
   const ctx = useMemo(() => makeCtx(ds, wh, period), [ds, wh, period]);
@@ -48,6 +49,8 @@ export function StockSheet({ wh, ctl, onBack, onView3D }: { wh: WarehouseId; ctl
       .sort((a, b) => SEV[a.a.status] - SEV[b.a.status] || Number(!a.loc) - Number(!b.loc) || (a.loc ?? '').localeCompare(b.loc ?? '')); }, [rows, f, q]);
   const pages = Math.max(1, Math.ceil(list.length / PER)); const pg = Math.min(page, pages - 1); const view = list.slice(pg * PER, pg * PER + PER);
   useEffect(() => setPage(0), [f, q]);
+  const [sel, setSel] = useState<string | null>(null); const det = useRef<DetailCtl | null>(null);
+  const closeDetail = () => (det.current ? det.current.close() : setSel(null));
 
   // ── animaciones: entrada sincronizada con el final del zoom, salida al volver al mapa ──
   const veil = useRef<HTMLDivElement>(null), card = useRef<HTMLDivElement>(null), body = useRef<HTMLTableSectionElement>(null);
@@ -73,7 +76,7 @@ export function StockSheet({ wh, ctl, onBack, onView3D }: { wh: WarehouseId; ctl
     gsap.set(tr, { autoAlpha: 0, y: 8 }); gsap.to(tr, { autoAlpha: 1, y: 0, duration: 0.36, ease: EASE.out, stagger: 0.028, delay: ctl.current && !ctl.current.exiting ? 0 : 0.25, clearProps: CLEAR });
     b.querySelectorAll<HTMLElement>('[data-bar]').forEach(el => gsap.fromTo(el, { scaleX: 0 }, { scaleX: 1, duration: 0.7, ease: EASE.out, delay: 0.15, transformOrigin: 'left center' }));
   }, [f, q, pg, wh]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !useStore.getState().sheet) onBack(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onBack]);
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key !== 'Escape' || useStore.getState().sheet) return; if (det.current) det.current.close(); else onBack(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onBack]);
 
   const chips = useSlidePill(f);
   const today = iso(new Date()), yest = addDays(today, -1);
@@ -87,14 +90,13 @@ export function StockSheet({ wh, ctl, onBack, onView3D }: { wh: WarehouseId; ctl
     <div ref={card} role="dialog" aria-modal="true" aria-label={`Stock en ${W.name}`} className="absolute left-1/2 top-[150px] bottom-5 z-40 flex w-[min(1180px,calc(100%-40px))] -translate-x-1/2 flex-col overflow-hidden rounded-[22px] bg-white shadow-[0_40px_90px_-30px_rgba(8,24,52,.55)] ring-1 ring-ink-200" style={{ visibility: 'hidden' }}>
       {/* cabecera */}
       <div className="flex items-start gap-4 border-b border-ink-100 px-6 pb-4 pt-5">
-        <button data-in onClick={onBack} title="Volver al mapa (Esc)" className="group mt-0.5 flex h-10 items-center gap-1.5 rounded-xl bg-ink-900 px-3 text-[12.5px] font-bold text-white shadow-sm transition hover:bg-brand-700 active:scale-95"><ArrowLeft size={16} className="transition group-hover:-translate-x-0.5" />Mapa</button>
+        <button data-in onClick={onBack} title="Volver al mapa (Esc)" className="group mt-0.5 flex h-10 items-center gap-1.5 rounded-xl bg-brand-600 px-3 text-[12.5px] font-bold text-white shadow-[0_6px_16px_-6px_rgba(11,79,138,.6)] transition hover:bg-brand-700 active:scale-95"><ArrowLeft size={16} className="transition group-hover:-translate-x-0.5" />Mapa</button>
         <div data-in className="min-w-0 flex-1">
           <div className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-brand-600">Inventario · Depósito {wh === 'CEN' ? 'WH-01' : 'WH-02'}</div>
           <div className="text-[22px] font-extrabold leading-tight tracking-tight text-ink-900">Stock en {W.name}</div>
           <div className="text-[12px] text-ink-500"><b className="text-ink-800">{n0(units)}</b> unidades · <b className="text-ink-800">{used}</b>/{locs} ubicaciones ocupadas{pend > 0 && <> · <span className="text-amber-700">{n0(pend)} u. pendientes de ubicación</span></>}{ds.mode === 'demo' && <span className="ml-2 rounded-full bg-amber-50 px-2 py-px text-[10.5px] font-bold text-amber-700 ring-1 ring-amber-200">DEMO</span>}</div>
         </div>
         <div data-in className="flex items-center gap-2">
-          <button onClick={onView3D} className="flex h-10 items-center gap-1.5 rounded-xl px-3 text-[12.5px] font-bold text-ink-700 ring-1 ring-ink-200 transition hover:bg-ink-50 active:scale-95"><BoxIcon size={15} />Ver en 3D</button>
           <button onClick={exp} disabled={!list.length} className="flex h-10 items-center gap-1.5 rounded-xl px-3 text-[12.5px] font-bold text-ink-700 ring-1 ring-ink-200 transition hover:bg-ink-50 active:scale-95 disabled:opacity-40"><Download size={15} />Exportar</button>
           <button onClick={onBack} aria-label="Cerrar y volver al mapa" className="grid h-10 w-10 place-items-center rounded-xl text-ink-500 ring-1 ring-ink-200 transition hover:bg-ink-50 hover:text-ink-900 active:scale-95"><X size={17} /></button>
         </div>
@@ -110,7 +112,7 @@ export function StockSheet({ wh, ctl, onBack, onView3D }: { wh: WarehouseId; ctl
       {/* filtros y búsqueda */}
       <div data-in className="flex flex-wrap items-center gap-3 px-6 pb-3 pt-4">
         <div ref={chips as React.RefObject<HTMLDivElement>} className="relative flex flex-wrap items-center gap-1.5">
-          <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-full bg-ink-900" />
+          <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-full bg-brand-600" />
           {(['ALL', ...ORDER.filter(s => counts.get(s))] as const).map(s => { const on = f === s; const m = s === 'ALL' ? null : STATUS_META[s];
             return <button key={s} data-active={on} onClick={() => setF(s)} className={`relative flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-bold ring-1 transition-colors ${on ? 'text-white ring-transparent' : 'text-ink-700 ring-ink-200 hover:bg-ink-50'}`}>
               {m && <i className="h-2 w-2 rounded-full" style={{ background: m.color }} />}{m ? m.label : 'Todos'}<span className={`tabular-nums ${on ? 'text-white/70' : 'text-ink-400'}`}>{s === 'ALL' ? rows.length : counts.get(s)}</span></button>; })}
@@ -128,7 +130,7 @@ export function StockSheet({ wh, ctl, onBack, onView3D }: { wh: WarehouseId; ctl
           </thead>
           <tbody ref={body} className="divide-y divide-ink-100">
             {view.map(r => { const m = STATUS_META[r.a.status]; const t = r.a.target; const frac = t ? Math.min(1, r.a.stock.onHand / (t * 1.25)) : 0;
-              return <tr key={r.id} onClick={() => set({ sheet: r.pid })} className="cursor-pointer transition-colors hover:bg-brand-50/50">
+              return <tr key={r.id} onClick={() => (sel === r.pid ? closeDetail() : setSel(r.pid))} className={`cursor-pointer transition-colors ${sel === r.pid ? 'bg-brand-50' : 'hover:bg-brand-50/50'}`}>
                 <td className="px-6 py-2.5"><div className="max-w-[340px] truncate font-bold text-ink-900">{r.name}</div><div className="font-mono text-[10.5px] text-ink-400">{r.code}</div></td>
                 <td className="px-3 py-2.5">{r.loc ? <span className="inline-flex items-center gap-1 rounded-md bg-white px-1.5 py-0.5 font-mono text-[11px] font-bold text-brand-700 ring-1 ring-ink-200">{r.loc}</span> : <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-bold text-amber-700 ring-1 ring-amber-200"><MapPin size={11} />Pendiente</span>}<div className="mt-0.5 text-[10.5px] text-ink-400">{r.zone}</div></td>
                 <td className="px-3 py-2.5 text-right"><b className="tabular-nums text-ink-900">{n0(r.qty)}</b> <span className="text-[11px] text-ink-400">{r.uom}</span>{(r.reserved > 0 || r.blocked > 0) && <div className="text-[10.5px] text-ink-400">{r.reserved > 0 && `${n0(r.reserved)} res.`}{r.reserved > 0 && r.blocked > 0 && ' · '}{r.blocked > 0 && <span className="text-red-600">{n0(r.blocked)} bloq.</span>}</div>}</td>
@@ -145,11 +147,74 @@ export function StockSheet({ wh, ctl, onBack, onView3D }: { wh: WarehouseId; ctl
         <span>Mostrando <b className="text-ink-800">{list.length ? pg * PER + 1 : 0}–{Math.min(list.length, pg * PER + PER)}</b> de <b className="text-ink-800">{list.length}</b> ubicaciones · la barra compara el stock del producto en {whName(wh)} con su objetivo (línea)</span>
         <div className="flex items-center gap-1">
           {pageList(pg, pages).map((p, i) => p < 0 ? <span key={'e' + i} className="px-1 text-ink-300">…</span>
-            : <button key={p} onClick={() => setPage(p)} className={`grid h-8 min-w-8 place-items-center rounded-lg px-2 text-[12px] font-bold transition active:scale-95 ${p === pg ? 'bg-ink-900 text-white' : 'text-ink-600 ring-1 ring-ink-200 hover:bg-ink-50'}`}>{p + 1}</button>)}
+            : <button key={p} onClick={() => setPage(p)} className={`grid h-8 min-w-8 place-items-center rounded-lg px-2 text-[12px] font-bold transition active:scale-95 ${p === pg ? 'bg-brand-600 text-white' : 'text-ink-600 ring-1 ring-ink-200 hover:bg-ink-50'}`}>{p + 1}</button>)}
         </div>
       </div>
+      {sel && <Detail key={sel} ctl={det} rows={rows.filter(r => r.pid === sel)} wh={wh} onClose={() => setSel(null)} onFull={() => set({ sheet: sel })} />}
     </div>
   </>;
+}
+
+/* ───────── Detalle del producto en el depósito ─────────
+ * Se despliega desde la derecha dentro del panel (la tabla queda atenuada detrás, sin blur). Solo lo que hace falta para
+ * decidir en ESTE depósito: cuánto hay y dónde, contra el objetivo, cuánto dura y qué conviene hacer. */
+interface DetailCtl { close: () => void }
+function Detail({ rows, wh, ctl, onClose, onFull }: { rows: Row[]; wh: WarehouseId; ctl: React.MutableRefObject<DetailCtl | null>; onClose: () => void; onFull: () => void }) {
+  const r = rows[0]; const a = r.a; const m = STATUS_META[a.status]; const t = a.target;
+  const dim = useRef<HTMLDivElement>(null), pane = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const d = dim.current, p = pane.current; if (!d || !p) return; let done = false;
+    const self: DetailCtl = { close: () => { if (done) return; done = true; if (reduced()) { onClose(); return; }
+      gsap.to(p, { xPercent: 104, duration: 0.34, ease: 'power3.in', overwrite: true });
+      gsap.to(d, { autoAlpha: 0, duration: 0.3, ease: EASE.soft, overwrite: true, onComplete: onClose }); } };
+    ctl.current = self;
+    if (!reduced()) {
+      gsap.fromTo(d, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.35, ease: EASE.soft });
+      gsap.fromTo(p, { xPercent: 104, autoAlpha: 1 }, { xPercent: 0, duration: 0.55, ease: 'expo.out' });
+      gsap.fromTo(p.querySelectorAll('[data-d]'), { y: 12, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.45, ease: EASE.out, stagger: 0.05, delay: 0.14, clearProps: CLEAR });
+      p.querySelectorAll<HTMLElement>('[data-bar]').forEach(el => gsap.fromTo(el, { scaleX: 0 }, { scaleX: 1, duration: 0.8, ease: EASE.out, delay: 0.3, transformOrigin: 'left center' }));
+    } else gsap.set([d, p], { autoAlpha: 1 });
+    return () => { if (ctl.current === self) ctl.current = null; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const cov = a.coverage; const frac = t ? Math.min(1, a.stock.onHand / (t * 1.25)) : 0;
+  const sec = (l: string, c: React.ReactNode) => <div data-d className="border-t border-ink-100 px-6 py-4"><div className="mb-2 text-[10.5px] font-bold uppercase tracking-[0.12em] text-ink-400">{l}</div>{c}</div>;
+  return <>
+    <div ref={dim} onClick={() => ctl.current?.close()} className="absolute inset-0 z-20 bg-white/55" style={{ visibility: 'hidden' }} />
+    <aside ref={pane} aria-label={`Detalle de ${r.name}`} className="absolute bottom-0 right-0 top-0 z-30 flex w-[min(420px,92%)] flex-col overflow-y-auto bg-white shadow-[-30px_0_60px_-30px_rgba(8,24,52,.45)] ring-1 ring-ink-200" style={{ visibility: 'hidden' }}>
+      <div data-d className="flex items-start gap-3 px-6 pb-4 pt-5">
+        <div className="min-w-0 flex-1">
+          <div className="font-mono text-[11px] text-ink-400">{r.code}</div>
+          <div className="text-[18px] font-extrabold leading-snug tracking-tight text-ink-900">{r.name}</div>
+          <div className="mt-1.5"><StatusBadge s={a.status} /></div>
+        </div>
+        <button onClick={() => ctl.current?.close()} aria-label="Cerrar detalle" className="grid h-9 w-9 place-items-center rounded-xl text-ink-500 ring-1 ring-ink-200 transition hover:bg-ink-50 hover:text-ink-900 active:scale-95"><X size={16} /></button>
+      </div>
+      {sec(`En ${whName(wh)}`, <>
+        <div className="flex items-baseline gap-1.5"><span className="text-[30px] font-extrabold tabular-nums leading-none tracking-tight text-ink-900"><Count v={a.stock.onHand} fmt={n0} /></span><span className="text-[13px] font-semibold text-ink-400">{r.uom}</span></div>
+        <div className="mt-1 text-[12px] text-ink-500">{n0(a.stock.available)} disponibles{a.stock.reserved > 0 && <> · {n0(a.stock.reserved)} reservadas</>}{a.stock.blocked > 0 && <> · <span className="text-red-600">{n0(a.stock.blocked)} bloqueadas</span></>}</div>
+        {t ? <div className="mt-3"><div className="relative h-2 overflow-hidden rounded-full bg-ink-100"><span data-bar className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${frac * 100}%`, background: m.color }} /><i className="absolute inset-y-[-2px] w-0.5 bg-ink-500" style={{ left: '80%' }} /></div>
+          <div className="mt-1.5 flex justify-between text-[11.5px] text-ink-500"><span>Objetivo <b className="text-ink-800">{n0(t)}</b></span>{a.overUnits ? <span style={{ color: m.text }}><b>{n0(a.overUnits)}</b> de más</span> : null}</div></div>
+          : <div className="mt-3 text-[11.5px] text-ink-400">Sin objetivo: falta historial de ventas.</div>}
+      </>)}
+      {sec('Dónde está', <div className="flex flex-col gap-1.5">{rows.map(x => <div key={x.id} className="flex items-center gap-2.5 rounded-xl bg-ink-50/80 px-3 py-2 ring-1 ring-ink-100">
+        {x.loc ? <span className="font-mono text-[12px] font-bold text-brand-700">{x.loc}</span> : <span className="inline-flex items-center gap-1 text-[12px] font-bold text-amber-700"><MapPin size={12} />Pendiente de ubicación</span>}
+        <span className="text-[11px] text-ink-400">{x.zone}</span><b className="ml-auto tabular-nums text-ink-900">{n0(x.qty)}</b></div>)}</div>)}
+      {sec('Rendimiento', <div className="grid grid-cols-2 gap-2">
+        <div className="rounded-xl bg-ink-50/80 px-3 py-2 ring-1 ring-ink-100"><div className="text-[11px] text-ink-500">Alcanza para</div><div className="text-[15px] font-extrabold text-ink-900">{typeof cov === 'number' ? lapse(cov) : cov === 'SIN VENTAS' ? 'Sin ventas' : 'Sin datos'}</div></div>
+        <div className="rounded-xl bg-ink-50/80 px-3 py-2 ring-1 ring-ink-100"><div className="text-[11px] text-ink-500">Vende por mes</div><div className="text-[15px] font-extrabold tabular-nums text-ink-900">{n0(Math.round(a.monthly))} {r.uom}</div></div>
+        <div className="col-span-2 rounded-xl bg-ink-50/80 px-3 py-2 ring-1 ring-ink-100"><div className="text-[11px] text-ink-500">Valor a costo en el depósito</div><div className="text-[15px] font-extrabold tabular-nums text-ink-900">{a.value === null ? 'Sin costo cargado' : gs(a.value)}</div></div>
+      </div>)}
+      {a.actions.length > 0 && sec('Qué conviene', <div className="flex flex-col gap-1.5">{a.actions.map(x => <div key={x} className="flex items-center gap-2 text-[12.5px] font-semibold text-ink-800"><Lightbulb size={14} className="shrink-0 text-brand-600" />{x}</div>)}</div>)}
+      <div data-d className="mt-auto border-t border-ink-100 px-6 py-4">
+        <button onClick={onFull} className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-brand-600 text-[12.5px] font-bold text-white shadow-[0_6px_16px_-6px_rgba(11,79,138,.6)] transition hover:bg-brand-700 active:scale-[.98]">Ficha completa del producto<ArrowUpRight size={15} /></button>
+      </div>
+    </aside>
+  </>;
+}
+/** Días de cobertura en palabras (preferencia del usuario: tiempos legibles). */
+function lapse(d: number) {
+  if (d < 1) return 'Menos de 1 día'; if (d < 14) return `${Math.round(d)} días`; if (d < 60) return `${Math.round(d / 7)} semanas`;
+  const mo = Math.round(d / 30); return mo >= 24 ? `${Math.round(d / 365)} años` : `${mo} meses`;
 }
 /** Páginas a mostrar: primera, última y vecinas de la actual (−1 = puntos suspensivos). */
 function pageList(cur: number, n: number) {

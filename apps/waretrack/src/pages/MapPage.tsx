@@ -25,14 +25,19 @@ const FILTERS: StockStatus[] = ['SOBRESTOCK', 'BAJA', 'SIN_MOVIMIENTO', 'ALTA', 
 export function SceneControls({ onCmd, scope }: { onCmd: (k: CamCmd['kind']) => void; scope?: string }) {
   const saved = !!scope && !!useCamViews()[scope]; const [ok, setOk] = useState(false);
   useEffect(() => { if (!ok) return; const t = setTimeout(() => setOk(false), 1800); return () => clearTimeout(t); }, [ok]);
-  const cls = 'grid h-9 w-9 place-items-center rounded-lg transition active:scale-95';
-  const b = (k: CamCmd['kind'], icon: React.ReactNode, t: string) => <button key={k} title={t} aria-label={t} onClick={() => onCmd(k)} className={`${cls} text-ink-700 hover:bg-ink-100`}>{icon}</button>;
-  return <div data-anim className="flex flex-col gap-0.5 rounded-2xl bg-white/95 p-1 shadow-card ring-1 ring-ink-200">{b('in', <Plus size={17} />, 'Acercar')}{b('out', <Minus size={17} />, 'Alejar')}{b('left', <RotateCcw size={16} />, 'Girar a la izquierda')}{b('right', <RotateCw size={16} />, 'Girar a la derecha')}{b('reset', <Home size={16} />, saved ? 'Volver a la vista guardada' : 'Volver al inicio')}
-    {scope && <>
-      <span className="mx-2 my-0.5 h-px bg-ink-200" />
-      <button title={ok ? 'Vista guardada' : 'Guardar esta vista como inicio'} aria-label="Guardar esta vista como inicio" onClick={() => { onCmd('save'); setOk(true); }} className={`${cls} ${ok ? 'bg-emerald-50 text-emerald-600' : 'text-ink-700 hover:bg-ink-100'}`}>{ok ? <Check size={16} /> : <Camera size={16} />}</button>
-      {saved && <button title="Volver al inicio original (borra la vista guardada)" aria-label="Volver al inicio original" onClick={() => forgetCamView(scope)} className={`${cls} text-ink-500 hover:bg-ink-100`}><Undo2 size={16} /></button>}
+  const cls = 'grid h-9 w-9 place-items-center rounded-xl transition duration-200 active:scale-90';
+  const b = (k: CamCmd['kind'], icon: React.ReactNode, t: string) => <button key={k} title={t} aria-label={t} onClick={() => onCmd(k)} className={`${cls} text-ink-600 hover:bg-brand-50 hover:text-brand-700`}>{icon}</button>;
+  const sep = <span className="mx-auto my-1 h-px w-5 bg-ink-200/80" />;
+  // vista de inicio abajo de todo y destacada (pedido del usuario, 9 dic 2026): es el botón que más se usa
+  return <div data-anim className="flex w-[46px] flex-col items-center rounded-[18px] bg-white/95 p-[5px] shadow-[0_14px_34px_-14px_rgba(8,24,52,.45)] ring-1 ring-ink-200/80">
+    {b('in', <Plus size={17} strokeWidth={2.2} />, 'Acercar')}{b('out', <Minus size={17} strokeWidth={2.2} />, 'Alejar')}
+    {sep}{b('left', <RotateCcw size={16} />, 'Girar a la izquierda')}{b('right', <RotateCw size={16} />, 'Girar a la derecha')}
+    {scope && <>{sep}
+      <button title={ok ? 'Vista guardada' : 'Guardar esta vista como inicio'} aria-label="Guardar esta vista como inicio" onClick={() => { onCmd('save'); setOk(true); }} className={`${cls} ${ok ? 'bg-emerald-50 text-emerald-600' : 'text-ink-600 hover:bg-brand-50 hover:text-brand-700'}`}>{ok ? <Check size={16} /> : <Camera size={16} />}</button>
+      {saved && <button title="Volver al inicio original (borra la vista guardada)" aria-label="Volver al inicio original" onClick={() => forgetCamView(scope)} className={`${cls} text-ink-400 hover:bg-ink-100 hover:text-ink-700`}><Undo2 size={16} /></button>}
     </>}
+    <button title={saved ? 'Volver a la vista guardada' : 'Volver a la vista de inicio'} aria-label="Volver a la vista de inicio" onClick={() => onCmd('reset')}
+      className="mt-1.5 grid h-10 w-9 place-items-center rounded-xl bg-gradient-to-b from-brand-500 to-brand-600 text-white shadow-[0_8px_18px_-8px_rgba(11,79,138,.9)] ring-1 ring-brand-700/30 transition duration-200 hover:from-brand-600 hover:to-brand-700 active:scale-90"><Home size={17} strokeWidth={2.2} /></button>
   </div>;
 }
 
@@ -108,7 +113,6 @@ export function MapPage({ active = true }: { active?: boolean }) {
     const t = setTimeout(() => { set({ mapSel: null }); setSheet(scope as WarehouseId); }, reduced() ? 0 : SHEET_AT); return () => clearTimeout(t);
   }, [scope, active]); // eslint-disable-line react-hooks/exhaustive-deps
   const backToMap = useCallback(() => { closeSheet(); set({ scope: 'ALL', mapSel: null }); }, [closeSheet, set]);
-  const view3D = useCallback(() => closeSheet(), [closeSheet]);
   const openStock = useCallback((wh: WarehouseId) => setSheet(wh), []);
   const dim = sheet ? 'pointer-events-none opacity-0' : 'opacity-100';
 
@@ -134,7 +138,7 @@ export function MapPage({ active = true }: { active?: boolean }) {
           {sel ? <Inspector k={sel} onClose={() => set({ mapSel: null })} /> : single ? <SitePanel wh={scope as WarehouseId} /> : <OverviewPanel />}
         </Enter></OpenStock.Provider>
       </aside>
-      {sheet && <StockSheet key={sheet} wh={sheet} ctl={sheetCtl} onBack={backToMap} onView3D={view3D} />}
+      {sheet && <StockSheet key={sheet} wh={sheet} ctl={sheetCtl} onBack={backToMap} />}
     </div>
   );
 }
@@ -238,7 +242,7 @@ function SitePanel({ wh }: { wh: WarehouseId }) {
     <div className="p-4">
       <div className="mb-3 flex items-center justify-between gap-2">
         <button onClick={() => set({ scope: 'ALL', mapSel: null })} className="flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-[12px] font-bold text-brand-600 hover:bg-brand-50"><ArrowLeft size={14} />Vista general</button>
-        <button onClick={() => openStock(wh)} className="flex items-center gap-1.5 rounded-lg bg-ink-900 px-2.5 py-1.5 text-[12px] font-bold text-white transition hover:bg-brand-700 active:scale-95"><Table2 size={14} />Ver stock</button>
+        <button onClick={() => openStock(wh)} className="flex items-center gap-1.5 rounded-lg bg-brand-600 px-2.5 py-1.5 text-[12px] font-bold text-white transition hover:bg-brand-700 active:scale-95"><Table2 size={14} />Ver stock</button>
       </div>
       <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl wt-icon text-brand-600"><BoxesIcon size={20} /></span><div><div className="text-[10.5px] font-bold uppercase tracking-wide text-brand-600">Depósito · {wh === 'CEN' ? 'WH-01' : 'WH-02'}</div><div className="text-[17px] font-extrabold text-ink-900">{W.name}</div><div className="text-[11.5px] text-ink-500">{W.address}</div></div></div>
       <div className="mt-3 flex flex-wrap gap-1.5"><Pill tone="green">Operativo</Pill><Pill>{docks}/{W.layout.docks} muelles ocupados</Pill>{over > 0 && <Pill tone="amber">{over} con sobrestock</Pill>}{crit > 0 && <Pill tone="red">{crit} críticos</Pill>}</div>
@@ -269,29 +273,26 @@ function OverviewPanel() {
   const ds = useStore(s => s.ds); const set = useStore(s => s.set); const c1 = useWhCtx('CEN'), c2 = useWhCtx('LSB');
   const rows = useMemo(() => ([['CEN', c1], ['LSB', c2]] as const).map(([wh, c]) => { const as = ds.products.map(p => analyze(c, p)); return { wh, units: as.reduce((a, x) => a + x.stock.onHand, 0), value: as.reduce((a, x) => a + (x.value ?? 0), 0), over: as.filter(a => a.status === 'SOBRESTOCK').length, overV: as.reduce((a, x) => a + (x.status === 'SOBRESTOCK' ? x.overValue ?? 0 : 0), 0), crit: as.filter(a => a.status === 'CRITICO').length }; }), [ds.products, c1, c2]);
   const props = useMemo(() => planOf(ds).props ?? [], [ds]); const fabs = props.filter(p => p.kind === 'fabrica'); const fab = factoryStock(ds.mode);
-  const total = rows.reduce((a, r) => a + r.units, 0);
-  const pctOf = (u: number) => (total ? Math.round((u / total) * 100) : 0);
-  const kv = (l: string, v: React.ReactNode, tone = 'text-ink-900') => <><span className="text-ink-500">{l}</span><b className={`text-right tabular-nums ${tone}`}>{v}</b></>;
+    /** fila de indicador: punto de color solo si hay algo que mirar (el color nunca va solo: va con el número) */
+  const kv = (l: string, v: React.ReactNode, dot?: string) => <div className="flex items-center justify-between gap-2 py-1.5 text-[12px]">
+    <span className="flex items-center gap-1.5 text-ink-500">{dot && <i className="h-1.5 w-1.5 rounded-full" style={{ background: dot }} />}{l}</span><b className="tabular-nums text-ink-900">{v}</b></div>;
+  const head = (icon: React.ReactNode, name: string, sub: string, right: React.ReactNode) => <div className="flex items-center gap-3">
+    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-50 to-brand-100 text-brand-600 ring-1 ring-brand-200/70">{icon}</span>
+    <span className="min-w-0 flex-1"><b className="block text-[14.5px] leading-tight tracking-tight text-ink-900">{name}</b><span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-ink-400">{sub}</span></span>{right}</div>;
   return <div className="p-4">
     <div className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-brand-600">Vista general</div>
-    <div className="mt-0.5 text-[18px] font-extrabold tracking-tight text-ink-900">Almacenes ALAS</div>
+    <div className="mt-0.5 text-[19px] font-extrabold tracking-tight text-ink-900">Almacenes ALAS</div>
     <div className="text-[12px] text-ink-500">{rows.length} depósitos{fabs.length ? ` · ${fabs.length === 1 ? '1 almacén' : fabs.length + ' almacenes'} de fábrica` : ''}</div>
-    {rows.map(r => <button key={r.wh} onClick={() => set({ scope: r.wh })} className="group mt-3 block w-full rounded-2xl bg-white p-3 text-left ring-1 ring-ink-200 transition duration-300 hover:-translate-y-0.5 hover:shadow-card hover:ring-brand-300">
-      <div className="flex items-center gap-2.5"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl wt-icon text-brand-600"><Warehouse size={17} /></span>
-        <span className="min-w-0 flex-1"><b className="block text-[14px] leading-tight text-ink-900">{whName(r.wh)}</b><span className="text-[10.5px] font-semibold uppercase tracking-wide text-ink-400">Depósito · {r.wh === 'CEN' ? 'WH-01' : 'WH-02'}</span></span>
-        <ArrowRight size={15} className="text-ink-300 transition duration-300 group-hover:translate-x-0.5 group-hover:text-brand-600" /></div>
-      <div className="mt-2.5 flex items-baseline justify-between"><span className="text-[11.5px] text-ink-500">Unidades</span><span className="flex items-baseline gap-1.5"><span className="text-[10.5px] font-semibold text-ink-400">{pctOf(r.units)} %</span><b className="text-[15px] tabular-nums text-ink-900"><Count v={r.units} fmt={n0} /></b></span></div>
-      <div className="wt-track mt-1 h-1.5 overflow-hidden rounded-full bg-ink-100"><Meter frac={total ? r.units / total : 0} /></div>
-      <div className="mt-1.5 grid grid-cols-2 gap-x-2 gap-y-1 text-[12px]">{kv('Valor a costo', gs(r.value))}{kv('Sobrestock', `${r.over} · ${gs(r.overV)}`, r.over ? 'text-orange-600' : 'text-ink-900')}{kv('Críticos', r.crit, r.crit ? 'text-red-600' : 'text-ink-900')}</div>
+    {rows.map(r => <button key={r.wh} onClick={() => set({ scope: r.wh })} className="group mt-3 block w-full rounded-2xl bg-white p-3.5 text-left ring-1 ring-ink-200 transition duration-300 hover:-translate-y-0.5 hover:shadow-card hover:ring-brand-300">
+      {head(<Warehouse size={18} />, whName(r.wh), `Depósito · ${r.wh === 'CEN' ? 'WH-01' : 'WH-02'}`,
+        <span className="flex items-center gap-1 rounded-lg px-1.5 py-1 text-[11px] font-bold text-ink-300 transition duration-300 group-hover:bg-brand-50 group-hover:text-brand-600">Ver<ArrowRight size={13} className="transition duration-300 group-hover:translate-x-0.5" /></span>)}
+      <div className="mt-3 flex items-baseline gap-1.5"><b className="text-[20px] font-extrabold leading-none tabular-nums tracking-tight text-ink-900"><Count v={r.units} fmt={n0} /></b><span className="text-[11.5px] font-semibold text-ink-400">unidades</span></div>
+      <div className="mt-2.5 divide-y divide-ink-100 border-t border-ink-100">{kv('Valor a costo', gs(r.value))}{kv('Sobrestock', r.over ? `${r.over} · ${gs(r.overV)}` : 'Ninguno', r.over ? '#F97316' : undefined)}{kv('Críticos', r.crit ? r.crit : 'Ninguno', r.crit ? '#DC2626' : undefined)}</div>
     </button>)}
-    {fabs.map(f => <div key={f.id} className="mt-3 rounded-2xl bg-white p-3 ring-1 ring-ink-200">
-      <div className="flex items-center gap-2.5"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl wt-icon text-brand-600"><Factory size={17} /></span>
-        <span className="min-w-0 flex-1"><b className="block text-[14px] leading-tight text-ink-900">{fabs.length > 1 ? propName(f, props) : 'Fábrica'}</b><span className="text-[10.5px] font-semibold uppercase tracking-wide text-ink-400">Almacén de fábrica</span></span>
-        {fab ? <Pill tone="amber">DEMO</Pill> : <Pill>Sin datos</Pill>}</div>
-      <div className="mt-2.5 flex items-baseline justify-between"><span className="text-[11.5px] text-ink-500">Unidades</span><b className={`text-[15px] tabular-nums ${fab ? 'text-ink-900' : 'text-ink-300'}`}>{fab ? <Count v={fab.units} fmt={n0} /> : '—'}</b></div>
-      <div className="mt-1.5 grid grid-cols-2 gap-x-2 gap-y-1 text-[12px]">{fab
-        ? <>{kv('Valor a costo', gs(fab.value))}{kv('Sobrestock', `${fab.over} · ${gs(fab.overV)}`, fab.over ? 'text-orange-600' : 'text-ink-900')}{kv('Críticos', fab.crit, fab.crit ? 'text-red-600' : 'text-ink-900')}</>
-        : <>{kv('Valor a costo', '—', 'text-ink-300')}{kv('Sobrestock', '—', 'text-ink-300')}{kv('Críticos', '—', 'text-ink-300')}</>}</div>
+    {fabs.map(f => <div key={f.id} className="mt-2.5 rounded-2xl bg-white p-3.5 ring-1 ring-ink-200">
+      {head(<Factory size={18} />, fabs.length > 1 ? propName(f, props) : 'Fábrica', 'Almacén de fábrica', fab ? <Pill tone="amber">DEMO</Pill> : <Pill>Sin datos</Pill>)}
+      <div className="mt-3 flex items-baseline gap-1.5"><b className={`text-[20px] font-extrabold leading-none tabular-nums tracking-tight ${fab ? 'text-ink-900' : 'text-ink-300'}`}>{fab ? <Count v={fab.units} fmt={n0} /> : '—'}</b><span className="text-[11.5px] font-semibold text-ink-400">unidades</span></div>
+      {fab && <div className="mt-2.5 divide-y divide-ink-100 border-t border-ink-100">{kv('Valor a costo', gs(fab.value))}{kv('Sobrestock', fab.over ? `${fab.over} · ${gs(fab.overV)}` : 'Ninguno', fab.over ? '#F97316' : undefined)}{kv('Críticos', fab.crit ? fab.crit : 'Ninguno', fab.crit ? '#DC2626' : undefined)}</div>}
       <p className="mt-1.5 text-[11px] text-ink-400">{fab ? 'Datos de ejemplo: el stock real de fábrica todavía no está conectado.' : 'Stock de fábrica todavía no conectado.'}</p>
     </div>)}
   </div>;
