@@ -234,20 +234,14 @@ function OverviewPanel() {
   const ds = useStore(s => s.ds); const set = useStore(s => s.set); const c1 = useWhCtx('CEN'), c2 = useWhCtx('LSB');
   const rows = useMemo(() => ([['CEN', c1], ['LSB', c2]] as const).map(([wh, c]) => { const as = ds.products.map(p => analyze(c, p)); return { wh, units: as.reduce((a, x) => a + x.stock.onHand, 0), value: as.reduce((a, x) => a + (x.value ?? 0), 0), over: as.filter(a => a.status === 'SOBRESTOCK').length, overV: as.reduce((a, x) => a + (x.status === 'SOBRESTOCK' ? x.overValue ?? 0 : 0), 0), crit: as.filter(a => a.status === 'CRITICO').length }; }), [ds.products, c1, c2]);
   const props = useMemo(() => planOf(ds).props ?? [], [ds]); const fabs = props.filter(p => p.kind === 'fabrica');
-  const total = rows.reduce((a, r) => a + r.units, 0), totalV = rows.reduce((a, r) => a + r.value, 0);
+  const total = rows.reduce((a, r) => a + r.units, 0);
   const pctOf = (u: number) => (total ? Math.round((u / total) * 100) : 0);
   const kv = (l: string, v: React.ReactNode, tone = 'text-ink-900') => <><span className="text-ink-500">{l}</span><b className={`text-right tabular-nums ${tone}`}>{v}</b></>;
   return <div className="p-4">
     <div className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-brand-600">Vista general</div>
     <div className="mt-0.5 text-[18px] font-extrabold tracking-tight text-ink-900">Almacenes ALAS</div>
     <div className="text-[12px] text-ink-500">{rows.length} depósitos{fabs.length ? ` · ${fabs.length === 1 ? '1 almacén' : fabs.length + ' almacenes'} de fábrica` : ''}</div>
-    <div className="mt-3 rounded-2xl bg-gradient-to-br from-brand-600 to-brand-800 p-3.5 text-white shadow-[0_12px_28px_-16px_rgba(11,79,138,.95)]">
-      <div className="text-[10.5px] font-bold uppercase tracking-wide text-white/65">Stock en depósitos</div>
-      <div className="mt-0.5 flex items-baseline justify-between gap-2"><span className="text-[22px] font-extrabold leading-none tabular-nums"><Count v={total} fmt={n0} /></span><span className="text-[11px] font-semibold text-white/70">unidades</span></div>
-      <div className="mt-2 flex h-1.5 overflow-hidden rounded-full bg-white/20">{rows.map((r, i) => <span key={r.wh} className={i ? 'bg-white/55' : 'bg-white'} style={{ width: `${pctOf(r.units)}%` }} />)}</div>
-      <div className="mt-2 flex items-center justify-between text-[11px]"><span className="text-white/70">Valor a costo</span><b className="tabular-nums"><Count v={totalV} fmt={gs} /></b></div>
-    </div>
-    {rows.map(r => <button key={r.wh} onClick={() => set({ scope: r.wh })} className="group mt-2.5 block w-full rounded-2xl bg-white p-3 text-left ring-1 ring-ink-200 transition duration-300 hover:-translate-y-0.5 hover:shadow-card hover:ring-brand-300">
+    {rows.map(r => <button key={r.wh} onClick={() => set({ scope: r.wh })} className="group mt-3 block w-full rounded-2xl bg-white p-3 text-left ring-1 ring-ink-200 transition duration-300 hover:-translate-y-0.5 hover:shadow-card hover:ring-brand-300">
       <div className="flex items-center gap-2.5"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl wt-icon text-brand-600"><Warehouse size={17} /></span>
         <span className="min-w-0 flex-1"><b className="block text-[14px] leading-tight text-ink-900">{whName(r.wh)}</b><span className="text-[10.5px] font-semibold uppercase tracking-wide text-ink-400">Depósito · {r.wh === 'CEN' ? 'WH-01' : 'WH-02'}</span></span>
         <ArrowRight size={15} className="text-ink-300 transition duration-300 group-hover:translate-x-0.5 group-hover:text-brand-600" /></div>
