@@ -8,14 +8,18 @@
  * Medidas de escena, no reales. Lo construido y el acopio se fusionan con <Batch>; los vehículos llevan su propio Batch. */
 import type { PlanProp, SitePlan } from '../domain/types';
 import { Batch } from './batch';
-import { Box, Cyl, ForkliftModel, PAL, Round, TruckModel } from './models';
+import { Html } from '@react-three/drei';
+import { Factory as FactoryIcon } from 'lucide-react';
+import { Box, Cyl, ForkliftModel, PAL, Plane, Round, TruckModel } from './models';
+import { Pop } from '../ui/motion';
 import { blueWallTex, brickTex, concreteTex, whiteWallTex } from './textures';
-import { TOY, factoryApron, propRot, wallGaps } from './yard';
+import { TOY, factoryApron, propName, propRot, wallGaps } from './yard';
 import { DockCanopy, GableRoof, WaterTower } from './architecture';
 
 const GLASS = '#86ABF5', SLAB = '#F6F8FC';
 
-export function Props({ plan }: { plan: SitePlan }) {
+/** pins: cartel de cada almacén de fábrica (solo en la vista general, como los de los depósitos). */
+export function Props({ plan, pins = false }: { plan: SitePlan; pins?: boolean }) {
   const ps = plan.props ?? []; if (!ps.length) return null;
   return <>
     <Batch>{[...ps].sort((a, b) => Number(b.kind === 'pasto') - Number(a.kind === 'pasto')).map(p => (
@@ -23,7 +27,8 @@ export function Props({ plan }: { plan: SitePlan }) {
         {p.kind === 'corporativo' ? <Corporate w={p.w} d={p.d} /> : p.kind === 'fabrica' ? <Factory w={p.w} d={p.d} /> : p.kind === 'pasto' ? <Grass w={p.w} d={p.d} /> : p.kind === 'tanque' ? <WaterTower p={[0, 0, 0]} /> : p.kind === 'bobinas' ? <Coils w={p.w} d={p.d} /> : <Wall p={p} plan={plan} />}
       </group>))}
     </Batch>
-    {ps.filter(p => p.kind === 'fabrica').map(p => <group key={'v' + p.id} position={[p.x, 0, p.z]} rotation={[0, propRot(p, plan), 0]}><FactoryFleet w={p.w} d={p.d} /></group>)}
+    {ps.filter(p => p.kind === 'fabrica').map(p => <group key={'v' + p.id} position={[p.x, 0, p.z]} rotation={[0, propRot(p, plan), 0]}><FactoryFleet w={p.w} d={p.d} />
+      {pins && <FactoryPin p={p} name={propName(p, ps).replace('Almacén de fábrica', 'Fábrica')} />}</group>)}
   </>;
 }
 
@@ -65,9 +70,13 @@ function factoryLayout(w: number, d: number) {
   const A = factoryApron(d), bd = d - A, fz = -d / 2 + bd, bz = -d / 2 + bd / 2, h = clamp(7 + bd * 0.12, 8, 11);
   const zw = clamp((w - 24) / 2, 0, PIPE_L + 2.4); // ancho de cada acopio: una sola columna de estibas (pedido: sin exagerar)
   const cx0 = -w / 2 + 1.5 + zw + (zw > 0 ? 1 : 0), cx1 = -cx0, cw = cx1 - cx0;
-  const nd = Math.max(1, Math.min(5, Math.floor(cw / 6.5)));
-  const doors = Array.from({ length: nd }, (_, i) => cx0 + (cw * (i + 0.5)) / nd);
-  return { A, bd, fz, bz, h, zw, cx0, cx1, cw, doors, trucks: A >= 13.5 };
+  // dos almacenes gemelos con un pasillo en el medio (pedido del usuario, 9 dic 2026); si es angosto, uno solo
+  const G = w >= 40 ? 4.5 : 0;
+  const halls = G ? [{ x0: -w / 2, x1: -G / 2 }, { x0: G / 2, x1: w / 2 }] : [{ x0: -w / 2, x1: w / 2 }];
+  const seg = (a: number, b: number, max: number) => { const L = b - a; if (L < 5) return []; const n = Math.max(1, Math.min(max, Math.floor(L / 6.5))); return Array.from({ length: n }, (_, i) => a + (L * (i + 0.5)) / n); };
+  const hallDoors = halls.map(hl => seg(Math.max(cx0, hl.x0 + 0.8), Math.min(cx1, hl.x1 - 0.8), G ? 3 : 5));
+  const doors = hallDoors.flat();
+  return { A, bd, fz, bz, h, zw, cx0, cx1, cw, G, halls, hallDoors, doors, trucks: A >= 13.5 };
 }
 const PIPE_L = 5.6, PIPE_ROWS = [3, 4, 3], PIPE_R = 0.11;
 /** Atado de caños galvanizados (a lo largo de x), apoyado en y = 0: caños en tresbolillo y tres flejes. */
@@ -93,7 +102,7 @@ const Sleepers = ({ x, y, z, dep, len = PIPE_L }: { x: number; y: number; z: num
   <>{[-0.4, 0, 0.4].map(t => <Box key={t} p={[x + t * len, y + 0.08, z]} s={[0.26, 0.16, dep]} color={SLEEPER} cast={false} />)}</>;
 
 function Factory({ w, d }: { w: number; d: number }) {
-  const L = factoryLayout(w, d); const { A, bd, fz, bz, h, zw, cx0, cx1, doors } = L;
+  const L = factoryLayout(w, d); const { A, bd, fz, bz, h, zw, cx0, cx1, doors, G, halls, hallDoors } = L;
   const yardZ = fz + A / 2, x0 = -w / 2 + 1.5;
   // acopios: columnas de estibas a lo ancho de cada zona y filas hacia el frente, con pasillo entre filas
   const cols = zw >= PIPE_L + 1 ? Math.floor((zw + 0.7) / (PIPE_L + 0.7)) : 0;
@@ -118,18 +127,31 @@ function Factory({ w, d }: { w: number; d: number }) {
   }
   const wallBlue = (len: number) => blueWallTex(Math.max(1, Math.round(len / 5)));
   return <>
-    {/* galpón */}
+    {/* galpones: dos almacenes gemelos separados por el pasillo central (o uno solo si es angosto) */}
     <group position={[0, 0, bz]}>
-      <Round p={[0, 0.3, 0]} s={[w + 0.8, 0.6, bd + 0.8]} rad={0.25} color="#E3E8F0" />
-      <Box p={[0, h / 2, -bd / 2]} s={[w, h, 0.3]} map={wallBlue(w)} rough={0.45} />
-      {[-1, 1].map(s => <Box key={'sw' + s} p={[s * w / 2, h / 2, 0]} s={[0.3, h, bd]} map={wallBlue(bd)} rough={0.45} />)}
-      <Box p={[0, h / 2, bd / 2]} s={[w, h, 0.3]} map={whiteWallTex(Math.max(2, Math.round(w / 3)))} rough={0.5} />
-      <Box p={[0, h - 0.4, bd / 2 + 0.22]} s={[w + 0.4, 0.8, 0.16]} color="#3A6CE0" cast={false} />
-      {[-1, 1].map(s => <Box key={'zs' + s} p={[s * (w / 2 + 0.2), 0.45, 0]} s={[0.12, 0.9, bd + 0.3]} color={SLAB} cast={false} />)}
-      {/* ventanales altos a los costados (luz natural del galpón) */}
-      {[-1, 1].map(s => <Box key={'cl' + s} p={[s * (w / 2 + 0.17), h - 2.2, 0]} s={[0.06, 1.1, Math.max(2, bd - 5)]} color="#A9C3F5" cast={false} />)}
-      <GableRoof w={w} d={bd} h={h} />
-      <group position={[(cx0 + cx1) / 2, 0, 0]}><DockCanopy w={Math.max(4, cx1 - cx0)} d={bd} h={h} /></group>
+      {halls.map((hl, k) => { const hw = hl.x1 - hl.x0, hx = (hl.x0 + hl.x1) / 2; const ds = hallDoors[k];
+        return <group key={'h' + k} position={[hx, 0, 0]}>
+          <Round p={[0, 0.3, 0]} s={[hw + 0.8, 0.6, bd + 0.8]} rad={0.25} color="#E3E8F0" />
+          <Box p={[0, h / 2, -bd / 2]} s={[hw, h, 0.3]} map={wallBlue(hw)} rough={0.45} />
+          {[-1, 1].map(s => <Box key={'sw' + s} p={[s * hw / 2, h / 2, 0]} s={[0.3, h, bd]} map={wallBlue(bd)} rough={0.45} />)}
+          <Box p={[0, h / 2, bd / 2]} s={[hw, h, 0.3]} map={whiteWallTex(Math.max(2, Math.round(hw / 3)))} rough={0.5} />
+          <Box p={[0, h - 0.4, bd / 2 + 0.22]} s={[hw + 0.4, 0.8, 0.16]} color="#3A6CE0" cast={false} />
+          {[-1, 1].map(s => <Box key={'zs' + s} p={[s * (hw / 2 + 0.2), 0.45, 0]} s={[0.12, 0.9, bd + 0.3]} color={SLAB} cast={false} />)}
+          {/* ventanales altos a los costados (luz natural del galpón) */}
+          {[-1, 1].map(s => <Box key={'cl' + s} p={[s * (hw / 2 + 0.17), h - 2.2, 0]} s={[0.06, 1.1, Math.max(2, bd - 5)]} color="#A9C3F5" cast={false} />)}
+          <GableRoof w={hw} d={bd} h={h} />
+          {ds.length > 0 && <group position={[(ds[0] + ds[ds.length - 1]) / 2 - hx, 0, 0]}><DockCanopy w={ds[ds.length - 1] - ds[0] + 5.2} d={bd} h={h} /></group>}
+          {/* puerta de personal hacia el pasillo */}
+          {G > 0 && <group position={[(k ? -1 : 1) * (hw / 2 + 0.16), 0, bd / 2 - 3]} rotation={[0, (k ? -1 : 1) * Math.PI / 2, 0]}>
+            <Box p={[0, 1.2, 0]} s={[1.1, 2.3, 0.08]} color={PAL.blueDark} cast={false} />
+            <Box p={[0, 2.6, 0.45]} s={[1.7, 0.1, 0.9]} color={SLAB} />
+          </group>}
+        </group>; })}
+      {/* pasillo central: calzada de hormigón con cordones y línea amarilla al medio */}
+      {G > 0 && <>
+        <Plane p={[0, 0.03, 0]} s={[G - 0.6, bd + 0.8]} map={concreteTex(1, Math.max(1, Math.round(bd / 6)))} color="#DDE2EA" lam />
+        {Array.from({ length: Math.max(1, Math.floor(bd / 3)) }, (_, i) => <Box key={'pd' + i} p={[0, 0.045, -bd / 2 + 1.5 + i * 3]} s={[0.14, 0.02, 1.6]} color={PAL.yellow} cast={false} recv={false} />)}
+      </>}
       {/* muelles: marco, portón seccional, topes y rampa niveladora */}
       {doors.map((x, i) => <group key={'d' + i} position={[x, 0, bd / 2]}>
         <Round p={[0, 2.5, 0.2]} s={[4.3, 5.0, 0.24]} rad={0.12} color="#E8EDF5" />
@@ -139,7 +161,7 @@ function Factory({ w, d }: { w: number; d: number }) {
         <Box p={[0, 0.62, 1.0]} s={[2.4, 0.08, 1.4]} color="#9AA5B5" cast={false} />
       </group>)}
       {/* puerta de personal con alero */}
-      <group position={[zw > 0 ? -w / 2 + 3 : w / 2 - 2.2, 0, bd / 2]}>
+      <group position={[zw > 0 ? halls[0].x0 + 3 : halls[halls.length - 1].x1 - 2.2, 0, bd / 2]}>
         <Box p={[0, 1.38, 0.22]} s={[1.15, 2.3, 0.08]} color={PAL.blueDark} cast={false} />
         <Box p={[0, 2.75, 0.75]} s={[1.9, 0.1, 1.2]} color={SLAB} />
         <Box p={[0, 0.12, 0.7]} s={[1.7, 0.24, 1.0]} color="#CBD5E1" cast={false} />
@@ -184,14 +206,32 @@ function FlatbedTruck() {
   </Batch>;
 }
 
+/** Cartel del almacén de fábrica: mismo lenguaje que el de los depósitos, pero mínimo (ícono, tipo y nombre).
+ *  Sin unidades ni alertas: la fábrica no tiene stock cargado en el sistema, y no se inventan datos. */
+function FactoryPin({ p, name }: { p: PlanProp; name: string }) {
+  const { bz, h, bd } = factoryLayout(p.w, p.d);
+  return <Html position={[0, h + bd * 0.06 + 6, bz]} center zIndexRange={[40, 0]}><Pop origin="bottom center" items={false} className="pointer-events-none flex flex-col items-center">
+    <span className="flex items-center gap-2.5 whitespace-nowrap rounded-2xl bg-brand-600 py-1.5 pl-1.5 pr-3.5 text-white shadow-pill ring-1 ring-white/25">
+      <span className="grid h-7 w-7 place-items-center rounded-xl bg-white/15"><FactoryIcon size={15} strokeWidth={2.2} /></span>
+      <span>
+        <span className="block text-[9px] font-extrabold uppercase tracking-[0.14em] text-white/60">Almacén</span>
+        <span className="block text-[14px] font-extrabold leading-tight">{name}</span>
+      </span>
+    </span>
+    <span className="-mt-1.5 h-3 w-3 rotate-45 bg-brand-600" />
+  </Pop></Html>;
+}
+
 /** Vehículos del almacén de fábrica: camión ALAS en un muelle, playo con caños en otro y montacargas trabajando. */
 function FactoryFleet({ w, d }: { w: number; d: number }) {
-  const { fz, A, doors, trucks, zw, cx0, cx1 } = factoryLayout(w, d);
-  const mid = Math.floor(doors.length / 2); const flat = trucks && doors.length >= 2 ? doors[mid - 1] : null;
+  const { fz, A, doors, hallDoors, trucks, zw, cx0, cx1 } = factoryLayout(w, d);
+  const two = hallDoors.length === 2 && hallDoors.every(x => x.length);
+  const mid = Math.floor(doors.length / 2);
+  const box = two ? hallDoors[1][0] : doors[mid]; const flat = trucks && doors.length >= 2 ? (two ? hallDoors[0][hallDoors[0].length - 1] : doors[mid - 1]) : null;
   // los que trabajan circulan por el carril del frente, delante de los camiones (si el patio no da, no se ponen)
   const lane = fz + A - 2.4, work = !trucks || A >= 18;
   return <>
-    {trucks && <group position={[doors[mid], 0, fz + 1.95]} scale={TOY}><TruckModel brand="alas" carrier="ALAS" doorsOpen /></group>}
+    {trucks && box !== undefined && <group position={[box, 0, fz + 1.95]} scale={TOY}><TruckModel brand="alas" carrier="ALAS" doorsOpen /></group>}
     {flat !== null && <group position={[flat, 0, fz + 1.95]} scale={TOY}><FlatbedTruck /></group>}
     {/* montacargas con un atado de caños, saliendo del acopio de caños hacia los muelles */}
     {work && <group position={[cx0 + 2.4, 0, lane]} rotation={[0, Math.PI / 2, 0]} scale={TOY}>

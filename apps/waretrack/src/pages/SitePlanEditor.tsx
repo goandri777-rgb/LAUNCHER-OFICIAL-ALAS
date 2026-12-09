@@ -471,6 +471,9 @@ function PropShape({ q, plan, name, sel, bad, editable, onDown, onSize, onRot }:
         <rect x={ap.x + 0.8} y={ap.z + 0.8} width={ap.w - 1.6} height={ap.d - 1.6} rx={1} fill="none" stroke="#E2B53A" strokeWidth={0.5} strokeDasharray="2 1.5" />
         <rect x={hb.x} y={hb.z} width={hb.w} height={hb.d} rx={1.5} fill="#FFFFFF" stroke="#B8C2D1" strokeWidth={0.6} />
         {vert ? <line x1={hc.x} x2={hc.x} y1={hb.z + 1} y2={hb.z + hb.d - 1} stroke="#CBD3DF" strokeWidth={0.6} /> : <line y1={hc.z} y2={hc.z} x1={hb.x + 1} x2={hb.x + hb.w - 1} stroke="#CBD3DF" strokeWidth={0.6} />}
+        {/* pasillo central: dos almacenes gemelos (desde 40 de ancho, como en 3D) */}
+        {q.w >= 40 && (vert ? <rect x={hb.x - 0.3} y={hc.z - 2.25} width={hb.w + 0.6} height={4.5} fill="#E7EBF2" /> : <rect x={hc.x - 2.25} y={hb.z - 0.3} width={4.5} height={hb.d + 0.6} fill="#E7EBF2" />)}
+        {q.w >= 40 && (vert ? <line x1={hb.x + 1} x2={hb.x + hb.w - 1} y1={hc.z} y2={hc.z} stroke="#E2B53A" strokeWidth={0.4} strokeDasharray="1.5 1.5" /> : <line y1={hb.z + 1} y2={hb.z + hb.d - 1} x1={hc.x} x2={hc.x} stroke="#E2B53A" strokeWidth={0.4} strokeDasharray="1.5 1.5" />)}
         {vert ? <rect x={fx - 0.6} y={hc.z - (hb.d * 0.3)} width={1.2} height={hb.d * 0.6} fill="#1466B0" /> : <rect y={fzz - 0.6} x={hc.x - (hb.w * 0.3)} height={1.2} width={hb.w * 0.6} fill="#1466B0" />}
         <text x={hc.x} y={hc.z - 1} textAnchor="middle" fontSize={Math.min(6, fw / 6)} fontWeight={800} fill="#132437" pointerEvents="none">ALMACÉN</text>
         <text x={hc.x} y={hc.z + Math.min(6, fw / 6)} textAnchor="middle" fontSize={Math.min(4.6, fw / 8)} fontWeight={700} fill="#64748B" pointerEvents="none">DE FÁBRICA</text>

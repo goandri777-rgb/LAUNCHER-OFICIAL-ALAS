@@ -764,6 +764,9 @@ const isoCache = new Map<number, THREE.Vector3>();
 /** Primer plano "de juego" para un vehículo elegido: mismo acimut que la vista del depósito, más bajo (unos 34°). */
 const closeFor = (base: THREE.Vector3) => new THREE.Vector3().setFromSpherical(new THREE.Spherical().setFromVector3(base).set(1, 0.98, new THREE.Spherical().setFromVector3(base).theta));
 const isoFor = (rot: number) => { const k = Math.round(rot * 1000); let v = isoCache.get(k); if (!v) isoCache.set(k, (v = k === 0 ? ISO : ISO.clone().applyAxisAngle(Y_AXIS, rot))); return v; };
+/** Vista general estándar (pedido del usuario, 9 dic 2026): girada 3 pasos (77°) a la derecha desde la isométrica
+ *  de antes, con la calle principal subiendo hacia la derecha y los depósitos mirando hacia la cámara. */
+const HOME_DIR = isoFor(-1.35);
 interface Frame { target: THREE.Vector3; zoom: number; /** ángulo de la cámara (sin dato: el estándar) */ dir?: THREE.Vector3 }
 function CameraRig({ cmd, home, panel = 0, bottom = 0, top = 0, selected, routeFrame }: { cmd: CamCmd; home: (w: number, h: number) => Frame; panel?: number; bottom?: number; top?: number; selected: string | null; routeFrame: ((w: number, h: number) => Frame) | null }) {
   const ctl = useRef<OC>(null); const { camera, size, invalidate, scene } = useThree(); const cam = camera as THREE.PerspectiveCamera;
@@ -852,18 +855,15 @@ export function WarehouseScene(p: SceneProps) {
 
   const home = (w: number, h: number): Frame => {
     if (!single) {
-      if (p.ds.warehouses.every(W => geo[W.id].street === 'main')) {
-        const xs = [...p.ds.warehouses.flatMap(W => [geo[W.id].x - W.layout.building.w / 2 - 20, geo[W.id].x + W.layout.building.w / 2 + 16]), ...(plan.props ?? []).map(propBox).flatMap(b => [b.x0 - 6, b.x1 + 6])];
-        const lo = Math.min(...xs), hi = Math.max(...xs);
-        // todos arriba de la calle (estándar): encuadre de siempre; con depósitos de los dos lados, centrado en la calle
-        const ns = p.ds.warehouses.map(W => geo[W.id].n); const both = ns.includes(1) && ns.includes(-1);
-        const zspan = both ? Math.max(...p.ds.warehouses.map(W => 2 * (geo[W.id].rz + W.layout.building.d / 2))) * 1.15 : 0;
-        return { target: new THREE.Vector3((hi + lo) / 2, 0, ROAD_Z + (both ? 0 : 30 * ns[0])), zoom: Math.max(1.5, Math.min(w, h * 1.55) / Math.max(hi - lo, zspan)) };
-      }
-      // alguno sobre una transversal: encuadre de todo lo construido
+      // todo lo construido (depósitos con su terreno y elementos del predio), medido en los ejes de la pantalla para
+      // el ángulo estándar: a lo ancho (derecha de la cámara) y a lo alto (profundidad achicada por la inclinación)
       const bs = [...p.ds.warehouses.flatMap(W => siteBoxes(W, geo[W.id])), ...(plan.props ?? []).map(propBox)];
-      const x0 = Math.min(...bs.map(b => b.x0)), x1 = Math.max(...bs.map(b => b.x1)), z0 = Math.min(ROAD_Z, ...bs.map(b => b.z0)), z1 = Math.max(ROAD_Z, ...bs.map(b => b.z1));
-      return { target: new THREE.Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2), zoom: Math.max(1.2, Math.min(w / (x1 - x0 + 30), (h * 1.55) / ((z1 - z0) * 1.1 + 30))) };
+      const hl = Math.hypot(HOME_DIR.x, HOME_DIR.z), hx = HOME_DIR.x / hl, hz = HOME_DIR.z / hl, sinE = HOME_DIR.y;
+      const pts = bs.flatMap(b => [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1]]);
+      const us = pts.map(([x, z]) => x * hz - z * hx), vs = pts.map(([x, z]) => x * hx + z * hz);
+      const u0 = Math.min(...us), u1 = Math.max(...us), v0 = Math.min(...vs), v1 = Math.max(...vs); const uc = (u0 + u1) / 2, vc = (v0 + v1) / 2;
+      // el cartel de cada depósito sobresale arriba: se deja aire de más en lo alto
+      return { target: new THREE.Vector3(uc * hz + vc * hx, 0, -uc * hx + vc * hz), zoom: Math.max(1.2, Math.min(w / (u1 - u0 + 24), h / ((v1 - v0) * sinE + 60))), dir: HOME_DIR };
     }
     const g = geo[single.id]; const b = single.layout.building;
     // el depósito protagonista: fachada, muelles y patio ocupan la pantalla (la cámara lo mira desde su calle)
@@ -911,7 +911,7 @@ export function WarehouseScene(p: SceneProps) {
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow position={[0, -0.02, 0]} geometry={UNIT_PLANE} scale={[2400, 2400, 1]} material={lamMat('#F0F3F8')} />
       {p.ds.warehouses.map(W => <Site key={W.id} p={ps} W={W} detail={p.scope === W.id} actors={!single || p.scope === W.id} g={geo[W.id]} forkMap={forkMap} baked={T.shadow === 0} />)}
       <Streets plan={plan} geo={geo} />
-      <Props plan={plan} />
+      <Props plan={plan} pins={!single} />
       <TransitTrucks ds={p.ds} sel={p.selected} onSelect={p.onSelect} />
       {route && <Route r={route} />}
       <CameraRig cmd={p.cmd} home={home} panel={p.panelRight} bottom={p.panelBottom} top={p.panelTop} selected={p.selected} routeFrame={routeFrame} />
