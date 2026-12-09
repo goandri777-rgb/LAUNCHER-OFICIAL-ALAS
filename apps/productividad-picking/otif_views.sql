@@ -43,7 +43,8 @@ select
   e.ts_empaque,
   e.ts_transporte,    -- primera asignación de transporte
   e.ts_entrega,       -- ÚLTIMA entrega al cliente (cierra el pedido)
-  e.ult_etapa
+  e.ult_etapa,
+  e.ts_entrega_primera  -- PRIMERA entrega al cliente (opción "1ª entrega"); va al final: create or replace solo agrega columnas al final
 from public.otif_pedidos p
 left join public.otif_regiones r on r.region_cod = p.region_cod
 left join lateral (
@@ -69,7 +70,8 @@ left join lateral (
     min(y.ts_empaque)                               as ts_empaque,
     min(y.ts_transporte)                            as ts_transporte,
     max(y.ts_entrega)                               as ts_entrega,
-    min(y.ult_etapa)                                as ult_etapa
+    min(y.ult_etapa)                                as ult_etapa,
+    min(y.ts_entrega)                               as ts_entrega_primera
   from public.otif_entregas y
   where y.doc_vtas = p.doc_vtas
 ) e on true;

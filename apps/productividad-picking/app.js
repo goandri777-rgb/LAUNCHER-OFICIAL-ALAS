@@ -229,12 +229,23 @@
   }
   // Pedidos de la vista para [d1, d2) en tramos de 1 día (4 en paralelo), en orden de fecha y pedido
   async function pedidosRango(d1, d2, alPag) {
+    if (COLS_PRI) {
+      try { return await pedidosRangoCols(d1, d2, alPag, COLS + ',ts_entrega_primera'); }
+      catch (e) {
+        // La vista todavía no tiene la columna (falta correr otif_views.sql): se sigue sin "1ª entrega"
+        if (e && (e.code === '42703' || /ts_entrega_primera/.test(e.message || ''))) { COLS_PRI = false; console.warn('[OTIF] Falta ts_entrega_primera en otif_v_pedidos: correr otif_views.sql'); }
+        else throw e;
+      }
+    }
+    return pedidosRangoCols(d1, d2, alPag, COLS);
+  }
+  async function pedidosRangoCols(d1, d2, alPag, cols) {
     var dias = [], a = new Date(d1), b = new Date(d2);
     for (var t = a.getTime(); t < b.getTime(); t += 86400000) dias.push([new Date(t).toISOString(), new Date(Math.min(t + 86400000, b.getTime())).toISOString()]);
     var partes = new Array(dias.length);
     for (var i = 0; i < dias.length; i += 4) {
       await Promise.all(dias.slice(i, i + 4).map(function (d, k) {
-        return paginar(function () { return DB.from('otif_v_pedidos').select(COLS).gte('fecha_carga', d[0]).lt('fecha_carga', d[1]).order('doc_vtas'); }, alPag)
+        return paginar(function () { return DB.from('otif_v_pedidos').select(cols).gte('fecha_carga', d[0]).lt('fecha_carga', d[1]).order('doc_vtas'); }, alPag)
           .then(function (rows) { partes[i + k] = rows; });
       }));
     }
@@ -263,6 +274,7 @@
     if (!CUR || MONTHS.indexOf(CUR) < 0) CUR = MONTHS[MONTHS.length - 1] || null;
   }
   var COLS = 'n_prod,doc_vtas,fecha_carga,clase_doc,cond_exp,region_cod,region_nombre,departamento,zona,cliente_cod,cliente_nombre,vendedor_cod,vendedor_nombre,n_lineas,n_completas,n_sin_entrega,monto_pedido,n_entregas,n_entregadas,n_no_entregado,almacen,ts_factura,ts_creacion,ts_control,ts_empaque,ts_transporte,ts_entrega,ult_etapa';
+  var COLS_PRI = true;   // se apaga solo si la vista no trae ts_entrega_primera
   // Caché por mes: { rows, mot, evs }. Se llena en la precarga inicial; cargarBase la vacía.
   var MCACHE = {}, INFL = {}, GEN = 0;
   async function cargarMes(alProg) {
@@ -346,8 +358,9 @@
     gsap.fromTo(filas, { opacity: 0, scale: .7 }, { opacity: 1, scale: 1, duration: .4, stagger: .03, delay: .2, ease: 'back.out(2.4)', clearProps: 'transform,opacity' });
   }
   /* Opciones globales (barra superior): "Con autorización" y "Producción" */
-  var OPC = (function () { try { var v = JSON.parse(localStorage.getItem('otif_opc') || '{}'); return { autor: !!v.autor, prod: !!v.prod, sc: v.sc !== false }; } catch (e) { return { autor: false, prod: false, sc: true }; } })();
-  function cfgEfectiva() { return Object.assign({}, CFG || {}, { medir_desde: OPC.autor ? 'carga' : 'creacion', sin_cerrar_a_tiempo: OPC.sc }); }
+  var OPC = (function () { try { var v = JSON.parse(localStorage.getItem('otif_opc') || '{}'); return { autor: !!v.autor, prod: !!v.prod, sc: v.sc !== false, pri: v.pri !== false }; } catch (e) { return { autor: false, prod: false, sc: true, pri: true }; } })();
+  // pri: el plazo se mide hasta la PRIMERA entrega al cliente; el saldo que llega después cuenta como incompleto
+  function cfgEfectiva() { return Object.assign({}, CFG || {}, { medir_desde: OPC.autor ? 'carga' : 'creacion', sin_cerrar_a_tiempo: OPC.sc, medir_hasta: OPC.pri ? 'primera' : 'ultima' }); }
   function guardarOpc() { try { localStorage.setItem('otif_opc', JSON.stringify(OPC)); } catch (e) {} }
   // Recalcula todo lo que está en memoria con la regla nueva (sin volver a pedir datos)
   function reevaluarTodo() {
@@ -415,6 +428,7 @@
         '<label class="opc__i" data-tip="Medir desde que se carga el pedido"><input type="checkbox" id="opcAutor"' + (OPC.autor ? ' checked' : '') + '><span class="opc__b"><i></i></span><span>Con autorización</span></label>' +
         '<label class="opc__i" data-tip="Solo artículos FA / FAA"><input type="checkbox" id="opcProd"' + (OPC.prod ? ' checked' : '') + '><span class="opc__b"><i></i></span><span>Producción</span></label>' +
         '<label class="opc__i" data-tip="Salieron sin entrega registrada: se toman a tiempo"><input type="checkbox" id="opcSc"' + (OPC.sc ? ' checked' : '') + '><span class="opc__b"><i></i></span><span>Sin cerrar a tiempo</span></label>' +
+        '<label class="opc__i" data-tip="Plazo hasta la primera entrega; lo que llega después cuenta como incompleto"><input type="checkbox" id="opcPri"' + (OPC.pri ? ' checked' : '') + '><span class="opc__b"><i></i></span><span>1ª entrega</span></label>' +
       '</div></div>' +
       '<div class="tb3__right">' +
         '<div class="mpick" id="mPick"><button type="button" class="mpick__btn" id="mPickBtn" aria-haspopup="true" aria-expanded="false">' + IC_CAL + '<span id="mnCur">' + esc(periodoLbl()) + '</span>' + IC_CHEV + '</button></div>' +
@@ -448,16 +462,17 @@
       inp.addEventListener('change', function () {
         OPC[k2] = inp.checked; guardarOpc();
         var lab = inp.closest('.opc__i'); if (GS && lab) gsap.fromTo(q('.opc__b', lab), { scale: .8 }, { scale: 1, duration: .4, ease: 'back.out(3)', clearProps: 'transform' });
-        if (k2 === 'autor' || k2 === 'sc') {
+        if (k2 === 'autor' || k2 === 'sc' || k2 === 'pri') {
           qa('#opcBar input').forEach(function (x) { x.disabled = true; });
           conProgreso('Recalculando los pedidos', function (prog) { return reevaluarPorPartes(prog).then(function () { renderPagina(false); }); }).then(function () { qa('#opcBar input').forEach(function (x) { x.disabled = false; }); });
         } else conCarga(function () { renderPagina(false); });
-        toast(k2 === 'autor' ? (OPC.autor ? 'Desde que se carga el pedido' : 'Desde que se crea la entrega') : k2 === 'sc' ? (OPC.sc ? 'Sin cerrar: se toman a tiempo' : 'Sin cerrar: fuera de la cuenta') : (OPC.prod ? 'Solo producción · FA / FAA' : 'Todos los pedidos'));
+        toast(k2 === 'autor' ? (OPC.autor ? 'Desde que se carga el pedido' : 'Desde que se crea la entrega') : k2 === 'sc' ? (OPC.sc ? 'Sin cerrar: se toman a tiempo' : 'Sin cerrar: fuera de la cuenta') : k2 === 'pri' ? (OPC.pri ? 'Plazo hasta la primera entrega' : 'Plazo hasta la última entrega') : (OPC.prod ? 'Solo producción · FA / FAA' : 'Todos los pedidos'));
       });
     };
     var ia = q('#opcAutor'), ip = q('#opcProd');
     if (ia) cambiarOpc(ia, 'autor'); if (ip) cambiarOpc(ip, 'prod');
     var isc = q('#opcSc'); if (isc) cambiarOpc(isc, 'sc');
+    var ipr = q('#opcPri'); if (ipr) cambiarOpc(ipr, 'pri');
   }
 
   /* ── Selector de mes: grilla con los 12 meses del año ──
@@ -809,7 +824,7 @@
       '<div class="ot-blue alt ex-card">' +
         '<div class="ot-lbl">¿Qué se mide en cada pedido?</div>' +
         '<div class="ex-rules">' +
-          '<div class="ex-r"><i>' + ICO.reloj + '</i><div><b>A tiempo</b><span>' + (OPC.autor ? 'Desde que se <u>carga el pedido</u>' : 'Desde que se <u>crea la entrega</u>') + ' hasta la última entrega al cliente, en horario laboral, dentro del plazo de su departamento o zona' + (slaN ? ' (promedio ' + plazo(Math.round(slaS / slaN * 10) / 10) + ')' : '') + '.</span></div><strong>' + pf(g.pOt) + '</strong></div>' +
+          '<div class="ex-r"><i>' + ICO.reloj + '</i><div><b>A tiempo</b><span>' + (OPC.autor ? 'Desde que se <u>carga el pedido</u>' : 'Desde que se <u>crea la entrega</u>') + (OPC.pri ? ' hasta la <u>primera entrega</u> al cliente (lo que llega después cuenta como incompleto)' : ' hasta la última entrega al cliente') + ', en horario laboral, dentro del plazo de su departamento o zona' + (slaN ? ' (promedio ' + plazo(Math.round(slaS / slaN * 10) / 10) + ')' : '') + '.</span></div><strong>' + pf(g.pOt) + '</strong></div>' +
           '<div class="ex-r"><i>' + ICO.caja + '</i><div><b>Completo</b><span>Todas las líneas entregadas y facturadas con la cantidad pedida. Un solo artículo que falte lo deja incompleto.</span></div><strong>' + pf(g.pIn) + '</strong></div>' +
           '<div class="ex-r ex-r--out"><i>' + ICO.fuera + '</i><div><b>Fuera de la cuenta</b><span>Todavía no se pueden juzgar: ' + nf(sinCerrar) + ' con entregas sin cerrar en SAP y ' + nf(sinDesp) + ' sin despachar.</span></div><strong>' + nf(sinCerrar + sinDesp) + '</strong></div>' +
         '</div>' +
@@ -3745,7 +3760,7 @@
         '<span class="dw-tag">' + SV('<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0113 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.2"/>') + esc(tCase(p.region_nombre || p.departamento)) + ' · ' + esc(p.zona) + '</span>' +
         '<span class="dw-tag">' + SV('<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.7 3.6-5.6 7-5.6s6.2 1.9 7 5.6"/>') + esc(p.vendedor_nombre || '—') + '</span>' +
         '<span class="dw-tag">' + STG_ICO.tra + 'Cond. ' + esc(p.cond_exp || '—') + ' · ' + esc(COND_TXT[p.cond_exp] || '') + '</span></div>' +
-        (o.ciclo != null ? '<div class="dw-plazo"><div class="dw-plazo__hd"><span>Ciclo carga → ' + (o.retiro ? 'factura (retira el cliente)' : 'entrega') + '</span><b class="' + (o.ot ? 'okt' : 'badt') + '">' + tiempo(o.ciclo) + '</b></div>' +
+        (o.ciclo != null ? '<div class="dw-plazo"><div class="dw-plazo__hd"><span>Ciclo carga → ' + (o.retiro ? 'factura (retira el cliente)' : o.primera ? '1ª entrega (el resto llegó después)' : 'entrega') + '</span><b class="' + (o.ot ? 'okt' : 'badt') + '">' + tiempo(o.ciclo) + '</b></div>' +
           '<div class="dw-plazo__bar"><span style="background:' + (o.ot ? '#16a34a' : '#dc2626') + '" data-w="' + Math.min(100, o.ciclo / Math.max(o.sla * 1.6, o.ciclo) * 100).toFixed(1) + '"></span><em style="left:' + (o.sla / Math.max(o.sla * 1.6, o.ciclo) * 100).toFixed(1) + '%"><i>Plazo ' + plazo(o.sla) + '</i></em></div></div>' : '') +
         '<section class="dw-card"><div class="dw-sec">' + SV('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>') + 'Línea de tiempo</div><div class="tl" id="dwTl"><div class="ot-loading" style="padding:24px"><div class="ot-loading__ring"></div></div></div></section>' +
         '<section class="dw-card"><div class="dw-sec">' + STG_ICO.tra + 'Entregas</div><div id="dwEnt"></div></section>' +
@@ -3784,7 +3799,9 @@
       // línea de tiempo (primera vez que ocurre cada etapa; entrega = la última)
       var minOf = function (k) { var v = ents.map(function (e) { return e[k]; }).filter(Boolean).sort(); return v[0] || null; };
       var maxOf = function (k) { var v = ents.map(function (e) { return e[k]; }).filter(Boolean).sort(); return v.length === ents.length && v.length ? v[v.length - 1] : null; };
-      var hitos = [['Pedido cargado', p.fecha_carga], ['Entrega creada', minOf('ts_creacion')], ['Control', minOf('ts_control')], ['Empaque', minOf('ts_empaque')], ['Factura', minOf('ts_factura')], ['Sale en transporte', minOf('ts_transporte')], ['Entregado al cliente', maxOf('ts_entrega')]];
+      // Con "1ª entrega" el último hito es la PRIMERA llegada (la que mide el plazo); si no, la última
+      var priEnt = !!(o && o.primera), ultEnt = maxOf('ts_entrega'), finEnt = priEnt ? minOf('ts_entrega') : ultEnt;
+      var hitos = [['Pedido cargado', p.fecha_carga], ['Entrega creada', minOf('ts_creacion')], ['Control', minOf('ts_control')], ['Empaque', minOf('ts_empaque')], ['Factura', minOf('ts_factura')], ['Sale en transporte', minOf('ts_transporte')], [priEnt ? '1ª entrega al cliente' : 'Entregado al cliente', finEnt]];
       var prev = null;
       var TL_ICO = [STG_ICO.lib, STG_ICO.pre, SV('<path d="M9 11l2.5 2.5L16 9"/><rect x="4" y="4" width="16" height="16" rx="3"/>'), SV('<path d="M3.5 8L12 3.5 20.5 8v8L12 20.5 3.5 16z"/><path d="M3.5 8L12 12.5 20.5 8M8 5.8l8.5 4.6"/>'), STG_ICO.fac, STG_ICO.tra, SV('<path d="M20 6L9 17l-5-5"/>')];
       var ultimo = -1; hitos.forEach(function (h, i) { if (h[1]) ultimo = i; });
@@ -3797,7 +3814,7 @@
           if (i === 6 && hitos[5][1] && o && o.sla != null) {
             // Reparto = salida → llegada de la MISMA entrega. Con varias entregas, se toma el viaje más largo
             // (antes: primera salida → última llegada, que sumaba la espera de las entregas que salieron después)
-            var viajes = ents.filter(function (e) { return e.ts_transporte && e.ts_entrega; }).map(function (e) { return { e: e.entrega, j: CALC.jornadas(CALC.aMin(e.ts_transporte), CALC.aMin(e.ts_entrega)) }; });
+            var viajes = ents.filter(function (e) { return e.ts_transporte && e.ts_entrega && (!priEnt || e.ts_entrega === finEnt); }).map(function (e) { return { e: e.entrega, j: CALC.jornadas(CALC.aMin(e.ts_transporte), CALC.aMin(e.ts_entrega)) }; });
             var largo = viajes.sort(function (a2, b2) { return b2.j - a2.j; })[0];
             var jr = largo ? largo.j : j, fuera = jr > o.sla + 1e-9;
             var tit = (viajes.length > 1 ? viajes.length + ' entregas · viaje más largo ' + tiempo(jr, true) + ' (entrega ' + largo.e + ')' : 'Reparto: ' + tiempo(jr, true)) + ' · plazo del pedido ' + plazo(o.sla) + ' (' + (o.p.zona || '') + (o.p.departamento ? ' · ' + o.p.departamento : '') + ')';
@@ -3809,6 +3826,13 @@
         var sub = h[1] ? fechaHora(h[1]) : i < ultimo ? '<span title="La etapa no quedó registrada en SAP">Sin registro</span>' : 'Pendiente';
         return '<div class="tl2-it' + est + (i < ultimo ? ' pasa' : '') + (i > 0 && i <= ultimo ? ' llega' : '') + '"><div class="tl2-ic">' + TL_ICO[i] + '</div><div class="tl2-tx"><b>' + esc(h[0]) + '</b><small>' + sub + '</small></div>' + dlt + '</div>';
       }).join('');
+      // Pedido en varias entregas: deja a la vista cuándo llegó la primera y cuándo la última
+      var llegadas = ents.filter(function (e) { return e.ts_entrega; }).sort(function (a2, b2) { return a2.ts_entrega < b2.ts_entrega ? -1 : 1; });
+      if (llegadas.length > 1 && llegadas[0].ts_entrega !== llegadas[llegadas.length - 1].ts_entrega) {
+        var ul = llegadas[llegadas.length - 1];
+        el2.insertAdjacentHTML('afterend', '<div class="tl-nota">' + SV('<circle cx="12" cy="12" r="8.5"/><path d="M12 8v4M12 16h.01"/>') + '<span><b>' + llegadas.length + ' entregas.</b> La 1ª llegó el ' + fechaHora(llegadas[0].ts_entrega) + '; la última (' + esc(ul.entrega) + (ul.ts_creacion ? ', creada el ' + fechaHora(ul.ts_creacion) : '') + ') el ' + fechaHora(ul.ts_entrega) + '. ' +
+          (priEnt ? 'El plazo se mide con la 1ª; lo que llegó después cuenta como incompleto.' : 'El plazo se mide con la última.') + '</span></div>');
+      }
       q('#dwEnt', bd).innerHTML = '<table class="ot-tbl dw-tbl"><thead><tr><th>Entrega</th><th>Alm.</th><th>Etapa</th><th>Chofer</th><th>Entregado</th></tr></thead><tbody>' +
         ents.map(function (e) { return '<tr><td class="b">' + esc(e.entrega) + '</td><td>' + esc(e.almacen || '—') + '</td><td>' + etapaChip(e) + '</td><td>' + esc(e.usuario_transp || '—') + '</td><td>' + fechaHora(e.ts_entrega) + '</td></tr>'; }).join('') +
         (ents.length ? '' : '<tr><td colspan="5" class="mute">Ninguna entrega: el pedido no se despachó.</td></tr>') + '</tbody></table>';

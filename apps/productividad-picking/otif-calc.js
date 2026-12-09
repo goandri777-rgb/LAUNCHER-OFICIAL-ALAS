@@ -9,6 +9,8 @@
  *  - Solo cuentan las clases de documento incluidas (ZCRE, ZCOS).
  *  - Pedido EVALUADO = todas sus entregas tienen fecha de entrega.
  *  - A tiempo  = horas hábiles (carga → ÚLTIMA entrega) <= SLA.
+ *    Con medir_hasta = 'primera': hasta la PRIMERA entrega al cliente; lo que
+ *    llega después (saldo sin stock) cuenta como INCOMPLETO, no como tarde.
  *  - Completo  = todas sus líneas entregadas y facturadas.
  *  - Sin despacho = ninguna entrega (todas las líneas rechazadas).
  *  - Entrega en etapa 06 (no entregado) = evaluado como FUERA DE PLAZO.
@@ -90,11 +92,14 @@
       // Retira el cliente / salón (08, 09): el reloj corta cuando el pedido quedó
       // listo para retirar (factura). Lo que tarde el cliente en buscarlo no es logística.
       var fin = ent, fac0 = aMin(p.ts_factura);
+      // 1ª entrega: el reloj corta cuando el cliente recibió la primera parte.
+      // Si la vista todavía no trae ts_entrega_primera, sigue midiendo hasta la última.
+      if (cfg.medir_hasta === 'primera') { var pri = aMin(p.ts_entrega_primera); if (pri != null && pri <= ent) { fin = pri; o.primera = p.n_entregas > 1 && pri < ent; } }
       // Inicio del reloj: 'carga' (pedido cargado, incluye la autorización) o 'creacion' (entrega creada)
       var ini = car;
-      if (cfg.medir_desde === 'creacion') { var cr = aMin(p.ts_creacion); if (cr != null && cr >= car && cr <= ent) ini = cr; }
+      if (cfg.medir_desde === 'creacion') { var cr = aMin(p.ts_creacion); if (cr != null && cr >= car && cr <= fin) ini = cr; }
       o.inicio = ini;
-      if (retiro.has(p.cond_exp) && fac0 != null && fac0 >= ini && fac0 <= ent) { fin = fac0; o.retiro = true; }
+      if (retiro.has(p.cond_exp) && fac0 != null && fac0 >= ini && fac0 <= fin) { fin = fac0; o.retiro = true; o.primera = false; }
       o.ciclo = jornadas(ini, fin);
       o.ot = o.ciclo <= o.sla + 1e-9;
       o.otif = o.ot && o.inf;
@@ -102,7 +107,7 @@
       // carga → entrega creada → control → factura → transporte → entrega al cliente.
       // Si falta una etapa (ej. retira el cliente, sin transporte) el tramo siguiente
       // arranca desde la última etapa disponible.
-      var marcas = [['car', car], ['lib', aMin(p.ts_creacion)], ['pre', aMin(p.ts_control)], ['fac', aMin(p.ts_factura)], ['tra', aMin(p.ts_transporte)], ['rep', ent]];
+      var marcas = [['car', car], ['lib', aMin(p.ts_creacion)], ['pre', aMin(p.ts_control)], ['fac', aMin(p.ts_factura)], ['tra', aMin(p.ts_transporte)], ['rep', fin]];
       if (o.retiro) marcas = marcas.slice(0, 4);   // sin transporte ni reparto: retira el cliente
       var prev = car;
       for (var i = 1; i < marcas.length; i++) {
