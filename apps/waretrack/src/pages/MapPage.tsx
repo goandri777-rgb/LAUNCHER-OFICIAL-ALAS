@@ -104,23 +104,26 @@ export function MapPage({ active = true }: { active?: boolean }) {
   const panelKey = sel ?? (single ? 'site' : 'all');
   // panel de stock: entra al terminar el zoom a un depósito; al volver al mapa sale mientras la cámara se aleja
   const [sheet, setSheet] = useState<WarehouseId | null>(null); const sheetCtl = useRef<SheetCtl | null>(null); const prevScope = useRef(scope);
+  // mientras la cámara viaja al depósito no se muestra el panel lateral (pedido del usuario): solo el zoom y después el stock
+  const [zooming, setZooming] = useState(false);
   const closeSheet = useCallback(() => { const c = sheetCtl.current; if (c) c.exit(() => setSheet(null)); else setSheet(null); }, []);
   useEffect(() => {
     const was = prevScope.current; prevScope.current = scope;
-    if (!active) { setSheet(null); return; }
-    if (scope === 'ALL') { closeSheet(); return; }
+    if (!active) { setSheet(null); setZooming(false); return; }
+    if (scope === 'ALL') { setZooming(false); closeSheet(); return; }
     if (scope === was) return;
-    const t = setTimeout(() => { set({ mapSel: null }); setSheet(scope as WarehouseId); }, reduced() ? 0 : SHEET_AT); return () => clearTimeout(t);
+    setZooming(true);
+    const t = setTimeout(() => { set({ mapSel: null }); setSheet(scope as WarehouseId); setZooming(false); }, reduced() ? 0 : SHEET_AT); return () => clearTimeout(t);
   }, [scope, active]); // eslint-disable-line react-hooks/exhaustive-deps
   const backToMap = useCallback(() => { closeSheet(); set({ scope: 'ALL', mapSel: null }); }, [closeSheet, set]);
   const openStock = useCallback((wh: WarehouseId) => setSheet(wh), []);
-  const dim = sheet ? 'pointer-events-none opacity-0' : 'opacity-100';
+  const dim = sheet || zooming ? 'pointer-events-none opacity-0' : 'opacity-100';
 
   return (
     <div ref={root} className="relative h-full min-h-[640px] overflow-hidden">
       <div className="absolute inset-0 isolate"><WarehouseScene active={active} ds={ds} scope={scope} intel={intel} interior={interior} visible={visible} status={status} selected={sel} onSelect={onSelect} cmd={cmd} highlight={highlight} panelRight={372} panelBottom={16} panelTop={156} /></div>
       {/* capa de inteligencia */}
-      <div className={`pointer-events-none absolute bottom-5 left-0 right-[372px] transition-opacity duration-300 flex flex-col-reverse items-center gap-2 px-4 max-xl:right-0 2xl:right-0 ${sheet ? 'opacity-0 [&_*]:!pointer-events-none' : '[&>*]:pointer-events-auto'}`}><div className="flex items-center gap-2">{ds.mode === 'demo' && <SimControls />}<NightControls />{single && 
+      <div className={`pointer-events-none absolute bottom-5 left-0 right-[372px] transition-opacity duration-300 flex flex-col-reverse items-center gap-2 px-4 max-xl:right-0 2xl:right-0 ${sheet || zooming ? 'opacity-0 [&_*]:!pointer-events-none' : '[&>*]:pointer-events-auto'}`}><div className="flex items-center gap-2">{ds.mode === 'demo' && <SimControls />}<NightControls />{single && 
         <div data-anim className="flex items-center gap-1 rounded-2xl bg-white/95 p-1 shadow-card ring-1 ring-ink-200">
           <button onClick={() => { const on = !intel; setIntel(on); if (on) setInterior(true); }} className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[12.5px] font-bold transition ${intel ? 'bg-brand-600 text-white' : 'text-ink-700 hover:bg-ink-100'}`}><Layers3 size={15} />Mapa de inteligencia</button>
           <button onClick={() => setInterior(!interior)} className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[12.5px] font-bold text-ink-700 hover:bg-ink-100">{interior ? <EyeOff size={15} /> : <Eye size={15} />}{interior ? 'Ver techo' : 'Ver interior'}</button>
