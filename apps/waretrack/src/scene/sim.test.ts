@@ -10,18 +10,18 @@ const base = demoDataset('2026-12-04');
 const std = defaultPlan(base);
 const PLANS: [string, SitePlan][] = [
   ['plano estándar', std],
-  ['Luque-Sanber abajo de la calle', { road: { from: -300, to: 260 }, cross: [{ id: 'c1', x: 180, up: 175, down: 60 }], sites: { CEN: { x: -57, side: 'arriba', tower: 'izq' }, LSB: { x: 80, side: 'abajo', tower: 'der' } } }],
-  ['los dos portones del mismo lado del mapa', { road: { from: -280, to: 280 }, cross: [], sites: { CEN: { x: -57, side: 'arriba', tower: null }, LSB: { x: -150, side: 'abajo', tower: null } } }],
+  ['Luque-Sanber abajo de la calle', { road: { from: -300, to: 260 }, cross: [{ id: 'c1', x: 180, up: 175, down: 60 }], sites: { CEN: { x: -58, side: 'arriba', tower: 'izq' }, LSB: { x: 80, side: 'abajo', tower: 'der' } } }],
+  ['los dos portones del mismo lado del mapa', { road: { from: -280, to: 280 }, cross: [], sites: { CEN: { x: -58, side: 'arriba', tower: null }, LSB: { x: -150, side: 'abajo', tower: null } } }],
   ['Central abajo, Luque-Sanber arriba lejos', { road: { from: -280, to: 280 }, cross: [], sites: { CEN: { x: -120, side: 'abajo', tower: null }, LSB: { x: 150, side: 'arriba', tower: 'izq' } } }],
-  ['avenida de 4 carriles con rotonda', { road: { from: -280, to: 280, lanes: 4 }, cross: [{ id: 'c1', x: 0, up: 175, down: 0, round: true }], sites: { CEN: { x: -70, side: 'arriba', tower: 'izq' }, LSB: { x: 49, side: 'arriba', tower: null } } }],
-  ['Luque-Sanber girado 90° sobre la transversal', { road: { from: -280, to: 280 }, cross: [{ id: 'c1', x: 0, up: 175, down: 0 }], sites: { CEN: { x: -57, side: 'arriba', tower: 'izq' }, LSB: { x: 49, side: 'arriba', tower: null, street: 'c1', at: -110, cside: 'der' } } }],
+  ['avenida de 4 carriles con rotonda', { road: { from: -280, to: 280, lanes: 4 }, cross: [{ id: 'c1', x: 0, up: 175, down: 0, round: true }], sites: { CEN: { x: -70, side: 'arriba', tower: 'izq' }, LSB: { x: 52, side: 'arriba', tower: null } } }],
+  ['Luque-Sanber girado 90° sobre la transversal', { road: { from: -280, to: 280 }, cross: [{ id: 'c1', x: 0, up: 175, down: 0 }], sites: { CEN: { x: -58, side: 'arriba', tower: 'izq' }, LSB: { x: 49, side: 'arriba', tower: null, street: 'c1', at: -110, cside: 'der' } } }],
   ['Central en la punta de la transversal (plano del usuario)', { road: { from: -280, to: 220 }, cross: [{ id: 'c1', x: 120, up: 170, down: 0 }], sites: { CEN: { x: 0, side: 'arriba', tower: 'izq', street: 'c1', at: -1, head: true }, LSB: { x: -90, side: 'arriba', tower: null } },
     props: [{ id: 'f1', kind: 'fabrica', x: 162, z: 0, w: 50, d: 34 }, { id: 'k1', kind: 'corporativo', x: 150, z: -50, w: 24, d: 14 }, { id: 'm1', kind: 'muralla', x: 150, z: 40, w: 110, d: 0.8 }] }],
   ['portones a la izquierda (Central en la punta, Luque-Sanber en la principal)', { road: { from: -280, to: 220 }, cross: [{ id: 'c1', x: 120, up: 170, down: 0 }], sites: { CEN: { x: 0, side: 'arriba', tower: 'der', street: 'c1', at: -1, head: true, gate: 'izq' }, LSB: { x: -90, side: 'arriba', tower: null, gate: 'izq' } } }],
-  ['Luque-Sanber girado con portón a la izquierda', { road: { from: -280, to: 280 }, cross: [{ id: 'c1', x: 0, up: 175, down: 0 }], sites: { CEN: { x: -57, side: 'arriba', tower: 'izq' }, LSB: { x: 49, side: 'arriba', tower: null, street: 'c1', at: -110, cside: 'der', gate: 'izq' } } }],
+  ['Luque-Sanber girado con portón a la izquierda', { road: { from: -280, to: 280 }, cross: [{ id: 'c1', x: 0, up: 175, down: 0 }], sites: { CEN: { x: -58, side: 'arriba', tower: 'izq' }, LSB: { x: 49, side: 'arriba', tower: null, street: 'c1', at: -110, cside: 'der', gate: 'izq' } } }],
   ['portón en el medio del frente (Central en la punta)', { road: { from: -280, to: 220 }, cross: [{ id: 'c1', x: 120, up: 170, down: 0 }], sites: { CEN: { x: 0, side: 'arriba', tower: 'izq', street: 'c1', at: -1, head: true, gateX: 0 }, LSB: { x: -90, side: 'arriba', tower: null, gateX: -8 } } }],
-  ['portón corrido a un tercio del frente', { road: { from: -280, to: 280 }, cross: [], sites: { CEN: { x: -57, side: 'arriba', tower: 'izq', gateX: 9 }, LSB: { x: 120, side: 'abajo', tower: null, gateX: -15 } } }],
-  ['Central girado con rotonda en avenida', { road: { from: -280, to: 280, lanes: 4 }, cross: [{ id: 'c1', x: 60, up: 175, down: 160, round: true }], sites: { CEN: { x: -57, side: 'arriba', tower: 'izq', street: 'c1', at: 80, cside: 'izq' }, LSB: { x: -60, side: 'arriba', tower: null } } }],
+  ['portón corrido a un tercio del frente', { road: { from: -280, to: 280 }, cross: [], sites: { CEN: { x: -58, side: 'arriba', tower: 'izq', gateX: 9 }, LSB: { x: 120, side: 'abajo', tower: null, gateX: -15 } } }],
+  ['Central girado con rotonda en avenida', { road: { from: -280, to: 280, lanes: 4 }, cross: [{ id: 'c1', x: 60, up: 175, down: 160, round: true }], sites: { CEN: { x: -58, side: 'arriba', tower: 'izq', street: 'c1', at: 80, cside: 'izq' }, LSB: { x: -60, side: 'arriba', tower: null } } }],
 ];
 /** ¿Se pisan dos camiones? (rectángulos orientados, con un margen chico). */
 function overlap(a: Drive, b: Drive) {
@@ -39,11 +39,11 @@ function overlap(a: Drive, b: Drive) {
 describe('plano del predio', () => {
   it('el plano estándar ubica los depósitos como siempre', () => {
     const g = siteGeo(base);
-    expect([g.CEN.x, g.CEN.endL, g.LSB.x, g.LSB.endL]).toEqual([-57, -215, 49, 223]);
+    expect([g.CEN.x, g.CEN.endL, g.LSB.x, g.LSB.endL]).toEqual([-58, -214, 50, 222]); // 9 dic 2026: calles más anchas, depósitos 1 más afuera del cruce
     // el patio crece con la escala de los vehículos (K): Central queda más atrás de la calle, a la misma x
-    expect(g.CEN.z).toBeCloseTo(7.5 - 26 * (K - 1));
+    expect(g.CEN.z).toBeCloseTo(7.5 - 26 * (K - 1) - (6.2 - 5.3)); // y la calle principal más ancha (media calzada 6,2)
   });
-  it('los planos de prueba no tienen errores', () => { for (const [, p] of PLANS) expect(planIssues(base, p).filter(i => i.level === 'error')).toEqual([]); });
+  it('los planos de prueba no tienen errores', () => { for (const [n, p] of PLANS) expect([n, planIssues(base, p).filter(i => i.level === 'error')]).toEqual([n, []]); });
   it('en la punta: el portón queda en el final de la transversal, de frente a la calle', () => {
     const user = PLANS.find(([n]) => n.includes('plano del usuario'))![1]; const g = siteGeo(base, user).CEN;
     expect(g.gate.x).toBeCloseTo(120); expect(g.gate.z).toBeCloseTo(62 - 170); expect(g.head).toBeTruthy();

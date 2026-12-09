@@ -50,7 +50,7 @@ export interface SceneProps {
  * racks quedan a escala real para que entren en los pasillos. */
 /* Paleta maqueta (5 dic 2026): azul intenso para edificios, blanco para fachadas, gris muy claro para el pavimento,
  * amarillo para autoelevadores y demarcación. Sin negros dominantes. */
-const C = { rack: '#2F62D6', beam: '#F59E2E', dim: '#DCE2EA', yellow: '#F7C21B', road: '#CDD2EC', walk: '#F9FAFC', ground: '#F2F4F8', lot: '#DCDFE4', yard: '#D3D7DD' }; // terreno y patio grises alrededor de los almacenes (pedido 9 dic 2026)
+const C = { rack: '#2F62D6', beam: '#F59E2E', dim: '#DCE2EA', yellow: '#F7C21B', road: '#A9B0BB', walk: '#F9FAFC', ground: '#F2F4F8', lot: '#DCDFE4', yard: '#D3D7DD' }; // terreno y patio grises alrededor de los almacenes (pedido 9 dic 2026)
 const BLUE = '#3A6CE0', WHITE = '#F5F7FB';
 const RANK: StockStatus[] = ['CRITICO', 'SOBRESTOCK', 'SIN_MOVIMIENTO', 'BAJA', 'ALTA', 'NORMAL', 'SIN_HISTORIAL'];
 const worst = (a: StockStatus, b: StockStatus) => (RANK.indexOf(a) <= RANK.indexOf(b) ? a : b);
@@ -706,6 +706,8 @@ function Streets({ plan, geo }: { plan: SitePlan; geo: Record<string, SiteGeo> }
   const walkStart = (c: PlanCross) => (c.round ? Math.sqrt(pave * pave - (CROSS.hw + WALK) ** 2) + 0.4 : hw + WALK + 1.3);
   return <Batch>
     <Plane p={[(from + to) / 2, 0.02, ROAD_Z]} s={[L, 2 * hw]} map={roadTex} color={C.road} lam />
+    {/* líneas de borde de calzada, blancas y continuas (se cortan en los cruces y rotondas, como las veredas) */}
+    {walks.map(({ s, a, b }) => b - a > 2 && <Box key={`eb${s}${a}`} p={[(a + b) / 2, 0.05, ROAD_Z + s * (hw - 0.5)]} s={[b - a, 0.02, 0.2]} color="#FFFFFF" cast={false} recv={false} />)}
     {walks.map(({ s, a, b }) => <Box key={`w${s}${a}`} p={[(a + b) / 2, 0.09, ROAD_Z + s * (hw + WALK / 2)]} s={[b - a, 0.18, WALK]} color={C.walk} cast={false} />)}
     {four ? <>
       {median.map(([a, b]) => <Box key={'m' + a} p={[(a + b) / 2, 0.12, ROAD_Z]} s={[b - a, 0.24, MP.med]} color="#DDE2EA" cast={false} />)}
@@ -721,6 +723,7 @@ function Streets({ plan, geo }: { plan: SitePlan; geo: Record<string, SiteGeo> }
       return <group key={c.id + s}>
         <Plane p={[c.x, 0.02, ROAD_Z + s * (a0 + len) / 2]} s={[CROSS_W, len - a0]} map={roadTex} color={C.road} lam />
         {[-1, 1].map(k => <Box key={'v' + k} p={[c.x + k * (CROSS.hw + WALK / 2), 0.09, ROAD_Z + s * (w0 + len) / 2]} s={[WALK, 0.18, len - w0]} color={C.walk} cast={false} />)}
+        {[-1, 1].map(k => <Box key={'eb' + k} p={[c.x + k * (CROSS.hw - 0.5), 0.05, ROAD_Z + s * (w0 + len) / 2]} s={[0.2, 0.02, len - w0]} color="#FFFFFF" cast={false} recv={false} />)}
         {[-3, -1.5, 0, 1.5, 3].map(x => <Box key={'zc' + x} p={[c.x + x, 0.05, ROAD_Z + s * zc]} s={[0.8, 0.02, 2.6]} color="#FFFFFF" cast={false} recv={false} />)}
         {Array.from({ length: Math.max(0, Math.floor((len - zc - 10) / 6) + 1) }).map((_, i) => <Box key={'e' + i} p={[c.x, 0.05, ROAD_Z + s * (zc + 4.4 + i * 6)]} s={[0.22, 0.02, 3]} color="#FFFFFF" cast={false} recv={false} />)}
       </group>; })}

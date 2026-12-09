@@ -17,7 +17,7 @@ import { MapTag, TagStat } from './tag';
 import { factoryStock } from '../domain/factory';
 import { blueWallTex, brickTex, metalRoofTex, whiteWallTex } from './textures';
 import { useEffect, useMemo } from 'react';
-import { DOCK_GAP, K, TOY, factoryApron, propLevel, propName, propRot, wallGaps } from './yard';
+import { DOCK_GAP, K, TOY, factoryApron, propBox, propLevel, propName, propRot, wallGaps } from './yard';
 import { DockCanopy, GableRoof, PITCH, WaterTower } from './architecture';
 
 const GLASS = '#86ABF5', SLAB = '#F6F8FC';
@@ -25,7 +25,14 @@ const GLASS = '#86ABF5', SLAB = '#F6F8FC';
 /** pins: cartel de cada almacén de fábrica (solo en la vista general, como los de los depósitos). */
 export function Props({ plan, pins = false, mode = 'real' }: { plan: SitePlan; pins?: boolean; mode?: 'demo' | 'real' }) {
   const ps = plan.props ?? []; if (!ps.length) return null;
+  // piso gris dentro de las murallas (pedido del usuario, 9 dic 2026): el rectángulo que encierran; afuera queda blanco
+  const wb = ps.filter(p => p.kind === 'muralla').map(propBox);
+  const enc = wb.length >= 2 && wb.some(b => b.x1 - b.x0 > b.z1 - b.z0) && wb.some(b => b.z1 - b.z0 > b.x1 - b.x0)
+    ? { x0: Math.min(...wb.map(b => b.x0)) + 0.4, x1: Math.max(...wb.map(b => b.x1)) - 0.4, z0: Math.min(...wb.map(b => b.z0)) + 0.4, z1: Math.max(...wb.map(b => b.z1)) - 0.4 } : null;
   return <>
+    {enc && enc.x1 - enc.x0 > 20 && enc.z1 - enc.z0 > 20 && <mesh position={[(enc.x0 + enc.x1) / 2, 0.006, (enc.z0 + enc.z1) / 2]} rotation={[-Math.PI / 2, 0, 0]} scale={[enc.x1 - enc.x0, enc.z1 - enc.z0, 1]} receiveShadow userData={{ noMerge: true }}>
+      <planeGeometry args={[1, 1]} /><meshLambertMaterial color="#DCDFE4" />
+    </mesh>}
     <Batch>{[...ps].sort((a, b) => Number(b.kind === 'pasto') - Number(a.kind === 'pasto')).map(p => (
       <group key={p.id} position={[p.x, 0, p.z]} rotation={[0, propRot(p, plan), 0]}>
         {p.kind === 'corporativo' ? <Corporate w={p.w} d={p.d} /> : p.kind === 'fabrica' ? <Factory w={p.w} d={p.d} lv={propLevel(p)} /> : p.kind === 'pasto' ? <Grass w={p.w} d={p.d} /> : p.kind === 'tanque' ? <WaterTower p={[0, 0, 0]} /> : p.kind === 'bobinas' ? <Coils w={p.w} d={p.d} /> : <Wall p={p} plan={plan} />}

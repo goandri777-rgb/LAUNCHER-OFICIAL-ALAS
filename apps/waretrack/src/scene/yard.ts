@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import type { Dataset, PlanCross, PlanSite, SitePlan, Warehouse, PlanProp } from '../domain/types';
 import { dockX } from './layout';
 
-export const ROAD_Z = 62; export const LANE = 2.6;
+export const ROAD_Z = 62; export const LANE = 3.0; // 9 dic 2026: calles más anchas (pedido del usuario), a escala de los camiones TOY
 /** Escala de maqueta: vehículos y pallets del exterior un poco más grandes que el edificio (estilo diorama). */
 export const TOY = 2.0;
 /** Escala del exterior (profundidad del patio y maniobras) respecto del diseño original con TOY 1.2: con vehículos más
@@ -38,11 +38,11 @@ export const yardFront = (W: Warehouse) => W.layout.building.d / 2 + yardD(W);
 /** Perfil de una calle: media calzada, eje del carril que usan los camiones (el de la derecha) y medio cantero central. */
 export interface StreetProf { hw: number; lane: number; med: number }
 /** Calle principal de 2 carriles. */
-export const MAIN2: StreetProf = { hw: 5.3, lane: LANE, med: 0 };
+export const MAIN2: StreetProf = { hw: 6.2, lane: LANE, med: 0 };
 /** Avenida de 4 carriles con cantero central: los camiones van por el carril de afuera. */
-export const MAIN4: StreetProf = { hw: 8.4, lane: 6.6, med: 1.2 };
+export const MAIN4: StreetProf = { hw: 9.6, lane: 7.4, med: 1.4 };
 /** Calle transversal (2 carriles). */
-export const CROSS: StreetProf = { hw: 4.5, lane: 2.4, med: 0 };
+export const CROSS: StreetProf = { hw: 5.2, lane: 2.8, med: 0 };
 export const CROSS_W = CROSS.hw * 2;
 /** carril de la transversal que lleva a un depósito en su punta: algo más abierto, el que dobla barre hacia el de enfrente */
 export const HEAD_LANE = CROSS.lane + 0.5;
@@ -82,7 +82,7 @@ export const SITE_KEEP = 13; // con el galpón 10 m más ancho, la zona protegid
 /** Ubicación estándar: los depósitos uno al lado del otro arriba de la calle, con una calle transversal entre ellos. */
 export function defaultPlan(ds: Pick<Dataset, 'warehouses'>): SitePlan {
   const sites: Record<string, PlanSite> = {};
-  ds.warehouses.forEach((w, i) => { const b = w.layout.building; sites[w.id] = { x: i === 0 ? -(b.w / 2 + 20) : b.w / 2 + 20 + (i - 1) * (b.w + 60), side: 'arriba', tower: w.id === 'CEN' ? 'izq' : null }; });
+  ds.warehouses.forEach((w, i) => { const b = w.layout.building; sites[w.id] = { x: i === 0 ? -(b.w / 2 + 21) : b.w / 2 + 21 + (i - 1) * (b.w + 60), side: 'arriba', tower: w.id === 'CEN' ? 'izq' : null }; });
   return { road: { from: -280, to: 280 }, cross: [{ id: 'c1', x: 0, up: 175, down: 0 }], sites, props: [] };
 }
 /** Plano vigente (el guardado o el estándar). Un depósito sin ubicación guardada toma la estándar; uno apoyado en una
