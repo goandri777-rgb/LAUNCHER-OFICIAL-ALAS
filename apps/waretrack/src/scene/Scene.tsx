@@ -164,11 +164,17 @@ function Building({ W, gs, tower, interior, lo, docksOpen, dockState, onPick, on
       <Batch>
         <Blob p={[0, 0.03, 0]} s={[w + 9, d + 9]} o={0.7} />
         {L > 0 && <>
-          <Box p={[0, L / 2, 0]} s={[w + 0.3, L, d + 0.3]} color="#C9CED6" rough={0.85} />
-          <Box p={[0, L - 0.08, d / 2 + 0.16]} s={[w + 0.3, 0.16, 0.06]} color={C.yellow} cast={false} />
+          {/* base de hormigón: más oscura que el patio y saliente de las paredes, con coronamiento claro y juntas */}
+          <Box p={[0, L / 2, 0]} s={[w + 1.2, L, d + 0.6]} color="#7C8591" rough={0.92} />
+          <Box p={[0, L - 0.07, 0]} s={[w + 1.3, 0.14, d + 0.7]} color="#E3E7ED" rough={0.8} cast={false} />
+          <Box p={[0, L - 0.2, d / 2 + 0.36]} s={[w + 1.2, 0.12, 0.04]} color={C.yellow} cast={false} />
+          {!lo && <>
+            {Array.from({ length: Math.max(0, Math.floor(w / 6) - 1) }, (_, k) => -w / 2 + (w * (k + 1)) / Math.floor(w / 6)).map(x => <Box key={'jb' + x} p={[x, L / 2 - 0.07, -d / 2 - 0.31]} s={[0.07, L - 0.14, 0.03]} color="#646C78" cast={false} />)}
+            {Array.from({ length: Math.max(0, Math.floor(d / 6) - 1) }, (_, k) => -d / 2 + (d * (k + 1)) / Math.floor(d / 6)).flatMap(z => [-1, 1].map(sx => <Box key={'js' + z + sx} p={[sx * (w / 2 + 0.61), L / 2 - 0.07, z]} s={[0.03, L - 0.14, 0.07]} color="#646C78" cast={false} />))}
+          </>}
           {/* escalera de personal: descanso frente a la puerta y escalones paralelos a la fachada, con baranda */}
           {!lo && <>
-            <Box p={[doorX, L / 2, d / 2 + 0.85]} s={[1.9, L, 1.4]} color="#C9CED6" rough={0.85} />
+            <Box p={[doorX, L / 2, d / 2 + 0.85]} s={[1.9, L, 1.4]} color="#7C8591" rough={0.92} />
             {Array.from({ length: nSt }, (_, k) => { const top = L - (k + 1) * STEP; return top > 0.01 && <Box key={'st' + k} p={[doorX + 0.95 + (k + 0.5) * RUN, top / 2, d / 2 + 0.85]} s={[RUN, top, 1.3]} color="#D4D9E0" rough={0.85} cast={false} />; })}
             <Box p={[doorX + 0.95 + (nSt * RUN) / 2, L / 2 + 0.95, d / 2 + 1.5]} s={[Math.hypot(nSt * RUN, L), 0.06, 0.06]} r={[0, 0, -Math.atan2(L, nSt * RUN)]} color={C.yellow} cast={false} />
             <Box p={[doorX, L + 0.95, d / 2 + 1.53]} s={[1.9, 0.06, 0.06]} color={C.yellow} cast={false} />

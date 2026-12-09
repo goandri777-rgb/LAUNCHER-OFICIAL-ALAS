@@ -552,7 +552,7 @@ export function propFlip(p: PlanProp, plan?: SitePlan): boolean {
   return flip;
 }
 /** Almacén de fábrica: fondo del patio que tiene delante (maniobra y acopio); el resto es el galpón. */
-/** La fábrica está sobre un terreno más alto que la calle (dato del usuario: unos 5 m); se entra por una rampa. */
+/** Piso de la fábrica 2 sobre la calle (dato del usuario: unos 5 m; está en una subida). La fábrica 1 va a nivel de andén. */
 export const FACTORY_LEVEL = 5;
 export const propLevel = (p: PlanProp) => (p.kind === 'fabrica' ? p.level ?? FACTORY_LEVEL : 0);
 export const factoryApron = (d: number) => Math.min(24, Math.max(Math.min(14, d - 10), d * 0.45));

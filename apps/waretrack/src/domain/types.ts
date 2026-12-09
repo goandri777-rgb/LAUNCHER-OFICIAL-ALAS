@@ -57,7 +57,7 @@ export interface PlanProp {
   /** girado 90° */ rot90?: boolean;
   /** frente hacia el lado opuesto (180° más); lo usa el almacén de fábrica para mirar a su calle */ flip?: boolean;
   /** muralla: terminación gris (revoque) en vez de ladrillo visto */ finish?: 'gris';
-  /** almacén de fábrica: altura del terreno sobre el nivel de la calle, en metros (sin dato: 5) */ level?: number;
+  /** almacén de fábrica: altura del piso de la fábrica 2 (galpón en la subida) sobre la calle, en metros (sin dato: 5) */ level?: number;
 }
 export interface PlanCross {
   id: string; /** eje de la calle */ x: number; /** largo hacia arriba y hacia abajo de la calle principal (0 = no sigue) */ up: number; down: number;
