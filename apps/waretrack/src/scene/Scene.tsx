@@ -14,14 +14,15 @@ import { MotionBlur } from './motionBlur';
 import { ToneMappingMode } from 'postprocessing';
 import { createRef, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { live, truckNear } from './traffic';
+import { live } from './traffic';
+import { ReceptionOps, receptionAt, receptionFits, receptionFor } from './reception';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import './softLight';
 import type { OrbitControls as OC } from 'three-stdlib';
 import type { Dataset, Scope, WarehouseId, Truck as TruckT, Forklift as ForkliftT, ZoneLayout, Warehouse, SitePlan, PlanCross } from '../domain/types';
 import { STATUS_META, TRANSIT, type StockStatus } from '../domain/calc';
-import { dockX, floorLift, locationSlot, stagingSlots, LEVEL_H, zoneCell, type Slot } from './layout';
+import { dockX, floorLift, RAMP_L, RAMP_W, rampX, locationSlot, stagingSlots, LEVEL_H, zoneCell, type Slot } from './layout';
 import { arrowTex, asphaltTex, blueWallTex, cartonTex, crateTex, doorTex, floorTex, numberTex, STUDIO_EDGE, studioFloorTex, whiteWallTex, woodTex } from './textures';
 import { Batch, TOY_METAL, TOY_ROUGH, UNIT_PLANE, basicMat, lamMat, setCheap, setMetalScale, stdMat, useCheap } from './batch';
 import { Blob, Bollard, Box, Cyl, Dumpster, ForkliftModel, PAL, PalletModel, Pin, Plane, RB, REG, Round, SelectBox, TruckModel, rigForklift, rigTruck } from './models';
@@ -149,7 +150,6 @@ function DockLed({ state }: { state: () => DockState }) {
 }
 
 /** Rampa de acceso de la Central (piso a nivel de andén): ancho, largo y centro x respecto de la puerta de personal. */
-const RAMP_W = 5, RAMP_L = 9, rampX = (w: number) => -w / 2 + 2.9;
 function Building({ W, gs, tower, interior, lo, docksOpen, dockState, onPick, onDock, sel }: { dockState: (i: number) => DockState; W: Warehouse; gs: 1 | -1; tower: SiteGeo['tower']; interior: boolean; lo: boolean; docksOpen: (i: number) => boolean; onPick: () => void; onDock: (i: number) => void; sel: string | null }) {
   const { w, d, h } = W.layout.building; const t = 0.4; const low = 1.4; const style = styleOf(W);
   const trim = WHITE; // remates blancos sobre la chapa azul (estilo maqueta)
@@ -162,7 +162,7 @@ function Building({ W, gs, tower, interior, lo, docksOpen, dockState, onPick, on
   const segs: [number, number][] = []; { let x0 = -w / 2; const dw = 3.7 * K; for (const x of docks) { segs.push([x0, x - dw / 2]); x0 = x + dw / 2; } segs.push([x0, w / 2]); }
   const doorX = floorLift(W.layout) ? rampX(w) : -w / 2 + 2.4;
   // piso a nivel de andén (Central, dato del usuario): el galpón va sobre una base de hormigón a la altura de la caja del camión
-  const L = floorLift(W.layout), Lk = L / K, STEP = 0.18, nSt = Math.ceil(L / STEP), RUN = 0.3, RW = RAMP_W, RL = RAMP_L;
+  const L = floorLift(W.layout), Lk = L / K, RW = RAMP_W, RL = RAMP_L;
   return (
     <group onClick={e => { e.stopPropagation(); onPick(); }} {...hov}>
       <Batch>
@@ -176,14 +176,17 @@ function Building({ W, gs, tower, interior, lo, docksOpen, dockState, onPick, on
             {Array.from({ length: Math.max(0, Math.floor(w / 6) - 1) }, (_, k) => -w / 2 + (w * (k + 1)) / Math.floor(w / 6)).map(x => <Box key={'jb' + x} p={[x, L / 2 - 0.07, -d / 2 - 0.31]} s={[0.07, L - 0.14, 0.03]} color="#646C78" cast={false} />)}
             {Array.from({ length: Math.max(0, Math.floor(d / 6) - 1) }, (_, k) => -d / 2 + (d * (k + 1)) / Math.floor(d / 6)).flatMap(z => [-1, 1].map(sx => <Box key={'js' + z + sx} p={[sx * (w / 2 + 0.61), L / 2 - 0.07, z]} s={[0.03, L - 0.14, 0.07]} color="#646C78" cast={false} />))}
           </>}
-          {/* acceso de personal: descanso ancho, rampa gris clara hacia el patio (pedido del usuario) y escalera al costado */}
-          {!lo && <>
+          {/* salida de emergencia (pedido del usuario, 9 dic 2026): descanso y rampa maciza gris como la de la fábrica, con baranda.
+              Se ve también en la vista general (el depósito se mira desde ahí) */}
+          <>
             <Box p={[doorX, L / 2, d / 2 + 0.85]} s={[RW, L, 1.4]} color="#7C8591" rough={0.92} />
             <mesh geometry={rampGeo(d / 2 + 1.55, d / 2 + 1.55 + RL, L, RW)} material={RAMP_MAT} position={[doorX + RW / 2, 0, 0]} rotation={[0, -Math.PI / 2, 0]} castShadow receiveShadow />
-            {[-1, 1].map(k => <Box key={'rc' + k} p={[doorX + k * (RW / 2 - 0.08), L / 2 + 0.06, d / 2 + 1.55 + RL / 2]} s={[0.16, 0.12, Math.hypot(RL, L)]} r={[Math.atan2(L, RL), 0, 0]} color={C.yellow} cast={false} />)}
-            {Array.from({ length: nSt }, (_, k) => { const top = L - (k + 1) * STEP; return top > 0.01 && <Box key={'st' + k} p={[doorX + RW / 2 + (k + 0.5) * RUN, top / 2, d / 2 + 0.85]} s={[RUN, top, 1.3]} color="#D4D9E0" rough={0.85} cast={false} />; })}
-            <Box p={[doorX + RW / 2 + (nSt * RUN) / 2, L / 2 + 0.95, d / 2 + 1.5]} s={[Math.hypot(nSt * RUN, L), 0.06, 0.06]} r={[0, 0, -Math.atan2(L, nSt * RUN)]} color={C.yellow} cast={false} />
-          </>}
+            {[-1, 1].map(k => <group key={'bd' + k}>
+              <Box p={[doorX + k * (RW / 2 - 0.08), L / 2 + 0.95, d / 2 + 1.55 + RL / 2]} s={[0.07, 0.07, Math.hypot(RL, L)]} r={[Math.atan2(L, RL), 0, 0]} color="#9AA4B2" cast={false} />
+              <Box p={[doorX + k * (RW / 2 - 0.08), L + 0.95, d / 2 + 0.85]} s={[0.07, 0.07, 1.4]} color="#9AA4B2" cast={false} />
+              {[0, 1, 2, 3, 4].map(j => <Box key={j} p={[doorX + k * (RW / 2 - 0.08), (L * (4 - j)) / 4 + 0.47, d / 2 + 1.55 + (RL * j) / 4]} s={[0.07, 0.95, 0.07]} color="#9AA4B2" cast={false} />)}
+            </group>)}
+          </>
         </>}
         <group position={[0, L, 0]}>
         <mesh position={[0, 0.12, 0]} receiveShadow scale={[w, 0.24, d]} geometry={UNIT_BOX_GEO} material={stdMat({ map: floorTex(Math.round(w / 6), Math.round(d / 6)), rough: 0.55 })} />
@@ -207,19 +210,23 @@ function Building({ W, gs, tower, interior, lo, docksOpen, dockState, onPick, on
         {!interior && !lo && <>
           {segs.slice(1, -1).map(([a, b], i) => <Box key={'fp' + i} p={[(a + b) / 2, h / 2 - 0.3, d / 2 + 0.16]} s={[0.55, h - 1.1, 0.3]} color="#E8EDF5" />)}
           {/* puerta de personal con alero, escalón y salida de emergencia */}
-          {L > 0 ? <>
-            {/* portón de 4 m arriba de la rampa (abierto: por acá entran los pallets de recepción) */}
-            <Box p={[doorX, 1.85, d / 2 + 0.2]} s={[4.0, 3.5, 0.06]} color="#2A3242" cast={false} />
-            <Box p={[doorX, 3.45, d / 2 + 0.26]} s={[4.0, 0.3, 0.1]} color="#C7D0DE" cast={false} />
-            {[-1, 1].map(k => <Box key={'pf' + k} p={[doorX + k * 2.15, 1.9, d / 2 + 0.26]} s={[0.3, 3.8, 0.3]} color={BLUE} />)}
-            <Box p={[doorX, 3.95, d / 2 + 0.26]} s={[4.6, 0.35, 0.3]} color={BLUE} />
-            <Box p={[doorX, 4.35, d / 2 + 1.0]} s={[5.4, 0.12, 1.6]} />
-          </> : <>
+          {L > 0 ? null : <>
           <Box p={[doorX, 1.38, d / 2 + 0.22]} s={[1.15, 2.3, 0.08]} color={PAL.blueDark} rough={0.4} />
           <Box p={[doorX, 2.75, d / 2 + 0.75]} s={[1.9, 0.1, 1.2]} />
           <Box p={[doorX, 0.12, d / 2 + 0.7]} s={[1.7, 0.24, 1.0]} color="#CBD5E1" cast={false} />
           <Box p={[doorX, 2.95, d / 2 + 0.24]} s={[0.55, 0.22, 0.04]} color="#16A34A" emissive="#16A34A" cast={false} />
           </>}
+        </>}
+        {!interior && L > 0 && <>
+            {/* puerta de emergencia roja de dos hojas, barra antipánico y cartel de salida */}
+            <Box p={[doorX, 1.55, d / 2 + 0.22]} s={[2.4, 2.75, 0.08]} color="#E5E7EB" cast={false} />
+            {[-1, 1].map(k => <group key={'pe' + k}>
+              <Box p={[doorX + k * 0.53, 1.45, d / 2 + 0.27]} s={[1.0, 2.42, 0.06]} color="#D92D2D" rough={0.45} cast={false} />
+              <Box p={[doorX + k * 0.53, 1.95, d / 2 + 0.31]} s={[0.4, 0.55, 0.02]} color="#1C2333" cast={false} />
+              <Box p={[doorX + k * 0.53, 1.3, d / 2 + 0.33]} s={[0.82, 0.07, 0.06]} color="#E5E7EB" cast={false} />
+            </group>)}
+            <Box p={[doorX, 3.15, d / 2 + 0.27]} s={[1.0, 0.32, 0.06]} color="#16A34A" emissive="#16A34A" cast={false} />
+            <Box p={[doorX, 3.55, d / 2 + 0.85]} s={[RW, 0.1, 1.4]} />
         </>}
         <Box p={[0, 0.45, d / 2 + 0.22]} s={[w, 0.9, 0.06]} color="#DCE3EE" cast={false} />
         {[[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]].map(([x, z], i) => { const hh = interior && !(x < 0 && z < 0) && (z > 0 || x > 0) ? low : h; return <Round key={'c' + i} p={[x, hh / 2, z]} s={[1.0, hh, 1.0]} rad={0.4} color={WHITE} />; })}
@@ -340,7 +347,7 @@ function Pallets({ slots, intel, visible, selected, onSelect }: { slots: PSlot[]
     <Boxes items={plastic} cast={false} rough={0.5} />
     <Boxes items={cartons} map={cartonTex()} rough={0.82} onClick={i => onSelect(slots[cIdx[i]].key)} onHover={i => setHover(i === null ? null : slots[cIdx[i]].key)} />
     <Boxes items={crates} map={crateTex()} rough={0.5} onClick={i => onSelect(slots[kIdx[i]].key)} onHover={i => setHover(i === null ? null : slots[kIdx[i]].key)} />
-    {sel && <SelectBox size={[sel.s.w + 0.35, 1.55, sel.s.d + 0.35]} center={[sel.s.x, sel.s.y + 0.78, sel.s.z]} label={sel.label} />}
+    {sel && <SelectBox size={[sel.s.w + 0.35, 1.55, sel.s.d + 0.35]} center={[sel.s.x, sel.s.y + 0.78, sel.s.z]} />}
   </>;
 }
 
@@ -380,7 +387,7 @@ function SimTruck({ t, c, sel, onSel }: { t: TruckT; c: DockCtx; sel: boolean; o
   const own = /propio|alas/i.test(t.carrier);
   return <group ref={g} position={[c.dx, 0, c.W.layout.building.d / 2 + DOCK_GAP]} scale={TOY} onClick={e => { e.stopPropagation(); onSel(); }} {...hov}>
     <TruckModel brand={own ? 'alas' : 'third'} carrier={t.carrier} doorsOpen={open} cargo={cargo} lightsRef={lights} rig />
-    {sel && <SelectBox size={[3.2, 4.4, 10.4]} center={[0, 2.2, 4.75]} label={label || t.plate} />}
+    {sel && <SelectBox size={[3.2, 4.4, 10.4]} center={[0, 2.2, 4.75]} />}
   </group>;
 }
 
@@ -389,7 +396,7 @@ function SimTruck({ t, c, sel, onSel }: { t: TruckT; c: DockCtx; sel: boolean; o
 
 /** Autoelevador que carga/descarga el camión pallet a pallet (DEMO). Sigue el mismo reloj que el camión.
  *  Todo se mueve por refs: ningún setState por cuadro. */
-function DockForklift({ t, f, c, sel, onSel }: { t: TruckT; f: ForkliftT; c: DockCtx; sel: boolean; onSel: () => void }) {
+function DockForklift({ t, c, sel, onSel }: { t: TruckT; f: ForkliftT; c: DockCtx; sel: boolean; onSel: () => void }) {
   const b = c.W.layout.building; const S = b.d / 2 - 3.2 * K, T = b.d / 2 + 0.55 * K, row = S - 1.8 * K;
   const g = useRef<THREE.Group>(null); const lift = useRef<THREE.Group>(null); const load = useRef<THREE.Group>(null);
   const stage = useRef<(THREE.Group | null)[]>([]); const n = SIM.pallets;
@@ -424,19 +431,18 @@ function DockForklift({ t, f, c, sel, onSel }: { t: TruckT; f: ForkliftT; c: Doc
     stage.current.forEach((p, k) => { if (p) p.visible = k < st; });
   });
   const xs = Array.from({ length: n }, (_, k) => c.dx + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 1.75 * K);
-  const what = `${/descarga|recep/i.test(t.operation) ? 'Descarga' : 'Carga'} ${t.plate}`;
   return <>
     {xs.map((x, k) => <group key={k} ref={el => (stage.current[k] = el)} position={[x, 0.24, row]} scale={TOY} visible={false}><PalletModel layers={2} seed={k} /></group>)}
     <group ref={g} position={[c.dx, 0.24, S]} scale={TOY} onClick={e => { e.stopPropagation(); onSel(); }} {...hov}>
       <ForkliftModel liftRef={lift} loadRef={load} beacon={c.demo} driver rig />
-      {sel && <SelectBox size={[1.8, 2.7, 3.4]} center={[0, 1.35, 0.45]} label={`${f.code} · ${what}${c.demo ? ' · DEMO' : ''}`} />}
+      {sel && <SelectBox size={[1.8, 2.7, 3.4]} center={[0, 1.35, 0.45]} />}
     </group>
   </>;
 }
 
 /** Autoelevador con tarea en un sector (p. ej. reposición). En DEMO hace el ciclo de la tarea por el pasillo:
  *  toma un pallet, lo lleva hasta el frente del sector, lo eleva y lo deja, y vuelve. En REAL queda quieto. */
-function ZoneForklift({ f, z, demo, sel, onSel, idx }: { f: ForkliftT; z: ZoneLayout; demo: boolean; sel: boolean; onSel: () => void; idx: number }) {
+function ZoneForklift({ z, demo, sel, onSel, idx }: { f: ForkliftT; z: ZoneLayout; demo: boolean; sel: boolean; onSel: () => void; idx: number }) {
   const g = useRef<THREE.Group>(null); const lift = useRef<THREE.Group>(null); const load = useRef<THREE.Group>(null);
   const aisle = z.z + z.d / 2 + 1.5; const x0 = z.x + z.w / 2 + 1.7; const x1 = z.x - z.w / 4 + (idx % 2) * z.w / 3;
   const lvl = z.kind === 'rack' ? LEVEL_H + 0.25 : 0.2; const T = 22;
@@ -459,46 +465,15 @@ function ZoneForklift({ f, z, demo, sel, onSel, idx }: { f: ForkliftT; z: ZoneLa
   });
   return <group ref={g} position={[x0, 0.24, aisle]} rotation={[0, Math.PI, 0]} onClick={e => { e.stopPropagation(); onSel(); }} {...hov}>
     <ForkliftModel liftRef={lift} loadRef={load} beacon={demo} driver rig />
-    {sel && <SelectBox size={[1.8, 2.7, 3.4]} center={[0, 1.35, 0.45]} label={`${f.code} · ${f.activity || 'En uso'}${demo ? ' · DEMO' : ''}`} />}
+    {sel && <SelectBox size={[1.8, 2.7, 3.4]} center={[0, 1.35, 0.45]} />}
   </group>;
-}
-
-/** Montacargas ILUSTRATIVO (solo DEMO, no es un equipo del sistema): toma un pallet de la playa de recepción, sube la
- *  rampa de la Central, lo entra por el portón y vuelve (pedido del usuario, 9 dic 2026). Sigue el reloj de la simulación. */
-function RampForklift({ W }: { W: Warehouse }) {
-  const b = W.layout.building; const L = floorLift(W.layout); const g = useRef<THREE.Group>(null), lift = useRef<THREE.Group>(null), load = useRef<THREE.Group>(null);
-  const rx = rampX(b.w), foot = b.d / 2 + 1.55 + RAMP_L, top = b.d / 2 + 1.55, inside = b.d / 2 - 4, px = -W.layout.yard.w / 2 + 1.6 + 0.95 * K, pz = b.d / 2 + 15.5 - 3.6;
-  const T = 30; const clk = useRef({ t: NaN, last: 0 }); const wp = useMemo(() => new THREE.Vector3(), []);
-  useFrame(() => {
-    const G = g.current; if (!G) return;
-    // reloj propio: avanza con la simulación, pero en el patio CEDE EL PASO si hay un camión cerca (se queda quieto)
-    const now = simNow(), c = clk.current; let dt = now - c.last; c.last = now;
-    if (Number.isNaN(c.t) || dt < 0) { c.t = ((now % T) + T) % T; dt = 0; } else dt = Math.min(dt, 0.25);
-    const inYard = c.t < 8.2 || c.t >= 19.8; G.getWorldPosition(wp);
-    if (!(inYard && truckNear(wp.x, wp.z, 15, true))) c.t = (c.t + dt) % T;
-    const t = c.t; const Lr = (a: number, c: number, k: number) => a + (c - a) * clamp01(k);
-    let x = px, z = pz, ry = 0, ly = 0.05, cr = false;
-    if (t < 2) { z = Lr(pz - 1.5, pz, ease(t / 2)); ly = Lr(0.05, 0.2, t - 1); cr = t > 1.6; }           // toma el pallet
-    else if (t < 4) { z = Lr(pz, pz - 2, ease((t - 2) / 2)); ly = 0.2; cr = true; }                         // retrocede
-    else if (t < 5) { z = pz - 2; ry = Lr(0, Math.PI, ease(t - 4)); ly = 0.2; cr = true; }                  // gira hacia el galpón
-    else if (t < 8) { const k = ease((t - 5) / 3); x = Lr(px, rx, k); z = Lr(pz - 2, foot + 0.5, k); ry = Math.PI; ly = 0.2; cr = true; }
-    else if (t < 13) { x = rx; z = Lr(foot + 0.5, inside, (t - 8) / 5); ry = Math.PI; ly = 0.2; cr = true; } // sube y entra
-    else if (t < 15) { x = rx; z = inside; ry = Math.PI; ly = Lr(0.2, 0.05, t - 13); cr = t < 14.2; }       // deja el pallet
-    else if (t < 20) { x = rx; z = Lr(inside, foot + 0.5, (t - 15) / 5); ry = Math.PI; }                     // sale marcha atrás
-    else if (t < 23) { const k = ease((t - 20) / 3); x = Lr(rx, px, k); z = Lr(foot + 0.5, pz - 2, k); ry = Math.PI; }
-    else if (t < 24) { z = pz - 2; ry = Lr(Math.PI, 0, ease(t - 23)); }
-    else { z = Lr(pz - 2, pz - 1.5, ease((t - 24) / 6)); }
-    const y = z >= foot ? 0 : z <= top ? L + 0.24 : (L * (foot - z)) / RAMP_L;
-    G.position.set(x, y, z); G.rotation.y = ry; rigForklift(G, x, z, ry, TOY); if (lift.current) lift.current.position.y = ly; if (load.current) load.current.visible = cr;
-  });
-  return <group ref={g} scale={TOY}><ForkliftModel liftRef={lift} loadRef={load} beacon driver rig /></group>;
 }
 
 function StaticForklift({ f, pos, rot, sel, onSel }: { f: ForkliftT; pos: [number, number, number]; rot: number; sel: boolean; onSel: () => void }) {
   return <group position={pos} rotation={[0, rot, 0]} scale={TOY} onClick={e => { e.stopPropagation(); onSel(); }} {...hov}>
     <ForkliftModel maint={f.status === 'mantenimiento'} driver={f.status === 'en_uso'} />
     {f.status === 'mantenimiento' && <Pin p={[0, 3.3, 0.4]} scale={0.7} color={PAL.amber} />}
-    {sel && <SelectBox size={[1.8, 2.7, 3.4]} center={[0, 1.35, 0.45]} label={`${f.code} · ${f.status === 'mantenimiento' ? 'Mantenimiento' : f.activity || 'Disponible'}`} />}
+    {sel && <SelectBox size={[1.8, 2.7, 3.4]} center={[0, 1.35, 0.45]} />}
   </group>;
 }
 
@@ -533,7 +508,10 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
   const opF = new Set(docked.map(t => forkMap.get(t.id)).filter(Boolean) as string[]);
   const others = ds.forklifts.filter(f => f.warehouseId === wh && !opF.has(f.id));
   const dockState = (i: number) => { const t = docked.find(x => (x.dock! - 1) % W.layout.docks === i); return t && actors ? dockStateOf(truckSim(t, ds)) : 'libre'; };
-  const dockOpen = (i: number) => { const t = docked.find(x => (x.dock! - 1) % W.layout.docks === i); return !!t && actors && truckSim(t, ds).phase === 'operando'; };
+  // recepción DEMO: el portón del muelle de al lado de la salida de emergencia se abre mientras entran los pallets
+  const rec = actors && demo && FL > 0 && receptionFits(W, g) ? receptionFor(W, g, ds) : null;
+  const dockOpen = (i: number) => { if (rec && i === rec.dock && receptionAt(rec, simNow()).door) return true;
+    const t = docked.find(x => (x.dock! - 1) % W.layout.docks === i); return !!t && actors && truckSim(t, ds).phase === 'operando'; };
   const sel = p.selected; const S = (k: string) => () => p.onSelect(k);
 
   // montacargas estacionados (los camiones estacionados ya no se dibujan: pedido del usuario, 9 dic 2026)
@@ -600,9 +578,10 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
         const i = parkI++; return <StaticForklift key={f.id} f={f} pos={[parkX(i), 0, parkZ]} rot={FL ? Math.PI * 0.08 : Math.PI * 0.92} sel={sel === 'fork:' + f.id} onSel={S('fork:' + f.id)} />;
       })}
       {!detail && <SitePin p={p} W={W} y={FL + b.h + 7} />}
-      {detail && <YardReception p={p} W={W} />}
-      {actors && demo && FL > 0 && !lo && <RampForklift W={W} />}
-      {detail && <InboundPins p={p} W={W} gx={g.gx} />}
+      {/* recepción: en DEMO, ciclo del camión con carpa + montacargas (si el patio lo permite); si no, la playa con los datos */}
+      {actors && demo && FL > 0 && receptionFits(W, g) ? <ReceptionOps W={W} g={g} ds={ds} /> : <>
+        {detail && <YardReception p={p} W={W} />}
+      </>}
     </group>
   );
 }
@@ -655,25 +634,9 @@ function YardReception({ p, W }: { p: SceneProps; W: Warehouse }) {
       {[-1, 1].map(sx => <Box key={sx} p={[cx + sx * 1.9, 0.05, cz]} s={[0.12, 0.02, dz]} color={C.yellow} cast={false} recv={false} />)}
     </Batch>
     {cells.map(([x, z], i) => <group key={i} position={[x, 0.05, z]} scale={TOY}><PalletModel layers={avg > 60 ? 3 : 2} seed={i + 3} /></group>)}
-    <Pin p={[cx, 3.6, cz]} scale={1.1} />
-    <CrispHtml position={[cx, 7.4, cz]} zIndexRange={[30, 0]}><Pop crisp origin="bottom center" className="whitespace-nowrap rounded-xl bg-white px-2.5 py-1.5 text-[11px] font-semibold text-ink-900 shadow-card ring-1 ring-ink-200">
-      <div className="text-[10px] font-bold uppercase tracking-wide text-amber-600">Recepción · sin ubicar</div>
-      <div>{n} producto{n > 1 ? 's' : ''} · {qty.toLocaleString('es-PY')} u.</div>
-    </Pop></CrispHtml>
-    {p.selected === k && <SelectBox size={[4, 2.6, dz + 0.2]} center={[cx, 1.3, cz]} label="Pendiente de ubicación" />}
+    {p.selected === k && <SelectBox size={[4, 2.6, dz + 0.2]} center={[cx, 1.3, cz]} />}
   </group>;
 }
-/** Traslados que vienen a este depósito: pin en el portón con el número (dato real). Tocarlo muestra el recorrido. */
-function InboundPins({ p, W, gx }: { p: SceneProps; W: Warehouse; gx: number }) {
-  const list = p.ds.transfers.filter(t => t.dest === W.id && TRANSIT.includes(t.status)).slice(0, 2);
-  if (!list.length) return null;
-  const yf = W.layout.building.d / 2 + yardD(W);
-  return <>{list.map((t, i) => <group key={t.id} position={[gx - 3 + i * 3.2, 0, yf + 2.2]} onClick={e => { e.stopPropagation(); p.onSelect('trf:' + t.id); }} {...hov}>
-    <Pin p={[0, 0.6, 0]} scale={1} />
-    <CrispHtml position={[0, 4.6, 0]} zIndexRange={[30, 0]}><Pop crisp origin="bottom center" items={false} className="whitespace-nowrap rounded-xl bg-white px-2.5 py-1 text-[11px] font-semibold text-ink-900 shadow-card ring-1 ring-brand-200"><span className="text-brand-600">Llega</span> {t.number}</Pop></CrispHtml>
-  </group>)}</>;
-}
-
 function SitePin({ p, W, y }: { p: SceneProps; W: Warehouse; y: number }) {
   const wh = W.id; let units = 0; for (const b of p.ds.balances) if (b.warehouseId === wh) units += b.qty;
   const st = p.status[wh]; let over = 0, crit = 0; st?.forEach(s => { if (s === 'SOBRESTOCK') over++; if (s === 'CRITICO') crit++; });
@@ -762,7 +725,7 @@ function TransitTrucks({ ds, sel, onSelect }: { ds: Dataset; sel: string | null;
     const k = t.truckId ? 'truck:' + t.truckId : 'trf:' + t.id; const tr = ds.trucks.find(x => x.id === t.truckId);
     return <group key={t.id} ref={el => (refs.current[i] = el)} scale={TOY} onClick={e => { e.stopPropagation(); onSelect(k); }} {...hov}>
       <TruckModel brand={!tr || /propio|alas/i.test(tr.carrier) ? 'alas' : 'third'} carrier={tr?.carrier ?? ''} lightsRef={lamps[i]} rig />
-      {sel === k && <SelectBox size={[3.2, 4.4, 10.4]} center={[0, 2.2, 4.75]} label={`${tr?.plate ?? t.number} · En tránsito · posición ilustrativa`} />}
+      {sel === k && <SelectBox size={[3.2, 4.4, 10.4]} center={[0, 2.2, 4.75]} />}
     </group>;
   })}</>;
 }

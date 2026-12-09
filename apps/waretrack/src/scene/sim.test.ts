@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { demoDataset } from '../domain/seed';
 import type { Dataset, SitePlan } from '../domain/types';
 import { SIM, dockedOf, transitSim, transitsOf, truckDrive, truckSim, type Drive, type TruckSim } from './sim';
-import { CROSS, FRONT, K, SPEED, TOY, WALK, defaultPlan, planEnds, planIssues, planOf, siteGeo, toLocal, toWorld, wallGaps, yardFront } from './yard';
+import { CROSS, FRONT, K, SPEED, TOY, WALK, defaultPlan, planEnds, planIssues, planOf, siteGeo, toWorld, wallGaps } from './yard';
 
 const base = demoDataset('2026-12-04');
 const std = defaultPlan(base);
@@ -114,15 +114,16 @@ for (const [name, plan] of PLANS) describe(`simulación de patio · ${name}`, ()
     expect(hits.slice(0, 5)).toEqual([]);
   });
 
-  it('ningún camión aparece ni desaparece a mitad de calle', () => {
-    const ends = planEnds(planOf(ds));
+  it('los camiones aparecen y desaparecen solo en las puntas de la calle (nunca en un patio ni en el portón de la punta)', () => {
+    // la punta de una transversal donde hay un depósito es su portón: ahí no puede aparecer nadie
+    const heads = WH.filter(w => geo[w].head).map(w => geo[w].gate);
+    const ends = planEnds(planOf(ds)).filter(e => !heads.some(h => Math.hypot(e.x - h.x, e.z - h.z) < 30));
     const prev = new Map<string, boolean>();
     for (let now = 0; now < 2400; now += 0.1) for (const a of actors(now)) {
       const vis = a.s.phase !== 'fuera' && a.d.fade > 0.002; const was = prev.get(a.id); prev.set(a.id, vis);
       if (was === undefined || was === vis) continue;
       const atEdge = ends.some(e => Math.hypot(a.d.x - e.x, a.d.z - e.z) < 20);
-      const atGate = ds.warehouses.some(W => { const l = toLocal(geo[W.id], a.d); return Math.abs(l.x - geo[W.id].gx) < 6 && l.z < yardFront(W) + 1; });
-      expect(atEdge || atGate, `${a.id} ${vis ? 'aparece' : 'desaparece'} en x=${a.d.x.toFixed(1)} z=${a.d.z.toFixed(1)} (t=${now.toFixed(1)})`).toBe(true);
+      expect(atEdge, `${a.id} ${vis ? 'aparece' : 'desaparece'} en x=${a.d.x.toFixed(1)} z=${a.d.z.toFixed(1)} (t=${now.toFixed(1)})`).toBe(true);
     }
   });
 
@@ -138,11 +139,12 @@ for (const [name, plan] of PLANS) describe(`simulación de patio · ${name}`, ()
       expect(segs.filter(s => s.ph === 'operando').length).toBeGreaterThan(3); // el ciclo se repite
     }
     for (const t of transitsOf(ds)) {
-      const segs = transitSim(t, ds, 0).plan!.segs; const order2 = ['fuera', 'llegando', 'porton', 'ingresando'];
+      const segs = transitSim(t, ds, 0).plan!.segs; // pasa por la calle y sale del mapa: fuera → llegando → fuera …
       for (let i = 1; i < segs.length; i++) {
         expect(Math.abs(segs[i].t0 - segs[i - 1].t1)).toBeLessThan(1e-6);
-        expect(order2.indexOf(segs[i].ph), `${segs[i - 1].ph} → ${segs[i].ph}`).toBe((order2.indexOf(segs[i - 1].ph) + 1) % 4);
+        expect(segs[i].ph, `${segs[i - 1].ph} → ${segs[i].ph}`).toBe(segs[i - 1].ph === 'fuera' ? 'llegando' : 'fuera');
       }
+      expect(segs.filter(x => x.ph === 'llegando').length).toBeGreaterThan(3);
     }
   });
 

@@ -20,13 +20,13 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { TRANSIT } from '../domain/calc';
 import type { Dataset, Transfer, Truck, Warehouse } from '../domain/types';
-import { K, dockRoute, planOf, poseOn, runAt, siteGeo, toLocal, transitRoute, turnAhead, yardFront, type DockRoute, type Pose, type Run, type TransitRoute } from './yard';
+import { K, dockRoute, passRoute, planOf, polyHit, poseOn, runAt, siteGeo, toWorld, truckCorners, turnAhead, yardFront, type DockRoute, type PassRoute, type Pose, type Run, type XZ } from './yard';
 
 export const SIM = { perPallet: 9, pallets: 6, gateCheck: 1, horizon: 7200 };
 export type Phase = 'llegando' | 'porton' | 'ingresando' | 'atracando' | 'operando' | 'listo' | 'saliendo' | 'fuera';
 interface Seg { ph: Phase; t0: number; t1: number }
 interface Plan {
-  kind: 'dock' | 'transit'; segs: Seg[]; route: DockRoute | null; tr: TransitRoute | null; op: 'carga' | 'descarga'; n: number;
+  kind: 'dock' | 'transit'; segs: Seg[]; route: DockRoute | null; /** traslados: pasada por la principal */ pass: PassRoute | null; op: 'carga' | 'descarga'; n: number;
   /** depósito del muelle (o de origen, en traslados) */ wh: string; /** destino (traslados) */ dest: string | null;
 }
 export interface TruckSim {
@@ -58,13 +58,10 @@ export const transitsOf = (ds: Dataset) => ds.transfers.filter(t => TRANSIT.incl
 /* ───────── Planificador (eventos discretos, todos los depósitos juntos) ─────────
  * Cada depósito tiene tres recursos que se reservan hacia adelante en el tiempo:
  *   yard  = patio (un camión maniobrando), gate = barrera de entrada, mouth = boca del portón (salida a la calle).
- * Un traslado reserva el patio y la boca de su origen al salir y, desde ese momento, la barrera y el patio del destino
- * para cuando llegue: así nunca encuentra la entrada ocupada. */
+ * Los traslados no entran a los patios: pasan por la calle principal con su propio turno (scheduleTransits). */
 function planAll(ds: Dataset): Map<string, Plan> {
   const out = new Map<string, Plan>(); const plan = planOf(ds); const geo = siteGeo(ds, plan);
-  const n = SIM.pallets, svc = n * SIM.perPallet, MARGIN = 4;
-  /** el traslado entra cruzando el carril contrario: la barrera queda reservada un poco más (nadie se le acerca por el otro carril) */
-  const CROSS = 4 * K;
+  const n = SIM.pallets, svc = n * SIM.perPallet, MARGIN = 12; // el que llega pasa por donde el que sale abre la curva: espera a que termine de doblar
   /** en la punta de una transversal el siguiente llega por la misma recta, detrás del que pasa la barrera: más separación */
   const HEAD = (id: string) => (geo[id]?.head ? 6 * K : 0);
   const yard: Record<string, number> = {}, gate: Record<string, number> = {}, mouth: Record<string, number> = {};
@@ -72,7 +69,7 @@ function planAll(ds: Dataset): Map<string, Plan> {
    *  grandes, no se cruzan en ella. Turno: el que llega recién arranca cuando el que sale ya dejó la calle. */
   const street: Record<string, number> = {};
   type Actor = { id: string; p: Plan; k: number; W: Warehouse; D: Warehouse | null };
-  type Ev = { at: number; kind: 'out' | 'in' | 'tout'; a: Actor };
+  type Ev = { at: number; kind: 'out' | 'in'; a: Actor };
   const evs: Ev[] = [];
   for (const W of ds.warehouses) {
     yard[W.id] = gate[W.id] = mouth[W.id] = street[W.id] = -1e9;
@@ -80,19 +77,10 @@ function planAll(ds: Dataset): Map<string, Plan> {
       const route = dockRoute(W, (t.dock! - 1) % W.layout.docks, geo[W.id]);
       // arranca como el dato registrado: en el muelle, en plena operación (desfasados entre sí)
       const doneAt = svc - (((i * 2 + 1) % n) * SIM.perPallet + 2);
-      const p: Plan = { kind: 'dock', segs: [{ ph: 'operando', t0: doneAt - svc, t1: doneAt }], route, tr: null, op: opOf(t), n, wh: W.id, dest: null };
+      const p: Plan = { kind: 'dock', segs: [{ ph: 'operando', t0: doneAt - svc, t1: doneAt }], route, pass: null, op: opOf(t), n, wh: W.id, dest: null };
       out.set(t.id, p); evs.push({ at: doneAt, kind: 'out', a: { id: t.id, p, k: 0, W, D: null } });
     });
   }
-  const whs = new Map(ds.warehouses.map(w => [w.id as string, w]));
-  transitsOf(ds).forEach((t, i) => {
-    const O = whs.get(t.origin), D = whs.get(t.dest); if (!O || !D) return;
-    const tr = transitRoute(O, geo[O.id], D, geo[D.id], plan);
-    const first = 4 + i * 13; // arranca adentro del depósito de origen, terminando de cargar
-    const p: Plan = { kind: 'transit', segs: [{ ph: 'fuera', t0: -60, t1: first }], route: null, tr, op: 'carga', n, wh: O.id, dest: D.id };
-    out.set('trf:' + t.id, p); evs.push({ at: first, kind: 'tout', a: { id: t.id, p, k: 0, W: O, D } });
-  });
-
   while (evs.length) {
     evs.sort((a, b) => a.at - b.at || (a.kind === 'in' ? 1 : -1)); // a igual hora, primero sale (libera muelle y patio)
     const e = evs.shift()!; if (e.at > SIM.horizon) continue;
@@ -119,23 +107,42 @@ function planAll(ds: Dataset): Map<string, Plan> {
       segs.push({ ph: 'ingresando', t0: enter, t1: atP }, { ph: 'atracando', t0: atP, t1: docked }, { ph: 'operando', t0: docked, t1: docked + svc });
       yard[w] = docked; gate[w] = enter + R.tGate + HEAD(w);
       evs.push({ at: docked + svc, kind: 'out', a: e.a });
-    } else {
-      const T = p.tr!; const d = e.a.D!.id; const drive = T.rDrive.T;
-      // sale cuando su patio, su barrera y la boca de su portón están libres, y a tiempo para encontrar libres
-      // la barrera, la boca y el patio del destino
-      const start = Math.max(e.at, yard[w], gate[w], mouth[w], gate[d] + CROSS - drive, mouth[d] + MARGIN - drive, yard[d] - SIM.gateCheck - drive, street[d]);
-      if (last.ph === 'fuera') last.t1 = start;
-      const atGate = start + drive, enter = atGate + SIM.gateCheck, gone = enter + T.rEnter.T;
-      segs.push({ ph: 'llegando', t0: start, t1: atGate }, { ph: 'porton', t0: atGate, t1: enter }, { ph: 'ingresando', t0: enter, t1: gone });
-      yard[w] = Math.max(yard[w], start + T.tClear); mouth[w] = Math.max(mouth[w], start + T.tAway);
-      if (geo[w]?.head) street[w] = Math.max(street[w], start + drive); // sale por la recta de la punta: nadie entra por ahí mientras tanto
-      gate[d] = Math.max(gate[d], enter + T.tGate + CROSS + HEAD(d)); yard[d] = Math.max(yard[d], gone);
-      const stay = 12 + 18 * hash(e.a.id + ':' + e.a.k++); // adentro del destino: descarga y vuelve (fuera de cuadro)
-      segs.push({ ph: 'fuera', t0: gone, t1: gone + stay });
-      evs.push({ at: gone + stay, kind: 'tout', a: e.a });
     }
   }
+  scheduleTransits(ds, out, geo, plan, n);
   return out;
+}
+
+/** Traslados (DEMO): un camión que recorre la calle principal de punta a punta, del lado del origen hacia el del
+ *  destino. Aparece y desaparece solo en las puntas (pedido del usuario, 9 dic 2026: nunca adentro de un patio ni en el
+ *  portón de la Central). Cada pasada sale recién cuando todo su recorrido queda libre de los camiones de los muelles y
+ *  de las otras pasadas (cajas de los camiones, cada 0,25 s). */
+function scheduleTransits(ds: Dataset, out: Map<string, Plan>, geo: ReturnType<typeof siteGeo>, plan: ReturnType<typeof planOf>, n: number) {
+  const H = SIM.horizon, step = 0.25, M = 0.7; const docks = [...out.values()]; const cache = new Map<number, XZ[][]>();
+  const busy = (k: number) => { let b = cache.get(k); if (!b) { b = [];
+    for (const q of docks) { const sm = sample(q, q.op, k * step); const d = truckDrive(sm); if (d && sm.phase !== 'fuera' && d.fade > 0.05) b.push(truckCorners(toWorld(geo[q.wh], d), M)); }
+    cache.set(k, b); } return b; };
+  const trips: { S: number; R: PassRoute }[] = [];
+  const poseAt = (tp: { S: number; R: PassRoute }, t: number) => { const u = t - tp.S; if (u < 0 || u > tp.R.run.T) return null; const sv = runAt(tp.R.run, u).s;
+    return Math.min(sv, tp.R.path.len - sv) / tp.R.fade < 0.05 ? null : poseOn(tp.R.path, sv); };
+  const clear = (R: PassRoute, S: number) => {
+    for (let u = 0; u <= R.run.T; u += step) { const me = poseAt({ S, R }, S + u); if (!me) continue; const A = truckCorners(me, M);
+      for (const b of busy(Math.round((S + u) / step))) if (polyHit(A, b)) return false;
+      for (const o of trips) { const q = poseAt(o, S + u); if (q && polyHit(A, truckCorners(q, M))) return false; } }
+    return true; };
+  const whs = new Map(ds.warehouses.map(w => [w.id as string, w]));
+  transitsOf(ds).forEach((t, i) => {
+    const O = whs.get(t.origin), D = whs.get(t.dest); if (!O || !D) return;
+    const R = passRoute(plan, (Math.sign(geo[D.id].gate.x - geo[O.id].gate.x) || 1) as 1 | -1);
+    const segs: Seg[] = [{ ph: 'fuera', t0: -60, t1: 0 }]; let at = 4 + i * 13;
+    while (at < H) {
+      let S = at; for (let k = 0; k < 600 && !clear(R, S); k++) S += 1;
+      segs[segs.length - 1].t1 = S; segs.push({ ph: 'llegando', t0: S, t1: S + R.run.T }); trips.push({ S, R });
+      const stay = 20 + 30 * hash(t.id + ':' + segs.length); segs.push({ ph: 'fuera', t0: S + R.run.T, t1: S + R.run.T + stay }); at = S + R.run.T + stay;
+    }
+    segs[segs.length - 1].t1 = H + 60;
+    out.set('trf:' + t.id, { kind: 'transit', segs, route: null, pass: R, op: 'carga', n, wh: O.id, dest: D.id });
+  });
 }
 
 let memo: { trucks: Dataset['trucks']; trf: Dataset['transfers']; wh: Dataset['warehouses']; plan: Dataset['plan']; mode: string; plans: Map<string, Plan> } | null = null;
@@ -171,13 +178,9 @@ export function truckDrive(s: TruckSim): Drive | null {
   const p = s.plan; if (!p) return null;
   const at = (run: Run, t: number) => { const a = runAt(run, t), b = runAt(run, t + 0.15); return { s: a.s, v: a.v, slowing: b.v < a.v - 0.01 }; };
   if (p.kind === 'transit') {
-    const T = p.tr!;
-    switch (s.phase) {
-      case 'llegando': { const r = at(T.rDrive, s.t); return { ...poseOn(T.path, r.s), v: r.v, rev: false, brake: r.slowing, turn: turnAhead(T.path, r.s, 12), fade: clamp01(s.t / 0.9) }; }
-      case 'porton': return { ...poseOn(T.path, T.sGate), v: 0, rev: false, brake: true, turn: 0, fade: 1 };
-      case 'ingresando': { const r = at(T.rEnter, s.t); return { ...poseOn(T.path, T.sGate + r.s), v: r.v, rev: false, brake: false, turn: 0, fade: clamp01((T.rEnter.T - s.t) / 0.9) }; }
-      default: return { ...poseOn(T.path, T.path.len), v: 0, rev: false, brake: false, turn: 0, fade: 0 };
-    }
+    const T = p.pass!;
+    if (s.phase === 'llegando') { const r = at(T.run, s.t); return { ...poseOn(T.path, r.s), v: r.v, rev: false, brake: r.slowing, turn: turnAhead(T.path, r.s, 12), fade: clamp01(Math.min(r.s, T.path.len - r.s) / T.fade) }; }
+    return { ...poseOn(T.path, T.path.len), v: 0, rev: false, brake: false, turn: 0, fade: 0 };
   }
   const R = p.route!;
   switch (s.phase) {
@@ -191,16 +194,15 @@ export function truckDrive(s: TruckSim): Drive | null {
   }
 }
 
-/** ¿Hay que levantar la barrera del portón? Sí si un vehículo está por pasar o pasando (muelles y traslados). */
+/** ¿Hay que levantar la barrera del portón? Sí si un camión de muelle está por pasar o pasando. */
 export function gateShouldOpen(W: Warehouse, ds: Dataset, now = simNow()) {
   const g = siteGeo(ds)[W.id]; const gx = g.gx, yf = yardFront(W);
   for (const p of plansOf(ds).values()) {
-    if (p.wh !== W.id && p.dest !== W.id) continue;
+    if (p.kind === 'transit' || p.wh !== W.id) continue; // los traslados pasan por la calle: no usan portones
     const s = sample(p, p.op, now); if (!s.seg) continue;
-    if (p.kind === 'transit' && (s.phase === 'llegando' ? p.wh : p.dest) !== W.id) continue; // solo el portón que está usando
     if (s.phase === 'porton') { if (s.seg.t1 - s.now < 1.4) return true; continue; }
-    if (s.phase !== 'ingresando' && s.phase !== 'saliendo' && !(p.kind === 'transit' && s.phase === 'llegando')) continue;
-    const d0 = truckDrive(s)!; const d = p.kind === 'transit' ? toLocal(g, d0) : d0; const fx = Math.sin(d.h), fz = Math.cos(d.h);
+    if (s.phase !== 'ingresando' && s.phase !== 'saliendo') continue;
+    const d = truckDrive(s)!; const fx = Math.sin(d.h), fz = Math.cos(d.h);
     for (const k of [0, 0.5, 1]) { const L = k * 11; const x = d.x + fx * L, z = d.z + fz * L; if (Math.abs(x - gx) < 6 && Math.abs(z - yf) < 3.2) return true; }
   }
   return false;

@@ -344,14 +344,14 @@ const dedupe = (ps: THREE.Vector3[]) => ps.filter((q, i) => i === 0 || q.distanc
 const cache = new WeakMap<Warehouse, Map<string, DockRoute>>();
 /** Recorridos del muelle `dock` (0-based) del depósito con geometría g (coordenadas locales). Se calculan una vez.
  *  Llega desde la punta de su calle por el carril derecho, pasa las rotondas que haya y dobla al portón. */
-export function dockRoute(W: Warehouse, dock: number, g: Pick<SiteGeo, 'endL' | 'rz' | 'prof' | 'rounds' | 'head' | 'gs' | 'gx'>): DockRoute {
+export function dockRoute(W: Warehouse, dock: number, g: Pick<SiteGeo, 'endL' | 'rz' | 'prof' | 'rounds' | 'head' | 'gs' | 'gx'>, at?: number): DockRoute {
   let m = cache.get(W); if (!m) cache.set(W, (m = new Map()));
-  const key = [dock, g.gs, g.gx, g.endL, g.rz, g.prof.lane, g.prof.med, ...g.rounds, g.head ? JSON.stringify(g.head) : ''].join(':'); const hit = m.get(key); if (hit) return hit;
-  if (g.head) { const r = headRoute(W, dock, g.head, g.gs, g.gx); m.set(key, r); return r; }
+  const key = [dock, at ?? '', g.gs, g.gx, g.endL, g.rz, g.prof.lane, g.prof.med, ...g.rounds, g.head ? JSON.stringify(g.head) : ''].join(':'); const hit = m.get(key); if (hit) return hit;
+  if (g.head) { const r = headRoute(W, dock, g.head, g.gs, g.gx, at); m.set(key, r); return r; }
   const b = W.layout.building; const gs = g.gs, gx = g.gx, yf = yardFront(W), rz = g.rz, { lane, med } = g.prof;
   const sg = Math.sign(g.endL) || 1, far = g.endL; // punta de la calle de este depósito, en coordenadas locales
   const laneIn = rz - sg * lane, laneOut = rz + sg * lane; const R = roundR(g.prof);
-  const dx = gs * dockX(W.layout, dock); const s0 = Math.sign(gx - dx) || 1; // portón a la izquierda: muelles numerados en espejo
+  const dx = at ?? gs * dockX(W.layout, dock); const s0 = Math.sign(gx - dx) || 1; // portón a la izquierda: muelles numerados en espejo
   // muelle pegado al portón: el camión pasa de largo y maniobra del otro lado (si no, la curva se cierra en punta)
   const s = s0, edge = W.layout.yard.w / 2 - 2;
   // muelle frente al portón: sigue de costado (hacia donde haya lugar) y desde ahí da marcha atrás en L al muelle
@@ -398,9 +398,9 @@ export function dockRoute(W: Warehouse, dock: number, g: Pick<SiteGeo, 'endL' | 
 
 /** Muelle de un depósito en la punta de una transversal: llega de frente por la calle (carril derecho), pasa la barrera
  *  derecho y hace la misma maniobra de patio; sale por el otro carril. Coordenadas locales (la calle llega por +z). */
-function headRoute(W: Warehouse, dock: number, h: NonNullable<SiteGeo['head']>, gs: 1 | -1, gx: number): DockRoute {
+function headRoute(W: Warehouse, dock: number, h: NonNullable<SiteGeo['head']>, gs: 1 | -1, gx: number, at?: number): DockRoute {
   const b = W.layout.building; const yf = yardFront(W);
-  const dx = gs * dockX(W.layout, dock); const s0 = Math.sign(gx - dx) || 1; // portón a la izquierda: muelles numerados en espejo
+  const dx = at ?? gs * dockX(W.layout, dock); const s0 = Math.sign(gx - dx) || 1; // portón a la izquierda: muelles numerados en espejo
   // muelle pegado al portón: el camión pasa de largo y maniobra del otro lado (si no, la curva se cierra en punta)
   const s = s0, edge = W.layout.yard.w / 2 - 2;
   // muelle frente al portón: sigue de costado (hacia donde haya lugar) y desde ahí da marcha atrás en L al muelle
@@ -516,6 +516,27 @@ export function transitRoute(Wo: Warehouse, go: SiteGeo, Wd: Warehouse, gd: Site
   tcache.set(key, r); return r;
 }
 
+/** Traslado visto en la calle (DEMO): recorre la principal de punta a punta, del lado del origen hacia el del destino,
+ *  y pasa las rotondas. Así aparece y desaparece SOLO en las puntas de la calle, nunca adentro de un patio ni en el
+ *  portón de un depósito (pedido del usuario, 9 dic 2026). fade: metros en los que crece / se achica en cada punta. */
+export interface PassRoute { path: Path; run: Run; fade: number }
+const pcache = new Map<string, PassRoute>();
+export function passRoute(plan: SitePlan, dir: 1 | -1): PassRoute {
+  const key = JSON.stringify([dir, plan.road.from, plan.road.to, plan.road.lanes ?? 2, plan.cross.map(c => [c.x, c.round ? 1 : 0])]);
+  const hit = pcache.get(key); if (hit) return hit;
+  const MP = mainProf(plan); const R = roundR(MP); const d = { x: dir, z: 0 }; const lz = ROAD_Z + right(d).z * MP.lane;
+  const x0 = dir > 0 ? plan.road.from + END_IN : plan.road.to - END_IN, x1 = dir > 0 ? plan.road.to - END_IN : plan.road.from + END_IN;
+  const rounds = plan.cross.filter(c => c.round && (c.x - x0) * (c.x - x1) < 0).sort((p, q) => dir * (p.x - q.x));
+  const pts: XZ[] = [{ x: x0, z: lz }]; let x = x0;
+  const straight = (xe: number) => { const n = Math.max(1, Math.floor(Math.abs(xe - x) / 20)); for (let i = 1; i <= n; i++) pts.push({ x: x + ((xe - x) * i) / n, z: lz }); x = xe; };
+  for (const c of rounds) { straight(c.x - dir * (R + 12)); pts.push(...nodePts({ x: c.x, z: ROAD_Z }, d, MP.lane, d, MP.lane, R)); x = c.x + dir * (R + 12); pts.push({ x, z: lz }); }
+  straight(x1);
+  const path = mk(new THREE.CatmullRomCurve3(dedupe(pts.map(VV)), false, 'centripetal', 0.5));
+  const zones: Zone[] = []; for (const c of rounds) { const z = zoneNear(path, { x: c.x, z: ROAD_Z }, R + 5, SPEED.round); if (z) zones.push(z); }
+  const r: PassRoute = { path, run: zoned(path.len, zones, SPEED.road, SPEED.road, SPEED.road), fade: 14 };
+  pcache.set(key, r); return r;
+}
+
 /* ───────── Validación del plano ───────── */
 /** Problemas de un plano antes de guardarlo. error = no se puede guardar; aviso = se puede, pero conviene saberlo. */
 export interface PlanIssue { level: 'error' | 'aviso'; text: string }
@@ -622,6 +643,15 @@ export function wallGaps(p: PlanProp, plan: SitePlan): [number, number][] {
   return merged.filter(([a, b]) => b - a > 1);
 }
 /** Rectángulo de un camión (cola + rumbo) como 4 esquinas (mundo), con un margen a cada lado. */
+/** ¿Se tocan dos polígonos convexos? (ejes separadores) */
+export function polyHit(A: XZ[], B: XZ[]) {
+  for (const P of [A, B]) for (let i = 0; i < P.length; i++) {
+    const a = P[i], b = P[(i + 1) % P.length]; const nx = -(b.z - a.z), nz = b.x - a.x;
+    const pa = A.map(q => q.x * nx + q.z * nz), pb = B.map(q => q.x * nx + q.z * nz);
+    if (Math.max(...pa) < Math.min(...pb) || Math.max(...pb) < Math.min(...pa)) return false;
+  }
+  return true;
+}
 export function truckCorners(q: { x: number; z: number; h: number }, m = 0): XZ[] {
   const fx = Math.sin(q.h), fz = Math.cos(q.h), w = 2.5 * TOY / 2 + m, l0 = -m, l1 = FRONT + m;
   return [[l0, -w], [l1, -w], [l1, w], [l0, w]].map(([l, s]) => ({ x: q.x + fx * l + fz * s, z: q.z + fz * l - fx * s }));

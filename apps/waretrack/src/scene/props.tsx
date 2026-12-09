@@ -534,7 +534,7 @@ function ParkedTrucks({ w, d }: { w: number; d: number }) {
 
 /** Hoja de portón corredizo industrial: chapa gris nervada (gris medio, pedido del usuario), marco, ruedas sobre el riel. */
 function GateLeaf({ len }: { len: number }) {
-  const H = 2.7, n = Math.max(4, Math.round(len / 0.55));
+  const H = 3.9, n = Math.max(4, Math.round(len / 0.55)); // casi a la altura de la muralla
   return <Batch>
     <Box p={[0, 0.2 + H / 2, 0]} s={[len, H, 0.08]} color="#6B7380" rough={0.55} metal={0.3} />
     {[-1, 1].map(s => Array.from({ length: n }, (_, i) => <Box key={`${s}${i}`} p={[-len / 2 + (len * (i + 0.5)) / n, 0.2 + H / 2, s * 0.055]} s={[0.07, H - 0.2, 0.03]} color="#7A828F" cast={false} />))}
@@ -568,7 +568,7 @@ function WallGate({ g0, g1, room }: { g0: number; g1: number; room: { l: number;
 }
 
 /** Muralla de ladrillo visto con coronamiento, pilares cada ~12 y un portón abierto donde la cruza una calle. */
-const WALL_H = 3.0, WALL_T = 0.55;
+const WALL_H = 4.2, WALL_T = 0.55; // más alta (pedido del usuario, 9 dic 2026)
 function Wall({ p, plan }: { p: PlanProp; plan: SitePlan }) {
   const half = p.w / 2; const gaps = wallGaps(p, plan);
   const segs: [number, number][] = []; let a = -half;

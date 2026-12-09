@@ -7,6 +7,8 @@ export const LEVEL_H = 1.7;
 /** Cama de la caja del camión (modelo 1.2 × TOY 2.0) y espesor de la losa del piso del depósito. */
 const BED_Y = 2.4, SLAB = 0.24;
 /** Cuánto se eleva el edificio cuando su piso está a nivel de andén (la losa queda a la altura de la caja del camión). */
+/** Rampa de acceso de la Central (piso a nivel de andén): ancho, largo y centro x respecto de la puerta de personal. */
+export const RAMP_W = 3.6, RAMP_L = 9, rampX = (w: number) => -w / 2 + 2.9;
 export const floorLift = (l: { dockLevel?: boolean }) => (l.dockLevel ? BED_Y - SLAB : 0);
 export interface Slot { x: number; y: number; z: number; w: number; d: number }
 
