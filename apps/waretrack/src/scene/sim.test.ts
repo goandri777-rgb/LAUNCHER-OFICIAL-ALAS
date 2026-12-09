@@ -52,7 +52,7 @@ describe('plano del predio', () => {
     const user = PLANS.find(([n]) => n.includes('plano del usuario'))![1]; const wall = user.props!.find(p => p.kind === 'muralla')!;
     expect(wallGaps(wall, user)).toEqual([[120 - 150 - CROSS.hw - WALK, 120 - 150 + CROSS.hw + WALK]]);
     const onRoad = { ...user, props: [{ id: 'x', kind: 'fabrica' as const, x: 120, z: 0, w: 40, d: 30 }] };
-    expect(planIssues(base, onRoad).some(i => i.level === 'error' && i.text.startsWith('Fábrica queda sobre una calle'))).toBe(true);
+    expect(planIssues(base, onRoad).some(i => i.level === 'error' && i.text.startsWith('Almacén de fábrica queda sobre una calle'))).toBe(true);
     const onDepot = { ...user, props: [{ id: 'y', kind: 'corporativo' as const, x: siteGeo(base, user).LSB.x, z: siteGeo(base, user).LSB.z, w: 20, d: 12 }] };
     expect(planIssues(base, onDepot).some(i => i.level === 'error' && i.text.includes('pisa'))).toBe(true);
   });

@@ -132,7 +132,8 @@ Los archivos van en `public/models/`, sin descargas remotas, comprimidos con Dra
 `src/scene/props.tsx`, a pedido del usuario: su edificio corporativo, su fábrica y la muralla de ladrillo visto con el portón. Procedurales, mismo lenguaje maqueta que los depósitos y fusionados con `<Batch>`.
 
 - **Corporativo**: 3 pisos con losas blancas redondeadas, bandas de vidrio azul claro, parteluces, núcleo de escalera en la terraza y marquesina de acceso hacia +z.
-- **Fábrica**: si es bastante más ancha que profunda, dos naves; muros claros con faja azul, techo en diente de sierra (faldón azul + vidriado), portones de carga y chimenea blanca con anillo azul. Se distingue de los depósitos, que tienen techo a dos aguas.
+- **Almacén de fábrica** (rehecho 9 dic 2026): galpón con techo a dos aguas, chapa azul, fachada blanca con muelles y marquesina; delante su patio (factoryApron): camión ALAS en un muelle, playo con atados de caños en otro, montacargas con un atado de caños y otro con chapas por el carril del frente, uno estacionado; acopio de una sola columna por lado (caños a la izquierda, chapas a la derecha). Frente automático hacia la calle más cercana (propFlip) salvo que el usuario lo elija.
+- **Bobinas de chapa**: bobinas galvanizadas acostadas en filas sobre cunas de madera, algunas montadas en la fila del medio; pueden ir sobre el pasto.
 - **Muralla**: textura `brickTex` (hiladas en traba, terracota plano, juntas claras), coronamiento, pilares cada ~12 y, en cada cruce con una calle (`wallGaps`), pilares más altos y un portón corredizo abierto detrás del muro.
 - **Muralla gris**: misma forma, revoque gris plano (`finish: 'gris'`), coronamiento claro.
 - **Pasto**: cantero plano (cordón blanco + césped #8CCB7E), se dibuja primero para quedar debajo de lo demás. Sin árboles.

@@ -2,17 +2,17 @@
  * Vista desde arriba del mapa 3D: se arrastran los depósitos (de un lado al otro de la calle principal, o a una
  * transversal, girados 90° con el portón hacia ella), las calles transversales y los extremos de la calle principal.
  * Un depósito también puede ir en la punta de una transversal, de frente a la calle que llega. Se agregan el edificio
- * corporativo, la fábrica y la muralla de ladrillo visto (se abre sola con un portón donde la cruza una calle).
+ * corporativo, el almacén de fábrica y la muralla de ladrillo visto (se abre sola con un portón donde la cruza una calle).
  * La principal puede ser de 2 carriles o avenida de 4 con cantero; cada cruce puede ser simple o rotonda. Se valida en vivo con las mismas reglas que usa la escena
  * (planIssues); con errores no se puede guardar. Al guardar, el mapa 3D y la simulación DEMO usan el plano nuevo.
  * Medidas de ESCENA, no reales. */
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPE } from 'react';
-import { AlertTriangle, ArrowRight, Building2, BrickWall, CheckCircle2, Factory, Sprout, Droplet, Plus, RotateCcw, Save, Trash2, Undo2 } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Building2, BrickWall, CheckCircle2, Disc, Factory, Sprout, Droplet, Plus, RotateCcw, Save, Trash2, Undo2 } from 'lucide-react';
 import { useStore, useUser } from '../data/store';
 import { can } from '../domain/calc';
 import type { PlanCross, PlanProp, PlanSide, PlanSite, PropKind, SitePlan, Warehouse } from '../domain/types';
 import { dockX } from '../scene/layout';
-import { CROSS, CROSS_W, ROAD_Z, SITE_BACK, SITE_PAD, WALK, defaultPlan, gateLX, gateMax, mainProf, planIssues, planOf, PROP_NAME, PROP_SIZE, propBox, propName, roadZ, wallGaps, roundIsland, roundPave, siteBoxes, siteGeo, yardFront, type SiteGeo } from '../scene/yard';
+import { CROSS, CROSS_W, ROAD_Z, SITE_BACK, SITE_PAD, WALK, defaultPlan, gateLX, gateMax, mainProf, planIssues, planOf, PROP_NAME, PROP_SIZE, factoryApron, propBox, propFlip, propFront, propName, roadZ, wallGaps, roundIsland, roundPave, siteBoxes, siteGeo, yardFront, type SiteGeo } from '../scene/yard';
 import { Btn, Card, Seg, inputCls } from '../ui/kit';
 
 const ROAD_MAX = 400, ROAD_MIN_LEN = 160;
@@ -35,8 +35,8 @@ const ptW = (g: SiteGeo, x: number, z: number) => ({ x: g.x + x * Math.cos(g.rot
 const armsOf = (c: PlanCross) => ([[-1, c.up], [1, c.down]] as const).filter(([, l]) => l > 0);
 
 type Sel = { kind: 'site'; id: string } | { kind: 'cross'; id: string } | { kind: 'prop'; id: string } | { kind: 'road' } | null;
-const PROP_MIN: Record<PropKind, { w: number; d: number }> = { corporativo: { w: 10, d: 8 }, fabrica: { w: 20, d: 14 }, muralla: { w: 10, d: 0.8 }, pasto: { w: 4, d: 4 }, tanque: { w: 3.4, d: 3.4 } };
-const PROP_ICON = { corporativo: Building2, fabrica: Factory, muralla: BrickWall, pasto: Sprout, tanque: Droplet } as const;
+const PROP_MIN: Record<PropKind, { w: number; d: number }> = { corporativo: { w: 10, d: 8 }, fabrica: { w: 20, d: 14 }, muralla: { w: 10, d: 0.8 }, pasto: { w: 4, d: 4 }, tanque: { w: 3.4, d: 3.4 }, bobinas: { w: 4, d: 3 } };
+const PROP_ICON = { corporativo: Building2, fabrica: Factory, muralla: BrickWall, pasto: Sprout, tanque: Droplet, bobinas: Disc } as const;
 type Drag =
   | { kind: 'site'; id: string; dx: number; dz: number }
   | { kind: 'cross'; id: string; dx: number }
@@ -98,10 +98,13 @@ export function SitePlanEditor() {
   const propOk = (q: PlanProp, list: PlanProp[]) => { const nm = propName(q, list); return !planIssues(ds, { ...plan, props: list }).some(i => i.level === 'error' && i.text.startsWith(nm + ' ')); };
   const NUDGE = Array.from({ length: 31 * 31 }, (_, i) => ({ dx: ((i % 31) - 15) * 2, dz: (Math.floor(i / 31) - 15) * 2 })).sort((a, b) => Math.hypot(a.dx, a.dz) - Math.hypot(b.dx, b.dz));
   /** Gira 90° sobre su centro; si así pisa una calle o un depósito, se corre al lugar libre más cercano (hasta 30). */
-  const rotProp = (q: PlanProp, rot90 = !q.rot90) => {
-    const base = { ...q, rot90: rot90 || undefined };
+  /** Próxima orientación: 90° para todos; el almacén de fábrica da la vuelta completa (frente abajo → izq → arriba → der). */
+  const nextRot = (q0: PlanProp) => { const q = { ...q0, flip: propFlip(q0, plan) }; return q.kind !== 'fabrica' ? { rot90: !q.rot90, flip: !!q.flip }
+    : !q.rot90 && !q.flip ? { rot90: true, flip: true } : q.rot90 && q.flip ? { rot90: false, flip: true } : !q.rot90 ? { rot90: true, flip: false } : { rot90: false, flip: false }; };
+  const rotProp = (q: PlanProp, o = nextRot(q)) => {
+    const base = { ...q, rot90: o.rot90 || undefined, flip: q.kind === 'fabrica' ? o.flip : o.flip || undefined }; // el almacén guarda la elección (si no, mira solo a su calle)
     for (const { dx, dz } of NUDGE) { const nq = { ...base, x: q.x + dx, z: q.z + dz }; const list = props.map(x => (x.id === q.id ? nq : x)); if (propOk(nq, list)) { edit({ ...plan, props: list }); return; } }
-    upProp(q.id, { rot90: base.rot90 });
+    upProp(q.id, { rot90: base.rot90, flip: base.flip });
   };
   /** Arrastrar el tanque de un depósito: deja de estar atado a su esquina y pasa a ser un tanque libre del predio. */
   const grabTower = (W: Warehouse) => (e: RPE) => {
@@ -335,8 +338,10 @@ export function SitePlanEditor() {
                 {!wall && <Row label="Profundidad"><input type="number" step={1} min={m.d} disabled={!editable} value={selP.d} onChange={e => upProp(selP.id, { d: clamp(num(e.target.value, selP.d), m.d, 300) })} className={inputCls} /></Row>}
               </div>
               {wall && <Grp label="Terminación"><Seg<'ladrillo' | 'gris'> value={selP.finish === 'gris' ? 'gris' : 'ladrillo'} onChange={v => editable && upProp(selP.id, { finish: v === 'gris' ? 'gris' : undefined })} options={[{ id: 'ladrillo', label: 'Ladrillo visto' }, { id: 'gris', label: 'Gris' }]} /></Grp>}
-              <Grp label="Orientación"><Seg<'h' | 'v'> value={selP.rot90 ? 'v' : 'h'} onChange={v => editable && (v === 'v') !== !!selP.rot90 && rotProp(selP, v === 'v')} options={[{ id: 'h', label: wall ? 'Horizontal' : 'Normal' }, { id: 'v', label: wall ? 'Vertical' : 'Girado 90°' }]} /></Grp>
-              <p className="text-[11.5px] text-ink-500">{wall ? 'Donde la muralla cruza una calle se abre sola con un portón. Puede cerrar el predio por delante de los edificios.' : (selP.kind === 'pasto' ? 'Cantero de pasto: puede ir debajo o al lado de otros edificios del predio. ' : '') + 'Arrastralo para moverlo; el círculo de abajo cambia su tamaño y el azul de arriba lo gira 90° (tecla R). Si al girar pisa algo, se corre al lugar libre más cercano. No puede quedar sobre una calle ni sobre un depósito.'}</p>
+              {selP.kind === 'fabrica'
+                ? <Grp label="Frente (muelles y patio) hacia"><Seg<'ab' | 'iz' | 'ar' | 'de'> value={selP.rot90 ? (propFlip(selP, plan) ? 'iz' : 'de') : propFlip(selP, plan) ? 'ar' : 'ab'} onChange={v => editable && rotProp(selP, { rot90: v === 'iz' || v === 'de', flip: v === 'iz' || v === 'ar' })} options={[{ id: 'ab', label: 'Abajo' }, { id: 'iz', label: 'Izquierda' }, { id: 'ar', label: 'Arriba' }, { id: 'de', label: 'Derecha' }]} /></Grp>
+                : <Grp label="Orientación"><Seg<'h' | 'v'> value={selP.rot90 ? 'v' : 'h'} onChange={v => editable && (v === 'v') !== !!selP.rot90 && rotProp(selP, { rot90: v === 'v', flip: !!selP.flip })} options={[{ id: 'h', label: wall ? 'Horizontal' : 'Normal' }, { id: 'v', label: wall ? 'Vertical' : 'Girado 90°' }]} /></Grp>}
+              <p className="text-[11.5px] text-ink-500">{wall ? 'Donde la muralla cruza una calle se abre sola con un portón. Puede cerrar el predio por delante de los edificios.' : (selP.kind === 'pasto' ? 'Cantero de pasto: puede ir debajo o al lado de otros edificios del predio. ' : '') + (selP.kind === 'fabrica' ? 'El frente (muelles, camiones y acopio de caños y chapas) conviene que mire a su calle. ' : '') + 'Arrastralo para moverlo; el círculo de abajo cambia su tamaño y el azul de arriba lo gira 90° (tecla R). Si al girar pisa algo, se corre al lugar libre más cercano. No puede quedar sobre una calle ni sobre un depósito.'}</p>
             </>}</div>; })()}
           {sel?.kind === 'road' && <div className="space-y-3 rounded-2xl bg-ink-50 p-3 ring-1 ring-ink-200">
             <div className="text-[13px] font-bold text-ink-900">Calle principal</div>
@@ -351,7 +356,7 @@ export function SitePlanEditor() {
             <div className="mb-1.5 text-[13px] font-bold text-ink-900">Cómo se usa</div>
             <ul className="list-disc space-y-1 pl-4">
               <li>Arrastrá un depósito a lo largo de la calle, al otro lado para ponerlo abajo, junto a una transversal para girarlo 90° o más allá de su punta para que la calle termine en su portón.</li>
-              <li>Agregá el edificio corporativo, la fábrica o la muralla con los botones de abajo; la muralla se abre con un portón donde la cruza una calle.</li>
+              <li>Agregá el edificio corporativo, el almacén de fábrica o la muralla con los botones de abajo; la muralla se abre con un portón donde la cruza una calle.</li>
               <li>Arrastrá una calle transversal para moverla; elegila y estirá sus puntas.</li>
               <li>Los círculos en las puntas de la calle principal cambian su largo.</li>
               <li>Tocá un elemento para ver y escribir sus valores: carriles de la principal, rotonda en un cruce.</li>
@@ -359,7 +364,7 @@ export function SitePlanEditor() {
           </div>}
           {editable && <div className="flex flex-wrap gap-2">
             <Btn small onClick={addCross}><Plus size={14} />Calle transversal</Btn>
-            {(['corporativo', 'fabrica', 'muralla', 'pasto', 'tanque'] as const).map(k => { const I = PROP_ICON[k]; return <Btn key={k} small onClick={() => addProp(k)}><I size={14} />{k === 'muralla' ? 'Muralla de ladrillo' : PROP_NAME[k]}</Btn>; })}
+            {(['corporativo', 'fabrica', 'muralla', 'pasto', 'bobinas', 'tanque'] as const).map(k => { const I = PROP_ICON[k]; return <Btn key={k} small onClick={() => addProp(k)}><I size={14} />{k === 'muralla' ? 'Muralla de ladrillo' : PROP_NAME[k]}</Btn>; })}
             <Btn small onClick={() => addProp('muralla', 'gris')}><BrickWall size={14} />Muralla gris</Btn>
           </div>}
 
@@ -451,14 +456,38 @@ function PropShape({ q, plan, name, sel, bad, editable, onDown, onSize, onRot }:
     <circle cx={q.x} cy={q.z} r={2.2} fill="#fff" stroke={bad ? '#DC2626' : sel ? '#0B4F8A' : '#1466B0'} strokeWidth={sel || bad ? 1.3 : 0.9} />
     <text x={q.x} y={q.z + 6.4} textAnchor="middle" fontSize={3.6} fontWeight={800} fill="#1466B0" pointerEvents="none">TANQUE</text>
   </g>;
-  const corp = q.kind === 'corporativo', grass = q.kind === 'pasto'; const w = b.x1 - b.x0, d = b.z1 - b.z0;
+  const corp = q.kind === 'corporativo', grass = q.kind === 'pasto', coil = q.kind === 'bobinas'; const w = b.x1 - b.x0, d = b.z1 - b.z0;
+  if (q.kind === 'fabrica') {
+    // galpón al fondo y patio (muelles, camiones, acopio de caños y chapas) del lado del frente
+    const f = propFront(q, plan), A = factoryApron(q.d);
+    const ap = f.z > 0 ? { x: b.x0, z: b.z1 - A, w, d: A } : f.z < 0 ? { x: b.x0, z: b.z0, w, d: A } : f.x > 0 ? { x: b.x1 - A, z: b.z0, w: A, d } : { x: b.x0, z: b.z0, w: A, d };
+    const hb = f.z > 0 ? { x: b.x0, z: b.z0, w, d: d - A } : f.z < 0 ? { x: b.x0, z: b.z0 + A, w, d: d - A } : f.x > 0 ? { x: b.x0, z: b.z0, w: w - A, d } : { x: b.x0 + A, z: b.z0, w: w - A, d };
+    const hc = { x: hb.x + hb.w / 2, z: hb.z + hb.d / 2 }, ac = { x: ap.x + ap.w / 2, z: ap.z + ap.d / 2 };
+    const fw = Math.min(hb.w, hb.d); const vert = f.x !== 0; // muelles: marcas sobre la fachada
+    const fx = f.x > 0 ? hb.x + hb.w : hb.x, fzz = f.z > 0 ? hb.z + hb.d : hb.z;
+    return <g>
+      <g className={cur} onPointerDown={onDown}><title>{name}: arrastralo para moverlo</title>
+        <rect x={b.x0} y={b.z0} width={w} height={d} rx={1.5} fill="#E7EBF2" stroke={stroke} strokeWidth={sel || bad ? 1.2 : 0.6} />
+        <rect x={ap.x + 0.8} y={ap.z + 0.8} width={ap.w - 1.6} height={ap.d - 1.6} rx={1} fill="none" stroke="#E2B53A" strokeWidth={0.5} strokeDasharray="2 1.5" />
+        <rect x={hb.x} y={hb.z} width={hb.w} height={hb.d} rx={1.5} fill="#FFFFFF" stroke="#B8C2D1" strokeWidth={0.6} />
+        {vert ? <line x1={hc.x} x2={hc.x} y1={hb.z + 1} y2={hb.z + hb.d - 1} stroke="#CBD3DF" strokeWidth={0.6} /> : <line y1={hc.z} y2={hc.z} x1={hb.x + 1} x2={hb.x + hb.w - 1} stroke="#CBD3DF" strokeWidth={0.6} />}
+        {vert ? <rect x={fx - 0.6} y={hc.z - (hb.d * 0.3)} width={1.2} height={hb.d * 0.6} fill="#1466B0" /> : <rect y={fzz - 0.6} x={hc.x - (hb.w * 0.3)} height={1.2} width={hb.w * 0.6} fill="#1466B0" />}
+        <text x={hc.x} y={hc.z - 1} textAnchor="middle" fontSize={Math.min(6, fw / 6)} fontWeight={800} fill="#132437" pointerEvents="none">ALMACÉN</text>
+        <text x={hc.x} y={hc.z + Math.min(6, fw / 6)} textAnchor="middle" fontSize={Math.min(4.6, fw / 8)} fontWeight={700} fill="#64748B" pointerEvents="none">DE FÁBRICA</text>
+        <text x={ac.x} y={ac.z + 1.5} textAnchor="middle" fontSize={Math.min(4.2, Math.min(ap.w, ap.d) / 3.2)} fontWeight={800} fill="#A47A12" pointerEvents="none" transform={vert ? `rotate(-90 ${ac.x} ${ac.z + 1.5})` : undefined}>PATIO · FRENTE</text>
+      </g>
+      {sel && editable && <Handle x={b.x1} z={b.z1} cursor="nwse-resize" title="Tamaño" onDown={onSize} />}
+      {sel && editable && <RotHandle x={b.x1} z={b.z0} onDown={onRot} />}
+    </g>;
+  }
   return <g>
     <g className={cur} onPointerDown={onDown}><title>{name}: arrastralo para moverlo</title>
-      <rect x={b.x0} y={b.z0} width={w} height={d} rx={1.5} fill={corp ? '#D5E2FB' : grass ? '#B5DFAB' : '#E1E6EF'} stroke={grass && !sel && !bad ? '#8CCB7E' : stroke} strokeWidth={sel || bad ? 1.2 : 0.6} />
-      {!corp && !grass && Array.from({ length: Math.max(2, Math.round((q.rot90 ? w : d) / 8)) - 1 }, (_, i, n = Math.max(2, Math.round((q.rot90 ? w : d) / 8))) =>
+      <rect x={b.x0} y={b.z0} width={w} height={d} rx={1.5} fill={corp ? '#D5E2FB' : grass ? '#B5DFAB' : coil ? 'rgba(225,230,239,.85)' : '#E1E6EF'} stroke={grass && !sel && !bad ? '#8CCB7E' : stroke} strokeWidth={sel || bad ? 1.2 : 0.6} />
+      {coil && Array.from({ length: Math.max(1, Math.min(8, Math.floor((Math.max(w, d) - 0.6) / 1.74))) }, (_, i, n = Math.max(1, Math.min(8, Math.floor((Math.max(w, d) - 0.6) / 1.74)))) => { const t = (i - (n - 1) / 2) * 1.74; return <circle key={'c' + i} cx={q.x + (w >= d ? t : 0)} cy={q.z + (w >= d ? 0 : t)} r={0.78} fill="#fff" stroke="#8D96A3" strokeWidth={0.35} />; })}
+      {!corp && !grass && !coil && Array.from({ length: Math.max(2, Math.round((q.rot90 ? w : d) / 8)) - 1 }, (_, i, n = Math.max(2, Math.round((q.rot90 ? w : d) / 8))) =>
         q.rot90 ? <line key={i} x1={b.x0 + (w * (i + 1)) / n} x2={b.x0 + (w * (i + 1)) / n} y1={b.z0 + 1} y2={b.z1 - 1} stroke="#AFBCD3" strokeWidth={0.5} />
           : <line key={i} y1={b.z0 + (d * (i + 1)) / n} y2={b.z0 + (d * (i + 1)) / n} x1={b.x0 + 1} x2={b.x1 - 1} stroke="#AFBCD3" strokeWidth={0.5} />)}
-      <text x={q.x} y={q.z + 2} textAnchor="middle" fontSize={Math.min(6.5, w / 7)} fontWeight={800} fill={grass ? '#3F7A3A' : '#132437'} pointerEvents="none">{corp ? 'CORPORATIVO' : grass ? 'PASTO' : 'FÁBRICA'}</text>
+      <text x={q.x} y={q.z + (coil ? -Math.min(d, w) / 2 + 3.4 : 2)} textAnchor="middle" fontSize={Math.min(coil ? 3.4 : 6.5, w / 7)} fontWeight={800} fill={grass ? '#3F7A3A' : '#132437'} pointerEvents="none">{corp ? 'CORPORATIVO' : grass ? 'PASTO' : coil ? 'BOBINAS' : 'FÁBRICA'}</text>
     </g>
     {sel && editable && <Handle x={b.x1} z={b.z1} cursor="nwse-resize" title="Tamaño" onDown={onSize} />}
     {sel && editable && <RotHandle x={b.x1} z={b.z0} onDown={onRot} />}
