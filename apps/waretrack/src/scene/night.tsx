@@ -7,7 +7,7 @@
  * Luminarias (pedido del usuario: sin exagerar, como las tiene):
  *  - Calles: un farol de luz cálida en cada esquina de cruce y donde termina cada calle. Nada en el medio, nada
  *    pasando el portón de una muralla y nada al fondo de una calle que termina en un depósito.
- *  - Depósitos: LED blancos sobre sus paredes (frente de muelles, costados y fondo), que iluminan el piso pegado.
+ *  - Depósitos y fábrica: LED blancos solo sobre el frente (pedido del usuario, 9 dic 2026), que iluminan el patio pegado.
  * No van sobre portones, rotondas, predios ni elementos del plano (pasto, murallas, fábrica…). La luz en el piso es un
  * "charco" que se suma al color (sin luces reales: con decenas de luces puntuales la placa de video no da). */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
@@ -18,7 +18,8 @@ import type { SitePlan, Warehouse } from '../domain/types';
 import { Batch, UNIT_BOX, UNIT_PLANE, setEmissiveScale } from './batch';
 import { Box, Cyl } from './models';
 import { STUDIO_EDGE } from './textures';
-import { CROSS, ROAD_Z, WALK, mainProf, propBox, roundPave, siteBoxes, toWorld, type Box as SiteBox, type SiteGeo } from './yard';
+import { CROSS, ROAD_Z, WALK, mainProf, propBox, propLevel, propRot, roundPave, siteBoxes, toWorld, type Box as SiteBox, type SiteGeo } from './yard';
+import { factoryLayout } from './props';
 import { floorLift } from './layout';
 
 /* ───────── Modo y hora ───────── */
@@ -116,7 +117,7 @@ const POLE_H = 9.6, ARM = 2.6, LED_STEP = 12;
 interface Post { x: number; z: number; dx: number; dz: number }
 /** LED de pared: centro sobre la pared, altura y orientación (hacia afuera). */
 interface Led { x: number; z: number; y: number; rot: number }
-interface Pool { x: number; z: number; r: number }
+interface Pool { x: number; z: number; r: number; /** altura del piso (sin dato: el de la calle) */ y?: number }
 const inBox = (b: SiteBox, x: number, z: number, m = 0) => x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m;
 
 /** Dónde van las luminarias según el plano (se recalcula si cambia el plano). */
@@ -147,23 +148,30 @@ export function lampLayout(plan: SitePlan, geo: Record<string, SiteGeo>, warehou
       if (arm && !Object.values(geo).some(g => g.street === c.id)) post(c.x + xoff, ROAD_Z + s * (len - 4), -1, 0, xoff);
     }
   }
-  // depósitos: LED sobre las paredes, cada ~12 m, en las cuatro caras
-  for (const W of warehouses) {
-    const g = geo[W.id]; if (!g) continue; const b = W.layout.building; const y = floorLift(W.layout) + b.h - 1.1;
-    const faces: { len: number; at: (t: number) => { x: number; z: number }; nx: number; nz: number; pool: number }[] = [
-      { len: b.w, at: t => ({ x: t, z: b.d / 2 }), nx: 0, nz: 1, pool: 7.5 },   // frente de muelles: luz más ancha sobre el patio
-      { len: b.w, at: t => ({ x: t, z: -b.d / 2 }), nx: 0, nz: -1, pool: 5 },
-      { len: b.d, at: t => ({ x: b.w / 2, z: t }), nx: 1, nz: 0, pool: 5 },
-      { len: b.d, at: t => ({ x: -b.w / 2, z: t }), nx: -1, nz: 0, pool: 5 },
-    ];
-    for (const f of faces) {
-      const n = Math.max(2, Math.round((f.len - 6) / LED_STEP) + 1);
-      for (let i = 0; i < n; i++) {
-        const t = -f.len / 2 + 3 + ((f.len - 6) * i) / (n - 1); const p = f.at(t);
-        const w = toWorld(g, { x: p.x + f.nx * 0.42, z: p.z + f.nz * 0.42, h: 0 }); leds.push({ x: w.x, z: w.z, y, rot: g.rot + Math.atan2(f.nx, f.nz) });
-        const q = toWorld(g, { x: p.x + f.nx * (f.pool * 0.7), z: p.z + f.nz * (f.pool * 0.7), h: 0 }); ledPools.push({ x: q.x, z: q.z, r: f.pool });
-      }
+  /** LED a lo largo de un frente (x0..x1 en z, mirando a +z, en coordenadas locales de g), cada ~12 m; pool = radio del
+   *  charco de luz sobre el piso a la altura gy (0 = sin charco). */
+  const front = (g: SiteGeo, x0: number, x1: number, z: number, y: number, pool: number, gy = 0) => {
+    const len = x1 - x0; if (len < 4) return; const n = Math.max(1, Math.round((len - 6) / LED_STEP) + 1);
+    for (let i = 0; i < n; i++) {
+      const x = n === 1 ? (x0 + x1) / 2 : x0 + 3 + ((len - 6) * i) / (n - 1);
+      const w = toWorld(g, { x, z: z + 0.42, h: 0 }); leds.push({ x: w.x, z: w.z, y, rot: g.rot });
+      if (pool > 0) { const q = toWorld(g, { x, z: z + pool * 0.7, h: 0 }); ledPools.push({ x: q.x, z: q.z, r: pool, y: gy + 0.2 }); }
     }
+  };
+  // depósitos: solo el frente de muelles (pedido del usuario: la luz va adelante, no en los costados ni en el fondo)
+  for (const W of warehouses) {
+    const g = geo[W.id]; if (!g) continue; const b = W.layout.building;
+    front(g, -b.w / 2, b.w / 2, b.d / 2, floorLift(W.layout) + b.h - 1.1, 7.5);
+  }
+  // almacén de fábrica: el frente de cada galpón. Fábrica 1: sobre los muelles (luz al patio); fábrica 2: sobre el portón,
+  // con la luz en el descanso de la rampa, y en el frente de la ampliación (sin charco: abajo está la calle)
+  for (const p of plan.props ?? []) {
+    if (p.kind !== 'fabrica') continue; const g = { x: p.x, z: p.z, rot: propRot(p, plan) } as SiteGeo;
+    const L = factoryLayout(p.w, p.d, propLevel(p));
+    L.halls.forEach((hl, k) => { const hx = (hl.x0 + hl.x1) / 2, gy = L.yOf(hx);
+      if (L.two && k === 1) { front(g, hl.x0, L.ax0, L.fz, gy + L.h - 1.1, 5, gy); front(g, L.ax0, hl.x1, L.az1, gy + L.h - 1.1, 0); }
+      else front(g, hl.x0, hl.x1, L.fz, gy + L.HL + L.h - 1.1, 7.5, gy);
+    });
   }
   return { posts, warmPools, leds, ledPools };
 }
@@ -172,7 +180,7 @@ const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vect
 const noRay = () => null;
 const pointsGeo = (a: number[]) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); return g; };
 function setPools(m: THREE.InstancedMesh, list: Pool[], y: number) {
-  list.forEach((p, j) => m.setMatrixAt(j, m4.compose(pos.set(p.x, y, p.z), FLAT, scl.set(p.r * 2, p.r * 2, 1))));
+  list.forEach((p, j) => m.setMatrixAt(j, m4.compose(pos.set(p.x, p.y ?? y, p.z), FLAT, scl.set(p.r * 2, p.r * 2, 1))));
   m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere();
 }
 

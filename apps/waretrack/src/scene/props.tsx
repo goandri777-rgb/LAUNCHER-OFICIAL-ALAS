@@ -83,7 +83,7 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
  *  la caja del camión, como la Central. La fábrica 2 (x > 0) está en una subida: loma de lv m con el galpón al ras de su
  *  cima, sin muelles; se sube por una rampa gris al lado del pasillo hasta su portón grande. */
 const BED = 2.4, DOCK_Y = 0.62, HL = BED - DOCK_Y;
-function factoryLayout(w: number, d: number, lv = 0) {
+export function factoryLayout(w: number, d: number, lv = 0) {
   const A = factoryApron(d), bd = d - A, fz = -d / 2 + bd, bz = -d / 2 + bd / 2, h = clamp(7 + bd * 0.12, 8, 11);
   // dos almacenes gemelos con un pasillo en el medio (pedido del usuario, 9 dic 2026); si es angosto, uno solo
   const G = w >= 40 ? 4.5 : 0;
