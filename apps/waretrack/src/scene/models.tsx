@@ -63,6 +63,36 @@ function Wheel({ p, r = 0.56, w = 0.42, dual = false }: { p: V3; r?: number; w?:
   </group>;
 }
 
+/** Rueda que se mueve (fuera del lote fusionado): "roll" gira al rodar (con una marca en la llanta para que se note) y,
+ *  si es delantera, "steer" dobla. Las mueve rigTruck. */
+export function LiveWheel({ p, r = 0.56, w = 0.42, dual = false, steer = false }: { p: V3; r?: number; w?: number; dual?: boolean; steer?: boolean }) {
+  const side = p[0] > 0 ? 1 : -1; const hub = side * (dual ? w * 0.96 + 0.05 : w / 2 + 0.06);
+  const roll = <group name="roll">
+    <Cyl p={[0, 0, 0]} r={r} h={dual ? w * 1.9 : w} rot={[0, 0, Math.PI / 2]} color={PAL.tire} rough={0.92} seg={22} />
+    <Cyl p={[side * (dual ? w * 0.96 : w / 2 + 0.01), 0, 0]} r={r * 0.62} h={0.05} rot={[0, 0, Math.PI / 2]} color="#F1F4F9" cast={false} seg={20} />
+    <Cyl p={[side * (dual ? w * 0.96 + 0.03 : w / 2 + 0.04), 0, 0]} r={r * 0.24} h={0.05} rot={[0, 0, Math.PI / 2]} color="#B9C3D2" cast={false} seg={12} />
+    {[0, 1, 2, 3].map(k => <Box key={k} p={[hub, Math.cos((k * Math.PI) / 2) * r * 0.42, Math.sin((k * Math.PI) / 2) * r * 0.42]} s={[0.03, 0.1, 0.1]} color="#7C8799" cast={false} />)}
+  </group>;
+  return <group position={[p[0], r, p[2]]} userData={{ noMerge: true }}>{steer ? <group name="steer">{roll}</group> : roll}</group>;
+}
+/** Distancia entre ejes del camión (modelo) y radio de rueda: para el ángulo de las delanteras y el giro al rodar. */
+const WHEELBASE = 5.75, WHEEL_R = 0.56;
+/** Mueve las ruedas de un camión con rig (TruckModel/Flatbed con rig): las delanteras doblan según cuánto cambia el
+ *  rumbo por metro recorrido (bicicleta: tan δ = L·κ) y todas giran según lo que avanzó. Llamar cada cuadro después de
+ *  ubicar el grupo (x, z, h en el mundo; el grupo escalado por sc). */
+export function rigTruck(G: THREE.Object3D, x: number, z: number, h: number, sc: number) {
+  const u = G.userData as { rig?: { x: number; z: number; h: number; d: number; a: number; steer: THREE.Object3D[]; roll: THREE.Object3D[] } };
+  if (!u.rig) { const steer: THREE.Object3D[] = [], roll: THREE.Object3D[] = []; G.traverse(o => { if (o.name === 'steer') steer.push(o); else if (o.name === 'roll') roll.push(o); }); u.rig = { x, z, h, d: 0, a: 0, steer, roll }; return; }
+  const r = u.rig; const dx = x - r.x, dz = z - r.z; const ds = Math.hypot(dx, dz);
+  if (ds > 6) { r.x = x; r.z = z; r.h = h; return; } // salto (vuelve a empezar el ciclo): no se calcula giro
+  const sd = (dx * Math.sin(h) + dz * Math.cos(h)) >= 0 ? ds : -ds; // + adelante, − marcha atrás
+  if (ds > 1e-4) { const k = Math.atan2(Math.sin(h - r.h), Math.cos(h - r.h)) / sd; const target = Math.max(-0.6, Math.min(0.6, Math.atan(WHEELBASE * sc * k)));
+    r.d += (target - r.d) * 0.25; r.a += sd / (WHEEL_R * sc); }
+  r.x = x; r.z = z; r.h = h;
+  for (const o of r.steer) o.rotation.y = r.d;
+  for (const o of r.roll) o.rotation.x = r.a;
+}
+
 /* ───────── Camión furgón (cabina sobre motor) ─────────
  * Origen = puertas traseras del furgón, a nivel del piso; el camión se extiende hacia +z (cabina adelante).
  * `cargo` = pallets visibles dentro de la caja (se ven con las puertas abiertas). */
@@ -83,7 +113,7 @@ function TruckLights({ lightsRef }: { lightsRef: RefObject<THREE.Group> }) {
   </group>;
 }
 
-export function TruckModel({ brand, carrier, doorsOpen = false, cargo = 0, lightsRef }: { brand: 'alas' | 'third'; carrier: string; doorsOpen?: boolean; cargo?: number; lightsRef?: RefObject<THREE.Group> }) {
+export function TruckModel({ brand, carrier, doorsOpen = false, cargo = 0, lightsRef, rig = false }: { brand: 'alas' | 'third'; carrier: string; doorsOpen?: boolean; cargo?: number; lightsRef?: RefObject<THREE.Group>; rig?: boolean }) {
   const side = useMemo(() => (brand === 'alas' ? trailerTex('alas') : carrierTex(carrier)), [brand, carrier]);
   const cab = brand === 'alas' ? PAL.blue : '#F6F8FB';
   const trim = brand === 'alas' ? PAL.blueDark : '#D5DCE6';
@@ -106,8 +136,8 @@ export function TruckModel({ brand, carrier, doorsOpen = false, cargo = 0, light
         <Box p={[0, 0.62, 0.05]} s={[2.2, 0.14, 0.12]} color={PAL.dark} />
         {/* chasis, guardabarros, guardas laterales, tanque */}
         <Box p={[0, 0.82, 4.3]} s={[1.05, 0.28, 8.2]} color={PAL.dark} />
-        <Wheel p={[-1.02, 0, 1.5]} dual /><Wheel p={[1.02, 0, 1.5]} dual />
-        <Wheel p={[-1.02, 0, 2.8]} dual /><Wheel p={[1.02, 0, 2.8]} dual />
+        {!rig && <><Wheel p={[-1.02, 0, 1.5]} dual /><Wheel p={[1.02, 0, 1.5]} dual />
+        <Wheel p={[-1.02, 0, 2.8]} dual /><Wheel p={[1.02, 0, 2.8]} dual /></>}
         {/* cabina */}
         <group position={[0, 0, 7.85]}>
           <mesh geometry={CAB} material={stdMat({ color: cab, rough: 0.4 })} position={[0, 2.25, 0]} castShadow receiveShadow />
@@ -119,9 +149,11 @@ export function TruckModel({ brand, carrier, doorsOpen = false, cargo = 0, light
           {[-0.92, 0.92].map(x => <Box key={'hl' + x} p={[x, 1.62, 1.12]} s={[0.34, 0.24, 0.05]} color="#FFFFFF" emissive="#FFF4D0" cast={false} />)}
           <mesh geometry={BUMPER} material={stdMat({ color: '#E6EBF2' })} position={[0, 1.12, 1.08]} castShadow />
           {[-1, 1].map(s => <Round key={'mi' + s} p={[s * 1.42, 2.75, 0.85]} s={[0.14, 0.62, 0.26]} rad={0.06} color="#2A3245" />)}
-          <Wheel p={[-1.05, 0, 0.05]} /><Wheel p={[1.05, 0, 0.05]} />
+          {!rig && <><Wheel p={[-1.05, 0, 0.05]} /><Wheel p={[1.05, 0, 0.05]} /></>}
         </group>
       </Batch>
+      {rig && <>{[1.5, 2.8].map(z => [-1.02, 1.02].map(x => <LiveWheel key={x + '/' + z} p={[x, 0, z]} dual />))}
+        {[-1.05, 1.05].map(x => <LiveWheel key={'f' + x} p={[x, 0, 7.9]} steer />)}</>}
       {lightsRef && <TruckLights lightsRef={lightsRef} />}
       {cargo > 0 && <group userData={{ noMerge: true }}>
         {Array.from({ length: Math.min(6, cargo) }).map((_, k) => <group key={k} position={[k % 2 ? 0.58 : -0.58, 1.18, 5.4 - Math.floor(k / 2) * 1.25]}><PalletModel layers={2} seed={k} /></group>)}
@@ -132,7 +164,7 @@ export function TruckModel({ brand, carrier, doorsOpen = false, cargo = 0, light
 
 /* ───────── Autoelevador con operador ─────────
  * Origen = centro del chasis; horquillas hacia +z. `liftRef` sube el carro; `loadRef`/`load` muestran el pallet. */
-export function ForkliftModel({ liftRef, loadRef, load, maint, beacon, driver }: { liftRef?: RefObject<THREE.Group>; loadRef?: RefObject<THREE.Group>; load?: boolean; maint?: boolean; beacon?: boolean; driver?: boolean }) {
+export function ForkliftModel({ liftRef, loadRef, load, maint, beacon, driver, carried }: { liftRef?: RefObject<THREE.Group>; loadRef?: RefObject<THREE.Group>; load?: boolean; maint?: boolean; beacon?: boolean; driver?: boolean; carried?: React.ReactNode }) {
   const body = maint ? '#A3ADBA' : PAL.yellow;
   return (
     <group>
@@ -179,6 +211,7 @@ export function ForkliftModel({ liftRef, loadRef, load, maint, beacon, driver }:
           {[-0.3, 0.3].map(x => <Box key={'f' + x} p={[x, 0.16, 1.7]} s={[0.12, 0.06, 1.15]} color="#6B7280" metal={0.6} rough={0.3} />)}
         </Batch>
         <group ref={loadRef} visible={!!load} userData={{ noMerge: true }} position={[0, 0.2, 1.75]}><PalletModel layers={2} /></group>
+        {carried}
       </group>
     </group>
   );

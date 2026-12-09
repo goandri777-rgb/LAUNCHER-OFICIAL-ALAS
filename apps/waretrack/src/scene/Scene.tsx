@@ -23,7 +23,7 @@ import { STATUS_META, TRANSIT, type StockStatus } from '../domain/calc';
 import { dockX, floorLift, locationSlot, stagingSlots, LEVEL_H, zoneCell, type Slot } from './layout';
 import { arrowTex, asphaltTex, blueWallTex, cartonTex, crateTex, doorTex, floorTex, numberTex, STUDIO_EDGE, studioFloorTex, whiteWallTex, woodTex } from './textures';
 import { Batch, TOY_METAL, TOY_ROUGH, UNIT_PLANE, basicMat, lamMat, setCheap, setMetalScale, stdMat, useCheap } from './batch';
-import { Blob, Bollard, Box, Cyl, Dumpster, ForkliftModel, PAL, PalletModel, Pin, Plane, RB, REG, Round, SelectBox, TruckModel } from './models';
+import { Blob, Bollard, Box, Cyl, Dumpster, ForkliftModel, PAL, PalletModel, Pin, Plane, RB, REG, Round, SelectBox, TruckModel, rigTruck } from './models';
 import { type DockState, dockStateOf, PHASE_LABEL, SIM, opForklifts, simNow, transitSim, transitsOf, truckDrive, truckSim, useSimPlaying } from './sim';
 import { MapTag, TagStat } from './tag';
 import { Warehouse as WarehouseIcon } from 'lucide-react';
@@ -366,7 +366,7 @@ function SimTruck({ t, c, sel, onSel }: { t: TruckT; c: DockCtx; sel: boolean; o
     if (sel) { const lb = `${t.plate} · ${PHASE_LABEL(s)}${c.demo ? ' · DEMO' : ''}`; if (lb !== label) setLabel(lb); }
     const d = c.demo ? truckDrive(s) : null;
     if (!d) { G.position.set(c.dx, 0, c.W.layout.building.d / 2 + DOCK_GAP); G.rotation.y = 0; return; }
-    G.position.set(d.x, 0, d.z); G.rotation.y = d.h; G.scale.setScalar(TOY * Math.max(0.001, d.fade)); G.visible = d.fade > 0.002;
+    G.position.set(d.x, 0, d.z); G.rotation.y = d.h; G.scale.setScalar(TOY * Math.max(0.001, d.fade)); G.visible = d.fade > 0.002; rigTruck(G, d.x, d.z, d.h, TOY);
     // luces: freno al frenar o detenido en la maniobra, blanca en marcha atrás, giro que titila antes de doblar
     const L = lights.current; if (!L) return; const m = lamp.current;
     if (!m.brake) for (const k of ['brake', 'rev', 'blL', 'blR']) m[k] = L.getObjectByName(k);
@@ -378,7 +378,7 @@ function SimTruck({ t, c, sel, onSel }: { t: TruckT; c: DockCtx; sel: boolean; o
   });
   const own = /propio|alas/i.test(t.carrier);
   return <group ref={g} position={[c.dx, 0, c.W.layout.building.d / 2 + DOCK_GAP]} scale={TOY} onClick={e => { e.stopPropagation(); onSel(); }} {...hov}>
-    <TruckModel brand={own ? 'alas' : 'third'} carrier={t.carrier} doorsOpen={open} cargo={cargo} lightsRef={lights} />
+    <TruckModel brand={own ? 'alas' : 'third'} carrier={t.carrier} doorsOpen={open} cargo={cargo} lightsRef={lights} rig />
     {sel && <SelectBox size={[3.2, 4.4, 10.4]} center={[0, 2.2, 4.75]} label={label || t.plate} />}
   </group>;
 }
@@ -745,7 +745,7 @@ function TransitTrucks({ ds, sel, onSelect }: { ds: Dataset; sel: string | null;
       if (ds.mode !== 'demo') { const q = still[i]; if (!q) { g.visible = false; return; } g.position.set(q.x, 0, q.z); g.rotation.y = q.h; return; }
       const st = transitSim(t, ds); const d = truckDrive(st);
       if (!d || st.phase === 'fuera' || d.fade < 0.002) { g.visible = false; return; }
-      g.visible = true; g.position.set(d.x, 0, d.z); g.rotation.y = d.h; g.scale.setScalar(TOY * d.fade);
+      g.visible = true; g.position.set(d.x, 0, d.z); g.rotation.y = d.h; g.scale.setScalar(TOY * d.fade); rigTruck(g, d.x, d.z, d.h, TOY);
       const L = lamps[i]?.current; if (!L) return; const blink = Math.floor(st.now * 2.6) % 2 === 0;
       const br = L.getObjectByName('brake'), r = L.getObjectByName('blR'), l = L.getObjectByName('blL');
       if (br) br.visible = d.brake; if (r) r.visible = d.turn > 0 && blink; if (l) l.visible = d.turn < 0 && blink;
@@ -754,7 +754,7 @@ function TransitTrucks({ ds, sel, onSelect }: { ds: Dataset; sel: string | null;
   return <>{list.map((t, i) => {
     const k = t.truckId ? 'truck:' + t.truckId : 'trf:' + t.id; const tr = ds.trucks.find(x => x.id === t.truckId);
     return <group key={t.id} ref={el => (refs.current[i] = el)} scale={TOY} onClick={e => { e.stopPropagation(); onSelect(k); }} {...hov}>
-      <TruckModel brand={!tr || /propio|alas/i.test(tr.carrier) ? 'alas' : 'third'} carrier={tr?.carrier ?? ''} lightsRef={lamps[i]} />
+      <TruckModel brand={!tr || /propio|alas/i.test(tr.carrier) ? 'alas' : 'third'} carrier={tr?.carrier ?? ''} lightsRef={lamps[i]} rig />
       {sel === k && <SelectBox size={[3.2, 4.4, 10.4]} center={[0, 2.2, 4.75]} label={`${tr?.plate ?? t.number} · En tránsito · posición ilustrativa`} />}
     </group>;
   })}</>;

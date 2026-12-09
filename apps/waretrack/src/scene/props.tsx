@@ -11,12 +11,15 @@ import type { PlanProp, SitePlan } from '../domain/types';
 import { Batch } from './batch';
 import { CrispHtml } from './crisp';
 import { Factory as FactoryIcon } from 'lucide-react';
-import { Box, Cyl, ForkliftModel, PAL, Plane, Round, TruckModel } from './models';
+import { Box, Cyl, ForkliftModel, LiveWheel, PAL, Plane, Round, TruckModel, rigTruck } from './models';
+import { useFrame } from '@react-three/fiber';
+import { simNow } from './sim';
+import { plan as maneuver, type Step } from './maneuver';
 import { Pop } from '../ui/motion';
 import { MapTag, TagStat } from './tag';
 import { factoryStock } from '../domain/factory';
 import { blueWallTex, brickTex, metalRoofTex, whiteWallTex } from './textures';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { DOCK_GAP, K, TOY, factoryApron, propBox, propLevel, propName, propRot, wallGaps } from './yard';
 import { DockCanopy, GableRoof, PITCH, WaterTower } from './architecture';
 
@@ -38,7 +41,7 @@ export function Props({ plan, pins = false, mode = 'real' }: { plan: SitePlan; p
         {p.kind === 'corporativo' ? <Corporate w={p.w} d={p.d} /> : p.kind === 'fabrica' ? <Factory w={p.w} d={p.d} lv={propLevel(p)} /> : p.kind === 'pasto' ? <Grass w={p.w} d={p.d} /> : p.kind === 'tanque' ? <WaterTower p={[0, 0, 0]} /> : p.kind === 'bobinas' ? <Coils w={p.w} d={p.d} /> : <Wall p={p} plan={plan} />}
       </group>))}
     </Batch>
-    {ps.filter(p => p.kind === 'fabrica').map(p => <group key={'v' + p.id} position={[p.x, 0, p.z]} rotation={[0, propRot(p, plan), 0]}><FactoryFleet w={p.w} d={p.d} lv={propLevel(p)} />
+    {ps.filter(p => p.kind === 'fabrica').map(p => <group key={'v' + p.id} position={[p.x, 0, p.z]} rotation={[0, propRot(p, plan), 0]}><FactoryFleet w={p.w} d={p.d} lv={propLevel(p)} demo={mode === 'demo'} />
       {pins && <FactoryPin p={p} mode={mode} name={propName(p, ps).replace('Almacén de fábrica', 'Fábrica')} />}</group>)}
   </>;
 }
@@ -112,7 +115,8 @@ export function factoryLayout(w: number, d: number, lv = 0) {
   const doors = hallDoors.flat();
   // camiones en los muelles: el ALAS en la fábrica 2 y el playo en la fábrica 1 (si hay lugar)
   const trucks = A >= 13.5, both = hallDoors.length === 2 && hallDoors.every(x => x.length), mid = Math.floor(doors.length / 2);
-  const box: number | undefined = trucks ? (both ? hallDoors[1][0] : doors[mid]) : undefined;
+  // con 4 muelles el ALAS va al último: queda uno libre entre él y el playo, así el autoelevador descarga sin rozarlo
+  const box: number | undefined = trucks ? (both ? hallDoors[1][0] : doors.length >= 4 ? doors[doors.length - 1] : doors[mid]) : undefined;
   const flat = trucks && doors.length >= 2 ? (both ? hallDoors[0][hallDoors[0].length - 1] : doors[mid - 1]) : null;
   return { A, bd, fz, bz, h, zw, cx0, cx1, cw, G, halls, hallDoors, doors, trucks, box, flat, two, PH, HL, yOf, rx0, rx1, rz0, GW, GH, gateX, ax0, az1 };
 }
@@ -320,13 +324,13 @@ function Factory({ w, d, lv = 0 }: { w: number; d: number; lv?: number }) {
 }
 
 /** Camión playo (tractor azul ALAS y caja abierta) cargado con atados de caños. Unidades del modelo (se escala TOY). */
-function FlatbedTruck() {
-  return <Batch>
+function FlatbedTruck({ rig = false, load = true }: { rig?: boolean; load?: boolean }) {
+  return <><Batch>
     <Box p={[0, 0.82, 4.3]} s={[1.05, 0.28, 8.2]} color={PAL.dark} />
     <Box p={[0, 1.2, 3.1]} s={[2.45, 0.2, 6.2]} color="#3A4352" />
     {[-1, 1].map(s => <Box key={s} p={[s * 1.2, 1.38, 3.1]} s={[0.08, 0.18, 6.2]} color="#55607A" cast={false} />)}
     <Box p={[0, 2.0, 6.25]} s={[2.45, 1.4, 0.14]} color="#55607A" />
-    {[[1.5, true], [2.8, true], [7.9, false]].map(([z, dual]) => [-1, 1].map(s => <Cyl key={`${z}${s}`} p={[s * 1.02, 0.56, z as number]} r={0.56} h={dual ? 0.7 : 0.42} rot={[0, 0, Math.PI / 2]} color={PAL.tire} rough={0.95} seg={16} />))}
+    {!rig && [[1.5, true], [2.8, true], [7.9, false]].map(([z, dual]) => [-1, 1].map(s => <Cyl key={`${z}${s}`} p={[s * 1.02, 0.56, z as number]} r={0.56} h={dual ? 0.7 : 0.42} rot={[0, 0, Math.PI / 2]} color={PAL.tire} rough={0.95} seg={16} />))}
     <group position={[0, 0, 7.85]}>
       <Round p={[0, 2.25, 0]} s={[2.45, 2.7, 2.2]} rad={0.35} color={PAL.blue} />
       <Box p={[0, 2.78, 1.11]} s={[2.1, 1.0, 0.04]} color="#1C2333" cast={false} />
@@ -335,10 +339,82 @@ function FlatbedTruck() {
       {[-0.92, 0.92].map(x => <Box key={x} p={[x, 1.62, 1.12]} s={[0.34, 0.24, 0.05]} color="#FFFFFF" emissive="#FFF4D0" cast={false} />)}
     </group>
     {/* carga: dos filas de atados de caños a lo largo de la caja, dos niveles (medidas del modelo: /TOY) */}
-    <group scale={1 / TOY}>
+    {load && <group scale={1 / TOY}>
       {[0, 1].map(k => [-1, 1].map(s => <group key={`${k}${s}`} position={[s * 0.5, 1.3 * TOY + k * (PB_H + 0.04), 3.1 * TOY]} rotation={[0, Math.PI / 2, 0]}><PipeBundle p={[0, 0, 0]} len={5.6} /></group>))}
-    </group>
-  </Batch>;
+    </group>}
+  </Batch>
+  {rig && <>{[1.5, 2.8].map(z => [-1.02, 1.02].map(x => <LiveWheel key={x + '/' + z} p={[x, 0, z]} dual />))}
+    {[-1.02, 1.02].map(x => <LiveWheel key={'f' + x} p={[x, 0, 7.9]} steer />)}</>}
+  </>;
+}
+
+/* ───────── Descarga en la fábrica (pedido del usuario, 9 dic 2026) ─────────
+ * Ciclo ilustrativo (solo DEMO): entra un camión playo desde la calle, pasa el muelle y retrocede doblando hasta
+ * atracar; el autoelevador le saca primero el atado de chapas (de arriba) y lo lleva a la estiba de chapas, después el
+ * de caños a la de caños; el camión sale a la calle. Lo maneja maneuver.ts (curvas, marcha atrás, giros, horquilla). */
+const FORK_Z = 3.4, FORK0 = 0.38, BATTEN = 0.12, OFF = 1.4; // OFF: corrimiento lateral de la carga sobre el playo // horquilla: centro adelante del autoelevador, altura mínima, tacos
+const forkLift = (top: number) => top / TOY - 0.19;
+function CargoBundle({ kind }: { kind: 'pipe' | 'sheet' }) {
+  return <group scale={IND}>
+    {[-0.36, 0.36].map(t => <Box key={t} p={[t * PIPE_L, BATTEN / IND / 2, 0]} s={[0.22, BATTEN / IND, kind === 'pipe' ? PB_W + 0.2 : 1.3]} color={SLEEPER} cast={false} />)}
+    {kind === 'pipe' ? <PipeBundle p={[0, BATTEN / IND, 0]} /> : <SheetBundle p={[0, BATTEN / IND, 0]} />}
+  </group>;
+}
+function FactoryOps({ w, d, lv }: { w: number; d: number; lv: number }) {
+  const L = factoryLayout(w, d, lv); const { fz, A, cx0, flat, two } = L; const FX = flat as number;
+  const P = useMemo(() => {
+    const PD = 4 * (PB_W + 0.06) * IND, SD = 2.56 * IND, RP = 4.6 * IND, RS = 4.4 * IND;
+    const pipeRows = Math.max(1, Math.min(2, Math.floor((A - 5.2 - PD) / RP) + 1)), sheetRows = Math.max(1, Math.min(2, Math.floor((A - 5.2 - SD) / RS) + 1));
+    const xp = -(w / 2 - 1.5 - PL / 2), rp = pipeRows - 1, zp = fz + 4 + PD / 2 + rp * RP;
+    const pipeTop = IND * ((two ? rp === 0 : rp % 3 !== 2) ? 0.32 + 2 * PB_H : 0.16 + PB_H);
+    // chapas: en dos fábricas, columna de adentro del acopio; si no, sobre la estiba de caños de adelante
+    const xs = two ? cx0 - 1 - PL / 2 - 0.3 : xp, rs = two ? sheetRows - 1 : rp, zs = two ? fz + 4 + SD / 2 + rs * RS : zp;
+    const sheetTop = two ? IND * ((rs ? 0 : 0.52) + 0.16 + 0.34 + 0.06) : pipeTop + IND * PB_H + BATTEN;
+    const C = { x: FX, z: fz + DOCK_GAP, h: 0 }, zb = C.z + 3.1 * TOY;
+    const bed = 1.3 * TOY, pipeBase = bed, sheetBase = bed + BATTEN + IND * PB_H;
+    // los atados van corridos hacia el lado del autoelevador (OFF): así el mástil queda afuera de la caja al levantarlos
+    const Pk = { x: FX - OFF - FORK_Z, z: zb, h: Math.PI / 2 }, S = { x: Pk.x - 3.4, z: zb, h: Math.PI / 2 };
+    const LZ = fz + Math.min(19.5, A - 3), sp = 3.2;
+    const trip = (ev: string, base: number, tx: number, tz: number, top: number): Step[] => [
+      { k: 'fork', T: 2.2, y: base + 0.1 }, { k: 'move', T: 3, to: Pk }, { k: 'fork', T: 0.4, y: base + BATTEN }, { k: 'mark', ev: ev + ':pick' },
+      { k: 'fork', T: 1.2, y: base + 0.35 }, { k: 'move', T: 3, to: S, rev: true }, { k: 'fork', T: 1.8, y: 0.6 },
+      { k: 'turn', T: 1.8, h: 0 }, { k: 'move', T: 3, to: { x: S.x, z: LZ, h: 0 } }, { k: 'turn', T: 1.8, h: -Math.PI / 2 },
+      { k: 'move', T: Math.max(2, Math.abs(S.x - tx) / sp), to: { x: tx, z: LZ, h: -Math.PI / 2 } }, { k: 'turn', T: 1.8, h: Math.PI },
+      { k: 'fork', T: 1.6, y: top + 0.3 }, { k: 'move', T: 2.6, to: { x: tx, z: tz + FORK_Z, h: Math.PI } }, { k: 'fork', T: 0.8, y: top + BATTEN }, { k: 'mark', ev: ev + ':drop' },
+      { k: 'fork', T: 0.4, y: top + 0.05 }, { k: 'move', T: 2.6, to: { x: tx, z: LZ, h: Math.PI }, rev: true }, { k: 'fork', T: 1, y: FORK0 },
+      { k: 'turn', T: 1.8, h: Math.PI / 2 }, { k: 'move', T: Math.max(2, Math.abs(S.x - tx) / sp), to: { x: S.x, z: LZ, h: Math.PI / 2 } }, { k: 'turn', T: 1.8, h: Math.PI },
+      { k: 'move', T: 3, to: { x: S.x, z: zb, h: Math.PI } }, { k: 'turn', T: 1.8, h: Math.PI / 2 },
+    ];
+    // camión: entra por el carril de la calle, pasa el muelle y retrocede doblando hasta atracar; al final sale
+    const ZL = d / 2 + 4.5, A0 = { x: w / 2 + 2, z: ZL, h: -Math.PI / 2 }, B = { x: FX - 8, z: fz + 21.5, h: -Math.PI / 2 - 0.1 };
+    const arrive: Step[] = [{ k: 'move', T: 9, to: B, bend: 0.35 }, { k: 'wait', T: 1.2 }, { k: 'move', T: 8, to: C, rev: true, bend: 0.5 }];
+    const tArr = 9 + 1.2 + 8 + 0.8;
+    const fork = maneuver(S, FORK0, [{ k: 'wait', T: tArr }, ...trip('s', sheetBase, xs, zs, sheetTop), ...trip('p', pipeBase, xp, zp, pipeTop)]);
+    const truck = maneuver(A0, 0, [...arrive, { k: 'wait', T: fork.T - tArr + 0.8 }, { k: 'move', T: 8, to: { x: FX - 14, z: ZL, h: -Math.PI / 2 } }, { k: 'move', T: 6, to: { x: -w / 2 - 6, z: ZL, h: -Math.PI / 2 } }]);
+    return { fork, truck, T: truck.T + 3, rest: { s: { base: sheetBase }, p: { base: pipeBase } }, drop: { s: { x: xs, z: zs, base: sheetTop }, p: { x: xp, z: zp, base: pipeTop } } };
+  }, [w, d, lv]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fl = useRef<THREE.Group>(null), lift = useRef<THREE.Group>(null), tk = useRef<THREE.Group>(null);
+  const bs = { s: useRef<THREE.Group>(null), p: useRef<THREE.Group>(null) };
+  useFrame(() => {
+    const t = ((simNow() % P.T) + P.T) % P.T; const F = P.fork.at(t), Tk = P.truck.at(t);
+    const fade = Math.min(1, t / 1, Math.max(0, (P.truck.T - t) / 1.5));
+    const G = fl.current; if (G) { G.position.set(F.x, 0, F.z); G.rotation.y = F.h; }
+    if (lift.current) lift.current.position.y = forkLift(F.fork);
+    const T = tk.current; if (T) { T.position.set(Tk.x, 0, Tk.z); T.rotation.y = Tk.h; T.scale.setScalar(TOY * Math.max(0.001, fade)); T.visible = fade > 0.002; rigTruck(T, Tk.x, Tk.z, Tk.h, TOY); }
+    for (const k of ['s', 'p'] as const) {
+      const g = bs[k].current; if (!g) continue; const tp = P.fork.when(k + ':pick'), td = P.fork.when(k + ':drop');
+      if (t < tp) { // sobre el camión (sigue al camión mientras entra)
+        const base = P.rest[k].base; g.position.set(Tk.x + Math.sin(Tk.h) * 3.1 * TOY - Math.cos(Tk.h) * OFF, base, Tk.z + Math.cos(Tk.h) * 3.1 * TOY + Math.sin(Tk.h) * OFF); g.rotation.y = Tk.h - Math.PI / 2; g.visible = fade > 0.2;
+      } else if (t < td) { g.position.set(F.x + Math.sin(F.h) * FORK_Z, F.fork - BATTEN, F.z + Math.cos(F.h) * FORK_Z); g.rotation.y = F.h; g.visible = true; }
+      else { const D = P.drop[k]; g.position.set(D.x, D.base, D.z); g.rotation.y = Math.PI; g.visible = true; }
+    }
+  });
+  return <>
+    <group ref={tk} scale={TOY}><FlatbedTruck rig load={false} /></group>
+    <group ref={fl} scale={TOY}><ForkliftModel liftRef={lift} driver beacon /></group>
+    <group ref={bs.s}><CargoBundle kind="sheet" /></group>
+    <group ref={bs.p}><CargoBundle kind="pipe" /></group>
+  </>;
 }
 
 /** Cartel del almacén de fábrica: mismo lenguaje que el de los depósitos, pero mínimo (ícono, tipo y nombre).
@@ -352,15 +428,16 @@ function FactoryPin({ p, name, mode }: { p: PlanProp; name: string; mode: 'demo'
 }
 
 /** Vehículos del almacén de fábrica: camión ALAS en un muelle, playo con caños en otro y montacargas trabajando. */
-function FactoryFleet({ w, d, lv = 0 }: { w: number; d: number; lv?: number }) {
+function FactoryFleet({ w, d, lv = 0, demo = false }: { w: number; d: number; lv?: number; demo?: boolean }) {
   const { fz, A, trucks, zw, cx0, cx1, yOf, box, flat, two: up } = factoryLayout(w, d, lv);
+  const ops = demo && flat !== null && zw > 0; // DEMO: el playo y el autoelevador de caños pasan a ser el ciclo animado
   // los que trabajan circulan por el carril del frente, delante de los camiones (si el patio no da, no se ponen)
   const lane = fz + A - 2.4, work = !trucks || A >= 18;
   return <>
     {trucks && box !== undefined && <group position={[box, yOf(box), fz + DOCK_GAP]} scale={TOY}><TruckModel brand="alas" carrier="ALAS" doorsOpen /></group>}
-    {flat !== null && <group position={[flat, yOf(flat), fz + DOCK_GAP]} scale={TOY}><FlatbedTruck /></group>}
+    {ops ? <FactoryOps w={w} d={d} lv={lv} /> : flat !== null && <group position={[flat, yOf(flat), fz + DOCK_GAP]} scale={TOY}><FlatbedTruck /></group>}
     {/* montacargas con un atado de caños, saliendo del acopio de caños hacia los muelles */}
-    {work && <group position={[cx0 + 2.4, yOf(cx0 + 2.4), lane]} rotation={[0, Math.PI / 2, 0]} scale={TOY}>
+    {work && !ops && <group position={[cx0 + 2.4, yOf(cx0 + 2.4), lane]} rotation={[0, Math.PI / 2, 0]} scale={TOY}>
       <ForkliftModel driver beacon />
       <group position={[0, 0.22, 1.75]} scale={IND / TOY}><PipeBundle p={[0, 0, 0]} len={4.4} /></group>
     </group>}
