@@ -29,6 +29,7 @@ import { Warehouse as WarehouseIcon } from 'lucide-react';
 import { DOCK_GAP, K, yardD, CROSS, CROSS_W, ROAD_Z, SITE_BACK, SITE_PAD, TOY, WALK, mainProf, planOf, poseOn, propBox, roundIsland, roundPave, siteBoxes, siteGeo, toWorld, transitRoute, type Box as SiteBox, type SiteGeo } from './yard';
 import { DockCanopy, GableRoof, WaterTower, roofRise, styleOf } from './architecture';
 import { PerfProbe } from './perf';
+import { DayNight, StreetLamps, envIntensity, useIsNight } from './night';
 import { Props } from './props';
 import { gsap, Pop, reduced } from '../ui/motion';
 
@@ -702,7 +703,7 @@ function Route({ r }: { r: RouteT }) {
 /* ───────── Luz, entorno y cámara ───────── */
 function Env() {
   const { gl, scene } = useThree();
-  useEffect(() => { const pm = new THREE.PMREMGenerator(gl); const env = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environment = env; scene.environmentIntensity = 0.45; return () => { env.dispose(); pm.dispose(); scene.environment = null; }; }, [gl, scene]);
+  useEffect(() => { const pm = new THREE.PMREMGenerator(gl); const env = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environment = env; scene.environmentIntensity = envIntensity(); return () => { env.dispose(); pm.dispose(); scene.environment = null; }; }, [gl, scene]);
   return null;
 }
 /** Sol desde adelante a la izquierda DE LA VISTA ESTÁNDAR (HOME_DIR de frente, 9 dic 2026): ilumina el frente y las sombras caen
@@ -739,8 +740,7 @@ function BakedShadows({ boxes, rot = 0 }: { boxes: SBox[]; rot?: number }) {
 }
 
 /** Sol con sombras ajustadas al área en pantalla (más nitidez con un mapa más chico). */
-function Sun({ cx, cz, half, mapSize }: { cx: number; cz: number; half: number; mapSize: number }) {
-  const light = useRef<THREE.DirectionalLight>(null); const scene = useThree(s => s.scene); const inv = useThree(s => s.invalidate);
+function Sun({ cx, cz, half, mapSize, light }: { cx: number; cz: number; half: number; mapSize: number; light: React.RefObject<THREE.DirectionalLight> }) { const scene = useThree(s => s.scene); const inv = useThree(s => s.invalidate);
   const target = useMemo(() => new THREE.Object3D(), []);
   useEffect(() => { scene.add(target); return () => { scene.remove(target); }; }, [scene, target]);
   useLayoutEffect(() => {
@@ -885,6 +885,7 @@ export function WarehouseScene(p: SceneProps) {
   const playing = useSimPlaying(); const animated = p.ds.mode === 'demo' && playing;
   const forced = useMemo(forcedTier, []); const [tier, setTier] = useState(() => forced ?? Math.min(1, Number(localStorage.getItem(MAX_KEY) ?? 0))); const T = TIERS[tier];
   const single = p.scope !== 'ALL' ? p.ds.warehouses.find(x => x.id === p.scope) : undefined;
+  const night = useIsNight(); const sunRef = useRef<THREE.DirectionalLight>(null);
   useLayoutEffect(() => { setMetalScale(T.env ? 1 : 0.4); setCheap(T.name === 'bajo'); }, [T.env, T.name]);
 
   const fitCache = useMemo(() => new Map<string, Frame>(), [geo, plan, p.ds.warehouses]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -934,21 +935,16 @@ export function WarehouseScene(p: SceneProps) {
       gl={{ antialias: true, stencil: false, powerPreference: 'high-performance' }} onCreated={({ gl }) => { gl.toneMapping = THREE.NeutralToneMapping; }}>
       <Wake on={p.active !== false} />
       {forced === null && animated && p.active !== false && <QualityGovernor tier={tier} setTier={setTier} />}
-      {/* estudio (9 dic 2026): fondo y niebla del mismo celeste suave que el borde del piso con degradé */}
-      <color attach="background" args={[STUDIO_EDGE]} />
+      {/* estudio (9 dic 2026): fondo y niebla del mismo celeste suave que el borde del piso; de noche, azul noche (DayNight) */}
       <fog attach="fog" args={[STUDIO_EDGE, 400, 1400]} />
       {T.env && !dbg.has('noenv') && <Env />}
-      {/* luz envolvente de estudio: cielo cálido + rebote frío del piso, y un relleno ambiente parejo */}
-      <hemisphereLight args={['#FFFFFF', '#E4EAF5', T.env ? 1.25 : 1.85]} />
-      <ambientLight intensity={0.28} color="#FFFFFF" />
-      <Sun cx={sh.cx} cz={sh.cz} half={sh.half} mapSize={T.shadow} />
-      <directionalLight position={[-80, 60, -50]} intensity={0.35} color="#DCE6FF" />
-      {/* sin mapa de entorno, las fachadas (verticales, de frente a la cámara) quedan grises: luz de relleno
-          desde el lado de la cámara, sin sombra (costo nulo) */}
-      {!T.env && <directionalLight position={[100, 60, 108]} intensity={0.75} color="#FFFFFF" />}
+      {/* luz envolvente de estudio (cielo + rebote del piso + relleno), mezclada entre día y noche */}
+      <DayNight night={night} hemiDay={T.env ? 1.25 : 1.85} front={!T.env} sun={sunRef} />
+      <Sun cx={sh.cx} cz={sh.cz} half={sh.half} mapSize={T.shadow} light={sunRef} />
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow position={[sh.cx, -0.02, sh.cz]} geometry={UNIT_PLANE} scale={[2400, 2400, 1]} material={lamMat('#FFFFFF', studioFloorTex())} />
       {p.ds.warehouses.map(W => <Site key={W.id} p={ps} W={W} detail={p.scope === W.id} actors={!single || p.scope === W.id} g={geo[W.id]} forkMap={forkMap} baked={T.shadow === 0} />)}
       <Streets plan={plan} geo={geo} />
+      <StreetLamps plan={plan} geo={geo} warehouses={p.ds.warehouses} />
       <Props plan={plan} pins={!single} mode={p.ds.mode} />
       <TransitTrucks ds={p.ds} sel={p.selected} onSelect={p.onSelect} />
       {route && <Route r={route} />}

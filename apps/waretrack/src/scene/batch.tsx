@@ -19,6 +19,13 @@ const mats = new Map<string, THREE.MeshStandardMaterial>();
 /* Sin mapa de entorno (calidad baja/media) los metales se verían negros: se atenúa el metal de todos los materiales. */
 let metalK = 1;
 export function setMetalScale(k: number) { metalK = k; for (const m of [...mats.values(), ...vcMats.values()]) m.metalness = (m.userData.m0 as number) * k; }
+/* Modo noche: faros, luces traseras, balizas y luces de muelle brillan más. Se escala la emisión de todos los
+ * materiales (los de las piezas y los fusionados); userData.e0 guarda la intensidad de día. */
+let emisK = 1;
+export function setEmissiveScale(k: number) {
+  if (Math.abs(k - emisK) < 1e-3) return; emisK = k;
+  for (const m of [...mats.values(), ...vcMats.values(), ...lamVc.values()]) { const e0 = m.userData.e0 as number | undefined; if (e0) m.emissiveIntensity = e0 * k; }
+}
 /* Estilo maqueta (5 dic 2026): todo mate o apenas satinado y sin reflejos metálicos, para que ningún modelo se
  * vea fotorrealista. Se aplica acá, en el único lugar donde se crean los materiales, así vale para toda la escena. */
 /* 9 dic 2026 (estilo diorama animado, referencia WareTrack): satinado suave, sin metal ni reflejos duros. */
@@ -28,8 +35,8 @@ export function stdMat({ color = '#FFFFFF', map = null, rough = 0.6, metal = 0.0
   const key = `${color}|${map?.uuid ?? ''}|${rough}|${metal}|${emissive ?? ''}|${opacity ?? ''}|${side ?? ''}|${polygonOffset ? 1 : 0}`;
   let m = mats.get(key);
   if (!m) {
-    m = new THREE.MeshStandardMaterial({ color, map, roughness: rough, metalness: metal * metalK, emissive: emissive ?? '#000000', emissiveIntensity: emissive ? 1.1 : 0, transparent: opacity !== undefined, opacity: opacity ?? 1, side: side ?? THREE.FrontSide });
-    m.userData.m0 = metal; if (opacity !== undefined) m.depthWrite = opacity > 0.9;
+    m = new THREE.MeshStandardMaterial({ color, map, roughness: rough, metalness: metal * metalK, emissive: emissive ?? '#000000', emissiveIntensity: emissive ? 1.1 * emisK : 0, transparent: opacity !== undefined, opacity: opacity ?? 1, side: side ?? THREE.FrontSide });
+    m.userData.m0 = metal; m.userData.e0 = emissive ? 1.1 : 0; if (opacity !== undefined) m.depthWrite = opacity > 0.9;
     if (polygonOffset) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; }
     mats.set(key, m);
   }
@@ -57,7 +64,7 @@ export function unitSphere(ws = 16, hs = 12, half = false) { const k = `${ws}|${
 interface BState { sig: string; merged: THREE.Mesh[]; hidden: THREE.Mesh[] }
 /** Material "con color por vértice" equivalente (misma textura, rugosidad, metal, emisión y transparencia). */
 const qr = (r: number) => Math.round(r * 4) / 4; const qm = (v: number) => (v < 0.15 ? 0.05 : v < 0.45 ? 0.3 : 0.6);
-const vcKey = (m: THREE.MeshStandardMaterial) => `vc|${m.map?.uuid ?? ''}|${qr(m.roughness)}|${qm(m.userData.m0 ?? m.metalness)}|${m.emissive.getHexString()}|${m.emissiveIntensity}|${m.transparent ? m.opacity : 1}|${m.side}|${m.polygonOffset ? 1 : 0}|${m.depthWrite ? 1 : 0}`;
+const vcKey = (m: THREE.MeshStandardMaterial) => `vc|${m.map?.uuid ?? ''}|${qr(m.roughness)}|${qm(m.userData.m0 ?? m.metalness)}|${m.emissive.getHexString()}|${m.userData.e0 ?? m.emissiveIntensity}|${m.transparent ? m.opacity : 1}|${m.side}|${m.polygonOffset ? 1 : 0}|${m.depthWrite ? 1 : 0}`;
 const vcMats = new Map<string, THREE.MeshStandardMaterial>();
 function vcMat(src: THREE.MeshStandardMaterial, key: string) {
   let m = vcMats.get(key); if (!m) { m = src.clone(); m.color.set('#FFFFFF'); m.vertexColors = true; m.roughness = qr(src.roughness); m.userData.m0 = qm(src.userData.m0 ?? src.metalness); m.metalness = (m.userData.m0 as number) * metalK; vcMats.set(key, m); } return m;
@@ -71,7 +78,7 @@ function vcLam(src: THREE.MeshStandardMaterial, key: string) {
   if (!m) {
     m = new THREE.MeshLambertMaterial({ map: src.map, vertexColors: true, emissive: src.emissive, emissiveIntensity: src.emissiveIntensity, transparent: src.transparent, opacity: src.opacity, side: src.side, depthWrite: src.depthWrite });
     if (src.polygonOffset) { m.polygonOffset = true; m.polygonOffsetFactor = src.polygonOffsetFactor; m.polygonOffsetUnits = src.polygonOffsetUnits; }
-    lamVc.set(key, m);
+    m.userData.e0 = src.userData.e0 ?? src.emissiveIntensity; lamVc.set(key, m);
   }
   return m;
 }

@@ -146,3 +146,10 @@ Los archivos van en `public/models/`, sin descargas remotas, comprimidos con Dra
 - Estudio: piso con degradé radial (`studioFloorTex`) centrado en lo construido, que se funde en `STUDIO_EDGE` (`#E7ECF5`), el mismo color del fondo y la niebla.
 - Luz: hemisférica cálida + `ambientLight` 0,28 + sol con sombras muy suaves (`shadow-intensity` 0,15, `shadow-radius` 10). Se mantiene el filtro PCF con radio porque en three r169 el PCFSoftShadowMap ignora el radio y queda más duro.
 - No se tocaron: TOY = 1,2 (los recorridos de la simulación dependen de él), árboles (prohibidos por el usuario), datos, tarjetas, carteles ni controles.
+
+## Modo noche y luminarias (9 dic 2026)
+- Selector Día / Noche / Auto abajo al centro (se guarda en `waretrack-alas:noche`). Auto: noche de 19 a 6 h según la hora de la computadora (`NIGHT_FROM`/`NIGHT_TO` en `night.tsx`; fijo, no sigue la estación).
+- Transición suave (~1,5 s) de fondo, niebla, cielo, sol/luna, rellenos y mapa de entorno (`DayNight`). De noche los materiales con emisión (faros, luces traseras, balizas) brillan más (`setEmissiveScale` en `batch.tsx`).
+- Luminarias sin exagerar: faroles de luz cálida solo en cada esquina de cruce, a la salida de rotondas y donde termina cada calle; LED blancos sobre las cuatro paredes de cada depósito (cada ~12 m). No se ubican sobre portones, predios ni elementos del plano.
+- La luz en el piso son "charcos" aditivos instanciados (sin luces puntuales reales, para no cargar la placa): 6 llamadas de dibujo en total.
+- Ocupación de muelles: la barra, el panel del depósito y las luces de muelle usan el mismo criterio (`simStats` / `dockStateOf`).

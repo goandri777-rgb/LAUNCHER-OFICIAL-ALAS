@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Factory, Warehouse } from 'lucide-react';
 import { planOf, propName } from '../scene/yard';
 import { factoryStock } from '../domain/factory';
-import { Boxes as BoxesIcon, ClipboardList, Eye, EyeOff, Home, Layers3, Minus, Plus, RotateCcw, RotateCw, Truck, Forklift as ForkliftIcon, ArrowRight, Check, MapPin, DoorOpen, User as UserIcon, Play, Pause } from 'lucide-react';
+import { Boxes as BoxesIcon, ClipboardList, Eye, EyeOff, Home, Layers3, Minus, Plus, RotateCcw, RotateCw, Truck, Forklift as ForkliftIcon, ArrowRight, Check, MapPin, DoorOpen, User as UserIcon, Play, Pause, Sun, Moon, Clock3 } from 'lucide-react';
+import { NIGHT_FROM, NIGHT_TO, useIsNight, useNightMode, type NightMode } from '../scene/night';
 import { WarehouseScene, type CamCmd } from '../scene/Scene';
 import { useStore, usePeriod } from '../data/store';
 import { useStatusMaps } from '../data/hooks';
@@ -30,6 +31,16 @@ function SimControls() {
     <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-lg bg-brand-600" />
     <span className="mr-1 text-[11px] font-bold uppercase tracking-wide text-amber-600">Simulación DEMO</span>
     {b(simPlay, <Play size={15} />, 'Iniciar', playing)}{b(simPause, <Pause size={15} />, 'Pausar', !playing)}{b(simRestart, <RotateCcw size={15} />, 'Reiniciar el ciclo')}
+  </div>;
+}
+
+/** Día / Noche / Auto (según la hora de la computadora). */
+function NightControls() {
+  const { mode, setMode } = useNightMode(); const night = useIsNight(); const ref = useSlidePill(mode);
+  const b = (m: NightMode, icon: React.ReactNode, t: string) => <button title={t} aria-label={t} aria-pressed={mode === m} data-active={mode === m} onClick={() => setMode(m)} className={`relative flex h-8 items-center gap-1.5 rounded-lg px-2 text-[12px] font-bold transition-colors active:scale-95 ${mode === m ? 'text-white' : 'text-ink-700 hover:bg-ink-100'}`}>{icon}{m === 'auto' && <span>Auto</span>}</button>;
+  return <div ref={ref as React.RefObject<HTMLDivElement>} data-anim className="relative flex items-center gap-1 rounded-2xl bg-white/95 p-1 shadow-card ring-1 ring-ink-200">
+    <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-lg bg-brand-600" />
+    {b('dia', <Sun size={15} />, 'Día')}{b('noche', <Moon size={15} />, 'Noche')}{b('auto', <Clock3 size={15} />, `Automático por hora: noche de ${NIGHT_FROM} a ${NIGHT_TO} h (ahora ${night ? 'noche' : 'día'})`)}
   </div>;
 }
 
@@ -75,7 +86,7 @@ export function MapPage({ active = true }: { active?: boolean }) {
       <div className="absolute inset-0 isolate"><WarehouseScene active={active} ds={ds} scope={scope} intel={intel} interior={interior} visible={visible} status={status} selected={sel} onSelect={onSelect} cmd={cmd} highlight={highlight} panelRight={372} panelBottom={16} panelTop={196} /></div>
       <TopCards />
       {/* capa de inteligencia */}
-      <div className="pointer-events-none absolute bottom-5 left-0 right-[372px] flex flex-col-reverse items-center gap-2 px-4 max-xl:right-0 2xl:right-0 [&>*]:pointer-events-auto"><div className="flex items-center gap-2">{ds.mode === 'demo' && <SimControls />}{single && 
+      <div className="pointer-events-none absolute bottom-5 left-0 right-[372px] flex flex-col-reverse items-center gap-2 px-4 max-xl:right-0 2xl:right-0 [&>*]:pointer-events-auto"><div className="flex items-center gap-2">{ds.mode === 'demo' && <SimControls />}<NightControls />{single && 
         <div data-anim className="flex items-center gap-1 rounded-2xl bg-white/95 p-1 shadow-card ring-1 ring-ink-200">
           <button onClick={() => { const on = !intel; setIntel(on); if (on) setInterior(true); }} className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[12.5px] font-bold transition ${intel ? 'bg-brand-600 text-white' : 'text-ink-700 hover:bg-ink-100'}`}><Layers3 size={15} />Mapa de inteligencia</button>
           <button onClick={() => setInterior(!interior)} className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[12.5px] font-bold text-ink-700 hover:bg-ink-100">{interior ? <EyeOff size={15} /> : <Eye size={15} />}{interior ? 'Ver techo' : 'Ver interior'}</button>
@@ -215,7 +226,7 @@ function SitePanel({ wh }: { wh: WarehouseId }) {
   const units = as.reduce((a, x) => a + x.stock.onHand, 0); const value = as.reduce((a, x) => a + (x.value ?? 0), 0);
   const locs = ds.locations.filter(l => l.warehouseId === wh).length; const used = new Set(ds.balances.filter(b => b.warehouseId === wh && b.locationId).map(b => b.locationId)).size;
   const pend = ds.balances.filter(b => b.warehouseId === wh && !b.locationId).reduce((a, b) => a + b.qty, 0);
-  const docks = ds.trucks.filter(t => t.warehouseId === wh && t.status === 'en_muelle').length;
+  useSimTick(ds.mode === 'demo'); const docks = simStats(ds, wh).busy; // mismo criterio que la barra de arriba y las luces de muelle
   const top = [...as].sort((a, b) => (b.value ?? 0) - (a.value ?? 0)).slice(0, 5);
   const lifts = ds.forklifts.filter(f => f.warehouseId === wh);
   const over = as.filter(a => a.status === 'SOBRESTOCK').length, crit = as.filter(a => a.status === 'CRITICO').length;
