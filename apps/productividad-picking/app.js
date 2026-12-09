@@ -2122,14 +2122,6 @@
       fila('otInc', '#8B5CF6', 'llegaron a tiempo, pero incompletos') +
       fila('fuera', '#DC2626', 'llegaron fuera de plazo', top ? '<button type="button" class="mc-sub" data-cond="' + esc(top) + '">más en ' + esc(top) + ' · ' + esc(COND_TXT[top] || 'Sin definir') + ': <b>' + nf(porCond[top].length) + '</b></button>' : '') +
       '<p class="mc-frase">' + frase + '</p>' +
-      '<details class="mc-calc"><summary>Cómo se calcula</summary><ul>' +
-        '<li><b>A tiempo</b> = (' + q2('otifAll') + ' + ' + q2('otInc') + ') ÷ ' + q2('eval') + ' = ' + pf(pc(L.ot.length)) + '</li>' +
-        '<li><b>En tiempo y forma</b> = ' + q2('otifAll') + ' ÷ ' + q2('eval') + ' = ' + pf(pc(L.otifAll.length)) + '</li>' +
-        '<li><b>Meta</b>: ' + pf(meta, 0) + ' de ' + nf(N) + ' = ' + nf(nec) + ' pedidos.</li>' +
-        '<li><b>Evaluados</b> = ' + q2('todos') + ' del mes − ' + q2('sindesp') + ' sin despachar' + (L.sinreg.length ? ' − ' + q2('sinreg') + ' sin salida o sin entrega registrada' : '') + '.</li>' +
-        (L.sincerrar.length ? '<li>' + q2('sincerrar') + ' salieron sin entrega registrada en SAP y se cuentan a tiempo (opción "Sin cerrar a tiempo").</li>' : '') +
-        (L.sinsalida.length ? '<li>' + q2('sinsalida') + ' están facturados pero todavía sin salida en transporte y se cuentan a tiempo (opción "Facturados a tiempo").</li>' : '') +
-      '</ul></details>' +
     '</div>';
   }
   var MC_COND = {};
