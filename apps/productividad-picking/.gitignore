@@ -15,3 +15,7 @@ Thumbs.db
 
 # Tablero OTIF viejo (trae datos de clientes embebidos) — NO subir
 Tablero_OTIF*.html
+
+# Análisis: datos bajados de Supabase (pesados, traen clientes) — NO subir
+analisis/rows.json
+analisis/out/
