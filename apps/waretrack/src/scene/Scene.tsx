@@ -35,6 +35,7 @@ export type CamCmd = { n: number; kind: 'in' | 'out' | 'left' | 'right' | 'reset
 export interface SceneProps {
   ds: Dataset; scope: Scope; intel: boolean; interior: boolean; visible: Set<StockStatus> | null;
   status: StatusMaps; selected: string | null; onSelect: (key: string | null) => void; cmd: CamCmd; highlight?: Set<string>;
+  /** false = la escena sigue armada pero oculta (otra sección): no dibuja nada hasta volver */ active?: boolean;
   /** píxeles que tapa un panel a la derecha / abajo: se corre el encuadre la mitad */ panelRight?: number; panelBottom?: number; panelTop?: number;
   /** (interno) zonas del mundo ocupadas por otros predios y calles: ahí no van pallets de adorno */ keepOut?: Record<string, SiteBox[]>;
 }
@@ -868,6 +869,9 @@ function CameraRig({ cmd, home, panel = 0, bottom = 0, top = 0, selected, routeF
     makeDefault enableDamping dampingFactor={0.09} minPolarAngle={0.4} maxPolarAngle={1.12} minDistance={distOf(H.zoom * 7)} maxDistance={distOf(H.zoom * 0.35)} screenSpacePanning />;
 }
 
+/** Al volver a la sección del mapa: un cuadro nuevo enseguida (en modo "demand" no se dibuja solo). */
+function Wake({ on }: { on: boolean }) { const { invalidate } = useThree(); useEffect(() => { if (on) invalidate(); }, [on, invalidate]); return null; }
+
 export function WarehouseScene(p: SceneProps) {
   const plan = useMemo(() => planOf(p.ds), [p.ds]);
   const geo = useMemo(() => siteGeo(p.ds, plan), [p.ds, plan]);
@@ -926,9 +930,10 @@ export function WarehouseScene(p: SceneProps) {
   const effects = [T.ao && <N8AO key="ao" aoRadius={3} distanceFalloff={1.2} intensity={2.2} color="#16213A" halfRes quality="performance" />, T.smaa && <SMAA key="aa" />, T.fxaa && <FXAA key="fx" />, !dbg.has('noblur') && T.name !== 'medio' && <MotionBlur key="mb" />, T.tilt && <TiltShift2 key="ts" blur={0.07} taper={0.6} start={[0, 0.55]} end={[1, 0.55]} samples={6} />, <ToneMapping key="tm" mode={ToneMappingMode.NEUTRAL} />, <HueSaturation key="hs" saturation={0.2} />, <BrightnessContrast key="bc" contrast={0.06} />].filter(Boolean) as JSX.Element[];
 
   return (
-    <><Canvas shadows={dbg.has('nosh') ? false : 'percentage'} frameloop={animated ? 'always' : 'demand'} dpr={dbg.has('dpr') ? Number(dbg.get('dpr')) : T.dpr} camera={{ fov: FOV, near: 1, far: 4000, position: [300, 240, 310] }}
+    <><Canvas shadows={dbg.has('nosh') ? false : 'percentage'} frameloop={p.active === false ? 'never' : animated ? 'always' : 'demand'} dpr={dbg.has('dpr') ? Number(dbg.get('dpr')) : T.dpr} camera={{ fov: FOV, near: 1, far: 4000, position: [300, 240, 310] }}
       gl={{ antialias: true, stencil: false, powerPreference: 'high-performance' }} onCreated={({ gl }) => { gl.toneMapping = THREE.NeutralToneMapping; }}>
-      {forced === null && animated && <QualityGovernor tier={tier} setTier={setTier} />}
+      <Wake on={p.active !== false} />
+      {forced === null && animated && p.active !== false && <QualityGovernor tier={tier} setTier={setTier} />}
       {/* estudio (9 dic 2026): fondo y niebla del mismo celeste suave que el borde del piso con degradé */}
       <color attach="background" args={[STUDIO_EDGE]} />
       <fog attach="fog" args={[STUDIO_EDGE, 400, 1400]} />

@@ -11,7 +11,7 @@ import type { WarehouseId, Transfer, Truck as TruckT, Dataset } from '../domain/
 import { TRANSFER_STATUS, WORK_STATUS } from '../domain/types';
 import { Btn, StatusBadge, cov, gs, n0, n1, rot, whName, inputCls, Pill } from '../ui/kit';
 import { useUser } from '../data/store';
-import { CLEAR, EASE, Count, Enter, Meter, gsap, reduced, useGSAP, useSlidePill } from '../ui/motion';
+import { CLEAR, EASE, revealBlocks, Count, Enter, Meter, gsap, reduced, useGSAP, useSlidePill } from '../ui/motion';
 import { ARRIVING, PHASE_LABEL, PHASE_TONE, inWords, opForklifts, truckSim, useSimTick, useSimPlaying, simPlay, simPause, simRestart } from '../scene/sim';
 
 const FILTERS: StockStatus[] = ['SOBRESTOCK', 'BAJA', 'SIN_MOVIMIENTO', 'ALTA', 'CRITICO'];
@@ -43,7 +43,9 @@ export function whOf(ds: Dataset, k: string): WarehouseId | null {
 }
 const simOf = (ds: Dataset, t: TruckT) => truckSim(t, ds);
 
-export function MapPage() {
+/** El mapa queda montado siempre (armar la escena 3D cuesta 1-2 s de pantalla trabada): con active=false está oculto
+ *  y sin dibujar; al volver, la cabecera de datos y el panel entran de nuevo con GSAP. */
+export function MapPage({ active = true }: { active?: boolean }) {
   const ds = useStore(s => s.ds); const scope = useStore(s => s.scope); const set = useStore(s => s.set); const sel = useStore(s => s.mapSel);
   const status = useStatusMaps();
   const [intel, setIntel] = useState(false); const [interior, setInterior] = useState(false);
@@ -55,16 +57,21 @@ export function MapPage() {
     if (k.startsWith('site:')) { const wh = k.slice(5) as WarehouseId; if (scope !== wh) return set({ scope: wh, mapSel: null }); }
     set({ mapSel: k });
   };
+  useEffect(() => { if (!active) set({ mapSel: null }); }, [active, set]);
   useEffect(() => () => set({ mapSel: null }), [set]);
   const single = scope !== 'ALL';
-  const side = useRef<HTMLElement>(null);
-  useGSAP(() => { const el = side.current; if (!el || reduced()) return; gsap.from(el, { x: 380, autoAlpha: 0, duration: 0.8, delay: 0.15, ease: EASE.out, clearProps: CLEAR }); }, { scope: side });
+  const side = useRef<HTMLElement>(null); const root = useRef<HTMLDivElement>(null);
+  useGSAP(() => {
+    const el = side.current; if (!active || !el || !root.current || reduced()) return;
+    revealBlocks(root.current);
+    gsap.from(el, { x: 380, autoAlpha: 0, duration: 0.8, delay: 0.1, ease: EASE.out, clearProps: CLEAR });
+  }, { dependencies: [active] });
   const toggle = (s: StockStatus) => setVisible(v => { const n = new Set(v ?? []); n.has(s) ? n.delete(s) : n.add(s); return n.size ? n : null; });
   const panelKey = sel ?? (single ? 'site' : 'all');
 
   return (
-    <div className="relative h-full min-h-[640px] overflow-hidden">
-      <div className="absolute inset-0 isolate"><WarehouseScene ds={ds} scope={scope} intel={intel} interior={interior} visible={visible} status={status} selected={sel} onSelect={onSelect} cmd={cmd} highlight={highlight} panelRight={372} panelBottom={16} panelTop={196} /></div>
+    <div ref={root} className="relative h-full min-h-[640px] overflow-hidden">
+      <div className="absolute inset-0 isolate"><WarehouseScene active={active} ds={ds} scope={scope} intel={intel} interior={interior} visible={visible} status={status} selected={sel} onSelect={onSelect} cmd={cmd} highlight={highlight} panelRight={372} panelBottom={16} panelTop={196} /></div>
       <TopCards />
       {/* capa de inteligencia */}
       <div className="absolute left-4 top-[204px] flex max-w-[calc(100%-760px)] flex-col items-start gap-2 max-xl:max-w-none"><div className="flex items-center gap-2">{ds.mode === 'demo' && <SimControls />}{single && 
