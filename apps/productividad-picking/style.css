@@ -3237,3 +3237,45 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--alas-bg);color:va
 .fm-t b{display:block;font-size:13px;font-weight:800;color:var(--alas-text-1)}
 .fm-t small{display:block;margin-top:2px;font-size:12px;line-height:1.4;color:var(--alas-text-2)}
 .fm-f{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px;border-top:1px solid var(--gray-100);background:#FAFCFE}
+
+/* Resumen: selector de indicador (A tiempo · Completos · En tiempo y forma) */
+.ind-bar{display:flex;justify-content:center;margin:-4px 0 16px}
+.seg3--ind .seg3__btn{height:34px;padding:0 16px;font-size:13px}
+
+/* Tiempos: línea de tiempo del mes */
+.tlm-card{margin-top:18px}
+.tlm-call{display:flex;align-items:center;gap:12px;margin:2px 0 18px;padding:11px 14px;border-radius:12px;background:#FEF2F2;border:1px solid #FECACA;color:#7F1D1D;font-size:13px;line-height:1.45;cursor:pointer;transition:box-shadow .18s,transform .18s var(--ease)}
+.tlm-call:hover,.tlm-call:focus-visible{outline:none;box-shadow:0 6px 18px rgba(220,38,38,.16);transform:translateY(-1px)}
+.tlm-call b{color:#B91C1C;font-weight:800}
+.tlm-call__i{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#DC2626;color:#fff;box-shadow:0 6px 14px rgba(220,38,38,.3)}
+.tlm-call__i svg{width:18px;height:18px}
+.tlm-call em{margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:2px;font-style:normal;font-size:12px;font-weight:800;color:#B91C1C;white-space:nowrap}
+.tlm-call em svg{width:14px;height:14px}
+.tlm{display:flex;align-items:flex-start;padding:4px 2px 2px}
+.tlm-n{flex:none;width:92px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:7px;padding-top:30px}
+.tlm-n i{display:grid;place-items:center;width:44px;height:44px;border-radius:13px;background:#0B4F8A;color:#fff;box-shadow:0 6px 14px rgba(11,79,138,.25)}
+.tlm-n i svg{width:21px;height:21px}
+.tlm-n.fin i{background:#16a34a;box-shadow:0 6px 14px rgba(22,163,74,.28)}
+.tlm-n b{font-size:12px;font-weight:800;color:var(--alas-text-1);line-height:1.2}
+.tlm-s{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;cursor:pointer;outline:none;border-radius:12px;padding:0 0 6px}
+.tlm-n{position:relative;z-index:2}
+.tlm-s__c{height:26px;display:inline-flex;align-items:center;margin-bottom:4px;padding:0 10px;border-radius:999px;background:var(--azul-tenue);color:var(--azul-2);font-size:12px;font-weight:800;white-space:nowrap;transition:transform .18s var(--ease),box-shadow .18s}
+.tlm-s__l{display:flex;align-items:center;width:calc(100% + 48px);margin:0 -24px;height:44px}
+.tlm-s__l i{display:block;width:100%;height:3px;border-radius:3px;background:#0B4F8A}
+.tlm-s__t{font-size:11.5px;font-weight:700;color:var(--alas-text-2);text-align:center;line-height:1.25;margin-top:-6px}
+.tlm-s__t small{display:block;font-size:10.5px;font-weight:600;color:var(--alas-text-3)}
+.tlm-s:hover .tlm-s__c,.tlm-s:focus-visible .tlm-s__c{transform:translateY(-2px);box-shadow:0 4px 12px rgba(11,79,138,.2)}
+.tlm-s:hover .tlm-s__t,.tlm-s:focus-visible .tlm-s__t{color:var(--azul-2)}
+.tlm-s.is-max .tlm-s__c{background:#DC2626;color:#fff;font-size:13px;height:30px;margin-bottom:0;box-shadow:0 6px 14px rgba(220,38,38,.3)}
+.tlm-s.is-max .tlm-s__l i{height:6px;background:repeating-linear-gradient(90deg,#DC2626 0 10px,#F87171 10px 16px);background-size:32px 6px;animation:tlmFlujo 1.2s linear infinite}
+.tlm-s.is-max .tlm-s__t{color:#B91C1C;font-weight:800}
+.tlm-s.is-max .tlm-s__t small{color:#DC2626;font-weight:700}
+@keyframes tlmFlujo{to{background-position:32px 0}}
+.tlm-mixh{margin:20px 0 8px;font-size:11px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--alas-text-3)}
+.tlm-mix{display:flex;gap:3px;height:26px;border-radius:9px;overflow:hidden;background:#EEF2F7}
+.tlm-mix span{display:grid;place-items:center;width:0;min-width:0;height:100%;background:var(--c);color:#fff;font-size:11px;font-weight:800;cursor:pointer;overflow:hidden;white-space:nowrap;transition:filter .15s}
+.tlm-mix span:first-child,.tlm-mix span:nth-child(2){color:#0A3A66}
+.tlm-mix span.is-max{background:#DC2626;color:#fff}
+.tlm-mix span:hover{filter:brightness(1.08)}
+@media (prefers-reduced-motion:reduce){.tlm-s.is-max .tlm-s__l i{animation:none}}
+@media (max-width:900px){.tlm{overflow-x:auto;padding-bottom:8px}.tlm-n{width:78px}.tlm-s{min-width:90px}}

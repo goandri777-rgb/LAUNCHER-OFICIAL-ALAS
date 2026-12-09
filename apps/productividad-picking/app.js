@@ -628,6 +628,36 @@
 
   function sparkX(i, tot) { return 28 + (i / (tot - 1)) * 664; }   // mismo eje que spark (viewBox 720)
 
+  /* Indicador del Resumen: qué porcentaje muestran el anillo, la barra y la evolución mensual */
+  var IND_DEF = [['ot', 'A tiempo', '#0B5F8D'], ['inf', 'Completos', '#16a34a'], ['otif', 'En tiempo y forma', '#0A4578']];
+  var IND = (function () { try { var v = localStorage.getItem('otif_ind'); return v === 'ot' || v === 'inf' ? v : 'otif'; } catch (e) { return 'otif'; } })();
+  function indLbl() { return IND_DEF.filter(function (d) { return d[0] === IND; })[0][1]; }
+  function indPct(g) { return IND === 'ot' ? g.pOt : IND === 'inf' ? g.pIn : g.pOtif; }
+  function indN(g) { return IND === 'ot' ? g.ot : IND === 'inf' ? g.inf : g.otif; }
+  function indFaltan(g, meta) { if (!g.evaluados) return null; return Math.max(0, Math.ceil(meta / 100 * g.evaluados - 1e-9) - indN(g)); }
+  function indBarHtml() {
+    return '<div class="ind-bar"><div class="seg3 seg3--ind" id="indSeg" role="tablist" aria-label="Indicador"><span class="seg3__pill"></span>' +
+      IND_DEF.map(function (d) { return '<button type="button" class="seg3__btn' + (IND === d[0] ? ' on' : '') + '" data-ind="' + d[0] + '" style="--c:' + d[2] + '" role="tab" aria-selected="' + (IND === d[0]) + '">' + d[1] + '</button>'; }).join('') + '</div></div>';
+  }
+  function moverPillInd(animar) {
+    var seg = q('#indSeg'); if (!seg) return;
+    var b = q('[data-ind="' + IND + '"]', seg), pill = q('.seg3__pill', seg), col = IND_DEF.filter(function (d) { return d[0] === IND; })[0][2];
+    qa('.seg3__btn', seg).forEach(function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
+    if (GS && animar) gsap.to(pill, { x: b.offsetLeft - 4, width: b.offsetWidth, backgroundColor: col, duration: .45, ease: 'back.out(1.5)' });
+    else { pill.style.transform = 'translateX(' + (b.offsetLeft - 4) + 'px)'; pill.style.width = b.offsetWidth + 'px'; pill.style.backgroundColor = col; }
+  }
+  function wireInd(body) {
+    qa('#indSeg .seg3__btn', body).forEach(function (bt) {
+      bt.addEventListener('click', function () {
+        if (IND === bt.dataset.ind) return;
+        IND = bt.dataset.ind; try { localStorage.setItem('otif_ind', IND); } catch (e) {}
+        moverPillInd(true);
+        setTimeout(function () { renderPagina(false); }, GS ? 180 : 0);
+      });
+    });
+    requestAnimationFrame(function () { moverPillInd(false); });
+  }
+
   function renderResumen(body, entrada) {
     var evs = EVS.filter(enScope), g = CALC.resumen(evs), meta = +CFG.meta_otif || 85;
     var scopeTxt = { tot: 'Total', fer: 'Ferretería', hie: 'Hierros' }[SCOPE];
@@ -665,17 +695,18 @@
     var tSum = TRAMOS.reduce(function (a, t) { return a + (tm[t[0]] || 0); }, 0) || 1;
     var horasJ = (CALC.jornada || 585) / 60;
 
-    var C = 2 * Math.PI * 74, pOtif = g.pOtif || 0;
+    var C = 2 * Math.PI * 74, pI = indPct(g), pOtif = pI || 0;
     var mkAng = (meta / 100) * 2 * Math.PI, mkX1 = 86 + 64 * Math.cos(mkAng), mkY1 = 86 + 64 * Math.sin(mkAng), mkX2 = 86 + 84 * Math.cos(mkAng), mkY2 = 86 + 84 * Math.sin(mkAng);
 
     body.innerHTML =
+      indBarHtml() +
       '<div class="ot-top">' +
-        '<div class="ot-blue st-' + estadoMeta(g.pOtif, meta).c + '" id="cardOtif">' +
-          '<div class="ot-lbl">Nivel de cumplimiento · ' + esc(periodoLbl()) + chipEstado(g.pOtif, meta) + gapHtml(g, meta) + '</div>' +
+        '<div class="ot-blue st-' + estadoMeta(pI, meta).c + '" id="cardOtif">' +
+          '<div class="ot-lbl">Nivel de cumplimiento · ' + esc(periodoLbl()) + chipEstado(pI, meta) + (indFaltan(g, meta) == null ? '' : chipFaltan(indFaltan(g, meta), meta)) + '</div>' +
           '<div class="ot-hero__body">' +
             '<div class="ot-gauge"><svg viewBox="0 0 172 172"><circle class="bg" cx="86" cy="86" r="74"/><circle class="fg" id="gFg" cx="86" cy="86" r="74" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + C.toFixed(1) + '"/>' +
               '<line class="mk" x1="' + mkX1.toFixed(1) + '" y1="' + mkY1.toFixed(1) + '" x2="' + mkX2.toFixed(1) + '" y2="' + mkY2.toFixed(1) + '"><title>Meta ' + pf(meta, 0) + '</title></line></svg>' +
-              '<div class="ot-gauge__c"><div class="ot-gauge__v" id="gPct">0%</div><div class="ot-gauge__l">En tiempo y forma</div></div></div>' +
+              '<div class="ot-gauge__c"><div class="ot-gauge__v" id="gPct">0%</div><div class="ot-gauge__l">' + esc(indLbl()) + '</div></div></div>' +
             mezclaHtml(evs) +
             '</div>' +
           '<div class="ot-foot">' +
@@ -722,6 +753,7 @@
         repintarTramos(evs, true);
       });
     });
+    wireInd(body);
     animarResumen(g, pOtif, C, false, entrada);
     animarLado(entrada);
   }
@@ -735,12 +767,12 @@
   }
   // KPI principal (derecha del anillo): "de cada 100 pedidos" en 100 puntos
   function mezclaHtml(evs) {
-    var m = repartoEval(evs), N = m.N || 1, meta = +CFG.meta_otif || 85, p = m.ok / N * 100;
-    var faltan = Math.max(0, Math.ceil(meta / 100 * N - 1e-9) - m.ok);
+    var g = CALC.resumen(evs), N = g.evaluados || 1, meta = +CFG.meta_otif || 85, ok = indN(g), p = ok / N * 100;
+    var faltan = Math.max(0, Math.ceil(meta / 100 * N - 1e-9) - ok);
     return '<div class="mz3">' +
-      '<div class="mz3-h"><span>En tiempo y forma</span><b id="mzPct" data-p="' + p + '">0%</b></div>' +
+      '<div class="mz3-h"><span>' + esc(indLbl()) + '</span><b id="mzPct" data-p="' + p + '">0%</b></div>' +
       '<div class="mz3-bar"><span id="mzBar" data-w="' + Math.min(100, p).toFixed(1) + '"></span><em style="left:' + meta + '%"><i>Meta ' + pf(meta, 0) + '</i></em></div>' +
-      '<div class="mz3-f"><span><b>' + nf(m.ok) + '</b> de ' + nf(m.N) + ' pedidos</span><span class="gap">Faltan <b>' + nf(faltan) + '</b> para el ' + pf(meta, 0) + '</span></div>' +
+      '<div class="mz3-f"><span><b>' + nf(ok) + '</b> de ' + nf(g.evaluados) + ' pedidos</span><span class="gap">' + (faltan ? 'Faltan <b>' + nf(faltan) + '</b> para el ' + pf(meta, 0) : 'Meta cumplida') + '</span></div>' +
     '</div>';
   }
   // Tarjetas al lado: A tiempo y Completos, breves
@@ -766,7 +798,7 @@
       var ym = Y + '-' + pad(i + 1), ev = TCACHE[ym] || (ym === CUR && !TODOS ? EVS : null);
       if (!ev) return { i: i, ym: ym, p: null };
       var g = CALC.resumen(ev.filter(enScope));
-      return { i: i, ym: ym, p: g.evaluados ? g.pOtif : null, n: g.evaluados };
+      return { i: i, ym: ym, p: g.evaluados ? indPct(g) : null, n: g.evaluados };
     });
     var con = meses.filter(function (x) { return x.p != null; });
     var prom = con.length ? con.reduce(function (a, x) { return a + x.p; }, 0) / con.length : null;
@@ -775,7 +807,7 @@
     var lo = Math.max(0, Math.floor((mn - 12) / 5) * 5), Yp = function (v) { return Math.max(0, Math.min(100, (v - lo) / (100 - lo) * 100)); };
     return '<div class="ot-blue alt evo" id="cardEvo">' +
       '<span hidden><b id="mOt"></b><b id="mIn"></b><i id="bOt"></i><i id="bIn"></i></span>' +
-      '<div class="evo-h"><div class="ot-lbl">Evolución mensual · ' + Y + '</div><span class="evo-m"><i></i>Meta ' + pf(meta, 0) + '</span></div>' +
+      '<div class="evo-h"><div class="ot-lbl">Evolución mensual · ' + esc(indLbl()) + ' · ' + Y + '</div><span class="evo-m"><i></i>Meta ' + pf(meta, 0) + '</span></div>' +
       (function () {
         var W = 720, H = 190, L = 14, R = 14, T = 30, B = 26, cw = (W - L - R) / 11;
         var X = function (i) { return L + cw * i; }, Yv = function (v) { return T + (H - T - B) * (1 - (v - lo) / (100 - lo)); };
@@ -889,7 +921,7 @@
     var setW = function (sel, w) { var n = q(sel); if (n) n.style.width = w + '%'; };
     if (!GS) {
       q('#gFg').setAttribute('stroke-dashoffset', off);
-      q('#gPct').textContent = pf(g.pOtif); q('#mOt').textContent = pf(g.pOt); q('#mIn').textContent = pf(g.pIn);
+      q('#gPct').textContent = pf(indPct(g)); q('#mOt').textContent = pf(g.pOt); q('#mIn').textContent = pf(g.pIn);
       [['#sEv', nf(g.evaluados)], ['#tOt', pf(g.pOt)], ['#tIn', pf(g.pIn)], ['#tSr', nf(g.sin_registro)], ['#tSd', nf(g.sin_despacho)]].forEach(function (x) { var n = q(x[0]); if (n) n.textContent = x[1]; });
       var u = q('#tUlt'); if (u) u.textContent = pf(parseFloat(u.dataset.v));
       setW('#bOt', g.pOt || 0); setW('#bIn', g.pIn || 0);
@@ -902,7 +934,7 @@
     // anillo OTIF
     tl.fromTo('#gFg', { attr: { 'stroke-dashoffset': C } }, { attr: { 'stroke-dashoffset': off }, duration: 1.3, ease: 'power2.out' }, .15);
     tl.from('.ot-gauge', { scale: .88, duration: .6, ease: 'back.out(1.6)', clearProps: 'transform' }, .1);
-    animCount(q('#gPct'), g.pOtif, function (v) { return pf(v); }, 1.3);
+    animCount(q('#gPct'), indPct(g), function (v) { return pf(v); }, 1.3);
     animCount(q('#mOt'), g.pOt, function (v) { return pf(v); }, 1.1);
     animCount(q('#mIn'), g.pIn, function (v) { return pf(v); }, 1.1);
     animCount(q('#sEv'), g.evaluados, function (v) { return nf(v); }, 1);
@@ -919,7 +951,7 @@
     tl.from('#cardTramos .rt-n b, #cardTramos .rt-n span, #cardTramos .rt-n em', { opacity: 0, y: 6, duration: .3, stagger: .05, ease: 'power2.out', clearProps: 'transform,opacity' }, .55);
     tl.from('#cardMotivos .ot-bar__ico', { scale: 0, duration: .4, stagger: .06, ease: 'back.out(2.4)', clearProps: 'transform' }, .45);
     // Festejo: si el OTIF llegó a la meta, el anillo late
-    if (g.pOtif != null && g.pOtif >= (+CFG.meta_otif || 85)) tl.fromTo('.ot-gauge', { scale: 1 }, { scale: 1.06, duration: .22, yoyo: true, repeat: 3, ease: 'power1.inOut', clearProps: 'transform' }, 1.5);
+    if (indPct(g) != null && indPct(g) >= (+CFG.meta_otif || 85)) tl.fromTo('.ot-gauge', { scale: 1 }, { scale: 1.06, duration: .22, yoyo: true, repeat: 3, ease: 'power1.inOut', clearProps: 'transform' }, 1.5);
     qa('.ot-bar__t span').forEach(function (s, i) { gsap.fromTo(s, { width: '0%' }, { width: s.dataset.w + '%', duration: .9, delay: .4 + i * .035, ease: 'power3.out' }); });
   }
 
@@ -2116,44 +2148,42 @@
     });
   }
 
+  /* Línea de tiempo del mes: tiempo habitual (mediana) entre cada hito y la etapa que más demora */
+  var TLM_HITOS = ['Pedido cargado', 'Entrega creada', 'Control', 'Factura', 'Sale en transporte', 'Entregado al cliente'];
+  function tlMesHtml(filas, tMax) {
+    var ico = [STG_ICO.lib, STG_ICO.pre, SV('<path d="M9 11l2.5 2.5L16 9"/><rect x="4" y="4" width="16" height="16" rx="3"/>'), STG_ICO.fac, STG_ICO.tra, SV('<path d="M20 6L9 17l-5-5"/>')];
+    var tot = filas.reduce(function (a, f) { return a + (f.med || 0); }, 0);
+    var pc = function (f) { return tot ? (f.med || 0) / tot * 100 : 0; };
+    var nodo = function (i) { return '<div class="tlm-n' + (i === 5 ? ' fin' : '') + '"><i>' + ico[i] + '</i><b>' + TLM_HITOS[i] + '</b></div>'; };
+    var html = nodo(0);
+    filas.forEach(function (f, i) {
+      var mx = f === tMax;
+      html += '<div class="tlm-s' + (mx ? ' is-max' : '') + '" data-etapa="' + f.t[0] + '" role="button" tabindex="0" title="' + esc(f.t[1] + ' (' + f.t[2] + ') · ver sus pedidos') + '">' +
+        '<span class="tlm-s__c">' + (f.med == null ? 'sin datos' : '+' + tiempo(f.med, true)) + '</span>' +
+        '<span class="tlm-s__l"><i></i></span>' +
+        '<span class="tlm-s__t">' + esc(f.t[1]) + '<small>' + (mx ? 'la que más demora' : f.lento != null ? 'hasta ' + tiempo(f.lento, true) : '') + '</small></span></div>' + nodo(i + 1);
+    });
+    var call = tMax && tot ? '<div class="tlm-call" data-etapa="' + tMax.t[0] + '" role="button" tabindex="0"><span class="tlm-call__i">' + STG_ICO[tMax.t[0]] + '</span><span>Lo que más demora es <b>' + esc(tMax.t[1].toLowerCase()) + '</b> (' + esc(tMax.t[2]) + '): <b>' + tiempo(tMax.med) + '</b>, el <b>' + pf(pc(tMax), 0) + '</b> del recorrido de un pedido.</span><em>Ver pedidos ' + SV('<path d="M9 6l6 6-6 6"/>') + '</em></div>' : '';
+    var mix = '<div class="tlm-mix">' + filas.map(function (f) {
+      var w = pc(f); return '<span data-etapa="' + f.t[0] + '" data-w="' + w.toFixed(1) + '" class="' + (f === tMax ? 'is-max' : '') + '" style="--c:' + f.t[3] + '" title="' + esc(f.t[1]) + ': ' + pf(w, 0) + '">' + (w >= 9 ? pf(w, 0) : '') + '</span>';
+    }).join('') + '</div>';
+    return '<div class="ot-card tlm-card" id="tpEtapas"><div class="ot-card__h"><h3>¿En qué etapa se tarda más?</h3><small>tiempo habitual de un pedido · ' + esc(periodoLbl()) + ' · tocá una etapa para ver sus pedidos</small></div>' +
+      call + '<div class="tlm">' + html + '</div>' +
+      '<div class="tlm-mixh">Cómo se reparte el tiempo</div>' + mix +
+      '<div class="cfg-wrap">' + btnConfigHorario() + '</div></div>';
+  }
+
   function renderTiempos(body, entrada) {
     var evs = EVS.filter(enScope), g = CALC.resumen(evs);
     var metaT = +CFG.meta_otif || 85, LC = calcMeta(evs);
     q('#tbTitle').textContent = 'Tiempos de entrega';
     q('#tbSub').textContent = 'Medido en horario laboral · ' + periodoLbl() + ' · ' + ({ tot: 'Total', fer: 'Ferretería', hie: 'Hierros' }[SCOPE]);
     var filas = TRAMOS.map(function (t) { var a = g.tramos[t[0]] || []; return { t: t, med: g.tramosMed[t[0]], lento: p90(a) }; });
-    var maxV = Math.max.apply(null, filas.map(function (f) { return f.lento || 0; })) || 1;
     var tMax = filas.reduce(function (m, f) { return f.med != null && (!m || f.med > m.med) ? f : m; }, null);
-    // distribución: cuánto tardó cada pedido (carga → entrega)
-    var J = CALC.jornada || 585;
-    var cubos = [['Menos de 1 día', function (j) { return j < 1; }], ['1 día', function (j) { return j >= 1 && j < 2; }], ['2 días', function (j) { return j >= 2 && j < 3; }], ['3 a 5 días', function (j) { return j >= 3 && j < 6; }], ['Más de 5 días', function (j) { return j >= 6; }]];
-    var cnt = cubos.map(function () { return 0; });
-    g.ciclos.forEach(function (j) { for (var i = 0; i < cubos.length; i++) if (cubos[i][1](j)) { cnt[i]++; break; } });
-    var tot = g.ciclos.length || 1, maxC = Math.max.apply(null, cnt) || 1;
-    var lentos = p90(g.ciclos), slaN = 0, slaS = 0;
-    evs.forEach(function (o) { if (o.estado === 'evaluado') { slaS += o.sla; slaN++; } });
-    var slaProm = slaN ? slaS / slaN : null;
-    var thMarg = slaProm != null && g.cicloMed != null ? slaProm - g.cicloMed : null, thPos = slaProm ? Math.min(100, (g.cicloMed || 0) / slaProm * 100) : 0;
     body.innerHTML =
       '<div class="tp-page">' +
       htmlCalcMeta(LC, metaT) +
-      '<div class="ot-grid2 tp-grid">' +
-        '<div class="ot-card" id="tpEtapas"><div class="ot-card__h"><h3>Tiempo por etapa</h3><small>tocá una etapa para ver sus pedidos</small></div>' +
-          '<div class="tp-rows">' + filas.map(function (f) {
-            var w1 = (f.med || 0) / maxV * 100, w2 = (f.lento || 0) / maxV * 100, max = f === tMax;
-            return '<div class="tp-row' + (max ? ' is-max' : '') + '" data-etapa="' + f.t[0] + '" role="button" tabindex="0" title="Ver los pedidos de esta etapa"><div class="tp-n"><span class="tp-ico">' + STG_ICO[f.t[0]] + '</span><span>' + esc(f.t[1]) + '<small>' + esc(f.t[2]) + '</small></span></div>' +
-              '<div class="tp-bar"><span class="slow" data-w="' + w2.toFixed(1) + '"></span><span class="typ" data-w="' + w1.toFixed(1) + '" style="background:' + (max ? '#dc2626' : f.t[3]) + '"></span></div>' +
-              '<div class="tp-v"><b>' + tiempo(f.med) + '</b><small>hasta ' + tiempo(f.lento, true) + '</small></div><span class="tp-go">' + SV('<path d="M9 6l6 6-6 6"/>') + '</span></div>';
-          }).join('') + '</div>' +
-          '<div class="ot-legend"><span><i style="background:#0B5F8D"></i>Tiempo habitual</span><span><i style="background:#d6e4f2"></i>Los más demorados</span></div>' + '<div class="cfg-wrap">' + btnConfigHorario() + '</div>' +
-        '</div>' +
-        '<div class="ot-card" id="tpDist"><div class="ot-card__h"><h3>¿En cuánto tiempo llegan los pedidos?</h3><small>' + nf(g.ciclos.length) + ' pedidos entregados</small></div>' +
-          '<div class="tp-rows">' + cubos.map(function (c, i) {
-            return '<div class="tp-col"><div class="tp-col__n">' + c[0] + '</div><div class="tp-col__bar"><span data-w="' + (cnt[i] / maxC * 100).toFixed(1) + '"></span></div><div class="tp-col__v"><b>' + pf(cnt[i] / tot * 100, 0) + '</b><small>' + nf(cnt[i]) + '</small></div></div>';
-          }).join('') + '</div>' +
-          '<div class="ot-legend">Según el tiempo desde la carga del pedido hasta la entrega (horario laboral)</div>' +
-        '</div>' +
-      '</div>' +
+      tlMesHtml(filas, tMax) +
       '<div class="ot-card tp-mat" id="tpMat"><div class="ot-card__h"><h3>Artículos que más tardan en entregarse</h3><small id="tpMatS">' + esc(periodoLbl()) + '</small></div><div id="tpMatB">' + '<div class="rp-load mt-load"><div class="rp-load__c"><svg viewBox="0 0 64 64"><circle class="bg" cx="32" cy="32" r="26"/><circle class="fg" id="mtRing" cx="32" cy="32" r="26" stroke-dasharray="163.4" stroke-dashoffset="163.4"/></svg><b id="mtPct">0%</b></div><span>Analizando artículos</span></div>' + '</div></div>' +
       '</div>';
     wireConfigHorario(body);
@@ -2161,13 +2191,14 @@
     wireCalcMeta(body, LC);
     pintarMateriales(evs, entrada);
 
-    var bars = qa('#tpEtapas .tp-bar span, #tpDist .tp-col__bar span, #tpHero .th-bar i, #tpCalc .mc-row s');
+    var bars = qa('#tpEtapas .tlm-mix span, #tpCalc .mc-row s');
     bars.forEach(function (s, i) { if (GS && entrada !== false) gsap.fromTo(s, { width: '0%' }, { width: s.dataset.w + '%', duration: .9, delay: .1 + i * .04, ease: 'power3.out' }); else s.style.width = s.dataset.w + '%'; });
     if (GS && entrada !== false) {
       gsap.from('#tpCalc .mc-k, #tpCalc .mc-row', { opacity: 0, y: 10, duration: .4, stagger: .05, delay: .1, ease: 'power3.out', clearProps: 'transform,opacity' });
-      gsap.from('.tp-grid .ot-card', { opacity: 0, y: 16, duration: .45, stagger: .08, delay: .15, ease: 'power3.out', clearProps: 'transform,opacity' });
-      if (q('#tpBig')) gsap.from('#tpBig', { opacity: 0, scale: .9, transformOrigin: '0% 50%', duration: .6, delay: .15, ease: 'back.out(1.8)', clearProps: 'transform,opacity' });
-      gsap.from('.tp-row, .tp-col', { opacity: 0, x: -8, duration: .3, stagger: .04, delay: .1, ease: 'power2.out', clearProps: 'transform,opacity' });
+      gsap.from('#tpEtapas', { opacity: 0, y: 16, duration: .45, delay: .15, ease: 'power3.out', clearProps: 'transform,opacity' });
+      gsap.from('#tpEtapas .tlm-n, #tpEtapas .tlm-s', { opacity: 0, y: 10, duration: .35, stagger: .05, delay: .25, ease: 'power3.out', clearProps: 'transform,opacity' });
+      gsap.fromTo('#tpEtapas .tlm-s__l i', { scaleX: 0 }, { scaleX: 1, transformOrigin: '0 50%', duration: .5, stagger: .07, delay: .35, ease: 'power2.out', clearProps: 'transform' });
+      gsap.from('#tpEtapas .tlm-call', { opacity: 0, y: -6, duration: .4, delay: .7, ease: 'power3.out', clearProps: 'transform,opacity' });
     }
   }
 
