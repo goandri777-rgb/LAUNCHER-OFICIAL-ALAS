@@ -39,7 +39,9 @@ interface State {
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 const persist = (m: Mode, ds: Dataset) => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { idbSet(KEY(m), ds).catch(e => console.error('No se pudo guardar', e)); }, 250); };
-const routeFromHash = (): Route => { const h = location.hash.replace('#/', '') as Route; return (['control', 'mapa', 'inventario', 'inteligencia', 'ventas', 'sobrestock', 'traslados', 'trabajos', 'recursos', 'reportes', 'config'] as Route[]).includes(h) ? h : 'mapa'; };
+/** Secciones habilitadas (las demás se quitaron del menú el 9 dic 2026; una dirección vieja cae en el mapa). */
+export const ROUTES_ON: Route[] = ['mapa', 'trabajos', 'config'];
+const routeFromHash = (): Route => { const h = location.hash.replace('#/', '') as Route; if (ROUTES_ON.includes(h)) return h; if (location.hash) history.replaceState(null, '', '#/mapa'); return 'mapa'; };
 
 export const useStore = create<State>((set, get) => ({
   ready: false, mode: 'demo', ds: emptyDataset(),
@@ -79,7 +81,7 @@ export const useStore = create<State>((set, get) => ({
     if (plan) localStorage.setItem(PLAN_KEY, JSON.stringify(plan)); else localStorage.removeItem(PLAN_KEY);
     get().commit(d => { const { plan: _old, ...rest } = d; void _old; return withAudit(plan ? { ...rest, plan } : rest, 'configurar', 'plano', plan ? 'Plano del predio actualizado' : 'Plano del predio vuelto al estándar'); }, plan ? 'Plano guardado: el mapa ya usa la nueva ubicación' : 'Plano estándar restablecido');
   },
-  go(r) { location.hash = '#/' + r; set({ route: r }); },
+  go(r) { if (!ROUTES_ON.includes(r)) r = 'mapa'; location.hash = '#/' + r; set({ route: r }); },
   set(p) { set(p); },
   notify(text, kind = 'ok') { set({ toast: { text, kind } }); setTimeout(() => { if (get().toast?.text === text) set({ toast: null }); }, 4200); },
 }));

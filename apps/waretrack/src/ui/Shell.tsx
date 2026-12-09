@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, useEffect, type ReactNode } from 'react';
-import { Bell, Box, BrainCircuit, CalendarDays, Check, ChevronDown, ClipboardList, Clock3, FileText, Gauge, Layers3, LayoutGrid, Map as MapIcon, Package, PackageSearch, Receipt, RefreshCw, Search, Settings, Tag, Truck, Users, Warehouse, FlaskConical, Database, X } from 'lucide-react';
+import { Bell, CalendarDays, Check, ChevronDown, ClipboardList, Clock3, LayoutGrid, Map as MapIcon, RefreshCw, Settings, Tag, Warehouse, FlaskConical, Database } from 'lucide-react';
 import { useStore, useUser, usePeriod, type Route } from '../data/store';
 import type { Scope } from '../domain/types';
 import { ROLE_LABEL } from '../domain/types';
@@ -7,17 +7,11 @@ import { PRESETS, can, type Preset } from '../domain/calc';
 import { fdate, n0 } from './kit';
 import { CLEAR, EASE, gsap, Pop, reduced, useBump, useGSAP, useSlidePill } from './motion';
 
+/** Secciones visibles (9 dic 2026, pedido del usuario: quedan solo estas). Las demás páginas siguen en el código pero no
+ *  se muestran ni se puede entrar por la dirección (ver ROUTES_ON en store.ts). */
 export const MENU: { id: Route; label: string; short: string; icon: ReactNode }[] = [
-  { id: 'mapa', label: 'Mapa 3D', short: 'Mapa 3D', icon: <MapIcon size={16} /> },
-  { id: 'control', label: 'Centro de control', short: 'Control', icon: <Gauge size={16} /> },
-  { id: 'inventario', label: 'Inventario', short: 'Inventario', icon: <Package size={16} /> },
-  { id: 'inteligencia', label: 'Inteligencia de stock', short: 'Inteligencia', icon: <BrainCircuit size={16} /> },
-  { id: 'ventas', label: 'Ventas', short: 'Ventas', icon: <Receipt size={16} /> },
-  { id: 'sobrestock', label: 'Sobrestock y rotación', short: 'Sobrestock', icon: <Layers3 size={16} /> },
-  { id: 'traslados', label: 'Traslados', short: 'Traslados', icon: <Truck size={16} /> },
+  { id: 'mapa', label: 'Gestión de almacenes', short: 'Gestión de almacenes', icon: <MapIcon size={16} /> },
   { id: 'trabajos', label: 'Trabajos', short: 'Trabajos', icon: <ClipboardList size={16} /> },
-  { id: 'recursos', label: 'Personal y equipos', short: 'Personal', icon: <Users size={16} /> },
-  { id: 'reportes', label: 'Reportes', short: 'Reportes', icon: <FileText size={16} /> },
   { id: 'config', label: 'Configuración', short: 'Ajustes', icon: <Settings size={16} /> },
 ];
 
@@ -109,35 +103,6 @@ function CategoryPicker() {
   </>}</Picker>;
 }
 
-function GlobalSearch() {
-  const ds = useStore(s => s.ds); const set = useStore(s => s.set); const go = useStore(s => s.go); const scope = useStore(s => s.scope);
-  const [q, setQ] = useState(''); const [open, setOpen] = useState(false); const ref = useOutside(() => setOpen(false)); const inp = useRef<HTMLInputElement>(null);
-  useEffect(() => { const h = (e: KeyboardEvent) => { const t = e.target as HTMLElement; if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) { e.preventDefault(); inp.current?.focus(); setOpen(true); } if (e.key === 'Escape') { setOpen(false); inp.current?.blur(); } }; window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h); }, []);
-  type Hit = { k: string; icon: ReactNode; a: string; b: string; run: () => void };
-  const res = useMemo<Hit[]>(() => {
-    const t = q.trim().toLowerCase(); if (t.length < 2) return []; const out: Hit[] = [];
-    const onMap = (k: string, wh: Scope | null) => { go('mapa'); if (wh && scope !== wh) set({ scope: wh }); set({ mapSel: k }); };
-    ds.warehouses.filter(w => w.name.toLowerCase().includes(t) || w.id.toLowerCase().includes(t)).forEach(w => out.push({ k: 'w' + w.id, icon: <MapIcon size={16} className="text-brand-500" />, a: w.id === 'CEN' ? 'WH-01' : 'WH-02', b: w.name, run: () => { go('mapa'); set({ scope: w.id, mapSel: null }); } }));
-    ds.trucks.filter(x => x.plate.toLowerCase().includes(t) || x.carrier.toLowerCase().includes(t)).slice(0, 4).forEach(x => out.push({ k: 't' + x.id, icon: <Truck size={16} className="text-brand-500" />, a: x.plate, b: x.carrier + (x.operation ? ' · ' + x.operation : ''), run: () => onMap('truck:' + x.id, x.status === 'en_ruta' ? null : x.warehouseId) }));
-    ds.forklifts.filter(x => x.code.toLowerCase().includes(t)).slice(0, 4).forEach(x => out.push({ k: 'f' + x.id, icon: <Layers3 size={16} className="text-amber-500" />, a: x.code, b: 'Autoelevador · ' + (x.activity || x.status), run: () => onMap('fork:' + x.id, x.warehouseId) }));
-    ds.transfers.filter(x => x.number.toLowerCase().includes(t)).slice(0, 4).forEach(x => out.push({ k: 'r' + x.id, icon: <ClipboardList size={16} className="text-brand-500" />, a: x.number, b: 'Traslado', run: () => go('traslados') }));
-    ds.products.filter(p => p.code.toLowerCase().includes(t) || p.description.toLowerCase().includes(t)).slice(0, 7).forEach(p => out.push({ k: 'p' + p.id, icon: <Box size={16} className="text-brand-500" />, a: p.code, b: p.description, run: () => set({ sheet: p.id }) }));
-    return out.slice(0, 10);
-  }, [q, ds, go, set, scope]);
-  return (
-    <div ref={ref} className={`relative ${CTL_H} w-[240px] shrink-0 rounded-2xl 2xl:w-[280px] ${GLASS}`}>
-      <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-400" />
-      <input ref={inp} value={q} onChange={e => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} placeholder="Buscar camión, producto…" className="h-full w-full rounded-2xl border-0 bg-transparent pl-9 pr-9 text-[13px] font-semibold text-ink-900 placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-brand-400" />
-      <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md bg-white px-1.5 text-[11px] font-semibold text-ink-400 ring-1 ring-ink-200">/</kbd>
-      {open && res.length > 0 && (
-        <Pop className="absolute left-0 right-0 top-full z-40 mt-2 rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-ink-200">
-          {res.map(h => <button key={h.k} onClick={() => { h.run(); setOpen(false); setQ(''); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-ink-50">{h.icon}<span className="font-mono text-xs text-brand-700">{h.a}</span><span className="truncate text-[13px] text-ink-900">{h.b}</span></button>)}
-        </Pop>
-      )}
-    </div>
-  );
-}
-
 function Clock() {
   const mode = useStore(s => s.mode); const [now, setNow] = useState(new Date());
   useEffect(() => { const id = setInterval(() => setNow(new Date()), 15000); return () => clearInterval(id); }, []);
@@ -209,19 +174,13 @@ function NavTabs() {
 }
 
 /** Filtros unidos, con el lenguaje del tablero de Facturación: depósito en segmentos, período y categoría en
- *  selectores desplegables, y producto. Valen para todas las secciones. */
+ *  selectores desplegables. Valen para todas las secciones. */
 function Filters() {
-  const route = useStore(s => s.route); const query = useStore(s => s.query); const set = useStore(s => s.set);
   return (
     <div className="flex min-w-0 items-center gap-2">
-      <ScopeSeg disabled={route === 'inteligencia'} />
+      <ScopeSeg />
       <PeriodPicker />
       <CategoryPicker />
-      <label className={`flex ${CTL_H} shrink-0 items-center gap-2 rounded-2xl pl-3.5 pr-2 ${GLASS} focus-within:!ring-2 focus-within:!ring-brand-400`} title="Filtrar por producto o código">
-        <PackageSearch size={16} className="text-brand-500" />
-        <input value={query} onChange={e => set({ query: e.target.value })} placeholder="Producto o código" className="w-32 bg-transparent text-[13px] font-bold text-ink-900 placeholder:font-semibold placeholder:text-ink-400 focus:outline-none 2xl:w-40" />
-        {query && <button onClick={() => set({ query: '' })} className="grid h-6 w-6 place-items-center rounded-lg text-ink-400 hover:bg-ink-100 hover:text-ink-700" aria-label="Limpiar"><X size={14} /></button>}
-      </label>
     </div>
   );
 }
@@ -265,7 +224,6 @@ export function Topbar() {
         </div>
       </div>
       <div data-row className="flex items-center gap-2">
-        <GlobalSearch />
         <Filters />
         <div className="ml-auto flex shrink-0 items-center gap-2">
           <UpdateChip />

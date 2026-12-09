@@ -128,7 +128,7 @@ function Progress({ done, total }: { done: number; total: number }) {
 const DemoNote = () => <div className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200">DEMO · ciclo de muelle simulado para mostrar la operación. No modifica el inventario.</div>;
 
 function TruckPanel({ id, onClose }: { id: string; onClose: () => void }) {
-  const ds = useStore(s => s.ds); const go = useStore(s => s.go); const set = useStore(s => s.set); const demo = ds.mode === 'demo'; useSimTick(demo);
+  const ds = useStore(s => s.ds); const set = useStore(s => s.set); const demo = ds.mode === 'demo'; useSimTick(demo);
   const t = ds.trucks.find(x => x.id === id); if (!t) return null;
   const tr = ds.transfers.find(x => x.truckId === t.id && !['finalizado', 'cancelado'].includes(x.status));
   const docked = t.status === 'en_muelle' && t.dock; const s = docked ? simOf(ds, t) : null;
@@ -144,7 +144,7 @@ function TruckPanel({ id, onClose }: { id: string; onClose: () => void }) {
       <Row l="Chofer" v={t.driver || '—'} />
       {fork && <Row l="Autoelevador" v={<button className="text-brand-700 hover:underline" onClick={() => set({ mapSel: 'fork:' + fork.id })}>{fork.code}</button>} />}
     </dl>
-    {tr && <button onClick={() => go('traslados')} className="mt-3 flex w-full items-center gap-3 rounded-xl bg-brand-50 p-3 text-left ring-1 ring-brand-100 hover:ring-brand-300">
+    {tr && <button onClick={() => set({ mapSel: 'trf:' + tr.id })} className="mt-3 flex w-full items-center gap-3 rounded-xl bg-brand-50 p-3 text-left ring-1 ring-brand-100 hover:ring-brand-300">
       <ArrowRight size={18} className="text-brand-600" /><span className="min-w-0 flex-1"><b className="block text-[13px] text-ink-900">{tr.number}</b><span className="block text-[11.5px] text-ink-600">{whName(tr.origin)} → {whName(tr.dest)} · {TRANSFER_STATUS[tr.status]}</span></span><span className="text-[11px] font-semibold text-brand-700">Ver</span>
     </button>}
     {!s && t.status === 'en_ruta' && <p className="mt-3 text-[11.5px] text-ink-500">Posición en el mapa ilustrativa: no hay GPS conectado.</p>}
@@ -299,7 +299,7 @@ export function TransferCard({ t }: { t: Transfer }) {
 
 /* ───────── Seguimiento (abajo a la izquierda): sigue al camión seleccionado ───────── */
 function Tracking() {
-  const ds = useStore(s => s.ds); const scope = useStore(s => s.scope); const go = useStore(s => s.go); const sel = useStore(s => s.mapSel); const set = useStore(s => s.set); useSimTick(ds.mode === 'demo');
+  const ds = useStore(s => s.ds); const scope = useStore(s => s.scope); const sel = useStore(s => s.mapSel); const set = useStore(s => s.set); useSimTick(ds.mode === 'demo');
   const selTruck = sel?.startsWith('truck:') ? ds.trucks.find(x => x.id === sel.slice(6)) : undefined;
   const t: Transfer | undefined = (selTruck && ds.transfers.find(x => x.truckId === selTruck.id && !['finalizado', 'cancelado'].includes(x.status)))
     ?? ds.transfers.find(x => !['finalizado', 'cancelado'].includes(x.status) && (scope === 'ALL' || x.origin === scope || x.dest === scope));
@@ -323,7 +323,7 @@ function Tracking() {
           </div>)}
         </div>
       </div>
-      <button onClick={() => truck ? set({ mapSel: 'truck:' + truck.id }) : go('traslados')} className="hidden shrink-0 items-center gap-3 rounded-xl bg-ink-50 px-3 py-2 text-left ring-1 ring-ink-100 hover:ring-brand-200 2xl:flex">
+      <button onClick={() => set({ mapSel: truck ? 'truck:' + truck.id : 'trf:' + t.id })} className="hidden shrink-0 items-center gap-3 rounded-xl bg-ink-50 px-3 py-2 text-left ring-1 ring-ink-100 hover:ring-brand-200 2xl:flex">
         <Truck size={26} className="text-brand-600" /><span><b className="block text-[12.5px] text-ink-900">{p?.code ?? ''} {t.items.length > 1 ? `+${t.items.length - 1}` : ''}</b><span className="block text-[11px] text-ink-500">{truck ? truck.plate : 'Sin vehículo'} · {s ? PHASE_LABEL(s) : TRANSFER_STATUS[t.status]}</span>{s?.left ? <span className="flex items-center gap-1 text-[10.5px] text-ink-400"><Clock3 size={11} />{inWords(s.left)}</span> : null}</span><ArrowRight size={15} className="text-ink-400" />
       </button>
     </div>
