@@ -6,19 +6,30 @@
  * evento (toma la carga, la deja) para que la escena muestre u oculte lo que corresponde. */
 
 /** Pose en el plano: rumbo h con el frente hacia (sin h, cos h), como rotation.y de three. */
+import * as THREE from 'three';
+
 export interface Pose { x: number; z: number; h: number }
 export type Step =
   | { k: 'move'; T: number; to: Pose; rev?: boolean; bend?: number }
   | { k: 'turn'; T: number; h: number }
   | { k: 'fork'; T: number; y: number }
   | { k: 'wait'; T: number }
-  | { k: 'mark'; ev: string };
+  | { k: 'mark'; ev: string }
+  /** seguir un recorrido (calle, curvas) sin frenar en cada punto: acelera al salir y frena al llegar (T se calcula) */
+  | { k: 'path'; pts: { x: number; z: number }[]; v: number; acc?: number };
 export interface Frame extends Pose { fork: number; rev: boolean; moving: boolean }
 
 const ease = (u: number) => u * u * u * (u * (u * 6 - 15) + 10); // smootherstep: arranca y frena sin tirones
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-interface Seg { t0: number; T: number; s: Step; p0: Pose; f0: number }
+interface Seg { t0: number; T: number; s: Step; p0: Pose; f0: number; c?: { curve: THREE.CatmullRomCurve3; L: number; v: number; a: number } }
+/** distancia recorrida a los t segundos de un tramo L con aceleración a y velocidad tope v (perfil trapecial) */
+function trap(L: number, v: number, a: number) {
+  const ta = v / a, da = (v * v) / (2 * a);
+  if (2 * da >= L) { const tp = Math.sqrt(L / a); return { T: 2 * tp, s: (t: number) => (t < tp ? 0.5 * a * t * t : L - 0.5 * a * (2 * tp - t) ** 2) }; }
+  const tc = (L - 2 * da) / v, T = 2 * ta + tc;
+  return { T, s: (t: number) => (t < ta ? 0.5 * a * t * t : t < ta + tc ? da + v * (t - ta) : L - 0.5 * a * (T - t) ** 2) };
+}
 export interface Plan { T: number; at: (t: number) => Frame; when: (ev: string) => number }
 
 export function plan(start: Pose, fork0: number, steps: Step[]): Plan {
@@ -26,6 +37,12 @@ export function plan(start: Pose, fork0: number, steps: Step[]): Plan {
   let t = 0, p = { ...start }, f = fork0;
   for (const s of steps) {
     if (s.k === 'mark') { marks.set(s.ev, t); continue; }
+    if (s.k === 'path') {
+      const curve = new THREE.CatmullRomCurve3([{ x: p.x, z: p.z }, ...s.pts].filter((q, i, a) => i === 0 || Math.hypot(q.x - a[i - 1].x, q.z - a[i - 1].z) > 0.3).map(q => new THREE.Vector3(q.x, 0, q.z)), false, 'centripetal', 0.5);
+      const L = curve.getLength(), a = s.acc ?? 1.4, T = trap(L, s.v, a).T;
+      segs.push({ t0: t, T, s, p0: { ...p }, f0: f, c: { curve, L, v: s.v, a } }); t += T;
+      const e = curve.getPointAt(1), tg = curve.getTangentAt(1); p = { x: e.x, z: e.z, h: Math.atan2(tg.x, tg.z) }; continue;
+    }
     segs.push({ t0: t, T: s.T, s, p0: { ...p }, f0: f }); t += s.T;
     if (s.k === 'move') p = { ...s.to }; else if (s.k === 'turn') p = { ...p, h: s.h }; else if (s.k === 'fork') f = s.y;
   }
@@ -33,6 +50,8 @@ export function plan(start: Pose, fork0: number, steps: Step[]): Plan {
   const at = (tt: number): Frame => {
     const g = segs.find(x => tt >= x.t0 && tt < x.t0 + x.T); if (!g) return tt <= 0 && segs[0] ? { ...segs[0].p0, fork: segs[0].f0, rev: false, moving: false } : end;
     const u = ease((tt - g.t0) / g.T), s = g.s, p0 = g.p0;
+    if (g.c) { const { curve, L, v, a } = g.c; const d = trap(L, v, a).s(tt - g.t0) / L, q = curve.getPointAt(Math.min(1, Math.max(0, d))), tg = curve.getTangentAt(Math.min(1, Math.max(0, d)));
+      return { x: q.x, z: q.z, h: Math.atan2(tg.x, tg.z), fork: g.f0, rev: false, moving: true }; }
     if (s.k === 'move') {
       const sg = s.rev ? -1 : 1, q = s.to; const dist = Math.hypot(q.x - p0.x, q.z - p0.z); const k = dist * (s.bend ?? 0.42);
       const a = { x: p0.x + sg * Math.sin(p0.h) * k, z: p0.z + sg * Math.cos(p0.h) * k }, b = { x: q.x - sg * Math.sin(q.h) * k, z: q.z - sg * Math.cos(q.h) * k };

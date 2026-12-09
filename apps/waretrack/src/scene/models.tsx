@@ -86,7 +86,7 @@ export function rigTruck(G: THREE.Object3D, x: number, z: number, h: number, sc:
   const r = u.rig; const dx = x - r.x, dz = z - r.z; const ds = Math.hypot(dx, dz);
   if (ds > 6) { r.x = x; r.z = z; r.h = h; return; } // salto (vuelve a empezar el ciclo): no se calcula giro
   const sd = (dx * Math.sin(h) + dz * Math.cos(h)) >= 0 ? ds : -ds; // + adelante, − marcha atrás
-  if (ds > 1e-4) { const k = Math.atan2(Math.sin(h - r.h), Math.cos(h - r.h)) / sd; const target = Math.max(-0.6, Math.min(0.6, Math.atan(WHEELBASE * sc * k)));
+  if (ds > 1e-4) { const k = Math.atan2(Math.sin(h - r.h), Math.cos(h - r.h)) / sd; const target = Math.max(-0.7, Math.min(0.7, Math.atan(WHEELBASE * sc * k)));
     r.d += (target - r.d) * 0.25; r.a += sd / (WHEEL_R * sc); }
   r.x = x; r.z = z; r.h = h;
   for (const o of r.steer) o.rotation.y = r.d;

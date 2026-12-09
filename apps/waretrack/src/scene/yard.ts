@@ -255,6 +255,38 @@ function zoned(len: number, zones: Zone[], vBase: number, v0: number, v1: number
 
 /* ───────── Cruces y rotondas ───────── */
 const right = (d: XZ): XZ => ({ x: -d.z, z: d.x }); // costado derecho de quien va en la dirección d (vista de arriba)
+/** Radio de giro de los camiones en calles y portones: con ~11,5 m entre ejes (TOY), por debajo de ~14 m el volante
+ *  queda a tope y el giro se ve duro (pedido del usuario, 9 dic 2026: giros suaves y precisos sobre la calle). */
+export const TURN_R = 14;
+/** Polilínea con las esquinas redondeadas por arcos de circunferencia (radio R o el que entre en los tramos):
+ *  tramo recto → arco tangente → tramo recto, muestreado fino para que la curva Catmull-Rom lo siga sin deformarlo. */
+export function rounded(P: XZ[], R = TURN_R): XZ[] {
+  const n = P.length; if (n < 3) return P.slice();
+  const len = (j: number) => Math.hypot(P[j + 1].x - P[j].x, P[j + 1].z - P[j].z);
+  const ang = (i: number) => { const l1 = len(i - 1), l2 = len(i); if (l1 < 1e-3 || l2 < 1e-3) return 0;
+    return Math.acos(clamp(((P[i].x - P[i - 1].x) * (P[i + 1].x - P[i].x) + (P[i].z - P[i - 1].z) * (P[i + 1].z - P[i].z)) / (l1 * l2), -1, 1)); };
+  // largo de tangente que pide cada esquina; si dos esquinas no entran en el tramo que comparten, se achican en proporción
+  const want = P.map((_, i) => (i === 0 || i === n - 1 ? 0 : R * Math.tan(ang(i) / 2))); const cap = want.slice();
+  for (let j = 0; j < n - 1; j++) { const s = want[j] + want[j + 1], av = 0.95 * len(j); if (s > av) { const f = av / s; cap[j] = Math.min(cap[j], want[j] * f); cap[j + 1] = Math.min(cap[j + 1], want[j + 1] * f); } }
+  const out: XZ[] = [P[0]];
+  for (let i = 1; i < n - 1; i++) {
+    const A = P[i - 1], B = P[i], C = P[i + 1];
+    const l1 = len(i - 1), l2 = len(i); if (l1 < 1e-3 || l2 < 1e-3) { out.push(B); continue; }
+    const u = { x: (B.x - A.x) / l1, z: (B.z - A.z) / l1 }, v = { x: (C.x - B.x) / l2, z: (C.z - B.z) / l2 };
+    const th = ang(i); if (th < 0.04) { out.push(B); continue; }
+    const tn = Math.tan(th / 2);
+    const t = cap[i], r = t / tn;
+    const T1 = { x: B.x - u.x * t, z: B.z - u.z * t }, T2 = { x: B.x + v.x * t, z: B.z + v.z * t };
+    const side = Math.sign(u.x * v.z - u.z * v.x) || 1; const nx = -u.z * side, nz = u.x * side; // normal hacia adentro de la curva
+    const O = { x: T1.x + nx * r, z: T1.z + nz * r };
+    const a0 = Math.atan2(T1.z - O.z, T1.x - O.x); const k = Math.max(3, Math.ceil(th / 0.12));
+    // un punto de apoyo en cada recta, pegado al arco: la Catmull-Rom entra y sale tangente sin abombarse
+    const lead = Math.min(3, (l1 - t - cap[i - 1]) * 0.5); if (lead > 0.6) out.push({ x: T1.x - u.x * lead, z: T1.z - u.z * lead });
+    for (let j = 0; j <= k; j++) { const a = a0 + side * th * (j / k); out.push({ x: O.x + Math.cos(a) * r, z: O.z + Math.sin(a) * r }); }
+    const tail = Math.min(3, (l2 - t - cap[i + 1]) * 0.5); if (tail > 0.6) out.push({ x: T2.x + v.x * tail, z: T2.z + v.z * tail });
+  }
+  out.push(P[n - 1]); return out;
+}
 /** Puntos para pasar por un cruce: rotonda (sentido antihorario, del carril de entrada al de salida) o giro simple
  *  (cuarto de círculo de radio 11 entre los dos carriles). Seguir derecho por un cruce simple no agrega puntos. */
 function nodePts(c: XZ, din: XZ, lin: number, dout: XZ, lout: number, R: number): XZ[] {
@@ -267,8 +299,9 @@ function nodePts(c: XZ, din: XZ, lin: number, dout: XZ, lout: number, R: number)
     out.push(P(dout.x * (R + 5) + right(dout).x * lout, dout.z * (R + 5) + right(dout).z * lout)); return out;
   }
   if (Math.abs(din.x * dout.x + din.z * dout.z) > 0.5) return []; // derecho
-  const C = { x: right(din).x * lin + right(dout).x * lout, z: right(din).z * lin + right(dout).z * lout }; const r = 11, k = 0.293 * r;
-  return [P(C.x - din.x * r, C.z - din.z * r), P(C.x + k * (dout.x - din.x), C.z + k * (dout.z - din.z)), P(C.x + dout.x * r, C.z + dout.z * r)];
+  // giro: esquina = cruce de los dos carriles, redondeada con un arco de radio TURN_R (tramos rectos antes y después)
+  const C = { x: right(din).x * lin + right(dout).x * lout, z: right(din).z * lin + right(dout).z * lout }; const L = TURN_R + 4;
+  return rounded([P(C.x - din.x * L, C.z - din.z * L), P(C.x, C.z), P(C.x + dout.x * L, C.z + dout.z * L)]);
 }
 
 /* ───────── Recorridos de cada muelle ───────── */
@@ -315,7 +348,7 @@ export function dockRoute(W: Warehouse, dock: number, g: Pick<SiteGeo, 'endL' | 
   let m = cache.get(W); if (!m) cache.set(W, (m = new Map()));
   const key = [dock, g.gs, g.gx, g.endL, g.rz, g.prof.lane, g.prof.med, ...g.rounds, g.head ? JSON.stringify(g.head) : ''].join(':'); const hit = m.get(key); if (hit) return hit;
   if (g.head) { const r = headRoute(W, dock, g.head, g.gs, g.gx); m.set(key, r); return r; }
-  const b = W.layout.building; const gs = g.gs, gx = g.gx, yf = yardFront(W), rz = g.rz, { hw, lane, med } = g.prof;
+  const b = W.layout.building; const gs = g.gs, gx = g.gx, yf = yardFront(W), rz = g.rz, { lane, med } = g.prof;
   const sg = Math.sign(g.endL) || 1, far = g.endL; // punta de la calle de este depósito, en coordenadas locales
   const laneIn = rz - sg * lane, laneOut = rz + sg * lane; const R = roundR(g.prof);
   const dx = gs * dockX(W.layout, dock); const s0 = Math.sign(gx - dx) || 1; // portón a la izquierda: muelles numerados en espejo
@@ -330,14 +363,23 @@ export function dockRoute(W: Warehouse, dock: number, g: Pick<SiteGeo, 'endL' | 
   // eje trasero con la cola apoyada en el muelle / en el punto de maniobra
   const D = V(dx, b.d / 2 + DOCK_GAP + AXLE), P = near ? V(clamp(dx + sN * 13, -edge, edge), b.d / 2 + 18 * K + AXLE) : V(dx + s * 1.2, b.d / 2 + 18 * K + AXLE);
   const tail = near ? [V(gx + sN * 5, yf - 5.5 * K), P] : [V(dx + s * 8, b.d / 2 + 15 * K), P];
-  const arrive = mk(new THREE.CatmullRomCurve3(dedupe([V(far, laneIn), ...inPts, V(gx + sg * 16, laneIn), V(gx + sg * 3.2, rz - hw + 0.6), V(gx, yf - 0.5), V(gx - gs * 0.5, yf - 3), ...tail]), false, 'centripetal', 0.5));
+  // entrada al portón: tramo por su carril y un arco de radio real hasta quedar derecho en el eje del portón. Si dobla
+  // hacia su lado (giro cerrado), antes se abre hacia el centro de la calle como hace un camión de verdad
+  const room = Math.max(10, sg * ((rs.length ? rs[rs.length - 1] : far) - gx) - (rs.length ? R + 6 : 2)); // recta libre antes del portón
+  const swing = (zl: number, zEnd: number) => { const leg = Math.abs(zl - zEnd); if (leg >= TURN_R) return 0; // giro cerrado: cuánto se abre
+    return Math.sign(rz - zl) * Math.max(0, Math.min(med ? lane - med / 2 - 2.6 : 0.4, TURN_R - leg)); };
+  const yIn = yf - 4, sw = swing(laneIn, yIn), zA = laneIn + sw;
+  const gateIn = rounded([{ x: gx + sg * Math.min(room, TURN_R + 24), z: laneIn }, ...(sw ? [{ x: gx + sg * Math.min(room * 0.75, TURN_R + 10), z: zA }] : []), { x: gx, z: zA }, { x: gx, z: yIn }, { x: tail[0].x, z: tail[0].z }]).map(VV);
+  const arrive = mk(new THREE.CatmullRomCurve3(dedupe([V(far, laneIn), ...inPts, ...gateIn, ...tail.slice(1)]), false, 'centripetal', 0.5));
   // marcha atrás: sale en la dirección contraria a la que llegó y termina derecho contra el muelle
   const tP = arrive.c.getTangentAt(1); const back = mk(new THREE.CubicBezierCurve3(P.clone(), P.clone().addScaledVector(tP, -6 * K), D.clone().add(V(0, 7 * K)), D.clone()));
-  const merge = laneOut > rz ? (med ? rz : rz - 1) : rz - lane - 1; // a su carril: entra directo; al de enfrente: cruza (por el corte del cantero)
-  const depart = mk(new THREE.CatmullRomCurve3(dedupe([D.clone(), V(dx, b.d / 2 + 13 * K), V(dx + s0 * 3, b.d / 2 + 19 * K), V(gx - gs * 2, yf - 3), V(gx, yf - 0.5), V(gx + sg * 4.5, merge), V(gx + sg * 18, laneOut), ...outPts, V(far, laneOut)]), false, 'centripetal', 0.5));
+  // salida: del patio derecho por el eje del portón y arco de radio real hasta su carril (al de enfrente cruza por el corte del cantero)
+  const roomOut = Math.max(10, sg * ((rs.length ? rs[rs.length - 1] : far) - gx) - (rs.length ? R + 6 : 2)); const zB = laneOut + swing(laneOut, yf - 6);
+  const gateOut = rounded([{ x: dx + s0 * 3, z: b.d / 2 + 19 * K }, { x: gx, z: yf - 6 }, { x: gx, z: zB }, ...(zB !== laneOut ? [{ x: gx + sg * Math.min(roomOut * 0.75, TURN_R + 10), z: laneOut }] : []), { x: gx + sg * Math.min(roomOut, TURN_R + 24), z: laneOut }]).map(VV);
+  const depart = mk(new THREE.CatmullRomCurve3(dedupe([D.clone(), V(dx, b.d / 2 + 13 * K), ...gateOut, ...outPts, V(far, laneOut)]), false, 'centripetal', 0.5));
 
   const reach = FRONT - AXLE;
-  const sTurn = firstS(arrive, pt => sg * (pt.x - gx) <= 16);
+  const sTurn = firstS(arrive, pt => sg * (pt.x - gx) <= TURN_R + 26);
   const sGate = firstS(arrive, (pt, tg) => pt.z + tg.z * reach <= yf + 0.9, sTurn); // frente frente a la barrera
   const zin = rs.map(cx => zoneNear(arrive, { x: cx, z: rz }, R + 5, SPEED.round)).filter((z): z is Zone => !!z);
   const rIn = zoned(sGate, [...zin, { a: sTurn, b: sGate, v: SPEED.turn }], SPEED.road, SPEED.road, 0);
@@ -444,16 +486,16 @@ export function transitRoute(Wo: Warehouse, go: SiteGeo, Wd: Warehouse, gd: Site
   // salida y entrada en coordenadas locales de cada predio
   const yfO = yardFront(Wo), yfD = yardFront(Wd), gxO = go.gx, gxD = gd.gx;
   const dirO = Math.sign(axisX(go).x * dOut.x + axisX(go).z * dOut.z) || 1, dirD = Math.sign(axisX(gd).x * dIn.x + axisX(gd).z * dIn.z) || 1;
-  const lo = go.head ? HEAD_LANE : laneOf(go.street), ld = gd.head ? HEAD_LANE : laneOf(gd.street); const medO = go.street === 'main' ? MP.med : 0;
-  const laneO = go.rz + dirO * lo; const merge = laneO > go.rz ? (medO ? go.rz : go.rz - 1) : go.rz - lo - 1;
+  const lo = go.head ? HEAD_LANE : laneOf(go.street), ld = gd.head ? HEAD_LANE : laneOf(gd.street);
+  const laneO = go.rz + dirO * lo;
   const P18 = ptW(go, gxO + dirO * 18, laneO), P16 = ptW(gd, gxD - dirD * 16, gd.rz + dirD * ld);
   // en la punta de una transversal: sale y entra de frente por la calle (no a lo largo de x local)
   const lane = (p: XZ, d: XZ, k: number, l: number): XZ => ({ x: p.x + d.x * k + right(d).x * l, z: p.z + d.z * k + right(d).z * l });
   const P18h = go.head ? lane(go.gate, dOut, 18, lo) : P18, P16h = gd.head ? lane(gd.gate, dIn, -16, ld) : P16;
   const exit = go.head ? [ptW(go, gxO, yfO - 5), ptW(go, gxO, yfO + 1.5), lane(go.gate, dOut, 8, lo * 0.8), P18h, lane(go.gate, dOut, 34, lo), lane(go.gate, dOut, Math.abs(ROAD_Z - go.gate.z) - 30, lo)]
-    : [ptW(go, gxO, yfO - 5), ptW(go, gxO, go.rz - go.prof.hw - 1.7), ptW(go, gxO + dirO * 4.5, merge), P18];
+    : rounded([{ x: gxO, z: yfO - 7 }, { x: gxO, z: laneO }, { x: gxO + dirO * 18, z: laneO }]).map(q => ptW(go, q.x, q.z)); // arco de radio real (P18 al final)
   const enter = gd.head ? [lane(gd.gate, dIn, -(Math.abs(ROAD_Z - gd.gate.z) - 30), ld), lane(gd.gate, dIn, -34, ld), P16h, lane(gd.gate, dIn, -6, ld * 0.6), ptW(gd, gxD, yfD - 0.5), ptW(gd, gxD, yfD - 3), ptW(gd, gxD, yfD - 6)]
-    : [P16, ptW(gd, gxD - dirD * 3.2, gd.rz - gd.prof.hw + 0.6), ptW(gd, gxD, yfD - 0.5), ptW(gd, gxD, yfD - 3), ptW(gd, gxD, yfD - 6)];
+    : rounded([{ x: gxD - dirD * 16, z: gd.rz + dirD * ld }, { x: gxD, z: gd.rz + dirD * ld }, { x: gxD, z: yfD - 6 }]).map(q => ptW(gd, q.x, q.z)); // P16 al principio
   const path = mk(new THREE.CatmullRomCurve3(dedupe([...exit, ...pts, ...enter].map(VV)), false, 'centripetal', 0.5));
 
   const reach = FRONT - AXLE;
@@ -530,9 +572,9 @@ export function planIssues(ds: Pick<Dataset, 'warehouses'>, plan: SitePlan): Pla
 }
 /** Nombre para mostrar: "Fábrica", o "Fábrica 2" si hay más de una. */
 export const propName = (p: PlanProp, all: PlanProp[]) => { const same = all.filter(q => q.kind === p.kind); return PROP_NAME[p.kind] + (same.length > 1 ? ` ${same.indexOf(p) + 1}` : ''); };
-export const PROP_NAME: Record<PlanProp['kind'], string> = { corporativo: 'Edificio corporativo', fabrica: 'Almacén de fábrica', muralla: 'Muralla', pasto: 'Pasto', tanque: 'Tanque de agua', bobinas: 'Bobinas de chapa' };
+export const PROP_NAME: Record<PlanProp['kind'], string> = { corporativo: 'Edificio corporativo', fabrica: 'Almacén de fábrica', muralla: 'Muralla', pasto: 'Pasto', tanque: 'Tanque de agua', bobinas: 'Bobinas de chapa', camiones: 'Camiones estacionados' };
 /** Medidas por defecto de cada elemento al agregarlo. */
-export const PROP_SIZE: Record<PlanProp['kind'], { w: number; d: number }> = { corporativo: { w: 26, d: 16 }, fabrica: { w: 64, d: 46 }, muralla: { w: 90, d: 0.8 }, pasto: { w: 30, d: 20 }, tanque: { w: 3.4, d: 3.4 }, bobinas: { w: 14, d: 8 } };
+export const PROP_SIZE: Record<PlanProp['kind'], { w: number; d: number }> = { corporativo: { w: 26, d: 16 }, fabrica: { w: 64, d: 46 }, muralla: { w: 90, d: 0.8 }, pasto: { w: 30, d: 20 }, tanque: { w: 3.4, d: 3.4 }, bobinas: { w: 14, d: 8 }, camiones: { w: 15, d: 24 } };
 /** Giro en 3D de un elemento del predio: 90° si va girado y 180° más si su frente mira al otro lado. */
 export const propRot = (p: PlanProp, plan?: SitePlan) => (p.kind === 'tanque' ? 0 : (p.rot90 ? Math.PI / 2 : 0) + (propFlip(p, plan) ? Math.PI : 0));
 /** Hacia dónde mira el frente en el plano (x a la derecha, z hacia abajo). Sin girar, hacia +z. */

@@ -14,6 +14,7 @@ import { MotionBlur } from './motionBlur';
 import { ToneMappingMode } from 'postprocessing';
 import { createRef, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { live } from './traffic';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import './softLight';
@@ -366,7 +367,7 @@ function SimTruck({ t, c, sel, onSel }: { t: TruckT; c: DockCtx; sel: boolean; o
     if (sel) { const lb = `${t.plate} · ${PHASE_LABEL(s)}${c.demo ? ' · DEMO' : ''}`; if (lb !== label) setLabel(lb); }
     const d = c.demo ? truckDrive(s) : null;
     if (!d) { G.position.set(c.dx, 0, c.W.layout.building.d / 2 + DOCK_GAP); G.rotation.y = 0; return; }
-    G.position.set(d.x, 0, d.z); G.rotation.y = d.h; G.scale.setScalar(TOY * Math.max(0.001, d.fade)); G.visible = d.fade > 0.002; rigTruck(G, d.x, d.z, d.h, TOY);
+    G.position.set(d.x, 0, d.z); G.rotation.y = d.h; G.scale.setScalar(TOY * Math.max(0.001, d.fade)); G.visible = d.fade > 0.002; rigTruck(G, d.x, d.z, d.h, TOY); live(G, 'sim:' + t.id, G.visible);
     // luces: freno al frenar o detenido en la maniobra, blanca en marcha atrás, giro que titila antes de doblar
     const L = lights.current; if (!L) return; const m = lamp.current;
     if (!m.brake) for (const k of ['brake', 'rev', 'blL', 'blR']) m[k] = L.getObjectByName(k);
@@ -536,7 +537,7 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
   const fronts = ([[lx0, -yard.w / 2 - 0.7], [yard.w / 2 + 0.7, lx1]] as [number, number][]).flatMap(([a, b2]) => (sr && sr.cx > a && sr.cx < b2 ? [[a, sr.cx - 1.9], [sr.cx + 1.9, b2]] as [number, number][] : [[a, b2]] as [number, number][])).filter(([a, b2]) => b2 - a > 1);
   const shBoxes = useMemo<SBox[]>(() => [
     { x: 0, z: 0, w: b.w, d: b.d, h: FL + b.h + roofRise(b.d) * 0.6 },
-    ...(g.tower ? [{ x: (g.tower === 'izq' ? -1 : 1) * (b.w / 2 + TOWER_DX), z: b.d / 2 + TOWER_DZ, w: 2.6, d: 2.6, h: 19 }] : []), { x: gx + 6.5, z: yf - 1.8, w: 3.8, d: 3.4, h: 3.2 },
+    ...(g.tower ? [{ x: (g.tower === 'izq' ? -1 : 1) * (b.w / 2 + TOWER_DX), z: b.d / 2 + TOWER_DZ, w: 2.6, d: 2.6, h: 19 }] : []),
     ...(sr ? [{ x: sr.cx, z: sr.cz, w: SHOW.w, d: sr.d, h: showroomH(W) + 1.4 }] : []),
   ], [b.w, b.d, b.h, FL, gx, yf, g.tower, sr?.cx]); // eslint-disable-line
 
@@ -744,8 +745,8 @@ function TransitTrucks({ ds, sel, onSelect }: { ds: Dataset; sel: string | null;
       const g = refs.current[i]; if (!g) return;
       if (ds.mode !== 'demo') { const q = still[i]; if (!q) { g.visible = false; return; } g.position.set(q.x, 0, q.z); g.rotation.y = q.h; return; }
       const st = transitSim(t, ds); const d = truckDrive(st);
-      if (!d || st.phase === 'fuera' || d.fade < 0.002) { g.visible = false; return; }
-      g.visible = true; g.position.set(d.x, 0, d.z); g.rotation.y = d.h; g.scale.setScalar(TOY * d.fade); rigTruck(g, d.x, d.z, d.h, TOY);
+      if (!d || st.phase === 'fuera' || d.fade < 0.002) { g.visible = false; live(g, 'trf:' + t.id, false); return; }
+      g.visible = true; g.position.set(d.x, 0, d.z); g.rotation.y = d.h; g.scale.setScalar(TOY * d.fade); rigTruck(g, d.x, d.z, d.h, TOY); live(g, 'trf:' + t.id, true);
       const L = lamps[i]?.current; if (!L) return; const blink = Math.floor(st.now * 2.6) % 2 === 0;
       const br = L.getObjectByName('brake'), r = L.getObjectByName('blR'), l = L.getObjectByName('blL');
       if (br) br.visible = d.brake; if (r) r.visible = d.turn > 0 && blink; if (l) l.visible = d.turn < 0 && blink;
@@ -834,6 +835,9 @@ function Sun({ cx, cz, half, mapSize, light }: { cx: number; cz: number; half: n
  *  con FOV fijo, lo visible en el objetivo mide 2·d·tan(fov/2) de alto, igual a alto/zoom. */
 /* 9 dic 2026: 38° (antes 30): más perspectiva, como cámara de videojuego, menos "plano a escala". */
 export const FOV = 38; const TAN = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+/** efecto tilt-shift vivo: su desenfoque baja al acercarse (pedido del usuario: con mucho zoom se veía borroso) */
+const tiltFx: { current: { uniforms: Map<string, THREE.Uniform> } | null } = { current: null };
+const TILT_BLUR = 0.07;
 const ISO = new THREE.Vector3(1, 0.95, 1.08).normalize();
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 /** Mismo ángulo, girado con el predio (abajo de la calle o sobre una transversal): la cámara lo mira desde su calle.
@@ -885,7 +889,10 @@ function CameraRig({ cmd, home, onSave, panel = 0, bottom = 0, top = 0, selected
   /** plano cercano/lejano y niebla según la distancia: precisión de profundidad y horizonte que se funde con el fondo */
   const fit = (d: number) => {
     cam.near = Math.max(0.5, d * 0.03); cam.far = d * 10 + 600; cam.updateProjectionMatrix();
-    if (scene.fog instanceof THREE.Fog) { scene.fog.near = d * 1.7; scene.fog.far = d * 5.5; }
+    // la niebla solo funde el horizonte: con zoom fuerte no puede arrancar pegada a la cámara (se veía todo lechoso)
+    if (scene.fog instanceof THREE.Fog) { scene.fog.near = Math.max(d * 1.7, 320); scene.fog.far = Math.max(d * 5.5, 1100); }
+    // tilt-shift (efecto maqueta) pleno en la vista general, nulo de cerca
+    const u = tiltFx.current?.uniforms.get('blur'); if (u) { const h = distOf(H.zoom); u.value = TILT_BLUR * THREE.MathUtils.smoothstep(d, h * 0.3, h * 0.75); }
   };
   const place = (c: OC, tgt: THREE.Vector3, dir: THREE.Vector3, z: number) => { const d = distOf(z); c.target.copy(tgt); cam.position.copy(tgt).addScaledVector(dir, d); fit(d); c.update(); };
   /** dirTo: ángulo final de la cámara (el botón de inicio vuelve siempre al ángulo estándar, aunque el usuario la haya girado o inclinado) */
@@ -1008,7 +1015,7 @@ export function WarehouseScene(p: SceneProps) {
     return { cx: (Math.min(...xs) + Math.max(...xs)) / 2, cz: (Math.min(...zs) + Math.max(...zs)) / 2 + 10, half: (Math.max(...xs) - Math.min(...xs)) / 2 + 70 };
   }, [single, geo, p.ds.warehouses]);
   const dbg = useMemo(() => (import.meta.env.DEV ? new URLSearchParams(location.search) : new URLSearchParams()), []);
-  const effects = [T.ao && <N8AO key="ao" aoRadius={3} distanceFalloff={1.2} intensity={2.2} color="#16213A" halfRes quality="performance" />, T.smaa && <SMAA key="aa" />, T.fxaa && <FXAA key="fx" />, !dbg.has('noblur') && T.name !== 'medio' && <MotionBlur key="mb" />, T.tilt && <TiltShift2 key="ts" blur={0.07} taper={0.6} start={[0, 0.55]} end={[1, 0.55]} samples={6} />, <ToneMapping key="tm" mode={ToneMappingMode.NEUTRAL} />, <HueSaturation key="hs" saturation={0.2} />, <BrightnessContrast key="bc" contrast={0.06} />].filter(Boolean) as JSX.Element[];
+  const effects = [T.ao && <N8AO key="ao" aoRadius={3} distanceFalloff={1.2} intensity={2.2} color="#16213A" halfRes quality="performance" />, T.smaa && <SMAA key="aa" />, T.fxaa && <FXAA key="fx" />, !dbg.has('noblur') && T.name !== 'medio' && <MotionBlur key="mb" />, T.tilt && <TiltShift2 key="ts" ref={tiltFx as never} blur={TILT_BLUR} taper={0.6} start={[0, 0.55]} end={[1, 0.55]} samples={6} />, <ToneMapping key="tm" mode={ToneMappingMode.NEUTRAL} />, <HueSaturation key="hs" saturation={0.2} />, <BrightnessContrast key="bc" contrast={0.06} />].filter(Boolean) as JSX.Element[];
 
   return (
     <><Canvas shadows={dbg.has('nosh') ? false : 'percentage'} frameloop={p.active === false ? 'never' : animated ? 'always' : 'demand'} dpr={dbg.has('dpr') ? Number(dbg.get('dpr')) : T.dpr} camera={{ fov: FOV, near: 1, far: 4000, position: [300, 240, 310] }}
