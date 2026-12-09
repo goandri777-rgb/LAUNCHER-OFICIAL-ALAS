@@ -24,6 +24,7 @@ import { arrowTex, asphaltTex, blueWallTex, cartonTex, crateTex, doorTex, floorT
 import { Batch, TOY_METAL, TOY_ROUGH, UNIT_PLANE, basicMat, lamMat, setCheap, setMetalScale, stdMat, useCheap } from './batch';
 import { Blob, Bollard, Box, Cyl, Dumpster, ForkliftModel, PAL, PalletModel, Pin, Plane, RB, REG, Round, SelectBox, TruckModel } from './models';
 import { PHASE_LABEL, SIM, opForklifts, simNow, transitSim, transitsOf, truckDrive, truckSim, useSimPlaying } from './sim';
+import { saveCamView, useCamViews, type CamView } from './camView';
 import { CROSS, CROSS_W, ROAD_Z, SITE_BACK, SITE_PAD, TOY, WALK, mainProf, planOf, poseOn, propBox, roundIsland, roundPave, siteBoxes, siteGeo, toWorld, transitRoute, type Box as SiteBox, type SiteGeo } from './yard';
 import { DockCanopy, GableRoof, WaterTower, roofRise, styleOf } from './architecture';
 import { PerfProbe } from './perf';
@@ -31,7 +32,7 @@ import { Props } from './props';
 import { gsap, Pop, reduced } from '../ui/motion';
 
 export type StatusMaps = Record<WarehouseId, Map<string, StockStatus>>;
-export type CamCmd = { n: number; kind: 'in' | 'out' | 'left' | 'right' | 'reset' };
+export type CamCmd = { n: number; kind: 'in' | 'out' | 'left' | 'right' | 'reset' | 'save' };
 export interface SceneProps {
   ds: Dataset; scope: Scope; intel: boolean; interior: boolean; visible: Set<StockStatus> | null;
   status: StatusMaps; selected: string | null; onSelect: (key: string | null) => void; cmd: CamCmd; highlight?: Set<string>;
@@ -790,7 +791,7 @@ function fitFrame(pts: THREE.Vector3[], dir: THREE.Vector3, aw: number, ah: numb
   return { target: T, zoom: H / (2 * TAN * d), dir };
 }
 interface Frame { target: THREE.Vector3; zoom: number; /** ángulo de la cámara (sin dato: el estándar) */ dir?: THREE.Vector3 }
-function CameraRig({ cmd, home, panel = 0, bottom = 0, top = 0, selected, routeFrame }: { cmd: CamCmd; home: (w: number, h: number, W?: number, H?: number) => Frame; panel?: number; bottom?: number; top?: number; selected: string | null; routeFrame: ((w: number, h: number) => Frame) | null }) {
+function CameraRig({ cmd, home, onSave, panel = 0, bottom = 0, top = 0, selected, routeFrame }: { cmd: CamCmd; home: (w: number, h: number, W?: number, H?: number) => Frame; onSave: (v: CamView) => void; panel?: number; bottom?: number; top?: number; selected: string | null; routeFrame: ((w: number, h: number) => Frame) | null }) {
   const ctl = useRef<OC>(null); const { camera, size, invalidate, scene } = useThree(); const cam = camera as THREE.PerspectiveCamera;
   const tw = useRef<gsap.core.Tween | null>(null); const first = useRef(true); const pend = useRef(false);
   /** cámara de seguimiento: última posición del vehículo elegido (null = no sigue) */ const follow = useRef<THREE.Vector3 | null>(null);
@@ -830,6 +831,7 @@ function CameraRig({ cmd, home, panel = 0, bottom = 0, top = 0, selected, routeF
   }, [H.target.x, H.target.z, H.zoom, H.dir]); // eslint-disable-line
   useEffect(() => {
     const c = ctl.current; if (!c || !cmd.n) return; const here = c.target.clone(); const z = zoomNow();
+    if (cmd.kind === 'save') { const d = cam.position.clone().sub(c.target).normalize(); onSave({ t: [here.x, here.y, here.z], dir: [d.x, d.y, d.z], zoom: z, aw, ah }); return; }
     if (cmd.kind === 'in') go(() => here, Math.min(H.zoom * 7, z * 1.35), 0.5);
     else if (cmd.kind === 'out') go(() => here, Math.max(H.zoom * 0.35, z / 1.35), 0.5);
     else if (cmd.kind === 'left' || cmd.kind === 'right') go(() => here, z, 0.7, cmd.kind === 'left' ? 0.45 : -0.45);
@@ -875,8 +877,12 @@ export function WarehouseScene(p: SceneProps) {
   const single = p.scope !== 'ALL' ? p.ds.warehouses.find(x => x.id === p.scope) : undefined;
   useLayoutEffect(() => { setMetalScale(T.env ? 1 : 0.4); setCheap(T.name === 'bajo'); }, [T.env, T.name]);
 
+  const saved = useCamViews()[p.scope];
+  const savedDir = useMemo(() => saved && new THREE.Vector3(...saved.dir).normalize(), [saved]);
   const fitCache = useMemo(() => new Map<string, Frame>(), [geo, plan, p.ds.warehouses]); // eslint-disable-line react-hooks/exhaustive-deps
   const home = (w: number, h: number, W?: number, H?: number): Frame => {
+    // vista guardada por el usuario: mismo encuadre, con el zoom escalado si el área libre cambió de tamaño
+    if (saved && savedDir) return { target: new THREE.Vector3(...saved.t), zoom: saved.zoom * Math.min(w / saved.aw, h / saved.ah), dir: savedDir };
     if (!single) {
       // todo lo construido (terrenos de los depósitos y elementos del predio, a nivel del piso y a la altura de techos y
       // carteles) encuadrado exacto con la perspectiva real de la cámara estándar
@@ -939,7 +945,7 @@ export function WarehouseScene(p: SceneProps) {
       <Props plan={plan} pins={!single} />
       <TransitTrucks ds={p.ds} sel={p.selected} onSelect={p.onSelect} />
       {route && <Route r={route} />}
-      <CameraRig cmd={p.cmd} home={home} panel={p.panelRight} bottom={p.panelBottom} top={p.panelTop} selected={p.selected} routeFrame={routeFrame} />
+      <CameraRig cmd={p.cmd} home={home} onSave={v => saveCamView(p.scope, v)} panel={p.panelRight} bottom={p.panelBottom} top={p.panelTop} selected={p.selected} routeFrame={routeFrame} />
       {T.post && !dbg.has('nopost') && <EffectComposer multisampling={T.msaa} enableNormalPass={false}>{effects}</EffectComposer>}
       {import.meta.env.DEV && <PerfProbe tier={T.name} />}
     </Canvas></>
