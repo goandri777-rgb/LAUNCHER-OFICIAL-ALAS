@@ -174,3 +174,12 @@ Los archivos van en `public/models/`, sin descargas remotas, comprimidos con Dra
 - Base de hormigón de la Central más oscura (#7C8591), saliente 60 cm, con coronamiento claro y juntas: antes se confundía con el patio.
 - Estibas de caños y chapas y bobinas 1,35 veces más grandes (`IND`, `COIL_*` en `props.tsx`); los acopios se recalculan con la medida nueva.
 - Carteles del mapa nítidos (`crisp.tsx`): drei `<Html>` ubicaba cada cartel en medios píxeles (translate3d fraccionario + centrado con -50 %) y el texto se re-muestreaba. Ahora la posición se redondea al píxel, el centrado usa píxeles enteros, la entrada es sin escalado (`Pop crisp`) y el imán del hover se mueve de a píxel entero y sin capa 3D.
+
+## Rampas, portones, showroom integrado y cámara guardada (9 dic 2026)
+- Fábrica 2 solo almacena (bobinas y chapas adentro): sin muelles ni camiones; el galpón está al ras de la cima de la loma (5 m). Se entra únicamente por la rampa maciza gris clara (9 m de ancho) al lado del pasillo, que termina en un descanso frente a un portón grande (7 × 6 m).
+- Muelles de la Fábrica 1 con portones como los de la Central (marco azul, sello, portón seccional, nivelador y topes); abiertos donde hay un camión atracado. Camiones a la misma distancia de atraque que en la Central (`DOCK_GAP`).
+- Central: rampa gris clara de 5 m desde el patio hasta un portón abierto de 4 m (antes puerta de personal); la escalera queda al costado. Montacargas ILUSTRATIVO (solo DEMO, no es un equipo del sistema) que entra los pallets de recepción por la rampa. Los montacargas estacionados de la Central pasan detrás del galpón (lejos del showroom).
+- Luque-Sanber a nivel del piso: muelles sin bloque de andén (chapa al ras y topes en la pared).
+- Showroom unido a la Central de punta a punta y a la altura de su alero: adelante la sala vidriada con la faja "ALAS | SHOWROOM", atrás el bloque en chapa azul como el galpón. Sin personas.
+- Botón "Guardar esta vista como inicio" repuesto en los controles de cámara (`camView.ts`, una vista por alcance) y "Volver al inicio original".
+- El layout de los depósitos sale siempre del código, también en datos ya guardados en el navegador (`withLayout` en `store.ts`).

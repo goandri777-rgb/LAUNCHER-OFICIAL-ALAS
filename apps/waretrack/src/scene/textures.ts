@@ -121,14 +121,19 @@ export function towerTankTex() {
   paint(); loadLogo(paint); return t;
 }
 
-/** Cartel del showroom: logo oficial ALAS completo, en blanco sobre el azul de la faja. */
+/** Cartel del showroom: logo oficial ALAS a la izquierda y "SHOWROOM" a la derecha, sobre placa blanca (así se lee que
+ *  ese sector del galpón es el showroom). */
 export function showroomSignTex() {
   const key = 'showSign'; if (cache.has(key)) return cache.get(key)!;
   const c = document.createElement('canvas'); c.width = 1024; c.height = 128; const g = c.getContext('2d')!;
   const t = tune(new THREE.CanvasTexture(c)); cache.set(key, t);
   const paint = () => {
     g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, 1024, 128);
-    if (logoImg?.naturalWidth) { const lh = 92, lw = lh * (logoImg.naturalWidth / logoImg.naturalHeight); g.drawImage(logoImg, 512 - lw / 2, 64 - lh / 2, lw, lh); }
+    if (logoImg?.naturalWidth) { const lh = 84, lw = lh * (logoImg.naturalWidth / logoImg.naturalHeight); g.drawImage(logoImg, 300 - lw, 64 - lh / 2, lw, lh); }
+    g.fillStyle = '#CBD5E1'; g.fillRect(338, 26, 4, 76);
+    g.fillStyle = '#1F4FA8'; g.font = '800 74px Inter, "Segoe UI", Arial, sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left';
+    if ('letterSpacing' in g) (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '6px';
+    g.fillText('SHOWROOM', 380, 68);
     t.needsUpdate = true;
   };
   paint(); loadLogo(paint); return t;

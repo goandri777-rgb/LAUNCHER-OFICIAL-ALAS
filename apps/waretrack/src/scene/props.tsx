@@ -16,7 +16,7 @@ import { Pop } from '../ui/motion';
 import { MapTag, TagStat } from './tag';
 import { factoryStock } from '../domain/factory';
 import { blueWallTex, brickTex, whiteWallTex } from './textures';
-import { TOY, factoryApron, propLevel, propName, propRot, wallGaps } from './yard';
+import { DOCK_GAP, K, TOY, factoryApron, propLevel, propName, propRot, wallGaps } from './yard';
 import { DockCanopy, GableRoof, WaterTower } from './architecture';
 
 const GLASS = '#86ABF5', SLAB = '#F6F8FC';
@@ -67,19 +67,20 @@ function Corporate({ w, d }: { w: number; d: number }) {
  * Coordenadas locales: frente hacia +z. Al fondo el galpón (techo a dos aguas, chapa azul, fachada blanca con muelles
  * y marquesina); adelante el patio: a la izquierda el acopio de caños galvanizados, a la derecha el de chapas y en el
  * medio la playa de muelles con los camiones. Si el elemento es chico, se achica el acopio y quedan menos muelles. */
-const CONC = '#AEB5BF', BASE = '#7C8591', ASPH_M = new THREE.MeshStandardMaterial({ color: '#858B94', roughness: 0.95 });
+const CONC = '#AEB5BF', BASE = '#7C8591', ASPH_M_ = new THREE.MeshStandardMaterial({ color: '#C3C8CF', roughness: 0.95 }); // rampa: gris claro (pedido del usuario)
 /** Rampa maciza (cuña): sube de 0 en z1 a hh en z0; ancho ww hacia -x una vez girada. */
+export const RAMP_MAT = ASPH_M_;
 const rampCache = new Map<string, THREE.ExtrudeGeometry>();
-function rampGeo(z0: number, z1: number, hh: number, ww: number) {
+export function rampGeo(z0: number, z1: number, hh: number, ww: number) {
   const k = [z0, z1, hh, ww].map(v => v.toFixed(2)).join(); let g = rampCache.get(k);
   if (!g) { const sh = new THREE.Shape([new THREE.Vector2(z1, 0), new THREE.Vector2(z0, 0), new THREE.Vector2(z0, hh)]); g = new THREE.ExtrudeGeometry(sh, { depth: ww, bevelEnabled: false }); rampCache.set(k, g); }
   return g;
 }
 const ZINC = '#C3CBD6', ZINC_HI = '#DCE2EA', STRAP = '#2B3A55', SLEEPER = '#C99A60';
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
-/** Niveles (pedido del usuario, 9 dic 2026): los dos galpones van sobre hormigón con el piso a la altura de la caja del
- *  camión (como la Central). La fábrica 2 (galpón de x > 0, el del camión ALAS) está en una subida: su terreno es una loma
- *  de PH m y su piso queda a lv m de la calle; se sube por una rampa gris al lado del pasillo. */
+/** Niveles (pedido del usuario, 9 dic 2026): la fábrica 1 (galpón de x < 0) va sobre hormigón con el piso a la altura de
+ *  la caja del camión, como la Central. La fábrica 2 (x > 0) está en una subida: loma de lv m con el galpón al ras de su
+ *  cima, sin muelles; se sube por una rampa gris al lado del pasillo hasta su portón grande. */
 const BED = 2.4, DOCK_Y = 0.62, HL = BED - DOCK_Y;
 function factoryLayout(w: number, d: number, lv = 0) {
   const A = factoryApron(d), bd = d - A, fz = -d / 2 + bd, bz = -d / 2 + bd / 2, h = clamp(7 + bd * 0.12, 8, 11);
@@ -90,10 +91,17 @@ function factoryLayout(w: number, d: number, lv = 0) {
   const halls = G ? [{ x0: -w / 2, x1: -G / 2 }, { x0: G / 2, x1: w / 2 }] : [{ x0: -w / 2, x1: w / 2 }];
   const seg = (a: number, b: number, max: number) => { const L = b - a; if (L < 5) return []; const n = Math.max(1, Math.min(max, Math.floor(L / 6.5))); return Array.from({ length: n }, (_, i) => a + (L * (i + 0.5)) / n); };
   const hallDoors = halls.map(hl => seg(Math.max(cx0, hl.x0 + 0.8), Math.min(cx1, hl.x1 - 0.8), G ? 3 : 5));
+  const two = G > 0 && lv > 0, PH = two ? lv : 0; const yOf = (x: number) => (two && x > 0 ? PH : 0);
+  // fábrica 2 (pedido del usuario): solo almacena bobinas y chapas adentro. Sin muelles ni camiones: el galpón está al ras de
+  // la cima de la loma y se entra únicamente por la rampa gris ancha, al lado del pasillo, hasta un portón grande
+  const rx0 = G / 2 - 0.5, rx1 = rx0 + 9, rz0 = d / 2 - Math.min(22, A - 2), GW = 7, GH = 6, gateX = (G / 2 + rx1) / 2 + 0.3;
+  if (two) hallDoors[1] = [];
   const doors = hallDoors.flat();
-  const two = G > 0 && lv > BED, PH = two ? lv - BED : 0; const yOf = (x: number) => (two && x > 0 ? PH : 0);
-  const rx0 = G / 2 - 0.5, rx1 = rx0 + 5.6, rz0 = d / 2 - Math.min(16, A - 4);
-  return { A, bd, fz, bz, h, zw, cx0, cx1, cw, G, halls, hallDoors, doors, trucks: A >= 13.5, two, PH, HL, yOf, rx0, rx1, rz0 };
+  // camiones en los muelles: el ALAS en la fábrica 2 y el playo en la fábrica 1 (si hay lugar)
+  const trucks = A >= 13.5, both = hallDoors.length === 2 && hallDoors.every(x => x.length), mid = Math.floor(doors.length / 2);
+  const box: number | undefined = trucks ? (both ? hallDoors[1][0] : doors[mid]) : undefined;
+  const flat = trucks && doors.length >= 2 ? (both ? hallDoors[0][hallDoors[0].length - 1] : doors[mid - 1]) : null;
+  return { A, bd, fz, bz, h, zw, cx0, cx1, cw, G, halls, hallDoors, doors, trucks, box, flat, two, PH, HL, yOf, rx0, rx1, rz0, GW, GH, gateX };
 }
 const PIPE_L = 5.6, PIPE_ROWS = [3, 4, 3], PIPE_R = 0.11;
 /** Escala de las estibas de caños y chapas de la fábrica (9 dic 2026, pedido: más grandes, en línea con camiones y
@@ -122,7 +130,7 @@ const Sleepers = ({ x, y, z, dep, len = PIPE_L }: { x: number; y: number; z: num
   <>{[-0.4, 0, 0.4].map(t => <Box key={t} p={[x + t * len, y + 0.08, z]} s={[0.26, 0.16, dep]} color={SLEEPER} cast={false} />)}</>;
 
 function Factory({ w, d, lv = 0 }: { w: number; d: number; lv?: number }) {
-  const L = factoryLayout(w, d, lv); const { A, bd, fz, bz, h, zw, cx0, cx1, doors, G, halls, hallDoors, two, PH, HL, yOf, rx0, rx1, rz0 } = L;
+  const L = factoryLayout(w, d, lv); const { A, bd, fz, bz, h, zw, cx0, cx1, doors, G, halls, hallDoors, two, PH, HL, yOf, rx0, rx1, rz0, box, flat, GW, GH, gateX } = L;
   const yardZ = fz + A / 2, x0 = -w / 2 + 1.5;
   // acopios: columnas de estibas a lo ancho de cada zona y filas hacia el frente, con pasillo entre filas
   const cols = zw >= PL + 1 ? Math.floor((zw + 0.7) / (PL + 0.7)) : 0;
@@ -139,7 +147,7 @@ function Factory({ w, d, lv = 0 }: { w: number; d: number; lv?: number }) {
         {(r + c) % 3 !== 2 && <><Sleepers x={0} y={0.16 + PB_H} z={0} dep={dep - 0.4} />
           {Array.from({ length: n - 1 }, (_, i) => <PipeBundle key={'b' + i} p={[0, 0.32 + PB_H, -dep / 2 + (i + 1) * (PB_W + 0.06)]} />)}</>}
       </group>); }
-    for (let r = 0; r < sheetRows; r++) { const z = fz + 4 + SD / 2 + r * RS; const nl = 2;
+    if (!two) for (let r = 0; r < sheetRows; r++) { const z = fz + 4 + SD / 2 + r * RS; const nl = 2;
       sheets.push(<group key={`s${c}-${r}`} position={[xs, yOf(xs), z]} scale={IND}>{[-0.68, 0.68].map(o => Array.from({ length: nl }, (_, k) => <group key={o + '-' + k}>
         <Sleepers x={0} y={k * 0.52} z={o} dep={1.2} />
         <SheetBundle p={[0, k * 0.52 + 0.16, o]} />
@@ -155,9 +163,9 @@ function Factory({ w, d, lv = 0 }: { w: number; d: number; lv?: number }) {
     {/* galpones: dos almacenes gemelos separados por el pasillo central (o uno solo si es angosto). Cada uno sobre su base
         de hormigón con el piso a la altura de la caja del camión, como la Central; la fábrica 2 además sobre la loma */}
     <group position={[0, 0, bz]}>
-      {halls.map((hl, k) => { const hw = hl.x1 - hl.x0, hx = (hl.x0 + hl.x1) / 2; const ds = hallDoors[k]; const gy = yOf(hx);
-        return <group key={'h' + k} position={[hx, gy + HL, 0]}>
-          <Box p={[0, -HL / 2, 0]} s={[hw + 0.8, HL, bd + 0.8]} color={BASE} rough={0.92} />
+      {halls.map((hl, k) => { const hw = hl.x1 - hl.x0, hx = (hl.x0 + hl.x1) / 2; const ds = hallDoors[k]; const gy = yOf(hx), flush = two && hx > 0, lift = flush ? 0 : HL;
+        return <group key={'h' + k} position={[hx, gy + lift, 0]}>
+          {lift > 0 && <Box p={[0, -lift / 2, 0]} s={[hw + 0.8, lift, bd + 0.8]} color={BASE} rough={0.92} />}
           <Round p={[0, 0.3, 0]} s={[hw + 0.8, 0.6, bd + 0.8]} rad={0.25} color="#E3E8F0" />
           <Box p={[0, h / 2, -bd / 2]} s={[hw, h, 0.3]} map={wallBlue(hw)} rough={0.45} />
           {[-1, 1].map(s => <Box key={'sw' + s} p={[s * hw / 2, h / 2, 0]} s={[0.3, h, bd]} map={wallBlue(bd)} rough={0.45} />)}
@@ -175,14 +183,32 @@ function Factory({ w, d, lv = 0 }: { w: number; d: number; lv?: number }) {
         {Array.from({ length: Math.max(1, Math.floor(bd / 3)) }, (_, i) => <Box key={'pd' + i} p={[0, 0.045, -bd / 2 + 1.5 + i * 3]} s={[0.14, 0.02, 1.6]} color={PAL.yellow} cast={false} recv={false} />)}
       </>}
       {/* muelles: marco, portón seccional, topes y rampa niveladora (a la altura de la caja, sobre un bloque de hormigón) */}
-      {doors.map((x, i) => <group key={'d' + i} position={[x, yOf(x) + HL, bd / 2]}>
-        <Round p={[0, 2.5, 0.2]} s={[4.3, 5.0, 0.24]} rad={0.12} color="#E8EDF5" />
-        <Box p={[0, 2.3, 0.34]} s={[3.6, 4.2, 0.08]} color="#C7D0DE" cast={false} />
-        {[1.0, 1.85, 2.7, 3.55].map(y => <Box key={y} p={[0, y, 0.39]} s={[3.6, 0.05, 0.02]} color="#A9B5C6" cast={false} />)}
-        <Box p={[0, (0.58 - HL) / 2, 1.0]} s={[3.2, HL + 0.58, 1.4]} color="#D3DAE5" />
-        {[-1, 1].map(s => <Box key={s} p={[s * 1.55, 0.05, 1.75]} s={[0.32, 0.5, 0.2]} color="#1F2937" cast={false} />)}
-        <Box p={[0, 0.62, 1.0]} s={[2.4, 0.08, 1.4]} color="#9AA5B5" cast={false} />
-      </group>)}
+      {doors.map((x, i) => { const open = x === box || x === flat; const Lk = (HL + 0.36) / K;
+        return <group key={'d' + i} position={[x, yOf(x) + HL + 0.36, bd / 2]} scale={K}>
+          <Box p={[0, 4.35, 0.32]} s={[4.5, 0.55, 0.5]} color={PAL.blue} />
+          {[-1, 1].map(s => <Box key={s} p={[s * 2.05, 2.2, 0.32]} s={[0.42, 4.4, 0.5]} color={PAL.blue} />)}
+          {[-1, 1].map(s => <Box key={'sh' + s} p={[s * 1.78, 2.4, 0.72]} s={[0.18, 3.4, 0.44]} color="#55607A" cast={false} />)}
+          <Box p={[0, 4.02, 0.72]} s={[3.7, 0.22, 0.44]} color="#55607A" cast={false} />
+          {open ? <>
+            <Box p={[0, 2.0, 0.22]} s={[3.6, 4.0, 0.05]} color="#2A3242" cast={false} />
+            <Box p={[0, 3.72, 0.3]} s={[3.6, 0.56, 0.12]} color="#C7D0DE" cast={false} />
+          </> : <>
+            <Box p={[0, 2.0, 0.22]} s={[3.6, 4.0, 0.06]} color="#C7D0DE" cast={false} />
+            {[0.8, 1.6, 2.4, 3.2].map(y => <Box key={y} p={[0, y, 0.26]} s={[3.6, 0.05, 0.02]} color="#A9B5C6" cast={false} />)}
+          </>}
+          <Box p={[0, (0.144 - Lk) / 2, 1.05]} s={[3.6, Lk + 0.144, 1.7]} color="#D3DAE5" />
+          <Box p={[0, 0.16, 1.05]} s={[2.4, 0.03, 1.6]} color="#AEB8C7" cast={false} />
+          {[-1.55, 1.55].map(s => <Box key={'yb' + s} p={[s, -0.42, 1.93]} s={[0.4, 0.9, 0.22]} color="#1F2937" cast={false} />)}
+        </group>; })}
+      {/* portón grande de la fábrica 2: adonde llega la rampa (se entra con vehículos al nivel de la loma) */}
+      {two && <group position={[gateX, PH, bd / 2]}>
+        {[-1, 1].map(s => <Box key={'gc' + s} p={[s * (GW / 2 + 0.35), (GH + 0.7) / 2, 0.35]} s={[0.7, GH + 0.7, 0.6]} color={PAL.blue} />)}
+        <Box p={[0, GH + 0.35, 0.35]} s={[GW + 1.4, 0.7, 0.6]} color={PAL.blue} />
+        <Box p={[0, GH / 2, 0.2]} s={[GW, GH, 0.1]} color="#D5DBE3" cast={false} />
+        {Array.from({ length: Math.floor(GH / 0.6) }, (_, k) => <Box key={'gr' + k} p={[0, 0.6 * (k + 1), 0.26]} s={[GW, 0.05, 0.02]} color="#AEB8C5" cast={false} />)}
+        <Round p={[0, GH + 1.0, 1.4]} s={[GW + 2, 0.22, 2.6]} rad={0.08} color="#F7F9FC" />
+        {[-1, 1].map(s => <Cyl key={'gb' + s} p={[s * (GW / 2 + 1.0), 0.6, 1.3]} r={0.16} h={1.2} color={PAL.yellow} seg={12} cast={false} />)}
+      </group>}
       {/* puerta de personal con alero, descanso y escalera hasta el nivel del piso */}
       <group position={[pdX, pdY + HL, bd / 2]}>
         <Box p={[0, 1.38, 0.22]} s={[1.15, 2.3, 0.08]} color={PAL.blueDark} cast={false} />
@@ -201,7 +227,7 @@ function Factory({ w, d, lv = 0 }: { w: number; d: number; lv?: number }) {
       <Box p={[(rx0 + w / 2) / 2, PH / 2, (rz0 - d / 2) / 2]} s={[w / 2 - rx0, PH, rz0 + d / 2]} color={CONC} rough={0.9} />
       <Box p={[(rx1 + w / 2) / 2, PH / 2, (rz0 + d / 2) / 2]} s={[w / 2 - rx1, PH, d / 2 - rz0]} color={CONC} rough={0.9} />
       {/* subida: rampa maciza de asfalto gris, al lado del pasillo, del lado de la fábrica 2 (sin líneas: pedido del usuario) */}
-      <mesh geometry={rampGeo(rz0, d / 2, PH, rx1 - rx0)} position={[rx1, 0, 0]} rotation={[0, -Math.PI / 2, 0]} material={ASPH_M} castShadow receiveShadow />
+      <mesh geometry={rampGeo(rz0, d / 2, PH, rx1 - rx0)} position={[rx1, 0, 0]} rotation={[0, -Math.PI / 2, 0]} material={RAMP_MAT} castShadow receiveShadow />
       {/* parapetos en el borde de la loma: hacia la calle y hacia el patio de la fábrica 1 */}
       <Round p={[(rx1 + w / 2) / 2, PH + 0.45, d / 2 - 0.25]} s={[w / 2 - rx1, 0.9, 0.5]} rad={0.16} color="#F7F9FC" />
       <Round p={[rx0 + 0.25, PH + 0.45, (fz + rz0) / 2]} s={[0.5, 0.9, rz0 - fz]} rad={0.16} color="#F7F9FC" />
@@ -209,7 +235,7 @@ function Factory({ w, d, lv = 0 }: { w: number; d: number; lv?: number }) {
     {[-1, 1].map(s => <Round key={'cb' + s} p={[s * (w / 2 - 0.25), yOf(s) + 0.2, yardZ]} s={[0.5, 0.4, A]} rad={0.16} color="#F7F9FC" cast={false} />)}
     {/* demarcación: carriles de cada muelle y recuadros de los acopios */}
     {doors.map((x, i) => { const ll = laneLen(x); return <group key={'ln' + i}>{[-2.4, 2.4].map(s => <Box key={s} p={[x + s, yOf(x) + 0.045, fz + 0.5 + ll / 2]} s={[0.16, 0.02, ll]} color={PAL.yellow} cast={false} recv={false} />)}</group>; })}
-    {cols > 0 && [-1, 1].map(s => { const a = s < 0 ? x0 : cx1 + 1, b = s < 0 ? cx0 - 1 : w / 2 - 1.5; const z0 = fz + 3.4, z1 = fz + A - 1; const y = yOf(s) + 0.045;
+    {cols > 0 && (two ? [-1] : [-1, 1]).map(s => { const a = s < 0 ? x0 : cx1 + 1, b = s < 0 ? cx0 - 1 : w / 2 - 1.5; const z0 = fz + 3.4, z1 = fz + A - 1; const y = yOf(s) + 0.045;
       return <group key={'zn' + s}>
         {[z0, z1].map(z => <Box key={z} p={[(a + b) / 2, y, z]} s={[b - a, 0.02, 0.16]} color={PAL.yellow} cast={false} recv={false} />)}
         {[a, b].map(x => <Box key={x} p={[x, y, (z0 + z1) / 2]} s={[0.16, 0.02, z1 - z0]} color={PAL.yellow} cast={false} recv={false} />)}
@@ -252,23 +278,19 @@ function FactoryPin({ p, name, mode }: { p: PlanProp; name: string; mode: 'demo'
 
 /** Vehículos del almacén de fábrica: camión ALAS en un muelle, playo con caños en otro y montacargas trabajando. */
 function FactoryFleet({ w, d, lv = 0 }: { w: number; d: number; lv?: number }) {
-  const { fz, A, doors, hallDoors, trucks, zw, cx0, cx1, yOf, two: up } = factoryLayout(w, d, lv);
-  const two = hallDoors.length === 2 && hallDoors.every(x => x.length);
-  const mid = Math.floor(doors.length / 2);
-  // con la subida al lado del pasillo, el camión de la fábrica 2 va a su segundo muelle (el primero queda junto a la rampa)
-  const box = two ? (up ? hallDoors[1][1] ?? hallDoors[1][0] : hallDoors[1][0]) : doors[mid]; const flat = trucks && doors.length >= 2 ? (two ? hallDoors[0][hallDoors[0].length - 1] : doors[mid - 1]) : null;
+  const { fz, A, trucks, zw, cx0, cx1, yOf, box, flat, two: up } = factoryLayout(w, d, lv);
   // los que trabajan circulan por el carril del frente, delante de los camiones (si el patio no da, no se ponen)
   const lane = fz + A - 2.4, work = !trucks || A >= 18;
   return <>
-    {trucks && box !== undefined && <group position={[box, yOf(box), fz + 1.95]} scale={TOY}><TruckModel brand="alas" carrier="ALAS" doorsOpen /></group>}
-    {flat !== null && <group position={[flat, yOf(flat), fz + 1.95]} scale={TOY}><FlatbedTruck /></group>}
+    {trucks && box !== undefined && <group position={[box, yOf(box), fz + DOCK_GAP]} scale={TOY}><TruckModel brand="alas" carrier="ALAS" doorsOpen /></group>}
+    {flat !== null && <group position={[flat, yOf(flat), fz + DOCK_GAP]} scale={TOY}><FlatbedTruck /></group>}
     {/* montacargas con un atado de caños, saliendo del acopio de caños hacia los muelles */}
     {work && <group position={[cx0 + 2.4, yOf(cx0 + 2.4), lane]} rotation={[0, Math.PI / 2, 0]} scale={TOY}>
       <ForkliftModel driver beacon />
       <group position={[0, 0.22, 1.75]} scale={IND / TOY}><PipeBundle p={[0, 0, 0]} len={4.4} /></group>
     </group>}
     {/* montacargas con un atado de chapas, saliendo del acopio de chapas hacia los muelles */}
-    {work && zw > 0 && <group position={[cx1 - 2.4, yOf(cx1 - 2.4), lane]} rotation={[0, -Math.PI / 2, 0]} scale={TOY}>
+    {work && zw > 0 && !up && <group position={[cx1 - 2.4, yOf(cx1 - 2.4), lane]} rotation={[0, -Math.PI / 2, 0]} scale={TOY}>
       <ForkliftModel driver beacon />
       <group position={[0, 0.22, 1.75]} scale={IND / TOY}><SheetBundle p={[0, 0, 0]} len={4.4} w={1.0} /></group>
     </group>}
