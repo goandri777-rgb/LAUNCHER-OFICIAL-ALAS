@@ -137,3 +137,10 @@ Los archivos van en `public/models/`, sin descargas remotas, comprimidos con Dra
 - **Muralla**: textura `brickTex` (hiladas en traba, terracota plano, juntas claras), coronamiento, pilares cada ~12 y, en cada cruce con una calle (`wallGaps`), pilares más altos y un portón corredizo abierto detrás del muro.
 - **Muralla gris**: misma forma, revoque gris plano (`finish: 'gris'`), coronamiento claro.
 - **Pasto**: cantero plano (cordón blanco + césped #8CCB7E), se dibuja primero para quedar debajo de lo demás. Sin árboles.
+
+## Estilo diorama animado (9 dic 2026, pedido del usuario)
+- Materiales completamente mate: `TOY_ROUGH = 0.9`, `TOY_METAL = 0` (batch.tsx, vale para toda la escena).
+- Paleta: azules satinados algo más suaves (muros `#5B8CF2`, techo `#6E9CF5`), fachadas blanco cálido (`#FDFBF7`), terrenos neutros claros.
+- Estudio: piso con degradé radial (`studioFloorTex`) centrado en lo construido, que se funde en `STUDIO_EDGE` (`#E7ECF5`), el mismo color del fondo y la niebla.
+- Luz: hemisférica cálida + `ambientLight` 0,28 + sol con sombras muy suaves (`shadow-intensity` 0,15, `shadow-radius` 10). Se mantiene el filtro PCF con radio porque en three r169 el PCFSoftShadowMap ignora el radio y queda más duro.
+- No se tocaron: TOY = 1,2 (los recorridos de la simulación dependen de él), árboles (prohibidos por el usuario), datos, tarjetas, carteles ni controles.

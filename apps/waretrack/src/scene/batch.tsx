@@ -21,7 +21,8 @@ let metalK = 1;
 export function setMetalScale(k: number) { metalK = k; for (const m of [...mats.values(), ...vcMats.values()]) m.metalness = (m.userData.m0 as number) * k; }
 /* Estilo maqueta (5 dic 2026): todo mate o apenas satinado y sin reflejos metálicos, para que ningún modelo se
  * vea fotorrealista. Se aplica acá, en el único lugar donde se crean los materiales, así vale para toda la escena. */
-export const TOY_ROUGH = 0.66, TOY_METAL = 0.04;
+/* 9 dic 2026 (estilo diorama animado): completamente mate, sin metal ni reflejos duros. */
+export const TOY_ROUGH = 0.9, TOY_METAL = 0;
 export function stdMat({ color = '#FFFFFF', map = null, rough = 0.6, metal = 0.02, emissive, opacity, side, polygonOffset }: MP) {
   rough = Math.max(rough, TOY_ROUGH); metal = Math.min(metal, TOY_METAL);
   const key = `${color}|${map?.uuid ?? ''}|${rough}|${metal}|${emissive ?? ''}|${opacity ?? ''}|${side ?? ''}|${polygonOffset ? 1 : 0}`;
