@@ -766,9 +766,10 @@ const isoCache = new Map<number, THREE.Vector3>();
 /** Primer plano "de juego" para un vehículo elegido: mismo acimut que la vista del depósito, más bajo (unos 34°). */
 const closeFor = (base: THREE.Vector3) => new THREE.Vector3().setFromSpherical(new THREE.Spherical().setFromVector3(base).set(1, 0.98, new THREE.Spherical().setFromVector3(base).theta));
 const isoFor = (rot: number) => { const k = Math.round(rot * 1000); let v = isoCache.get(k); if (!v) isoCache.set(k, (v = k === 0 ? ISO : ISO.clone().applyAxisAngle(Y_AXIS, rot))); return v; };
-/** Vista general estándar (pedido del usuario con captura, 9 dic 2026): DE FRENTE, desde el lado de la calle principal
- *  (cámara en +z mirando hacia -z), a unos 38° de altura: la calle queda horizontal abajo y los depósitos de frente. */
-const HOME_DIR = new THREE.Vector3(0, 0.78, 1).normalize();
+/** Vista general estándar (captura del usuario con la cámara puesta a mano, 9 dic 2026): desde adelante a la izquierda,
+ *  21° de acimut y 37° de altura; la avenida sube suave hacia la derecha y las transversales bajan a unos 45°. */
+const HOME_AZ = -21, HOME_EL = 37; // grados
+const HOME_DIR = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - HOME_EL), THREE.MathUtils.degToRad(HOME_AZ));
 /** Encuadre exacto con perspectiva: distancia mínima a la que todos los puntos caen dentro del área libre (aw × ah, sin
  *  paneles) con un pequeño margen, y objetivo corrido para que queden centrados. zoom = píxeles por metro en el objetivo. */
 function fitFrame(pts: THREE.Vector3[], dir: THREE.Vector3, aw: number, ah: number, W: number, H: number): Frame {
