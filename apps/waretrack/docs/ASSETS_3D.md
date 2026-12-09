@@ -153,3 +153,10 @@ Los archivos van en `public/models/`, sin descargas remotas, comprimidos con Dra
 - Luminarias sin exagerar: faroles de luz cálida solo en cada esquina de cruce, a la salida de rotondas y donde termina cada calle; LED blancos sobre las cuatro paredes de cada depósito (cada ~12 m). No se ubican sobre portones, predios ni elementos del plano.
 - La luz en el piso son "charcos" aditivos instanciados (sin luces puntuales reales, para no cargar la placa): 6 llamadas de dibujo en total.
 - Ocupación de muelles: la barra, el panel del depósito y las luces de muelle usan el mismo criterio (`simStats` / `dockStateOf`).
+- Faroles: tampoco van pasando el portón de una muralla (si hay una muralla entre el farol y su calle) ni al fondo de una calle que termina en un depósito.
+
+## Luz y sombras suaves y reales (9 dic 2026)
+- Sombras PCSS (`SoftShadows` de drei) en calidad media y alta: nítidas donde el objeto toca el piso y más difusas a medida que se alejan. Calidad baja sigue con las sombras pre-calculadas (un poco más marcadas).
+- Más sol y menos relleno: antes la sombra quedaba al ~82 % del piso iluminado y casi no se leía; ahora ~45 % (medido en píxeles). Sol apenas cálido (`#FFF8F0`), cielo apenas frío, rebote tibio del piso.
+- Luz envolvente (`WRAP` en `softLight.ts`) de 0,55 a 0,35: más volumen en las caras, sin el contraste duro del Lambert físico.
+- Costo: PCSS resta ~15 % de cuadros por segundo en calidad media; si la PC no da, el regulador automático baja a calidad baja.

@@ -5,7 +5,8 @@
  * se mezclan fondo, niebla, luces, mapa de entorno, brillo de faros/LED y las luminarias.
  *
  * Luminarias (pedido del usuario: sin exagerar, como las tiene):
- *  - Calles: un farol de luz cálida en cada esquina de cruce y donde termina cada calle. Nada en el medio.
+ *  - Calles: un farol de luz cálida en cada esquina de cruce y donde termina cada calle. Nada en el medio, nada
+ *    pasando el portón de una muralla y nada al fondo de una calle que termina en un depósito.
  *  - Depósitos: LED blancos sobre sus paredes (frente de muelles, costados y fondo), que iluminan el piso pegado.
  * No van sobre portones, rotondas, predios ni elementos del plano (pasto, murallas, fábrica…). La luz en el piso es un
  * "charco" que se suma al color (sin luces reales: con decenas de luces puntuales la placa de video no da). */
@@ -41,9 +42,11 @@ export function useIsNight() {
 }
 
 /* ───────── Luz de día y de noche ───────── */
-const DAY = { bg: STUDIO_EDGE, sky: '#FFFFFF', ground: '#E4EAF5', amb: '#FFFFFF', sun: '#FFFFFF', back: '#DCE6FF', front: '#FFFFFF' };
+// día: sol apenas cálido, cielo apenas frío y rebote tibio del piso (luz natural suave, sin dominantes)
+const DAY = { bg: STUDIO_EDGE, sky: '#F2F6FF', ground: '#E8E3DA', amb: '#FFFFFF', sun: '#FFF8F0', back: '#DCE6FF', front: '#FFFFFF' };
 const NIGHT = { bg: '#121D33', sky: '#93A8D8', ground: '#1B2642', amb: '#8EA3D1', sun: '#B7C9FF', back: '#6F86C0', front: '#A9B9E2' };
-const I_DAY = { amb: 0.28, sun: 1.15, back: 0.35, front: 0.75, env: 0.45 };
+// 9 dic 2026: más sol y menos relleno → la sombra se lee (medido: la zona en sombra quedaba al ~82 % de la iluminada y no se leía; ahora ~45 %, como de día real)
+const I_DAY = { amb: 0.12, sun: 2.3, back: 0.22, front: 0.4, env: 0.45 };
 const I_NIGHT = { hemi: 0.5, amb: 0.16, sun: 0.38, back: 0.12, front: 0.22, env: 0.1 };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const C = (h: string) => new THREE.Color(h);
@@ -122,20 +125,25 @@ export function lampLayout(plan: SitePlan, geo: Record<string, SiteGeo>, warehou
   const free = (x: number, z: number) => !props.some(b => inBox(b, x, z, 1.2)) && !sites.some(b => inBox(b, x, z));
   const posts: Post[] = [], warmPools: Pool[] = [], leds: Led[] = [], ledPools: Pool[] = [];
   const near = (x: number, z: number) => posts.some(p => Math.hypot(p.x - x, p.z - z) < 6);
-  const post = (x: number, z: number, dx: number, dz: number) => {
-    if (!free(x, z) || near(x, z)) return;
+  // un farol del otro lado de una muralla (pasando el portón) no alumbra la calle: no va
+  const walls = (plan.props ?? []).filter(p => p.kind === 'muralla').map(propBox);
+  const behindWall = (x: number, z: number, ax: number, az: number) => walls.some(b => Array.from({ length: 13 }, (_, i) => i / 12).some(t => inBox(b, x + (ax - x) * t, z + (az - z) * t, 0.3)));
+  /** reach: distancia hasta el eje de su calle, en la dirección del brazo */
+  const post = (x: number, z: number, dx: number, dz: number, reach: number) => {
+    if (!free(x, z) || near(x, z) || behindWall(x, z, x + dx * reach, z + dz * reach)) return;
     posts.push({ x, z, dx, dz }); warmPools.push({ x: x + dx * (ARM + 0.6), z: z + dz * (ARM + 0.6), r: 8 });
   };
   const off = hw + WALK * 0.72, xoff = CROSS.hw + WALK * 0.72; // sobre la vereda, del lado de afuera
   // donde termina la calle principal: uno por vereda
-  for (const s of [-1, 1] as const) for (const x of [plan.road.from + 4, plan.road.to - 4]) post(x, ROAD_Z + s * off, 0, -s);
+  for (const s of [-1, 1] as const) for (const x of [plan.road.from + 4, plan.road.to - 4]) post(x, ROAD_Z + s * off, 0, -s, off);
   // cada cruce: un farol por esquina; en una rotonda, a la salida de cada lado. Y uno donde termina la transversal.
   for (const c of plan.cross) {
     for (const s of [-1, 1] as const) {
       const len = s < 0 ? c.up : c.down; const arm = len > 12;
-      if (c.round) { for (const e of [-1, 1]) post(c.x + e * (pave + 3), ROAD_Z + s * off, 0, -s); }
-      else if (arm) for (const e of [-1, 1]) post(c.x + e * (xoff + 1.5), ROAD_Z + s * (off + 1.5), 0, -s);
-      if (arm) post(c.x + xoff, ROAD_Z + s * (len - 4), -1, 0);
+      if (c.round) { for (const e of [-1, 1]) post(c.x + e * (pave + 3), ROAD_Z + s * off, 0, -s, off); }
+      else if (arm) for (const e of [-1, 1]) post(c.x + e * (xoff + 1.5), ROAD_Z + s * (off + 1.5), 0, -s, off + 1.5);
+      // fin de la transversal: solo si no termina en un depósito (ese patio ya tiene sus LED)
+      if (arm && !Object.values(geo).some(g => g.street === c.id)) post(c.x + xoff, ROAD_Z + s * (len - 4), -1, 0, xoff);
     }
   }
   // depósitos: LED sobre las paredes, cada ~12 m, en las cuatro caras

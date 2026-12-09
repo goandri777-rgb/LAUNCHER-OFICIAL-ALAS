@@ -7,7 +7,7 @@
  * Rendimiento: materiales/geometrías compartidos y mallas estáticas fusionadas (batch.tsx), calidad adaptativa
  * según los FPS medidos, sombras ajustadas al área visible y redibujado solo cuando hay movimiento. */
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import { Html, OrbitControls } from '@react-three/drei';
+import { Html, OrbitControls, SoftShadows } from '@react-three/drei';
 import { BrightnessContrast, EffectComposer, FXAA, HueSaturation, N8AO, SMAA, TiltShift2, ToneMapping } from '@react-three/postprocessing';
 import { MotionBlur } from './motionBlur';
 import { ToneMappingMode } from 'postprocessing';
@@ -720,7 +720,7 @@ function hull(pts: [number, number][]) {
   return [...lo.slice(0, -1), ...up.slice(0, -1)];
 }
 interface SBox { x: number; z: number; w: number; d: number; h: number }
-const SH_MATS = [0.14, 0.08, 0.05, 0.035].map(o => new THREE.MeshBasicMaterial({ color: '#0F1B33', transparent: true, opacity: o, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+const SH_MATS = [0.2, 0.1, 0.06, 0.04].map(o => new THREE.MeshBasicMaterial({ color: '#0F1B33', transparent: true, opacity: o, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
 function BakedShadows({ boxes, rot = 0 }: { boxes: SBox[]; rot?: number }) {
   const geos = useMemo(() => {
     // la sombra cae según el sol del mundo: se pasa a las coordenadas del predio girado
@@ -750,7 +750,7 @@ function Sun({ cx, cz, half, mapSize, light }: { cx: number; cz: number; half: n
     if (mapSize > 0 && l.shadow.mapSize.x !== mapSize) { l.shadow.mapSize.set(mapSize, mapSize); l.shadow.map?.dispose(); (l.shadow as unknown as { map: null }).map = null; }
     l.shadow.needsUpdate = true; inv();
   }, [cx, cz, half, mapSize, target, inv]);
-  return <directionalLight ref={light} intensity={1.15} color="#FFFFFF" castShadow={mapSize > 0} shadow-bias={-0.0005} shadow-normalBias={0.06} shadow-radius={4} shadow-intensity={0.5} />;
+  return <directionalLight ref={light} intensity={2.3} color="#FFF8F0" castShadow={mapSize > 0} shadow-bias={-0.0005} shadow-normalBias={0.06} shadow-intensity={0.88} />;
 }
 
 /** Cámara de juego (6 dic 2026): perspectiva de 30° (antes 14°, casi isométrica: se veía "a escala",
@@ -939,8 +939,10 @@ export function WarehouseScene(p: SceneProps) {
       <fog attach="fog" args={[STUDIO_EDGE, 400, 1400]} />
       {T.env && !dbg.has('noenv') && <Env />}
       {/* luz envolvente de estudio (cielo + rebote del piso + relleno), mezclada entre día y noche */}
-      <DayNight night={night} hemiDay={T.env ? 1.25 : 1.85} front={!T.env} sun={sunRef} />
+      <DayNight night={night} hemiDay={T.env ? 0.45 : 0.65} front={!T.env} sun={sunRef} />
       <Sun cx={sh.cx} cz={sh.cz} half={sh.half} mapSize={T.shadow} light={sunRef} />
+      {/* sombras suaves reales (PCSS): nítidas donde el objeto toca el piso y más difusas cuanto más lejos cae la sombra */}
+      {T.shadow > 0 && !dbg.has('nopcss') && <SoftShadows size={T.name === 'alto' ? 26 : 20} focus={0.5} samples={T.name === 'alto' ? 14 : 9} />}
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow position={[sh.cx, -0.02, sh.cz]} geometry={UNIT_PLANE} scale={[2400, 2400, 1]} material={lamMat('#FFFFFF', studioFloorTex())} />
       {p.ds.warehouses.map(W => <Site key={W.id} p={ps} W={W} detail={p.scope === W.id} actors={!single || p.scope === W.id} g={geo[W.id]} forkMap={forkMap} baked={T.shadow === 0} />)}
       <Streets plan={plan} geo={geo} />

@@ -6,7 +6,7 @@
  * vale igual para Lambert (calidad baja) y para el material físico (media/alta). Las sombras proyectadas no cambian. */
 import * as THREE from 'three';
 
-const WRAP = 0.55; // 0 = Lambert físico; 1 = luz pareja en todas las caras
+const WRAP = 0.35; // 0 = Lambert físico; 1 = luz pareja en todas las caras (9 dic 2026: 0.55 → 0.35, volumen más real y suave)
 const wrapped = `float dotNL = saturate( ( dot( geometryNormal, directLight.direction ) + ${WRAP.toFixed(2)} ) / ${(1 + WRAP).toFixed(2)} );`;
 const exact = 'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );';
 
