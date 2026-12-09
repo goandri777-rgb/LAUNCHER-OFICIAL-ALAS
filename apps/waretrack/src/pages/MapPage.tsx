@@ -74,12 +74,12 @@ export function MapPage({ active = true }: { active?: boolean }) {
       <div className="absolute inset-0 isolate"><WarehouseScene active={active} ds={ds} scope={scope} intel={intel} interior={interior} visible={visible} status={status} selected={sel} onSelect={onSelect} cmd={cmd} highlight={highlight} panelRight={372} panelBottom={16} panelTop={196} /></div>
       <TopCards />
       {/* capa de inteligencia */}
-      <div className="absolute left-4 top-[204px] flex max-w-[calc(100%-760px)] flex-col items-start gap-2 max-xl:max-w-none"><div className="flex items-center gap-2">{ds.mode === 'demo' && <SimControls />}{single && 
+      <div className="pointer-events-none absolute bottom-5 left-0 right-[372px] flex flex-col-reverse items-center gap-2 px-4 max-xl:right-0 2xl:right-0 [&>*]:pointer-events-auto"><div className="flex items-center gap-2">{ds.mode === 'demo' && <SimControls />}{single && 
         <div data-anim className="flex items-center gap-1 rounded-2xl bg-white/95 p-1 shadow-card ring-1 ring-ink-200">
           <button onClick={() => { const on = !intel; setIntel(on); if (on) setInterior(true); }} className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[12.5px] font-bold transition ${intel ? 'bg-brand-600 text-white' : 'text-ink-700 hover:bg-ink-100'}`}><Layers3 size={15} />Mapa de inteligencia</button>
           <button onClick={() => setInterior(!interior)} className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[12.5px] font-bold text-ink-700 hover:bg-ink-100">{interior ? <EyeOff size={15} /> : <Eye size={15} />}{interior ? 'Ver techo' : 'Ver interior'}</button>
         </div>}</div>
-        {single && intel && interior && <Enter k="chips" stagger={false} className="flex flex-wrap gap-1.5"><div className="contents">
+        {single && intel && interior && <Enter k="chips" stagger={false} className="flex flex-wrap justify-center gap-1.5"><div className="contents">
           {FILTERS.map(s => { const m = STATUS_META[s]; const on = !visible || visible.has(s);
             return <button key={s} onClick={() => toggle(s)} className={`flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[11.5px] font-semibold shadow-sm ring-1 transition ${visible?.has(s) ? 'ring-2' : 'ring-ink-200'} ${on ? '' : 'opacity-45'}`} style={visible?.has(s) ? { boxShadow: `0 0 0 2px ${m.color}` } : undefined}><i className="h-2.5 w-2.5 rounded-full" style={{ background: m.color }} />{m.label}</button>; })}
           <span className="flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[11.5px] font-semibold text-ink-500 shadow-sm ring-1 ring-ink-200"><i className="h-2.5 w-2.5 rounded-full bg-[#5B86F5]" />En traslado</span>
@@ -107,12 +107,18 @@ function TopCards() {
   const onSite = docked.filter(s => s.phase !== 'fuera').length; const arriving = docked.filter(s => ARRIVING.includes(s.phase)).length;
   const trf = ds.transfers.filter(t => !['finalizado', 'cancelado'].includes(t.status) && (inS(t.origin) || inS(t.dest)));
   const transit = trf.filter(t => TRANSIT.includes(t.status)).length;
-  const card = (icon: React.ReactNode, l: string, v: React.ReactNode, s: React.ReactNode, extra = '') => <div data-anim className={`flex items-center gap-3 rounded-2xl bg-white/95 px-3.5 py-2.5 shadow-card ring-1 ring-ink-200 ${extra}`}><span className="grid h-10 w-10 place-items-center rounded-xl wt-icon text-brand-600">{icon}</span><span><span className="block text-[11px] font-semibold text-ink-500">{l}</span><span className="block text-[19px] font-extrabold leading-tight text-ink-900">{v}</span><span className="block text-[10.5px] text-ink-400">{s}</span></span></div>;
-  return <div className="pointer-events-none absolute left-4 top-[124px] flex gap-2.5 [&>*]:pointer-events-auto max-xl:hidden">
-    {card(<BoxesIcon size={19} />, 'Stock en depósito', <CountUp v={units} />, <>unidades · {used}/{locs} ubicaciones</>)}
-    {card(<Truck size={19} />, 'Camiones en planta', <CountUp v={onSite} />, <>{arriving ? <span className="font-semibold text-brand-600">{arriving} ingresando</span> : 'en muelles'} · {whName(scope)}</>)}
-    {card(<ArrowRight size={19} />, 'Traslados activos', <CountUp v={trf.length} />, <>{transit} en tránsito</>)}
-    {card(<ClipboardList size={19} />, 'Trabajos activos', <CountUp v={ds.works.filter(w => inS(w.warehouseId) && ['pendiente', 'asignado', 'proceso'].includes(w.status)).length} />, 'pendientes y en proceso', 'max-2xl:hidden')}
+  // una sola barra centrada (como el encabezado), con separadores: más limpia que cuatro tarjetas sueltas
+  const item = (icon: React.ReactNode, l: string, v: React.ReactNode, sub: React.ReactNode, extra = '') => <div className={`flex items-center gap-3 px-4 py-2.5 ${extra}`}>
+    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl wt-icon text-brand-600">{icon}</span>
+    <span className="min-w-0"><span className="block text-[10.5px] font-bold uppercase tracking-wide text-ink-400">{l}</span><b className="block text-[19px] font-extrabold leading-tight tabular-nums text-ink-900">{v}</b><span className="block whitespace-nowrap text-[10.5px] text-ink-500">{sub}</span></span>
+  </div>;
+  return <div className="pointer-events-none absolute left-0 right-[372px] top-[124px] flex justify-center px-4 max-xl:hidden 2xl:right-0">
+    <div data-anim className="pointer-events-auto flex divide-x divide-ink-100 rounded-2xl bg-white/95 shadow-card ring-1 ring-ink-200">
+      {item(<BoxesIcon size={18} />, 'Stock', <CountUp v={units} />, <>unidades · {used}/{locs} ubicaciones</>)}
+      {item(<Truck size={18} />, 'Camiones en planta', <CountUp v={onSite} />, arriving ? <span className="font-semibold text-brand-600">{arriving} ingresando</span> : 'en muelles')}
+      {item(<ArrowRight size={18} />, 'Traslados activos', <CountUp v={trf.length} />, <>{transit} en tránsito</>)}
+      {item(<ClipboardList size={18} />, 'Trabajos activos', <CountUp v={ds.works.filter(w => inS(w.warehouseId) && ['pendiente', 'asignado', 'proceso'].includes(w.status)).length} />, 'pendientes y en proceso', 'max-2xl:hidden')}
+    </div>
   </div>;
 }
 

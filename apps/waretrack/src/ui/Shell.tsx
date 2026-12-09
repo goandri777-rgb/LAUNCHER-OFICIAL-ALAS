@@ -1,10 +1,10 @@
-import { useMemo, useRef, useState, useEffect, type ReactNode } from 'react';
-import { Bell, CalendarDays, Check, ChevronDown, ClipboardList, Clock3, LayoutGrid, Map as MapIcon, RefreshCw, Settings, Tag, Warehouse, FlaskConical, Database } from 'lucide-react';
-import { useStore, useUser, usePeriod, type Route } from '../data/store';
+import { useRef, useState, useEffect, type ReactNode } from 'react';
+import { Bell, ChevronDown, ClipboardList, LayoutGrid, Map as MapIcon, Settings, Warehouse, FlaskConical, Database } from 'lucide-react';
+import { useStore, useUser, type Route } from '../data/store';
 import type { Scope } from '../domain/types';
 import { ROLE_LABEL } from '../domain/types';
-import { PRESETS, can, type Preset } from '../domain/calc';
-import { fdate, n0 } from './kit';
+import { can } from '../domain/calc';
+import { n0 } from './kit';
 import { CLEAR, EASE, gsap, Pop, reduced, useBump, useGSAP, useSlidePill } from './motion';
 
 /** Secciones visibles (9 dic 2026, pedido del usuario: quedan solo estas). Las demás páginas siguen en el código pero no
@@ -49,69 +49,6 @@ function ScopeSeg({ disabled }: { disabled?: boolean }) {
   );
 }
 
-/** Botón + panel desplegable con el estilo del selector de mes del tablero de Facturación. */
-function Picker({ icon, label, title, w = 'w-72', align = 'left', children }: { icon: ReactNode; label: ReactNode; title: string; w?: string; align?: 'left' | 'right'; children: (close: () => void) => ReactNode }) {
-  const [open, setOpen] = useState(false); const close = () => setOpen(false); const ref = useOutside(close);
-  const chev = useRef<SVGSVGElement>(null);
-  useGSAP(() => { if (chev.current) gsap.to(chev.current, { rotation: open ? 180 : 0, duration: reduced() ? 0 : 0.3, ease: EASE.inOut, ...(open ? {} : { clearProps: 'transform' }) }); }, { dependencies: [open] });
-  return (
-    <div ref={ref} className="relative shrink-0">
-      <button onClick={() => setOpen(!open)} title={title} className={`flex ${CTL_H} items-center gap-2 whitespace-nowrap rounded-2xl px-3.5 text-[13px] font-extrabold text-ink-900 transition-shadow ${GLASS} ${open ? '!ring-brand-400 shadow-[0_3px_10px_rgba(11,79,138,.12)]' : 'hover:!ring-brand-300'}`}>
-        <span className="text-brand-500">{icon}</span>{label}<ChevronDown ref={chev} size={15} className="text-ink-400" />
-      </button>
-      {open && <Pop origin={align === 'right' ? 'top right' : 'top left'} className={`absolute top-full z-40 mt-2 rounded-2xl bg-white p-3 shadow-pop ring-1 ring-ink-200 ${w} ${align === 'right' ? 'right-0' : 'left-0'}`}>{children(close)}</Pop>}
-    </div>
-  );
-}
-
-/** Grilla de períodos: la píldora azul se desliza (también en diagonal) hasta la opción elegida. */
-function PeriodGrid() {
-  const preset = useStore(s => s.preset); const custom = useStore(s => s.custom); const set = useStore(s => s.set); const period = usePeriod();
-  const ref = useSlidePill(preset);
-  return <>
-    <div className="mb-2.5 flex items-center justify-between"><b className="text-[14px] font-extrabold text-ink-900">Período</b><span className="text-[11px] font-semibold text-ink-400">{period.days} días</span></div>
-    <div ref={ref as React.RefObject<HTMLDivElement>} className="relative grid grid-cols-2 gap-1.5">
-      <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-xl bg-brand-600 shadow-pill" />
-      {PRESETS.map(p => <button key={p.id} data-active={preset === p.id} onClick={() => set({ preset: p.id as Preset })} className={`relative h-9 rounded-xl text-[12.5px] font-bold transition-colors duration-300 ${preset === p.id ? 'text-white' : 'text-ink-600 hover:bg-brand-50 hover:text-brand-600'}`}>{p.label}</button>)}
-    </div>
-    {preset === 'custom' && <div className="mt-3 grid grid-cols-2 gap-2 border-t border-ink-100 pt-3">
-      {(['from', 'to'] as const).map(k => <label key={k} className="block"><span className="mb-1 block text-[10.5px] font-bold uppercase tracking-wide text-ink-400">{k === 'from' ? 'Desde' : 'Hasta'}</span>
-        <input type="date" value={custom[k]} onChange={e => set({ custom: { ...custom, [k]: e.target.value } })} className="w-full rounded-lg border-0 bg-ink-50 px-2 py-1.5 text-[12.5px] font-semibold text-ink-900 ring-1 ring-ink-200 focus:outline-none focus:ring-2 focus:ring-brand-400" /></label>)}
-    </div>}
-    <div className="mt-3 rounded-xl bg-brand-50 px-3 py-2 text-[11.5px] font-bold text-brand-700">{fdate(period.from)} – {fdate(period.to)}</div>
-  </>;
-}
-function PeriodPicker() {
-  const preset = useStore(s => s.preset); const cur = PRESETS.find(p => p.id === preset)!;
-  return <Picker icon={<CalendarDays size={16} />} label={cur.label} title="Período de análisis" w="w-[300px]">{() => <PeriodGrid />}</Picker>;
-}
-
-/** Categoría: lista con la cantidad de productos de cada una. */
-function CategoryPicker() {
-  const ds = useStore(s => s.ds); const categoryId = useStore(s => s.categoryId); const set = useStore(s => s.set);
-  const count = useMemo(() => { const m = new Map<string, number>(); for (const p of ds.products) if (p.categoryId) m.set(p.categoryId, (m.get(p.categoryId) || 0) + 1); return m; }, [ds.products]);
-  const cur = ds.categories.find(c => c.id === categoryId);
-  const row = (id: string | null, name: string, n: number, close: () => void) => {
-    const on = categoryId === id;
-    return <button key={id ?? 'all'} onClick={() => { set({ categoryId: id }); close(); }} className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[12.5px] font-bold transition-colors ${on ? 'bg-brand-50 text-brand-700' : 'text-ink-700 hover:bg-ink-50'}`}>
-      <span className="grid w-4 place-items-center">{on && <Check size={14} />}</span><span className="flex-1 truncate">{name}</span><span className="text-[11px] font-semibold text-ink-400">{n0(n)}</span>
-    </button>;
-  };
-  return <Picker icon={<Tag size={16} />} label={<span className="max-w-[170px] truncate">{cur ? cur.name : 'Todas las categorías'}</span>} title="Categoría">{close => <>
-    <div className="mb-1.5 px-1 text-[14px] font-extrabold text-ink-900">Categoría</div>
-    <div className="max-h-72 overflow-y-auto">{row(null, 'Todas las categorías', ds.products.length, close)}{ds.categories.map(c => row(c.id, c.name, count.get(c.id) || 0, close))}</div>
-  </>}</Picker>;
-}
-
-function Clock() {
-  const mode = useStore(s => s.mode); const [now, setNow] = useState(new Date());
-  useEffect(() => { const id = setInterval(() => setNow(new Date()), 15000); return () => clearInterval(id); }, []);
-  const hh = now.toLocaleTimeString('es-PY', { hour: '2-digit', minute: '2-digit' });
-  return <span className={`hidden items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2.5 text-[12px] font-bold text-ink-700 lg:flex ${GLASS}`} title={mode === 'demo' ? 'Simulación DEMO en curso' : 'Hora local'}>
-    {mode === 'demo' && <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" /><span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" /></span>}
-    {mode === 'demo' ? 'En vivo' : 'Hora'} <span className="tabular-nums">{hh}</span></span>;
-}
-
 function UserMenu() {
   const ds = useStore(s => s.ds); const commit = useStore(s => s.commit); const mode = useStore(s => s.mode); const u = useUser();
   const [open, setOpen] = useState(false); const ref = useOutside(() => setOpen(false));
@@ -148,8 +85,8 @@ function Notifications() {
   );
 }
 
-function Logo() {
-  return <div data-logo className={`flex h-[46px] shrink-0 items-center gap-2.5 rounded-2xl px-3.5 ${GLASS}`}>
+function Logo({ className = '' }: { className?: string }) {
+  return <div data-logo className={`${className} flex h-[46px] shrink-0 items-center gap-2.5 rounded-2xl px-3.5 ${GLASS}`}>
     <img src="/logo-alas.png" alt="ALAS" className="h-[22px] w-auto" draggable={false} />
     <span className="h-5 w-px bg-ink-200" />
     <span className="text-[14px] font-extrabold tracking-tight text-brand-600">WARETRACK</span>
@@ -173,63 +110,34 @@ function NavTabs() {
   );
 }
 
-/** Filtros unidos, con el lenguaje del tablero de Facturación: depósito en segmentos, período y categoría en
- *  selectores desplegables. Valen para todas las secciones. */
-function Filters() {
-  return (
-    <div className="flex min-w-0 items-center gap-2">
-      <ScopeSeg />
-      <PeriodPicker />
-      <CategoryPicker />
-    </div>
-  );
-}
-
-/** "Última actualización" + botón para recargar (gira con GSAP), como en el tablero de Facturación. */
-function UpdateChip() {
-  const updatedAt = useStore(s => s.ds.updatedAt); const reload = useStore(s => s.reload); const ico = useRef<SVGSVGElement>(null);
-  const d = new Date(updatedAt); const when = `${d.toLocaleDateString('es-PY', { day: '2-digit', month: '2-digit', year: 'numeric' })} · ${d.toLocaleTimeString('es-PY', { hour: '2-digit', minute: '2-digit' })}`;
-  const spin = () => { if (ico.current && !reduced()) gsap.fromTo(ico.current, { rotation: 0 }, { rotation: 360, duration: 0.8, ease: EASE.inOut, transformOrigin: '50% 50%' }); reload(); };
-  return <>
-    <span className={`hidden ${CTL_H} items-center gap-1.5 whitespace-nowrap rounded-2xl bg-ink-100/90 px-3 text-[11.5px] font-bold text-ink-400 ring-1 ring-ink-200 xl:flex`}><Clock3 size={13} /><span className="max-2xl:hidden">Última actualización</span><b className="font-extrabold text-ink-700">{when}</b></span>
-    <button onClick={spin} title="Actualizar datos" aria-label="Actualizar datos" className={`grid ${CTL_H} w-11 shrink-0 place-items-center rounded-2xl text-ink-600 hover:text-brand-600 ${GLASS}`}><RefreshCw ref={ico} size={16} /></button>
-  </>;
-}
-
-/** Cabecera flotante a todo el ancho: no hay barra lateral. Fila 1: marca, secciones y cuenta. Fila 2: búsqueda y filtros.
- *  Flota sobre el mapa (solo las píldoras reciben clics; entre ellas se puede seguir usando el 3D). */
+/** Cabecera flotante, centrada y mínima (9 dic 2026): fila 1 = marca · secciones (al centro) · modo y cuenta;
+ *  fila 2 = depósito, al centro. Sin buscadores, período, categoría ni reloj (pedido: quitar lo innecesario).
+ *  Flota sobre el mapa: solo las píldoras reciben clics. */
 export function Topbar() {
   const mode = useStore(s => s.mode); const setMode = useStore(s => s.setMode);
   const ref = useRef<HTMLElement>(null);
   useGSAP(() => {
     if (reduced()) return;
     gsap.timeline({ defaults: { ease: EASE.out } })
-      .from('[data-row] > *', { autoAlpha: 0, y: -14, duration: 0.5, stagger: 0.05, clearProps: CLEAR })
+      .from('[data-row] > *', { autoAlpha: 0, y: -14, duration: 0.5, stagger: 0.06, clearProps: CLEAR })
       .from('[data-logo] img', { x: -10, scale: 0.6, transformOrigin: '0% 50%', duration: 0.7, ease: 'back.out(2)', clearProps: CLEAR }, 0);
   }, { scope: ref });
   const modeBtn = useBump<HTMLButtonElement>(mode); // al cambiar DEMO / DATOS REALES el botón "late"
   return (
     <header ref={ref} className="pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col gap-2 px-4 pt-3 [&>*>*]:pointer-events-auto">
-      <div data-row className="flex items-center gap-2.5">
-        <Logo />
+      <div data-row className="grid grid-cols-[1fr_auto_1fr] items-center gap-2.5">
+        <Logo className="justify-self-start" />
         <NavTabs />
-        <div className="ml-auto flex shrink-0 items-center gap-2">
+        <div className="flex items-center gap-2 justify-self-end">
           <button ref={modeBtn} onClick={() => setMode(mode === 'demo' ? 'real' : 'demo')} title="Cambiar entre datos de ejemplo y datos reales (nunca se mezclan)"
-            className={`flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2.5 text-[12px] font-bold shadow-sm ring-1 ${mode === 'demo' ? 'bg-amber-50 text-amber-700 ring-amber-200' : 'bg-emerald-50 text-emerald-700 ring-emerald-200'}`}>
+            className={`flex h-[42px] items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-[12px] font-bold shadow-sm ring-1 ${mode === 'demo' ? 'bg-amber-50 text-amber-700 ring-amber-200' : 'bg-emerald-50 text-emerald-700 ring-emerald-200'}`}>
             {mode === 'demo' ? <FlaskConical size={15} /> : <Database size={15} />}{mode === 'demo' ? 'MODO DEMO' : 'DATOS REALES'}
           </button>
-          <Clock />
           <div className={`rounded-xl p-0.5 ${GLASS}`}><Notifications /></div>
           <div className={`rounded-2xl ${GLASS}`}><UserMenu /></div>
         </div>
       </div>
-      <div data-row className="flex items-center gap-2">
-        <Filters />
-        <div className="ml-auto flex shrink-0 items-center gap-2">
-          <UpdateChip />
-          {mode === 'demo' && <span title="Datos de ejemplo: nunca se mezclan con los reales" className={`flex ${CTL_H} items-center whitespace-nowrap rounded-2xl bg-amber-400 px-3.5 text-[11.5px] font-extrabold text-amber-950 shadow-sm`}>DEMO · datos de ejemplo</span>}
-        </div>
-      </div>
+      <div data-row className="flex justify-center"><ScopeSeg /></div>
     </header>
   );
 }
