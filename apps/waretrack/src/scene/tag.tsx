@@ -1,9 +1,11 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type PointerEvent, type ReactNode } from 'react';
+import { gsap, reduced } from '../ui/motion';
 import { ChevronRight } from 'lucide-react';
 
 /** Cartel flotante de un almacén sobre el mapa 3D (depósitos y fábrica, mismo diseño): tarjeta blanca con ícono,
- *  rótulo, nombre y una línea de datos con puntos de color (no pastillas chillonas). Si es clicable, se eleva al pasar
- *  el mouse y la flecha avanza. La colita apunta al edificio. */
+ *  rótulo, nombre y una línea de datos con puntos de color (no pastillas chillonas). La colita apunta al edificio.
+ *  Si es clicable, al pasar el mouse se eleva apenas y acompaña al cursor unos píxeles (efecto imán, GSAP) y la
+ *  flecha avanza. Sin el aviso nativo del navegador (title): el nombre va en aria-label para lectores de pantalla. */
 export function MapTag({ icon, over, name, stats, onClick, title, demo }: {
   icon: ReactNode; over: string; name: string; stats: ReactNode; onClick?: () => void; title?: string; demo?: boolean;
 }) {
@@ -16,11 +18,22 @@ export function MapTag({ icon, over, name, stats, onClick, title, demo }: {
     </span>
     {onClick && <span className="ml-1 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-brand-600 text-white shadow-sm transition-transform duration-300 group-hover:translate-x-0.5"><ChevronRight size={15} strokeWidth={2.6} /></span>}
   </>;
+  const box = useRef<HTMLSpanElement>(null); const to = useRef<{ x: (v: number) => void; y: (v: number) => void } | null>(null);
+  useEffect(() => {
+    const el = box.current; if (!el || !onClick || reduced()) return;
+    to.current = { x: gsap.quickTo(el, 'x', { duration: 0.55, ease: 'power3.out' }), y: gsap.quickTo(el, 'y', { duration: 0.55, ease: 'power3.out' }) };
+    return () => { gsap.killTweensOf(el); to.current = null; };
+  }, [onClick]);
+  const follow = (e: PointerEvent<HTMLElement>) => {
+    const t = to.current; if (!t) return; const r = e.currentTarget.getBoundingClientRect();
+    t.x(((e.clientX - r.left) / r.width - 0.5) * 8); t.y(((e.clientY - r.top) / r.height - 0.5) * 4 - 3);
+  };
+  const rest = () => { to.current?.x(0); to.current?.y(0); };
   const cls = 'group flex items-center gap-2.5 whitespace-nowrap rounded-2xl bg-white/95 py-2 pl-2 pr-2.5 text-left shadow-[0_14px_32px_-14px_rgba(15,23,42,.45)] ring-1 ring-ink-200/80';
-  return <span className="flex flex-col items-center">
+  return <span ref={box} className="flex flex-col items-center will-change-transform">
     {onClick
-      ? <button onClick={onClick} title={title} className={`${cls} transition duration-300 hover:-translate-y-0.5 hover:ring-brand-300`}>{body}</button>
-      : <span title={title} className={`${cls} pointer-events-none`}>{body}</span>}
+      ? <button onClick={onClick} aria-label={title ?? name} onPointerMove={follow} onPointerLeave={rest} className={`${cls} transition-[box-shadow,--tw-ring-color] duration-300 hover:shadow-[0_22px_40px_-16px_rgba(15,23,42,.5)] hover:ring-brand-300`}>{body}</button>
+      : <span aria-label={title} className={`${cls} pointer-events-none`}>{body}</span>}
     <span className="-mt-[7px] h-3 w-3 rotate-45 rounded-[2px] bg-white ring-1 ring-ink-200/80 [clip-path:polygon(100%_0,100%_100%,0_100%)]" />
   </span>;
 }
