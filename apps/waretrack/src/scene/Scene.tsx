@@ -523,26 +523,22 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
   }, [detail, zones, ds.balances, ds.locations, ds.transfers, p.status, p.highlight, wh, b]);
 
   const docked = ds.trucks.filter(t => t.warehouseId === wh && t.status === 'en_muelle' && t.dock);
-  const parked = ds.trucks.filter(t => t.warehouseId === wh && (t.status === 'disponible' || t.status === 'mantenimiento'));
   const opF = new Set(docked.map(t => forkMap.get(t.id)).filter(Boolean) as string[]);
   const others = ds.forklifts.filter(f => f.warehouseId === wh && !opF.has(f.id));
   const dockState = (i: number) => { const t = docked.find(x => (x.dock! - 1) % W.layout.docks === i); return t && actors ? dockStateOf(truckSim(t, ds)) : 'libre'; };
   const dockOpen = (i: number) => { const t = docked.find(x => (x.dock! - 1) % W.layout.docks === i); return !!t && actors && truckSim(t, ds).phase === 'operando'; };
   const sel = p.selected; const S = (k: string) => () => p.onSelect(k);
 
-  // camiones estacionados (disponibles o en mantenimiento): en fila detrás del edificio, fuera del patio de maniobra
-  // (9 dic 2026: antes iban en una playa al costado; los costados del predio se quitaron a pedido)
+  // montacargas estacionados (los camiones estacionados ya no se dibujan: pedido del usuario, 9 dic 2026)
   let parkI = 0; const parkX = (i: number) => (FL ? b.w / 2 - 6.5 - i * 2.6 : b.w / 2 - 2 - i * 2.3), parkZ = FL ? -b.d / 2 - 4.2 : b.d / 2 + 3.2;
-  const PZ = -b.d / 2 - 7; const PX = (i: number) => -b.w / 2 + 3 + i * 19;
   const show = W.layout.showroom; const sr = show ? showroomBox(W, show) : null;
   const [padL, padR] = lotSides(W, g.tower); const lx0 = -b.w / 2 - padL, lx1 = b.w / 2 + padR, lw = lx1 - lx0, lcx = (lx0 + lx1) / 2;
   const fronts = ([[lx0, -yard.w / 2 - 0.7], [yard.w / 2 + 0.7, lx1]] as [number, number][]).flatMap(([a, b2]) => (sr && sr.cx > a && sr.cx < b2 ? [[a, sr.cx - 1.9], [sr.cx + 1.9, b2]] as [number, number][] : [[a, b2]] as [number, number][])).filter(([a, b2]) => b2 - a > 1);
   const shBoxes = useMemo<SBox[]>(() => [
     { x: 0, z: 0, w: b.w, d: b.d, h: FL + b.h + roofRise(b.d) * 0.6 },
     ...(g.tower ? [{ x: (g.tower === 'izq' ? -1 : 1) * (b.w / 2 + TOWER_DX), z: b.d / 2 + TOWER_DZ, w: 2.6, d: 2.6, h: 19 }] : []), { x: gx + 6.5, z: yf - 1.8, w: 3.8, d: 3.4, h: 3.2 },
-    ...parked.slice(0, 3).map((_, i) => ({ x: PX(i) + 4.8 * K, z: PZ, w: 9.6 * K, d: 2.5 * K, h: 3.9 * K })),
     ...(sr ? [{ x: sr.cx, z: sr.cz, w: SHOW.w, d: sr.d, h: showroomH(W) + 1.4 }] : []),
-  ], [b.w, b.d, b.h, FL, gx, yf, parked.length, g.tower, sr?.cx]); // eslint-disable-line
+  ], [b.w, b.d, b.h, FL, gx, yf, g.tower, sr?.cx]); // eslint-disable-line
 
   return (
     <group position={[g.x, 0, g.z]} rotation={[0, g.rot, 0]} onPointerMissed={() => detail && p.onSelect(null)}>
@@ -556,9 +552,6 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
         {fronts.map(([a, e]) => <Round key={'lf' + a} p={[(a + e) / 2, 0.2, yf + 0.3]} s={[e - a, 0.4, 0.5]} rad={0.16} color="#F7F9FC" cast={false} />)}
         <Plane p={[0, 0.03, b.d / 2 + yard.d / 2]} s={[yard.w, yard.d]} color={C.yard} lam /> {/* liso, sin grilla de baldosas: la grilla daba aspecto de foto/plano (9 dic 2026) */}
         <Plane p={[gx, 0.025, (yf + roadZl - hwl) / 2]} s={[9, roadZl - hwl - yf + 0.2]} color={C.yard} lam />
-        {/* playa de camiones estacionados: detrás del edificio */}
-        <Plane p={[0, 0.028, PZ]} s={[b.w - 2, 7.4]} color={C.yard} lam />
-        {[0, 1, 2, 3].map(i => <Box key={'pl' + i} p={[PX(i) - 1.5, 0.045, PZ]} s={[0.12, 0.02, 6]} color="#FFFFFF" cast={false} recv={false} />)}
         {Array.from({ length: W.layout.docks }).map((_, i) => { const x = dockX(W.layout, i);
           return <group key={i}>{[-2.3, 2.3].map(s => <Box key={s} p={[x + s, 0.045, b.d / 2 + 9]} s={[0.18, 0.02, 15]} color={C.yellow} cast={false} recv={false} />)}<Box p={[x, 0.045, b.d / 2 + 16.4]} s={[4.78, 0.02, 0.18]} color={C.yellow} cast={false} recv={false} /></group>; })}
         {/* franja peatonal amarilla frente a los muelles, flechas de circulación y línea de pare */}
@@ -576,10 +569,7 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
           <group position={[FL ? rampX(b.w) + RAMP_W / 2 + 1.0 : -b.w / 2 + 4.2, 0, b.d / 2 + 3.4]}>{[0, 1, 2, 3].map(k => <Box key={k} p={[0, 0.08 + k * 0.15, 0]} s={[1.2, 0.13, 1.0]} color="#2453C9" rough={0.5} />)}</group>
         </>}
       </Batch>
-      {parked.slice(0, 3).map((t, i) => <group key={t.id} position={[PX(i), 0, PZ]} rotation={[0, Math.PI / 2, 0]} scale={TOY} onClick={e => { e.stopPropagation(); p.onSelect('truck:' + t.id); }} {...hov}>
-        <TruckModel brand={/propio|alas/i.test(t.carrier) ? 'alas' : 'third'} carrier={t.carrier} />
-        {sel === 'truck:' + t.id && <SelectBox size={[3.2, 4.4, 10.4]} center={[0, 2.2, 4.75]} label={`${t.plate} · ${t.status === 'mantenimiento' ? 'Mantenimiento' : 'Disponible'}`} />}
-      </group>)}
+      {/* camiones estacionados (disponibles o en mantenimiento): no se dibujan detrás del edificio (pedido del usuario, 9 dic 2026); siguen en los datos */}
 
       {baked && <BakedShadows boxes={interior ? shBoxes.slice(1) : shBoxes} rot={g.rot} />}
       <StockApron W={W} />

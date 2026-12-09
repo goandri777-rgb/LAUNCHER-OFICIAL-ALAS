@@ -98,7 +98,8 @@ function factoryLayout(w: number, d: number, lv = 0) {
   // fábrica 2 (pedido del usuario): solo almacena bobinas y chapas adentro. Sin muelles ni camiones: el galpón está al ras de
   // la cima de la loma y se entra únicamente por la rampa gris ancha, al lado del pasillo, hasta un portón grande.
   // El galpón ocupa el resto de la loma: se amplía hacia la calle al costado de la rampa (ax0..w/2, fz..az1)
-  const rx0 = G / 2 - 0.5, rx1 = rx0 + 12, rz0 = d / 2 - Math.min(22, A - 2), GW = 9.5, GH = Math.min(7.2, h - 2.6), gateX = (Math.max(G / 2, rx0) + rx1) / 2;
+  const RW = clamp((w / 2 - G / 2) * 0.4, 9, 18); // ancho de la rampa (pedido del usuario: bien ancha, con el portón casi del mismo ancho)
+  const rx0 = G / 2 - 0.5, rx1 = rx0 + RW, rz0 = d / 2 - Math.min(22, A - 2), GW = RW - 3, GH = Math.min(7.2, h - 2.6), gateX = (Math.max(G / 2, rx0) + rx1) / 2;
   const ax0 = rx1 + 0.6, az1 = d / 2 - 1.2;
   if (two) hallDoors[1] = [];
   const doors = hallDoors.flat();
