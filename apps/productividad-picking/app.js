@@ -358,9 +358,9 @@
     gsap.fromTo(filas, { opacity: 0, scale: .7 }, { opacity: 1, scale: 1, duration: .4, stagger: .03, delay: .2, ease: 'back.out(2.4)', clearProps: 'transform,opacity' });
   }
   /* Opciones globales (barra superior): "Con autorización" y "Producción" */
-  var OPC = (function () { try { var v = JSON.parse(localStorage.getItem('otif_opc') || '{}'); return { autor: !!v.autor, prod: !!v.prod, sc: v.sc !== false, pri: v.pri !== false }; } catch (e) { return { autor: false, prod: false, sc: true, pri: true }; } })();
+  var OPC = (function () { try { var v = JSON.parse(localStorage.getItem('otif_opc') || '{}'); return { autor: !!v.autor, prod: !!v.prod, sc: v.sc !== false, pri: v.pri !== false, fac: !!v.fac }; } catch (e) { return { autor: false, prod: false, sc: true, pri: true, fac: false }; } })();
   // pri: el plazo se mide hasta la PRIMERA entrega al cliente; el saldo que llega después cuenta como incompleto
-  function cfgEfectiva() { return Object.assign({}, CFG || {}, { medir_desde: OPC.autor ? 'carga' : 'creacion', sin_cerrar_a_tiempo: OPC.sc, medir_hasta: OPC.pri ? 'primera' : 'ultima' }); }
+  function cfgEfectiva() { return Object.assign({}, CFG || {}, { medir_desde: OPC.autor ? 'carga' : 'creacion', sin_cerrar_a_tiempo: OPC.sc, medir_hasta: OPC.pri ? 'primera' : 'ultima', facturado_a_tiempo: OPC.fac }); }
   function guardarOpc() { try { localStorage.setItem('otif_opc', JSON.stringify(OPC)); } catch (e) {} }
   // Recalcula todo lo que está en memoria con la regla nueva (sin volver a pedir datos)
   function reevaluarTodo() {
@@ -424,17 +424,63 @@
       '<div class="tb3__mid" id="scopeSlot"><div class="seg3" id="scopeSeg" role="tablist" aria-label="Almacén"><span class="seg3__pill"></span>' +
         SCOPES.map(function (s) { return '<button type="button" class="seg3__btn' + (SCOPE === s[0] ? ' on' : '') + '" data-s="' + s[0] + '" style="--c:' + s[3] + '">' + IC[s[2]] + '<span>' + s[1] + '</span></button>'; }).join('') +
       '</div>' +
-      '<div class="opc" id="opcBar">' +
-        '<label class="opc__i" data-tip="Medir desde que se carga el pedido"><input type="checkbox" id="opcAutor"' + (OPC.autor ? ' checked' : '') + '><span class="opc__b"><i></i></span><span>Con autorización</span></label>' +
-        '<label class="opc__i" data-tip="Solo artículos FA / FAA"><input type="checkbox" id="opcProd"' + (OPC.prod ? ' checked' : '') + '><span class="opc__b"><i></i></span><span>Producción</span></label>' +
-        '<label class="opc__i" data-tip="Salieron sin entrega registrada: se toman a tiempo"><input type="checkbox" id="opcSc"' + (OPC.sc ? ' checked' : '') + '><span class="opc__b"><i></i></span><span>Sin cerrar a tiempo</span></label>' +
-        '<label class="opc__i" data-tip="Plazo hasta la primera entrega; lo que llega después cuenta como incompleto"><input type="checkbox" id="opcPri"' + (OPC.pri ? ' checked' : '') + '><span class="opc__b"><i></i></span><span>1ª entrega</span></label>' +
-      '</div></div>' +
+      '<button type="button" class="opc-btn" id="opcBtn" aria-haspopup="dialog">' + SV('<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>') + '<span>Filtros</span><b class="opc-btn__n" id="opcBtnN">' + opcActivas() + '</b></button>' +
+      '</div>' +
       '<div class="tb3__right">' +
         '<div class="mpick" id="mPick"><button type="button" class="mpick__btn" id="mPickBtn" aria-haspopup="true" aria-expanded="false">' + IC_CAL + '<span id="mnCur">' + esc(periodoLbl()) + '</span>' + IC_CHEV + '</button></div>' +
         chip +
         '<button class="refresh-btn" id="btnRefresh" type="button" title="Refrescar datos">' + IC.refresh + '</button>' +
       '</div></div>';
+  }
+  /* ── Filtros del reporte: un botón en la barra abre este modal; se eligen varias opciones y se aplican juntas ── */
+  var OPC_DEF = [
+    ['autor', 'Con autorización', 'Mide desde que se carga el pedido (incluye la espera de autorización), no desde que se crea la entrega.', 'Cuándo empieza el reloj'],
+    ['pri', '1ª entrega', 'El plazo se mide hasta la primera entrega al cliente. Lo que llega después cuenta como incompleto, no como tarde.', 'Cuándo termina el reloj'],
+    ['sc', 'Sin cerrar a tiempo', 'Salieron en transporte pero sin entrega registrada en SAP: se toman entregados a tiempo.', 'Pedidos sin cerrar en SAP'],
+    ['fac', 'Facturados a tiempo', 'Facturados que todavía no registran salida en transporte: se toman entregados a tiempo.', 'Pedidos sin cerrar en SAP'],
+    ['prod', 'Producción', 'Solo pedidos con artículos de producción (FA / FAA).', 'Qué pedidos se muestran']
+  ];
+  function opcActivas() { return OPC_DEF.filter(function (d) { return OPC[d[0]]; }).length; }
+  function abrirFiltros() {
+    if (q('#opcModal')) return;
+    var grupos = [], htmlOpc = '';
+    OPC_DEF.forEach(function (d) {
+      if (grupos.indexOf(d[3]) < 0) { grupos.push(d[3]); htmlOpc += '<div class="fm-g">' + esc(d[3]) + '</div>'; }
+      htmlOpc += '<label class="fm-o"><input type="checkbox" data-k="' + d[0] + '"' + (OPC[d[0]] ? ' checked' : '') + '><span class="fm-sw"><i></i></span><span class="fm-t"><b>' + esc(d[1]) + '</b><small>' + esc(d[2]) + '</small></span></label>';
+    });
+    var m = el('<div class="fm-bg" id="opcModal" role="dialog" aria-modal="true" aria-labelledby="fmTit"><div class="fm">' +
+      '<div class="fm-h"><div><h3 id="fmTit">Filtros del reporte</h3><small>Cambian cómo se cuentan los pedidos en todas las pantallas</small></div><button type="button" class="fm-x" aria-label="Cerrar">' + SV('<path d="M18 6L6 18M6 6l12 12"/>') + '</button></div>' +
+      '<div class="fm-b">' + htmlOpc + '</div>' +
+      '<div class="fm-f"><button type="button" class="btn btn--sm" id="fmCancel">Cancelar</button><button type="button" class="btn btn--sm btn--primary" id="fmOk">Aplicar</button></div></div></div>');
+    document.body.appendChild(m);
+    var cerrar = function () {
+      document.removeEventListener('keydown', esc_);
+      if (GS) gsap.to(m, { opacity: 0, duration: .18, onComplete: function () { m.remove(); } }); else m.remove();
+    };
+    var esc_ = function (e) { if (e.key === 'Escape') cerrar(); };
+    document.addEventListener('keydown', esc_);
+    m.addEventListener('click', function (e) { if (e.target === m) cerrar(); });
+    q('.fm-x', m).addEventListener('click', cerrar);
+    q('#fmCancel', m).addEventListener('click', cerrar);
+    q('#fmOk', m).addEventListener('click', function () {
+      var nuevo = {}; qa('input[data-k]', m).forEach(function (i) { nuevo[i.dataset.k] = i.checked; });
+      cerrar(); aplicarOpc(nuevo);
+    });
+    if (GS) { gsap.fromTo(m, { opacity: 0 }, { opacity: 1, duration: .2 }); gsap.fromTo(q('.fm', m), { y: 18, scale: .97 }, { y: 0, scale: 1, duration: .35, ease: 'back.out(1.6)', clearProps: 'transform' }); }
+    var p = q('input[data-k]', m); if (p) p.focus();
+  }
+  function aplicarOpc(nuevo) {
+    var cambio = OPC_DEF.filter(function (d) { return !!OPC[d[0]] !== !!nuevo[d[0]]; }).map(function (d) { return d[0]; });
+    if (!cambio.length) return;
+    cambio.forEach(function (k) { OPC[k] = !!nuevo[k]; }); guardarOpc();
+    var n = q('#opcBtnN'); if (n) { n.textContent = opcActivas(); if (GS) gsap.fromTo(n, { scale: .5 }, { scale: 1, duration: .4, ease: 'back.out(3)', clearProps: 'transform' }); }
+    var msg = cambio.map(function (k) { var d = OPC_DEF.filter(function (x) { return x[0] === k; })[0]; return d[1] + (OPC[k] ? ' activado' : ' desactivado'); }).join(' · ');
+    var recalc = cambio.some(function (k) { return k !== 'prod'; });
+    if (recalc) {
+      var ob = q('#opcBtn'); if (ob) ob.disabled = true;
+      conProgreso('Recalculando los pedidos', function (prog) { return reevaluarPorPartes(prog).then(function () { renderPagina(false); }); }).then(function () { var b2 = q('#opcBtn'); if (b2) b2.disabled = false; });
+    } else conCarga(function () { renderPagina(false); });
+    toast(msg);
   }
   function moverPillScope(animar) {
     var seg = q('#scopeSeg'); if (!seg) return;
@@ -458,21 +504,7 @@
     });
     requestAnimationFrame(function () { moverPillScope(false); });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { moverPillScope(false); });
-    var cambiarOpc = function (inp, k2) {
-      inp.addEventListener('change', function () {
-        OPC[k2] = inp.checked; guardarOpc();
-        var lab = inp.closest('.opc__i'); if (GS && lab) gsap.fromTo(q('.opc__b', lab), { scale: .8 }, { scale: 1, duration: .4, ease: 'back.out(3)', clearProps: 'transform' });
-        if (k2 === 'autor' || k2 === 'sc' || k2 === 'pri') {
-          qa('#opcBar input').forEach(function (x) { x.disabled = true; });
-          conProgreso('Recalculando los pedidos', function (prog) { return reevaluarPorPartes(prog).then(function () { renderPagina(false); }); }).then(function () { qa('#opcBar input').forEach(function (x) { x.disabled = false; }); });
-        } else conCarga(function () { renderPagina(false); });
-        toast(k2 === 'autor' ? (OPC.autor ? 'Desde que se carga el pedido' : 'Desde que se crea la entrega') : k2 === 'sc' ? (OPC.sc ? 'Sin cerrar: se toman a tiempo' : 'Sin cerrar: fuera de la cuenta') : k2 === 'pri' ? (OPC.pri ? 'Plazo hasta la primera entrega' : 'Plazo hasta la última entrega') : (OPC.prod ? 'Solo producción · FA / FAA' : 'Todos los pedidos'));
-      });
-    };
-    var ia = q('#opcAutor'), ip = q('#opcProd');
-    if (ia) cambiarOpc(ia, 'autor'); if (ip) cambiarOpc(ip, 'prod');
-    var isc = q('#opcSc'); if (isc) cambiarOpc(isc, 'sc');
-    var ipr = q('#opcPri'); if (ipr) cambiarOpc(ipr, 'pri');
+    var ob = q('#opcBtn'); if (ob) ob.addEventListener('click', abrirFiltros);
   }
 
   /* ── Selector de mes: grilla con los 12 meses del año ──
@@ -2013,70 +2045,59 @@
 
   /* ── Cálculo de la meta: los pedidos del mes repartidos por estado, con las cuentas a la vista ──
      Cada número es un botón que abre el Detalle de pedidos con exactamente esos pedidos. */
-  var MC_EST = [
-    ['otif', 'En tiempo y forma', '#16a34a'],
-    ['incompleto', 'A tiempo pero incompletos', '#8B5CF6'],
-    ['sincerrar', 'Sin cerrar (se toman a tiempo)', '#94A3B8'],
-    ['tarde', 'Fuera de plazo (completos)', '#F59E0B'],
-    ['tarde_inc', 'Fuera de plazo e incompletos', '#DC2626'],
-    ['noent', 'No entregados (06)', '#475569']
-  ];
   function calcMeta(evs) {
-    var L = { todos: evs, sindesp: [], sinreg: [], otif: [], incompleto: [], sincerrar: [], tarde: [], tarde_inc: [], noent: [] };
+    var L = { todos: evs, sindesp: [], sinreg: [], otif: [], incompleto: [], sincerrar: [], sinsalida: [], tarde: [], tarde_inc: [], noent: [] };
     evs.forEach(function (o) {
       if (o.estado === 'sin_despacho') L.sindesp.push(o);
       else if (o.estado === 'sin_registro') L.sinreg.push(o);      // salió sin entrega registrada y no se toma a tiempo: no se evalúa
       else L[estadoDe(o)].push(o);                                  // evaluados (los "sin cerrar" acá son los que se dan a tiempo)
     });
-    L.eval = [].concat(L.otif, L.incompleto, L.sincerrar, L.tarde, L.tarde_inc, L.noent);
-    L.ot = [].concat(L.otif, L.incompleto, L.sincerrar);
+    L.eval = [].concat(L.otif, L.incompleto, L.sincerrar, L.sinsalida, L.tarde, L.tarde_inc, L.noent);
+    L.ot = [].concat(L.otif, L.incompleto, L.sincerrar, L.sinsalida);
     L.fuera = [].concat(L.tarde, L.tarde_inc, L.noent);
-    L.comp = L.eval.filter(function (o) { return o.inf; });
-    L.inc = L.eval.filter(function (o) { return !o.inf; });
-    L.otifAll = L.eval.filter(function (o) { return o.otif; });
-    L.cerca = L.fuera.filter(function (o) { return o.ciclo != null && o.ciclo - o.sla <= .5; });
+    L.otifAll = L.eval.filter(function (o) { return o.otif; });                 // a tiempo y completos
+    L.otInc = L.eval.filter(function (o) { return o.ot && !o.inf; });          // a tiempo, pero faltaron artículos
     return L;
   }
-  var MC_LBL = { todos: 'Todos los pedidos del mes', sindesp: 'Sin despachar', sinreg: 'Salieron sin entrega registrada (no se evalúan)', eval: 'Pedidos evaluados', ot: 'A tiempo', fuera: 'Fuera de plazo (todos)', comp: 'Completos', inc: 'Incompletos', otifAll: 'En tiempo y forma', cerca: 'Fuera de plazo por medio día o menos' };
-  MC_EST.forEach(function (e) { MC_LBL[e[0]] = e[1]; });
+  var MC_LBL = { todos: 'Todos los pedidos del mes', sindesp: 'Sin despachar', sinreg: 'Salieron sin entrega registrada', sincerrar: 'Sin cerrar (se toman a tiempo)', sinsalida: 'Facturados sin salida (se toman a tiempo)', eval: 'Pedidos evaluados', ot: 'A tiempo', fuera: 'Fuera de plazo', otifAll: 'En tiempo y forma', otInc: 'A tiempo pero incompletos' };
+  // "¿Por qué no llegamos a la meta?": 2 números contra la meta + los evaluados en 3 grupos
   function htmlCalcMeta(L, meta) {
     var N = L.eval.length, pc = function (n) { return N ? n / N * 100 : null; };
-    var nec = Math.ceil(meta / 100 * N - 1e-9);
-    var falt = function (n) { return Math.max(0, nec - n); };
-    var n = function (k, cls) { var c = L[k].length; return '<button type="button" class="mc-n' + (cls ? ' ' + cls : '') + '" data-calc="' + k + '"' + (c ? '' : ' disabled') + ' title="Ver ' + esc(MC_LBL[k].toLowerCase()) + ' en el detalle"><b>' + nf(c) + '</b><small>' + esc(MC_LBL[k]) + '</small></button>'; };
-    var op = function (s) { return '<span class="mc-op">' + s + '</span>'; };
-    var kpiBox = function (t, k, p, f, sub) {
-      var ok = p != null && p >= meta;
-      return '<div class="mc-k ' + (p == null ? '' : ok ? 'ok' : 'bad') + '"><div class="mc-k__t">' + t + '</div>' +
-        '<div class="mc-k__v"><button type="button" class="mc-big" data-calc="' + k + '" title="Ver estos pedidos">' + pf(p) + '</button><span class="mc-k__m">meta ' + pf(meta, 0) + '</span></div>' +
-        '<div class="mc-k__f">' + sub + '</div>' +
-        (f == null ? '' : '<div class="mc-k__g">' + (f === 0 ? 'Meta cumplida' : 'Faltan <b>' + nf(f) + '</b> pedidos para el ' + pf(meta, 0)) + '</div>') + '</div>';
+    var nec = Math.ceil(meta / 100 * N - 1e-9), falt = function (n) { return Math.max(0, nec - n); };
+    var k = function (t, key) {
+      var c = L[key].length, p = pc(c), f = falt(c), ok = p != null && p >= meta;
+      return '<button type="button" class="mc-k ' + (ok ? 'ok' : 'bad') + '" data-calc="' + key + '"><span class="mc-k__t">' + t + '</span>' +
+        '<span class="mc-k__v">' + pf(p) + '</span><span class="mc-k__g">' + (ok ? 'Meta cumplida' : 'Faltan <b>' + nf(f) + '</b> pedidos') + '</span></button>';
     };
-    var div = function (a, b) { return '<button type="button" class="mc-q" data-calc="' + a + '">' + nf(L[a].length) + '</button> ÷ <button type="button" class="mc-q" data-calc="' + b + '">' + nf(L[b].length) + '</button>'; };
-    // dónde están los fuera de plazo: por condición de envío
-    var porCond = new Map(); L.fuera.forEach(function (o) { var c = o.p.cond_exp || '—'; if (!porCond.has(c)) porCond.set(c, []); porCond.get(c).push(o); });
-    var conds = Array.from(porCond.entries()).sort(function (a, b) { return b[1].length - a[1].length; }).slice(0, 5);
-    MC_COND = {}; conds.forEach(function (e) { MC_COND[e[0]] = e[1]; });
-    var maxC = conds.length ? conds[0][1].length : 1;
-    return '<div class="ot-card mc" id="tpCalc"><div class="ot-card__h"><h3>Cálculo de la meta · ' + esc(periodoLbl()) + '</h3><small>tocá cualquier número para ver esos pedidos en el detalle</small></div>' +
-      '<div class="mc-kpis">' +
-        kpiBox('A tiempo', 'ot', pc(L.ot.length), falt(L.ot.length), 'a tiempo ÷ evaluados = ' + div('ot', 'eval')) +
-        kpiBox('Completos', 'comp', pc(L.comp.length), null, 'completos ÷ evaluados = ' + div('comp', 'eval')) +
-        kpiBox('En tiempo y forma', 'otifAll', pc(L.otifAll.length), falt(L.otifAll.length), 'a tiempo y completos ÷ evaluados = ' + div('otifAll', 'eval')) +
-      '</div>' +
-      '<div class="mc-bar" role="img" aria-label="Reparto de los pedidos evaluados por estado">' + MC_EST.map(function (e) { var c = L[e[0]].length; return c ? '<button type="button" class="mc-seg" data-calc="' + e[0] + '" style="background:' + e[2] + '" data-w="' + (c / (N || 1) * 100).toFixed(2) + '" title="' + esc(e[1]) + ': ' + nf(c) + ' (' + pf(pc(c)) + ')"></button>' : ''; }).join('') +
-        '<i class="mc-meta" style="left:' + meta + '%"><em>meta ' + pf(meta, 0) + '</em></i></div>' +
-      '<div class="mc-leg">' + MC_EST.map(function (e) { var c = L[e[0]].length; return c ? '<button type="button" data-calc="' + e[0] + '"><i style="background:' + e[2] + '"></i>' + esc(e[1]) + ' <b>' + nf(c) + '</b> <span>' + pf(pc(c)) + '</span></button>' : ''; }).join('') + '</div>' +
-      '<div class="mc-eq">' +
-        '<div class="mc-r"><span class="mc-r__t">Evaluados</span>' + n('todos') + op('−') + n('sindesp') + (L.sinreg.length ? op('−') + n('sinreg') : '') + op('=') + n('eval', 'tot') + '</div>' +
-        '<div class="mc-r"><span class="mc-r__t">A tiempo</span>' + n('otif', 'ok') + op('+') + n('incompleto') + (L.sincerrar.length ? op('+') + n('sincerrar') : '') + op('=') + n('ot', 'tot') + '<span class="mc-res">' + pf(pc(L.ot.length)) + ' de ' + nf(N) + '</span></div>' +
-        '<div class="mc-r"><span class="mc-r__t">Fuera de plazo</span>' + n('tarde') + op('+') + n('tarde_inc', 'bad') + op('+') + n('noent') + op('=') + n('fuera', 'tot bad') + '<span class="mc-res">' + pf(pc(L.fuera.length)) + ' de ' + nf(N) + '</span></div>' +
-        '<div class="mc-r"><span class="mc-r__t">Meta</span><span class="mc-txt">' + pf(meta, 0) + ' de ' + nf(N) + ' evaluados = <b>' + nf(nec) + '</b> pedidos a tiempo. Hay <b>' + nf(L.ot.length) + '</b> a tiempo y <b>' + nf(L.otifAll.length) + '</b> en tiempo y forma.</span></div>' +
-      '</div>' +
-      (L.fuera.length ? '<div class="mc-why"><div class="mc-why__h">Dónde están los fuera de plazo <small>por condición de envío</small></div>' +
-        conds.map(function (e) { return '<button type="button" class="mc-wr" data-cond="' + esc(e[0]) + '"><span>' + esc(e[0]) + ' · ' + esc(COND_TXT[e[0]] || 'Sin definir') + '</span><i><s data-w="' + (e[1].length / maxC * 100).toFixed(1) + '"></s></i><b>' + nf(e[1].length) + '</b><em>' + pf(e[1].length / L.fuera.length * 100, 0) + '</em></button>'; }).join('') +
-        (L.cerca.length ? '<button type="button" class="mc-cerca" data-calc="cerca"><b>' + nf(L.cerca.length) + '</b> se pasaron por medio día o menos' + (falt(L.ot.length) ? ': ' + (L.cerca.length >= falt(L.ot.length) ? 'con esos alcanzaba para la meta' : 'cubren ' + pf(L.cerca.length / falt(L.ot.length) * 100, 0) + ' de lo que falta') : '') + '</button>' : '') +
-      '</div>' : '') +
+    // el estado de envío con más pedidos fuera de plazo
+    var porCond = {}; L.fuera.forEach(function (o) { var c = o.p.cond_exp || '—'; (porCond[c] = porCond[c] || []).push(o); });
+    var top = Object.keys(porCond).sort(function (a, b) { return porCond[b].length - porCond[a].length; })[0];
+    MC_COND = porCond;
+    var fila = function (key, color, txt, extra) {
+      var c = L[key].length;
+      return '<div class="mc-row"><button type="button" class="mc-row__b" data-calc="' + key + '"' + (c ? '' : ' disabled') + '><i style="background:' + color + '"></i><b>' + nf(c) + '</b><span>' + txt + '</span>' +
+        '<em><s style="background:' + color + '" data-w="' + (N ? c / N * 100 : 0).toFixed(1) + '"></s></em><strong>' + pf(pc(c)) + '</strong></button>' + (extra || '') + '</div>';
+    };
+    var inc = L.otInc.length, tar = L.fuera.length, otifF = falt(L.otifAll.length);
+    var frase = !otifF ? 'Este mes se cumple la meta en tiempo y forma.'
+      : inc >= tar ? 'Lo que más pesa son los <b>incompletos</b>: llegaron a tiempo, pero les faltaron artículos.'
+      : 'Lo que más pesa son los pedidos que llegaron <b>fuera de plazo</b>.';
+    var q2 = function (key) { return '<button type="button" class="mc-q" data-calc="' + key + '">' + nf(L[key].length) + '</button>'; };
+    return '<div class="ot-card mc" id="tpCalc"><div class="ot-card__h"><h3>¿Por qué no llegamos a la meta? · ' + esc(periodoLbl()) + '</h3><small>meta ' + pf(meta, 0) + ' · tocá un número para ver los pedidos</small></div>' +
+      '<div class="mc-top">' + k('A tiempo', 'ot') + k('En tiempo y forma', 'otifAll') + '</div>' +
+      '<div class="mc-de">De los ' + q2('eval') + ' pedidos evaluados:</div>' +
+      fila('otifAll', '#16a34a', 'llegaron a tiempo y completos') +
+      fila('otInc', '#8B5CF6', 'llegaron a tiempo, pero incompletos') +
+      fila('fuera', '#DC2626', 'llegaron fuera de plazo', top ? '<button type="button" class="mc-sub" data-cond="' + esc(top) + '">más en ' + esc(top) + ' · ' + esc(COND_TXT[top] || 'Sin definir') + ': <b>' + nf(porCond[top].length) + '</b></button>' : '') +
+      '<p class="mc-frase">' + frase + '</p>' +
+      '<details class="mc-calc"><summary>Cómo se calcula</summary><ul>' +
+        '<li><b>A tiempo</b> = (' + q2('otifAll') + ' + ' + q2('otInc') + ') ÷ ' + q2('eval') + ' = ' + pf(pc(L.ot.length)) + '</li>' +
+        '<li><b>En tiempo y forma</b> = ' + q2('otifAll') + ' ÷ ' + q2('eval') + ' = ' + pf(pc(L.otifAll.length)) + '</li>' +
+        '<li><b>Meta</b>: ' + pf(meta, 0) + ' de ' + nf(N) + ' = ' + nf(nec) + ' pedidos.</li>' +
+        '<li><b>Evaluados</b> = ' + q2('todos') + ' del mes − ' + q2('sindesp') + ' sin despachar' + (L.sinreg.length ? ' − ' + q2('sinreg') + ' sin salida o sin entrega registrada' : '') + '.</li>' +
+        (L.sincerrar.length ? '<li>' + q2('sincerrar') + ' salieron sin entrega registrada en SAP y se cuentan a tiempo (opción "Sin cerrar a tiempo").</li>' : '') +
+        (L.sinsalida.length ? '<li>' + q2('sinsalida') + ' están facturados pero todavía sin salida en transporte y se cuentan a tiempo (opción "Facturados a tiempo").</li>' : '') +
+      '</ul></details>' +
     '</div>';
   }
   var MC_COND = {};
@@ -2140,10 +2161,10 @@
     wireCalcMeta(body, LC);
     pintarMateriales(evs, entrada);
 
-    var bars = qa('#tpEtapas .tp-bar span, #tpDist .tp-col__bar span, #tpHero .th-bar i, #tpCalc .mc-seg, #tpCalc .mc-wr s');
+    var bars = qa('#tpEtapas .tp-bar span, #tpDist .tp-col__bar span, #tpHero .th-bar i, #tpCalc .mc-row s');
     bars.forEach(function (s, i) { if (GS && entrada !== false) gsap.fromTo(s, { width: '0%' }, { width: s.dataset.w + '%', duration: .9, delay: .1 + i * .04, ease: 'power3.out' }); else s.style.width = s.dataset.w + '%'; });
     if (GS && entrada !== false) {
-      gsap.from('#tpCalc .mc-k, #tpCalc .mc-r, #tpCalc .mc-why', { opacity: 0, y: 10, duration: .4, stagger: .05, delay: .1, ease: 'power3.out', clearProps: 'transform,opacity' });
+      gsap.from('#tpCalc .mc-k, #tpCalc .mc-row', { opacity: 0, y: 10, duration: .4, stagger: .05, delay: .1, ease: 'power3.out', clearProps: 'transform,opacity' });
       gsap.from('.tp-grid .ot-card', { opacity: 0, y: 16, duration: .45, stagger: .08, delay: .15, ease: 'power3.out', clearProps: 'transform,opacity' });
       if (q('#tpBig')) gsap.from('#tpBig', { opacity: 0, scale: .9, transformOrigin: '0% 50%', duration: .6, delay: .15, ease: 'back.out(1.8)', clearProps: 'transform,opacity' });
       gsap.from('.tp-row, .tp-col', { opacity: 0, x: -8, duration: .3, stagger: .04, delay: .1, ease: 'power2.out', clearProps: 'transform,opacity' });
@@ -3600,11 +3621,13 @@
     ['tarde_inc', 'Fuera de plazo e incompleto', 'bad'],
     ['noent', 'No entregado (06)', 'bad'],
     ['sincerrar', 'Sin cerrar', 'warn'],
+    ['sinsalida', 'Facturado sin salida', 'warn'],
     ['sindesp', 'Sin despachar', 'mute']
   ];
   var COND_TXT = { '01': 'Entrega capital', '14': 'Entrega interior', '08': 'Salón (espera)', '09': 'Retira el cliente', '02': 'Terminal / encomiendas', '26': 'Herrería', '27': 'Zona Chaco', '29': 'Empresas', '10': 'Sin definir', '13': 'Sin definir' };
   function estadoDe(o) {
     if (o.estado === 'sin_despacho') return 'sindesp';
+    if (o.facturado) return 'sinsalida';
     if ((o.estado === 'sin_registro' || o.supuesto)) return 'sincerrar';
     if (o.noEnt) return 'noent';
     if (o.otif) return 'otif';

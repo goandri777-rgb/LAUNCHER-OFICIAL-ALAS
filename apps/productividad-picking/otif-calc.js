@@ -18,6 +18,8 @@
  *    la factura (listo para retirar), no cuando el cliente lo busca.
  *  - Sin registro = salió (o está en curso) pero alguna entrega no llegó a la
  *    etapa 5 (culminado y entregado). No se evalúa: va a "Entregas sin cerrar".
+ *  - Facturados sin salida (opción facturado_a_tiempo): tienen factura pero ninguna
+ *    salida en transporte registrada; se dan por entregados a tiempo (o.facturado).
  *  - Horas hábiles: calendario de la config, en hora de Paraguay (UTC-3).
  * ============================================================ */
 (function (root) {
@@ -84,6 +86,11 @@
         // Salió en transporte y falta registrar la entrega: si así se configura, se da por entregado dentro del plazo
         if (cfg.sin_cerrar_a_tiempo && p.ts_transporte) {
           o.estado = 'evaluado'; o.supuesto = true; o.ot = true; o.otif = o.inf; o.ciclo = null;
+          return o;
+        }
+        // Facturado y sin salida en transporte: si así se configura, también se da por entregado a tiempo
+        if (cfg.facturado_a_tiempo && p.ts_factura && !p.ts_transporte) {
+          o.estado = 'evaluado'; o.supuesto = true; o.facturado = true; o.ot = true; o.otif = o.inf; o.ciclo = null;
           return o;
         }
         o.estado = 'sin_registro'; return o;
