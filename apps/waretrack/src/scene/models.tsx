@@ -90,7 +90,7 @@ export function TruckModel({ brand, carrier, doorsOpen = false, cargo = 0, light
   return (
     <group>
       <Batch>
-        <Blob p={[0, 0.025, 4.5]} s={[4.4, 12]} o={0.9} />
+        <Blob p={[0, 0.06, 4.5]} s={[4.6, 12.4]} o={1} /> {/* sobre el piso del patio (0,03) y la demarcación (0,05): antes quedaba tapada */}
         {/* furgón */}
         <mesh geometry={BODY} material={stdMat({ color: '#FFFFFF', rough: 0.42, metal: 0.04 })} position={[0, 2.6, 3.3]} castShadow receiveShadow />
         {[-1, 1].map(s => <mesh key={s} geometry={UNIT_PLANE} material={stdMat({ map: side, rough: 0.5, polygonOffset: true })} position={[s * 1.256, 2.6, 3.3]} rotation={[0, s * Math.PI / 2, 0]} scale={[5.9, 2.2, 1]} />)}
@@ -137,7 +137,7 @@ export function ForkliftModel({ liftRef, loadRef, load, maint, beacon, driver }:
   return (
     <group>
       <Batch>
-        <Blob p={[0, 0.02, 0.35]} s={[2.4, 3.8]} />
+        <Blob p={[0, 0.06, 0.35]} s={[2.6, 4.0]} />
         <mesh geometry={FL_BODY} material={stdMat({ color: body, rough: 0.38, metal: 0.12 })} position={[0, 0.62, 0.05]} castShadow receiveShadow />
         <mesh geometry={FL_CW} material={stdMat({ color: '#4A5570' })} position={[0, 0.78, -0.92]} castShadow />
         <Box p={[0, 0.99, 0.7]} s={[1.0, 0.1, 0.5]} color="#2E3643" cast={false} />
@@ -255,7 +255,7 @@ export function Container({ p, r = 0, color }: { p: V3; r?: number; color: strin
 }
 export function Car({ p, r = 0, color }: { p: V3; r?: number; color: string }) {
   return <group position={p} rotation={[0, r, 0]}>
-    <Blob p={[0, 0.02, 0]} s={[2.6, 5]} />
+    <Blob p={[0, 0.06, 0]} s={[2.6, 5]} />
     <mesh geometry={CAR} material={stdMat({ color, rough: 0.3, metal: 0.3 })} position={[0, 0.7, 0]} castShadow />
     <mesh geometry={CAR_TOP} material={stdMat({ color: PAL.glass, rough: 0.1, metal: 0.5 })} position={[0, 1.25, -0.2]} castShadow />
     {[[-0.85, 1.35], [0.85, 1.35], [-0.85, -1.35], [0.85, -1.35]].map(([x, z], i) => <Cyl key={i} p={[x, 0.34, z]} r={0.34} h={0.25} rot={[0, 0, Math.PI / 2]} color={PAL.tire} rough={0.9} seg={12} />)}

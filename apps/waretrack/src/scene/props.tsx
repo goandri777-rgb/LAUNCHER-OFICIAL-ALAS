@@ -12,7 +12,7 @@ import { Html } from '@react-three/drei';
 import { Factory as FactoryIcon } from 'lucide-react';
 import { Box, Cyl, ForkliftModel, PAL, Plane, Round, TruckModel } from './models';
 import { Pop } from '../ui/motion';
-import { blueWallTex, brickTex, concreteTex, whiteWallTex } from './textures';
+import { blueWallTex, brickTex, whiteWallTex } from './textures';
 import { TOY, factoryApron, propName, propRot, wallGaps } from './yard';
 import { DockCanopy, GableRoof, WaterTower } from './architecture';
 
@@ -149,7 +149,7 @@ function Factory({ w, d }: { w: number; d: number }) {
         </group>; })}
       {/* pasillo central: calzada de hormigón con cordones y línea amarilla al medio */}
       {G > 0 && <>
-        <Plane p={[0, 0.03, 0]} s={[G - 0.6, bd + 0.8]} map={concreteTex(1, Math.max(1, Math.round(bd / 6)))} color="#DDE2EA" lam />
+        <Plane p={[0, 0.03, 0]} s={[G - 0.6, bd + 0.8]} color="#D3D7DD" lam />
         {Array.from({ length: Math.max(1, Math.floor(bd / 3)) }, (_, i) => <Box key={'pd' + i} p={[0, 0.045, -bd / 2 + 1.5 + i * 3]} s={[0.14, 0.02, 1.6]} color={PAL.yellow} cast={false} recv={false} />)}
       </>}
       {/* muelles: marco, portón seccional, topes y rampa niveladora */}
@@ -170,7 +170,7 @@ function Factory({ w, d }: { w: number; d: number }) {
     {/* patio de maniobra y acopio */}
     <mesh position={[0, 0.025, yardZ]} rotation={[-Math.PI / 2, 0, 0]} scale={[w, A, 1]} receiveShadow>
       <planeGeometry args={[1, 1]} />
-      <meshLambertMaterial map={concreteTex(Math.max(1, Math.round(w / 6)), Math.max(1, Math.round(A / 6)))} color="#E4E8EF" />
+      <meshLambertMaterial color="#D3D7DD" />
     </mesh>
     {[-1, 1].map(s => <Round key={'cb' + s} p={[s * (w / 2 - 0.25), 0.2, yardZ]} s={[0.5, 0.4, A]} rad={0.16} color="#F7F9FC" cast={false} />)}
     {/* demarcación: carriles de cada muelle y recuadros de los acopios */}

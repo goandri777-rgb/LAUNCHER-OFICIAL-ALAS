@@ -124,7 +124,7 @@ export function towerTankTex() {
 /* ── v2: estilo "maqueta" limpio ───────────────────────────────────────────── */
 /** Chapa nervada azul intenso para muros laterales y traseros (estilo maqueta). */
 export const blueWallTex = (rx: number) => make(`bwall${rx}`, 256, 128, (g, w, h) => {
-  ribs(g, w, h, 128, '#5B8CF2', '#5384EE', 'rgba(255,255,255,.16)');
+  ribs(g, w, h, 128, '#3D6BE2', '#3564DD', 'rgba(255,255,255,.16)');
 }, [rx, 1]);
 /** Fachada blanca con nervios muy suaves. */
 export const whiteWallTex = (rx: number) => make(`wwall${rx}`, 256, 128, (g, w, h) => {
@@ -165,7 +165,7 @@ export const arrowTex = () => make('arrow', 256, 512, (g, w, h) => {
 /* ───────── Arquitectura de los depósitos reales (fotos del usuario) ───────── */
 /** Techo de chapa azul intenso, nervios suaves en dos tonos (estilo maqueta). */
 export const metalRoofTex = (rx: number) => make(`mroof${rx}`, 256, 64, (g, w, h) => {
-  ribs(g, w, h, 128, '#6E9CF5', '#6391F2', 'rgba(255,255,255,.24)');
+  ribs(g, w, h, 128, '#5A8AF2', '#4F80EE', 'rgba(255,255,255,.24)');
 }, [rx, 1]);
 
 /** Ladrillo visto (muralla): hiladas en traba, tono terracota plano con juntas claras; 1 repetición ≈ 3 de largo. */
@@ -181,7 +181,7 @@ export const brickTex = (rx: number) => make(`brick${rx}`, 256, 128, (g, w, h) =
  *  suave en los bordes, del mismo color que el fondo y la niebla. Reemplaza el piso plano grisáceo. */
 export const studioFloorTex = () => make('studioFloor', 512, 512, (g, w, h) => {
   const r = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
-  r.addColorStop(0, '#FBFBFA'); r.addColorStop(0.16, '#F7F7F6'); r.addColorStop(0.42, '#EFF1F5'); r.addColorStop(1, STUDIO_EDGE);
+  r.addColorStop(0, '#F8FAFD'); r.addColorStop(0.16, '#F4F6FA'); r.addColorStop(0.42, '#EEF1F7'); r.addColorStop(1, STUDIO_EDGE);
   g.fillStyle = r; g.fillRect(0, 0, w, h);
 });
 export const STUDIO_EDGE = '#E7ECF5';

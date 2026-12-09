@@ -6,7 +6,8 @@
  * los dos depósitos comparten un mismo lenguaje visual.
  * Las medidas siguen siendo de escena: no son las reales del edificio. */
 import * as THREE from 'three';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import type { Warehouse } from '../domain/types';
 import { stdMat } from './batch';
 import { Box, Cyl, Round } from './models';
@@ -59,21 +60,40 @@ export function DockCanopy({ w, d, h }: { w: number; d: number; h: number; style
   </group>;
 }
 
-/** Gira el cilindro para que el centro del canvas (u = 0,5) mire hacia la cámara isométrica (+x, +z). */
-const FACE = Math.atan2(1, 1.08) - Math.PI;
 
-/** Tanque de agua elevado como el de la foto: columna blanca con "ALAS" en vertical, transición cónica
- *  y tanque más ancho con el triángulo del logo. */
+/** Tanque de agua elevado (rehecho 9 dic 2026, pedido del usuario: más pro y de frente).
+ *  Base de hormigón con escalón, columna blanca con "ALAS" en vertical, anillos azules, transición cónica, pasarela,
+ *  tanque con el triángulo del logo y techo cónico con ventilación. La columna y el tanque (las piezas con marca) giran
+ *  solos sobre su eje para mirar siempre a la cámara: el logo se ve de frente desde cualquier ángulo o vista. */
 export function WaterTower({ p }: { p: [number, number, number] }) {
   const cone = useMemo(() => new THREE.CylinderGeometry(1.75, 1.05, 1.4, 28, 1, true), []);
-  useEffect(() => () => cone.dispose(), [cone]);
-  const white = stdMat({ color: '#F5F7FA', rough: 0.5 });
-  return <group position={p}>
-    <Cyl p={[0, 0.15, 0]} r={1.7} h={0.3} color="#CBD3DD" seg={28} cast={false} />
-    <Cyl p={[0, 6.8, 0]} r={1.05} h={13.0} rot={[0, FACE, 0]} map={towerColumnTex()} rough={0.5} seg={28} />
+  const roof = useMemo(() => new THREE.CylinderGeometry(0.32, 1.86, 0.95, 28), []);
+  useEffect(() => () => { cone.dispose(); roof.dispose(); }, [cone, roof]);
+  const white = stdMat({ color: '#F5F7FA', rough: 0.5 }); const BLUE = '#1F4FA8';
+  const face = useRef<THREE.Group>(null); const root = useRef<THREE.Group>(null); const v = useMemo(() => new THREE.Vector3(), []);
+  useFrame(({ camera }) => {
+    const g = face.current, r = root.current; if (!g || !r) return;
+    r.worldToLocal(v.copy(camera.position)); const a = Math.atan2(v.x, v.z) + Math.PI; // centro de la textura (u = 0,5) mira a -z
+    if (Math.abs(a - g.rotation.y) > 1e-4) g.rotation.y = a;
+  });
+  return <group position={p} ref={root}>
+    {/* base: zócalo octogonal de hormigón y escalón */}
+    <Cyl p={[0, 0.22, 0]} r={2.05} h={0.44} color="#D5DBE3" seg={8} cast={false} />
+    <Cyl p={[0, 0.52, 0]} r={1.45} h={0.2} color="#E6EAF0" seg={28} cast={false} />
+    {/* anillos azules: pie y cabeza de la columna, pasarela y bordes del tanque */}
+    <Cyl p={[0, 0.8, 0]} r={1.1} h={0.36} color={BLUE} seg={28} cast={false} />
+    <Cyl p={[0, 13.05, 0]} r={1.1} h={0.3} color={BLUE} seg={28} cast={false} />
     <mesh geometry={cone} material={white} position={[0, 14.0, 0]} castShadow receiveShadow />
-    <Cyl p={[0, 16.95, 0]} r={1.75} h={4.5} rot={[0, FACE, 0]} map={towerTankTex()} rough={0.45} seg={28} />
-    <Cyl p={[0, 19.27, 0]} r={1.8} h={0.14} color="#E6EBF0" seg={28} />
+    <Cyl p={[0, 14.72, 0]} r={2.12} h={0.12} color="#DCE2EA" seg={28} />
+    <Cyl p={[0, 14.86, 0]} r={1.8} h={0.18} color={BLUE} seg={28} cast={false} />
+    <Cyl p={[0, 19.1, 0]} r={1.8} h={0.2} color={BLUE} seg={28} cast={false} />
+    <mesh geometry={roof} material={white} position={[0, 19.68, 0]} castShadow receiveShadow />
+    <Cyl p={[0, 20.3, 0]} r={0.22} h={0.32} color="#E6EBF0" seg={14} />
+    {/* piezas con marca: siempre de frente a la cámara */}
+    <group ref={face} userData={{ noMerge: true }}>
+      <Cyl p={[0, 6.9, 0]} r={1.05} h={12.0} map={towerColumnTex()} rough={0.5} seg={28} />
+      <Cyl p={[0, 16.97, 0]} r={1.75} h={4.05} map={towerTankTex()} rough={0.45} seg={28} />
+    </group>
   </group>;
 }
 

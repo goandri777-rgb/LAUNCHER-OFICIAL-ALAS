@@ -8,7 +8,7 @@
  * según los FPS medidos, sombras ajustadas al área visible y redibujado solo cuando hay movimiento. */
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Html, OrbitControls } from '@react-three/drei';
-import { EffectComposer, FXAA, N8AO, SMAA, TiltShift2, ToneMapping } from '@react-three/postprocessing';
+import { BrightnessContrast, EffectComposer, FXAA, HueSaturation, N8AO, SMAA, TiltShift2, ToneMapping } from '@react-three/postprocessing';
 import { MotionBlur } from './motionBlur';
 import { ToneMappingMode } from 'postprocessing';
 import { createRef, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -20,7 +20,7 @@ import type { OrbitControls as OC } from 'three-stdlib';
 import type { Dataset, Scope, WarehouseId, Truck as TruckT, Forklift as ForkliftT, ZoneLayout, Warehouse, SitePlan, PlanCross } from '../domain/types';
 import { STATUS_META, TRANSIT, type StockStatus } from '../domain/calc';
 import { dockX, locationSlot, stagingSlots, LEVEL_H, zoneCell, type Slot } from './layout';
-import { arrowTex, asphaltTex, blueWallTex, concreteTex, cartonTex, crateTex, doorTex, floorTex, numberTex, STUDIO_EDGE, studioFloorTex, whiteWallTex, woodTex } from './textures';
+import { arrowTex, asphaltTex, blueWallTex, cartonTex, crateTex, doorTex, floorTex, numberTex, STUDIO_EDGE, studioFloorTex, whiteWallTex, woodTex } from './textures';
 import { Batch, TOY_METAL, TOY_ROUGH, UNIT_PLANE, basicMat, lamMat, setCheap, setMetalScale, stdMat, useCheap } from './batch';
 import { Blob, Bollard, Box, Cyl, Dumpster, ForkliftModel, PAL, PalletModel, Pin, Plane, RB, REG, Round, SelectBox, TruckModel } from './models';
 import { PHASE_LABEL, SIM, opForklifts, simNow, transitSim, transitsOf, truckDrive, truckSim, useSimPlaying } from './sim';
@@ -43,7 +43,7 @@ export interface SceneProps {
  * racks quedan a escala real para que entren en los pasillos. */
 /* Paleta maqueta (5 dic 2026): azul intenso para edificios, blanco para fachadas, gris muy claro para el pavimento,
  * amarillo para autoelevadores y demarcación. Sin negros dominantes. */
-const C = { rack: '#2F62D6', beam: '#F59E2E', dim: '#DCE2EA', yellow: '#F7C21B', road: '#CDD2EC', walk: '#FAFAF9', ground: '#F4F4F3', lot: '#EDEEF0', yard: '#E7E9EC' };
+const C = { rack: '#2F62D6', beam: '#F59E2E', dim: '#DCE2EA', yellow: '#F7C21B', road: '#CDD2EC', walk: '#F9FAFC', ground: '#F2F4F8', lot: '#DCDFE4', yard: '#D3D7DD' }; // terreno y patio grises alrededor de los almacenes (pedido 9 dic 2026)
 const BLUE = '#3A6CE0', WHITE = '#F5F7FB';
 const RANK: StockStatus[] = ['CRITICO', 'SOBRESTOCK', 'SIN_MOVIMIENTO', 'BAJA', 'ALTA', 'NORMAL', 'SIN_HISTORIAL'];
 const worst = (a: StockStatus, b: StockStatus) => (RANK.indexOf(a) <= RANK.indexOf(b) ? a : b);
@@ -449,7 +449,6 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
   const dockOpen = (i: number) => { const t = docked.find(x => (x.dock! - 1) % W.layout.docks === i); return !!t && actors && truckSim(t, ds).phase === 'operando'; };
   const sel = p.selected; const S = (k: string) => () => p.onSelect(k);
 
-  const yardTex = useMemo(() => concreteTex(Math.round(yard.w / 6), Math.round(yard.d / 6)), [yard.w, yard.d]);
   let parkI = 0; const px = b.w / 2 + 4.4;
   const shBoxes = useMemo<SBox[]>(() => [
     { x: 0, z: 0, w: b.w, d: b.d, h: b.h + roofRise(b.d) * 0.6 },
@@ -467,10 +466,10 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
         {[-1, 1].map(s => <Round key={'lt' + s} p={[s * (b.w / 2 + SITE_PAD - 0.25), 0.2, (yf - b.d / 2 - SITE_BACK) / 2]} s={[0.5, 0.4, yf + b.d / 2 + SITE_BACK]} rad={0.16} color="#F7F9FC" cast={false} />)}
         <Round p={[0, 0.2, -b.d / 2 - SITE_BACK + 0.25]} s={[b.w + 2 * SITE_PAD, 0.4, 0.5]} rad={0.16} color="#F7F9FC" cast={false} />
         {[-1, 1].map(s => { const a = yard.w / 2 + 0.7, e = b.w / 2 + SITE_PAD; return e - a > 1 && <Round key={'lf' + s} p={[s * (a + e) / 2, 0.2, yf + 0.3]} s={[e - a, 0.4, 0.5]} rad={0.16} color="#F7F9FC" cast={false} />; })}
-        <Plane p={[0, 0.03, b.d / 2 + yard.d / 2]} s={[yard.w, yard.d]} map={yardTex} color={C.yard} lam />
+        <Plane p={[0, 0.03, b.d / 2 + yard.d / 2]} s={[yard.w, yard.d]} color={C.yard} lam /> {/* liso, sin grilla de baldosas: la grilla daba aspecto de foto/plano (9 dic 2026) */}
         <Plane p={[gx, 0.025, (yf + roadZl - hwl) / 2]} s={[9, roadZl - hwl - yf + 0.2]} color={C.yard} lam />
         {/* playa de camiones estacionados (al costado del edificio, fuera del área de maniobra) */}
-        <Plane p={[px + 5.2, 0.028, -2]} s={[12.6, b.d - 4]} map={yardTex} color={C.yard} lam />
+        <Plane p={[px + 5.2, 0.028, -2]} s={[12.6, b.d - 4]} color={C.yard} lam />
         {[0, 1, 2, 3, 4].map(i => <Box key={'pl' + i} p={[px - 1.8 + i * 3.6, 0.045, -2]} s={[0.12, 0.02, b.d - 8]} color="#FFFFFF" cast={false} recv={false} />)}
         {Array.from({ length: W.layout.docks }).map((_, i) => { const x = dockX(W.layout, i);
           return <group key={i}>{[-2.3, 2.3].map(s => <Box key={s} p={[x + s, 0.045, b.d / 2 + 9]} s={[0.18, 0.02, 15]} color={C.yellow} cast={false} recv={false} />)}<Box p={[x, 0.045, b.d / 2 + 16.4]} s={[4.78, 0.02, 0.18]} color={C.yellow} cast={false} recv={false} /></group>; })}
@@ -705,8 +704,10 @@ function Env() {
   useEffect(() => { const pm = new THREE.PMREMGenerator(gl); const env = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environment = env; scene.environmentIntensity = 0.45; return () => { env.dispose(); pm.dispose(); scene.environment = null; }; }, [gl, scene]);
   return null;
 }
-/** Sol desde adelante a la izquierda: ilumina la fachada de muelles y proyecta las sombras hacia la derecha (lado visible). */
-const SUN: [number, number, number] = [-60, 140, 75];
+/** Sol desde adelante a la izquierda DE LA VISTA ESTÁNDAR (HOME_DIR de frente, 9 dic 2026): ilumina el frente y las sombras caen
+ *  hacia la derecha de la pantalla, el lado visible, como en la referencia. Antes estaba puesto para el ángulo viejo y,
+ *  con la vista girada, el sol quedaba detrás de la cámara y las sombras caían escondidas detrás de cada objeto. */
+const SUN: [number, number, number] = [-94, 140, 33];
 /** Sombras pre-calculadas (calidad baja): proyección exacta de los volúmenes fijos según la dirección del sol, en 3 capas
  *  para borde suave. Cuesta 3 llamadas de dibujo por depósito, sin mapa de sombras. Los vehículos usan su sombra de contacto. */
 function hull(pts: [number, number][]) {
@@ -717,7 +718,7 @@ function hull(pts: [number, number][]) {
   return [...lo.slice(0, -1), ...up.slice(0, -1)];
 }
 interface SBox { x: number; z: number; w: number; d: number; h: number }
-const SH_MATS = [0.1, 0.06, 0.04, 0.03].map(o => new THREE.MeshBasicMaterial({ color: '#0F1B33', transparent: true, opacity: o, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+const SH_MATS = [0.14, 0.08, 0.05, 0.035].map(o => new THREE.MeshBasicMaterial({ color: '#0F1B33', transparent: true, opacity: o, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
 function BakedShadows({ boxes, rot = 0 }: { boxes: SBox[]; rot?: number }) {
   const geos = useMemo(() => {
     // la sombra cae según el sol del mundo: se pasa a las coordenadas del predio girado
@@ -748,14 +749,15 @@ function Sun({ cx, cz, half, mapSize }: { cx: number; cz: number; half: number; 
     if (mapSize > 0 && l.shadow.mapSize.x !== mapSize) { l.shadow.mapSize.set(mapSize, mapSize); l.shadow.map?.dispose(); (l.shadow as unknown as { map: null }).map = null; }
     l.shadow.needsUpdate = true; inv();
   }, [cx, cz, half, mapSize, target, inv]);
-  return <directionalLight ref={light} intensity={1.15} color="#FFFCF7" castShadow={mapSize > 0} shadow-bias={-0.0005} shadow-normalBias={0.06} shadow-radius={10} shadow-intensity={0.15} />;
+  return <directionalLight ref={light} intensity={1.15} color="#FFFFFF" castShadow={mapSize > 0} shadow-bias={-0.0005} shadow-normalBias={0.06} shadow-radius={4} shadow-intensity={0.5} />;
 }
 
 /** Cámara de juego (6 dic 2026): perspectiva de 30° (antes 14°, casi isométrica: se veía "a escala",
  *  como un plano). Al elegir un camión o autoelevador la cámara baja a un primer plano (closeFor). Los encuadres se siguen expresando como "zoom"
  *  (píxeles por metro en el plano del objetivo, como la cámara ortográfica de antes) y se traducen a distancia:
  *  con FOV fijo, lo visible en el objetivo mide 2·d·tan(fov/2) de alto, igual a alto/zoom. */
-export const FOV = 30; const TAN = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+/* 9 dic 2026: 38° (antes 30): más perspectiva, como cámara de videojuego, menos "plano a escala". */
+export const FOV = 38; const TAN = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
 const ISO = new THREE.Vector3(1, 0.95, 1.08).normalize();
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 /** Mismo ángulo, girado con el predio (abajo de la calle o sobre una transversal): la cámara lo mira desde su calle.
@@ -764,16 +766,35 @@ const isoCache = new Map<number, THREE.Vector3>();
 /** Primer plano "de juego" para un vehículo elegido: mismo acimut que la vista del depósito, más bajo (unos 34°). */
 const closeFor = (base: THREE.Vector3) => new THREE.Vector3().setFromSpherical(new THREE.Spherical().setFromVector3(base).set(1, 0.98, new THREE.Spherical().setFromVector3(base).theta));
 const isoFor = (rot: number) => { const k = Math.round(rot * 1000); let v = isoCache.get(k); if (!v) isoCache.set(k, (v = k === 0 ? ISO : ISO.clone().applyAxisAngle(Y_AXIS, rot))); return v; };
-/** Vista general estándar (pedido del usuario, 9 dic 2026): girada 3 pasos (77°) a la derecha desde la isométrica
- *  de antes, con la calle principal subiendo hacia la derecha y los depósitos mirando hacia la cámara. */
-const HOME_DIR = isoFor(-1.35);
+/** Vista general estándar (pedido del usuario con captura, 9 dic 2026): DE FRENTE, desde el lado de la calle principal
+ *  (cámara en +z mirando hacia -z), a unos 38° de altura: la calle queda horizontal abajo y los depósitos de frente. */
+const HOME_DIR = new THREE.Vector3(0, 0.78, 1).normalize();
+/** Encuadre exacto con perspectiva: distancia mínima a la que todos los puntos caen dentro del área libre (aw × ah, sin
+ *  paneles) con un pequeño margen, y objetivo corrido para que queden centrados. zoom = píxeles por metro en el objetivo. */
+function fitFrame(pts: THREE.Vector3[], dir: THREE.Vector3, aw: number, ah: number, W: number, H: number): Frame {
+  const cam = new THREE.PerspectiveCamera(FOV, W / H, 0.5, 20000); const q = new THREE.Vector3();
+  const hz = new THREE.Vector3(dir.x, 0, dir.z).normalize(), right = new THREE.Vector3(hz.z, 0, -hz.x), sinE = dir.y;
+  const T = pts.reduce((a, v) => a.add(new THREE.Vector3(v.x, 0, v.z)), new THREE.Vector3()).multiplyScalar(1 / pts.length);
+  const bounds = (d: number) => { cam.position.copy(T).addScaledVector(dir, d); cam.lookAt(T); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const v of pts) { q.copy(v).project(cam); const px = (q.x * W) / 2, py = (q.y * H) / 2; x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); }
+    return { x0, x1, y0, y1 }; };
+  let d = 400;
+  for (let it = 0; it < 4; it++) {
+    let lo = 10, hi = 6000;
+    for (let k = 0; k < 32; k++) { const m = (lo + hi) / 2; const b = bounds(m); if (Math.max(-b.x0, b.x1) <= aw * 0.47 && Math.max(-b.y0, b.y1) <= ah * 0.47) hi = m; else lo = m; }
+    d = hi; const b = bounds(d); const ppm = H / (2 * TAN * d);
+    T.addScaledVector(right, (b.x0 + b.x1) / 2 / ppm).addScaledVector(hz, -((b.y0 + b.y1) / 2) / ppm / sinE);
+  }
+  return { target: T, zoom: H / (2 * TAN * d), dir };
+}
 interface Frame { target: THREE.Vector3; zoom: number; /** ángulo de la cámara (sin dato: el estándar) */ dir?: THREE.Vector3 }
-function CameraRig({ cmd, home, panel = 0, bottom = 0, top = 0, selected, routeFrame }: { cmd: CamCmd; home: (w: number, h: number) => Frame; panel?: number; bottom?: number; top?: number; selected: string | null; routeFrame: ((w: number, h: number) => Frame) | null }) {
+function CameraRig({ cmd, home, panel = 0, bottom = 0, top = 0, selected, routeFrame }: { cmd: CamCmd; home: (w: number, h: number, W?: number, H?: number) => Frame; panel?: number; bottom?: number; top?: number; selected: string | null; routeFrame: ((w: number, h: number) => Frame) | null }) {
   const ctl = useRef<OC>(null); const { camera, size, invalidate, scene } = useThree(); const cam = camera as THREE.PerspectiveCamera;
   const tw = useRef<gsap.core.Tween | null>(null); const first = useRef(true); const pend = useRef(false);
   /** cámara de seguimiento: última posición del vehículo elegido (null = no sigue) */ const follow = useRef<THREE.Vector3 | null>(null);
   const wide = size.width >= 1100; const aw = size.width - (wide ? panel : 0), ah = size.height - (wide ? bottom + top : 0);
-  const H = home(aw, ah);
+  const H = home(aw, ah, size.width, size.height);
   const distOf = (z: number) => size.height / (2 * TAN * z);
   const zoomNow = () => { const c = ctl.current; return c ? size.height / (2 * TAN * cam.position.distanceTo(c.target)) : H.zoom; };
   /** plano cercano/lejano y niebla según la distancia: precisión de profundidad y horizonte que se funde con el fondo */
@@ -853,17 +874,17 @@ export function WarehouseScene(p: SceneProps) {
   const single = p.scope !== 'ALL' ? p.ds.warehouses.find(x => x.id === p.scope) : undefined;
   useLayoutEffect(() => { setMetalScale(T.env ? 1 : 0.4); setCheap(T.name === 'bajo'); }, [T.env, T.name]);
 
-  const home = (w: number, h: number): Frame => {
+  const fitCache = useMemo(() => new Map<string, Frame>(), [geo, plan, p.ds.warehouses]); // eslint-disable-line react-hooks/exhaustive-deps
+  const home = (w: number, h: number, W?: number, H?: number): Frame => {
     if (!single) {
-      // todo lo construido (depósitos con su terreno y elementos del predio), medido en los ejes de la pantalla para
-      // el ángulo estándar: a lo ancho (derecha de la cámara) y a lo alto (profundidad achicada por la inclinación)
-      const bs = [...p.ds.warehouses.flatMap(W => siteBoxes(W, geo[W.id])), ...(plan.props ?? []).map(propBox)];
-      const hl = Math.hypot(HOME_DIR.x, HOME_DIR.z), hx = HOME_DIR.x / hl, hz = HOME_DIR.z / hl, sinE = HOME_DIR.y;
-      const pts = bs.flatMap(b => [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1]]);
-      const us = pts.map(([x, z]) => x * hz - z * hx), vs = pts.map(([x, z]) => x * hx + z * hz);
-      const u0 = Math.min(...us), u1 = Math.max(...us), v0 = Math.min(...vs), v1 = Math.max(...vs); const uc = (u0 + u1) / 2, vc = (v0 + v1) / 2;
-      // el cartel de cada depósito sobresale arriba: se deja aire de más en lo alto
-      return { target: new THREE.Vector3(uc * hz + vc * hx, 0, -uc * hx + vc * hz), zoom: Math.max(1.2, Math.min(w / (u1 - u0 + 24), h / ((v1 - v0) * sinE + 60))), dir: HOME_DIR };
+      // todo lo construido (terrenos de los depósitos y elementos del predio, a nivel del piso y a la altura de techos y
+      // carteles) encuadrado exacto con la perspectiva real de la cámara estándar
+      const key = [w, h, W, H].join('x'); const hit = fitCache.get(key); if (hit) return hit;
+      const bs = [...p.ds.warehouses.flatMap(Wh => siteBoxes(Wh, geo[Wh.id])), ...(plan.props ?? []).map(propBox)];
+      const pts = bs.flatMap(b => [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1]]).flatMap(([x, z]) => [new THREE.Vector3(x, 0, z), new THREE.Vector3(x, 12, z)]);
+      const xs = bs.flatMap(b => [b.x0, b.x1]); for (const x of [Math.min(...xs), Math.max(...xs)]) pts.push(new THREE.Vector3(x, 0, ROAD_Z + 9)); // la avenida, a la vista
+      for (const Wh of p.ds.warehouses) pts.push(new THREE.Vector3(geo[Wh.id].x, Wh.layout.building.h + 16, geo[Wh.id].z)); // carteles
+      const fr = fitFrame(pts, HOME_DIR, w, h, W ?? w, H ?? h); fitCache.set(key, fr); return fr;
     }
     const g = geo[single.id]; const b = single.layout.building;
     // el depósito protagonista: fachada, muelles y patio ocupan la pantalla (la cámara lo mira desde su calle)
@@ -893,7 +914,7 @@ export function WarehouseScene(p: SceneProps) {
     return { cx: (Math.min(...xs) + Math.max(...xs)) / 2, cz: (Math.min(...zs) + Math.max(...zs)) / 2 + 10, half: (Math.max(...xs) - Math.min(...xs)) / 2 + 70 };
   }, [single, geo, p.ds.warehouses]);
   const dbg = useMemo(() => (import.meta.env.DEV ? new URLSearchParams(location.search) : new URLSearchParams()), []);
-  const effects = [T.ao && <N8AO key="ao" aoRadius={3} distanceFalloff={1.2} intensity={2.2} color="#16213A" halfRes quality="performance" />, T.smaa && <SMAA key="aa" />, T.fxaa && <FXAA key="fx" />, !dbg.has('noblur') && <MotionBlur key="mb" />, T.tilt && <TiltShift2 key="ts" blur={0.07} taper={0.6} start={[0, 0.55]} end={[1, 0.55]} samples={6} />, <ToneMapping key="tm" mode={ToneMappingMode.NEUTRAL} />].filter(Boolean) as JSX.Element[];
+  const effects = [T.ao && <N8AO key="ao" aoRadius={3} distanceFalloff={1.2} intensity={2.2} color="#16213A" halfRes quality="performance" />, T.smaa && <SMAA key="aa" />, T.fxaa && <FXAA key="fx" />, !dbg.has('noblur') && T.name !== 'medio' && <MotionBlur key="mb" />, T.tilt && <TiltShift2 key="ts" blur={0.07} taper={0.6} start={[0, 0.55]} end={[1, 0.55]} samples={6} />, <ToneMapping key="tm" mode={ToneMappingMode.NEUTRAL} />, <HueSaturation key="hs" saturation={0.2} />, <BrightnessContrast key="bc" contrast={0.06} />].filter(Boolean) as JSX.Element[];
 
   return (
     <><Canvas shadows={dbg.has('nosh') ? false : 'percentage'} frameloop={animated ? 'always' : 'demand'} dpr={dbg.has('dpr') ? Number(dbg.get('dpr')) : T.dpr} camera={{ fov: FOV, near: 1, far: 4000, position: [300, 240, 310] }}
@@ -904,7 +925,7 @@ export function WarehouseScene(p: SceneProps) {
       <fog attach="fog" args={[STUDIO_EDGE, 400, 1400]} />
       {T.env && !dbg.has('noenv') && <Env />}
       {/* luz envolvente de estudio: cielo cálido + rebote frío del piso, y un relleno ambiente parejo */}
-      <hemisphereLight args={['#FFFEFB', '#E4EAF5', T.env ? 1.25 : 1.85]} />
+      <hemisphereLight args={['#FFFFFF', '#E4EAF5', T.env ? 1.25 : 1.85]} />
       <ambientLight intensity={0.28} color="#FFFFFF" />
       <Sun cx={sh.cx} cz={sh.cz} half={sh.half} mapSize={T.shadow} />
       <directionalLight position={[-80, 60, -50]} intensity={0.35} color="#DCE6FF" />

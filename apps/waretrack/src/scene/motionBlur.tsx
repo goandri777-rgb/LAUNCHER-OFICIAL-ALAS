@@ -28,6 +28,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
 class CameraMotionBlur extends Effect {
   constructor() {
     super('CameraMotionBlur', frag, {
+      // OJO: en calidad media (SMAA + TiltShift2, sin AO) la escena salía en blanco (bucle framebuffer-textura): ahí no se usa
       attributes: EffectAttribute.DEPTH,
       uniforms: new Map<string, THREE.Uniform>([['uPrevVP', new THREE.Uniform(new THREE.Matrix4())], ['uInvVP', new THREE.Uniform(new THREE.Matrix4())], ['uAmt', new THREE.Uniform(0)]]),
     });
