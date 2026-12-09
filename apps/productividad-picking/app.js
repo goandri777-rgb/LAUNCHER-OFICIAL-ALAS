@@ -2155,12 +2155,11 @@
         '<span class="tlm-s__l"><i></i></span>' +
         '<span class="tlm-s__t">' + esc(f.t[1]) + '<small>' + (mx ? 'la que más demora' : f.lento != null ? 'hasta ' + tiempo(f.lento, true) : '') + '</small></span></div>' + nodo(i + 1);
     });
-    var call = tMax && tot ? '<div class="tlm-call" data-etapa="' + tMax.t[0] + '" role="button" tabindex="0"><span class="tlm-call__i">' + STG_ICO[tMax.t[0]] + '</span><span>Lo que más demora es <b>' + esc(tMax.t[1].toLowerCase()) + '</b> (' + esc(tMax.t[2]) + '): <b>' + tiempo(tMax.med) + '</b>, el <b>' + pf(pc(tMax), 0) + '</b> del recorrido de un pedido.</span><em>Ver pedidos ' + SV('<path d="M9 6l6 6-6 6"/>') + '</em></div>' : '';
     var mix = '<div class="tlm-mix">' + filas.map(function (f) {
       var w = pc(f); return '<span data-etapa="' + f.t[0] + '" data-w="' + w.toFixed(1) + '" class="' + (f === tMax ? 'is-max' : '') + '" style="--c:' + f.t[3] + '" title="' + esc(f.t[1]) + ': ' + pf(w, 0) + '">' + (w >= 9 ? pf(w, 0) : '') + '</span>';
     }).join('') + '</div>';
     return '<div class="ot-card tlm-card" id="tpEtapas"><div class="ot-card__h"><h3>¿En qué etapa se tarda más?</h3><small>tiempo habitual de un pedido · ' + esc(periodoLbl()) + ' · tocá una etapa para ver sus pedidos</small></div>' +
-      call + '<div class="tlm">' + html + '</div>' +
+      '<div class="tlm">' + html + '</div>' +
       '<div class="tlm-mixh">Cómo se reparte el tiempo</div>' + mix +
       '<div class="cfg-wrap">' + btnConfigHorario() + '</div></div>';
   }
@@ -2190,7 +2189,6 @@
       gsap.from('#tpEtapas', { opacity: 0, y: 16, duration: .45, delay: .15, ease: 'power3.out', clearProps: 'transform,opacity' });
       gsap.from('#tpEtapas .tlm-n, #tpEtapas .tlm-s', { opacity: 0, y: 10, duration: .35, stagger: .05, delay: .25, ease: 'power3.out', clearProps: 'transform,opacity' });
       gsap.fromTo('#tpEtapas .tlm-s__l i', { scaleX: 0 }, { scaleX: 1, transformOrigin: '0 50%', duration: .5, stagger: .07, delay: .35, ease: 'power2.out', clearProps: 'transform' });
-      gsap.from('#tpEtapas .tlm-call', { opacity: 0, y: -6, duration: .4, delay: .7, ease: 'power3.out', clearProps: 'transform,opacity' });
     }
   }
 

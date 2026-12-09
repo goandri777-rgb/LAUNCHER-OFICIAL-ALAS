@@ -3244,13 +3244,6 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--alas-bg);color:va
 
 /* Tiempos: línea de tiempo del mes */
 .tlm-card{margin-top:18px}
-.tlm-call{display:flex;align-items:center;gap:12px;margin:2px 0 18px;padding:11px 14px;border-radius:12px;background:#FEF2F2;border:1px solid #FECACA;color:#7F1D1D;font-size:13px;line-height:1.45;cursor:pointer;transition:box-shadow .18s,transform .18s var(--ease)}
-.tlm-call:hover,.tlm-call:focus-visible{outline:none;box-shadow:0 6px 18px rgba(220,38,38,.16);transform:translateY(-1px)}
-.tlm-call b{color:#B91C1C;font-weight:800}
-.tlm-call__i{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#DC2626;color:#fff;box-shadow:0 6px 14px rgba(220,38,38,.3)}
-.tlm-call__i svg{width:18px;height:18px}
-.tlm-call em{margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:2px;font-style:normal;font-size:12px;font-weight:800;color:#B91C1C;white-space:nowrap}
-.tlm-call em svg{width:14px;height:14px}
 .tlm{display:flex;align-items:flex-start;padding:4px 2px 2px}
 .tlm-n{flex:none;width:92px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:7px;padding-top:30px}
 .tlm-n i{display:grid;place-items:center;width:44px;height:44px;border-radius:13px;background:#0B4F8A;color:#fff;box-shadow:0 6px 14px rgba(11,79,138,.25)}
