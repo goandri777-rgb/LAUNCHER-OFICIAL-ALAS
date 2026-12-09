@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Boxes as BoxesIcon, ClipboardList, Eye, EyeOff, Home, Layers3, Minus, Plus, RotateCcw, RotateCw, Truck, Forklift as ForkliftIcon, ArrowRight, Check, MapPin, DoorOpen, Clock3, User as UserIcon, Play, Pause, Camera, Undo2 } from 'lucide-react';
-import { forgetCamView, useCamViews } from '../scene/camView';
+import { Boxes as BoxesIcon, ClipboardList, Eye, EyeOff, Home, Layers3, Minus, Plus, RotateCcw, RotateCw, Truck, Forklift as ForkliftIcon, ArrowRight, Check, MapPin, DoorOpen, Clock3, User as UserIcon, Play, Pause } from 'lucide-react';
 import { WarehouseScene, type CamCmd } from '../scene/Scene';
 import { useStore, usePeriod } from '../data/store';
 import { useStatusMaps } from '../data/hooks';
@@ -15,20 +14,9 @@ import { ARRIVING, PHASE_LABEL, PHASE_TONE, inWords, opForklifts, truckSim, useS
 
 const FILTERS: StockStatus[] = ['SOBRESTOCK', 'BAJA', 'SIN_MOVIMIENTO', 'ALTA', 'CRITICO'];
 
-/** Controles de cámara. Con scope: "Guardar vista" deja la cámara actual como inicio de esa vista (general o depósito)
- *  y, si hay una guardada, "Volver al inicio original" la borra. */
-export function SceneControls({ onCmd, scope }: { onCmd: (k: CamCmd['kind']) => void; scope?: string }) {
-  const saved = !!useCamViews()[scope ?? ''] && !!scope; const [ok, setOk] = useState(false);
-  useEffect(() => { if (!ok) return; const t = setTimeout(() => setOk(false), 1800); return () => clearTimeout(t); }, [ok]);
-  const cls = 'grid h-9 w-9 place-items-center rounded-lg transition active:scale-95';
-  const b = (k: CamCmd['kind'], icon: React.ReactNode, t: string) => <button key={k} title={t} aria-label={t} onClick={() => onCmd(k)} className={`${cls} text-ink-700 hover:bg-ink-100`}>{icon}</button>;
-  return <div data-anim className="flex flex-col gap-0.5 rounded-2xl bg-white/95 p-1 shadow-card ring-1 ring-ink-200">{b('in', <Plus size={17} />, 'Acercar')}{b('out', <Minus size={17} />, 'Alejar')}{b('left', <RotateCcw size={16} />, 'Girar a la izquierda')}{b('right', <RotateCw size={16} />, 'Girar a la derecha')}{b('reset', <Home size={16} />, saved ? 'Volver a la vista guardada' : 'Volver al inicio')}
-    {scope && <>
-      <span className="mx-2 my-0.5 h-px bg-ink-200" />
-      <button title={ok ? 'Vista guardada' : 'Guardar esta vista como inicio'} aria-label="Guardar esta vista como inicio" onClick={() => { onCmd('save'); setOk(true); }} className={`${cls} ${ok ? 'bg-emerald-50 text-emerald-600' : 'text-ink-700 hover:bg-ink-100'}`}>{ok ? <Check size={16} /> : <Camera size={16} />}</button>
-      {saved && <button title="Volver al inicio original (borra la vista guardada)" aria-label="Volver al inicio original" onClick={() => forgetCamView(scope)} className={`${cls} text-ink-500 hover:bg-ink-100`}><Undo2 size={16} /></button>}
-    </>}
-  </div>;
+export function SceneControls({ onCmd }: { onCmd: (k: CamCmd['kind']) => void }) {
+  const b = (k: CamCmd['kind'], icon: React.ReactNode, t: string) => <button key={k} title={t} onClick={() => onCmd(k)} className="grid h-9 w-9 place-items-center rounded-lg text-ink-700 transition hover:bg-ink-100 active:scale-95">{icon}</button>;
+  return <div data-anim className="flex flex-col gap-0.5 rounded-2xl bg-white/95 p-1 shadow-card ring-1 ring-ink-200">{b('in', <Plus size={17} />, 'Acercar')}{b('out', <Minus size={17} />, 'Alejar')}{b('left', <RotateCcw size={16} />, 'Girar a la izquierda')}{b('right', <RotateCw size={16} />, 'Girar a la derecha')}{b('reset', <Home size={16} />, 'Volver al inicio')}</div>;
 }
 
 /** Controles de la simulación DEMO: iniciar / pausar / reiniciar. En pausa la escena deja de redibujarse. */
@@ -87,7 +75,7 @@ export function MapPage() {
           {visible && <button onClick={() => setVisible(null)} className="rounded-full bg-ink-900 px-2.5 py-1 text-[11.5px] font-semibold text-white">Mostrar todo</button>}
         </div></Enter>}
       </div>
-      <div className="absolute right-[372px] top-[124px] max-xl:right-4 max-xl:top-[204px]"><SceneControls scope={scope} onCmd={k => setCmd(c => ({ n: c.n + 1, kind: k }))} /></div>
+      <div className="absolute right-[372px] top-[124px] max-xl:right-4 max-xl:top-[204px]"><SceneControls onCmd={k => setCmd(c => ({ n: c.n + 1, kind: k }))} /></div>
       <aside data-anim className="absolute right-4 top-[124px] max-h-[calc(100%-140px)] w-[344px] overflow-y-auto rounded-2xl bg-white/95 shadow-card ring-1 ring-ink-200 max-xl:hidden">
         <Enter k={panelKey} from="right">
           {sel ? <Inspector k={sel} onClose={() => set({ mapSel: null })} /> : single ? <SitePanel wh={scope as WarehouseId} /> : <OverviewPanel />}
