@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Factory, Warehouse } from 'lucide-react';
 import { planOf, propName } from '../scene/yard';
+import { factoryStock } from '../domain/factory';
 import { Boxes as BoxesIcon, ClipboardList, Eye, EyeOff, Home, Layers3, Minus, Plus, RotateCcw, RotateCw, Truck, Forklift as ForkliftIcon, ArrowRight, Check, MapPin, DoorOpen, User as UserIcon, Play, Pause } from 'lucide-react';
 import { WarehouseScene, type CamCmd } from '../scene/Scene';
 import { useStore, usePeriod } from '../data/store';
@@ -114,7 +115,7 @@ function TopCards() {
   </div>;
   return <div className="pointer-events-none absolute left-0 right-[372px] top-[124px] flex justify-center px-4 max-xl:hidden 2xl:right-0">
     <div data-anim className="pointer-events-auto flex divide-x divide-ink-100 rounded-2xl bg-white/95 shadow-card ring-1 ring-ink-200">
-      {item(<BoxesIcon size={18} />, 'Stock', <CountUp v={units} />, <>unidades · {used}/{locs} ubicaciones</>)}
+      {item(<BoxesIcon size={18} />, 'Stock en depósitos', <CountUp v={units} />, <>unidades · {used}/{locs} ubicaciones</>)}
       {item(<Truck size={18} />, 'Camiones en planta', <CountUp v={onSite} />, arriving ? <span className="font-semibold text-brand-600">{arriving} ingresando</span> : 'en muelles')}
       {item(<ArrowRight size={18} />, 'Traslados activos', <CountUp v={trf.length} />, <>{transit} en tránsito</>)}
       {item(<ClipboardList size={18} />, 'Trabajos activos', <CountUp v={ds.works.filter(w => inS(w.warehouseId) && ['pendiente', 'asignado', 'proceso'].includes(w.status)).length} />, 'pendientes y en proceso', 'max-2xl:hidden')}
@@ -246,7 +247,7 @@ function Stat({ l, v, s, bar }: { l: string; v: string; s?: string; bar?: number
 function OverviewPanel() {
   const ds = useStore(s => s.ds); const set = useStore(s => s.set); const c1 = useWhCtx('CEN'), c2 = useWhCtx('LSB');
   const rows = useMemo(() => ([['CEN', c1], ['LSB', c2]] as const).map(([wh, c]) => { const as = ds.products.map(p => analyze(c, p)); return { wh, units: as.reduce((a, x) => a + x.stock.onHand, 0), value: as.reduce((a, x) => a + (x.value ?? 0), 0), over: as.filter(a => a.status === 'SOBRESTOCK').length, overV: as.reduce((a, x) => a + (x.status === 'SOBRESTOCK' ? x.overValue ?? 0 : 0), 0), crit: as.filter(a => a.status === 'CRITICO').length }; }), [ds.products, c1, c2]);
-  const props = useMemo(() => planOf(ds).props ?? [], [ds]); const fabs = props.filter(p => p.kind === 'fabrica');
+  const props = useMemo(() => planOf(ds).props ?? [], [ds]); const fabs = props.filter(p => p.kind === 'fabrica'); const fab = factoryStock(ds.mode);
   const total = rows.reduce((a, r) => a + r.units, 0);
   const pctOf = (u: number) => (total ? Math.round((u / total) * 100) : 0);
   const kv = (l: string, v: React.ReactNode, tone = 'text-ink-900') => <><span className="text-ink-500">{l}</span><b className={`text-right tabular-nums ${tone}`}>{v}</b></>;
@@ -262,14 +263,15 @@ function OverviewPanel() {
       <div className="wt-track mt-1 h-1.5 overflow-hidden rounded-full bg-ink-100"><Meter frac={total ? r.units / total : 0} /></div>
       <div className="mt-1.5 grid grid-cols-2 gap-x-2 gap-y-1 text-[12px]">{kv('Valor a costo', gs(r.value))}{kv('Sobrestock', `${r.over} · ${gs(r.overV)}`, r.over ? 'text-orange-600' : 'text-ink-900')}{kv('Críticos', r.crit, r.crit ? 'text-red-600' : 'text-ink-900')}</div>
     </button>)}
-    {fabs.map(f => <div key={f.id} className="mt-2.5 rounded-2xl bg-white p-3 ring-1 ring-ink-200">
+    {fabs.map(f => <div key={f.id} className="mt-3 rounded-2xl bg-white p-3 ring-1 ring-ink-200">
       <div className="flex items-center gap-2.5"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl wt-icon text-brand-600"><Factory size={17} /></span>
         <span className="min-w-0 flex-1"><b className="block text-[14px] leading-tight text-ink-900">{fabs.length > 1 ? propName(f, props) : 'Fábrica'}</b><span className="text-[10.5px] font-semibold uppercase tracking-wide text-ink-400">Almacén de fábrica</span></span>
-        <Pill>Sin datos</Pill></div>
-      <div className="mt-2.5 flex items-baseline justify-between"><span className="text-[11.5px] text-ink-500">Unidades</span><b className="text-[15px] text-ink-300">—</b></div>
-      <div className="wt-track mt-1 h-1.5 rounded-full bg-ink-100" />
-      <div className="mt-1.5 grid grid-cols-2 gap-x-2 gap-y-1 text-[12px]">{kv('Valor a costo', '—', 'text-ink-300')}{kv('Sobrestock', '—', 'text-ink-300')}{kv('Críticos', '—', 'text-ink-300')}</div>
-      <p className="mt-1.5 text-[11px] text-ink-400">Stock de fábrica todavía no conectado.</p>
+        {fab ? <Pill tone="amber">DEMO</Pill> : <Pill>Sin datos</Pill>}</div>
+      <div className="mt-2.5 flex items-baseline justify-between"><span className="text-[11.5px] text-ink-500">Unidades</span><b className={`text-[15px] tabular-nums ${fab ? 'text-ink-900' : 'text-ink-300'}`}>{fab ? <Count v={fab.units} fmt={n0} /> : '—'}</b></div>
+      <div className="mt-1.5 grid grid-cols-2 gap-x-2 gap-y-1 text-[12px]">{fab
+        ? <>{kv('Valor a costo', gs(fab.value))}{kv('Sobrestock', `${fab.over} · ${gs(fab.overV)}`, fab.over ? 'text-orange-600' : 'text-ink-900')}{kv('Críticos', fab.crit, fab.crit ? 'text-red-600' : 'text-ink-900')}</>
+        : <>{kv('Valor a costo', '—', 'text-ink-300')}{kv('Sobrestock', '—', 'text-ink-300')}{kv('Críticos', '—', 'text-ink-300')}</>}</div>
+      <p className="mt-1.5 text-[11px] text-ink-400">{fab ? 'Datos de ejemplo: el stock real de fábrica todavía no está conectado.' : 'Stock de fábrica todavía no conectado.'}</p>
     </div>)}
   </div>;
 }

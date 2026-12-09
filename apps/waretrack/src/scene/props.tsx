@@ -12,6 +12,8 @@ import { Html } from '@react-three/drei';
 import { Factory as FactoryIcon } from 'lucide-react';
 import { Box, Cyl, ForkliftModel, PAL, Plane, Round, TruckModel } from './models';
 import { Pop } from '../ui/motion';
+import { MapTag, TagStat } from './tag';
+import { factoryStock } from '../domain/factory';
 import { blueWallTex, brickTex, whiteWallTex } from './textures';
 import { TOY, factoryApron, propName, propRot, wallGaps } from './yard';
 import { DockCanopy, GableRoof, WaterTower } from './architecture';
@@ -19,7 +21,7 @@ import { DockCanopy, GableRoof, WaterTower } from './architecture';
 const GLASS = '#86ABF5', SLAB = '#F6F8FC';
 
 /** pins: cartel de cada almacén de fábrica (solo en la vista general, como los de los depósitos). */
-export function Props({ plan, pins = false }: { plan: SitePlan; pins?: boolean }) {
+export function Props({ plan, pins = false, mode = 'real' }: { plan: SitePlan; pins?: boolean; mode?: 'demo' | 'real' }) {
   const ps = plan.props ?? []; if (!ps.length) return null;
   return <>
     <Batch>{[...ps].sort((a, b) => Number(b.kind === 'pasto') - Number(a.kind === 'pasto')).map(p => (
@@ -28,7 +30,7 @@ export function Props({ plan, pins = false }: { plan: SitePlan; pins?: boolean }
       </group>))}
     </Batch>
     {ps.filter(p => p.kind === 'fabrica').map(p => <group key={'v' + p.id} position={[p.x, 0, p.z]} rotation={[0, propRot(p, plan), 0]}><FactoryFleet w={p.w} d={p.d} />
-      {pins && <FactoryPin p={p} name={propName(p, ps).replace('Almacén de fábrica', 'Fábrica')} />}</group>)}
+      {pins && <FactoryPin p={p} mode={mode} name={propName(p, ps).replace('Almacén de fábrica', 'Fábrica')} />}</group>)}
   </>;
 }
 
@@ -208,17 +210,11 @@ function FlatbedTruck() {
 
 /** Cartel del almacén de fábrica: mismo lenguaje que el de los depósitos, pero mínimo (ícono, tipo y nombre).
  *  Sin unidades ni alertas: la fábrica no tiene stock cargado en el sistema, y no se inventan datos. */
-function FactoryPin({ p, name }: { p: PlanProp; name: string }) {
-  const { bz, h, bd } = factoryLayout(p.w, p.d);
-  return <Html position={[0, h + bd * 0.06 + 6, bz]} center zIndexRange={[40, 0]}><Pop origin="bottom center" items={false} className="pointer-events-none flex flex-col items-center">
-    <span className="flex items-center gap-2.5 whitespace-nowrap rounded-2xl bg-brand-600 py-1.5 pl-1.5 pr-3.5 text-white shadow-pill ring-1 ring-white/25">
-      <span className="grid h-7 w-7 place-items-center rounded-xl bg-white/15"><FactoryIcon size={15} strokeWidth={2.2} /></span>
-      <span>
-        <span className="block text-[9px] font-extrabold uppercase tracking-[0.14em] text-white/60">Almacén</span>
-        <span className="block text-[14px] font-extrabold leading-tight">{name}</span>
-      </span>
-    </span>
-    <span className="-mt-1.5 h-3 w-3 rotate-45 bg-brand-600" />
+function FactoryPin({ p, name, mode }: { p: PlanProp; name: string; mode: 'demo' | 'real' }) {
+  const { bz, h, bd } = factoryLayout(p.w, p.d); const st = factoryStock(mode);
+  return <Html position={[0, h + bd * 0.06 + 6, bz]} center zIndexRange={[40, 0]}><Pop origin="bottom center" items={false} className="pointer-events-none">
+    <MapTag icon={<FactoryIcon size={17} />} over="Almacén de fábrica" name={name} demo={!!st}
+      stats={st ? <><TagStat v={<b className="text-ink-900">{st.units.toLocaleString('es-PY')} u.</b>} />{st.over > 0 && <TagStat dot="bg-amber-400" v={`${st.over} sobrestock`} />}{st.crit > 0 && <TagStat dot="bg-red-500" v={`${st.crit} críticos`} />}</> : <TagStat v="Sin datos" />} />
   </Pop></Html>;
 }
 

@@ -24,6 +24,8 @@ import { arrowTex, asphaltTex, blueWallTex, cartonTex, crateTex, doorTex, floorT
 import { Batch, TOY_METAL, TOY_ROUGH, UNIT_PLANE, basicMat, lamMat, setCheap, setMetalScale, stdMat, useCheap } from './batch';
 import { Blob, Bollard, Box, Cyl, Dumpster, ForkliftModel, PAL, PalletModel, Pin, Plane, RB, REG, Round, SelectBox, TruckModel } from './models';
 import { PHASE_LABEL, SIM, opForklifts, simNow, transitSim, transitsOf, truckDrive, truckSim, useSimPlaying } from './sim';
+import { MapTag, TagStat } from './tag';
+import { Warehouse as WarehouseIcon } from 'lucide-react';
 import { CROSS, CROSS_W, ROAD_Z, SITE_BACK, SITE_PAD, TOY, WALK, mainProf, planOf, poseOn, propBox, roundIsland, roundPave, siteBoxes, siteGeo, toWorld, transitRoute, type Box as SiteBox, type SiteGeo } from './yard';
 import { DockCanopy, GableRoof, WaterTower, roofRise, styleOf } from './architecture';
 import { PerfProbe } from './perf';
@@ -586,21 +588,9 @@ function SitePin({ p, W, y }: { p: SceneProps; W: Warehouse; y: number }) {
   const wh = W.id; let units = 0; for (const b of p.ds.balances) if (b.warehouseId === wh) units += b.qty;
   const st = p.status[wh]; let over = 0, crit = 0; st?.forEach(s => { if (s === 'SOBRESTOCK') over++; if (s === 'CRITICO') crit++; });
   const name = wh === 'CEN' ? 'Central' : 'Luque-Sanber';
-  return <Html position={[0, y, 0]} center zIndexRange={[40, 0]}><Pop origin="bottom center" items={false} className="flex flex-col items-center">
-    <button onClick={() => p.onSelect('site:' + wh)} title={`Entrar a ${W.name}`}
-      className="group flex items-center gap-3 whitespace-nowrap rounded-2xl bg-brand-600 py-2 pl-3.5 pr-2.5 text-left text-white shadow-pill ring-1 ring-white/25 transition-colors hover:bg-brand-500">
-      <span>
-        <span className="block text-[9.5px] font-extrabold uppercase tracking-[0.14em] text-white/60">Depósito</span>
-        <span className="block text-[15px] font-extrabold leading-tight">{name}</span>
-        <span className="mt-1 flex items-center gap-1.5 text-[10.5px] font-bold">
-          <span className="rounded-full bg-white/15 px-2 py-px">{units.toLocaleString('es-PY')} u.</span>
-          {over > 0 && <span className="rounded-full bg-amber-400 px-2 py-px text-amber-950">{over} sobrestock</span>}
-          {crit > 0 && <span className="rounded-full bg-red-500 px-2 py-px">{crit} críticos</span>}
-        </span>
-      </span>
-      <span className="grid h-7 w-7 place-items-center rounded-xl bg-white/15 transition-transform group-hover:translate-x-0.5">›</span>
-    </button>
-    <span className="-mt-1.5 h-3 w-3 rotate-45 bg-brand-600" />
+  return <Html position={[0, y, 0]} center zIndexRange={[40, 0]}><Pop origin="bottom center" items={false}>
+    <MapTag icon={<WarehouseIcon size={17} />} over={`Depósito · ${wh === 'CEN' ? 'WH-01' : 'WH-02'}`} name={name} onClick={() => p.onSelect('site:' + wh)} title={`Entrar a ${W.name}`}
+      stats={<><TagStat v={<b className="text-ink-900">{units.toLocaleString('es-PY')} u.</b>} />{over > 0 && <TagStat dot="bg-amber-400" v={`${over} sobrestock`} />}{crit > 0 && <TagStat dot="bg-red-500" v={`${crit} críticos`} />}</>} />
   </Pop></Html>;
 }
 
@@ -949,7 +939,7 @@ export function WarehouseScene(p: SceneProps) {
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow position={[sh.cx, -0.02, sh.cz]} geometry={UNIT_PLANE} scale={[2400, 2400, 1]} material={lamMat('#FFFFFF', studioFloorTex())} />
       {p.ds.warehouses.map(W => <Site key={W.id} p={ps} W={W} detail={p.scope === W.id} actors={!single || p.scope === W.id} g={geo[W.id]} forkMap={forkMap} baked={T.shadow === 0} />)}
       <Streets plan={plan} geo={geo} />
-      <Props plan={plan} pins={!single} />
+      <Props plan={plan} pins={!single} mode={p.ds.mode} />
       <TransitTrucks ds={p.ds} sel={p.selected} onSelect={p.onSelect} />
       {route && <Route r={route} />}
       <CameraRig cmd={p.cmd} home={home} panel={p.panelRight} bottom={p.panelBottom} top={p.panelTop} selected={p.selected} routeFrame={routeFrame} />
