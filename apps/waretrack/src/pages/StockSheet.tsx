@@ -1,0 +1,159 @@
+/* Stock del depósito al entrar desde el mapa (pedido del usuario, 9 dic 2026): cuando la cámara termina de acercarse al
+ * depósito, la escena se apaga detrás de un velo y sube un panel ancho con el stock por ubicación. "Volver al mapa"
+ * lo achica y la cámara se aleja a la vista general al mismo tiempo; "Ver en 3D" lo cierra y deja el depósito en 3D.
+ * Todo con datos reales del dataset: estado = el mismo análisis del resto del sistema; la barra compara el stock del
+ * producto en el depósito con su stock objetivo (si no hay historial suficiente no hay objetivo y se dice). */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Box as BoxIcon, Download, MapPin, Search, X } from 'lucide-react';
+import { useStore, usePeriod } from '../data/store';
+import { analyze, makeCtx, STATUS_META, iso, addDays, type ProductAnalysis, type StockStatus } from '../domain/calc';
+import type { WarehouseId } from '../domain/types';
+import { StatusBadge, fdate, gs, n0, whName } from '../ui/kit';
+import { CLEAR, Count, EASE, gsap, reduced, useSlidePill } from '../ui/motion';
+import { exportXlsx } from '../data/importers';
+
+const ORDER: StockStatus[] = ['CRITICO', 'SOBRESTOCK', 'ALTA', 'NORMAL', 'BAJA', 'SIN_MOVIMIENTO', 'SIN_HISTORIAL'];
+const SEV: Record<StockStatus, number> = { CRITICO: 0, SOBRESTOCK: 1, BAJA: 2, SIN_MOVIMIENTO: 3, ALTA: 4, NORMAL: 5, SIN_HISTORIAL: 6 };
+const PER = 10;
+
+export interface SheetCtl { exit: (then: () => void) => void; exiting: boolean }
+
+interface Row { id: string; pid: string; code: string; name: string; uom: string; loc: string | null; zone: string; qty: number; reserved: number; blocked: number; a: ProductAnalysis; last: string | null }
+
+export function StockSheet({ wh, ctl, onBack, onView3D }: { wh: WarehouseId; ctl: React.MutableRefObject<SheetCtl | null>; onBack: () => void; onView3D: () => void }) {
+  const ds = useStore(s => s.ds); const set = useStore(s => s.set); const period = usePeriod();
+  const W = ds.warehouses.find(w => w.id === wh)!;
+  const ctx = useMemo(() => makeCtx(ds, wh, period), [ds, wh, period]);
+  const { rows, units, value, locs, used, pend, overV } = useMemo(() => {
+    const an = new Map<string, ProductAnalysis>(); const prod = new Map(ds.products.map(p => [p.id, p]));
+    const locOf = new Map(ds.locations.map(l => [l.id, l])); const zoneOf = new Map(ds.zones.map(z => [z.id, z.name]));
+    const last = new Map<string, string>(); for (const m of ds.movements) if (m.warehouseId === wh && (last.get(m.productId) ?? '') < m.date) last.set(m.productId, m.date);
+    const rows: Row[] = ds.balances.filter(b => b.warehouseId === wh && b.qty > 0).map(b => {
+      const p = prod.get(b.productId)!; let a = an.get(p.id); if (!a) { a = analyze(ctx, p); an.set(p.id, a); }
+      const l = b.locationId ? locOf.get(b.locationId) : undefined;
+      return { id: b.id, pid: p.id, code: p.code, name: p.description, uom: p.uom, loc: l?.code ?? null, zone: l ? zoneOf.get(l.zoneId) ?? '' : 'Recepción', qty: b.qty, reserved: b.reserved, blocked: b.blocked, a, last: last.get(p.id) ?? null };
+    });
+    const uniq = [...an.values()];
+    return {
+      rows, units: rows.reduce((s, r) => s + r.qty, 0), value: uniq.reduce((s, a) => s + (a.value ?? 0), 0), overV: uniq.reduce((s, a) => s + (a.status === 'SOBRESTOCK' ? a.overValue ?? 0 : 0), 0),
+      locs: ds.locations.filter(l => l.warehouseId === wh).length, used: new Set(rows.filter(r => r.loc).map(r => r.loc)).size, pend: rows.filter(r => !r.loc).reduce((s, r) => s + r.qty, 0),
+    };
+  }, [ds, wh, ctx]);
+  const prodCount = (s: StockStatus) => new Set(rows.filter(r => r.a.status === s).map(r => r.pid)).size;
+
+  const [f, setF] = useState<StockStatus | 'ALL'>('ALL'); const [q, setQ] = useState(''); const [page, setPage] = useState(0);
+  const counts = useMemo(() => { const c = new Map<StockStatus, number>(); for (const r of rows) c.set(r.a.status, (c.get(r.a.status) ?? 0) + 1); return c; }, [rows]);
+  const list = useMemo(() => { const t = q.trim().toLowerCase();
+    return rows.filter(r => (f === 'ALL' || r.a.status === f) && (!t || r.name.toLowerCase().includes(t) || r.code.toLowerCase().includes(t) || (r.loc ?? '').toLowerCase().includes(t)))
+      .sort((a, b) => SEV[a.a.status] - SEV[b.a.status] || Number(!a.loc) - Number(!b.loc) || (a.loc ?? '').localeCompare(b.loc ?? '')); }, [rows, f, q]);
+  const pages = Math.max(1, Math.ceil(list.length / PER)); const pg = Math.min(page, pages - 1); const view = list.slice(pg * PER, pg * PER + PER);
+  useEffect(() => setPage(0), [f, q]);
+
+  // ── animaciones: entrada sincronizada con el final del zoom, salida al volver al mapa ──
+  const veil = useRef<HTMLDivElement>(null), card = useRef<HTMLDivElement>(null), body = useRef<HTMLTableSectionElement>(null);
+  useEffect(() => {
+    const v = veil.current, c = card.current; if (!v || !c) return;
+    const self: SheetCtl = { exiting: false, exit: then => {
+      if (self.exiting) return; self.exiting = true;
+      if (reduced()) { then(); return; }
+      gsap.to(c, { y: 22, scale: 0.94, autoAlpha: 0, filter: 'blur(6px)', duration: 0.26, ease: 'power2.in', overwrite: true }); // se desenfoca la tarjeta (no la escena)
+      gsap.to(v, { autoAlpha: 0, duration: 0.75, ease: EASE.soft, overwrite: true, onComplete: then });
+    } };
+    ctl.current = self;
+    if (!reduced()) {
+      gsap.fromTo(v, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.55, ease: EASE.soft });
+      gsap.fromTo(c, { y: 46, scale: 0.93, autoAlpha: 0, transformOrigin: '50% 30%' }, { y: 0, scale: 1, autoAlpha: 1, duration: 0.7, ease: 'expo.out', clearProps: CLEAR });
+      gsap.fromTo(c.querySelectorAll('[data-in]'), { y: 14, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.5, ease: EASE.out, stagger: 0.05, delay: 0.12, clearProps: CLEAR });
+    }
+    return () => { if (ctl.current === self) ctl.current = null; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // filas: entran escalonadas al abrir, filtrar o cambiar de página (gsap.set + to: nunca clearProps 'all')
+  useEffect(() => {
+    const b = body.current; if (!b || reduced()) return; const tr = b.querySelectorAll('tr');
+    gsap.set(tr, { autoAlpha: 0, y: 8 }); gsap.to(tr, { autoAlpha: 1, y: 0, duration: 0.36, ease: EASE.out, stagger: 0.028, delay: ctl.current && !ctl.current.exiting ? 0 : 0.25, clearProps: CLEAR });
+    b.querySelectorAll<HTMLElement>('[data-bar]').forEach(el => gsap.fromTo(el, { scaleX: 0 }, { scaleX: 1, duration: 0.7, ease: EASE.out, delay: 0.15, transformOrigin: 'left center' }));
+  }, [f, q, pg, wh]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !useStore.getState().sheet) onBack(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onBack]);
+
+  const chips = useSlidePill(f);
+  const today = iso(new Date()), yest = addDays(today, -1);
+  const when = (d: string | null) => (!d ? '—' : d.slice(0, 10) === today ? 'Hoy' : d.slice(0, 10) === yest ? 'Ayer' : fdate(d));
+  const exp = () => exportXlsx(`stock_${W.short || wh}_${today}.xlsx`, [{ name: 'Stock', rows: list.map(r => ({ Código: r.code, Producto: r.name, Ubicación: r.loc ?? 'PENDIENTE DE UBICACIÓN', Zona: r.zone, Cantidad: r.qty, Reservado: r.reserved, Bloqueado: r.blocked, 'Stock del producto en el depósito': r.a.stock.onHand, 'Stock objetivo': r.a.target === null ? 'SIN DATOS' : Math.round(r.a.target), Estado: STATUS_META[r.a.status].label, 'Último movimiento': r.last ?? '' })) }]);
+  const kpi = (l: string, v: React.ReactNode, s?: React.ReactNode, tone = 'text-ink-900') => <div data-in className="rounded-2xl bg-ink-50/80 px-3.5 py-2.5 ring-1 ring-ink-100"><div className="text-[11px] font-semibold text-ink-500">{l}</div><div className={`text-[17px] font-extrabold tabular-nums tracking-tight ${tone}`}>{v}</div>{s && <div className="truncate text-[10.5px] text-ink-400">{s}</div>}</div>;
+
+  return <>
+    {/* velo sobre la escena (sin blur sobre el 3D): la apaga y la empuja al fondo */}
+    <div ref={veil} onClick={onBack} className="absolute inset-0 z-30 bg-[radial-gradient(120%_90%_at_50%_45%,rgba(15,30,55,.16),rgba(15,30,55,.42))]" style={{ visibility: 'hidden' }} />
+    <div ref={card} role="dialog" aria-modal="true" aria-label={`Stock en ${W.name}`} className="absolute left-1/2 top-[150px] bottom-5 z-40 flex w-[min(1180px,calc(100%-40px))] -translate-x-1/2 flex-col overflow-hidden rounded-[22px] bg-white shadow-[0_40px_90px_-30px_rgba(8,24,52,.55)] ring-1 ring-ink-200" style={{ visibility: 'hidden' }}>
+      {/* cabecera */}
+      <div className="flex items-start gap-4 border-b border-ink-100 px-6 pb-4 pt-5">
+        <button data-in onClick={onBack} title="Volver al mapa (Esc)" className="group mt-0.5 flex h-10 items-center gap-1.5 rounded-xl bg-ink-900 px-3 text-[12.5px] font-bold text-white shadow-sm transition hover:bg-brand-700 active:scale-95"><ArrowLeft size={16} className="transition group-hover:-translate-x-0.5" />Mapa</button>
+        <div data-in className="min-w-0 flex-1">
+          <div className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-brand-600">Inventario · Depósito {wh === 'CEN' ? 'WH-01' : 'WH-02'}</div>
+          <div className="text-[22px] font-extrabold leading-tight tracking-tight text-ink-900">Stock en {W.name}</div>
+          <div className="text-[12px] text-ink-500"><b className="text-ink-800">{n0(units)}</b> unidades · <b className="text-ink-800">{used}</b>/{locs} ubicaciones ocupadas{pend > 0 && <> · <span className="text-amber-700">{n0(pend)} u. pendientes de ubicación</span></>}{ds.mode === 'demo' && <span className="ml-2 rounded-full bg-amber-50 px-2 py-px text-[10.5px] font-bold text-amber-700 ring-1 ring-amber-200">DEMO</span>}</div>
+        </div>
+        <div data-in className="flex items-center gap-2">
+          <button onClick={onView3D} className="flex h-10 items-center gap-1.5 rounded-xl px-3 text-[12.5px] font-bold text-ink-700 ring-1 ring-ink-200 transition hover:bg-ink-50 active:scale-95"><BoxIcon size={15} />Ver en 3D</button>
+          <button onClick={exp} disabled={!list.length} className="flex h-10 items-center gap-1.5 rounded-xl px-3 text-[12.5px] font-bold text-ink-700 ring-1 ring-ink-200 transition hover:bg-ink-50 active:scale-95 disabled:opacity-40"><Download size={15} />Exportar</button>
+          <button onClick={onBack} aria-label="Cerrar y volver al mapa" className="grid h-10 w-10 place-items-center rounded-xl text-ink-500 ring-1 ring-ink-200 transition hover:bg-ink-50 hover:text-ink-900 active:scale-95"><X size={17} /></button>
+        </div>
+      </div>
+      {/* indicadores */}
+      <div className="grid grid-cols-5 gap-2.5 px-6 pt-4 max-lg:grid-cols-3">
+        {kpi('Unidades en stock', <Count v={units} fmt={n0} />, `${rows.length} ubicaciones con mercadería`)}
+        {kpi('Valor a costo', gs(value), rows.some(r => r.a.value === null) ? 'hay productos sin valorizar' : 'todo valorizado')}
+        {kpi('Ocupación', `${locs ? Math.round((used / locs) * 100) : 0} %`, `${used} de ${locs} ubicaciones`)}
+        {kpi('Sobrestock', `${prodCount('SOBRESTOCK')} productos`, gs(overV), prodCount('SOBRESTOCK') ? 'text-orange-600' : 'text-ink-900')}
+        {kpi('Stock crítico', `${prodCount('CRITICO')} productos`, 'cobertura bajo el mínimo', prodCount('CRITICO') ? 'text-red-600' : 'text-ink-900')}
+      </div>
+      {/* filtros y búsqueda */}
+      <div data-in className="flex flex-wrap items-center gap-3 px-6 pb-3 pt-4">
+        <div ref={chips as React.RefObject<HTMLDivElement>} className="relative flex flex-wrap items-center gap-1.5">
+          <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-full bg-ink-900" />
+          {(['ALL', ...ORDER.filter(s => counts.get(s))] as const).map(s => { const on = f === s; const m = s === 'ALL' ? null : STATUS_META[s];
+            return <button key={s} data-active={on} onClick={() => setF(s)} className={`relative flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-bold ring-1 transition-colors ${on ? 'text-white ring-transparent' : 'text-ink-700 ring-ink-200 hover:bg-ink-50'}`}>
+              {m && <i className="h-2 w-2 rounded-full" style={{ background: m.color }} />}{m ? m.label : 'Todos'}<span className={`tabular-nums ${on ? 'text-white/70' : 'text-ink-400'}`}>{s === 'ALL' ? rows.length : counts.get(s)}</span></button>; })}
+        </div>
+        <label className="ml-auto flex h-9 w-[280px] items-center gap-2 rounded-xl bg-ink-50 px-3 ring-1 ring-ink-200 focus-within:bg-white focus-within:ring-2 focus-within:ring-brand-400 max-lg:w-full">
+          <Search size={15} className="text-ink-400" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar producto, código o ubicación" className="w-full bg-transparent text-[12.5px] text-ink-900 outline-none placeholder:text-ink-400" />
+          {q && <button onClick={() => setQ('')} aria-label="Borrar búsqueda" className="text-ink-400 hover:text-ink-700"><X size={14} /></button>}
+        </label>
+      </div>
+      {/* tabla */}
+      <div className="min-h-0 flex-1 overflow-auto border-t border-ink-100">
+        <table className="w-full text-[12.5px]">
+          <thead className="sticky top-0 z-10 bg-ink-50/95 text-left text-[10.5px] font-bold uppercase tracking-[0.08em] text-ink-500">
+            <tr><th className="px-6 py-2.5">Producto</th><th className="px-3 py-2.5">Ubicación</th><th className="px-3 py-2.5 text-right">En la ubicación</th><th className="w-[230px] px-3 py-2.5">Stock del producto / objetivo</th><th className="px-3 py-2.5">Estado</th><th className="px-6 py-2.5 text-right">Último mov.</th></tr>
+          </thead>
+          <tbody ref={body} className="divide-y divide-ink-100">
+            {view.map(r => { const m = STATUS_META[r.a.status]; const t = r.a.target; const frac = t ? Math.min(1, r.a.stock.onHand / (t * 1.25)) : 0;
+              return <tr key={r.id} onClick={() => set({ sheet: r.pid })} className="cursor-pointer transition-colors hover:bg-brand-50/50">
+                <td className="px-6 py-2.5"><div className="max-w-[340px] truncate font-bold text-ink-900">{r.name}</div><div className="font-mono text-[10.5px] text-ink-400">{r.code}</div></td>
+                <td className="px-3 py-2.5">{r.loc ? <span className="inline-flex items-center gap-1 rounded-md bg-white px-1.5 py-0.5 font-mono text-[11px] font-bold text-brand-700 ring-1 ring-ink-200">{r.loc}</span> : <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-bold text-amber-700 ring-1 ring-amber-200"><MapPin size={11} />Pendiente</span>}<div className="mt-0.5 text-[10.5px] text-ink-400">{r.zone}</div></td>
+                <td className="px-3 py-2.5 text-right"><b className="tabular-nums text-ink-900">{n0(r.qty)}</b> <span className="text-[11px] text-ink-400">{r.uom}</span>{(r.reserved > 0 || r.blocked > 0) && <div className="text-[10.5px] text-ink-400">{r.reserved > 0 && `${n0(r.reserved)} res.`}{r.reserved > 0 && r.blocked > 0 && ' · '}{r.blocked > 0 && <span className="text-red-600">{n0(r.blocked)} bloq.</span>}</div>}</td>
+                <td className="px-3 py-2.5">{t ? <div className="flex items-center gap-2.5"><span className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-ink-100"><span data-bar className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${frac * 100}%`, background: m.color }} /><i className="absolute inset-y-[-2px] w-px bg-ink-400" style={{ left: '80%' }} title="objetivo" /></span><span className="w-[88px] text-right text-[11px] tabular-nums text-ink-500"><b className="text-ink-800">{n0(r.a.stock.onHand)}</b> / {n0(t)}</span></div> : <span className="text-[11px] text-ink-400">{n0(r.a.stock.onHand)} u. · sin objetivo (falta historial)</span>}</td>
+                <td className="px-3 py-2.5"><StatusBadge s={r.a.status} /></td>
+                <td className="px-6 py-2.5 text-right text-[11.5px] text-ink-500">{when(r.last)}</td>
+              </tr>; })}
+            {!view.length && <tr><td colSpan={6} className="px-6 py-14 text-center text-[13px] text-ink-400">Sin resultados{q && <> para “{q}”</>}.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      {/* pie */}
+      <div className="flex items-center justify-between border-t border-ink-100 px-6 py-3 text-[12px] text-ink-500">
+        <span>Mostrando <b className="text-ink-800">{list.length ? pg * PER + 1 : 0}–{Math.min(list.length, pg * PER + PER)}</b> de <b className="text-ink-800">{list.length}</b> ubicaciones · la barra compara el stock del producto en {whName(wh)} con su objetivo (línea)</span>
+        <div className="flex items-center gap-1">
+          {pageList(pg, pages).map((p, i) => p < 0 ? <span key={'e' + i} className="px-1 text-ink-300">…</span>
+            : <button key={p} onClick={() => setPage(p)} className={`grid h-8 min-w-8 place-items-center rounded-lg px-2 text-[12px] font-bold transition active:scale-95 ${p === pg ? 'bg-ink-900 text-white' : 'text-ink-600 ring-1 ring-ink-200 hover:bg-ink-50'}`}>{p + 1}</button>)}
+        </div>
+      </div>
+    </div>
+  </>;
+}
+/** Páginas a mostrar: primera, última y vecinas de la actual (−1 = puntos suspensivos). */
+function pageList(cur: number, n: number) {
+  if (n <= 7) return Array.from({ length: n }, (_, i) => i);
+  const s = new Set([0, n - 1, cur - 1, cur, cur + 1].filter(p => p >= 0 && p < n)); const a = [...s].sort((x, y) => x - y); const out: number[] = [];
+  a.forEach((p, i) => { if (i && p - a[i - 1] > 1) out.push(-1); out.push(p); }); return out;
+}

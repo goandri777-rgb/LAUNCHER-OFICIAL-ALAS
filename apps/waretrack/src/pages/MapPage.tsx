@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { StockSheet, type SheetCtl } from './StockSheet';
 import { Factory, Warehouse } from 'lucide-react';
 import { planOf, propName } from '../scene/yard';
 import { factoryStock } from '../domain/factory';
-import { Boxes as BoxesIcon, Eye, EyeOff, Home, Layers3, Minus, Plus, RotateCcw, RotateCw, Truck, Forklift as ForkliftIcon, ArrowRight, ArrowLeft, Check, MapPin, DoorOpen, User as UserIcon, Play, Pause, Sun, Moon, Clock3, Camera, Undo2 } from 'lucide-react';
+import { Boxes as BoxesIcon, Eye, EyeOff, Home, Layers3, Minus, Plus, RotateCcw, RotateCw, Truck, Forklift as ForkliftIcon, ArrowRight, ArrowLeft, Check, MapPin, DoorOpen, User as UserIcon, Play, Pause, Sun, Moon, Clock3, Camera, Undo2, Table2 } from 'lucide-react';
 import { forgetCamView, useCamViews } from '../scene/camView';
 import { NIGHT_FROM, NIGHT_TO, useIsNight, useNightMode, type NightMode } from '../scene/night';
 import { WarehouseScene, type CamCmd } from '../scene/Scene';
@@ -66,6 +67,10 @@ export function whOf(ds: Dataset, k: string): WarehouseId | null {
   void n; return null;
 }
 const simOf = (ds: Dataset, t: TruckT) => truckSim(t, ds);
+/** Abre el panel de stock del depósito (desde el panel lateral, ya dentro del depósito en 3D). */
+const OpenStock = createContext<(wh: WarehouseId) => void>(() => {});
+/** Momento del vuelo de la cámara (1,6 s) en que sube el panel de stock: cuando ya casi llegó y está frenando. */
+const SHEET_AT = 1050;
 
 /** El mapa queda montado siempre (armar la escena 3D cuesta 1-2 s de pantalla trabada): con active=false está oculto
  *  y sin dibujar; al volver, la cabecera de datos y el panel entran de nuevo con GSAP. */
@@ -92,12 +97,26 @@ export function MapPage({ active = true }: { active?: boolean }) {
   }, { dependencies: [active] });
   const toggle = (s: StockStatus) => setVisible(v => { const n = new Set(v ?? []); n.has(s) ? n.delete(s) : n.add(s); return n.size ? n : null; });
   const panelKey = sel ?? (single ? 'site' : 'all');
+  // panel de stock: entra al terminar el zoom a un depósito; al volver al mapa sale mientras la cámara se aleja
+  const [sheet, setSheet] = useState<WarehouseId | null>(null); const sheetCtl = useRef<SheetCtl | null>(null); const prevScope = useRef(scope);
+  const closeSheet = useCallback(() => { const c = sheetCtl.current; if (c) c.exit(() => setSheet(null)); else setSheet(null); }, []);
+  useEffect(() => {
+    const was = prevScope.current; prevScope.current = scope;
+    if (!active) { setSheet(null); return; }
+    if (scope === 'ALL') { closeSheet(); return; }
+    if (scope === was) return;
+    const t = setTimeout(() => { set({ mapSel: null }); setSheet(scope as WarehouseId); }, reduced() ? 0 : SHEET_AT); return () => clearTimeout(t);
+  }, [scope, active]); // eslint-disable-line react-hooks/exhaustive-deps
+  const backToMap = useCallback(() => { closeSheet(); set({ scope: 'ALL', mapSel: null }); }, [closeSheet, set]);
+  const view3D = useCallback(() => closeSheet(), [closeSheet]);
+  const openStock = useCallback((wh: WarehouseId) => setSheet(wh), []);
+  const dim = sheet ? 'pointer-events-none opacity-0' : 'opacity-100';
 
   return (
     <div ref={root} className="relative h-full min-h-[640px] overflow-hidden">
       <div className="absolute inset-0 isolate"><WarehouseScene active={active} ds={ds} scope={scope} intel={intel} interior={interior} visible={visible} status={status} selected={sel} onSelect={onSelect} cmd={cmd} highlight={highlight} panelRight={372} panelBottom={16} panelTop={156} /></div>
       {/* capa de inteligencia */}
-      <div className="pointer-events-none absolute bottom-5 left-0 right-[372px] flex flex-col-reverse items-center gap-2 px-4 max-xl:right-0 2xl:right-0 [&>*]:pointer-events-auto"><div className="flex items-center gap-2">{ds.mode === 'demo' && <SimControls />}<NightControls />{single && 
+      <div className={`pointer-events-none absolute bottom-5 left-0 right-[372px] transition-opacity duration-300 flex flex-col-reverse items-center gap-2 px-4 max-xl:right-0 2xl:right-0 ${sheet ? 'opacity-0 [&_*]:!pointer-events-none' : '[&>*]:pointer-events-auto'}`}><div className="flex items-center gap-2">{ds.mode === 'demo' && <SimControls />}<NightControls />{single && 
         <div data-anim className="flex items-center gap-1 rounded-2xl bg-white/95 p-1 shadow-card ring-1 ring-ink-200">
           <button onClick={() => { const on = !intel; setIntel(on); if (on) setInterior(true); }} className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[12.5px] font-bold transition ${intel ? 'bg-brand-600 text-white' : 'text-ink-700 hover:bg-ink-100'}`}><Layers3 size={15} />Mapa de inteligencia</button>
           <button onClick={() => setInterior(!interior)} className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[12.5px] font-bold text-ink-700 hover:bg-ink-100">{interior ? <EyeOff size={15} /> : <Eye size={15} />}{interior ? 'Ver techo' : 'Ver interior'}</button>
@@ -109,12 +128,13 @@ export function MapPage({ active = true }: { active?: boolean }) {
           {visible && <button onClick={() => setVisible(null)} className="rounded-full bg-ink-900 px-2.5 py-1 text-[11.5px] font-semibold text-white">Mostrar todo</button>}
         </div></Enter>}
       </div>
-      <div className="absolute right-[372px] top-[156px] max-xl:right-4"><SceneControls scope={scope} onCmd={k => setCmd(c => ({ n: c.n + 1, kind: k }))} /></div>
-      <aside ref={side} className="absolute right-4 top-[156px] max-h-[calc(100%-172px)] w-[344px] overflow-y-auto rounded-2xl bg-white/95 shadow-card ring-1 ring-ink-200 max-xl:hidden">
-        <Enter k={panelKey} from="right">
+      <div className={`absolute right-[372px] top-[156px] transition-opacity duration-300 max-xl:right-4 ${dim}`}><SceneControls scope={scope} onCmd={k => setCmd(c => ({ n: c.n + 1, kind: k }))} /></div>
+      <aside ref={side} className={`${dim} absolute right-4 top-[156px] max-h-[calc(100%-172px)] w-[344px] overflow-y-auto rounded-2xl bg-white/95 shadow-card ring-1 ring-ink-200 transition-opacity duration-300 max-xl:hidden`}>
+        <OpenStock.Provider value={openStock}><Enter k={panelKey} from="right">
           {sel ? <Inspector k={sel} onClose={() => set({ mapSel: null })} /> : single ? <SitePanel wh={scope as WarehouseId} /> : <OverviewPanel />}
-        </Enter>
+        </Enter></OpenStock.Provider>
       </aside>
+      {sheet && <StockSheet key={sheet} wh={sheet} ctl={sheetCtl} onBack={backToMap} onView3D={view3D} />}
     </div>
   );
 }
@@ -205,7 +225,7 @@ function DockPanel({ wh, n, onClose }: { wh: WarehouseId; n: number; onClose: ()
 function useWhCtx(wh: WarehouseId) { const ds = useStore(s => s.ds); const period = usePeriod(); return useMemo(() => makeCtx(ds, wh, period), [ds, wh, period]); }
 
 function SitePanel({ wh }: { wh: WarehouseId }) {
-  const ds = useStore(s => s.ds); const set = useStore(s => s.set); const ctx = useWhCtx(wh); const W = ds.warehouses.find(w => w.id === wh)!;
+  const ds = useStore(s => s.ds); const set = useStore(s => s.set); const ctx = useWhCtx(wh); const W = ds.warehouses.find(w => w.id === wh)!; const openStock = useContext(OpenStock);
   const as = useMemo(() => ds.products.map(p => analyze(ctx, p)).filter(a => a.stock.onHand > 0), [ds.products, ctx]);
   const units = as.reduce((a, x) => a + x.stock.onHand, 0); const value = as.reduce((a, x) => a + (x.value ?? 0), 0);
   const locs = ds.locations.filter(l => l.warehouseId === wh).length; const used = new Set(ds.balances.filter(b => b.warehouseId === wh && b.locationId).map(b => b.locationId)).size;
@@ -216,7 +236,10 @@ function SitePanel({ wh }: { wh: WarehouseId }) {
   const over = as.filter(a => a.status === 'SOBRESTOCK').length, crit = as.filter(a => a.status === 'CRITICO').length;
   return (
     <div className="p-4">
-      <button onClick={() => set({ scope: 'ALL', mapSel: null })} className="mb-3 flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-[12px] font-bold text-brand-600 hover:bg-brand-50"><ArrowLeft size={14} />Vista general</button>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <button onClick={() => set({ scope: 'ALL', mapSel: null })} className="flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-[12px] font-bold text-brand-600 hover:bg-brand-50"><ArrowLeft size={14} />Vista general</button>
+        <button onClick={() => openStock(wh)} className="flex items-center gap-1.5 rounded-lg bg-ink-900 px-2.5 py-1.5 text-[12px] font-bold text-white transition hover:bg-brand-700 active:scale-95"><Table2 size={14} />Ver stock</button>
+      </div>
       <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl wt-icon text-brand-600"><BoxesIcon size={20} /></span><div><div className="text-[10.5px] font-bold uppercase tracking-wide text-brand-600">Depósito · {wh === 'CEN' ? 'WH-01' : 'WH-02'}</div><div className="text-[17px] font-extrabold text-ink-900">{W.name}</div><div className="text-[11.5px] text-ink-500">{W.address}</div></div></div>
       <div className="mt-3 flex flex-wrap gap-1.5"><Pill tone="green">Operativo</Pill><Pill>{docks}/{W.layout.docks} muelles ocupados</Pill>{over > 0 && <Pill tone="amber">{over} con sobrestock</Pill>}{crit > 0 && <Pill tone="red">{crit} críticos</Pill>}</div>
       <div className="mt-3 grid grid-cols-2 gap-2">
