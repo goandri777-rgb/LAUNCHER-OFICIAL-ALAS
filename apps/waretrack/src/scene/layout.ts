@@ -26,4 +26,4 @@ export function stagingSlots(z: ZoneLayout | undefined, n: number, b: Warehouse[
   }
   return out;
 }
-export function dockX(b: Warehouse['layout'], i: number) { const span = b.building.w * 0.84; return -span / 2 + (i + 0.5) * (span / b.docks); }
+export function dockX(b: Warehouse['layout'], i: number) { const span = b.dockSpan ?? b.building.w * 0.84; return -span / 2 + (i + 0.5) * (span / b.docks); }

@@ -19,6 +19,11 @@ export interface ZoneLayout {
 export interface WarehouseLayout {
   building: { w: number; d: number; h: number };
   docks: number;
+  /** Ancho que ocupan los muelles sobre la fachada (sin dato: 84 % del ancho). Con un galpón más ancho que su fila de
+   *  muelles, a los costados del frente queda lugar para pallets dentro del patio. */
+  dockSpan?: number;
+  /** Showroom pegado al edificio de este lado (1 derecha / -1 izquierda, coordenadas del predio). */
+  showroom?: 1 | -1;
   yard: { w: number; d: number };
   /** Posición del edificio dentro de la vista general ALAS */
   overview: { x: number; z: number };

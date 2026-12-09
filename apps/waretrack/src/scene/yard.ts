@@ -24,10 +24,11 @@ export const K = TOY / 1.2;
 export const DOCK_GAP = 1.95 * K;
 export const yardD = (W: Warehouse) => W.layout.yard.d * K;
 /** x local del portón: a la derecha del frente (gs = 1, estándar) o a la izquierda (gs = -1), mirando desde la calle. */
-export const gateX = (W: Warehouse, gs: 1 | -1 = 1) => gs * (W.layout.yard.w / 2 - 9);
+export const gateX = (W: Warehouse, gs: 1 | -1 = 1) => gs * gateMax(W);
 export const gateSign = (s: PlanSite | undefined): 1 | -1 => (s?.gateX !== undefined ? (s.gateX < 0 ? -1 : 1) : s?.gate === 'izq' ? -1 : 1);
 /** Hasta dónde puede correrse el portón desde el centro del frente. */
-export const gateMax = (W: Warehouse) => W.layout.yard.w / 2 - 9;
+/** 9 dic 2026: 14 m desde el borde (antes 9) porque el patio se ensanchó 10 m: el portón queda donde estaba. */
+export const gateMax = (W: Warehouse) => W.layout.yard.w / 2 - 14;
 /** x local del portón según el plano: libre a lo largo del frente (gateX) o en una de sus puntas (gate). */
 export const gateLX = (W: Warehouse, s: PlanSite | undefined) => (s?.gateX !== undefined ? clamp(s.gateX, -gateMax(W), gateMax(W)) : gateSign(s) * gateMax(W));
 /** Frente del patio (línea del cerco y del portón). */
@@ -61,17 +62,27 @@ export const roundIsland = (p: StreetProf) => roundR(p) - 3.5;
  * donde su calle queda en +z y corre a lo largo de x. */
 /** Los camiones terminan de aparecer / empiezan a desaparecer a esta distancia de la punta de la calle. */
 export const END_IN = 8;
-/** Terreno del predio a cada lado del edificio (estacionamiento, tanque, playa de camiones). */
-export const SITE_PAD = 22;
+/** Terreno del predio a cada lado del edificio: solo un borde (9 dic 2026: se quitaron los costados grises con cajas;
+ *  el galpón es más ancho y los pallets van dentro del patio). Más ancho donde va el tanque o el showroom: lotSides. */
+export const SITE_PAD = 3;
+/** Tanque de agua: al costado del frente del edificio. */
+export const TOWER_DX = 4, TOWER_DZ = 4;
+/** Ancho del terreno del lado del showroom. */
+export const SHOW_PAD = 22;
+/** Terreno a cada lado del edificio [izquierda, derecha]. */
+export function lotSides(W: Warehouse, tower: PlanSite['tower']): [number, number] {
+  const side = (s: 1 | -1) => (W.layout.showroom === s ? SHOW_PAD : tower && (tower === 'izq' ? -1 : 1) === s ? TOWER_DX + 3 : SITE_PAD);
+  return [side(-1), side(1)];
+}
 /** Fondo del terreno detrás del edificio. */
 export const SITE_BACK = 14;
 /** Lo construido a cada lado del edificio (estacionamientos, tanque): lo que no se puede pisar. */
-export const SITE_KEEP = 18;
+export const SITE_KEEP = 13; // con el galpón 10 m más ancho, la zona protegida queda igual que antes (18 + 5)
 
 /** Ubicación estándar: los depósitos uno al lado del otro arriba de la calle, con una calle transversal entre ellos. */
 export function defaultPlan(ds: Pick<Dataset, 'warehouses'>): SitePlan {
   const sites: Record<string, PlanSite> = {};
-  ds.warehouses.forEach((w, i) => { const b = w.layout.building; sites[w.id] = { x: i === 0 ? -(b.w / 2 + 25) : b.w / 2 + 25 + (i - 1) * (b.w + 60), side: 'arriba', tower: w.id === 'CEN' ? 'izq' : null }; });
+  ds.warehouses.forEach((w, i) => { const b = w.layout.building; sites[w.id] = { x: i === 0 ? -(b.w / 2 + 20) : b.w / 2 + 20 + (i - 1) * (b.w + 60), side: 'arriba', tower: w.id === 'CEN' ? 'izq' : null }; });
   return { road: { from: -280, to: 280 }, cross: [{ id: 'c1', x: 0, up: 175, down: 0 }], sites, props: [] };
 }
 /** Plano vigente (el guardado o el estándar). Un depósito sin ubicación guardada toma la estándar; uno apoyado en una

@@ -160,3 +160,10 @@ Los archivos van en `public/models/`, sin descargas remotas, comprimidos con Dra
 - Más sol y menos relleno: antes la sombra quedaba al ~82 % del piso iluminado y casi no se leía; ahora ~45 % (medido en píxeles). Sol apenas cálido (`#FFF8F0`), cielo apenas frío, rebote tibio del piso.
 - Luz envolvente (`WRAP` en `softLight.ts`) de 0,55 a 0,35: más volumen en las caras, sin el contraste duro del Lambert físico.
 - Costo: PCSS resta ~15 % de cuadros por segundo en calidad media; si la PC no da, el regulador automático baja a calidad baja.
+
+## Depósitos más anchos, sin costados grises, pallets en el patio y showroom (9 dic 2026)
+- Galpones 10 m más anchos (Central 74 m, Luque-Sanber 58 m). Los muelles quedan donde estaban (`dockSpan`), y el portón también (`gateMax` ahora a 14 m del borde): la simulación no cambia.
+- Sin los costados grises con cajas sueltas: el terreno es solo un borde (`SITE_PAD` 3 m), más ancho donde va el tanque o el showroom (`lotSides`).
+- Las cajas van paletizadas dentro del patio, en el costado libre del frente entre el último muelle y la esquina, demarcadas en amarillo (`StockApron`). Ilustrativas: no son stock.
+- Camiones estacionados (disponibles / mantenimiento) en fila detrás del edificio; el volquete también.
+- Showroom de Central (`showroom.tsx`, `layout.showroom`): frente vidriado, faja azul con el logo ALAS, alero, puerta automática corrediza que se abre cuando se acerca alguien, camino peatonal desde el frente del predio y personas ilustrativas que entran y salen.

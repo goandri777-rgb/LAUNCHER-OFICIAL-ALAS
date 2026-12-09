@@ -26,9 +26,10 @@ import { Blob, Bollard, Box, Cyl, Dumpster, ForkliftModel, PAL, PalletModel, Pin
 import { type DockState, dockStateOf, PHASE_LABEL, SIM, opForklifts, simNow, transitSim, transitsOf, truckDrive, truckSim, useSimPlaying } from './sim';
 import { MapTag, TagStat } from './tag';
 import { Warehouse as WarehouseIcon } from 'lucide-react';
-import { DOCK_GAP, K, yardD, CROSS, CROSS_W, ROAD_Z, SITE_BACK, SITE_PAD, TOY, WALK, mainProf, planOf, poseOn, propBox, roundIsland, roundPave, siteBoxes, siteGeo, toWorld, transitRoute, type Box as SiteBox, type SiteGeo } from './yard';
+import { DOCK_GAP, K, yardD, CROSS, CROSS_W, ROAD_Z, SITE_BACK, TOWER_DX, TOWER_DZ, lotSides, TOY, WALK, mainProf, planOf, poseOn, propBox, roundIsland, roundPave, siteBoxes, siteGeo, toWorld, transitRoute, type Box as SiteBox, type SiteGeo } from './yard';
 import { DockCanopy, GableRoof, WaterTower, roofRise, styleOf } from './architecture';
 import { PerfProbe } from './perf';
+import { SHOW, Showroom, showroomBox } from './showroom';
 import { DayNight, StreetLamps, envIntensity, useIsNight } from './night';
 import { Props } from './props';
 import { gsap, Pop, reduced } from '../ui/motion';
@@ -52,7 +53,6 @@ const BLUE = '#3A6CE0', WHITE = '#F5F7FB';
 const RANK: StockStatus[] = ['CRITICO', 'SOBRESTOCK', 'SIN_MOVIMIENTO', 'BAJA', 'ALTA', 'NORMAL', 'SIN_HISTORIAL'];
 const worst = (a: StockStatus, b: StockStatus) => (RANK.indexOf(a) <= RANK.indexOf(b) ? a : b);
 /** Tanque de agua: esquina delantera izquierda del predio, donde antes estaban los contenedores. */
-const TOWER_DX = 9, TOWER_DZ = 4;
 const CARTON = ['#E7BF86', '#DDB277', '#EBC895', '#E2B983'];
 const hash = (i: number) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 /** Curva de aceleración/frenado de vehículos (GSAP). El tiempo lo da el reloj de la simulación. */
@@ -463,12 +463,18 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
   const dockOpen = (i: number) => { const t = docked.find(x => (x.dock! - 1) % W.layout.docks === i); return !!t && actors && truckSim(t, ds).phase === 'operando'; };
   const sel = p.selected; const S = (k: string) => () => p.onSelect(k);
 
-  let parkI = 0; const px = b.w / 2 + 4.4 * K; const PS = 3.6 * K; // separación de los camiones estacionados
+  // camiones estacionados (disponibles o en mantenimiento): en fila detrás del edificio, fuera del patio de maniobra
+  // (9 dic 2026: antes iban en una playa al costado; los costados del predio se quitaron a pedido)
+  let parkI = 0; const PZ = -b.d / 2 - 7; const PX = (i: number) => -b.w / 2 + 3 + i * 19;
+  const show = W.layout.showroom; const sr = show ? showroomBox(W, show) : null;
+  const [padL, padR] = lotSides(W, g.tower); const lx0 = -b.w / 2 - padL, lx1 = b.w / 2 + padR, lw = lx1 - lx0, lcx = (lx0 + lx1) / 2;
+  const fronts = ([[lx0, -yard.w / 2 - 0.7], [yard.w / 2 + 0.7, lx1]] as [number, number][]).flatMap(([a, b2]) => (sr && sr.cx > a && sr.cx < b2 ? [[a, sr.cx - 1.9], [sr.cx + 1.9, b2]] as [number, number][] : [[a, b2]] as [number, number][])).filter(([a, b2]) => b2 - a > 1);
   const shBoxes = useMemo<SBox[]>(() => [
     { x: 0, z: 0, w: b.w, d: b.d, h: b.h + roofRise(b.d) * 0.6 },
     ...(g.tower ? [{ x: (g.tower === 'izq' ? -1 : 1) * (b.w / 2 + TOWER_DX), z: b.d / 2 + TOWER_DZ, w: 2.6, d: 2.6, h: 19 }] : []), { x: gx + 6.5, z: yf - 1.8, w: 3.8, d: 3.4, h: 3.2 },
-    ...parked.slice(0, 3).map((_, i) => ({ x: px + i * PS, z: -b.d / 2 + 3 + 4.8 * K, w: 2.5 * K, d: 9.6 * K, h: 3.9 * K })),
-  ], [b.w, b.d, b.h, gx, yf, px, parked.length, g.tower]); // eslint-disable-line
+    ...parked.slice(0, 3).map((_, i) => ({ x: PX(i) + 4.8 * K, z: PZ, w: 9.6 * K, d: 2.5 * K, h: 3.9 * K })),
+    ...(sr ? [{ x: sr.cx, z: sr.cz, w: SHOW.w, d: SHOW.d, h: SHOW.h + 0.7 }] : []),
+  ], [b.w, b.d, b.h, gx, yf, parked.length, g.tower, sr?.cx]); // eslint-disable-line
 
   return (
     <group position={[g.x, 0, g.z]} rotation={[0, g.rot, 0]} onPointerMissed={() => detail && p.onSelect(null)}>
@@ -476,15 +482,15 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
       <Batch>
         {/* terreno del predio = el recuadro punteado del plano: tono propio y cordón en todo el borde, así lo que se apoya
             en él en el plano (una muralla, otro elemento) se ve apoyado también en 3D (6 dic 2026) */}
-        <Plane p={[0, 0.012, (yf - b.d / 2 - SITE_BACK) / 2]} s={[b.w + 2 * SITE_PAD, yf + b.d / 2 + SITE_BACK]} color={C.lot} lam />
-        {[-1, 1].map(s => <Round key={'lt' + s} p={[s * (b.w / 2 + SITE_PAD - 0.25), 0.2, (yf - b.d / 2 - SITE_BACK) / 2]} s={[0.5, 0.4, yf + b.d / 2 + SITE_BACK]} rad={0.16} color="#F7F9FC" cast={false} />)}
-        <Round p={[0, 0.2, -b.d / 2 - SITE_BACK + 0.25]} s={[b.w + 2 * SITE_PAD, 0.4, 0.5]} rad={0.16} color="#F7F9FC" cast={false} />
-        {[-1, 1].map(s => { const a = yard.w / 2 + 0.7, e = b.w / 2 + SITE_PAD; return e - a > 1 && <Round key={'lf' + s} p={[s * (a + e) / 2, 0.2, yf + 0.3]} s={[e - a, 0.4, 0.5]} rad={0.16} color="#F7F9FC" cast={false} />; })}
+        <Plane p={[lcx, 0.012, (yf - b.d / 2 - SITE_BACK) / 2]} s={[lw, yf + b.d / 2 + SITE_BACK]} color={C.lot} lam />
+        {[lx0 + 0.25, lx1 - 0.25].map(x => <Round key={'lt' + x} p={[x, 0.2, (yf - b.d / 2 - SITE_BACK) / 2]} s={[0.5, 0.4, yf + b.d / 2 + SITE_BACK]} rad={0.16} color="#F7F9FC" cast={false} />)}
+        <Round p={[lcx, 0.2, -b.d / 2 - SITE_BACK + 0.25]} s={[lw, 0.4, 0.5]} rad={0.16} color="#F7F9FC" cast={false} />
+        {fronts.map(([a, e]) => <Round key={'lf' + a} p={[(a + e) / 2, 0.2, yf + 0.3]} s={[e - a, 0.4, 0.5]} rad={0.16} color="#F7F9FC" cast={false} />)}
         <Plane p={[0, 0.03, b.d / 2 + yard.d / 2]} s={[yard.w, yard.d]} color={C.yard} lam /> {/* liso, sin grilla de baldosas: la grilla daba aspecto de foto/plano (9 dic 2026) */}
         <Plane p={[gx, 0.025, (yf + roadZl - hwl) / 2]} s={[9, roadZl - hwl - yf + 0.2]} color={C.yard} lam />
-        {/* playa de camiones estacionados (al costado del edificio, fuera del área de maniobra) */}
-        <Plane p={[px + 5.2, 0.028, -2]} s={[12.6, b.d - 4]} color={C.yard} lam />
-        {[0, 1, 2, 3].map(i => <Box key={'pl' + i} p={[px - PS / 2 + i * PS, 0.045, -2]} s={[0.12, 0.02, b.d - 8]} color="#FFFFFF" cast={false} recv={false} />)}
+        {/* playa de camiones estacionados: detrás del edificio */}
+        <Plane p={[0, 0.028, PZ]} s={[b.w - 2, 7.4]} color={C.yard} lam />
+        {[0, 1, 2, 3].map(i => <Box key={'pl' + i} p={[PX(i) - 1.5, 0.045, PZ]} s={[0.12, 0.02, 6]} color="#FFFFFF" cast={false} recv={false} />)}
         {Array.from({ length: W.layout.docks }).map((_, i) => { const x = dockX(W.layout, i);
           return <group key={i}>{[-2.3, 2.3].map(s => <Box key={s} p={[x + s, 0.045, b.d / 2 + 9]} s={[0.18, 0.02, 15]} color={C.yellow} cast={false} recv={false} />)}<Box p={[x, 0.045, b.d / 2 + 16.4]} s={[4.78, 0.02, 0.18]} color={C.yellow} cast={false} recv={false} /></group>; })}
         {/* franja peatonal amarilla frente a los muelles, flechas de circulación y línea de pare */}
@@ -497,18 +503,19 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
         {[[-yard.w / 2, gx - 4.6], [gx + 4.6, yard.w / 2]].filter(([a, b2]) => b2 - a > 1).map(([a, b2]) => <Round key={'cf' + a} p={[(a + b2) / 2, 0.3, yf + 0.3]} s={[b2 - a, 0.6, 0.5]} rad={0.24} color="#F7F9FC" />)}
         {/* residuos y pallets vacíos (equipamiento, no stock). Autos y estacionamiento del personal quitados a pedido (6 dic 2026) */}
         {!lo && <>
-          <Dumpster p={[-b.w / 2 - 13, 0, -b.d / 2 + 3]} r={Math.PI / 2} />
+          <Dumpster p={[b.w / 2 - 3, 0, -b.d / 2 - 3]} />
           <group position={[-b.w / 2 + 2.6, 0, b.d / 2 + 3.4]}>{[0, 1, 2, 3, 4, 5].map(k => <Box key={k} p={[0, 0.08 + k * 0.15, 0]} s={[1.2, 0.13, 1.0]} map={woodTex()} rough={0.9} />)}</group>
           <group position={[-b.w / 2 + 4.2, 0, b.d / 2 + 3.4]}>{[0, 1, 2, 3].map(k => <Box key={k} p={[0, 0.08 + k * 0.15, 0]} s={[1.2, 0.13, 1.0]} color="#2453C9" rough={0.5} />)}</group>
         </>}
       </Batch>
-      {parked.slice(0, 3).map((t, i) => <group key={t.id} position={[px + i * PS, 0, -b.d / 2 + 3]} scale={TOY} onClick={e => { e.stopPropagation(); p.onSelect('truck:' + t.id); }} {...hov}>
+      {parked.slice(0, 3).map((t, i) => <group key={t.id} position={[PX(i), 0, PZ]} rotation={[0, Math.PI / 2, 0]} scale={TOY} onClick={e => { e.stopPropagation(); p.onSelect('truck:' + t.id); }} {...hov}>
         <TruckModel brand={/propio|alas/i.test(t.carrier) ? 'alas' : 'third'} carrier={t.carrier} />
         {sel === 'truck:' + t.id && <SelectBox size={[3.2, 4.4, 10.4]} center={[0, 2.2, 4.75]} label={`${t.plate} · ${t.status === 'mantenimiento' ? 'Mantenimiento' : 'Disponible'}`} />}
       </group>)}
 
       {baked && <BakedShadows boxes={interior ? shBoxes.slice(1) : shBoxes} rot={g.rot} />}
-      <DecorPallets W={W} g={g} keepOut={p.keepOut?.[wh] ?? []} />
+      <StockApron W={W} />
+      {show && <Showroom W={W} side={show} lo={lo} />}
       <Building W={W} gs={g.gs} tower={g.tower} interior={interior} lo={lo} docksOpen={dockOpen} dockState={dockState} onPick={S('site:' + wh)} onDock={n => p.onSelect(`dock:${wh}:${n}`)} sel={sel} />
       {sel === 'site:' + wh && detail && <SelectBox size={[b.w + 1.5, b.h + 2.5, b.d + 1.5]} center={[0, (b.h + 2.5) / 2, 0]} label={W.name} />}
       {detail && <>
@@ -534,30 +541,36 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
   );
 }
 
-/** Pallets de ADORNO (pedido del usuario, 5 dic 2026): pilas de cajas en el lado visible del predio, fuera del patio
- *  de maniobra y de la playa de camiones. NO representan stock: no se pueden tocar ni tienen etiqueta. Si el plano pone
- *  otro predio o una calle encima, esas pilas no se dibujan. Instanciado: 4 llamadas de dibujo por predio. */
-function DecorPallets({ W, g, keepOut }: { W: Warehouse; g: SiteGeo; keepOut: SiteBox[] }) {
-  const { wood, cartons } = useMemo(() => {
-    const b = W.layout.building, yf = b.d / 2 + yardD(W); const wood: IBox[] = [], cartons: IBox[] = [];
-    const tw = g.tower ? { x: (g.tower === 'der' ? 1 : -1) * (b.w / 2 + TOWER_DX), z: b.d / 2 + TOWER_DZ } : null;
-    // bloques compactos de 3×2 pallets (como una playa de expedición), con algún hueco y alturas distintas: dos al frente
-    // a la derecha del patio y uno al frente a la izquierda (afuera del cerco), que es el que queda a la vista cuando el
-    // panel lateral tapa la derecha
-    const P = 1.32 * TOY, Q = 1.12 * TOY; let i = 0;
-    const blocks = [[b.w / 2 + 5.2, b.d / 2 + 6.2], [b.w / 2 + 5.2 + 3 * P + 1.6, b.d / 2 + 6.2], [-b.w / 2 - 5.2 - 2 * P, b.d / 2 + 10.5]];
-    for (const [bx, bz] of blocks) for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++, i++) {
-      const x = bx + c * P, z = bz + r * Q; if (z > yf - 8 || hash(i * 5 + 1) < 0.12) continue;
-      if (tw && Math.hypot(x - tw.x, z - tw.z) < 5) continue;
-      const wp = toWorld(g, { x, z, h: 0 }); if (keepOut.some(k => wp.x > k.x0 - 2 && wp.x < k.x1 + 2 && wp.z > k.z0 - 2 && wp.z < k.z1 + 2)) continue;
-      const S = TOY; wood.push({ x, y: 0.075 * S, z, sx: 1.2 * S, sy: 0.15 * S, sz: 1.0 * S, color: '#DDAE74' });
+/** Playa de pallets (pedido del usuario, 9 dic 2026): las cajas que antes estaban sueltas a los costados del predio van
+ *  paletizadas DENTRO del patio, en el costado libre del frente (entre el último muelle y la esquina del galpón),
+ *  demarcadas en amarillo, como las chapas frente a la fábrica. Ilustrativas: NO representan stock (no se pueden tocar
+ *  ni tienen etiqueta). Instanciado: pocas llamadas de dibujo por predio. */
+function StockApron({ W }: { W: Warehouse }) {
+  const { wood, cartons, box } = useMemo(() => {
+    const L = W.layout, b = L.building; const wood: IBox[] = [], cartons: IBox[] = [];
+    const P = 1.32 * TOY, Q = 1.12 * TOY, S = TOY;
+    const xb = b.w / 2 - 1 - P / 2, xa = dockX(L, L.docks - 1) + 3.5 + P / 2; const cols = Math.max(1, Math.floor((xb - xa) / P) + 1);
+    const rows = 4, z0 = b.d / 2 + 6.8 + Q / 2; let i = 0;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++, i++) {
+      if (hash(i * 5 + 1) < 0.1) continue;
+      const x = xb - c * P, z = z0 + r * Q;
+      wood.push({ x, y: 0.075 * S, z, sx: 1.2 * S, sy: 0.15 * S, sz: 1.0 * S, color: '#DDAE74' });
       const layers = 1 + Math.floor(hash(i * 7 + 3) * 2.6), bh = 0.4 * S;
       for (let l = 0; l < layers; l++) for (const a2 of [-1, 1]) for (const c2 of [-1, 1])
         cartons.push({ x: x + a2 * 0.29 * S, y: 0.15 * S + bh / 2 + l * (bh + 0.015), z: z + c2 * 0.24 * S, sx: 0.56 * S, sy: bh, sz: 0.46 * S, color: CARTON[Math.floor(hash(i * 13 + l * 3 + a2 + c2 * 2 + 9) * 4)] });
     }
-    return { wood, cartons };
-  }, [W, g, keepOut]);
-  return <><Boxes items={wood} map={woodTex()} rough={0.85} /><Boxes items={cartons} geo={RB} map={cartonTex()} rough={0.85} /></>;
+    const box = { x0: xb - (cols - 1) * P - P / 2 - 0.45, x1: xb + P / 2 + 0.45, z0: z0 - Q / 2 - 0.45, z1: z0 + (rows - 1) * Q + Q / 2 + 0.45 };
+    return { wood, cartons, box };
+  }, [W]);
+  const { x0, x1, z0, z1 } = box; const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  return <>
+    <Batch>
+      <Plane p={[cx, 0.047, cz]} s={[x1 - x0, z1 - z0]} color="#FDE68A" opacity={0.35} />
+      {[x0, x1].map(x => <Box key={'ax' + x} p={[x, 0.05, cz]} s={[0.14, 0.02, z1 - z0]} color={C.yellow} cast={false} recv={false} />)}
+      {[z0, z1].map(z => <Box key={'az' + z} p={[cx, 0.05, z]} s={[x1 - x0, 0.02, 0.14]} color={C.yellow} cast={false} recv={false} />)}
+    </Batch>
+    <Boxes items={wood} map={woodTex()} rough={0.85} /><Boxes items={cartons} geo={RB} map={cartonTex()} rough={0.85} />
+  </>;
 }
 
 /** Playa de recepción (patio, junto al primer muelle): un pallet por cada producto que llegó y todavía no tiene

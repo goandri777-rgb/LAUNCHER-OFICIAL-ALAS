@@ -121,6 +121,19 @@ export function towerTankTex() {
   paint(); loadLogo(paint); return t;
 }
 
+/** Cartel del showroom: logo oficial ALAS completo, en blanco sobre el azul de la faja. */
+export function showroomSignTex() {
+  const key = 'showSign'; if (cache.has(key)) return cache.get(key)!;
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 128; const g = c.getContext('2d')!;
+  const t = tune(new THREE.CanvasTexture(c)); cache.set(key, t);
+  const paint = () => {
+    g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, 1024, 128);
+    if (logoImg?.naturalWidth) { const lh = 92, lw = lh * (logoImg.naturalWidth / logoImg.naturalHeight); g.drawImage(logoImg, 512 - lw / 2, 64 - lh / 2, lw, lh); }
+    t.needsUpdate = true;
+  };
+  paint(); loadLogo(paint); return t;
+}
+
 /* ── v2: estilo "maqueta" limpio ───────────────────────────────────────────── */
 /** Chapa nervada azul intenso para muros laterales y traseros (estilo maqueta). */
 export const blueWallTex = (rx: number) => make(`bwall${rx}`, 256, 128, (g, w, h) => {

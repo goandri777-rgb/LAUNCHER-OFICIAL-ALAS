@@ -12,7 +12,7 @@ import { useStore, useUser } from '../data/store';
 import { can } from '../domain/calc';
 import type { PlanCross, PlanProp, PlanSide, PlanSite, PropKind, SitePlan, Warehouse } from '../domain/types';
 import { dockX } from '../scene/layout';
-import { yardD, CROSS, CROSS_W, ROAD_Z, SITE_BACK, SITE_PAD, WALK, defaultPlan, gateLX, gateMax, mainProf, planIssues, planOf, PROP_NAME, PROP_SIZE, factoryApron, propBox, propFlip, propFront, propName, roadZ, wallGaps, roundIsland, roundPave, siteBoxes, siteGeo, yardFront, type SiteGeo } from '../scene/yard';
+import { yardD, CROSS, CROSS_W, ROAD_Z, SITE_BACK, TOWER_DX, WALK, lotSides, defaultPlan, gateLX, gateMax, mainProf, planIssues, planOf, PROP_NAME, PROP_SIZE, factoryApron, propBox, propFlip, propFront, propName, roadZ, wallGaps, roundIsland, roundPave, siteBoxes, siteGeo, yardFront, type SiteGeo } from '../scene/yard';
 import { Btn, Card, Seg, inputCls } from '../ui/kit';
 
 const ROAD_MAX = 400, ROAD_MIN_LEN = 160;
@@ -109,7 +109,7 @@ export function SitePlanEditor() {
   /** Arrastrar el tanque de un depósito: deja de estar atado a su esquina y pasa a ser un tanque libre del predio. */
   const grabTower = (W: Warehouse) => (e: RPE) => {
     e.stopPropagation(); const g = geo[W.id]; if (!editable || !g.tower) { setSel({ kind: 'site', id: W.id }); return; }
-    const b = W.layout.building; const t = ptW(g, (g.tower === 'izq' ? -1 : 1) * (b.w / 2 + 9), b.d / 2 + 4); const q = svgPt(e);
+    const b = W.layout.building; const t = ptW(g, (g.tower === 'izq' ? -1 : 1) * (b.w / 2 + TOWER_DX), b.d / 2 + 4); const q = svgPt(e);
     const id = 'p' + Date.now().toString(36); const tank: PlanProp = { id, kind: 'tanque', x: snap(t.x), z: snap(t.z), ...PROP_SIZE.tanque };
     edit({ ...plan, sites: { ...plan.sites, [W.id]: { ...plan.sites[W.id], tower: null } }, props: [...props, tank] });
     (e.target as Element).setPointerCapture?.(e.pointerId); drag.current = { kind: 'prop', id, dx: q.x - tank.x, dz: q.z - tank.z }; setSel({ kind: 'prop', id });
@@ -408,7 +408,7 @@ function SiteShape({ W, g, sel, bad, editable, onDown, onGate, onTower }: { W: W
   return <g>
     <g transform={`translate(${g.x} ${g.z}) rotate(${(-g.rot * 180) / Math.PI})`} className={editable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} onPointerDown={onDown}>
       <title>{W.name}: arrastralo para moverlo</title>
-      <rect x={-b.w / 2 - SITE_PAD} y={-b.d / 2 - SITE_BACK} width={b.w + 2 * SITE_PAD} height={yf + b.d / 2 + SITE_BACK} fill={sel ? '#E4ECF8' : '#E6EAF1'} stroke={stroke} strokeWidth={sel || bad ? 1.2 : 0.5} strokeDasharray={sel || bad ? undefined : '3 2'} rx={2} />
+      <rect x={-b.w / 2 - lotSides(W, g.tower)[0]} y={-b.d / 2 - SITE_BACK} width={b.w + lotSides(W, g.tower)[0] + lotSides(W, g.tower)[1]} height={yf + b.d / 2 + SITE_BACK} fill={sel ? '#E4ECF8' : '#E6EAF1'} stroke={stroke} strokeWidth={sel || bad ? 1.2 : 0.5} strokeDasharray={sel || bad ? undefined : '3 2'} rx={2} />
       <rect x={-yard.w / 2} y={b.d / 2} width={yard.w} height={yardD(W)} fill="#DCE1EA" />
       <rect x={gx - 4.5} y={yf} width={9} height={rz - hw - yf} fill="#DCE1EA" />
       <rect x={-b.w / 2} y={-b.d / 2} width={b.w} height={b.d} fill="#FFFFFF" stroke="#B8C2D1" strokeWidth={0.6} />
@@ -416,8 +416,8 @@ function SiteShape({ W, g, sel, bad, editable, onDown, onGate, onTower }: { W: W
       {Array.from({ length: docks }, (_, i) => <rect key={i} x={dockX(W.layout, i) - 1.9} y={b.d / 2 - 0.4} width={3.8} height={1.2} fill="#1466B0" />)}
       <rect x={gx - 4.3} y={yf - 0.6} width={8.6} height={1.2} fill="#0B4F8A" />
       {g.tower && <g style={{ cursor: editable ? 'grab' : 'pointer' }} onPointerDown={onTower}><title>Tanque de agua: arrastralo para ubicarlo donde quieras</title>
-        <circle cx={(g.tower === 'izq' ? -1 : 1) * (b.w / 2 + 9)} cy={b.d / 2 + 4} r={5} fill="transparent" />
-        <circle cx={(g.tower === 'izq' ? -1 : 1) * (b.w / 2 + 9)} cy={b.d / 2 + 4} r={2.2} fill="#fff" stroke="#1466B0" strokeWidth={0.9} /></g>}
+        <circle cx={(g.tower === 'izq' ? -1 : 1) * (b.w / 2 + TOWER_DX)} cy={b.d / 2 + 4} r={5} fill="transparent" />
+        <circle cx={(g.tower === 'izq' ? -1 : 1) * (b.w / 2 + TOWER_DX)} cy={b.d / 2 + 4} r={2.2} fill="#fff" stroke="#1466B0" strokeWidth={0.9} /></g>}
     </g>
     {/* el portón se arrastra a la otra punta del frente */}
     <g transform={`translate(${g.x} ${g.z}) rotate(${(-g.rot * 180) / Math.PI})`} style={{ cursor: editable ? 'ew-resize' : 'pointer' }} onPointerDown={onGate}>
