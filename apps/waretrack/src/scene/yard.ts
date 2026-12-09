@@ -15,7 +15,14 @@ import { dockX } from './layout';
 
 export const ROAD_Z = 62; export const LANE = 2.6;
 /** Escala de maqueta: vehículos y pallets del exterior un poco más grandes que el edificio (estilo diorama). */
-export const TOY = 1.2;
+export const TOY = 2.0;
+/** Escala del exterior (profundidad del patio y maniobras) respecto del diseño original con TOY 1.2: con vehículos más
+ *  grandes el patio crece en la misma proporción, así las reglas de maniobra siguen valiendo. Los edificios no cambian. */
+export const K = TOY / 1.2;
+/** Profundidad del patio (frente de muelles → cerco), escalada con los vehículos. */
+/** Distancia de la cola del camión atracado al muro (topes + nivelador), escalada con los muelles. */
+export const DOCK_GAP = 1.95 * K;
+export const yardD = (W: Warehouse) => W.layout.yard.d * K;
 /** x local del portón: a la derecha del frente (gs = 1, estándar) o a la izquierda (gs = -1), mirando desde la calle. */
 export const gateX = (W: Warehouse, gs: 1 | -1 = 1) => gs * (W.layout.yard.w / 2 - 9);
 export const gateSign = (s: PlanSite | undefined): 1 | -1 => (s?.gateX !== undefined ? (s.gateX < 0 ? -1 : 1) : s?.gate === 'izq' ? -1 : 1);
@@ -24,7 +31,7 @@ export const gateMax = (W: Warehouse) => W.layout.yard.w / 2 - 9;
 /** x local del portón según el plano: libre a lo largo del frente (gateX) o en una de sus puntas (gate). */
 export const gateLX = (W: Warehouse, s: PlanSite | undefined) => (s?.gateX !== undefined ? clamp(s.gateX, -gateMax(W), gateMax(W)) : gateSign(s) * gateMax(W));
 /** Frente del patio (línea del cerco y del portón). */
-export const yardFront = (W: Warehouse) => W.layout.building.d / 2 + W.layout.yard.d;
+export const yardFront = (W: Warehouse) => W.layout.building.d / 2 + yardD(W);
 
 /* ───────── Calles ───────── */
 /** Perfil de una calle: media calzada, eje del carril que usan los camiones (el de la derecha) y medio cantero central. */
@@ -180,7 +187,7 @@ export const AXLE = 2.15 * TOY, FRONT = 9.3 * TOY;
 /** Velocidades en unidades de escena por segundo y aceleración (la misma para frenar). */
 export const SPEED = { road: 11, round: 4.5, turn: 3.0, yard: 3.2, reverse: 1.25, acc: 2.0 };
 /** Distancia al portón (sobre la calle) a la que el que sale ya no estorba al que entra (su giro arranca a 16). */
-const AWAY = 26;
+const AWAY = 26 * K;
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -310,13 +317,13 @@ export function dockRoute(W: Warehouse, dock: number, g: Pick<SiteGeo, 'endL' | 
   const inPts = rs.flatMap(cx => nodePts({ x: cx, z: rz }, { x: -sg, z: 0 }, lane, { x: -sg, z: 0 }, lane, R)).map(VV);
   const outPts = [...rs].reverse().flatMap(cx => nodePts({ x: cx, z: rz }, { x: sg, z: 0 }, lane, { x: sg, z: 0 }, lane, R)).map(VV);
   // eje trasero con la cola apoyada en el muelle / en el punto de maniobra
-  const D = V(dx, b.d / 2 + 1.95 + AXLE), P = near ? V(clamp(dx + sN * 13, -edge, edge), b.d / 2 + 18 + AXLE) : V(dx + s * 1.2, b.d / 2 + 18 + AXLE);
-  const tail = near ? [V(gx + sN * 5, yf - 5.5), P] : [V(dx + s * 8, b.d / 2 + 15), P];
+  const D = V(dx, b.d / 2 + DOCK_GAP + AXLE), P = near ? V(clamp(dx + sN * 13, -edge, edge), b.d / 2 + 18 * K + AXLE) : V(dx + s * 1.2, b.d / 2 + 18 * K + AXLE);
+  const tail = near ? [V(gx + sN * 5, yf - 5.5 * K), P] : [V(dx + s * 8, b.d / 2 + 15 * K), P];
   const arrive = mk(new THREE.CatmullRomCurve3(dedupe([V(far, laneIn), ...inPts, V(gx + sg * 16, laneIn), V(gx + sg * 3.2, rz - hw + 0.6), V(gx, yf - 0.5), V(gx - gs * 0.5, yf - 3), ...tail]), false, 'centripetal', 0.5));
   // marcha atrás: sale en la dirección contraria a la que llegó y termina derecho contra el muelle
-  const tP = arrive.c.getTangentAt(1); const back = mk(new THREE.CubicBezierCurve3(P.clone(), P.clone().addScaledVector(tP, -6), D.clone().add(V(0, 7)), D.clone()));
+  const tP = arrive.c.getTangentAt(1); const back = mk(new THREE.CubicBezierCurve3(P.clone(), P.clone().addScaledVector(tP, -6 * K), D.clone().add(V(0, 7 * K)), D.clone()));
   const merge = laneOut > rz ? (med ? rz : rz - 1) : rz - lane - 1; // a su carril: entra directo; al de enfrente: cruza (por el corte del cantero)
-  const depart = mk(new THREE.CatmullRomCurve3(dedupe([D.clone(), V(dx, b.d / 2 + 13), V(dx + s0 * 3, b.d / 2 + 19), V(gx - gs * 2, yf - 3), V(gx, yf - 0.5), V(gx + sg * 4.5, merge), V(gx + sg * 18, laneOut), ...outPts, V(far, laneOut)]), false, 'centripetal', 0.5));
+  const depart = mk(new THREE.CatmullRomCurve3(dedupe([D.clone(), V(dx, b.d / 2 + 13 * K), V(dx + s0 * 3, b.d / 2 + 19 * K), V(gx - gs * 2, yf - 3), V(gx, yf - 0.5), V(gx + sg * 4.5, merge), V(gx + sg * 18, laneOut), ...outPts, V(far, laneOut)]), false, 'centripetal', 0.5));
 
   const reach = FRONT - AXLE;
   const sTurn = firstS(arrive, pt => sg * (pt.x - gx) <= 16);
@@ -345,13 +352,13 @@ function headRoute(W: Warehouse, dock: number, h: NonNullable<SiteGeo['head']>, 
   const s = s0, edge = W.layout.yard.w / 2 - 2;
   // muelle frente al portón: sigue de costado (hacia donde haya lugar) y desde ahí da marcha atrás en L al muelle
   const near = Math.abs(gx - dx) < 12; const sN = Math.abs(dx + s0 * 13) <= edge ? s0 : -s0;
-  const D = V(dx, b.d / 2 + 1.95 + AXLE), P = near ? V(clamp(dx + sN * 13, -edge, edge), b.d / 2 + 18 + AXLE) : V(dx + s * 1.2, b.d / 2 + 18 + AXLE);
-  const tail = near ? [V(gx + sN * 5, yf - 5.5), P] : [V(dx + s * 8, b.d / 2 + 15), P];
+  const D = V(dx, b.d / 2 + DOCK_GAP + AXLE), P = near ? V(clamp(dx + sN * 13, -edge, edge), b.d / 2 + 18 * K + AXLE) : V(dx + s * 1.2, b.d / 2 + 18 * K + AXLE);
+  const tail = near ? [V(gx + sN * 5, yf - 5.5 * K), P] : [V(dx + s * 8, b.d / 2 + 15 * K), P];
   const ap = h.approach.map(VV), lv = h.leave.map(VV); const a0 = ap[ap.length - 1];
   const arrive = mk(new THREE.CatmullRomCurve3(dedupe([...ap, V((a0.x + gx) / 2, yf + 5), V(gx, yf - 0.5), V(gx - gs * 0.5, yf - 3), ...tail]), false, 'centripetal', 0.5));
-  const tP = arrive.c.getTangentAt(1); const back = mk(new THREE.CubicBezierCurve3(P.clone(), P.clone().addScaledVector(tP, -6), D.clone().add(V(0, 7)), D.clone()));
+  const tP = arrive.c.getTangentAt(1); const back = mk(new THREE.CubicBezierCurve3(P.clone(), P.clone().addScaledVector(tP, -6 * K), D.clone().add(V(0, 7 * K)), D.clone()));
   const l0 = lv[0];
-  const depart = mk(new THREE.CatmullRomCurve3(dedupe([D.clone(), V(dx, b.d / 2 + 13), V(dx + s0 * 3, b.d / 2 + 19), V(gx - gs * 2, yf - 3), V(gx, yf - 0.5), V((l0.x + gx) / 2, yf + 6), ...lv]), false, 'centripetal', 0.5));
+  const depart = mk(new THREE.CatmullRomCurve3(dedupe([D.clone(), V(dx, b.d / 2 + 13 * K), V(dx + s0 * 3, b.d / 2 + 19 * K), V(gx - gs * 2, yf - 3), V(gx, yf - 0.5), V((l0.x + gx) / 2, yf + 6), ...lv]), false, 'centripetal', 0.5));
   const reach = FRONT - AXLE; const G = { x: gx, z: yf };
   const sTurn = firstS(arrive, pt => Math.hypot(pt.x - gx, pt.z - yf) <= 18);
   const sGate = firstS(arrive, (pt, tg) => pt.z + tg.z * reach <= yf + 0.9, sTurn);

@@ -12,6 +12,7 @@
  *   - La boca del portón no se comparte: el que llega espera en la ruta hasta que el que sale ya dobló a la calle.
  *   - Si al terminar la operación el patio está ocupado, el camión queda "Listo" en su muelle.
  *   - Cada depósito recibe y despacha por SU extremo de la calle: nadie desaparece a mitad de calle.
+ *   - Depósito en la punta de una transversal: la calle se usa por turno (no se cruzan el que sale y el que llega).
  *   - Las duraciones salen del largo de cada recorrido y de velocidades reales (ver yard.ts).
  * El plan se calcula una sola vez (eventos discretos, determinístico): pausar, reanudar y reiniciar
  * siempre muestran exactamente lo mismo en el 3D y en los paneles.
@@ -19,7 +20,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { TRANSIT } from '../domain/calc';
 import type { Dataset, Transfer, Truck, Warehouse } from '../domain/types';
-import { dockRoute, planOf, poseOn, runAt, siteGeo, toLocal, transitRoute, turnAhead, yardFront, type DockRoute, type Pose, type Run, type TransitRoute } from './yard';
+import { K, dockRoute, planOf, poseOn, runAt, siteGeo, toLocal, transitRoute, turnAhead, yardFront, type DockRoute, type Pose, type Run, type TransitRoute } from './yard';
 
 export const SIM = { perPallet: 9, pallets: 6, gateCheck: 1, horizon: 7200 };
 export type Phase = 'llegando' | 'porton' | 'ingresando' | 'atracando' | 'operando' | 'listo' | 'saliendo' | 'fuera';
@@ -63,15 +64,18 @@ function planAll(ds: Dataset): Map<string, Plan> {
   const out = new Map<string, Plan>(); const plan = planOf(ds); const geo = siteGeo(ds, plan);
   const n = SIM.pallets, svc = n * SIM.perPallet, MARGIN = 4;
   /** el traslado entra cruzando el carril contrario: la barrera queda reservada un poco más (nadie se le acerca por el otro carril) */
-  const CROSS = 4;
+  const CROSS = 4 * K;
   /** en la punta de una transversal el siguiente llega por la misma recta, detrás del que pasa la barrera: más separación */
-  const HEAD = (id: string) => (geo[id]?.head ? 6 : 0);
+  const HEAD = (id: string) => (geo[id]?.head ? 6 * K : 0);
   const yard: Record<string, number> = {}, gate: Record<string, number> = {}, mouth: Record<string, number> = {};
+  /** depósito en la punta de una transversal: la calle es una sola recta de ida y vuelta y, con camiones de maqueta
+   *  grandes, no se cruzan en ella. Turno: el que llega recién arranca cuando el que sale ya dejó la calle. */
+  const street: Record<string, number> = {};
   type Actor = { id: string; p: Plan; k: number; W: Warehouse; D: Warehouse | null };
   type Ev = { at: number; kind: 'out' | 'in' | 'tout'; a: Actor };
   const evs: Ev[] = [];
   for (const W of ds.warehouses) {
-    yard[W.id] = gate[W.id] = mouth[W.id] = -1e9;
+    yard[W.id] = gate[W.id] = mouth[W.id] = street[W.id] = -1e9;
     dockedOf(ds, W.id).forEach((t, i) => {
       const route = dockRoute(W, (t.dock! - 1) % W.layout.docks, geo[W.id]);
       // arranca como el dato registrado: en el muelle, en plena operación (desfasados entre sí)
@@ -98,6 +102,7 @@ function planAll(ds: Dataset): Map<string, Plan> {
       if (start > e.at) segs.push({ ph: 'listo', t0: e.at, t1: start });
       segs.push({ ph: 'saliendo', t0: start, t1: start + R.rOut.T });
       yard[w] = start + R.tClear; mouth[w] = Math.max(mouth[w], start + R.tAway); // el siguiente entra cuando el que salió ya se alejó del portón
+      if (geo[w]?.head) street[w] = Math.max(street[w], start + R.rOut.T);
       const away = 14 + 26 * hash(e.a.id + ':' + e.a.k++); const back = start + R.rOut.T;
       segs.push({ ph: 'fuera', t0: back, t1: back + away });
       evs.push({ at: back + away + R.rIn.T, kind: 'in', a: e.a }); // hora estimada en la barrera
@@ -105,7 +110,7 @@ function planAll(ds: Dataset): Map<string, Plan> {
       const R = p.route!;
       // llega a la barrera cuando: la barrera está libre, el último que salió ya dobló a la calle
       // y el patio queda libre durante el control (no espera con la cola atravesada en la calle)
-      const atGate = Math.max(e.at, gate[w] + 1, mouth[w] + MARGIN, yard[w] - SIM.gateCheck);
+      const atGate = Math.max(e.at, gate[w] + 1, mouth[w] + MARGIN, yard[w] - SIM.gateCheck, street[w] + R.rIn.T);
       const leave = atGate - R.rIn.T; if (last.ph === 'fuera') last.t1 = leave;
       segs.push({ ph: 'llegando', t0: leave, t1: atGate });
       const enter = Math.max(atGate + SIM.gateCheck, yard[w]);
@@ -118,11 +123,12 @@ function planAll(ds: Dataset): Map<string, Plan> {
       const T = p.tr!; const d = e.a.D!.id; const drive = T.rDrive.T;
       // sale cuando su patio, su barrera y la boca de su portón están libres, y a tiempo para encontrar libres
       // la barrera, la boca y el patio del destino
-      const start = Math.max(e.at, yard[w], gate[w], mouth[w], gate[d] + CROSS - drive, mouth[d] + MARGIN - drive, yard[d] - SIM.gateCheck - drive);
+      const start = Math.max(e.at, yard[w], gate[w], mouth[w], gate[d] + CROSS - drive, mouth[d] + MARGIN - drive, yard[d] - SIM.gateCheck - drive, street[d]);
       if (last.ph === 'fuera') last.t1 = start;
       const atGate = start + drive, enter = atGate + SIM.gateCheck, gone = enter + T.rEnter.T;
       segs.push({ ph: 'llegando', t0: start, t1: atGate }, { ph: 'porton', t0: atGate, t1: enter }, { ph: 'ingresando', t0: enter, t1: gone });
       yard[w] = Math.max(yard[w], start + T.tClear); mouth[w] = Math.max(mouth[w], start + T.tAway);
+      if (geo[w]?.head) street[w] = Math.max(street[w], start + drive); // sale por la recta de la punta: nadie entra por ahí mientras tanto
       gate[d] = Math.max(gate[d], enter + T.tGate + CROSS + HEAD(d)); yard[d] = Math.max(yard[d], gone);
       const stay = 12 + 18 * hash(e.a.id + ':' + e.a.k++); // adentro del destino: descarga y vuelve (fuera de cuadro)
       segs.push({ ph: 'fuera', t0: gone, t1: gone + stay });
@@ -200,6 +206,28 @@ export function gateShouldOpen(W: Warehouse, ds: Dataset, now = simNow()) {
   return false;
 }
 
+
+/** Estado de un muelle para su luz: libre (verde), maniobra (ámbar: un camión entra, atraca o sale) u ocupado (rojo). */
+export type DockState = 'libre' | 'maniobra' | 'ocupado';
+export const dockStateOf = (s: TruckSim | null): DockState =>
+  !s ? 'libre' : s.phase === 'operando' || s.phase === 'listo' ? 'ocupado' : s.phase === 'ingresando' || s.phase === 'atracando' || s.phase === 'saliendo' ? 'maniobra' : 'libre';
+
+/** Contadores de la operación en este momento, con el mismo reloj que la escena (los paneles y el 3D muestran lo mismo):
+ *  muelles ocupados y, en DEMO, pallets movidos y operaciones terminadas en el ciclo simulado. */
+export function simStats(ds: Dataset, scope: string, now = simNow()) {
+  let busy = 0, pallets = 0, desp = 0, recep = 0;
+  for (const t of ds.trucks) {
+    if (t.status !== 'en_muelle' || !t.dock || (scope !== 'ALL' && t.warehouseId !== scope)) continue;
+    const s = truckSim(t, ds, now); if (dockStateOf(s) === 'ocupado') busy++;
+    const p = s.plan; if (!p) continue;
+    for (const g of p.segs) {
+      if (g.ph !== 'operando' || g.t0 > s.now) continue;
+      if (g.t1 <= s.now) { pallets += p.n; if (p.op === 'carga') desp++; else recep++; } else pallets += s.done ?? 0;
+    }
+  }
+  const docks = ds.warehouses.filter(w => scope === 'ALL' || w.id === scope).reduce((a, w) => a + w.layout.docks, 0);
+  return { busy, docks, pallets, desp, recep };
+}
 
 /** Fases en que el camión viene entrando (para contar "llegando" en los paneles). */
 export const ARRIVING: Phase[] = ['llegando', 'porton', 'ingresando', 'atracando'];

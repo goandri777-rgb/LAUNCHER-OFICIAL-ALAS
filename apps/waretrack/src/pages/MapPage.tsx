@@ -13,7 +13,7 @@ import { TRANSFER_STATUS, WORK_STATUS } from '../domain/types';
 import { Btn, StatusBadge, cov, gs, n0, n1, rot, whName, inputCls, Pill } from '../ui/kit';
 import { useUser } from '../data/store';
 import { CLEAR, EASE, revealBlocks, Count, Enter, Meter, gsap, reduced, useGSAP, useSlidePill } from '../ui/motion';
-import { ARRIVING, PHASE_LABEL, PHASE_TONE, inWords, opForklifts, truckSim, useSimTick, useSimPlaying, simPlay, simPause, simRestart } from '../scene/sim';
+import { simStats, ARRIVING, PHASE_LABEL, PHASE_TONE, inWords, opForklifts, truckSim, useSimTick, useSimPlaying, simPlay, simPause, simRestart } from '../scene/sim';
 
 const FILTERS: StockStatus[] = ['SOBRESTOCK', 'BAJA', 'SIN_MOVIMIENTO', 'ALTA', 'CRITICO'];
 
@@ -108,6 +108,7 @@ function TopCards() {
   const onSite = docked.filter(s => s.phase !== 'fuera').length; const arriving = docked.filter(s => ARRIVING.includes(s.phase)).length;
   const trf = ds.transfers.filter(t => !['finalizado', 'cancelado'].includes(t.status) && (inS(t.origin) || inS(t.dest)));
   const transit = trf.filter(t => TRANSIT.includes(t.status)).length;
+  const st = simStats(ds, scope); // mismo reloj que el 3D: cada pallet y cada despacho se cuentan cuando pasan en la escena
   // una sola barra centrada (como el encabezado), con separadores: más limpia que cuatro tarjetas sueltas
   const item = (icon: React.ReactNode, l: string, v: React.ReactNode, sub: React.ReactNode, extra = '') => <div className={`flex items-center gap-3 px-4 py-2.5 ${extra}`}>
     <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl wt-icon text-brand-600">{icon}</span>
@@ -116,7 +117,8 @@ function TopCards() {
   return <div className="pointer-events-none absolute left-0 right-[372px] top-[124px] flex justify-center px-4 max-xl:hidden 2xl:right-0">
     <div data-anim className="pointer-events-auto flex divide-x divide-ink-100 rounded-2xl bg-white/95 shadow-card ring-1 ring-ink-200">
       {item(<BoxesIcon size={18} />, 'Stock en depósitos', <CountUp v={units} />, <>unidades · {used}/{locs} ubicaciones</>)}
-      {item(<Truck size={18} />, 'Camiones en planta', <CountUp v={onSite} />, arriving ? <span className="font-semibold text-brand-600">{arriving} ingresando</span> : 'en muelles')}
+      {item(<Truck size={18} />, 'Camiones en planta', <CountUp v={onSite} />, arriving ? <span className="font-semibold text-brand-600">{arriving} ingresando · {st.busy}/{st.docks} muelles</span> : `${st.busy}/${st.docks} muelles ocupados`)}
+      {ds.mode === 'demo' && item(<Layers3 size={18} />, 'Pallets movidos', <CountUp v={st.pallets} />, `${st.desp} despachos · ${st.recep} recepciones`)}
       {item(<ArrowRight size={18} />, 'Traslados activos', <CountUp v={trf.length} />, <>{transit} en tránsito</>)}
       {item(<ClipboardList size={18} />, 'Trabajos activos', <CountUp v={ds.works.filter(w => inS(w.warehouseId) && ['pendiente', 'asignado', 'proceso'].includes(w.status)).length} />, 'pendientes y en proceso', 'max-2xl:hidden')}
     </div>

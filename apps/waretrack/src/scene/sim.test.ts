@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { demoDataset } from '../domain/seed';
 import type { Dataset, SitePlan } from '../domain/types';
 import { SIM, dockedOf, transitSim, transitsOf, truckDrive, truckSim, type Drive, type TruckSim } from './sim';
-import { CROSS, FRONT, SPEED, TOY, WALK, defaultPlan, planEnds, planIssues, planOf, siteGeo, toLocal, toWorld, wallGaps, yardFront } from './yard';
+import { CROSS, FRONT, K, SPEED, TOY, WALK, defaultPlan, planEnds, planIssues, planOf, siteGeo, toLocal, toWorld, wallGaps, yardFront } from './yard';
 
 const base = demoDataset('2026-12-04');
 const std = defaultPlan(base);
@@ -39,7 +39,9 @@ function overlap(a: Drive, b: Drive) {
 describe('plano del predio', () => {
   it('el plano estándar ubica los depósitos como siempre', () => {
     const g = siteGeo(base);
-    expect([g.CEN.x, g.CEN.z, g.CEN.endL, g.LSB.x, g.LSB.endL]).toEqual([-57, 7.5, -215, 49, 223]);
+    expect([g.CEN.x, g.CEN.endL, g.LSB.x, g.LSB.endL]).toEqual([-57, -215, 49, 223]);
+    // el patio crece con la escala de los vehículos (K): Central queda más atrás de la calle, a la misma x
+    expect(g.CEN.z).toBeCloseTo(7.5 - 26 * (K - 1));
   });
   it('los planos de prueba no tienen errores', () => { for (const [, p] of PLANS) expect(planIssues(base, p).filter(i => i.level === 'error')).toEqual([]); });
   it('en la punta: el portón queda en el final de la transversal, de frente a la calle', () => {

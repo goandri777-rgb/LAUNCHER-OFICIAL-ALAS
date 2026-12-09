@@ -12,7 +12,7 @@ import { useStore, useUser } from '../data/store';
 import { can } from '../domain/calc';
 import type { PlanCross, PlanProp, PlanSide, PlanSite, PropKind, SitePlan, Warehouse } from '../domain/types';
 import { dockX } from '../scene/layout';
-import { CROSS, CROSS_W, ROAD_Z, SITE_BACK, SITE_PAD, WALK, defaultPlan, gateLX, gateMax, mainProf, planIssues, planOf, PROP_NAME, PROP_SIZE, factoryApron, propBox, propFlip, propFront, propName, roadZ, wallGaps, roundIsland, roundPave, siteBoxes, siteGeo, yardFront, type SiteGeo } from '../scene/yard';
+import { yardD, CROSS, CROSS_W, ROAD_Z, SITE_BACK, SITE_PAD, WALK, defaultPlan, gateLX, gateMax, mainProf, planIssues, planOf, PROP_NAME, PROP_SIZE, factoryApron, propBox, propFlip, propFront, propName, roadZ, wallGaps, roundIsland, roundPave, siteBoxes, siteGeo, yardFront, type SiteGeo } from '../scene/yard';
 import { Btn, Card, Seg, inputCls } from '../ui/kit';
 
 const ROAD_MAX = 400, ROAD_MIN_LEN = 160;
@@ -409,7 +409,7 @@ function SiteShape({ W, g, sel, bad, editable, onDown, onGate, onTower }: { W: W
     <g transform={`translate(${g.x} ${g.z}) rotate(${(-g.rot * 180) / Math.PI})`} className={editable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} onPointerDown={onDown}>
       <title>{W.name}: arrastralo para moverlo</title>
       <rect x={-b.w / 2 - SITE_PAD} y={-b.d / 2 - SITE_BACK} width={b.w + 2 * SITE_PAD} height={yf + b.d / 2 + SITE_BACK} fill={sel ? '#E4ECF8' : '#E6EAF1'} stroke={stroke} strokeWidth={sel || bad ? 1.2 : 0.5} strokeDasharray={sel || bad ? undefined : '3 2'} rx={2} />
-      <rect x={-yard.w / 2} y={b.d / 2} width={yard.w} height={yard.d} fill="#DCE1EA" />
+      <rect x={-yard.w / 2} y={b.d / 2} width={yard.w} height={yardD(W)} fill="#DCE1EA" />
       <rect x={gx - 4.5} y={yf} width={9} height={rz - hw - yf} fill="#DCE1EA" />
       <rect x={-b.w / 2} y={-b.d / 2} width={b.w} height={b.d} fill="#FFFFFF" stroke="#B8C2D1" strokeWidth={0.6} />
       <line x1={-b.w / 2} x2={b.w / 2} y1={0} y2={0} stroke="#CBD3DF" strokeWidth={0.6} />
