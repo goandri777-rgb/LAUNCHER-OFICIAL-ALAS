@@ -3,9 +3,8 @@ import { Bell, ChevronDown, ClipboardList, LayoutGrid, Map as MapIcon, Settings,
 import { useStore, useUser, type Route } from '../data/store';
 import type { Scope } from '../domain/types';
 import { ROLE_LABEL } from '../domain/types';
-import { can } from '../domain/calc';
 import { n0 } from './kit';
-import { CLEAR, EASE, gsap, Pop, reduced, useBump, useGSAP, useSlidePill } from './motion';
+import { CLEAR, Count, EASE, gsap, Pop, reduced, useBump, useGSAP, useSlidePill } from './motion';
 
 /** Secciones visibles (9 dic 2026, pedido del usuario: quedan solo estas). Las demás páginas siguen en el código pero no
  *  se muestran ni se puede entrar por la dirección (ver ROUTES_ON en store.ts). */
@@ -28,28 +27,24 @@ export const SCOPES: { id: Scope; label: string; short: string; code: string; ic
 
 function useOutside(cb: () => void) { const r = useRef<HTMLDivElement>(null); useEffect(() => { const h = (e: MouseEvent) => { if (r.current && !r.current.contains(e.target as Node)) cb(); }; addEventListener('mousedown', h); return () => removeEventListener('mousedown', h); }, [cb]); return r; }
 
-/** Filtro de almacenes (pedido del usuario, 9 dic 2026): una sola pieza centrada, segmentos unidos con ícono, nombre
- *  en versalitas y las unidades en stock de cada uno; el elegido se llena de azul (la píldora se desliza hasta él). */
-function ScopeSeg({ disabled }: { disabled?: boolean }) {
-  const scope = useStore(s => s.scope); const set = useStore(s => s.set); const ds = useStore(s => s.ds); const u = useUser();
-  const ref = useSlidePill(scope);
+/** Unidades en stock por almacén (pedido del usuario, 9 dic 2026): solo KPIs, sin clic. A un depósito se entra desde
+ *  su cartel en el mapa y se vuelve con "Vista general" en su panel. El total va resaltado en azul. */
+function StockKpis({ disabled }: { disabled?: boolean }) {
+  const ds = useStore(s => s.ds);
   const units = (id: Scope) => ds.balances.reduce((a, b) => a + (id === 'ALL' || b.warehouseId === id ? b.qty : 0), 0);
-  const idx = SCOPES.findIndex(x => x.id === scope);
   return (
-    <div ref={ref as React.RefObject<HTMLDivElement>} title={disabled ? 'Esta sección compara los dos depósitos' : undefined} className={`relative inline-flex shrink-0 items-center rounded-2xl p-1 ${GLASS} ${disabled ? 'opacity-50' : ''}`}>
-      <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 shadow-pill" />
-      {SCOPES.map((x, i) => {
-        const ok = x.id === 'ALL' || can(u, 'ver', x.id); const on = scope === x.id;
+    <div className={`relative inline-flex shrink-0 items-center rounded-2xl p-1 ${GLASS} ${disabled ? 'opacity-50' : ''}`}>
+      {SCOPES.map((x, i) => { const hero = x.id === 'ALL';
         return <div key={x.id} className="contents">
-          {i > 0 && <span aria-hidden className={`h-8 w-px shrink-0 bg-ink-200 transition-opacity duration-300 ${i === idx || i - 1 === idx ? 'opacity-0' : ''}`} />}
-          <button data-active={on} disabled={disabled || !ok} onClick={() => set({ scope: x.id })} title={ok ? `${x.label} · ${n0(units(x.id))} unidades en stock` : 'Sin permiso'}
-            className="group relative flex h-[50px] items-center gap-3 whitespace-nowrap rounded-xl pl-3.5 pr-6 text-left transition-colors duration-300 disabled:cursor-not-allowed">
-            <span className={`grid h-8 w-8 place-items-center rounded-lg transition-colors duration-300 ${on ? 'bg-white/15 text-white' : 'text-ink-400 group-hover:text-brand-600'}`}>{x.icon}</span>
+          {i > 1 && <span aria-hidden className="h-8 w-px shrink-0 bg-ink-200" />}
+          <div title={`${x.label} · ${n0(units(x.id))} unidades en stock`}
+            className={`flex h-[50px] cursor-default select-none items-center gap-3 whitespace-nowrap rounded-xl pl-3.5 pr-6 ${hero ? 'bg-gradient-to-br from-brand-500 to-brand-700 shadow-pill' : ''}`}>
+            <span className={`grid h-8 w-8 place-items-center rounded-lg ${hero ? 'bg-white/15 text-white' : 'text-ink-400'}`}>{x.icon}</span>
             <span className="flex flex-col leading-none">
-              <span className={`text-[10.5px] font-bold uppercase tracking-[0.08em] transition-colors duration-300 ${on ? 'text-white/85' : 'text-ink-400'}`}>{x.short}</span>
-              <span className={`mt-1 text-[17px] font-extrabold tabular-nums tracking-tight transition-colors duration-300 ${on ? 'text-white' : 'text-ink-900'}`}>{n0(units(x.id))}<span className={`ml-1 text-[11px] font-bold ${on ? 'text-white/70' : 'text-ink-400'}`}>u.</span></span>
+              <span className={`text-[10.5px] font-bold uppercase tracking-[0.08em] ${hero ? 'text-white/85' : 'text-ink-400'}`}>{x.short}</span>
+              <span className={`mt-1 text-[17px] font-extrabold tabular-nums tracking-tight ${hero ? 'text-white' : 'text-ink-900'}`}><Count v={units(x.id)} fmt={n0} /><span className={`ml-1 text-[11px] font-bold ${hero ? 'text-white/70' : 'text-ink-400'}`}>u.</span></span>
             </span>
-          </button>
+          </div>
         </div>;
       })}
     </div>
@@ -145,7 +140,7 @@ export function Topbar() {
           <UserMenu />
         </div>
       </div>
-      <div data-row className="pointer-events-none flex justify-center [&>*]:pointer-events-auto"><ScopeSeg /></div>
+      <div data-row className="pointer-events-none flex justify-center [&>*]:pointer-events-auto"><StockKpis /></div>
     </header>
   );
 }
