@@ -93,6 +93,24 @@ export function rigTruck(G: THREE.Object3D, x: number, z: number, h: number, sc:
   for (const o of r.roll) o.rotation.x = r.a;
 }
 
+/** Ruedas del autoelevador: x, z, radio base (delanteras de tracción, traseras de dirección). */
+const FL_WHEELS: [number, number, number][] = [[-0.56, 0.55, 0.32], [0.56, 0.55, 0.32], [-0.52, -0.78, 0.26], [0.52, -0.78, 0.26]];
+/** Mueve las ruedas de un autoelevador con rig: dirección TRASERA (dobla al revés que un auto) y, al girar en el lugar,
+ *  las traseras se cruzan casi a 80° y las delanteras ruedan en sentidos opuestos. Llamar cada cuadro tras ubicarlo. */
+export function rigForklift(G: THREE.Object3D, x: number, z: number, h: number, sc: number) {
+  const u = G.userData as { frig?: { x: number; z: number; h: number; d: number; aL: number; aR: number; steer: THREE.Object3D[]; L: THREE.Object3D[]; R: THREE.Object3D[] } };
+  if (!u.frig) { const steer: THREE.Object3D[] = [], L: THREE.Object3D[] = [], R: THREE.Object3D[] = []; G.traverse(o => { if (o.name === 'fsteer') steer.push(o); else if (o.name === 'rollL') L.push(o); else if (o.name === 'rollR') R.push(o); }); u.frig = { x, z, h, d: 0, aL: 0, aR: 0, steer, L, R }; return; }
+  const r = u.frig; const dx = x - r.x, dz = z - r.z, ds = Math.hypot(dx, dz), dh = Math.atan2(Math.sin(h - r.h), Math.cos(h - r.h));
+  if (ds > 4 * sc) { r.x = x; r.z = z; r.h = h; return; }
+  const sd = (dx * Math.sin(h) + dz * Math.cos(h)) >= 0 ? ds : -ds; const WB = 1.33 * sc, TR = 0.56 * sc, RW = 0.36 * sc;
+  let target = r.d;
+  if (Math.abs(sd) > 1e-3) target = Math.max(-1.25, Math.min(1.25, -Math.atan((WB * dh) / sd))); // trasera: signo opuesto
+  else if (Math.abs(dh) > 1e-4) target = -Math.sign(dh) * 1.3; // giro en el lugar
+  r.d += (target - r.d) * 0.2; r.aL += (sd - dh * TR) / RW; r.aR += (sd + dh * TR) / RW;
+  r.x = x; r.z = z; r.h = h;
+  for (const o of r.steer) o.rotation.y = r.d; for (const o of r.L) o.rotation.x = r.aL; for (const o of r.R) o.rotation.x = r.aR;
+}
+
 /* ───────── Camión furgón (cabina sobre motor) ─────────
  * Origen = puertas traseras del furgón, a nivel del piso; el camión se extiende hacia +z (cabina adelante).
  * `cargo` = pallets visibles dentro de la caja (se ven con las puertas abiertas). */
@@ -164,7 +182,7 @@ export function TruckModel({ brand, carrier, doorsOpen = false, cargo = 0, light
 
 /* ───────── Autoelevador con operador ─────────
  * Origen = centro del chasis; horquillas hacia +z. `liftRef` sube el carro; `loadRef`/`load` muestran el pallet. */
-export function ForkliftModel({ liftRef, loadRef, load, maint, beacon, driver, carried }: { liftRef?: RefObject<THREE.Group>; loadRef?: RefObject<THREE.Group>; load?: boolean; maint?: boolean; beacon?: boolean; driver?: boolean; carried?: React.ReactNode }) {
+export function ForkliftModel({ liftRef, loadRef, load, maint, beacon, driver, carried, rig }: { liftRef?: RefObject<THREE.Group>; loadRef?: RefObject<THREE.Group>; load?: boolean; maint?: boolean; beacon?: boolean; driver?: boolean; carried?: React.ReactNode; rig?: boolean }) {
   const body = maint ? '#A3ADBA' : PAL.yellow;
   return (
     <group>
@@ -199,11 +217,19 @@ export function ForkliftModel({ liftRef, loadRef, load, maint, beacon, driver, c
         {/* mástil, cadenas y cilindros de inclinación */}
         {[-0.38, 0.38].map(x => <Round key={'m' + x} p={[x, 1.32, 1.0]} s={[0.2, 2.5, 0.22]} rad={0.07} color="#3B4558" />)}
         {[0.45, 1.5, 2.52].map(y => <Box key={'mx' + y} p={[0, y, 1.0]} s={[0.88, 0.1, 0.12]} color="#4A5570" />)}
-        {[[-0.56, 0.55, 0.32], [0.56, 0.55, 0.32], [-0.52, -0.78, 0.26], [0.52, -0.78, 0.26]].map(([x, z, r], i) => <group key={'w' + i}>
+        {!rig && FL_WHEELS.map(([x, z, r], i) => <group key={'w' + i}>
           <Cyl p={[x, r * 1.12, z]} r={r * 1.12} h={0.32} rot={[0, 0, Math.PI / 2]} color={PAL.tire} rough={0.95} seg={20} />
           <Cyl p={[x + Math.sign(x) * 0.165, r * 1.12, z]} r={r * 0.68} h={0.03} rot={[0, 0, Math.PI / 2]} color="#F1F4F9" cast={false} seg={16} />
         </group>)}
       </Batch>
+      {/* ruedas que se mueven (rig): las delanteras traccionan, las traseras doblan (como un autoelevador real) */}
+      {rig && FL_WHEELS.map(([x, z, r], i) => { const rr = r * 1.12, side = Math.sign(x);
+        const roll = <group name={side < 0 ? 'rollL' : 'rollR'}>
+          <Cyl p={[0, 0, 0]} r={rr} h={0.32} rot={[0, 0, Math.PI / 2]} color={PAL.tire} rough={0.95} seg={20} />
+          <Cyl p={[side * 0.165, 0, 0]} r={rr * 0.68} h={0.03} rot={[0, 0, Math.PI / 2]} color="#F1F4F9" cast={false} seg={16} />
+          {[0, 1, 2].map(k => <Box key={k} p={[side * 0.18, Math.cos((k * 2 * Math.PI) / 3) * rr * 0.4, Math.sin((k * 2 * Math.PI) / 3) * rr * 0.4]} s={[0.02, 0.07, 0.07]} color="#7C8799" cast={false} />)}
+        </group>;
+        return <group key={'lw' + i} position={[x, rr, z]} userData={{ noMerge: true }}>{z < 0 ? <group name="fsteer">{roll}</group> : roll}</group>; })}
       <group ref={liftRef} userData={{ noMerge: true }}>
         <Batch>
           <Box p={[0, 0.5, 1.12]} s={[1.0, 0.6, 0.06]} color="#2B3340" metal={0.5} />

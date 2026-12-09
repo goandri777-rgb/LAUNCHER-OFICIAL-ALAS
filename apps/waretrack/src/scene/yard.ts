@@ -609,7 +609,53 @@ export function wallGaps(p: PlanProp, plan: SitePlan): [number, number][] {
     if (Math.abs(c.x - p.x) >= half) continue; const inUp = c.up > 0 && p.z < ROAD_Z && p.z > ROAD_Z - c.up, inDown = c.down > 0 && p.z > ROAD_Z && p.z < ROAD_Z + c.down;
     if (inUp || inDown) out.push([c.x - p.x - CROSS.hw - WALK, c.x - p.x + CROSS.hw + WALK]);
   }
-  return out.map(([a, b]) => [Math.max(-half, a), Math.min(half, b)] as [number, number]).filter(([a, b]) => b - a > 1).sort((a, b) => a[0] - b[0]);
+  // acceso para camiones (pedido del usuario, 9 dic 2026: "pasan encima de la muralla"): donde la huella que barre un
+  // camión al doblar en un cruce toca la muralla, el portón se abre hasta cubrirla. Un camión de 18,6 m no puede doblar
+  // sin barrer la esquina; en la realidad el portón de un predio sobre la calle se hace igual de ancho.
+  const b = propBox(p), m = 0.35;
+  for (const o of turnSweep(plan)) {
+    const r = p.rot90 ? clipRange(o, 'x', b.x0 - m, b.x1 + m) : clipRange(o, 'z', b.z0 - m, b.z1 + m); if (!r) continue;
+    out.push(p.rot90 ? [r[0] - p.z - 0.6, r[1] - p.z + 0.6] : [r[0] - p.x - 0.6, r[1] - p.x + 0.6]);
+  }
+  const cut = out.map(([a, b]) => [Math.max(-half, a), Math.min(half, b)] as [number, number]).filter(([a, b]) => b - a > 0.05).sort((a, b) => a[0] - b[0]);
+  const merged: [number, number][] = []; for (const g of cut) { const l = merged[merged.length - 1]; if (l && g[0] <= l[1] + 1.5) l[1] = Math.max(l[1], g[1]); else merged.push([...g] as [number, number]); }
+  return merged.filter(([a, b]) => b - a > 1);
+}
+/** Rectángulo de un camión (cola + rumbo) como 4 esquinas (mundo), con un margen a cada lado. */
+export function truckCorners(q: { x: number; z: number; h: number }, m = 0): XZ[] {
+  const fx = Math.sin(q.h), fz = Math.cos(q.h), w = 2.5 * TOY / 2 + m, l0 = -m, l1 = FRONT + m;
+  return [[l0, -w], [l1, -w], [l1, w], [l0, w]].map(([l, s]) => ({ x: q.x + fx * l + fz * s, z: q.z + fz * l - fx * s }));
+}
+/** Rango (en el otro eje) de un polígono convexo recortado a la franja ax ∈ [lo, hi]; null si no la toca. */
+function clipRange(poly: XZ[], ax: 'x' | 'z', lo: number, hi: number): [number, number] | null {
+  const o: 'x' | 'z' = ax === 'x' ? 'z' : 'x'; let P = poly;
+  for (const [k, sg] of [[lo, 1], [hi, -1]] as const) {
+    const Q: XZ[] = []; const inside = (q: XZ) => sg * (q[ax] - k) >= 0;
+    for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length];
+      if (inside(a)) Q.push(a); if (inside(a) !== inside(b)) { const t = (k - a[ax]) / (b[ax] - a[ax]); Q.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }); } }
+    P = Q; if (!P.length) return null;
+  }
+  return [Math.min(...P.map(q => q[o])), Math.max(...P.map(q => q[o]))];
+}
+const sweepCache = new Map<string, XZ[][]>();
+/** Huella de los camiones al doblar en cada cruce simple (sin rotonda): rectángulos del camión cada 0,5 m en todos los
+ *  giros entre la principal y cada tramo de transversal, con los carriles que usan los recorridos (transversal y punta). */
+export function turnSweep(plan: SitePlan): XZ[][] {
+  const key = JSON.stringify([plan.road, plan.cross]); const hit = sweepCache.get(key); if (hit) return hit;
+  const MP = mainProf(plan); const out: XZ[][] = [];
+  for (const c of plan.cross) { if (c.round) continue; const J = { x: c.x, z: ROAD_Z };
+    for (const sg of [-1, 1] as const) { if ((sg < 0 ? c.up : c.down) <= 0) continue; const dS = { x: 0, z: sg }, dD = { x: 0, z: -sg };
+      for (const dm of [{ x: 1, z: 0 }, { x: -1, z: 0 }]) for (const ln of [CROSS.lane, HEAD_LANE]) {
+        for (const [din, lin, dout, lout] of [[dm, MP.lane, dS, ln], [dD, ln, dm, MP.lane]] as const) {
+          const pts = nodePts(J, din, lin, dout, lout, 0); if (pts.length < 2) continue;
+          const a = pts[0], z = pts[pts.length - 1]; const ext = [{ x: a.x - din.x * 12, z: a.z - din.z * 12 }, ...pts, { x: z.x + dout.x * 12, z: z.z + dout.z * 12 }];
+          const path = mk(new THREE.CatmullRomCurve3(dedupe(ext.map(VV)), false, 'centripetal', 0.5));
+          for (let s = 0; s <= path.len; s += 0.5) out.push(truckCorners(poseOn(path, s)));
+        }
+      }
+    }
+  }
+  if (sweepCache.size > 20) sweepCache.clear(); sweepCache.set(key, out); return out;
 }
 /** ¿El círculo (cx, cz, r) toca el rectángulo? */
 function circleHits(cx: number, cz: number, r: number, b: Box) {

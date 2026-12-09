@@ -14,7 +14,7 @@ import { MotionBlur } from './motionBlur';
 import { ToneMappingMode } from 'postprocessing';
 import { createRef, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { live } from './traffic';
+import { live, truckNear } from './traffic';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import './softLight';
@@ -24,7 +24,7 @@ import { STATUS_META, TRANSIT, type StockStatus } from '../domain/calc';
 import { dockX, floorLift, locationSlot, stagingSlots, LEVEL_H, zoneCell, type Slot } from './layout';
 import { arrowTex, asphaltTex, blueWallTex, cartonTex, crateTex, doorTex, floorTex, numberTex, STUDIO_EDGE, studioFloorTex, whiteWallTex, woodTex } from './textures';
 import { Batch, TOY_METAL, TOY_ROUGH, UNIT_PLANE, basicMat, lamMat, setCheap, setMetalScale, stdMat, useCheap } from './batch';
-import { Blob, Bollard, Box, Cyl, Dumpster, ForkliftModel, PAL, PalletModel, Pin, Plane, RB, REG, Round, SelectBox, TruckModel, rigTruck } from './models';
+import { Blob, Bollard, Box, Cyl, Dumpster, ForkliftModel, PAL, PalletModel, Pin, Plane, RB, REG, Round, SelectBox, TruckModel, rigForklift, rigTruck } from './models';
 import { type DockState, dockStateOf, PHASE_LABEL, SIM, opForklifts, simNow, transitSim, transitsOf, truckDrive, truckSim, useSimPlaying } from './sim';
 import { MapTag, TagStat } from './tag';
 import { Warehouse as WarehouseIcon } from 'lucide-react';
@@ -418,7 +418,7 @@ function DockForklift({ t, f, c, sel, onSel }: { t: TruckT; f: ForkliftT; c: Doc
       }
     } else if (s.phase === 'listo' || s.phase === 'saliendo' || s.phase === 'fuera') st = s.op === 'carga' ? 0 : n;
     if (!c.demo) st = 0;
-    if (g.current) { g.current.position.set(c.dx, 0.24, z); g.current.rotation.y = face; }
+    if (g.current) { g.current.position.set(c.dx, 0.24, z); g.current.rotation.y = face; rigForklift(g.current, c.dx, z, face, TOY); }
     if (lift.current) lift.current.position.y = ly;
     if (load.current) load.current.visible = cr;
     stage.current.forEach((p, k) => { if (p) p.visible = k < st; });
@@ -428,7 +428,7 @@ function DockForklift({ t, f, c, sel, onSel }: { t: TruckT; f: ForkliftT; c: Doc
   return <>
     {xs.map((x, k) => <group key={k} ref={el => (stage.current[k] = el)} position={[x, 0.24, row]} scale={TOY} visible={false}><PalletModel layers={2} seed={k} /></group>)}
     <group ref={g} position={[c.dx, 0.24, S]} scale={TOY} onClick={e => { e.stopPropagation(); onSel(); }} {...hov}>
-      <ForkliftModel liftRef={lift} loadRef={load} beacon={c.demo} driver />
+      <ForkliftModel liftRef={lift} loadRef={load} beacon={c.demo} driver rig />
       {sel && <SelectBox size={[1.8, 2.7, 3.4]} center={[0, 1.35, 0.45]} label={`${f.code} · ${what}${c.demo ? ' · DEMO' : ''}`} />}
     </group>
   </>;
@@ -455,10 +455,10 @@ function ZoneForklift({ f, z, demo, sel, onSel, idx }: { f: ForkliftT; z: ZoneLa
     else if (x < 20) { px = L(x1, x0, ease((x - 14) / 6)); ry = -Math.PI * 1.5; ly = 0.05; cr = false; }
     else if (x < 21) { px = x0; ry = L(-Math.PI * 1.5, -Math.PI * 2.5, ease(x - 20)); ly = 0.05; cr = false; }
     else { px = x0; ry = -Math.PI / 2; ly = L(0.05, 0.2, x - 21); cr = x > 21.4; }
-    G.position.set(px, 0.24, pz); G.rotation.y = ry; if (lift.current) lift.current.position.y = ly; if (load.current) load.current.visible = cr;
+    G.position.set(px, 0.24, pz); G.rotation.y = ry; rigForklift(G, px, pz, ry, 1); if (lift.current) lift.current.position.y = ly; if (load.current) load.current.visible = cr;
   });
   return <group ref={g} position={[x0, 0.24, aisle]} rotation={[0, Math.PI, 0]} onClick={e => { e.stopPropagation(); onSel(); }} {...hov}>
-    <ForkliftModel liftRef={lift} loadRef={load} beacon={demo} driver />
+    <ForkliftModel liftRef={lift} loadRef={load} beacon={demo} driver rig />
     {sel && <SelectBox size={[1.8, 2.7, 3.4]} center={[0, 1.35, 0.45]} label={`${f.code} · ${f.activity || 'En uso'}${demo ? ' · DEMO' : ''}`} />}
   </group>;
 }
@@ -468,9 +468,15 @@ function ZoneForklift({ f, z, demo, sel, onSel, idx }: { f: ForkliftT; z: ZoneLa
 function RampForklift({ W }: { W: Warehouse }) {
   const b = W.layout.building; const L = floorLift(W.layout); const g = useRef<THREE.Group>(null), lift = useRef<THREE.Group>(null), load = useRef<THREE.Group>(null);
   const rx = rampX(b.w), foot = b.d / 2 + 1.55 + RAMP_L, top = b.d / 2 + 1.55, inside = b.d / 2 - 4, px = -W.layout.yard.w / 2 + 1.6 + 0.95 * K, pz = b.d / 2 + 15.5 - 3.6;
-  const T = 30;
+  const T = 30; const clk = useRef({ t: NaN, last: 0 }); const wp = useMemo(() => new THREE.Vector3(), []);
   useFrame(() => {
-    const G = g.current; if (!G) return; const t = ((simNow() % T) + T) % T; const Lr = (a: number, c: number, k: number) => a + (c - a) * clamp01(k);
+    const G = g.current; if (!G) return;
+    // reloj propio: avanza con la simulación, pero en el patio CEDE EL PASO si hay un camión cerca (se queda quieto)
+    const now = simNow(), c = clk.current; let dt = now - c.last; c.last = now;
+    if (Number.isNaN(c.t) || dt < 0) { c.t = ((now % T) + T) % T; dt = 0; } else dt = Math.min(dt, 0.25);
+    const inYard = c.t < 8.2 || c.t >= 19.8; G.getWorldPosition(wp);
+    if (!(inYard && truckNear(wp.x, wp.z, 15, true))) c.t = (c.t + dt) % T;
+    const t = c.t; const Lr = (a: number, c: number, k: number) => a + (c - a) * clamp01(k);
     let x = px, z = pz, ry = 0, ly = 0.05, cr = false;
     if (t < 2) { z = Lr(pz - 1.5, pz, ease(t / 2)); ly = Lr(0.05, 0.2, t - 1); cr = t > 1.6; }           // toma el pallet
     else if (t < 4) { z = Lr(pz, pz - 2, ease((t - 2) / 2)); ly = 0.2; cr = true; }                         // retrocede
@@ -483,9 +489,9 @@ function RampForklift({ W }: { W: Warehouse }) {
     else if (t < 24) { z = pz - 2; ry = Lr(Math.PI, 0, ease(t - 23)); }
     else { z = Lr(pz - 2, pz - 1.5, ease((t - 24) / 6)); }
     const y = z >= foot ? 0 : z <= top ? L + 0.24 : (L * (foot - z)) / RAMP_L;
-    G.position.set(x, y, z); G.rotation.y = ry; if (lift.current) lift.current.position.y = ly; if (load.current) load.current.visible = cr;
+    G.position.set(x, y, z); G.rotation.y = ry; rigForklift(G, x, z, ry, TOY); if (lift.current) lift.current.position.y = ly; if (load.current) load.current.visible = cr;
   });
-  return <group ref={g} scale={TOY}><ForkliftModel liftRef={lift} loadRef={load} beacon driver /></group>;
+  return <group ref={g} scale={TOY}><ForkliftModel liftRef={lift} loadRef={load} beacon driver rig /></group>;
 }
 
 function StaticForklift({ f, pos, rot, sel, onSel }: { f: ForkliftT; pos: [number, number, number]; rot: number; sel: boolean; onSel: () => void }) {
@@ -1034,7 +1040,7 @@ export function WarehouseScene(p: SceneProps) {
       {p.ds.warehouses.map(W => <Site key={W.id} p={ps} W={W} detail={p.scope === W.id} actors={!single || p.scope === W.id} g={geo[W.id]} forkMap={forkMap} baked={T.shadow === 0} />)}
       <Streets plan={plan} geo={geo} />
       <StreetLamps plan={plan} geo={geo} warehouses={p.ds.warehouses} />
-      <Props plan={plan} pins={!single} mode={p.ds.mode} />
+      <Props plan={plan} pins={!single} mode={p.ds.mode} ds={p.ds} />
       <TransitTrucks ds={p.ds} sel={p.selected} onSelect={p.onSelect} />
       {route && <Route r={route} />}
       <CameraRig cmd={p.cmd} home={home} onSave={v => saveCamView(p.scope, v)} panel={p.panelRight} bottom={p.panelBottom} top={p.panelTop} selected={p.selected} routeFrame={routeFrame} />

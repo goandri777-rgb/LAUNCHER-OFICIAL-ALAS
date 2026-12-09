@@ -52,7 +52,9 @@ describe('plano del predio', () => {
   });
   it('edificios del predio: la muralla se abre donde la cruza una calle y el resto no puede pisar calles', () => {
     const user = PLANS.find(([n]) => n.includes('plano del usuario'))![1]; const wall = user.props!.find(p => p.kind === 'muralla')!;
-    expect(wallGaps(wall, user)).toEqual([[120 - 150 - CROSS.hw - WALK, 120 - 150 + CROSS.hw + WALK]]);
+    // un solo portón: cubre la calle con su vereda y, si hace falta, lo que barren los camiones al doblar
+    const gs = wallGaps(wall, user); expect(gs.length).toBe(1);
+    expect(gs[0][0]).toBeLessThanOrEqual(120 - 150 - CROSS.hw - WALK); expect(gs[0][1]).toBeGreaterThanOrEqual(120 - 150 + CROSS.hw + WALK); expect(gs[0][1] - gs[0][0]).toBeLessThan(40);
     const onRoad = { ...user, props: [{ id: 'x', kind: 'fabrica' as const, x: 120, z: 0, w: 40, d: 30 }] };
     expect(planIssues(base, onRoad).some(i => i.level === 'error' && i.text.startsWith('Almacén de fábrica queda sobre una calle'))).toBe(true);
     const onDepot = { ...user, props: [{ id: 'y', kind: 'corporativo' as const, x: siteGeo(base, user).LSB.x, z: siteGeo(base, user).LSB.z, w: 20, d: 12 }] };

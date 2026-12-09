@@ -7,11 +7,12 @@
  * El pasto (pedido del usuario, 6 dic 2026) es un cantero verde plano con cordón blanco, sin árboles.
  * Medidas de escena, no reales. Lo construido y el acopio se fusionan con <Batch>; los vehículos llevan su propio Batch. */
 import * as THREE from 'three';
-import type { PlanProp, SitePlan } from '../domain/types';
+import type { Dataset, PlanProp, SitePlan } from '../domain/types';
+import { dispatcher, simTrucks } from './dispatch';
 import { Batch } from './batch';
 import { CrispHtml } from './crisp';
 import { Factory as FactoryIcon } from 'lucide-react';
-import { Box, Cyl, ForkliftModel, LiveWheel, PAL, Plane, Round, TruckModel, rigTruck } from './models';
+import { Box, Cyl, ForkliftModel, LiveWheel, PAL, Plane, Round, TruckModel, rigForklift, rigTruck } from './models';
 import { useFrame } from '@react-three/fiber';
 import { simNow } from './sim';
 import { live, truckNear } from './traffic';
@@ -21,13 +22,13 @@ import { MapTag, TagStat } from './tag';
 import { factoryStock } from '../domain/factory';
 import { blueWallTex, brickTex, metalRoofTex, whiteWallTex } from './textures';
 import { useEffect, useMemo, useRef } from 'react';
-import { CROSS, DOCK_GAP, END_IN, K, ROAD_Z, TOY, factoryApron, mainProf, propBox, propLevel, propName, propRot, rounded, toLocal, toWorld, wallGaps } from './yard';
+import { CROSS, DOCK_GAP, END_IN, K, ROAD_Z, TOY, factoryApron, mainProf, propBox, propLevel, propName, propRot, rounded, siteGeo, toLocal, toWorld, wallGaps } from './yard';
 import { DockCanopy, GableRoof, PITCH, WaterTower } from './architecture';
 
 const GLASS = '#86ABF5', SLAB = '#F6F8FC';
 
 /** pins: cartel de cada almacén de fábrica (solo en la vista general, como los de los depósitos). */
-export function Props({ plan, pins = false, mode = 'real' }: { plan: SitePlan; pins?: boolean; mode?: 'demo' | 'real' }) {
+export function Props({ plan, pins = false, mode = 'real', ds }: { plan: SitePlan; pins?: boolean; mode?: 'demo' | 'real'; ds?: Dataset }) {
   const ps = plan.props ?? []; if (!ps.length) return null;
   // piso gris dentro de las murallas (pedido del usuario, 9 dic 2026): el rectángulo que encierran; afuera queda blanco
   const wb = ps.filter(p => p.kind === 'muralla').map(propBox);
@@ -42,7 +43,7 @@ export function Props({ plan, pins = false, mode = 'real' }: { plan: SitePlan; p
         {p.kind === 'corporativo' ? <Corporate w={p.w} d={p.d} /> : p.kind === 'fabrica' ? <Factory w={p.w} d={p.d} lv={propLevel(p)} /> : p.kind === 'pasto' ? <Grass w={p.w} d={p.d} /> : p.kind === 'tanque' ? <WaterTower p={[0, 0, 0]} /> : p.kind === 'bobinas' ? <Coils w={p.w} d={p.d} /> : p.kind === 'camiones' ? <ParkedTrucks w={p.w} d={p.d} /> : <Wall p={p} plan={plan} />}
       </group>))}
     </Batch>
-    {ps.filter(p => p.kind === 'fabrica').map(p => <group key={'v' + p.id} position={[p.x, 0, p.z]} rotation={[0, propRot(p, plan), 0]}><FactoryFleet w={p.w} d={p.d} lv={propLevel(p)} demo={mode === 'demo'} access={mode === 'demo' ? factoryAccess(p, plan) : null} />
+    {ps.filter(p => p.kind === 'fabrica').map(p => <group key={'v' + p.id} position={[p.x, 0, p.z]} rotation={[0, propRot(p, plan), 0]}><FactoryFleet w={p.w} d={p.d} lv={propLevel(p)} demo={mode === 'demo'} access={mode === 'demo' ? factoryAccess(p, plan) : null} ds={ds} place={{ x: p.x, z: p.z, rot: propRot(p, plan) }} />
       {pins && <FactoryPin p={p} mode={mode} name={propName(p, ps).replace('Almacén de fábrica', 'Fábrica')} />}</group>)}
   </>;
 }
@@ -409,58 +410,70 @@ export function factoryAccess(p: PlanProp, plan: SitePlan): Access | null {
   return { start: { x: st.x, z: st.z, h: Math.atan2(nx.x - st.x, nx.z - st.z) }, inPts: loc.slice(1).map(q => ({ x: q.x, z: q.z })), outPts: outW.map(Lc).map(q => ({ x: q.x, z: q.z })), tx, txOut, zIn: lin.z, zOut: lout.z };
 }
 const AX = 2.15 * TOY; // eje trasero adelante de la cola del camión
-function FactoryOps({ w, d, lv, access }: { w: number; d: number; lv: number; access: Access | null }) {
-  const L = factoryLayout(w, d, lv); const { fz, A, cx0, flat, two } = L; const FX = flat as number;
+/** Ciclo del playo y del autoelevador de la fábrica (coordenadas propias de la fábrica; pose del camión = eje trasero). */
+export function factoryOps(w: number, d: number, lv: number, access: Access | null) {
+  const L = factoryLayout(w, d, lv); const { fz, A, cx0, two } = L; const FX = L.flat as number;
+  {
+  const PD = 4 * (PB_W + 0.06) * IND, SD = 2.56 * IND, RP = 4.6 * IND, RS = 4.4 * IND;
+  const pipeRows = Math.max(1, Math.min(2, Math.floor((A - 5.2 - PD) / RP) + 1)), sheetRows = Math.max(1, Math.min(2, Math.floor((A - 5.2 - SD) / RS) + 1));
+  const xp = -(w / 2 - 1.5 - PL / 2), rp = pipeRows - 1, zp = fz + 4 + PD / 2 + rp * RP;
+  const pipeTop = IND * ((two ? rp === 0 : rp % 3 !== 2) ? 0.32 + 2 * PB_H : 0.16 + PB_H);
+  // chapas: en dos fábricas, columna de adentro del acopio; si no, sobre la estiba de caños de adelante
+  const xs = two ? cx0 - 1 - PL / 2 - 0.3 : xp, rs = two ? sheetRows - 1 : rp, zs = two ? fz + 4 + SD / 2 + rs * RS : zp;
+  const sheetTop = two ? IND * ((rs ? 0 : 0.52) + 0.16 + 0.34 + 0.06) : pipeTop + IND * PB_H + BATTEN;
+  const C = { x: FX, z: fz + DOCK_GAP, h: 0 }, zb = C.z + 3.1 * TOY;
+  const bed = 1.3 * TOY, pipeBase = bed, sheetBase = bed + BATTEN + IND * PB_H;
+  // los atados van corridos hacia el lado del autoelevador (OFF): así el mástil queda afuera de la caja al levantarlos
+  const Pk = { x: FX - OFF - FORK_Z, z: zb, h: Math.PI / 2 }, S = { x: Pk.x - 3.4, z: zb, h: Math.PI / 2 };
+  const LZ = fz + Math.min(19.5, A - 3), sp = 3.2;
+  const trip = (ev: string, base: number, tx: number, tz: number, top: number): Step[] => [
+    { k: 'fork', T: 2.2, y: base + 0.1 }, { k: 'move', T: 3, to: Pk }, { k: 'fork', T: 0.4, y: base + BATTEN }, { k: 'mark', ev: ev + ':pick' },
+    { k: 'fork', T: 1.2, y: base + 0.35 }, { k: 'move', T: 3, to: S, rev: true }, { k: 'fork', T: 1.8, y: 0.6 },
+    { k: 'turn', T: 1.8, h: 0 }, { k: 'move', T: 3, to: { x: S.x, z: LZ, h: 0 } }, { k: 'turn', T: 1.8, h: -Math.PI / 2 },
+    { k: 'move', T: Math.max(2, Math.abs(S.x - tx) / sp), to: { x: tx, z: LZ, h: -Math.PI / 2 } }, { k: 'turn', T: 1.8, h: Math.PI },
+    { k: 'fork', T: 1.6, y: top + 0.3 }, { k: 'move', T: 2.6, to: { x: tx, z: tz + FORK_Z, h: Math.PI } }, { k: 'fork', T: 0.8, y: top + BATTEN }, { k: 'mark', ev: ev + ':drop' },
+    { k: 'fork', T: 0.4, y: top + 0.05 }, { k: 'move', T: 2.6, to: { x: tx, z: LZ, h: Math.PI }, rev: true }, { k: 'fork', T: 1, y: FORK0 },
+    { k: 'turn', T: 1.8, h: Math.PI / 2 }, { k: 'move', T: Math.max(2, Math.abs(S.x - tx) / sp), to: { x: S.x, z: LZ, h: Math.PI / 2 } }, { k: 'turn', T: 1.8, h: Math.PI },
+    { k: 'move', T: 3, to: { x: S.x, z: zb, h: Math.PI } }, { k: 'turn', T: 1.8, h: Math.PI / 2 },
+  ];
+  // camión: entra por el carril de la calle, pasa el muelle y retrocede doblando hasta atracar; al final sale
+  // camión (pose = eje trasero, como los del patio): aparece en una punta de la calle, viene por su carril, pasa el
+  // muelle, retrocede doblando hasta atracar; al terminar sale y se va por la calle hasta una punta
+  const ZL = d / 2 + 4.5;
+  const ac: Access = access ?? { start: { x: w / 2 + 2, z: ZL, h: -Math.PI / 2 }, inPts: [], outPts: [{ x: -w / 2 - 6, z: ZL }], tx: -1, txOut: -1, zIn: ZL, zOut: ZL };
+  const tx = ac.tx, txo = ac.txOut, Ca = { x: FX, z: C.z + AX, h: 0 };
+  const bz = Math.min(ac.zIn - 0.5, Math.max(fz + 21.5, fz + DOCK_GAP + 9.6 * TOY + 3.4)); // por delante de la trompa del ALAS
+  const B = { x: FX + tx * 13, z: bz }, Lp = { x: FX - tx * 18, z: ac.zIn }, Q = { x: FX + txo * 17, z: ac.zOut, h: txo * Math.PI / 2 };
+  const V = 7; // m/s por la calle del predio
+  // llegada (hasta atracar), carga del autoelevador y salida (desde el muelle): el despacho decide cuándo empieza
+  // cada una para no cruzarse con los camiones de los depósitos
+  const arrive = maneuver(ac.start, 0, [{ k: 'path', pts: [...rounded([ac.start, ...ac.inPts, Lp]).slice(1), B], v: V }, { k: 'wait', T: 1.2 }, { k: 'move', T: 9, to: Ca, rev: true, bend: 0.5 }]);
+  const tArr = arrive.T + 0.8;
+  const fork = maneuver(S, FORK0, [{ k: 'wait', T: tArr }, ...trip('s', sheetBase, xs, zs, sheetTop), ...trip('p', pipeBase, xp, zp, pipeTop)]);
+  const depart = maneuver(Ca, 0, [{ k: 'move', T: 9, to: Q, bend: 0.5 }, { k: 'path', pts: rounded([Q, ...ac.outPts]).slice(1), v: V }]);
+  return { fork, arrive, depart, work: fork.T + 0.8, rest: { s: { base: sheetBase }, p: { base: pipeBase } }, drop: { s: { x: xs, z: zs, base: sheetTop }, p: { x: xp, z: zp, base: pipeTop } } };
+}
+}
+function FactoryOps({ w, d, lv, access, ds, place }: { w: number; d: number; lv: number; access: Access | null; ds: Dataset; place: { x: number; z: number; rot: number } }) {
   const P = useMemo(() => {
-    const PD = 4 * (PB_W + 0.06) * IND, SD = 2.56 * IND, RP = 4.6 * IND, RS = 4.4 * IND;
-    const pipeRows = Math.max(1, Math.min(2, Math.floor((A - 5.2 - PD) / RP) + 1)), sheetRows = Math.max(1, Math.min(2, Math.floor((A - 5.2 - SD) / RS) + 1));
-    const xp = -(w / 2 - 1.5 - PL / 2), rp = pipeRows - 1, zp = fz + 4 + PD / 2 + rp * RP;
-    const pipeTop = IND * ((two ? rp === 0 : rp % 3 !== 2) ? 0.32 + 2 * PB_H : 0.16 + PB_H);
-    // chapas: en dos fábricas, columna de adentro del acopio; si no, sobre la estiba de caños de adelante
-    const xs = two ? cx0 - 1 - PL / 2 - 0.3 : xp, rs = two ? sheetRows - 1 : rp, zs = two ? fz + 4 + SD / 2 + rs * RS : zp;
-    const sheetTop = two ? IND * ((rs ? 0 : 0.52) + 0.16 + 0.34 + 0.06) : pipeTop + IND * PB_H + BATTEN;
-    const C = { x: FX, z: fz + DOCK_GAP, h: 0 }, zb = C.z + 3.1 * TOY;
-    const bed = 1.3 * TOY, pipeBase = bed, sheetBase = bed + BATTEN + IND * PB_H;
-    // los atados van corridos hacia el lado del autoelevador (OFF): así el mástil queda afuera de la caja al levantarlos
-    const Pk = { x: FX - OFF - FORK_Z, z: zb, h: Math.PI / 2 }, S = { x: Pk.x - 3.4, z: zb, h: Math.PI / 2 };
-    const LZ = fz + Math.min(19.5, A - 3), sp = 3.2;
-    const trip = (ev: string, base: number, tx: number, tz: number, top: number): Step[] => [
-      { k: 'fork', T: 2.2, y: base + 0.1 }, { k: 'move', T: 3, to: Pk }, { k: 'fork', T: 0.4, y: base + BATTEN }, { k: 'mark', ev: ev + ':pick' },
-      { k: 'fork', T: 1.2, y: base + 0.35 }, { k: 'move', T: 3, to: S, rev: true }, { k: 'fork', T: 1.8, y: 0.6 },
-      { k: 'turn', T: 1.8, h: 0 }, { k: 'move', T: 3, to: { x: S.x, z: LZ, h: 0 } }, { k: 'turn', T: 1.8, h: -Math.PI / 2 },
-      { k: 'move', T: Math.max(2, Math.abs(S.x - tx) / sp), to: { x: tx, z: LZ, h: -Math.PI / 2 } }, { k: 'turn', T: 1.8, h: Math.PI },
-      { k: 'fork', T: 1.6, y: top + 0.3 }, { k: 'move', T: 2.6, to: { x: tx, z: tz + FORK_Z, h: Math.PI } }, { k: 'fork', T: 0.8, y: top + BATTEN }, { k: 'mark', ev: ev + ':drop' },
-      { k: 'fork', T: 0.4, y: top + 0.05 }, { k: 'move', T: 2.6, to: { x: tx, z: LZ, h: Math.PI }, rev: true }, { k: 'fork', T: 1, y: FORK0 },
-      { k: 'turn', T: 1.8, h: Math.PI / 2 }, { k: 'move', T: Math.max(2, Math.abs(S.x - tx) / sp), to: { x: S.x, z: LZ, h: Math.PI / 2 } }, { k: 'turn', T: 1.8, h: Math.PI },
-      { k: 'move', T: 3, to: { x: S.x, z: zb, h: Math.PI } }, { k: 'turn', T: 1.8, h: Math.PI / 2 },
-    ];
-    // camión: entra por el carril de la calle, pasa el muelle y retrocede doblando hasta atracar; al final sale
-    // camión (pose = eje trasero, como los del patio): aparece en una punta de la calle, viene por su carril, pasa el
-    // muelle, retrocede doblando hasta atracar; al terminar sale y se va por la calle hasta una punta
-    const ZL = d / 2 + 4.5;
-    const ac: Access = access ?? { start: { x: w / 2 + 2, z: ZL, h: -Math.PI / 2 }, inPts: [], outPts: [{ x: -w / 2 - 6, z: ZL }], tx: -1, txOut: -1, zIn: ZL, zOut: ZL };
-    const tx = ac.tx, txo = ac.txOut, Ca = { x: FX, z: C.z + AX, h: 0 };
-    const bz = Math.min(ac.zIn - 0.5, Math.max(fz + 21.5, fz + DOCK_GAP + 9.6 * TOY + 3.4)); // por delante de la trompa del ALAS
-    const B = { x: FX + tx * 13, z: bz }, Lp = { x: FX - tx * 18, z: ac.zIn }, Q = { x: FX + txo * 17, z: ac.zOut, h: txo * Math.PI / 2 };
-    const V = 7; // m/s por la calle del predio
-    const arrive: Step[] = [{ k: 'path', pts: [...rounded([ac.start, ...ac.inPts, Lp]).slice(1), B], v: V }, { k: 'wait', T: 1.2 }, { k: 'move', T: 9, to: Ca, rev: true, bend: 0.5 }];
-    const tArr = maneuver(ac.start, 0, arrive).T + 0.8;
-    const fork = maneuver(S, FORK0, [{ k: 'wait', T: tArr }, ...trip('s', sheetBase, xs, zs, sheetTop), ...trip('p', pipeBase, xp, zp, pipeTop)]);
-    const truck = maneuver(ac.start, 0, [...arrive, { k: 'wait', T: fork.T - tArr + 0.8 }, { k: 'move', T: 9, to: Q, bend: 0.5 }, { k: 'path', pts: rounded([Q, ...ac.outPts]).slice(1), v: V }]);
-    return { fork, truck, T: truck.T + 3, rest: { s: { base: sheetBase }, p: { base: pipeBase } }, drop: { s: { x: xs, z: zs, base: sheetTop }, p: { x: xp, z: zp, base: pipeTop } } };
-  }, [w, d, lv, JSON.stringify(access)]); // eslint-disable-line react-hooks/exhaustive-deps
+    const o = factoryOps(w, d, lv, access); const geo = siteGeo(ds);
+    const G = place as never; const put = (q: { x: number; z: number; h: number }) => toWorld(G, { x: q.x - Math.sin(q.h) * AX, z: q.z - Math.cos(q.h) * AX, h: q.h });
+    return { ...o, disp: dispatcher({ arrive: o.arrive, depart: o.depart, work: o.work, place: put, others: t => simTrucks(ds, geo, t) }) };
+  }, [w, d, lv, JSON.stringify(access), ds, place.x, place.z, place.rot]); // eslint-disable-line react-hooks/exhaustive-deps
   const fl = useRef<THREE.Group>(null), lift = useRef<THREE.Group>(null), tk = useRef<THREE.Group>(null);
   const bs = { s: useRef<THREE.Group>(null), p: useRef<THREE.Group>(null) };
   useFrame(() => {
-    const t = ((simNow() % P.T) + P.T) % P.T; const F = P.fork.at(t), Tk = P.truck.at(t);
-    const fade = Math.min(1, t / 1, Math.max(0, (P.truck.T - t) / 1.5));
-    const G = fl.current; if (G) { G.position.set(F.x, 0, F.z); G.rotation.y = F.h; }
+    const now = simNow(); const sl = P.disp.at(now); const t = sl ? now - sl.A : -1; // t: tiempo dentro del ciclo
+    const F = P.fork.at(Math.max(0, t));
+    const Tk = !sl ? P.arrive.at(0) : now < sl.A + P.arrive.T ? P.arrive.at(t) : now < sl.D ? P.arrive.at(P.arrive.T) : P.depart.at(now - sl.D);
+    const fade = !sl ? 0 : Math.min(1, t / 1, Math.max(0, (sl.end - now) / 1.5));
+    const G = fl.current; if (G) { G.position.set(F.x, 0, F.z); G.rotation.y = F.h; rigForklift(G, F.x, F.z, F.h, TOY); }
     if (lift.current) lift.current.position.y = forkLift(F.fork);
     const ox = Tk.x - Math.sin(Tk.h) * AX, oz = Tk.z - Math.cos(Tk.h) * AX; // cola (origen del modelo)
     const T = tk.current; if (T) { T.position.set(ox, 0, oz); T.rotation.y = Tk.h; T.scale.setScalar(TOY * Math.max(0.001, fade)); T.visible = fade > 0.002; rigTruck(T, ox, oz, Tk.h, TOY); live(T, 'fab-playo', T.visible); }
     for (const k of ['s', 'p'] as const) {
       const g = bs[k].current; if (!g) continue; const tp = P.fork.when(k + ':pick'), td = P.fork.when(k + ':drop');
-      if (t < tp) { // sobre el camión (sigue al camión mientras entra)
+      if (!sl || t < tp) { // sobre el camión (sigue al camión mientras entra)
         const base = P.rest[k].base; g.position.set(ox + Math.sin(Tk.h) * 3.1 * TOY - Math.cos(Tk.h) * OFF, base, oz + Math.cos(Tk.h) * 3.1 * TOY + Math.sin(Tk.h) * OFF); g.rotation.y = Tk.h - Math.PI / 2; g.visible = fade > 0.2;
       } else if (t < td) { g.position.set(F.x + Math.sin(F.h) * FORK_Z, F.fork - BATTEN, F.z + Math.cos(F.h) * FORK_Z); g.rotation.y = F.h; g.visible = true; }
       else { const D = P.drop[k]; g.position.set(D.x, D.base, D.z); g.rotation.y = Math.PI; g.visible = true; }
@@ -468,7 +481,7 @@ function FactoryOps({ w, d, lv, access }: { w: number; d: number; lv: number; ac
   });
   return <>
     <group ref={tk} scale={TOY}><FlatbedTruck rig load={false} /></group>
-    <group ref={fl} scale={TOY}><ForkliftModel liftRef={lift} driver beacon /></group>
+    <group ref={fl} scale={TOY}><ForkliftModel liftRef={lift} driver beacon rig /></group>
     <group ref={bs.s}><CargoBundle kind="sheet" /></group>
     <group ref={bs.p}><CargoBundle kind="pipe" /></group>
   </>;
@@ -485,14 +498,14 @@ function FactoryPin({ p, name, mode }: { p: PlanProp; name: string; mode: 'demo'
 }
 
 /** Vehículos del almacén de fábrica: camión ALAS en un muelle, playo con caños en otro y montacargas trabajando. */
-function FactoryFleet({ w, d, lv = 0, demo = false, access = null }: { w: number; d: number; lv?: number; demo?: boolean; access?: Access | null }) {
+function FactoryFleet({ w, d, lv = 0, demo = false, access = null, ds, place }: { w: number; d: number; lv?: number; demo?: boolean; access?: Access | null; ds?: Dataset; place: { x: number; z: number; rot: number } }) {
   const { fz, A, trucks, zw, cx0, cx1, yOf, box, flat, two: up } = factoryLayout(w, d, lv);
-  const ops = demo && flat !== null && zw > 0; // DEMO: el playo y el autoelevador de caños pasan a ser el ciclo animado
+  const ops = demo && !!ds && flat !== null && zw > 0; // DEMO: el playo y el autoelevador de caños pasan a ser el ciclo animado
   // los que trabajan circulan por el carril del frente, delante de los camiones (si el patio no da, no se ponen)
   const lane = fz + A - 2.4, work = !trucks || A >= 18;
   return <>
     {trucks && box !== undefined && <group position={[box, yOf(box), fz + DOCK_GAP]} scale={TOY}><TruckModel brand="alas" carrier="ALAS" doorsOpen /></group>}
-    {ops ? <FactoryOps w={w} d={d} lv={lv} access={access} /> : flat !== null && <group position={[flat, yOf(flat), fz + DOCK_GAP]} scale={TOY}><FlatbedTruck /></group>}
+    {ops ? <FactoryOps w={w} d={d} lv={lv} access={access} ds={ds!} place={place} /> : flat !== null && <group position={[flat, yOf(flat), fz + DOCK_GAP]} scale={TOY}><FlatbedTruck /></group>}
     {/* montacargas con un atado de caños, saliendo del acopio de caños hacia los muelles */}
     {work && !ops && <group position={[cx0 + 2.4, yOf(cx0 + 2.4), lane]} rotation={[0, Math.PI / 2, 0]} scale={TOY}>
       <ForkliftModel driver beacon />
