@@ -8,6 +8,7 @@
  * según los FPS medidos, sombras ajustadas al área visible y redibujado solo cuando hay movimiento. */
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Html, OrbitControls, SoftShadows } from '@react-three/drei';
+import { erpRowsOf, useErpStock } from '../data/erpStock';
 import { CrispHtml } from './crisp';
 import { BrightnessContrast, EffectComposer, FXAA, HueSaturation, N8AO, SMAA, TiltShift2, ToneMapping } from '@react-three/postprocessing';
 import { MotionBlur } from './motionBlur';
@@ -691,12 +692,15 @@ function YardReception({ p, W }: { p: SceneProps; W: Warehouse }) {
   </group>;
 }
 function SitePin({ p, W, y }: { p: SceneProps; W: Warehouse; y: number }) {
-  // datos concretos (pedido del usuario): unidades y productos distintos con stock
-  const wh = W.id; let units = 0; const prods = new Set<string>(); for (const b of p.ds.balances) if (b.warehouseId === wh && b.qty > 0) { units += b.qty; prods.add(b.productId); }
+  // datos concretos (pedido del usuario): con la planilla STOCK (base del proyecto, 10 dic 2026), materiales del almacén
+  // SAP (Central = LDAL, Luque-Sanber = LDLQ); sin planilla, unidades y productos DEMO del sistema, marcados
+  const wh = W.id; const snap = useErpStock(s => s.snap);
+  const mats = useMemo(() => (snap && (wh === 'CEN' || wh === 'LSB') ? new Set(erpRowsOf(snap, wh).map(r => r.material)).size : 0), [snap, wh]);
+  let units = 0; const prods = new Set<string>(); if (!snap) for (const b of p.ds.balances) if (b.warehouseId === wh && b.qty > 0) { units += b.qty; prods.add(b.productId); }
   const name = wh === 'CEN' ? 'Central' : 'Luque-Sanber';
   return <CrispHtml position={[0, y, 0]} zIndexRange={[40, 0]}>
-    <MapTag icon={<WarehouseIcon size={16} />} name={name} onClick={() => p.onSelect('site:' + wh)} title={`Entrar a ${W.name}`}
-      stats={<><b className="text-ink-800">{units.toLocaleString('es-PY')}</b> unidades · {prods.size.toLocaleString('es-PY')} productos</>} />
+    <MapTag icon={<WarehouseIcon size={16} />} name={name} demo={!snap} onClick={() => p.onSelect('site:' + wh)} title={`Entrar a ${W.name}`}
+      stats={snap ? <><b className="text-ink-800">{mats.toLocaleString('es-PY')}</b> materiales en stock</> : <><b className="text-ink-800">{units.toLocaleString('es-PY')}</b> unidades · {prods.size.toLocaleString('es-PY')} productos</>} />
   </CrispHtml>;
 }
 

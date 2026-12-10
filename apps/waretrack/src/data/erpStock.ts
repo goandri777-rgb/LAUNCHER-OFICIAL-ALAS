@@ -3,7 +3,8 @@
  *  almacén SAP (pedido del usuario, 10 dic 2026): LDAL = Depósito Central, LDLQ = Luque-Sanber, LDFA = Fábrica.
  *  Los demás códigos (LDDV, LFTD, LF01, sucursales…) son "Otros almacenes": se abren desde la barra de arriba del mapa.
  *  La planilla no trae costo y mezcla unidades de medida: nunca se suman cantidades de unidades distintas.
- *  La ubicación no se usa (pedido del usuario, 10 dic 2026): se lee pero no se muestra. */
+ *  La ubicación no se usa (pedido del usuario, 10 dic 2026): se lee pero no se muestra. "Jerarquía productos" no se lee
+ *  (significado sin confirmar). */
 import { create } from 'zustand';
 import { get as idbGet, set as idbSet } from 'idb-keyval';
 
@@ -24,7 +25,18 @@ export interface StockRow {
   /** Código EAN/UPC, Stock Minimo y Stock Maximo de SAP (10 dic 2026). Opcionales: una planilla guardada antes no los
    *  tiene (undefined) hasta que se vuelva a cargar el Excel. */
   ean?: string; minStock?: number | null; maxStock?: number | null;
+  /** "Status mat.todos ce." de SAP (código: A, C, MP…; significado en SAP_STATUS). Opcional como los de arriba. */
+  status?: string;
 }
+
+/** Códigos de "Status mat.todos ce." (tabla de SAP pasada por el usuario, 10 dic 2026). */
+export const SAP_STATUS: Record<string, string> = {
+  '0': 'Indefinido', '01': 'Bloq. para aprov./almacén', '02': 'Bloq. hoja de ruta', A: 'Alta rotación', B: 'Media rotación', C: 'Baja rotación',
+  D: 'Discontinuo', E: 'Exceso o vencido comercializable', F: 'Vencido no comercializable', H: 'Sin vencimiento sin movimiento', I: 'Importante',
+  L: 'Locales', MP: 'Materia prima', N: 'Nuevo', O: 'Obsoleto', P: 'Promocionales', R: 'Recuperado', S1: 'Sobrestock S1', S2: 'Sobrestock S2',
+  S3: 'Sobrestock S3', SS: 'Sobrestock', U: 'Único',
+};
+export const sapStatus = (code: string | undefined) => (code ? SAP_STATUS[code.trim().toUpperCase()] ?? code : '');
 export interface ErpSnapshot { fileName: string; loadedAt: string; rows: StockRow[] }
 
 /** Almacenes del mapa ↔ código de almacén SAP. */
@@ -63,7 +75,7 @@ export function parseStockMatrix(matrix: unknown[][]): StockRow[] {
     material: col('Material'), description: col('Texto breve de material'), storage: col('Almacén'), location: col('Ubicación'),
     lot: col('Lote'), center: col('Centro'), free: col('Libre utilización'), unit: col('Unidad medida base'), blocked: col('Bloqueado'),
     delivery: col('Entrega a Cliente'), transit: col('En traslado'), available: col('Disponible'),
-    ean: col('Código EAN/UPC'), min: col('Stock Minimo'), max: col('Stock Maximo'),
+    ean: col('Código EAN/UPC'), min: col('Stock Minimo'), max: col('Stock Maximo'), status: col('Status mat.todos ce.'),
   };
   const missing = ['material', 'storage', 'center', 'free', 'available'].filter(k => c[k as keyof typeof c] < 0);
   if (missing.length) throw new Error('Faltan columnas necesarias: ' + missing.join(', '));
@@ -76,7 +88,7 @@ export function parseStockMatrix(matrix: unknown[][]): StockRow[] {
     location: opt(raw, c.location), lot: opt(raw, c.lot), unit: opt(raw, c.unit),
     free: erpNumber(raw[c.free]), available: erpNumber(raw[c.available]),
     blocked: num(raw, c.blocked), customerDelivery: num(raw, c.delivery), transit: num(raw, c.transit),
-    ean: opt(raw, c.ean), minStock: num(raw, c.min), maxStock: num(raw, c.max),
+    ean: opt(raw, c.ean), minStock: num(raw, c.min), maxStock: num(raw, c.max), status: opt(raw, c.status),
   })).filter(r => r.material || r.storageCode !== '(sin código)');
 }
 

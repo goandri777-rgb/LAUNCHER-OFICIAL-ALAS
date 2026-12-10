@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { StockSheet, type SheetCtl } from './StockSheet';
 import { ErpStockSheet } from './ErpStockSheet';
 import { ERP_SITES, erpRowsOf, erpSummary, useErpStock, type ErpSite, type ErpView } from '../data/erpStock';
+import { rotSummary, useRotation } from '../data/rotation';
+import { RotBar } from '../ui/rotation';
 import { Factory, Warehouse } from 'lucide-react';
 import { planOf, propName } from '../scene/yard';
 import { factoryStock } from '../domain/factory';
@@ -39,7 +41,7 @@ export function SceneControls({ onCmd, scope }: { onCmd: (k: CamCmd['kind']) => 
       {saved && <button title="Volver al inicio original (borra la vista guardada)" aria-label="Volver al inicio original" onClick={() => forgetCamView(scope)} className={`${cls} text-ink-400 hover:bg-ink-100 hover:text-ink-700`}><Undo2 size={16} /></button>}
     </>}
     <button title={saved ? 'Volver a la vista guardada' : 'Volver a la vista de inicio'} aria-label="Volver a la vista de inicio" onClick={() => onCmd('reset')}
-      className="mt-1.5 grid h-10 w-9 place-items-center rounded-xl bg-gradient-to-b from-brand-500 to-brand-600 text-white shadow-[0_8px_18px_-8px_rgba(11,79,138,.9)] ring-1 ring-brand-700/30 transition duration-200 hover:from-brand-600 hover:to-brand-700 active:scale-90"><Home size={17} strokeWidth={2.2} /></button>
+      className="mt-1.5 grid h-10 w-9 place-items-center rounded-xl bg-gradient-to-b from-brand-500 to-brand-600 text-white shadow-[0_8px_18px_-8px_rgba(13,91,131,.9)] ring-1 ring-brand-700/30 transition duration-200 hover:from-brand-600 hover:to-brand-700 active:scale-90"><Home size={17} strokeWidth={2.2} /></button>
   </div>;
 }
 
@@ -304,51 +306,61 @@ function Stat({ l, v, s, bar }: { l: string; v: string; s?: string; bar?: number
   return <div className="rounded-xl bg-ink-50 p-2.5 ring-1 ring-ink-100"><div className="text-[11px] font-semibold text-ink-500">{l}</div><div className="truncate text-[15px] font-extrabold text-ink-900">{v}</div>{bar !== undefined && <div className="wt-track mt-1 h-1.5 overflow-hidden rounded-full bg-ink-200"><Meter frac={bar} /></div>}{s && <div className="text-[10.5px] text-ink-400">{s}</div>}</div>;
 }
 
-/** Vista general (rehecha 10 dic 2026, pedido del usuario): datos concretos por almacén, sin códigos (WH-01, LDFA) ni
- *  estados abstractos ("críticos"). Cada depósito: unidades, productos y valor a costo (sin ubicaciones ni muelles, pedido);
- *  la tarjeta entra al depósito (zoom + su tabla de stock). La fábrica: materiales de la planilla STOCK (o DEMO). */
+/** Vista general (rehecha 10 dic 2026 con la carpeta STOCK como base, pedido del usuario): cada almacén con sus
+ *  materiales de la planilla STOCK y su rotación (Analisis_Stock_Rotacion): barra Alta · Normal · Baja · Sin ventas,
+ *  quiebres y exceso valorizado a precio de venta. Las cantidades no se suman entre unidades de medida distintas: se
+ *  cuentan materiales. Sin planilla STOCK quedan las unidades DEMO, marcadas. La tarjeta entra al almacén. */
 function OverviewPanel() {
   const ds = useStore(s => s.ds); const set = useStore(s => s.set); const c1 = useWhCtx('CEN'), c2 = useWhCtx('LSB');
-  const rows = useMemo(() => ([['CEN', c1], ['LSB', c2]] as const).map(([wh, c]) => {
-    const as = ds.products.map(p => analyze(c, p)).filter(a => a.stock.onHand > 0);
-    return { wh, units: as.reduce((a, x) => a + x.stock.onHand, 0), prods: as.length, value: as.reduce((a, x) => a + (x.value ?? 0), 0), unvalued: as.some(a => a.value === null) };
-  }), [ds.products, c1, c2]);
+  const erp = useErpStock(s => s.snap); const rotSnap = useRotation(s => s.snap);
+  useEffect(() => { useErpStock.getState().init(); useRotation.getState().init(); }, []);
   const props = useMemo(() => planOf(ds).props ?? [], [ds]); const fabs = props.filter(p => p.kind === 'fabrica');
-  const erp = useErpStock(s => s.snap); const fe = useMemo(() => { const r = erpRowsOf(erp, 'FAB'); return r.length ? erpSummary(r) : null; }, [erp]); const fab = fe ? null : factoryStock(ds.mode);
-  const total = rows.reduce((a, r) => a + r.units, 0);
-  const kv = (l: string, v: React.ReactNode) => <div className="flex items-center justify-between gap-2 py-[7px] text-[12px]"><span className="text-ink-500">{l}</span><b className="tabular-nums text-ink-900">{v}</b></div>;
-  const card = 'group mt-2.5 block w-full cursor-pointer rounded-2xl bg-white p-3.5 text-left ring-1 ring-ink-200 transition duration-300 hover:-translate-y-0.5 hover:shadow-card hover:ring-brand-300';
+  const site = (s: ErpSite) => { const r = erpRowsOf(erp, s); return { sum: r.length ? erpSummary(r) : null, rs: rotSummary(rotSnap, ERP_SITES[s].code), mats: new Set(r.map(x => x.material)) }; };
+  const info = useMemo(() => ({ CEN: site('CEN'), LSB: site('LSB'), FAB: site('FAB') }), [erp, rotSnap]); // eslint-disable-line react-hooks/exhaustive-deps
+  // sin planilla: unidades DEMO del sistema (como antes)
+  const demo = useMemo(() => Object.fromEntries(([['CEN', c1], ['LSB', c2]] as const).map(([wh, c]) => {
+    const as = ds.products.map(p => analyze(c, p)).filter(a => a.stock.onHand > 0); return [wh, as.reduce((a, x) => a + x.stock.onHand, 0)];
+  })) as Record<'CEN' | 'LSB', number>, [ds.products, c1, c2]);
+  const fabDemo = info.FAB.sum ? null : factoryStock(ds.mode);
+  const total = erp ? new Set([...info.CEN.mats, ...info.LSB.mats, ...info.FAB.mats]).size : demo.CEN + demo.LSB;
+
+  const kv = (l: string, v: React.ReactNode, tone = 'text-ink-900') => <div className="flex items-center justify-between gap-2 py-[7px] text-[12px]"><span className="text-ink-500">{l}</span><b className={`tabular-nums ${tone}`}>{v}</b></div>;
+  const card = 'group mt-2.5 block w-full cursor-pointer rounded-2xl bg-white p-4 text-left ring-1 ring-ink-200/80 transition duration-300 hover:-translate-y-0.5 hover:shadow-card hover:ring-brand-300';
   const go = <span className="flex items-center gap-1 text-[11px] font-bold text-ink-300 transition duration-300 group-hover:text-brand-600">Ver stock<ArrowRight size={13} className="transition duration-300 group-hover:translate-x-0.5" /></span>;
   const head = (icon: React.ReactNode, name: string, right: React.ReactNode) => <div className="flex items-center gap-2.5">
-    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl wt-icon text-brand-600">{icon}</span>
-    <b className="min-w-0 flex-1 truncate text-[14.5px] tracking-tight text-ink-900">{name}</b>{right}</div>;
-  const big = (v: React.ReactNode, unit: string, dim = false) => <div className="mt-3 flex items-baseline gap-1.5"><b className={`text-[22px] font-extrabold leading-none tabular-nums tracking-tight ${dim ? 'text-ink-300' : 'text-ink-900'}`}>{v}</b><span className="text-[11.5px] font-semibold text-ink-400">{unit}</span></div>;
+    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-600 ring-1 ring-brand-100">{icon}</span>
+    <b className="min-w-0 flex-1 truncate text-[14px] tracking-tight text-ink-900">{name}</b>{right}</div>;
+  const big = (v: React.ReactNode, unit: string) => <div className="mt-3 flex items-baseline gap-1.5"><b className="text-[24px] font-extrabold leading-none tabular-nums tracking-tight text-ink-900">{v}</b><span className="text-[12px] font-semibold text-ink-400">{unit}</span></div>;
+  /** cuerpo de un almacén con planilla STOCK */
+  const body = (s: ErpSite) => { const { sum, rs } = info[s]; if (!sum) return null;
+    return <>
+      {big(<Count v={sum.materials} fmt={n0} />, 'materiales')}
+      {rs ? <>
+        <RotBar by={rs.by} className="mt-3" />
+        <div className="mt-3 divide-y divide-ink-100 border-t border-ink-100">
+          {kv('Quiebres de stock', rs.by.QUIEBRE ? `${n0(rs.by.QUIEBRE)} materiales` : 'Ninguno', rs.by.QUIEBRE ? 'text-red-600' : 'text-ink-900')}
+          {kv('Exceso a precio de venta', rs.excessValue ? gs(rs.excessValue) : 'Sin ventas')}
+        </div>
+      </> : <div className="mt-3 divide-y divide-ink-100 border-t border-ink-100">
+        {kv('Con bloqueo', sum.blocked ? `${n0(sum.blocked)} filas` : 'Ninguna')}
+        {sum.withMin > 0 && kv('Bajo mínimo', sum.below ? `${n0(sum.below)} materiales` : 'Ninguno')}
+      </div>}
+    </>; };
   return <div className="p-4">
-    <div className="text-[19px] font-extrabold tracking-tight text-ink-900">Almacenes ALAS</div>
-    <div className="mt-0.5 text-[12px] text-ink-500"><b className="tabular-nums text-ink-700">{n0(total)}</b> unidades en {rows.length} depósitos{fabs.length ? ` · ${fabs.length === 1 ? 'fábrica' : fabs.length + ' fábricas'}` : ''}</div>
-    {rows.map(r => {
-      return <button key={r.wh} onClick={() => set({ scope: r.wh })} className={card}>
-        {head(<Warehouse size={17} />, whName(r.wh), go)}
-        {big(<Count v={r.units} fmt={n0} />, 'unidades')}
-        <div className="mt-2.5 divide-y divide-ink-100 border-t border-ink-100">
-          {kv('Productos', n0(r.prods))}
-          {kv('Valor a costo', <>{gs(r.value)}{r.unvalued && <span className="ml-1 text-[10.5px] font-semibold text-ink-400">parcial</span>}</>)}
-        </div>
-      </button>; })}
+    <div className="flex items-baseline justify-between gap-2">
+      <div className="text-[18px] font-extrabold tracking-tight text-ink-900">Almacenes ALAS</div>
+      {erp && rotSnap?.period && <span className="text-[11px] font-semibold text-ink-400" title={`Rotación calculada con las ventas del ${rotSnap.period}${rotSnap.days ? ` (${rotSnap.days} días)` : ''}: "Sin ventas" no significa obsoleto`}>Ventas {rotSnap.period}</span>}
+    </div>
+    <div className="mt-0.5 text-[12px] text-ink-500"><b className="tabular-nums text-ink-700">{n0(total)}</b> {erp ? 'materiales' : 'unidades'} en 2 depósitos{fabs.length ? ` · ${fabs.length === 1 ? 'fábrica' : fabs.length + ' fábricas'}` : ''}</div>
+    {(['CEN', 'LSB'] as const).map(wh => <button key={wh} onClick={() => set({ scope: wh })} className={card}>
+      {head(<Warehouse size={16} />, whName(wh), erp ? go : <span className="flex items-center gap-1.5"><Pill tone="amber">DEMO</Pill>{go}</span>)}
+      {info[wh].sum ? body(wh) : <>{big(<Count v={demo[wh]} fmt={n0} />, 'unidades')}<p className="mt-2 text-[11px] text-ink-400">Datos de ejemplo. Cargá la planilla STOCK para ver los datos reales.</p></>}
+    </button>)}
     {fabs.map(f => <div key={f.id} role="button" tabIndex={0} onClick={() => set({ mapSel: 'fab:' + f.id })} onKeyDown={e => { if (e.key === 'Enter') set({ mapSel: 'fab:' + f.id }); }} className={card}>
-      {head(<Factory size={17} />, fabs.length > 1 ? propName(f, props) : 'Fábrica', <span className="flex items-center gap-1.5">{!fe && fab && <Pill tone="amber">DEMO</Pill>}{go}</span>)}
-      {fe ? <>
-        {big(<Count v={fe.materials} fmt={n0} />, 'materiales')}
-        <div className="mt-2.5 divide-y divide-ink-100 border-t border-ink-100">
-          {kv('Con cantidad bloqueada', fe.blocked ? `${n0(fe.blocked)} materiales` : 'Ninguno')}
-          {fe.withMin > 0 && kv('Bajo mínimo', fe.below ? `${n0(fe.below)} materiales` : 'Ninguno')}
-        </div>
-      </> : <>
-        {big(fab ? <Count v={fab.units} fmt={n0} /> : '—', 'unidades', !fab)}
-        {fab && <div className="mt-2.5 divide-y divide-ink-100 border-t border-ink-100">{kv('Valor a costo', gs(fab.value))}</div>}
-        <p className="mt-1.5 text-[11px] text-ink-400">{fab ? 'Datos de ejemplo. ' : ''}Cargá la planilla STOCK para ver los datos reales.</p>
-      </>}
+      {head(<Factory size={16} />, fabs.length > 1 ? propName(f, props) : 'Fábrica', <span className="flex items-center gap-1.5">{fabDemo && <Pill tone="amber">DEMO</Pill>}{go}</span>)}
+      {info.FAB.sum ? body('FAB') : <>{big(fabDemo ? <Count v={fabDemo.units} fmt={n0} /> : '—', 'unidades')}<p className="mt-2 text-[11px] text-ink-400">{fabDemo ? 'Datos de ejemplo. ' : ''}Cargá la planilla STOCK para ver los datos reales.</p></>}
     </div>)}
+    {erp && !rotSnap && <p className="mt-3 rounded-xl bg-brand-50/70 px-3 py-2 text-[11.5px] text-brand-800 ring-1 ring-brand-100">Cargá <b>Analisis_Stock_Rotacion</b> desde <b>Ver stock → Actualizar</b> para ver rotación, quiebres y exceso.</p>}
   </div>;
 }
 

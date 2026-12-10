@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, useEffect, type ReactNode } from 'react';
-import { Bell, ChevronDown, ClipboardList, LayoutGrid, Map as MapIcon, Settings, Warehouse, FlaskConical, Database, FileSpreadsheet, Boxes, Factory } from 'lucide-react';
+import { Bell, ChevronDown, ChevronRight, ClipboardList, LayoutGrid, Map as MapIcon, Settings, Warehouse, FlaskConical, Database, FileSpreadsheet, Boxes, Factory } from 'lucide-react';
 import { erpCodes, erpRowsOf, useErpStock } from '../data/erpStock';
 import { useStore, useUser, type Route } from '../data/store';
 import type { Scope } from '../domain/types';
@@ -30,52 +30,50 @@ export const SCOPES: { id: Scope; label: string; short: string; code: string; ic
 
 function useOutside(cb: () => void) { const r = useRef<HTMLDivElement>(null); useEffect(() => { const h = (e: MouseEvent) => { if (r.current && !r.current.contains(e.target as Node)) cb(); }; addEventListener('mousedown', h); return () => removeEventListener('mousedown', h); }, [cb]); return r; }
 
-/** Unidades en stock por almacén (pedido del usuario, 9 dic 2026): solo KPIs, sin clic. A un depósito se entra desde
- *  su cartel en el mapa y se vuelve con "Vista general" en su panel. El total va resaltado en azul.
- *  Al final, "Otros almacenes" (pedido del usuario, 10 dic 2026): los códigos SAP de la planilla STOCK que no son
- *  Central, Luque-Sanber ni Fábrica; abre su stock sobre el mapa. */
+/** Indicadores de la cabecera (rehechos 10 dic 2026, la carpeta STOCK es la base): con la planilla STOCK, materiales de
+ *  cada almacén del mapa (Central = LDAL, Luque-Sanber = LDLQ, Fábrica = LDFA) y el total sin repetir materiales; las
+ *  cantidades no se suman entre unidades de medida distintas. Sin planilla, unidades DEMO marcadas. Solo KPIs, sin
+ *  clic (pedido 9 dic), salvo "Otros almacenes", que abre el stock de los demás códigos SAP. */
 function StockKpis({ disabled }: { disabled?: boolean }) {
-  const ds = useStore(s => s.ds);
-  const units = (id: Scope) => ds.balances.reduce((a, b) => a + (id === 'ALL' || b.warehouseId === id ? b.qty : 0), 0);
-  const snap = useErpStock(s => s.snap); const go = useStore(s => s.go);
+  const ds = useStore(s => s.ds); const go = useStore(s => s.go); const snap = useErpStock(s => s.snap);
   useEffect(() => useErpStock.getState().init(), []);
+  const demoUnits = (id: Scope) => ds.balances.reduce((a, b) => a + (id === 'ALL' || b.warehouseId === id ? b.qty : 0), 0);
+  const items = useMemo(() => {
+    if (!snap) { const fab = factoryStock(ds.mode);
+      return [{ id: 'ALL', label: 'Total', icon: <LayoutGrid size={15} />, v: demoUnits('ALL'), unit: 'u.' }, { id: 'CEN', label: 'Central', icon: <Warehouse size={15} />, v: demoUnits('CEN'), unit: 'u.' },
+        { id: 'LSB', label: 'Luque-Sanber', icon: <Warehouse size={15} />, v: demoUnits('LSB'), unit: 'u.' }, { id: 'FAB', label: 'Fábrica', icon: <Factory size={15} />, v: fab?.units ?? null, unit: 'u.' }]; }
+    const m = (s: 'CEN' | 'LSB' | 'FAB') => new Set(erpRowsOf(snap, s).map(r => r.material)); const c = m('CEN'), l = m('LSB'), f = m('FAB');
+    return [{ id: 'ALL', label: 'Total', icon: <LayoutGrid size={15} />, v: new Set([...c, ...l, ...f]).size, unit: 'mat.' }, { id: 'CEN', label: 'Central', icon: <Warehouse size={15} />, v: c.size, unit: 'mat.' },
+      { id: 'LSB', label: 'Luque-Sanber', icon: <Warehouse size={15} />, v: l.size, unit: 'mat.' }, { id: 'FAB', label: 'Fábrica', icon: <Factory size={15} />, v: f.size, unit: 'mat.' }];
+  }, [snap, ds]); // eslint-disable-line react-hooks/exhaustive-deps
   const others = useMemo(() => (snap ? erpCodes(erpRowsOf(snap, 'OTROS')).length : null), [snap]);
-  // Fábrica (pedido del usuario, 10 dic 2026): con la planilla STOCK, sus materiales (unidades de medida mezcladas: no se
-  // suman ni entran en el total); sin planilla, las unidades DEMO o "—"
-  const fabMats = useMemo(() => (snap ? new Set(erpRowsOf(snap, 'FAB').map(r => r.material)).size : 0), [snap]); const fabDemo = fabMats ? null : factoryStock(ds.mode);
+  const val = (v: number | null, unit: string, hero = false) => v === null ? <span className="text-ink-300">—</span>
+    : <><Count v={v} fmt={n0} /><span className={`ml-1 text-[11px] font-semibold ${hero ? 'text-white/65' : 'text-ink-400'}`}>{unit}</span></>;
+  const sep = <span aria-hidden className="h-7 w-px shrink-0 bg-ink-200/80" />;
   return (
-    <div className={`relative inline-flex max-w-full shrink-0 items-center overflow-x-auto rounded-2xl p-1 [scrollbar-width:none] ${GLASS} ${disabled ? 'opacity-50' : ''}`}>
-      {SCOPES.map((x, i) => { const hero = x.id === 'ALL';
+    <div className={`relative inline-flex max-w-full shrink-0 items-center gap-0.5 overflow-x-auto rounded-2xl p-1 [scrollbar-width:none] ${GLASS} ${disabled ? 'opacity-50' : ''}`}>
+      {items.map((x, i) => { const hero = i === 0;
         return <div key={x.id} className="contents">
-          {i > 1 && <span aria-hidden className="h-8 w-px shrink-0 bg-ink-200" />}
-          <div title={`${x.label} · ${n0(units(x.id))} unidades en stock`}
-            className={`flex h-[50px] cursor-default select-none items-center gap-3 whitespace-nowrap rounded-xl pl-3.5 pr-6 ${hero ? 'bg-gradient-to-br from-brand-500 to-brand-700 shadow-pill' : ''}`}>
-            <span className={`grid h-8 w-8 place-items-center rounded-lg ${hero ? 'bg-white/15 text-white' : 'text-ink-400'}`}>{x.icon}</span>
+          {i > 1 && sep}
+          <div title={snap ? `${x.label} · ${n0(x.v ?? 0)} materiales en la planilla STOCK${hero ? ' (sin repetir entre almacenes)' : ''}` : `${x.label} · unidades de ejemplo (DEMO)`}
+            className={`flex h-[48px] cursor-default select-none items-center gap-2.5 whitespace-nowrap rounded-xl pl-3 pr-5 ${hero ? 'bg-brand-600 text-white shadow-pill' : ''}`}>
+            <span className={`grid h-7 w-7 place-items-center rounded-lg ${hero ? 'bg-white/15 text-white' : 'bg-brand-50 text-brand-600'}`}>{x.icon}</span>
             <span className="flex flex-col leading-none">
-              <span className={`text-[10.5px] font-bold uppercase tracking-[0.08em] ${hero ? 'text-white/85' : 'text-ink-400'}`}>{x.short}</span>
-              <span className={`mt-1 text-[17px] font-extrabold tabular-nums tracking-tight ${hero ? 'text-white' : 'text-ink-900'}`}><Count v={units(x.id)} fmt={n0} /><span className={`ml-1 text-[11px] font-bold ${hero ? 'text-white/70' : 'text-ink-400'}`}>u.</span></span>
+              <span className={`flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.09em] ${hero ? 'text-white/75' : 'text-ink-400'}`}>{x.label}{!snap && hero && <span className="rounded bg-amber-300 px-1 py-px text-[8.5px] tracking-wide text-amber-900">DEMO</span>}</span>
+              <span className={`mt-1 text-[16.5px] font-extrabold tabular-nums tracking-tight ${hero ? 'text-white' : 'text-ink-900'}`}>{val(x.v, x.unit, hero)}</span>
             </span>
           </div>
-        </div>;
-      })}
-      <span aria-hidden className="h-8 w-px shrink-0 bg-ink-200" />
-      <div title={fabMats ? `Fábrica · ${n0(fabMats)} materiales en stock (planilla STOCK)` : fabDemo ? 'Fábrica · unidades de ejemplo (DEMO)' : 'Fábrica · cargá la planilla STOCK'}
-        className="flex h-[50px] cursor-default select-none items-center gap-3 whitespace-nowrap rounded-xl pl-3.5 pr-6">
-        <span className="grid h-8 w-8 place-items-center rounded-lg text-ink-400"><Factory size={16} /></span>
-        <span className="flex flex-col leading-none">
-          <span className="flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-[0.08em] text-ink-400">Fábrica{fabDemo && <span className="rounded bg-amber-100 px-1 py-px text-[8.5px] tracking-wide text-amber-700">DEMO</span>}</span>
-          <span className="mt-1 text-[17px] font-extrabold tabular-nums tracking-tight text-ink-900">{fabMats ? <><Count v={fabMats} fmt={n0} /><span className="ml-1 text-[11px] font-bold text-ink-400">mat.</span></> : fabDemo ? <><Count v={fabDemo.units} fmt={n0} /><span className="ml-1 text-[11px] font-bold text-ink-400">u.</span></> : <span className="text-ink-300">—</span>}</span>
-        </span>
-      </div>
-      <span aria-hidden className="h-8 w-px shrink-0 bg-ink-200" />
+        </div>; })}
+      {sep}
       <button onClick={() => { go('mapa'); useErpStock.getState().open('OTROS'); }} disabled={disabled}
         title={others === null ? 'Otros almacenes del ERP · cargá la planilla STOCK' : `Otros almacenes del ERP · ${others} códigos SAP fuera del mapa`}
-        className="group flex h-[50px] items-center gap-3 whitespace-nowrap rounded-xl pl-3.5 pr-5 transition hover:bg-brand-50 active:scale-[.97]">
-        <span className="grid h-8 w-8 place-items-center rounded-lg text-ink-400 transition group-hover:text-brand-600"><Boxes size={16} /></span>
+        className="group flex h-[48px] items-center gap-2.5 whitespace-nowrap rounded-xl pl-3 pr-4 transition hover:bg-brand-50 active:scale-[.97]">
+        <span className="grid h-7 w-7 place-items-center rounded-lg bg-brand-50 text-brand-600 transition group-hover:bg-brand-600 group-hover:text-white"><Boxes size={15} /></span>
         <span className="flex flex-col items-start leading-none">
-          <span className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-ink-400 transition group-hover:text-brand-600">Otros almacenes</span>
-          <span className="mt-1 text-[17px] font-extrabold tabular-nums tracking-tight text-ink-900">{others === null ? <span className="text-[13px] text-ink-400">Ver ERP</span> : <><Count v={others} fmt={n0} /><span className="ml-1 text-[11px] font-bold text-ink-400">cód.</span></>}</span>
+          <span className="text-[10px] font-bold uppercase tracking-[0.09em] text-ink-400 transition group-hover:text-brand-600">Otros almacenes</span>
+          <span className="mt-1 text-[16.5px] font-extrabold tabular-nums tracking-tight text-ink-900">{others === null ? <span className="text-[13px] text-ink-400">Ver ERP</span> : val(others, 'cód.')}</span>
         </span>
+        <ChevronRight size={15} className="ml-0.5 text-ink-300 transition group-hover:translate-x-0.5 group-hover:text-brand-600" />
       </button>
     </div>
   );

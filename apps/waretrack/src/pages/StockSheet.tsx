@@ -90,7 +90,7 @@ export function StockSheet({ wh, ctl, onBack, onMap }: { wh: WarehouseId; ctl: R
     <div ref={card} role="dialog" aria-modal="true" aria-label={`Stock en ${W.name}`} className="absolute left-1/2 top-[150px] bottom-5 z-40 flex w-[min(1180px,calc(100%-40px))] -translate-x-1/2 flex-col overflow-hidden rounded-[22px] bg-white shadow-[0_40px_90px_-30px_rgba(8,24,52,.55)] ring-1 ring-ink-200" style={{ visibility: 'hidden' }}>
       {/* cabecera */}
       <div className="flex items-start gap-4 border-b border-ink-100 px-6 pb-4 pt-5">
-        <button data-in onClick={onMap ?? onBack} title="Volver a la vista general" className="group mt-0.5 flex h-10 items-center gap-1.5 rounded-xl bg-brand-600 px-3 text-[12.5px] font-bold text-white shadow-[0_6px_16px_-6px_rgba(11,79,138,.6)] transition hover:bg-brand-700 active:scale-95"><ArrowLeft size={16} className="transition group-hover:-translate-x-0.5" />Mapa</button>
+        <button data-in onClick={onMap ?? onBack} title="Volver a la vista general" className="group mt-0.5 flex h-10 items-center gap-1.5 rounded-xl bg-brand-600 px-3 text-[12.5px] font-bold text-white shadow-[0_6px_16px_-6px_rgba(13,91,131,.6)] transition hover:bg-brand-700 active:scale-95"><ArrowLeft size={16} className="transition group-hover:-translate-x-0.5" />Mapa</button>
         <div data-in className="min-w-0 flex-1">
           <div className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-brand-600">Inventario · Depósito {wh === 'CEN' ? 'WH-01' : 'WH-02'}</div>
           <div className="text-[22px] font-extrabold leading-tight tracking-tight text-ink-900">Stock en {W.name}</div>

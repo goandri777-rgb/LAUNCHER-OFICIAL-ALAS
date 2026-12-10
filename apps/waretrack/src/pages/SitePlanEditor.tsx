@@ -295,8 +295,8 @@ export function SitePlanEditor() {
             {/* extremos de la calle: por ahí entran y salen los camiones */}
             {(['from', 'to'] as const).map(k => { const x = plan.road[k]; const s = k === 'from' ? 1 : -1;
               return <g key={k}>
-                <path d={`M ${x + s * 14} ${ROAD_Z - MP.lane} l ${-s * 7} 0 m ${s * 2.5} -2.2 l ${-s * 2.5} 2.2 l ${s * 2.5} 2.2`} stroke="#0B4F8A" strokeWidth={0.8} fill="none" opacity={0.7} />
-                <path d={`M ${x + s * 7} ${ROAD_Z + MP.lane} l ${s * 7} 0 m ${-s * 2.5} -2.2 l ${s * 2.5} 2.2 l ${-s * 2.5} 2.2`} stroke="#0B4F8A" strokeWidth={0.8} fill="none" opacity={0.7} />
+                <path d={`M ${x + s * 14} ${ROAD_Z - MP.lane} l ${-s * 7} 0 m ${s * 2.5} -2.2 l ${-s * 2.5} 2.2 l ${s * 2.5} 2.2`} stroke="#0D5B83" strokeWidth={0.8} fill="none" opacity={0.7} />
+                <path d={`M ${x + s * 7} ${ROAD_Z + MP.lane} l ${s * 7} 0 m ${-s * 2.5} -2.2 l ${s * 2.5} 2.2 l ${-s * 2.5} 2.2`} stroke="#0D5B83" strokeWidth={0.8} fill="none" opacity={0.7} />
                 {editable && <Handle x={x} z={ROAD_Z} cursor="ew-resize" title="Extremo de la calle: entrada y salida de camiones" onDown={start({ kind: 'end', which: k }, { kind: 'road' })} />}
               </g>; })}
             <text x={vb.x0 + 6} y={vb.z0 + 10} fontSize={6.5} fill="#64748B" fontWeight={700}>ARRIBA DE LA CALLE</text>
@@ -417,12 +417,12 @@ function Grid({ vb }: { vb: { x0: number; x1: number; z0: number; z1: number } }
   </g>;
 }
 function Handle({ x, z, cursor, title, onDown }: { x: number; z: number; cursor: string; title: string; onDown: (e: RPE) => void }) {
-  return <g style={{ cursor }} onPointerDown={onDown}><title>{title}</title><circle cx={x} cy={z} r={7} fill="transparent" /><circle cx={x} cy={z} r={3.6} fill="#fff" stroke="#0B4F8A" strokeWidth={1.4} /></g>;
+  return <g style={{ cursor }} onPointerDown={onDown}><title>{title}</title><circle cx={x} cy={z} r={7} fill="transparent" /><circle cx={x} cy={z} r={3.6} fill="#fff" stroke="#0D5B83" strokeWidth={1.4} /></g>;
 }
 /** Un depósito visto desde arriba, en sus coordenadas locales (su calle en +z) y girado como en el mapa. */
 function SiteShape({ W, g, sel, bad, editable, onDown, onGate, onTower }: { W: Warehouse; g: SiteGeo; sel: boolean; bad: boolean; editable: boolean; onDown: (e: RPE) => void; onGate: (e: RPE) => void; onTower: (e: RPE) => void }) {
   const { building: b, yard, docks } = W.layout; const yf = yardFront(W), gx = g.gx, rz = g.rz, hw = g.prof.hw;
-  const stroke = bad ? '#DC2626' : sel ? '#0B4F8A' : '#94A3B8';
+  const stroke = bad ? '#DC2626' : sel ? '#0D5B83' : '#94A3B8';
   const lab = ptW(g, gx, yf - 3.6); const side = g.street !== 'main' && !g.head; // etiqueta dentro del patio, junto al portón
   return <g>
     <g transform={`translate(${g.x} ${g.z}) rotate(${(-g.rot * 180) / Math.PI})`} className={editable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} onPointerDown={onDown}>
@@ -432,30 +432,30 @@ function SiteShape({ W, g, sel, bad, editable, onDown, onGate, onTower }: { W: W
       <rect x={gx - 4.5} y={yf} width={9} height={rz - hw - yf} fill="#DCE1EA" />
       <rect x={-b.w / 2} y={-b.d / 2} width={b.w} height={b.d} fill="#FFFFFF" stroke="#B8C2D1" strokeWidth={0.6} />
       <line x1={-b.w / 2} x2={b.w / 2} y1={0} y2={0} stroke="#CBD3DF" strokeWidth={0.6} />
-      {Array.from({ length: docks }, (_, i) => <rect key={i} x={dockX(W.layout, i) - 1.9} y={b.d / 2 - 0.4} width={3.8} height={1.2} fill="#1466B0" />)}
-      <rect x={gx - 4.3} y={yf - 0.6} width={8.6} height={1.2} fill="#0B4F8A" />
+      {Array.from({ length: docks }, (_, i) => <rect key={i} x={dockX(W.layout, i) - 1.9} y={b.d / 2 - 0.4} width={3.8} height={1.2} fill="#17729E" />)}
+      <rect x={gx - 4.3} y={yf - 0.6} width={8.6} height={1.2} fill="#0D5B83" />
       {g.tower && <g style={{ cursor: editable ? 'grab' : 'pointer' }} onPointerDown={onTower}><title>Tanque de agua: arrastralo para ubicarlo donde quieras</title>
         <circle cx={(g.tower === 'izq' ? -1 : 1) * (b.w / 2 + TOWER_DX)} cy={b.d / 2 + 4} r={5} fill="transparent" />
-        <circle cx={(g.tower === 'izq' ? -1 : 1) * (b.w / 2 + TOWER_DX)} cy={b.d / 2 + 4} r={2.2} fill="#fff" stroke="#1466B0" strokeWidth={0.9} /></g>}
+        <circle cx={(g.tower === 'izq' ? -1 : 1) * (b.w / 2 + TOWER_DX)} cy={b.d / 2 + 4} r={2.2} fill="#fff" stroke="#17729E" strokeWidth={0.9} /></g>}
     </g>
     {/* el portón se arrastra a la otra punta del frente */}
     <g transform={`translate(${g.x} ${g.z}) rotate(${(-g.rot * 180) / Math.PI})`} style={{ cursor: editable ? 'ew-resize' : 'pointer' }} onPointerDown={onGate}>
       <title>Portón: arrastralo a la otra punta del frente</title>
       <rect x={gx - 7} y={yf - 7} width={14} height={11} fill="transparent" />
-      {sel && editable && <><path d={`M ${gx - 6.5} ${yf + 2.4} l 2 -1.6 v 3.2 z M ${gx + 6.5} ${yf + 2.4} l -2 -1.6 v 3.2 z`} fill="#0B4F8A" /></>}
+      {sel && editable && <><path d={`M ${gx - 6.5} ${yf + 2.4} l 2 -1.6 v 3.2 z M ${gx + 6.5} ${yf + 2.4} l -2 -1.6 v 3.2 z`} fill="#0D5B83" /></>}
     </g>
     <text x={g.x} y={g.z + 3} textAnchor="middle" fontSize={8.5} fontWeight={800} fill="#132437" pointerEvents="none">{W.name.replace(/^Depósito /, '')}</text>
     {(side || g.head) && <text x={g.x} y={g.z + 11} textAnchor="middle" fontSize={5} fontWeight={700} fill="#64748B" pointerEvents="none">{g.head ? 'EN LA PUNTA' : 'GIRADO 90°'}</text>}
-    <text x={lab.x} y={lab.z + 2} textAnchor="middle" fontSize={5.5} fontWeight={700} fill="#0B4F8A" pointerEvents="none" transform={side ? `rotate(-90 ${lab.x} ${lab.z + 2})` : undefined}>PORTÓN</text>
+    <text x={lab.x} y={lab.z + 2} textAnchor="middle" fontSize={5.5} fontWeight={700} fill="#0D5B83" pointerEvents="none" transform={side ? `rotate(-90 ${lab.x} ${lab.z + 2})` : undefined}>PORTÓN</text>
   </g>;
 }
 /** Edificio del predio visto desde arriba. La muralla se dibuja con sus portones (donde la cruza una calle). */
 function RotHandle({ x, z, onDown }: { x: number; z: number; onDown: (e: RPE) => void }) {
   return <g style={{ cursor: 'pointer' }} onPointerDown={onDown}><title>Girar 90° (tecla R)</title><circle cx={x} cy={z} r={7} fill="transparent" />
-    <circle cx={x} cy={z} r={4.2} fill="#0B4F8A" /><path d={`M ${x - 2} ${z + 1.2} A 2.2 2.2 0 1 1 ${x + 1.6} ${z + 1.6}`} stroke="#fff" strokeWidth={0.8} fill="none" /><path d={`M ${x + 2.6} ${z + 0.4} l -1 1.4 l -1.4 -0.8`} stroke="#fff" strokeWidth={0.8} fill="none" /></g>;
+    <circle cx={x} cy={z} r={4.2} fill="#0D5B83" /><path d={`M ${x - 2} ${z + 1.2} A 2.2 2.2 0 1 1 ${x + 1.6} ${z + 1.6}`} stroke="#fff" strokeWidth={0.8} fill="none" /><path d={`M ${x + 2.6} ${z + 0.4} l -1 1.4 l -1.4 -0.8`} stroke="#fff" strokeWidth={0.8} fill="none" /></g>;
 }
 function PropShape({ q, plan, name, sel, bad, editable, onDown, onSize, onRot }: { q: PlanProp; plan: SitePlan; name: string; sel: boolean; bad: boolean; editable: boolean; onDown: (e: RPE) => void; onSize: (e: RPE) => void; onRot: (e: RPE) => void }) {
-  const b = propBox(q); const stroke = bad ? '#DC2626' : sel ? '#0B4F8A' : '#94A3B8'; const cur = editable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer';
+  const b = propBox(q); const stroke = bad ? '#DC2626' : sel ? '#0D5B83' : '#94A3B8'; const cur = editable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer';
   if (q.kind === 'muralla') {
     const half = q.w / 2; const gaps = wallGaps(q, plan); const segs: [number, number][] = []; let a = -half;
     for (const [g0, g1] of gaps) { if (g0 > a) segs.push([a, g0]); a = Math.max(a, g1); } if (a < half) segs.push([a, half]);
@@ -472,8 +472,8 @@ function PropShape({ q, plan, name, sel, bad, editable, onDown, onSize, onRot }:
   }
   if (q.kind === 'tanque') return <g className={cur} onPointerDown={onDown}><title>{name}: arrastralo para moverlo</title>
     <circle cx={q.x} cy={q.z} r={5} fill="transparent" />
-    <circle cx={q.x} cy={q.z} r={2.2} fill="#fff" stroke={bad ? '#DC2626' : sel ? '#0B4F8A' : '#1466B0'} strokeWidth={sel || bad ? 1.3 : 0.9} />
-    <text x={q.x} y={q.z + 6.4} textAnchor="middle" fontSize={3.6} fontWeight={800} fill="#1466B0" pointerEvents="none">TANQUE</text>
+    <circle cx={q.x} cy={q.z} r={2.2} fill="#fff" stroke={bad ? '#DC2626' : sel ? '#0D5B83' : '#17729E'} strokeWidth={sel || bad ? 1.3 : 0.9} />
+    <text x={q.x} y={q.z + 6.4} textAnchor="middle" fontSize={3.6} fontWeight={800} fill="#17729E" pointerEvents="none">TANQUE</text>
   </g>;
   const corp = q.kind === 'corporativo', grass = q.kind === 'pasto', coil = q.kind === 'bobinas'; const w = b.x1 - b.x0, d = b.z1 - b.z0;
   if (q.kind === 'fabrica') {
@@ -493,7 +493,7 @@ function PropShape({ q, plan, name, sel, bad, editable, onDown, onSize, onRot }:
         {/* pasillo central: dos almacenes gemelos (desde 40 de ancho, como en 3D) */}
         {q.w >= 40 && (vert ? <rect x={hb.x - 0.3} y={hc.z - 2.25} width={hb.w + 0.6} height={4.5} fill="#E7EBF2" /> : <rect x={hc.x - 2.25} y={hb.z - 0.3} width={4.5} height={hb.d + 0.6} fill="#E7EBF2" />)}
         {q.w >= 40 && (vert ? <line x1={hb.x + 1} x2={hb.x + hb.w - 1} y1={hc.z} y2={hc.z} stroke="#E2B53A" strokeWidth={0.4} strokeDasharray="1.5 1.5" /> : <line y1={hb.z + 1} y2={hb.z + hb.d - 1} x1={hc.x} x2={hc.x} stroke="#E2B53A" strokeWidth={0.4} strokeDasharray="1.5 1.5" />)}
-        {vert ? <rect x={fx - 0.6} y={hc.z - (hb.d * 0.3)} width={1.2} height={hb.d * 0.6} fill="#1466B0" /> : <rect y={fzz - 0.6} x={hc.x - (hb.w * 0.3)} height={1.2} width={hb.w * 0.6} fill="#1466B0" />}
+        {vert ? <rect x={fx - 0.6} y={hc.z - (hb.d * 0.3)} width={1.2} height={hb.d * 0.6} fill="#17729E" /> : <rect y={fzz - 0.6} x={hc.x - (hb.w * 0.3)} height={1.2} width={hb.w * 0.6} fill="#17729E" />}
         <text x={hc.x} y={hc.z - 1} textAnchor="middle" fontSize={Math.min(6, fw / 6)} fontWeight={800} fill="#132437" pointerEvents="none">ALMACÉN</text>
         <text x={hc.x} y={hc.z + Math.min(6, fw / 6)} textAnchor="middle" fontSize={Math.min(4.6, fw / 8)} fontWeight={700} fill="#64748B" pointerEvents="none">DE FÁBRICA</text>
         <text x={ac.x} y={ac.z + 1.5} textAnchor="middle" fontSize={Math.min(4.2, Math.min(ap.w, ap.d) / 3.2)} fontWeight={800} fill="#A47A12" pointerEvents="none" transform={vert ? `rotate(-90 ${ac.x} ${ac.z + 1.5})` : undefined}>PATIO · FRENTE</text>
