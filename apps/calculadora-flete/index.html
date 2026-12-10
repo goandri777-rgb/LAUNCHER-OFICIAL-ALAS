@@ -5865,7 +5865,7 @@ function _calDiaResumenHTML(list){
       ?(service.name?'<span class="rrd-service-chip" title="'+esc(service.name)+'">'+esc(service.name)+'</span>':'<span class="rrd-mut">—</span>')
       :'<span class="cal-day-truck-chip" title="'+esc(vehicleName)+'"><span class="cal-day-truck-chip__icon">'+TRUCK+'</span><span class="cal-day-truck-chip__name">'+esc(vehicleName)+'</span></span>';
     const person=service
-      ?(c.almacen?esc(c.almacen):'<span class="rrd-mut">—</span>')
+      ?'<span class="rrd-mut">—</span>'
       :(c.rep?esc(c.rep):'<span class="rrd-mut">Tercerizado</span>');
     const zone=service
       ?(service.detail?esc(service.detail):'<span class="rrd-mut">—</span>')
@@ -5877,7 +5877,7 @@ function _calDiaResumenHTML(list){
     return '<tr><td><span class="cal-day-tschip" title="'+esc(x.tsName)+'">'+esc(x.tsName)+'</span></td><td class="rrd-cam">'+vehicle+'</td><td><span class="rrd-segtag rrd-segtag--'+sk+'">'+LABEL[sk]+'</span></td><td>'+person+'</td><td class="rrd-grow">'+zone+'</td>'+(hasKm?'<td class="r">'+km+'</td>':'')+'<td class="r">'+fmtGs(c.monto||0)+'</td><td class="r rrd-flete">'+fmtGs(fl)+'</td><td class="r crt-inc '+(hasInc?(incLine<3?'ok':'over'):'')+'">'+(hasInc?incLine.toFixed(2)+'%':'—')+'</td><td>'+actions+'</td></tr>';
   }).join('');
   const emptyCols=9+(hasKm?1:0);
-  const thead='<tr><th>Transportadora</th><th>Camión / Servicio</th><th>Segmento</th><th>Repartidor / Almacén</th><th>Zona / Detalle</th>'+(hasKm?'<th class="r">Km · Precio/km</th>':'')+'<th class="r">Monto</th><th class="r">Flete</th><th class="r">Incid.</th><th>Acciones</th></tr>';
+  const thead='<tr><th>Transportadora</th><th>Camión / Servicio</th><th>Segmento</th><th>Repartidor</th><th>Zona / Detalle</th>'+(hasKm?'<th class="r">Km · Precio/km</th>':'')+'<th class="r">Monto</th><th class="r">Flete</th><th class="r">Incid.</th><th>Acciones</th></tr>';
   return '<div class="cal-rep cal-rep--pro cal-day-overview">'+kpis+filters+'<div class="rrd-tablewrap crd-tablewrap cal-day-overview__table"><table class="rrd-tbl"><thead>'+thead+'</thead><tbody>'+(rows||'<tr><td colspan="'+emptyCols+'" class="rrd-empty">No hay líneas con estos filtros.</td></tr>')+'</tbody></table></div></div>';
 }
 // Vista de reparto (lectura) con el MISMO estilo del detalle de Reporte de Repartos:
@@ -5925,7 +5925,7 @@ function renderCalReparto(r){
       '</div>';
   // El control siempre muestra los cuatro segmentos, incluidos los que tienen cero líneas.
   const tabs=_calSegmentTabs(r.id,seg,repSegCounts,'calseg',true);
-  const nCols=servicesOnly?5:(showKm?8:7);
+  const nCols=servicesOnly?4:(showKm?8:7);
   const _calServiceFields=c=>{
     const raw=String(c.obs||c.servicio||'').trim();
     const detail=String(c.detalle||'').trim();
@@ -5937,11 +5937,11 @@ function renderCalReparto(r){
   };
   const _calDate=String(calDayIso||r.fechaISO||'').slice(0,10).split('-').reverse().join('/')||'—';
   const rows=vis.map(c=>{const sk=c.seg||'local';const fl=(c.precio||c.gasto)||0;const hasInc=sk!=='servicios'&&c.inc!==null&&c.inc!==undefined;const clOk=hasInc&&c.inc<3;
-    if(servicesOnly){const sf=_calServiceFields(c);return '<tr><td class="rrd-fec">'+_calDate+'</td><td>'+(sf.service?'<span class="rrd-service-chip">'+esc(sf.service)+'</span>':'<span class="rrd-mut">—</span>')+'</td><td>'+(c.almacen?'<span class="rrd-alm">'+esc(c.almacen)+'</span>':'<span class="rrd-mut">—</span>')+'</td><td class="rrd-grow">'+(sf.detail?esc(sf.detail):'<span class="rrd-mut">—</span>')+'</td><td class="r rrd-flete">'+fmtGs(fl)+'</td></tr>';}
+    if(servicesOnly){const sf=_calServiceFields(c);return '<tr><td class="rrd-fec">'+_calDate+'</td><td>'+(sf.service?'<span class="rrd-service-chip">'+esc(sf.service)+'</span>':'<span class="rrd-mut">—</span>')+'</td><td class="rrd-grow">'+(sf.detail?esc(sf.detail):'<span class="rrd-mut">—</span>')+'</td><td class="r rrd-flete">'+fmtGs(fl)+'</td></tr>';}
     const km=(sk==='interior'&&+c.km>0)?(_nnum(+c.km)+' km × '+fmtGs(+c.precioKm||0)):'<span class="rrd-mut">—</span>';
     const sf=sk==='servicios'?_calServiceFields(c):null;
     const camCell=sf?(sf.service?'<span class="rrd-service-chip">'+esc(sf.service)+'</span>':'<span class="rrd-mut">—</span>'):'<span class="rrd-cam__ic">'+TRUCK+'</span><span class="rrd-cam__t">'+esc(c.trDesc||c.nombre||'—')+'</span>';
-    const repCell=sf?(c.almacen?'<span class="rrd-alm">'+esc(c.almacen)+'</span>':'<span class="rrd-mut">—</span>'):sk==='transportadora'?'<span class="rrd-mut">—</span>':(c.rep?esc(c.rep):'<span class="rrd-mut">Tercerizado</span>');
+    const repCell=sf?'<span class="rrd-mut">—</span>':sk==='transportadora'?'<span class="rrd-mut">—</span>':(c.rep?esc(c.rep):'<span class="rrd-mut">Tercerizado</span>');
     const zoneCell=sf?(sf.detail?esc(sf.detail):'<span class="rrd-mut">—</span>'):sk==='transportadora'?'<span class="rrd-mut">—</span>':(c.zona?'<span class="rrd-chip">'+esc(c.zona)+'</span>':'<span class="rrd-mut">—</span>');
     return '<tr><td class="rrd-cam">'+camCell+'</td>'+
       '<td><span class="rrd-segtag rrd-segtag--'+sk+'">'+SEGN[sk]+'</span></td>'+
@@ -5953,8 +5953,8 @@ function renderCalReparto(r){
       '<td class="r crt-inc '+(hasInc?(clOk?'ok':'over'):'')+'">'+(hasInc?c.inc.toFixed(2)+'%':'—')+'</td></tr>';
   }).join('')||'<tr><td colspan="'+nCols+'" class="rrd-empty">Sin líneas en este segmento</td></tr>';
   const thead=servicesOnly
-    ? '<tr><th>Fecha de registro</th><th>Servicio</th><th>Almacén</th><th class="rrd-grow">Detalle</th><th class="r">Flete</th></tr>'
-    : '<tr><th>'+(hasServices?'Camión / Servicio':'Camión')+'</th><th>Segmento</th><th>'+(hasServices?'Repartidor / Almacén':'Repartidor')+'</th><th class="rrd-grow">'+(hasServices?'Zona / Detalle':'Zona')+'</th>'+(showKm?'<th class="r">Km · Precio/km</th>':'')+'<th class="r">Monto</th><th class="r">Flete</th><th class="r">Incid.</th></tr>';
+    ? '<tr><th>Fecha de registro</th><th>Servicio</th><th class="rrd-grow">Detalle</th><th class="r">Flete</th></tr>'
+    : '<tr><th>'+(hasServices?'Camión / Servicio':'Camión')+'</th><th>Segmento</th><th>Repartidor</th><th class="rrd-grow">'+(hasServices?'Zona / Detalle':'Zona')+'</th>'+(showKm?'<th class="r">Km · Precio/km</th>':'')+'<th class="r">Monto</th><th class="r">Flete</th><th class="r">Incid.</th></tr>';
   const acts='<div class="cal-rep-actions crd-barrow__acts">'+
       '<button class="cal-rep-btn edit" type="button" data-editr="'+r.id+'"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="15" height="15"><path d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>Editar</button>'+
       '<button class="cal-rep-btn del" type="button" data-delr="'+r.id+'" title="Eliminar"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="15" height="15"><path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>'+
@@ -8892,18 +8892,16 @@ function showSaveAnim(text){
   #rrepHost .rrd-tablecard.is-editing .rrd-tablewrap:has(.rrd-tbl--servicios-edit),
   .sv-rrep .rrd-tablecard.is-editing .rrd-tablewrap:has(.rrd-tbl--servicios-edit){display:flex;align-items:flex-start;justify-content:center;overflow:auto}
   @media(max-width:1000px){#rrepHost .rrd-tablecard.is-editing .rrd-tablewrap:has(.rrd-tbl--servicios-edit),.sv-rrep .rrd-tablecard.is-editing .rrd-tablewrap:has(.rrd-tbl--servicios-edit){justify-content:flex-start}}
-  .rr-detail .rrd-tbl--servicios-edit{width:100%;min-width:1120px;max-width:1500px;margin:0 auto;table-layout:fixed}
-  .rr-detail .rrd-tbl--servicios-edit th:nth-child(1),.rr-detail .rrd-tbl--servicios-edit td:nth-child(1){width:10%}
-  .rr-detail .rrd-tbl--servicios-edit th:nth-child(2),.rr-detail .rrd-tbl--servicios-edit td:nth-child(2){width:11%}
-  .rr-detail .rrd-tbl--servicios-edit th:nth-child(3),.rr-detail .rrd-tbl--servicios-edit td:nth-child(3){width:21%}
-  .rr-detail .rrd-tbl--servicios-edit th:nth-child(4),.rr-detail .rrd-tbl--servicios-edit td:nth-child(4){width:16%}
-  .rr-detail .rrd-tbl--servicios-edit th:nth-child(5),.rr-detail .rrd-tbl--servicios-edit td:nth-child(5){width:24%}
-  .rr-detail .rrd-tbl--servicios-edit th:nth-child(6),.rr-detail .rrd-tbl--servicios-edit td:nth-child(6){width:11%}
-  .rr-detail .rrd-tbl--servicios-edit th:nth-child(7),.rr-detail .rrd-tbl--servicios-edit td:nth-child(7){width:7%}
+  .rr-detail .rrd-tbl--servicios-edit{width:100%;min-width:920px;max-width:1500px;margin:0 auto;table-layout:fixed}
+  .rr-detail .rrd-tbl--servicios-edit th:nth-child(1),.rr-detail .rrd-tbl--servicios-edit td:nth-child(1){width:12%}
+  .rr-detail .rrd-tbl--servicios-edit th:nth-child(2),.rr-detail .rrd-tbl--servicios-edit td:nth-child(2){width:12%}
+  .rr-detail .rrd-tbl--servicios-edit th:nth-child(3),.rr-detail .rrd-tbl--servicios-edit td:nth-child(3){width:29%}
+  .rr-detail .rrd-tbl--servicios-edit th:nth-child(4),.rr-detail .rrd-tbl--servicios-edit td:nth-child(4){width:27%}
+  .rr-detail .rrd-tbl--servicios-edit th:nth-child(5),.rr-detail .rrd-tbl--servicios-edit td:nth-child(5){width:13%}
+  .rr-detail .rrd-tbl--servicios-edit th:nth-child(6),.rr-detail .rrd-tbl--servicios-edit td:nth-child(6){width:7%}
   .rr-detail .rrd-tbl--servicios-edit td{min-width:0}
   .rr-detail .rrd-tbl--servicios-edit .xls-pick{width:100%;min-width:0;max-width:none;min-height:34px;padding:6px 8px;font-size:11.5px}
-  .rr-detail .rrd-tbl--servicios-edit .rrd-service-picker .rrd-service-chip,
-  .rr-detail .rrd-tbl--servicios-edit .rrd-almacen-picker .rrd-alm{max-width:100%;padding:3px 7px;font-size:9px;letter-spacing:.2px}
+  .rr-detail .rrd-tbl--servicios-edit .rrd-service-picker .rrd-service-chip{max-width:100%;padding:3px 7px;font-size:9px;letter-spacing:.2px}
   .rr-detail .rrd-tbl--servicios-edit .rrd-fdetail{width:100%;min-width:0;height:34px;padding:6px 9px;font-size:12px}
   .rr-detail .rrd-tbl--servicios-edit .rrd-fflete{width:100%;min-width:100px;height:34px}
   /* En Repartos, la tabla usa el ancho que necesita y solo crece hasta el disponible.
@@ -11213,11 +11211,10 @@ function _renderReporteRepartos(){
   // Desglose
   function bdHTML(g){
     const soloServicios=g.lines.length>0&&(_rrFijoSeg==='servicios'||g.lines.every(cl=>(cl.seg||'local')==='servicios'));
-    const mostrarAlmacen=soloServicios&&g.lines.some(cl=>String(cl.almacen||'').trim());
     const rows=g.lines.map((cl)=>{const seg=cl.seg||'local';const cam=(seg==='transportadora')?((+cl.cant||0)+' '+_camLbl((+cl.cant||0))):_escp(cl.trDesc||'—');const zona=_escp(cl.zona||'—');const f=String(cl._fecha||'');const fe=f.length>=10?(f.slice(8,10)+'/'+f.slice(5,7)+'/'+f.slice(0,4)):'—';
-      if(soloServicios){const servicio=String(cl.obs||cl.zona||'').trim(),almacen=String(cl.almacen||'').trim();return '<tr><td class="b-fecha">'+fe+'</td><td class="b-service" title="'+_escp(servicio)+'">'+(servicio?'<span class="rrd-service-chip">'+_escp(servicio)+'</span>':'<span class="rrd-mut">—</span>')+'</td>'+(mostrarAlmacen?'<td class="b-warehouse" title="'+_escp(almacen)+'">'+(almacen?_escp(almacen):'<span class="rrd-mut">—</span>')+'</td>':'')+'<td class="r">'+_gs(_cfFleteVal(cl))+'</td></tr>';}
+      if(soloServicios){const servicio=String(cl.obs||cl.zona||'').trim();return '<tr><td class="b-fecha">'+fe+'</td><td class="b-service" title="'+_escp(servicio)+'">'+(servicio?'<span class="rrd-service-chip">'+_escp(servicio)+'</span>':'<span class="rrd-mut">—</span>')+'</td><td class="r">'+_gs(_cfFleteVal(cl))+'</td></tr>';}
       return '<tr><td class="b-fecha">'+fe+'</td><td class="b-cam" title="'+_escp(cl.trDesc||'')+'">'+cam+'</td><td class="b-rz" title="'+zona+'">'+zona+'</td><td class="r">'+_gs(_cfFleteVal(cl))+'</td></tr>';}).join('');
-    const thead=soloServicios?'<thead><tr><th class="col-fecha">Fecha</th><th>Servicio</th>'+(mostrarAlmacen?'<th>Almacén</th>':'')+'<th class="r">Monto</th></tr></thead>':'<thead><tr><th class="col-fecha">Fecha</th><th class="col-cam">Camión</th><th class="col-zona">Zona</th><th class="r">Monto</th></tr></thead>';
+    const thead=soloServicios?'<thead><tr><th class="col-fecha">Fecha</th><th>Servicio</th><th class="r">Monto</th></tr></thead>':'<thead><tr><th class="col-fecha">Fecha</th><th class="col-cam">Camión</th><th class="col-zona">Zona</th><th class="r">Monto</th></tr></thead>';
     const expHeader=soloServicios?'<div class="ci-exp-summary"><span class="ci-exp-summary__count">'+g.lines.length+' línea'+(g.lines.length===1?'':'s')+'</span><span class="ci-exp-summary__sep">·</span><span class="ci-exp-summary__total"><b>'+_gs(g.flete)+'</b><span>Total de flete</span></span></div>':'<span>'+g.lines.length+' línea'+(g.lines.length===1?'':'s')+' · <b>'+_gs(g.flete)+'</b> de flete</span>';
     return '<div class="ci-exp-in'+(soloServicios?' ci-exp-in--services':'')+'"><div class="ci-exp-bar">'+expHeader+'<button class="ci-ver" type="button" data-rrver>'+IC.list+' Ver resumen</button></div>'+
       '<div class="ci-btbl-wrap"><table class="ci-btbl'+(soloServicios?' ci-btbl--servicios':'')+'">'+thead+'<tbody>'+rows+'</tbody></table></div></div>';
@@ -11739,13 +11736,12 @@ function _rrOpenDetail(g,periodLbl,wkObj){
       const allItems=[];SEGL.forEach(s=>{_dashSort((_dashAmountOnly?dashPreview():work).filter(w=>!w.del&&w.seg===s&&(!_camFilter||camLbl(w)===_camFilter)),s).forEach(w=>allItems.push(w));});
       /* Si TODO lo que hay son servicios, Camion / Repartidor / Zona / Km salen
          siempre vacias y el servicio termina metido en Zona. En ese caso van
-         las columnas que corresponden: servicio, almacen y detalle. */
+         las columnas que corresponden: servicio y detalle. */
       const _soloServ=allItems.length>0&&allItems.every(w=>(w.seg||'local')==='servicios');
       const amountCell=w=>{if(!_dashAmountOnly)return '<td class="r rrd-flete">'+_gs(+w.precio||0)+'</td>';const d=(_dashDraft||[]).find(x=>x.uid===w.uid);return '<td class="r rrd-flete"><input class="xls-in r rrd-fin rrd-amount-input'+_dashDirtyClass(d,'precio')+'" data-dk="'+(d?d.k:'')+'" inputmode="numeric" aria-label="Monto del reparto" value="'+(d&&d.precio?_nnum(d.precio):'')+'" placeholder="0"></td>';};
       const zoneCell=w=>{const base=w.zona||(w.seg==='servicios'&&w.obs)||'';if(!_dashAmountOnly||!['local','interior'].includes(w.seg))return '<td class="rrd-grow">'+(base?dchip(base):'<span class="rrd-mut">—</span>')+'</td>';const d=(_dashDraft||[]).find(x=>x.uid===w.uid),label=d?_zonaChip(d):'';return '<td class="rrd-grow"><button type="button" class="xls-pick rrd-amount-zone'+(label?'':' ph')+_dashDirtyClass(d,'zona')+'" data-dash-zone="'+(d?d.k:'')+'" aria-label="Editar zona"><span>'+(label?_escp(label):'Elegir zona')+'</span><svg class="xls-chv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 9l6 6 6-6"/></svg></button></td>';};
       const rowsServ=()=>allItems.map(w=>{const sf=_dashServicioCampos(w);return '<tr'+_facRowCls(w)+(_facMode?' data-facrow="'+w.uid+'" style="cursor:pointer"':'')+'>'+amountDateCell(w)+
         '<td>'+(sf.servicio?serviceChip(sf.servicio):'<span class="rrd-mut">—</span>')+'</td>'+
-        '<td>'+(w.almacen?('<span class="rrd-alm">'+_escp(w.almacen)+'</span>'):'<span class="rrd-mut">—</span>')+'</td>'+
         '<td class="rrd-grow">'+(sf.detalle?_escp(sf.detalle):'<span class="rrd-mut">—</span>')+'</td>'+
         amountCell(w)+_facActs(w)+'</tr>';}).join('');
       const rows=_soloServ?rowsServ():allItems.map(w=>{const isTr=w.seg==='transportadora';const cam=isTr?((+w.cant||0)+' '+_camLbl((+w.cant||0))):camLbl(w);const km=(w.seg==='interior'&&+w.km>0)?(_kmFmt(+w.km)+' km × '+_gs(+w.precioKm||0)):'<span class="rrd-mut">—</span>';return '<tr'+_facRowCls(w)+(_facMode?' data-facrow="'+w.uid+'" style="cursor:pointer"':'')+'>'+amountDateCell(w)+'<td class="rrd-cam"><span class="rrd-cam__ic">'+TRUCKICON+'</span><span class="rrd-cam__t">'+_escp(cam)+'</span></td><td><span class="rrd-segtag rrd-segtag--'+w.seg+'">'+SEGN[w.seg]+'</span></td><td>'+(isTr?'<span class="rrd-mut">—</span>':_escp(w.rep||'Tercerizado'))+'</td>'+zoneCell(w)+'<td class="r rrd-det">'+km+'</td>'+amountCell(w)+_facActs(w)+'</tr>';}).join('')||'<tr><td colspan="8" class="rrd-empty">Sin líneas</td></tr>';
@@ -11755,7 +11751,7 @@ function _rrOpenDetail(g,periodLbl,wkObj){
           ?'<button class="rrd-hdbtn" data-todosadd="1"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg> Añadir</button>'+(work.some(w=>!w.del&&!w.isNew)?'<button class="rrd-hdbtn rrd-hdbtn--edit" data-todosedit="1"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4z"/></svg> Editar</button>':'')
           :(_facDeGrupo(g)&&!_facDeGrupo(g)._revision?'<button class="rrd-hdbtn rrd-hdbtn--edit" data-dashamountedit="1"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 002-2h14v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4z"/></svg> Editar montos, zonas y fechas</button>':'');
       const table='<div class="rrd-tablecard'+(_dashAmountOnly?' is-editing':'')+'"><div class="rrd-tablehd"><div class="rrd-tablehd__t"><span class="rrd-tablehd__dot" style="background:linear-gradient(135deg,#2578b8,#0B5F8D)"></span>'+(_dashAmountOnly?'Corregir montos, zonas y fechas':(_soloServ?'Servicios':'Todos los pedidos'))+'</div>'+(_facMode||_dashAmountOnly?'':'<div class="rrd-cardseg">'+dashTabs()+'</div>')+'<div class="rrd-tablehd__acts">'+tableActs+'</div></div><div class="rrd-tablewrap"><table class="rrd-tbl'+(_dashAmountOnly?' rrd-tbl--edit':'')+'"><thead>'+(_soloServ
-        ?'<tr><th>Fecha</th><th>Servicio</th><th>Almacén</th><th class="rrd-grow">Detalle</th><th class="r">Flete</th><th class="rrd-facth r">'+(_facMode?'¿Entra?':'Factura')+'</th></tr>'
+        ?'<tr><th>Fecha</th><th>Servicio</th><th class="rrd-grow">Detalle</th><th class="r">Flete</th><th class="rrd-facth r">'+(_facMode?'¿Entra?':'Factura')+'</th></tr>'
         :'<tr><th>Fecha</th><th>Camión</th><th>Segmento</th><th>Repartidor</th><th class="rrd-grow">Zona</th><th class="r">Km · Precio/km</th><th class="r">Flete</th><th class="rrd-facth r">'+(_facMode?'¿Entra?':'Factura')+'</th></tr>')+'</thead><tbody>'+rows+'</tbody></table></div></div>';
       const nCam=allItems.reduce((a,w)=>a+camCount(w),0),sub=allItems.reduce((a,w)=>a+(+w.precio||0),0);
       return '<div class="rrd-dash">'+table+'</div>';
@@ -11777,7 +11773,7 @@ function _rrOpenDetail(g,periodLbl,wkObj){
     const draftRows=editing?(_dashDraft||[]).filter(d=>!d.del):null;
     const soloServ=editing?draftRows.every(d=>(d.seg||sk)==='servicios'):(isServ||(items.length>0&&items.every(w=>(w.seg||'local')==='servicios')));
     if(isTr)thead='<tr><th>Fecha</th><th class="rrd-grow">Detalle</th><th class="r">Cantidad</th><th class="r">Flete</th>'+actTh+'</tr>';
-    else if(soloServ)thead='<tr><th>Fecha</th>'+segTh+'<th>Servicio</th><th>Almacén</th><th class="rrd-grow">Detalle</th><th class="r">Flete</th>'+actTh+'</tr>';
+    else if(soloServ)thead='<tr><th>Fecha</th>'+segTh+'<th>Servicio</th><th class="rrd-grow">Detalle</th><th class="r">Flete</th>'+actTh+'</tr>';
     else thead='<tr><th>Fecha</th>'+segTh+'<th>Camión</th><th>Repartidor</th><th class="rrd-grow">Zona</th>'+(showKmCol?'<th class="r">Km · Precio/km</th>':'')+'<th class="r">Flete</th>'+actTh+'</tr>';
     let rowsHtml;
     if(editing){
@@ -11790,9 +11786,9 @@ function _rrOpenDetail(g,periodLbl,wkObj){
         const segCell='<td><button type="button" class="xls-pick rrd-segpick'+((d.seg&&d.seg!==sk)?' moved':'')+_dashDirtyClass(d,'seg')+'" data-segpick="'+d.k+'"><span>'+SEGN[d.seg||sk]+'</span>'+CHV+'</button></td>';
         let c;
         if(isTr)c=fecCell+'<td><span class="rrd-mut">Transportadora (total)</span></td><td class="r"><input class="xls-in r rrd-fin rrd-fcant'+_dashDirtyClass(d,'cant')+'" data-dk="'+d.k+'" inputmode="numeric" placeholder="0" value="'+(d.cant||'')+'"></td>'+fleteCell+'<td class="rrd-actc"><input type="checkbox" class="rrd-selrow" data-dk="'+d.k+'"'+(_dashSel.has(d.k)?' checked':'')+'>'+dtrash(d.k)+'</td>';
-        else if(soloServ){const servPick='<button type="button" class="xls-pick rrd-service-picker'+(d.obs?'':' ph')+_dashDirtyClass(d,'obs')+'" data-dk="'+d.k+'" data-pick="service"><span>'+(d.obs?'<span class="rrd-service-chip">'+_escp(d.obs)+'</span>':'Elegí servicio')+'</span>'+CHV+'</button>';const almLabel=d.almacen?('<span class="rrd-alm">'+_escp(d.almacen)+'</span>'):'Elegir almacén';const almPick='<button type="button" class="xls-pick rrd-almacen-picker'+(d.almacen?'':' ph')+_dashDirtyClass(d,'almacen')+'" data-dk="'+d.k+'" data-pick="almacen"><span>'+almLabel+'</span>'+CHV+'</button>';const detailCell='<td><input class="xls-in rrd-fin rrd-fdetail'+_dashDirtyClass(d,'detalle')+'" data-dk="'+d.k+'" maxlength="160" placeholder="Ej.: pago de 3 ayudantes" value="'+_escp(d.detalle||'')+'"></td>';c=fecCell+segCell+'<td>'+servPick+'</td><td>'+almPick+'</td>'+detailCell+fleteCell+'<td class="rrd-actc"><input type="checkbox" class="rrd-selrow" data-dk="'+d.k+'"'+(_dashSel.has(d.k)?' checked':'')+'>'+dtrash(d.k)+'</td>';}
+        else if(soloServ){const servPick='<button type="button" class="xls-pick rrd-service-picker'+(d.obs?'':' ph')+_dashDirtyClass(d,'obs')+'" data-dk="'+d.k+'" data-pick="service"><span>'+(d.obs?'<span class="rrd-service-chip">'+_escp(d.obs)+'</span>':'Elegí servicio')+'</span>'+CHV+'</button>';const detailCell='<td><input class="xls-in rrd-fin rrd-fdetail'+_dashDirtyClass(d,'detalle')+'" data-dk="'+d.k+'" maxlength="160" placeholder="Ej.: pago de 3 ayudantes" value="'+_escp(d.detalle||'')+'"></td>';c=fecCell+segCell+'<td>'+servPick+'</td>'+detailCell+fleteCell+'<td class="rrd-actc"><input type="checkbox" class="rrd-selrow" data-dk="'+d.k+'"'+(_dashSel.has(d.k)?' checked':'')+'>'+dtrash(d.k)+'</td>';}
         else{const _rInt=(d.seg||sk)==='interior';const zcell=((d.seg||sk)==='servicios')?('<td><input class="xls-in rrd-fin rrd-fobs'+_dashDirtyClass(d,'obs')+'" data-dk="'+d.k+'" placeholder="—" value="'+_escp(d.obs||'')+'"></td>'):('<td>'+pk('zona')+'</td>');const kmcell=showKmCol?(_rInt?('<td class="r"><div class="rrd-kmedit"><input class="xls-in r rrd-fin rrd-fkm'+_dashDirtyClass(d,'km')+'" data-dk="'+d.k+'" inputmode="decimal" placeholder="Km" value="'+(d.km?_kmFmt(d.km):'')+'"><span>×</span><input class="xls-in r rrd-fin rrd-fpkm'+_dashDirtyClass(d,'precioKm')+'" data-dk="'+d.k+'" inputmode="numeric" placeholder="Precio por km" value="'+(d.precioKm?_nnum(d.precioKm):'')+'"></div></td>'):'<td class="r"><span class="rrd-mut">—</span></td>'):'';c=fecCell+segCell+'<td>'+pk('tr')+'</td><td>'+pk('rep')+'</td>'+zcell+kmcell+fleteCell+'<td class="rrd-actc"><input type="checkbox" class="rrd-selrow" data-dk="'+d.k+'"'+(_dashSel.has(d.k)?' checked':'')+'>'+dtrash(d.k)+'</td>';}
-        return '<tr data-dk="'+d.k+'">'+c+'</tr>';}).join('')||'<tr><td colspan="'+(soloServ?'7':'8')+'" class="rrd-empty">Sin líneas — agregá una.</td></tr>';
+        return '<tr data-dk="'+d.k+'">'+c+'</tr>';}).join('')||'<tr><td colspan="'+(isTr?'5':soloServ?'6':(7+(showKmCol?1:0)))+'" class="rrd-empty">Sin líneas — agregá una.</td></tr>';
     }else{
       // La selección/factura vive solo en "Todos". En los segmentos queda solo el tacho (borrar),
       // salvo que la planilla ya esté facturada (bloqueada).
@@ -11801,7 +11797,6 @@ function _rrOpenDetail(g,periodLbl,wkObj){
       if(isTr)rowsHtml=items.map(w=>'<tr'+rowCls(w)+' data-dashrow="'+w.uid+'">'+dfec(w)+'<td class="rrd-cam rrd-grow"><span class="rrd-cam__ic">'+TRUCKICON+'</span><span class="rrd-cam__t">'+((+w.cant||0)+' '+_camLbl((+w.cant||0)))+'</span></td><td class="r">'+(+w.cant||0)+'</td><td class="r rrd-flete">'+_gs(+w.precio||0)+'</td>'+acts(w)+'</tr>').join('');
       else if(soloServ)rowsHtml=items.map(w=>{const sf=_dashServicioCampos(w);return '<tr'+rowCls(w)+' data-dashrow="'+w.uid+'">'+dfec(w)+
         '<td>'+(sf.servicio?serviceChip(sf.servicio):'<span class="rrd-mut">—</span>')+'</td>'+
-        '<td>'+(w.almacen?('<span class="rrd-alm">'+_escp(w.almacen)+'</span>'):'<span class="rrd-mut">—</span>')+'</td>'+
         '<td class="rrd-grow">'+(sf.detalle?_escp(sf.detalle):'<span class="rrd-mut">—</span>')+'</td>'+
         '<td class="r rrd-flete">'+_gs(+w.precio||0)+'</td>'+acts(w)+'</tr>';}).join('');
       else rowsHtml=items.map(w=>{const km=(isInt&&+w.km>0)?(_kmFmt(+w.km)+' km × '+_gs(+w.precioKm||0)):'—';return '<tr'+rowCls(w)+' data-dashrow="'+w.uid+'">'+dfec(w)+'<td class="rrd-cam"><span class="rrd-cam__ic">'+TRUCKICON+'</span><span class="rrd-cam__t">'+_escp(camLbl(w))+'</span></td><td>'+_escp(w.rep||'Tercerizado')+'</td><td class="rrd-grow">'+(w.zona?dchip(w.zona):(isServ&&w.obs?serviceChip(w.obs):'<span class="rrd-mut">—</span>'))+'</td>'+(isInt?'<td class="r rrd-det">'+km+'</td>':'')+'<td class="r rrd-flete">'+_gs(+w.precio||0)+'</td>'+acts(w)+'</tr>';}).join('');
@@ -13429,11 +13424,11 @@ function _svFacturar(g){
 /* ── Impreso ─────────────────────────────────────────────
    Mismo diseño que la planilla de flete: comparten _cfPrintCSS. */
 /* ═══════════════ Catalogo de servicios ═══════════════
-   Los seis de arranque son los que se usan siempre. Lo que se agregue va a la
+   Los servicios base son los que se usan siempre. Lo que se agregue va a la
    tabla `servicios_catalogo` del proyecto si existe (asi lo ve todo el equipo);
    si todavia no se corrio el SQL, queda en este navegador y la app sigue
    andando igual. El SQL esta en db/servicios_catalogo.sql. */
-const SV_CAT_BASE=['SERVICIO DE DESESTIBA','SERVICIO DE GRUA Y TRASLADO DE BOBINAS','SERVICIO DE ABASTECIMIENTO A LDAL','SERVICIO DE ABASTECIMIENTO A LDLQ','SERVICIO DE CARGA DE BASURA','SERVICIO DE CARGA DE CHATARRA'];
+const SV_CAT_BASE=['SERVICIO DE DESESTIBA','SERVICIO DE GRUA Y TRASLADO DE BOBINAS','SERVICIO DE ABASTECIMIENTO A LDAL','SERVICIO DE ABASTECIMIENTO A LDLQ','SERVICIO DE CARGA DE BASURA','SERVICIO DE CARGA DE CHATARRA','SERVICIO FLETE'];
 const SV_CAT_LS='cf_servicios_catalogo_v1';
 let _svCat=null,_svCatTabla=null,_svCatLoad=null;   // null = todavia no sabemos si la tabla existe
 
@@ -13581,7 +13576,7 @@ function _cfPrint(r){
   const firmasHTML=soloServ
     ?'<div class="firma"><div class="ln"></div><span>JEFE DE LOGÍSTICA</span></div>'
     :'<div class="firma"><div class="ln"></div><span>JEFE DE DISTRIBUCIÓN</span></div><div class="firma"><div class="ln"></div><span>JEFE DE LOGÍSTICA</span></div>';
-  const nCols=soloServ?5:(conServicios?6:5);
+  const nCols=soloServ?4:(conServicios?6:5);
   /* El periodo que se cargo a mano al registrar manda sobre la semana. */
   const perManual=(function(){
     const cp=lines.filter(function(c){return c.per_desde&&c.per_hasta;});
@@ -13599,8 +13594,8 @@ function _cfPrint(r){
     if(!soloServ)body+='<tr class="grp"><td colspan="'+nCols+'">REPARTO: '+slbl+'</td></tr>';
     g.forEach(c=>{const fl=(c.precio||c.gasto)||0;sM+=c.monto||0;sF+=fl;
       const det=sk==='interior'?((+c.km>0)?(_kmFmt(+c.km)+' km × '+_gs(+c.precioKm||0)):'—'):sk==='servicios'?(c.obs?_escp(c.obs):'—'):'—';
-      if(soloServ)body+='<tr><td>'+ddc(c._fecha)+'</td><td>'+_escp(c.obs||c.zona||'—')+'</td><td>'+_escp(c.almacen||'—')+'</td><td>'+_escp(c.detalle||'—')+'</td><td class="r">'+_gs(fl)+'</td></tr>';
-      else if(conServicios){const esServicio=sk==='servicios',cam=esServicio?'—':(c.trDesc||'—'),zona=esServicio?(c.almacen||'—'):(c.zona||'—'),servicio=esServicio?(c.obs||c.zona||'—'):'—',detalle=esServicio?(c.detalle||'—'):det;body+='<tr><td>'+ddc(c._fecha)+'</td><td>'+_escp(cam)+'</td><td>'+_escp(zona)+'</td><td>'+_escp(servicio)+'</td><td>'+_escp(detalle)+'</td><td class="r">'+_gs(fl)+'</td></tr>';}
+      if(soloServ)body+='<tr><td>'+ddc(c._fecha)+'</td><td>'+_escp(c.obs||c.zona||'—')+'</td><td>'+_escp(c.detalle||'—')+'</td><td class="r">'+_gs(fl)+'</td></tr>';
+      else if(conServicios){const esServicio=sk==='servicios',cam=esServicio?'—':(c.trDesc||'—'),zona=esServicio?'—':(c.zona||'—'),servicio=esServicio?(c.obs||c.zona||'—'):'—',detalle=esServicio?(c.detalle||'—'):det;body+='<tr><td>'+ddc(c._fecha)+'</td><td>'+_escp(cam)+'</td><td>'+_escp(zona)+'</td><td>'+_escp(servicio)+'</td><td>'+_escp(detalle)+'</td><td class="r">'+_gs(fl)+'</td></tr>';}
       else body+='<tr><td>'+ddc(c._fecha)+'</td><td>'+_escp(c.trDesc||'—')+'</td><td>'+_escp(c.zona||'—')+'</td><td>'+det+'</td><td class="r">'+_gs(fl)+'</td></tr>';});
     if(!soloServ)body+='<tr class="sub"><td colspan="'+(nCols-1)+'">SUBTOTAL '+slbl+'</td><td class="r">'+_gs(sF)+'</td></tr>';
     totM+=sM;totF+=sF;totN+=sk==='transportadora'?g.reduce((s,c)=>s+(+c.cant||1),0):g.length;totKm+=g.reduce((s,c)=>s+(+c.km||0),0);
@@ -13618,9 +13613,9 @@ function _cfPrint(r){
         : meta('Semana',wk?dd(wk.desde)+' al '+dd(wk.hasta):'—'))+
       meta('Factura Nº',f?_escp(f.nro||'—'):'—')+'</div>'+
     '<div class="rp-tbl"><table><thead>'+(soloServ
-      ?'<tr><th>Fecha de registro</th><th>Servicio</th><th>Almacén</th><th>Detalle</th><th class="r">Flete (Gs.)</th></tr>'
+      ?'<tr><th>Fecha de registro</th><th>Servicio</th><th>Detalle</th><th class="r">Flete (Gs.)</th></tr>'
       :conServicios
-        ?'<tr><th>Fecha de registro</th><th>Camión</th><th>Zona / almacén</th><th>Servicio</th><th>Detalle</th><th class="r">Flete (Gs.)</th></tr>'
+        ?'<tr><th>Fecha de registro</th><th>Camión</th><th>Zona</th><th>Servicio</th><th>Detalle</th><th class="r">Flete (Gs.)</th></tr>'
         :'<tr><th>Fecha de registro</th><th>Camión</th><th>Zona</th><th>Detalle</th><th class="r">Flete (Gs.)</th></tr>')+'</thead><tbody>'+body+
     '<tr class="total"><td colspan="'+(nCols-1)+'">TOTAL GENERAL</td><td class="r">'+_gs(totF)+'</td></tr>'+
     '</tbody></table></div>'+
