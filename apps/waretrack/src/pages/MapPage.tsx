@@ -18,7 +18,7 @@ import { TRANSFER_STATUS, WORK_STATUS } from '../domain/types';
 import { Btn, StatusBadge, cov, gs, n0, n1, rot, whName, inputCls, Pill } from '../ui/kit';
 import { useUser } from '../data/store';
 import { CLEAR, EASE, revealBlocks, Count, Enter, Meter, gsap, reduced, useGSAP, useSlidePill } from '../ui/motion';
-import { simStats, PHASE_LABEL, PHASE_TONE, inWords, opForklifts, truckSim, useSimTick, useSimPlaying, useSimSpeed, simPlay, simPause, simRestart, simSetSpeed, SPEEDS } from '../scene/sim';
+import { PHASE_LABEL, PHASE_TONE, inWords, opForklifts, truckSim, useSimTick, useSimPlaying, useSimSpeed, simPlay, simPause, simRestart, simSetSpeed, SPEEDS } from '../scene/sim';
 
 const FILTERS: StockStatus[] = ['SOBRESTOCK', 'BAJA', 'SIN_MOVIMIENTO', 'ALTA', 'CRITICO'];
 
@@ -301,16 +301,14 @@ function Stat({ l, v, s, bar }: { l: string; v: string; s?: string; bar?: number
 }
 
 /** Vista general (rehecha 10 dic 2026, pedido del usuario): datos concretos por almacén, sin códigos (WH-01, LDFA) ni
- *  estados abstractos ("críticos"). Cada depósito: unidades, productos, valor a costo, ubicaciones ocupadas y muelles;
+ *  estados abstractos ("críticos"). Cada depósito: unidades, productos y valor a costo (sin ubicaciones ni muelles, pedido);
  *  la tarjeta entra al depósito (zoom + su tabla de stock). La fábrica: materiales de la planilla STOCK (o DEMO). */
 function OverviewPanel() {
   const ds = useStore(s => s.ds); const set = useStore(s => s.set); const c1 = useWhCtx('CEN'), c2 = useWhCtx('LSB');
-  useSimTick(ds.mode === 'demo');
   const rows = useMemo(() => ([['CEN', c1], ['LSB', c2]] as const).map(([wh, c]) => {
     const as = ds.products.map(p => analyze(c, p)).filter(a => a.stock.onHand > 0);
-    const locs = ds.locations.filter(l => l.warehouseId === wh).length; const used = new Set(ds.balances.filter(b => b.warehouseId === wh && b.locationId && b.qty > 0).map(b => b.locationId)).size;
-    return { wh, units: as.reduce((a, x) => a + x.stock.onHand, 0), prods: as.length, value: as.reduce((a, x) => a + (x.value ?? 0), 0), unvalued: as.some(a => a.value === null), locs, used };
-  }), [ds.products, ds.locations, ds.balances, c1, c2]);
+    return { wh, units: as.reduce((a, x) => a + x.stock.onHand, 0), prods: as.length, value: as.reduce((a, x) => a + (x.value ?? 0), 0), unvalued: as.some(a => a.value === null) };
+  }), [ds.products, c1, c2]);
   const props = useMemo(() => planOf(ds).props ?? [], [ds]); const fabs = props.filter(p => p.kind === 'fabrica'); const openStock = useContext(OpenStock);
   const erp = useErpStock(s => s.snap); const fe = useMemo(() => { const r = erpRowsOf(erp, 'FAB'); return r.length ? erpSummary(r) : null; }, [erp]); const fab = fe ? null : factoryStock(ds.mode);
   const total = rows.reduce((a, r) => a + r.units, 0);
@@ -324,15 +322,13 @@ function OverviewPanel() {
   return <div className="p-4">
     <div className="text-[19px] font-extrabold tracking-tight text-ink-900">Almacenes ALAS</div>
     <div className="mt-0.5 text-[12px] text-ink-500"><b className="tabular-nums text-ink-700">{n0(total)}</b> unidades en {rows.length} depósitos{fabs.length ? ` · ${fabs.length === 1 ? 'fábrica' : fabs.length + ' fábricas'}` : ''}</div>
-    {rows.map(r => { const docks = simStats(ds, r.wh).busy; const W = ds.warehouses.find(w => w.id === r.wh);
+    {rows.map(r => {
       return <button key={r.wh} onClick={() => set({ scope: r.wh })} className={card}>
         {head(<Warehouse size={17} />, whName(r.wh), go)}
         {big(<Count v={r.units} fmt={n0} />, 'unidades')}
         <div className="mt-2.5 divide-y divide-ink-100 border-t border-ink-100">
           {kv('Productos', n0(r.prods))}
           {kv('Valor a costo', <>{gs(r.value)}{r.unvalued && <span className="ml-1 text-[10.5px] font-semibold text-ink-400">parcial</span>}</>)}
-          <div className="py-[7px] text-[12px]"><div className="flex items-center justify-between gap-2"><span className="text-ink-500">Ubicaciones ocupadas</span><b className="tabular-nums text-ink-900">{n0(r.used)} de {n0(r.locs)}</b></div>{r.locs > 0 && <div className="wt-track mt-1.5 h-1 overflow-hidden rounded-full bg-ink-100"><Meter frac={r.used / r.locs} /></div>}</div>
-          {W && kv('Muelles ocupados', `${docks} de ${W.layout.docks}`)}
         </div>
       </button>; })}
     {fabs.map(f => <div key={f.id} role="button" tabIndex={0} onClick={() => set({ mapSel: 'fab:' + f.id })} onKeyDown={e => { if (e.key === 'Enter') set({ mapSel: 'fab:' + f.id }); }} className={card}>

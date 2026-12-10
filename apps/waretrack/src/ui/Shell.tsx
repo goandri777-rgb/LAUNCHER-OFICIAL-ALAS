@@ -1,10 +1,11 @@
 import { useMemo, useRef, useState, useEffect, type ReactNode } from 'react';
-import { Bell, ChevronDown, ClipboardList, LayoutGrid, Map as MapIcon, Settings, Warehouse, FlaskConical, Database, FileSpreadsheet, Boxes } from 'lucide-react';
+import { Bell, ChevronDown, ClipboardList, LayoutGrid, Map as MapIcon, Settings, Warehouse, FlaskConical, Database, FileSpreadsheet, Boxes, Factory } from 'lucide-react';
 import { erpCodes, erpRowsOf, useErpStock } from '../data/erpStock';
 import { useStore, useUser, type Route } from '../data/store';
 import type { Scope } from '../domain/types';
 import { ROLE_LABEL } from '../domain/types';
 import { n0 } from './kit';
+import { factoryStock } from '../domain/factory';
 import { CLEAR, Count, EASE, gsap, Pop, reduced, useBump, useGSAP, useSlidePill } from './motion';
 
 /** Secciones visibles (9 dic 2026, pedido del usuario: quedan solo estas). Las demás páginas siguen en el código pero no
@@ -39,6 +40,9 @@ function StockKpis({ disabled }: { disabled?: boolean }) {
   const snap = useErpStock(s => s.snap); const go = useStore(s => s.go);
   useEffect(() => useErpStock.getState().init(), []);
   const others = useMemo(() => (snap ? erpCodes(erpRowsOf(snap, 'OTROS')).length : null), [snap]);
+  // Fábrica (pedido del usuario, 10 dic 2026): con la planilla STOCK, sus materiales (unidades de medida mezcladas: no se
+  // suman ni entran en el total); sin planilla, las unidades DEMO o "—"
+  const fabMats = useMemo(() => (snap ? new Set(erpRowsOf(snap, 'FAB').map(r => r.material)).size : 0), [snap]); const fabDemo = fabMats ? null : factoryStock(ds.mode);
   return (
     <div className={`relative inline-flex max-w-full shrink-0 items-center overflow-x-auto rounded-2xl p-1 [scrollbar-width:none] ${GLASS} ${disabled ? 'opacity-50' : ''}`}>
       {SCOPES.map((x, i) => { const hero = x.id === 'ALL';
@@ -54,6 +58,15 @@ function StockKpis({ disabled }: { disabled?: boolean }) {
           </div>
         </div>;
       })}
+      <span aria-hidden className="h-8 w-px shrink-0 bg-ink-200" />
+      <div title={fabMats ? `Fábrica · ${n0(fabMats)} materiales en stock (planilla STOCK)` : fabDemo ? 'Fábrica · unidades de ejemplo (DEMO)' : 'Fábrica · cargá la planilla STOCK'}
+        className="flex h-[50px] cursor-default select-none items-center gap-3 whitespace-nowrap rounded-xl pl-3.5 pr-6">
+        <span className="grid h-8 w-8 place-items-center rounded-lg text-ink-400"><Factory size={16} /></span>
+        <span className="flex flex-col leading-none">
+          <span className="flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-[0.08em] text-ink-400">Fábrica{fabDemo && <span className="rounded bg-amber-100 px-1 py-px text-[8.5px] tracking-wide text-amber-700">DEMO</span>}</span>
+          <span className="mt-1 text-[17px] font-extrabold tabular-nums tracking-tight text-ink-900">{fabMats ? <><Count v={fabMats} fmt={n0} /><span className="ml-1 text-[11px] font-bold text-ink-400">mat.</span></> : fabDemo ? <><Count v={fabDemo.units} fmt={n0} /><span className="ml-1 text-[11px] font-bold text-ink-400">u.</span></> : <span className="text-ink-300">—</span>}</span>
+        </span>
+      </div>
       <span aria-hidden className="h-8 w-px shrink-0 bg-ink-200" />
       <button onClick={() => { go('mapa'); useErpStock.getState().open('OTROS'); }} disabled={disabled}
         title={others === null ? 'Otros almacenes del ERP · cargá la planilla STOCK' : `Otros almacenes del ERP · ${others} códigos SAP fuera del mapa`}
