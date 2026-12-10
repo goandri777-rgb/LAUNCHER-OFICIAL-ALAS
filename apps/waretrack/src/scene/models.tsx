@@ -10,7 +10,9 @@ import { WheelAnchor } from './wheels';
 import { simNow } from './sim';
 import { Batch, UNIT_BOX, UNIT_PLANE, basicMat, lamMat, stdMat, unitCyl, unitSphere, type MP } from './batch';
 import { gsap, Pop, reduced } from '../ui/motion';
-import { blobTex, cartonTex, carrierTex, containerTex, crateTex, trailerTex, woodTex } from './textures';
+import { blobTex, carrierTex, containerTex, trailerTex } from './textures';
+import { CARTON_PARTS, PALLET, PALLET_PARTS } from './pallet';
+import { TP } from './toyTheme';
 
 /** Registro de objetos seleccionables (para centrar la cámara). */
 export const REG = new Map<string, THREE.Object3D>();
@@ -305,21 +307,19 @@ export function ForkliftModel({ liftRef, loadRef, load, maint, beacon, driver, c
 }
 
 /* ───────── Pallet con mercadería ─────────
- * Pallet de madera de verdad: tablas inferiores, tacos, largueros y tablas superiores. `crate` = pallet
- * plástico azul con cajones. `seed` varía el armado de cajas (2×2 grandes o 3×2 medianas). */
-const BOXC = ['#E9C48E', '#DFB57C', '#EDCB98', '#DBB078'];
-export function PalletModel({ layers = 2, crate = false, tint, seed = 0 }: { layers?: number; crate?: boolean; tint?: string; seed?: number }) {
-  const wood = crate ? null : woodTex(); const top = crate ? '#1F4FD8' : '#FFFFFF'; const low = crate ? '#1A43B8' : '#D9C09A';
-  const small = !crate && seed % 3 === 2;
-  const boxes: { p: V3; s: V3; c: string }[] = [];
-  const nx = small ? 3 : 2, nz = 2, bw = 1.16 / nx, bd = 0.96 / nz, bh = small ? 0.3 : crate ? 0.36 : 0.4;
-  for (let l = 0; l < layers; l++) for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++)
-    boxes.push({ p: [-0.58 + bw * (i + 0.5), 0.16 + bh / 2 + l * (bh + 0.015), -0.48 + bd * (k + 0.5)], s: [bw * 0.95, bh, bd * 0.95], c: tint ?? (crate ? '#FFFFFF' : BOXC[(i + k * 2 + l + seed) % 4]) });
-  return <Batch>
-    {/* base maciza (estilo maqueta): las tablas las dibuja la textura */}
-    <Box p={[0, 0.072, 0]} s={[1.2, 0.144, 1.0]} map={wood} color={crate ? low : top} />
-    {boxes.map((b, i) => <mesh key={i} geometry={RB} material={stdMat({ map: crate ? crateTex() : cartonTex(), color: b.c, rough: 0.85 })} position={b.p} scale={b.s} castShadow receiveShadow />)}
-  </Batch>;
+ * Pallet de tacos con cajas kraft, como la foto de referencia del usuario (10 dic 2026): tablas, tacos y entradas de la
+ * horquilla en relieve; cajas con agarraderas caladas y cinta en la tapa (piezas en pallet.ts). Sin texturas (tema
+ * juguete). `seed` varía el armado: 3×2 medianas o, a veces, 2×2 grandes. */
+const shade = (c: string, k: number) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString();
+export function PalletModel({ layers = 2, tint, seed = 0 }: { layers?: number; tint?: string; seed?: number }) {
+  const big = seed % 3 === 2; const nx = big ? 2 : 3, nz = 2, bw = 1.2 / nx, bd = 1.0 / nz, bh = big ? 0.4 : 0.34;
+  const parts: { p: V3; s: V3; c: string }[] = PALLET_PARTS.map(q => ({ p: q.p, s: q.s, c: shade(TP.wood, q.k) }));
+  for (let l = 0; l < layers; l++) for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) {
+    const c = tint ?? TP.carton[(i + k * 2 + l + seed) % TP.carton.length]; const cx = -0.6 + bw * (i + 0.5), cy = PALLET.h + 0.004 + bh / 2 + l * (bh + 0.004), cz = -0.5 + bd * (k + 0.5);
+    const sx = bw * 0.985, sz = bd * 0.985;
+    for (const q of CARTON_PARTS) parts.push({ p: [cx + q.p[0] * sx, cy + q.p[1] * bh, cz + q.p[2] * sz], s: [q.s[0] * sx, q.s[1] * bh, q.s[2] * sz], c: shade(c, q.k) });
+  }
+  return <Batch>{parts.map((b, i) => <Box key={i} p={b.p} s={b.s} color={b.c} rough={0.85} />)}</Batch>;
 }
 
 /* ───────── Marcador azul flotante ───────── */

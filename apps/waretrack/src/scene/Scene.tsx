@@ -24,9 +24,9 @@ import type { OrbitControls as OC } from 'three-stdlib';
 import type { Dataset, Scope, WarehouseId, Truck as TruckT, Forklift as ForkliftT, ZoneLayout, Warehouse, SitePlan, PlanCross } from '../domain/types';
 import { STATUS_META, TRANSIT, type StockStatus } from '../domain/calc';
 import { dockX, floorLift, RAMP_L, RAMP_W, rampX, locationSlot, stagingSlots, LEVEL_H, zoneCell, type Slot } from './layout';
-import { arrowTex, asphaltTex, blueWallTex, cartonTex, crateTex, doorTex, floorTex, numberTex, STUDIO_EDGE, studioFloorTex, whiteWallTex, woodTex } from './textures';
+import { arrowTex, asphaltTex, blueWallTex, crateTex, doorTex, floorTex, numberTex, STUDIO_EDGE, studioFloorTex, whiteWallTex, woodTex } from './textures';
 import { Batch, TOY_METAL, TOY_ROUGH, UNIT_PLANE, basicMat, lamMat, setCheap, setMetalScale, stdMat, useCheap } from './batch';
-import { Blob, Bollard, Box, Cyl, Dumpster, ForkliftModel, PAL, PalletModel, Pin, Plane, RB, REG, Round, SelectBox, TruckModel, rigForklift, rigTruck, setHeadOn } from './models';
+import { Blob, Bollard, Box, Cyl, Dumpster, ForkliftModel, PAL, PalletModel, Pin, Plane, REG, Round, SelectBox, TruckModel, rigForklift, rigTruck, setHeadOn } from './models';
 import { type DockState, dockStateOf, PHASE_LABEL, SIM, depotFade, depotNow, isRest, opForklifts, restBlending, restW, simNow, transitSim, transitsOf, truckDrive, truckSim, useSimPlaying } from './sim';
 import { MapTag } from './tag';
 import { PfPiece, usePf } from './polyfork';
@@ -34,9 +34,9 @@ import { Warehouse as WarehouseIcon } from 'lucide-react';
 import { DOCK_GAP, K, enclosure, yardD, CROSS, CROSS_W, ROAD_Z, SITE_BACK, TOWER_DX, TOWER_DZ, lotSides, TOY, WALK, mainProf, planOf, poseOn, propBox, roundIsland, roundPave, siteBoxes, siteGeo, toWorld, transitRoute, type Box as SiteBox, type SiteGeo } from './yard';
 import { DockCanopy, GableRoof, Ribs, WaterTower, roofRise, styleOf } from './architecture';
 import { DEBUG_HUD, DebugHud, PerfProbe } from './perf';
-import { RoundedBoxGeometry } from 'three-stdlib';
 import { isToy, TOY_ON, TOY_R, TP } from './toyTheme';
 import { apronLayout, type IBox } from './apron';
+import { CARTON_GEO, PALLET, PALLET_GEO } from './pallet';
 import { SHOW, Showroom, showroomBox, showroomH } from './showroom';
 import { DayNight, StreetLamps, envIntensity, useIsNight } from './night';
 import { Props, RAMP_MAT, rampGeo } from './props';
@@ -63,7 +63,7 @@ const BLUE = '#3A6CE0', WHITE = '#F5F7FB';
 const RANK: StockStatus[] = ['CRITICO', 'SOBRESTOCK', 'SIN_MOVIMIENTO', 'BAJA', 'ALTA', 'NORMAL', 'SIN_HISTORIAL'];
 const worst = (a: StockStatus, b: StockStatus) => (RANK.indexOf(a) <= RANK.indexOf(b) ? a : b);
 /** Tanque de agua: esquina delantera izquierda del predio, donde antes estaban los contenedores. */
-const CARTON = ['#E7BF86', '#DDB277', '#EBC895', '#E2B983'];
+const CARTON = TP.carton;
 const hash = (i: number) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 /** Curva de aceleración/frenado de vehículos (GSAP). El tiempo lo da el reloj de la simulación. */
 const ease = gsap.parseEase('power2.inOut') as (k: number) => number;
@@ -134,7 +134,8 @@ function Boxes({ items, geo, map, onClick, onHover, cast = true, rough = 0.75, m
     if (t > (n - 1) * step + dur) anim.current = null; else inv();
   });
   const cheap = useCheap();
-  const mat = useMemo(() => cheap ? new THREE.MeshLambertMaterial({ map: map ?? null }) : new THREE.MeshStandardMaterial({ map: map ?? null, roughness: Math.max(rough, TOY_ROUGH), metalness: Math.min(metal, TOY_METAL) }), [map, rough, metal, cheap]);
+  const vc = !!geo?.attributes.color; // pallet y caja: el tono de cada pieza va por vértice y multiplica el de la instancia
+  const mat = useMemo(() => cheap ? new THREE.MeshLambertMaterial({ map: map ?? null, vertexColors: vc }) : new THREE.MeshStandardMaterial({ map: map ?? null, vertexColors: vc, roughness: Math.max(rough, TOY_ROUGH), metalness: Math.min(metal, TOY_METAL) }), [map, rough, metal, cheap, vc]);
   useEffect(() => () => mat.dispose(), [mat]);
   useLayoutEffect(() => {
     const m = ref.current; if (!m) return; const o = new THREE.Object3D(); const c = new THREE.Color();
@@ -369,26 +370,26 @@ function Pallets({ slots, intel, visible, selected, onSelect, pick = true }: { s
       if (p.hl && intel) tint = '#5B86F5';
       const dark = hover === p.key;
       if (selected === p.key && !sel) sel = p;
-      // base maciza (estilo maqueta): una pieza por pallet; las tablas las dibuja la textura
-      const base = p.crate ? plastic : wood;
-      base.push({ x, y: y + 0.072, z, sx: w, sy: 0.144, sz: d, color: p.crate ? '#3567DC' : '#FFFFFF' });
-      // cajas: 2×2 grandes o 3×2 medianas según la ubicación; capas según la cantidad
-      const layers = p.qty <= 20 ? 1 : p.qty <= 250 ? 2 : 3; const nx = !p.crate && hash(i * 7 + 3) > 0.62 ? 3 : 2;
-      const bw = w / nx * 0.95, bd = d / 2 * 0.95, bh = p.crate ? 0.34 : nx === 3 ? 0.3 : 0.38;
+      // pallet de tacos (tablas, tacos y entradas de horquilla en relieve) con cajas de cartón: también en las zonas de
+      // piso, donde antes iban cajones plásticos azules (pedido del usuario, 10 dic 2026: "cajas azules no")
+      wood.push({ x, y: y + PALLET.h / 2, z, sx: w, sy: PALLET.h, sz: d, color: TP.wood });
+      // cajas: 3×2 medianas (como la foto de referencia) o 2×2 grandes según la ubicación; capas según la cantidad
+      const layers = p.qty <= 20 ? 1 : p.qty <= 250 ? 2 : 3; const nx = hash(i * 7 + 3) > 0.35 ? 3 : 2;
+      const bw = w / nx * 0.985, bd = d / 2 * 0.985, bh = nx === 3 ? 0.32 : 0.38;
       for (let l = 0; l < layers; l++) for (let a = 0; a < nx; a++) for (const sz of [-1, 1]) {
         const k = i * 13 + l * 6 + a * 2 + (sz + 1) / 2; const jit = (hash(k) - 0.5) * 0.05;
-        let col = tint ?? (p.crate ? '#FFFFFF' : CARTON[Math.floor(hash(k + 7) * 4)]);
+        let col = tint ?? CARTON[Math.floor(hash(k + 7) * 4)];
         if (dark) col = new THREE.Color(col).offsetHSL(0, 0, -0.12).getStyle();
-        const b = { x: x - w / 2 + (a + 0.5) * (w / nx) + jit, y: y + 0.17 + bh / 2 + l * (bh + 0.02), z: z + sz * d / 4 - jit, sx: bw, sy: bh, sz: bd, color: col, ry: jit * 0.6 };
-        if (p.crate) { crates.push(b); kIdx.push(i); } else { cartons.push(b); cIdx.push(i); }
+        const b = { x: x - w / 2 + (a + 0.5) * (w / nx) + jit * 0.3, y: y + PALLET.h + 0.004 + bh / 2 + l * (bh + 0.004), z: z + sz * d / 4 - jit * 0.3, sx: bw, sy: bh, sz: bd, color: col, ry: jit * 0.15 };
+        cartons.push(b); cIdx.push(i);
       }
     });
     return { wood, plastic, cartons, crates, cIdx, kIdx, sel: sel as PSlot | null };
   }, [slots, intel, visible, selected, hover]);
   return <>
-    <Boxes items={wood} map={woodTex()} cast={false} rough={0.85} />
+    <Boxes items={wood} geo={PALLET_GEO} cast={false} rough={0.85} />
     <Boxes items={plastic} cast={false} rough={0.5} />
-    <Boxes items={cartons} map={cartonTex()} rough={0.82} onClick={pick ? i => onSelect(slots[cIdx[i]].key) : undefined} onHover={pick ? i => setHover(i === null ? null : slots[cIdx[i]].key) : undefined} />
+    <Boxes items={cartons} geo={CARTON_GEO} rough={0.82} onClick={pick ? i => onSelect(slots[cIdx[i]].key) : undefined} onHover={pick ? i => setHover(i === null ? null : slots[cIdx[i]].key) : undefined} />
     <Boxes items={crates} map={crateTex()} rough={0.5} onClick={pick ? i => onSelect(slots[kIdx[i]].key) : undefined} onHover={pick ? i => setHover(i === null ? null : slots[kIdx[i]].key) : undefined} />
     {sel && <SelectBox size={[sel.s.w + 0.35, 1.55, sel.s.d + 0.35]} center={[sel.s.x, sel.s.y + 0.78, sel.s.z]} />}
   </>;
@@ -653,8 +654,6 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
  *  paletizadas DENTRO del patio, en el costado libre del frente (entre el último muelle y la esquina del galpón),
  *  demarcadas en amarillo, como las chapas frente a la fábrica. Ilustrativas: NO representan stock (no se pueden tocar
  *  ni tienen etiqueta). Instanciado: pocas llamadas de dibujo por predio. */
-/** Caja de juguete: aristas bien redondeadas (se escala por instancia). */
-const RB_TOY = new RoundedBoxGeometry(1, 1, 1, 2, 0.14);
 function StockApron({ W, pop }: { W: Warehouse; /** al entrar al depósito las cajas aparecen con rebote */ pop: boolean }) {
   const toy = isToy(W);
   const { wood, cartons, areas, blobs } = useMemo(() => apronLayout(W, toy), [W, toy]);
@@ -668,8 +667,7 @@ function StockApron({ W, pop }: { W: Warehouse; /** al entrar al depósito las c
       {/* sombra de contacto difusa bajo cada pallet (mancha, sin pase extra de render) */}
       {blobs.map(([x, z], k) => <Blob key={'bl' + k} p={[x, 0.055, z]} s={[1.75 * TOY * 1.15, 1.5 * TOY * 1.15]} o={0.55} />)}
     </Batch>
-    {toy ? <><Boxes items={wood} geo={RB_TOY} rough={TOY_R} pop={pop} popDelay={0.85} /><Boxes items={cartons} geo={RB_TOY} rough={TOY_R} pop={pop} popDelay={1.0} /></>
-      : <><Boxes items={wood} map={woodTex()} rough={0.85} /><Boxes items={cartons} geo={RB} map={cartonTex()} rough={0.85} /></>}
+    <Boxes items={wood} geo={PALLET_GEO} rough={TOY_R} pop={toy && pop} popDelay={0.85} /><Boxes items={cartons} geo={CARTON_GEO} rough={TOY_R} pop={toy && pop} popDelay={1.0} />
   </>;
 }
 

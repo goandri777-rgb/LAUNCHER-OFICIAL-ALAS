@@ -28,7 +28,6 @@ export const TP = {
   /** piso interior */ floor: '#EEF2F8',
   /** hoja del portón seccional y sus juntas */ door: '#E6ECF5', doorGroove: '#C3CEDF',
   /** muralla de ladrillo: terracota plano (sin dibujo de hiladas) */ brick: '#C48A6D',
-  /** madera del pallet */ wood: '#D8A46A',
-  /** cajas de cartón (cálidas) */ carton: ['#EEBF83', '#E5B275', '#F2C994', '#E9B97F'],
-  /** cajas azules (plásticas) */ boxBlue: ['#3B79F2', '#5A8FF6'],
+  /** madera del pallet: clara, para que se distinga de las cajas */ wood: '#E6C793',
+  /** cajas de cartón kraft (foto de referencia del usuario, 10 dic 2026). Sin cajas azules. */ carton: ['#D6A15E', '#CF9A57', '#DCA866', '#D39E5B'],
 } as const;
