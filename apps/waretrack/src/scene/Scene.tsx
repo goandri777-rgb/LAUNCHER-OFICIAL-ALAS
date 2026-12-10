@@ -33,6 +33,8 @@ import { Warehouse as WarehouseIcon } from 'lucide-react';
 import { DOCK_GAP, K, yardD, CROSS, CROSS_W, ROAD_Z, SITE_BACK, TOWER_DX, TOWER_DZ, lotSides, TOY, WALK, mainProf, planOf, poseOn, propBox, roundIsland, roundPave, siteBoxes, siteGeo, toWorld, transitRoute, type Box as SiteBox, type SiteGeo } from './yard';
 import { DockCanopy, GableRoof, WaterTower, roofRise, styleOf } from './architecture';
 import { PerfProbe } from './perf';
+import { RoundedBoxGeometry } from 'three-stdlib';
+import { isToy, TOY_R, TP } from './toyTheme';
 import { SHOW, Showroom, showroomBox, showroomH } from './showroom';
 import { DayNight, StreetLamps, envIntensity, useIsNight } from './night';
 import { Props, RAMP_MAT, rampGeo } from './props';
@@ -132,7 +134,7 @@ function Boxes({ items, geo, map, onClick, onHover, cast = true, rough = 0.75, m
 
 /* ───────── Edificio ───────── */
 /** Portón seccional: sube cuando hay un camión operando en el muelle. */
-function DockDoor({ open }: { open: () => boolean }) {
+function DockDoor({ open, toy = false }: { open: () => boolean; toy?: boolean }) {
   const g = useRef<THREE.Group>(null); const st = useRef({ k: open() ? 1 : 0, target: open() ? 1 : 0 }); const inv = useThree(s => s.invalidate);
   const tw = useRef<gsap.core.Tween | null>(null);
   useEffect(() => () => { tw.current?.kill(); }, []);
@@ -145,7 +147,11 @@ function DockDoor({ open }: { open: () => boolean }) {
     } });
   });
   const sy0 = 1 - st.current.k * 0.82;
-  return <group ref={g} userData={{ noMerge: true }} scale={[1, sy0, 1]} position={[0, 4.0 - sy0 * 2.0, 0]}><Box p={[0, 0, 0.1]} s={[3.6, 4.0, 0.08]} map={doorTex()} rough={0.45} metal={0.15} /></group>;
+  return <group ref={g} userData={{ noMerge: true }} scale={[1, sy0, 1]} position={[0, 4.0 - sy0 * 2.0, 0]}>
+    {/* toy: hoja lisa clara con juntas en relieve (sin textura); el Batch interno la deja en una sola malla que sube con el grupo */}
+    {toy ? <Batch><Box p={[0, 0, 0.1]} s={[3.6, 4.0, 0.08]} color={TP.door} rough={TOY_R} />{[-1.2, -0.4, 0.4, 1.2].map(y => <Box key={y} p={[0, y, 0.16]} s={[3.5, 0.08, 0.05]} color={TP.doorGroove} rough={TOY_R} cast={false} />)}</Batch>
+      : <Box p={[0, 0, 0.1]} s={[3.6, 4.0, 0.08]} map={doorTex()} rough={0.45} metal={0.15} />}
+  </group>;
 }
 
 /** Luz de estado sobre cada muelle: verde libre, ámbar maniobra, roja ocupado. Cambia con la simulación. */
@@ -159,6 +165,9 @@ function DockLed({ state }: { state: () => DockState }) {
 /** Rampa de acceso de la Central (piso a nivel de andén): ancho, largo y centro x respecto de la puerta de personal. */
 function Building({ W, gs, tower, interior, lo, docksOpen, dockState, onPick, onDock, sel }: { dockState: (i: number) => DockState; W: Warehouse; gs: 1 | -1; tower: SiteGeo['tower']; interior: boolean; lo: boolean; docksOpen: (i: number) => boolean; onPick: () => void; onDock: (i: number) => void; sel: string | null }) {
   const { w, d, h } = W.layout.building; const t = 0.4; const low = 1.4; const style = styleOf(W);
+  const toy = isToy(W); // estilo juguete: colores planos y relieve real en lugar de texturas
+  const wallP = (m: THREE.Texture) => (toy ? { color: TP.blue, rough: TOY_R } : { map: m, rough: 0.45, metal: 0.2 });
+  const whiteP = toy ? { color: TP.white, rough: TOY_R } : { map: undefined as THREE.Texture | undefined, rough: 0.5 };
   const trim = WHITE; // remates blancos sobre la chapa azul (estilo maqueta)
   const docks = Array.from({ length: W.layout.docks }, (_, i) => gs * dockX(W.layout, i)); // con el portón a la izquierda, el muelle 1 queda a la derecha
   const rib = (len: number) => { const x = blueWallTex(1).clone(); x.wrapS = x.wrapT = THREE.RepeatWrapping; x.repeat.set(Math.max(1, Math.round(len / 5)), 1); x.needsUpdate = true; return x; };
@@ -196,11 +205,22 @@ function Building({ W, gs, tower, interior, lo, docksOpen, dockState, onPick, on
           </>
         </>}
         <group position={[0, L, 0]}>
-        <mesh position={[0, 0.12, 0]} receiveShadow scale={[w, 0.24, d]} geometry={UNIT_BOX_GEO} material={stdMat({ map: floorTex(Math.round(w / 6), Math.round(d / 6)), rough: 0.55 })} />
+        <mesh position={[0, 0.12, 0]} receiveShadow scale={[w, 0.24, d]} geometry={UNIT_BOX_GEO} material={stdMat(toy ? { color: TP.floor, rough: TOY_R } : { map: floorTex(Math.round(w / 6), Math.round(d / 6)), rough: 0.55 })} />
         {/* muros: chapa nervada azul intenso; la fachada de muelles es blanca */}
-        <Box p={[0, h / 2, -d / 2]} s={[w, h, t]} map={bb} rough={0.45} metal={0.2} />
-        <Box p={[-w / 2, h / 2, 0]} s={[t, h, d]} map={bw} rough={0.45} metal={0.2} />
-        <Box p={[w / 2, right / 2, 0]} s={[t, right, d]} map={bw} rough={0.45} metal={0.2} />
+        <Box p={[0, h / 2, -d / 2]} s={[w, h, t]} {...wallP(bb)} />
+        <Box p={[-w / 2, h / 2, 0]} s={[t, h, d]} {...wallP(bw)} />
+        <Box p={[w / 2, right / 2, 0]} s={[t, right, d]} {...wallP(bw)} />
+        {/* toy: nervaduras verticales grandes EN RELIEVE (geometría, no textura), entre el zócalo y la faja blancos.
+            En el muro derecho se saltean las puertas de emergencia. Se fusionan con el resto: no suman llamadas de dibujo */}
+        {toy && !interior && (() => {
+          const RW = 0.42, RD = 0.26, y0 = 0.9, y1 = h - 0.7, rh = y1 - y0, step = 2.6;
+          const along = (len: number) => { const n = Math.floor((len - 2.4) / step); const s0 = -((n - 1) * step) / 2; return Array.from({ length: n }, (_, k) => s0 + k * step); };
+          const doors = [d / 2 - 5, -d / 2 + 6];
+          return <>
+            {along(w).map(x => <Box key={'rb' + x} p={[x, y0 + rh / 2, -d / 2 - t / 2 - RD / 2 + 0.02]} s={[RW, rh, RD]} color={TP.rib} rough={TOY_R} cast={false} />)}
+            {along(d).flatMap(z => [-1, 1].filter(sx => sx < 0 || doors.every(dz => Math.abs(z - dz) > 1.3)).map(sx => <Box key={'rs' + z + sx} p={[sx * (w / 2 + t / 2 + RD / 2 - 0.02), y0 + rh / 2, z]} s={[RD, rh, RW]} color={TP.rib} rough={TOY_R} cast={false} />))}
+          </>;
+        })()}
         {!interior && !lo && <>
           {/* zócalo y faja superior blancos; puertas cortafuego rojas */}
           {[-1, 1].map(s => <Box key={'zs' + s} p={[s * (w / 2 + 0.24), 0.45, 0]} s={[0.14, 0.9, d + 0.4]} color={WHITE} cast={false} />)}
@@ -211,8 +231,8 @@ function Building({ W, gs, tower, interior, lo, docksOpen, dockState, onPick, on
           <Box p={[w / 2 + 0.26, 1.15, -d / 2 + 6]} s={[0.06, 2.3, 1.2]} color="#D92D2D" rough={0.5} cast={false} />
         </>}
         {/* frente: blanco entre muelles, con pilastras, guarda azul y luminarias (sin logos: pedido del usuario) */}
-        {segs.map(([a, b], i) => <Box key={'fs' + i} p={[(a + b) / 2, front / 2, d / 2]} s={[b - a, front, t]} map={ww} rough={0.5} />)}
-        {!interior && <Box p={[0, (h + 4.1 * K) / 2, d / 2]} s={[w, h - 4.1 * K, t]} map={ww} rough={0.5} />}
+        {segs.map(([a, b], i) => <Box key={'fs' + i} p={[(a + b) / 2, front / 2, d / 2]} s={[b - a, front, t]} {...whiteP} map={toy ? undefined : ww} />)}
+        {!interior && <Box p={[0, (h + 4.1 * K) / 2, d / 2]} s={[w, h - 4.1 * K, t]} {...whiteP} map={toy ? undefined : ww} />}
         {!interior && <Box p={[0, h - 0.4, d / 2 + 0.26]} s={[w + 0.5, 0.8, 0.16]} color={BLUE} />}
         {!interior && !lo && <>
           {segs.slice(1, -1).map(([a, b], i) => <Box key={'fp' + i} p={[(a + b) / 2, h / 2 - 0.3, d / 2 + 0.16]} s={[0.55, h - 1.1, 0.3]} color="#E8EDF5" />)}
@@ -255,13 +275,13 @@ function Building({ W, gs, tower, interior, lo, docksOpen, dockState, onPick, on
               {[-1.55, 1.55].map(s => <Box key={'yb' + s} p={[s * 1.15, 0.5, 0.55]} s={[0.4, 0.8, 0.22]} color={C.yellow} cast={false} />)}
             </>}
             <mesh geometry={UNIT_PLANE} material={stdMat({ map: numberTex(i + 1), rough: 0.4 })} position={[0, 4.36, 0.58]} scale={[0.5, 0.5, 1]} />
-            {!interior && <DockDoor open={() => docksOpen(i)} />}
+            {!interior && <DockDoor open={() => docksOpen(i)} toy={toy} />}
             {!lo && <DockLed state={() => dockState(i)} />}
             {sel === `dock:${W.id}:${i + 1}` && <SelectBox size={[4.8, 5.4, 3.8]} center={[0, 2.7, 1.2]} label={`Muelle ${i + 1}`} />}
           </group>
         ))}
-        {!interior && <GableRoof w={w} d={d} h={h} style={style} />}
-        {!interior && <DockCanopy w={w} d={d} h={h} style={style} />}
+        {!interior && <GableRoof w={w} d={d} h={h} style={style} toy={toy} />}
+        {!interior && <DockCanopy w={w} d={d} h={h} style={style} toy={toy} />}
         </group>
         {!interior && !lo && [[-w / 2 + 0.5, d / 2 + 0.9], [w / 2 - 0.5, d / 2 + 0.9], ...(L > 0 ? [] : [[doorX - 1.1, d / 2 + 1.4], [doorX + 1.1, d / 2 + 1.4]])].map(([x, z], i) => <Bollard key={'bo' + i} p={[x, 0, z]} />)}
         {/* tanque de agua en la esquina del predio (foto del usuario) */}
@@ -494,6 +514,7 @@ function StaticForklift({ f, pos, rot, sel, onSel }: { f: ForkliftT; pos: [numbe
 /* ───────── Un depósito ───────── */
 function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: Warehouse; detail: boolean; actors: boolean; g: SiteGeo; forkMap: Map<string, string>; baked: boolean }) {
   const { ds } = p; const wh = W.id; const b = W.layout.building; const yard = { ...W.layout.yard, d: yardD(W) }; const demo = ds.mode === 'demo'; const lo = !detail; const FL = floorLift(W.layout);
+  const toy = isToy(W); const lotC = toy ? TP.sky : C.lot, yardC = toy ? TP.yard : C.yard;
   const zones = useMemo(() => ds.zones.filter(z => z.warehouseId === wh), [ds.zones, wh]);
   const interior = detail && p.interior; const roadZl = g.rz; const hwl = g.prof.hw; const gx = g.gx; const yf = b.d / 2 + yard.d;
   const slots = useMemo<PSlot[]>(() => {
@@ -546,12 +567,12 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
       <Batch>
         {/* terreno del predio = el recuadro punteado del plano: tono propio y cordón en todo el borde, así lo que se apoya
             en él en el plano (una muralla, otro elemento) se ve apoyado también en 3D (6 dic 2026) */}
-        <Plane p={[lcx, 0.012, (yf - b.d / 2 - SITE_BACK) / 2]} s={[lw, yf + b.d / 2 + SITE_BACK]} color={C.lot} lam />
+        <Plane p={[lcx, 0.012, (yf - b.d / 2 - SITE_BACK) / 2]} s={[lw, yf + b.d / 2 + SITE_BACK]} color={lotC} lam />
         {[lx0 + 0.25, lx1 - 0.25].map(x => <Round key={'lt' + x} p={[x, 0.2, (yf - b.d / 2 - SITE_BACK) / 2]} s={[0.5, 0.4, yf + b.d / 2 + SITE_BACK]} rad={0.16} color="#F7F9FC" cast={false} />)}
         <Round p={[lcx, 0.2, -b.d / 2 - SITE_BACK + 0.25]} s={[lw, 0.4, 0.5]} rad={0.16} color="#F7F9FC" cast={false} />
         {fronts.map(([a, e]) => <Round key={'lf' + a} p={[(a + e) / 2, 0.2, yf + 0.3]} s={[e - a, 0.4, 0.5]} rad={0.16} color="#F7F9FC" cast={false} />)}
-        <Plane p={[0, 0.03, b.d / 2 + yard.d / 2]} s={[yard.w, yard.d]} color={C.yard} lam /> {/* liso, sin grilla de baldosas: la grilla daba aspecto de foto/plano (9 dic 2026) */}
-        <Plane p={[gx, 0.025, (yf + roadZl - hwl) / 2]} s={[9, roadZl - hwl - yf + 0.2]} color={C.yard} lam />
+        <Plane p={[0, 0.03, b.d / 2 + yard.d / 2]} s={[yard.w, yard.d]} color={yardC} lam /> {/* liso, sin grilla de baldosas: la grilla daba aspecto de foto/plano (9 dic 2026) */}
+        <Plane p={[gx, 0.025, (yf + roadZl - hwl) / 2]} s={[9, roadZl - hwl - yf + 0.2]} color={yardC} lam />
         {Array.from({ length: W.layout.docks }).map((_, i) => { const x = dockX(W.layout, i);
           return <group key={i}>{[-2.3, 2.3].map(s => <Box key={s} p={[x + s, 0.045, b.d / 2 + 9]} s={[0.18, 0.02, 15]} color={C.yellow} cast={false} recv={false} />)}<Box p={[x, 0.045, b.d / 2 + 16.4]} s={[4.78, 0.02, 0.18]} color={C.yellow} cast={false} recv={false} /></group>; })}
         {/* franja peatonal amarilla frente a los muelles, flechas de circulación y línea de pare */}
@@ -605,31 +626,60 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
  *  paletizadas DENTRO del patio, en el costado libre del frente (entre el último muelle y la esquina del galpón),
  *  demarcadas en amarillo, como las chapas frente a la fábrica. Ilustrativas: NO representan stock (no se pueden tocar
  *  ni tienen etiqueta). Instanciado: pocas llamadas de dibujo por predio. */
+/** Caja de juguete: aristas bien redondeadas (se escala por instancia). */
+const RB_TOY = new RoundedBoxGeometry(1, 1, 1, 2, 0.14);
 function StockApron({ W }: { W: Warehouse }) {
-  const { wood, cartons, box } = useMemo(() => {
-    const L = W.layout, b = L.building; const wood: IBox[] = [], cartons: IBox[] = [];
-    const P = 1.32 * TOY, Q = 1.12 * TOY, S = TOY;
-    const xb = b.w / 2 - 1 - P / 2, xa = dockX(L, L.docks - 1) + 3.5 + P / 2; const cols = Math.max(1, Math.floor((xb - xa) / P) + 1);
-    const rows = 4, z0 = b.d / 2 + 6.8 + Q / 2; let i = 0;
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++, i++) {
-      if (hash(i * 5 + 1) < 0.1) continue;
-      const x = xb - c * P, z = z0 + r * Q;
-      wood.push({ x, y: 0.075 * S, z, sx: 1.2 * S, sy: 0.15 * S, sz: 1.0 * S, color: '#DDAE74' });
-      const layers = 1 + Math.floor(hash(i * 7 + 3) * 2.6), bh = 0.4 * S;
-      for (let l = 0; l < layers; l++) for (const a2 of [-1, 1]) for (const c2 of [-1, 1])
-        cartons.push({ x: x + a2 * 0.29 * S, y: 0.15 * S + bh / 2 + l * (bh + 0.015), z: z + c2 * 0.24 * S, sx: 0.56 * S, sy: bh, sz: 0.46 * S, color: CARTON[Math.floor(hash(i * 13 + l * 3 + a2 + c2 * 2 + 9) * 4)] });
+  const toy = isToy(W);
+  const { wood, cartons, areas, blobs } = useMemo(() => {
+    const L = W.layout, b = L.building; const wood: IBox[] = [], cartons: IBox[] = [], blobs: [number, number][] = [];
+    // toy: pallets un 15 % más grandes y cajas más gruesas (2 por capa), colores planos y una parte en cajas azules
+    const S = toy ? TOY * 1.15 : TOY, P = 1.32 * S, Q = 1.12 * S;
+    let i = 0;
+    const pallet = (x: number, z: number, maxL = 2.6) => {
+      const j = i++; wood.push({ x, y: 0.075 * S, z, sx: 1.2 * S, sy: 0.15 * S, sz: 1.0 * S, color: toy ? TP.wood : '#DDAE74' });
+      const layers = 1 + Math.floor(hash(j * 7 + 3) * maxL);
+      if (toy) {
+        const blue = hash(j * 31 + 5) < 0.3, bh = 0.42 * S; blobs.push([x, z]);
+        for (let l = 0; l < layers; l++) for (const a2 of [-1, 1]) {
+          const pal = blue ? TP.boxBlue : TP.carton; const col = pal[Math.floor(hash(j * 13 + l * 3 + a2 + 9) * pal.length)];
+          cartons.push({ x: x + a2 * 0.29 * S, y: 0.15 * S + bh / 2 + l * (bh + 0.02), z, sx: 0.55 * S, sy: bh, sz: 0.94 * S, color: col });
+        }
+      } else {
+        const bh = 0.4 * S;
+        for (let l = 0; l < layers; l++) for (const a2 of [-1, 1]) for (const c2 of [-1, 1])
+          cartons.push({ x: x + a2 * 0.29 * S, y: 0.15 * S + bh / 2 + l * (bh + 0.015), z: z + c2 * 0.24 * S, sx: 0.56 * S, sy: bh, sz: 0.46 * S, color: CARTON[Math.floor(hash(j * 13 + l * 3 + a2 + c2 * 2 + 9) * 4)] });
+      }
+    };
+    /** playa demarcada en amarillo: columnas desde xFar hacia xNear, filas desde z0 */
+    const areas: { x0: number; x1: number; z0: number; z1: number }[] = [];
+    const apron = (xFar: number, xNear: number, z0: number, rows: number) => {
+      const dir = Math.sign(xNear - xFar); const cols = Math.max(1, Math.floor(Math.abs(xNear - xFar) / P) + 1);
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { if (hash(i * 5 + 1) < 0.1) { i++; continue; } pallet(xFar + dir * c * P, z0 + r * Q); }
+      const xs = [xFar, xFar + dir * (cols - 1) * P].sort((a, c) => a - c);
+      areas.push({ x0: xs[0] - P / 2 - 0.45, x1: xs[1] + P / 2 + 0.45, z0: z0 - Q / 2 - 0.45, z1: z0 + (rows - 1) * Q + Q / 2 + 0.45 });
+    };
+    // derecha: entre el último muelle y la esquina del galpón (como siempre)
+    apron(b.w / 2 - 1 - P / 2, dockX(L, L.docks - 1) + 3.5 + P / 2, b.d / 2 + 6.8 + Q / 2, toy ? 3 : 4);
+    if (toy) {
+      // izquierda: espejo, más corta (detrás queda la playa de recepción de los datos)
+      apron(-b.w / 2 + 1 + P / 2, dockX(L, 0) - 3.5 - P / 2, b.d / 2 + 4.5 + Q / 2, 2);
+      // entre muelles, contra la fachada (fuera de los carriles demarcados)
+      for (let k = 0; k < L.docks - 1; k++) pallet((dockX(L, k) + dockX(L, k + 1)) / 2, b.d / 2 + 1.6 + Q / 2, 1.6);
     }
-    const box = { x0: xb - (cols - 1) * P - P / 2 - 0.45, x1: xb + P / 2 + 0.45, z0: z0 - Q / 2 - 0.45, z1: z0 + (rows - 1) * Q + Q / 2 + 0.45 };
-    return { wood, cartons, box };
-  }, [W]);
-  const { x0, x1, z0, z1 } = box; const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    return { wood, cartons, areas, blobs };
+  }, [W, toy]);
   return <>
     <Batch>
-      <Plane p={[cx, 0.047, cz]} s={[x1 - x0, z1 - z0]} color="#FDE68A" opacity={0.35} />
-      {[x0, x1].map(x => <Box key={'ax' + x} p={[x, 0.05, cz]} s={[0.14, 0.02, z1 - z0]} color={C.yellow} cast={false} recv={false} />)}
-      {[z0, z1].map(z => <Box key={'az' + z} p={[cx, 0.05, z]} s={[x1 - x0, 0.02, 0.14]} color={C.yellow} cast={false} recv={false} />)}
+      {areas.map(({ x0, x1, z0, z1 }, k) => { const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; return <group key={k}>
+        <Plane p={[cx, 0.047, cz]} s={[x1 - x0, z1 - z0]} color="#FDE68A" opacity={0.35} />
+        {[x0, x1].map(x => <Box key={'ax' + x} p={[x, 0.05, cz]} s={[0.14, 0.02, z1 - z0]} color={C.yellow} cast={false} recv={false} />)}
+        {[z0, z1].map(z => <Box key={'az' + z} p={[cx, 0.05, z]} s={[x1 - x0, 0.02, 0.14]} color={C.yellow} cast={false} recv={false} />)}
+      </group>; })}
+      {/* sombra de contacto difusa bajo cada pallet (mancha, sin pase extra de render) */}
+      {blobs.map(([x, z], k) => <Blob key={'bl' + k} p={[x, 0.055, z]} s={[1.75 * TOY * 1.15, 1.5 * TOY * 1.15]} o={0.55} />)}
     </Batch>
-    <Boxes items={wood} map={woodTex()} rough={0.85} /><Boxes items={cartons} geo={RB} map={cartonTex()} rough={0.85} />
+    {toy ? <><Boxes items={wood} geo={RB_TOY} rough={TOY_R} /><Boxes items={cartons} geo={RB_TOY} rough={TOY_R} /></>
+      : <><Boxes items={wood} map={woodTex()} rough={0.85} /><Boxes items={cartons} geo={RB} map={cartonTex()} rough={0.85} /></>}
   </>;
 }
 

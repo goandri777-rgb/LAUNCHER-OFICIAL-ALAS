@@ -12,6 +12,7 @@ import type { Warehouse } from '../domain/types';
 import { stdMat } from './batch';
 import { Box, Cyl, Round } from './models';
 import { metalRoofTex, towerColumnTex, towerTankTex } from './textures';
+import { TOY_R, TP } from './toyTheme';
 
 export type BStyle = 'moderno' | 'clasico';
 export const styleOf = (W: Warehouse): BStyle => W.layout.style ?? (W.id === 'LSB' ? 'clasico' : 'moderno');
@@ -20,8 +21,9 @@ export const styleOf = (W: Warehouse): BStyle => W.layout.style ?? (W.id === 'LS
 export const PITCH = 0.1;
 export const roofRise = (d: number) => Math.tan(PITCH) * (d / 2 + 0.7);
 
-/** Techo a dos aguas con cumbrera a lo largo del galpón, lucernarios en filas, canaletas y hastiales. */
-export function GableRoof({ w, d, h }: { w: number; d: number; h: number; style?: BStyle }) {
+/** Techo a dos aguas con cumbrera a lo largo del galpón, canaletas y hastiales.
+ *  toy (estilo juguete): chapa lisa de color plano y un escalón corrido en la cumbrera (lucernario), sin líneas finas. */
+export function GableRoof({ w, d, h, toy = false }: { w: number; d: number; h: number; style?: BStyle; toy?: boolean }) {
   const half = d / 2 + 0.7; const L = half / Math.cos(PITCH); const rise = Math.tan(PITCH) * half;
   const tex = useMemo(() => { const t = metalRoofTex(1).clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(Math.round((w + 1.2) / 4.4), 1); return t; }, [w]);
   useEffect(() => () => tex.dispose(), [tex]);
@@ -31,18 +33,24 @@ export function GableRoof({ w, d, h }: { w: number; d: number; h: number; style?
     const g = new THREE.ExtrudeGeometry(s, { depth: 0.4, bevelEnabled: false }); g.rotateY(Math.PI / 2); g.translate(-0.2, 0, 0); return g;
   }, [d]);
   useEffect(() => () => gable.dispose(), [gable]);
-  const wallMat = stdMat({ color: '#5282EE' }); // hastiales en el azul de los muros
+  const wallMat = stdMat(toy ? { color: TP.blue, rough: TOY_R } : { color: '#5282EE' }); // hastiales en el azul de los muros
+  const sheet = toy ? { color: TP.roof, rough: TOY_R } : { map: tex };
+  const sw = d * 0.3, sy = rise - Math.tan(PITCH) * sw / 2; // escalón: ancho y altura del techo en su borde
   return (
     <group position={[0, h, 0]}>
       {[-1, 1].map(sd => (
         <group key={sd} position={[0, rise / 2 + 0.15, sd * half / 2]} rotation={[sd * PITCH, 0, 0]}>
-          <Box p={[0, 0, 0]} s={[w + 1.2, 0.45, L]} map={tex} />
+          <Box p={[0, 0, 0]} s={[w + 1.2, 0.45, L]} {...sheet} />
           {/* remates gruesos y redondeados (estilo maqueta): canaleta y bordes de los hastiales */}
           <Round rad={0.3} p={[0, 0, sd * (L / 2 - 0.15)]} s={[w + 1.7, 0.75, 0.6]} color="#F4F7FB" />
           {[-1, 1].map(sx => <Round rad={0.3} key={sx} p={[sx * (w / 2 + 0.6), 0.05, 0]} s={[0.55, 0.7, L + 0.2]} color="#F4F7FB" />)}
         </group>
       ))}
-      <Round rad={0.3} p={[0, rise + 0.42, 0]} s={[w + 1.6, 0.5, 1.3]} color="#F4F7FB" />
+      {toy ? <>
+        <Round rad={0.35} p={[0, (sy + rise + 1.5) / 2, 0]} s={[w + 0.4, rise + 1.5 - sy + 0.3, sw]} color={TP.roofStep} rough={TOY_R} />
+        {/* bordes blancos finos del escalón (el techo del escalón queda azul) */}
+        {[-1, 1].map(sz => <Round key={sz} rad={0.2} p={[0, rise + 1.62, sz * sw / 2]} s={[w + 0.9, 0.4, 0.5]} color={TP.white} rough={TOY_R} />)}
+      </> : <Round rad={0.3} p={[0, rise + 0.42, 0]} s={[w + 1.6, 0.5, 1.3]} color="#F4F7FB" />}
       {[-1, 1].map(sx => <mesh key={sx} geometry={gable} material={wallMat} position={[sx * w / 2, 0, 0]} castShadow receiveShadow />)}
     </group>
   );
@@ -50,12 +58,12 @@ export function GableRoof({ w, d, h }: { w: number; d: number; h: number; style?
 
 /** Marquesina corrida sobre los muelles (en las fotos cubre el frente de carga). Poco profunda y alta para no
  *  tapar los portones desde la cámara. */
-export function DockCanopy({ w, d, h }: { w: number; d: number; h: number; style?: BStyle }) {
+export function DockCanopy({ w, d, h, toy = false }: { w: number; d: number; h: number; style?: BStyle; toy?: boolean }) {
   const tex = useMemo(() => { const t = metalRoofTex(1).clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(Math.round(w / 4.4), 1); return t; }, [w]);
   useEffect(() => () => tex.dispose(), [tex]);
   const y = Math.min(6.8, h - 2.6), dep = 2.8;
   return <group position={[0, 0, d / 2]}>
-    <Box p={[0, y, dep / 2]} s={[w + 0.8, 0.36, dep]} r={[0.05, 0, 0]} map={tex} />
+    <Box p={[0, y, dep / 2]} s={[w + 0.8, 0.36, dep]} r={[0.05, 0, 0]} {...(toy ? { color: TP.roof, rough: TOY_R } : { map: tex })} />
     <Round rad={0.3} p={[0, y - 0.15, dep]} s={[w + 1.0, 0.7, 0.4]} color="#F4F7FB" />
   </group>;
 }

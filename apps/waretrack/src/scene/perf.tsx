@@ -16,8 +16,10 @@ const gaps: number[] = []; let last = 0; let lastFrameAt = 0;
 
 
 export function PerfProbe({ tier }: { tier: string }) {
-  const gl = useThree(s => s.gl); const scene = useThree(s => s.scene);
+  const gl = useThree(s => s.gl); const scene = useThree(s => s.scene); const camera = useThree(s => s.camera); const controls = useThree(s => s.controls); const invalidate = useThree(s => s.invalidate);
   useEffect(() => { (window as unknown as { __wtScene: unknown }).__wtScene = scene; }, [scene]);
+  // cámara y controles para encuadrar vistas fijas en las pruebas (capturas antes/después)
+  useEffect(() => { (window as unknown as { __wtCam: unknown }).__wtCam = { camera, controls, invalidate }; }, [camera, controls, invalidate]);
   useEffect(() => { gl.info.autoReset = false; (window as unknown as { __wtPerf: PerfStats }).__wtPerf = perf; return () => { gl.info.autoReset = true; }; }, [gl]);
   useEffect(() => { perf.tier = tier; }, [tier]);
   useFrame(() => {
