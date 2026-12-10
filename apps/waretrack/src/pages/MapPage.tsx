@@ -132,12 +132,14 @@ export function MapPage({ active = true }: { active?: boolean }) {
   const backToMap = useCallback(() => { closeSheet(); set({ scope: 'ALL', mapSel: null }); }, [closeSheet, set]);
   const openStock = useCallback((site: ErpSite) => setSheet({ site }), []);
   const dim = sheet || zooming ? 'pointer-events-none opacity-0' : 'opacity-100';
+  // pantallas angostas (< 1280 px): sin columna lateral; el panel del depósito o de la selección aparece como hoja abajo
+  const sheetPanel = single || !!sel;
 
   return (
     <div ref={root} className="relative h-full min-h-[640px] overflow-hidden">
       <div className="absolute inset-0 isolate"><WarehouseScene active={active} ds={ds} scope={scope} intel={intel} interior={interior} visible={visible} status={status} selected={sel} onSelect={onSelect} cmd={cmd} highlight={highlight} panelRight={372} panelBottom={16} panelTop={156} /></div>
       {/* capa de inteligencia */}
-      <div className={`pointer-events-none absolute bottom-5 left-0 right-[372px] transition-opacity duration-300 flex flex-col-reverse items-center gap-2 px-4 max-xl:right-0 2xl:right-0 ${sheet || zooming ? 'opacity-0 [&_*]:!pointer-events-none' : '[&>*]:pointer-events-auto'}`}><div className="flex items-center gap-2">{ds.mode === 'demo' && <SimControls />}<NightControls />{single && 
+      <div className={`pointer-events-none absolute bottom-5 left-0 right-[372px] transition-opacity duration-300 flex flex-col-reverse items-center gap-2 px-4 max-xl:right-0 2xl:right-0 ${sheetPanel ? 'max-xl:bottom-[calc(42%+20px)]' : ''} ${sheet || zooming ? 'opacity-0 [&_*]:!pointer-events-none' : '[&>*]:pointer-events-auto'}`}><div className="flex flex-wrap items-center justify-center gap-2">{ds.mode === 'demo' && <SimControls />}<NightControls />{single && 
         <div data-anim className="flex items-center gap-1 rounded-2xl bg-white/95 p-1 shadow-card ring-1 ring-ink-200">
           <button onClick={() => { const on = !intel; setIntel(on); if (on) setInterior(true); }} className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[12.5px] font-bold transition ${intel ? 'bg-brand-600 text-white' : 'text-ink-700 hover:bg-ink-100'}`}><Layers3 size={15} />Mapa de inteligencia</button>
           <button onClick={() => setInterior(!interior)} className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[12.5px] font-bold text-ink-700 hover:bg-ink-100">{interior ? <EyeOff size={15} /> : <Eye size={15} />}{interior ? 'Ver techo' : 'Ver interior'}</button>
@@ -150,7 +152,7 @@ export function MapPage({ active = true }: { active?: boolean }) {
         </div></Enter>}
       </div>
       <div className={`absolute right-[372px] top-[156px] transition-opacity duration-300 max-xl:right-4 ${dim}`}><SceneControls scope={scope} onCmd={k => setCmd(c => ({ n: c.n + 1, kind: k }))} /></div>
-      <aside ref={side} className={`${dim} absolute right-4 top-[156px] max-h-[calc(100%-172px)] w-[344px] overflow-y-auto rounded-2xl bg-white/95 shadow-card ring-1 ring-ink-200 transition-opacity duration-300 max-xl:hidden`}>
+      <aside ref={side} className={`${dim} absolute right-4 top-[156px] max-h-[calc(100%-172px)] w-[344px] overflow-y-auto rounded-2xl bg-white/95 shadow-card ring-1 ring-ink-200 transition-opacity duration-300 ${sheetPanel ? 'max-xl:inset-x-3 max-xl:bottom-3 max-xl:top-auto max-xl:max-h-[42%] max-xl:w-auto' : 'max-xl:hidden'}`}>
         <OpenStock.Provider value={openStock}><Enter k={panelKey} from="right">
           {sel ? <Inspector k={sel} onClose={() => set({ mapSel: null })} /> : single ? <SitePanel wh={scope as WarehouseId} /> : <OverviewPanel />}
         </Enter></OpenStock.Provider>

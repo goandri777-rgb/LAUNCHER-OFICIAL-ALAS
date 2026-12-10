@@ -40,7 +40,7 @@ function StockKpis({ disabled }: { disabled?: boolean }) {
   useEffect(() => useErpStock.getState().init(), []);
   const others = useMemo(() => (snap ? erpCodes(erpRowsOf(snap, 'OTROS')).length : null), [snap]);
   return (
-    <div className={`relative inline-flex shrink-0 items-center rounded-2xl p-1 ${GLASS} ${disabled ? 'opacity-50' : ''}`}>
+    <div className={`relative inline-flex max-w-full shrink-0 items-center overflow-x-auto rounded-2xl p-1 [scrollbar-width:none] ${GLASS} ${disabled ? 'opacity-50' : ''}`}>
       {SCOPES.map((x, i) => { const hero = x.id === 'ALL';
         return <div key={x.id} className="contents">
           {i > 1 && <span aria-hidden className="h-8 w-px shrink-0 bg-ink-200" />}
@@ -76,7 +76,7 @@ function UserMenu() {
       <button onClick={() => setOpen(!open)} className="flex items-center gap-2.5 rounded-xl px-2 py-1 hover:bg-ink-100">
         <span className="grid h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-xs font-bold text-white">{u?.name.split(' ').map(x => x[0]).slice(0, 2).join('')}</span>
         <span className="hidden whitespace-nowrap text-left 2xl:block"><span className="block text-[13px] font-bold leading-tight text-ink-900">{u?.name}</span><span className="block text-[11px] leading-tight text-ink-500">{u && ROLE_LABEL[u.role]}</span></span>
-        <ChevronDown size={15} className="text-ink-400" />
+        <ChevronDown size={15} className="text-ink-400 max-sm:hidden" />
       </button>
       {open && (
         <Pop origin="top right" className="absolute right-0 top-full z-40 mt-2 w-72 rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-ink-200">
@@ -107,8 +107,8 @@ function Notifications() {
 function Logo({ className = '' }: { className?: string }) {
   return <div data-logo className={`${className} flex h-[46px] shrink-0 items-center gap-2.5 px-2`}>
     <img src="/logo-alas.png" alt="ALAS" className="h-[22px] w-auto" draggable={false} />
-    <span className="h-5 w-px bg-ink-200" />
-    <span className="text-[14px] font-extrabold tracking-tight text-brand-600">WARETRACK</span>
+    <span className="h-5 w-px bg-ink-200 max-lg:hidden" />
+    <span className="text-[14px] font-extrabold tracking-tight text-brand-600 max-lg:hidden">WARETRACK</span>
   </div>;
 }
 
@@ -122,7 +122,7 @@ function NavTabs() {
       {MENU.map(m => (
         <button key={m.id} data-active={route === m.id} onClick={() => go(m.id)} title={m.label}
           className={`relative flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-2 text-[12.5px] font-bold transition-colors duration-300 ${route === m.id ? 'text-white' : 'text-ink-500 hover:text-brand-600'}`}>
-          {m.icon}<span className={route === m.id ? '' : 'max-xl:hidden'}>{m.short}</span>
+          {m.icon}<span className={route === m.id ? 'max-sm:hidden' : 'max-xl:hidden'}>{m.short}</span>
         </button>
       ))}
     </nav>
@@ -143,16 +143,16 @@ export function Topbar() {
   }, { scope: ref });
   const modeBtn = useBump<HTMLButtonElement>(mode); // al cambiar DEMO / DATOS REALES el botón "late"
   return (
-    <header ref={ref} className="pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col gap-2.5 px-4 pt-3 [&>*]:pointer-events-auto">
-      <div data-row className={`grid h-[62px] grid-cols-[1fr_auto_1fr] items-center gap-2.5 rounded-2xl px-2.5 ${GLASS}`}>
+    <header ref={ref} className="pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col gap-2.5 px-4 pt-3 max-sm:px-2 [&>*]:pointer-events-auto">
+      <div data-row className={`grid h-[62px] grid-cols-[1fr_auto_1fr] items-center gap-2.5 rounded-2xl px-2.5 max-sm:grid-cols-[auto_minmax(0,1fr)_auto] max-sm:gap-1.5 max-sm:px-1.5 ${GLASS}`}>
         <Logo className="justify-self-start" />
         <NavTabs />
         <div className="flex items-center gap-2 justify-self-end">
           <button ref={modeBtn} onClick={() => setMode(mode === 'demo' ? 'real' : 'demo')} title="Cambiar entre datos de ejemplo y datos reales (nunca se mezclan)"
             className={`flex h-[42px] items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-[12px] font-bold shadow-sm ring-1 ${mode === 'demo' ? 'bg-amber-50 text-amber-700 ring-amber-200' : 'bg-emerald-50 text-emerald-700 ring-emerald-200'}`}>
-            {mode === 'demo' ? <FlaskConical size={15} /> : <Database size={15} />}{mode === 'demo' ? 'MODO DEMO' : 'DATOS REALES'}
+            {mode === 'demo' ? <FlaskConical size={15} /> : <Database size={15} />}<span className="max-sm:hidden">{mode === 'demo' ? 'MODO DEMO' : 'DATOS REALES'}</span>
           </button>
-          <span className="mx-0.5 h-7 w-px bg-ink-200" />
+          <span className="mx-0.5 h-7 w-px bg-ink-200 max-sm:hidden" />
           <Notifications />
           <UserMenu />
         </div>
