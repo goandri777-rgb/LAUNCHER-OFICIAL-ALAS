@@ -351,9 +351,12 @@ function LeftRail({ onOpen }: { onOpen: (hz: number) => void }) {
   return <section ref={body} className="rounded-2xl bg-white/95 p-4 shadow-card ring-1 ring-ink-200">
     {/* cabecera como la de Almacenes ALAS: número grande y fino y una franja con los totales */}
     <div data-in>
-      <div className="flex items-baseline gap-2"><span className="text-[10px] font-bold uppercase tracking-[0.16em] text-brand-700/70">Traslados sugeridos</span>
-        <span className="text-[24px] font-light leading-none tabular-nums tracking-tight text-brand-800"><Count v={sugs.length} fmt={n0} /></span><span className="text-[11.5px] font-semibold text-ink-400">según ventas</span></div>
-      <div className="mt-2 flex justify-center"><HorizonToggle value={hz} onChange={setHz} /></div>
+      {/* título y número a la izquierda, Semana · Mes a la derecha, alineados al centro */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0"><div className="text-[10px] font-bold uppercase tracking-[0.16em] text-brand-700/70">Traslados sugeridos</div>
+          <div className="mt-1 flex items-baseline gap-1.5"><span className="text-[28px] font-light leading-none tabular-nums tracking-tight text-brand-800"><Count v={sugs.length} fmt={n0} /></span><span className="text-[11.5px] font-semibold text-ink-400">según ventas</span></div></div>
+        <HorizonToggle value={hz} onChange={setHz} />
+      </div>
       {routes.length > 0 && <div className="mt-2.5 grid grid-cols-2 gap-2">
         {routes.slice(0, 2).map(x => { const share = totalVal ? x.val / totalVal : 0;
           return <div key={x.from + x.to} className="rounded-xl bg-brand-50/50 px-3 py-2 ring-1 ring-brand-100/70" title={`${x.n} traslados de ${shortOf(x.from)} a ${shortOf(x.to)} · ${gs(x.val)} a precio de venta`}>
