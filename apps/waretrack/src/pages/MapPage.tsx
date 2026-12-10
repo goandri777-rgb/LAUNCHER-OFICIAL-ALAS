@@ -341,9 +341,11 @@ function LeftRail({ onOpen }: { onOpen: (hz: number) => void }) {
   const { erp, rotSnap } = useOverview(); const [hz, setHz] = useState<number>(30);
   const body = useRef<HTMLDivElement>(null);
   useGSAP(() => { const el = body.current; if (!el || reduced()) return;
-    gsap.from(el.querySelectorAll('[data-in]'), { autoAlpha: 0, y: 8, duration: 0.45, ease: EASE.out, stagger: 0.04, clearProps: CLEAR }); }, { scope: body, dependencies: [hz, !!erp, !!rotSnap] });
+    gsap.from(el.querySelectorAll('[data-in]'), { autoAlpha: 0, y: 8, duration: 0.45, ease: EASE.out, stagger: 0.04, clearProps: CLEAR });
+    gsap.from(el.querySelectorAll('[data-grow]'), { scaleX: 0, transformOrigin: '0% 50%', duration: 0.9, ease: 'expo.out', stagger: 0.08, delay: 0.2, clearProps: CLEAR }); }, { scope: body, dependencies: [hz, !!erp, !!rotSnap] });
   if (!erp || !rotSnap) return null;
   const sugs = transferSuggestions(rotSnap, hz);
+  const totalVal = sugs.reduce((a, x) => a + x.value, 0);
   /** por ruta de almacén: cuántos traslados y cuánto valen (pedido del usuario: "por almacén") */
   const routes = [...sugs.reduce((m, x) => { const k = x.from + '>' + x.to; const v = m.get(k) ?? { from: x.from, to: x.to, n: 0, val: 0 }; v.n++; v.val += x.value; return m.set(k, v); }, new Map<string, { from: string; to: string; n: number; val: number }>()).values()].sort((a, b) => b.val - a.val);
   return <section ref={body} className="rounded-2xl bg-white/95 p-4 shadow-card ring-1 ring-ink-200">
@@ -352,10 +354,14 @@ function LeftRail({ onOpen }: { onOpen: (hz: number) => void }) {
       <div className="flex items-baseline gap-2"><span className="text-[10px] font-bold uppercase tracking-[0.16em] text-brand-700/70">Traslados sugeridos</span>
         <span className="text-[24px] font-light leading-none tabular-nums tracking-tight text-brand-800"><Count v={sugs.length} fmt={n0} /></span><span className="text-[11.5px] font-semibold text-ink-400">según ventas</span></div>
       <div className="mt-2 flex justify-center"><HorizonToggle value={hz} onChange={setHz} /></div>
-      {routes.length > 0 && <div className="mt-2 grid grid-cols-2 divide-x divide-ink-100 rounded-xl bg-brand-50/50 py-1.5 text-center ring-1 ring-brand-100/70">
-        {routes.slice(0, 2).map(x => <div key={x.from + x.to} title={`${x.n} traslados de ${shortOf(x.from)} a ${shortOf(x.to)} · ${gs(x.val)} a precio de venta`}>
-          <div className="flex items-center justify-center gap-1 text-[9.5px] font-bold uppercase tracking-[0.12em] text-ink-400">{shortOf(x.from)}<ArrowRight size={10} className="text-brand-500" />{shortOf(x.to)}</div>
-          <div className="text-[15px] font-light tabular-nums text-brand-800"><Count v={x.n} fmt={n0} /> <span className="text-[10.5px] text-ink-400">{gs(x.val)}</span></div></div>)}
+      {routes.length > 0 && <div className="mt-2.5 grid grid-cols-2 gap-2">
+        {routes.slice(0, 2).map(x => { const share = totalVal ? x.val / totalVal : 0;
+          return <div key={x.from + x.to} className="rounded-xl bg-brand-50/50 px-3 py-2 ring-1 ring-brand-100/70" title={`${x.n} traslados de ${shortOf(x.from)} a ${shortOf(x.to)} · ${gs(x.val)} a precio de venta`}>
+            <div className="flex items-center gap-1 text-[9.5px] font-bold uppercase tracking-[0.12em] text-brand-700/70">{shortOf(x.from)}<ArrowRight size={10} className="text-brand-500" />{shortOf(x.to)}</div>
+            <div className="mt-0.5 flex items-baseline gap-1"><span className="text-[22px] font-light leading-none tabular-nums text-brand-800"><Count v={x.n} fmt={n0} /></span><span className="text-[10.5px] font-semibold text-ink-400">traslados</span></div>
+            <div className="mt-1 truncate text-[11px] font-semibold tabular-nums text-brand-700">{gs(x.val)}</div>
+            <div className="mt-1.5 flex items-center gap-1.5"><span className="h-1 flex-1 overflow-hidden rounded-full bg-white ring-1 ring-brand-100"><span data-grow className="block h-full rounded-full bg-brand-600" style={{ width: `${share * 100}%` }} /></span><span className="text-[10px] font-semibold tabular-nums text-ink-400">{pct(x.val, totalVal)}</span></div>
+          </div>; })}
       </div>}
     </div>
     {sugs.length ? <>
