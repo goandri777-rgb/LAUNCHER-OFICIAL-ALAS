@@ -61,7 +61,7 @@ describe('plano del usuario: murallas', () => {
     const p = USER.props!.find(x => x.kind === 'fabrica')!; const acc = factoryAccess(p, USER); expect(acc).not.toBeNull();
     const o = factoryOps(p.w, p.d, propLevel(p), acc); const G = { x: p.x, z: p.z, rot: propRot(p, USER) } as never; const AX = 2.15 * TOY;
     const put = (q: { x: number; z: number; h: number }) => toWorld(G, { x: q.x - Math.sin(q.h) * AX, z: q.z - Math.cos(q.h) * AX, h: q.h });
-    const D = dispatcher({ arrive: o.arrive, depart: o.depart, work: o.work, place: put, others: t => simTrucks(ds, geo, t) });
+    const D = dispatcher({ arrive: o.arrive, depart: o.depart, work: o.work, next: prev => prev.A + o.cycle, place: put, others: t => simTrucks(ds, geo, t) });
     const hits: string[] = []; let cycles = 0;
     for (let now = 0; now < 2400; now += 0.25) {
       const sl = D.at(now); if (!sl) continue; const t = now - sl.A; if (Math.abs(t) < 0.01) cycles++;
