@@ -93,7 +93,7 @@ export function planOf(ds: Pick<Dataset, 'warehouses' | 'plan'>): SitePlan {
     if (!s.street) return s; const c = p.cross.find(x => x.id === s.street); const at = s.at ?? 0;
     return c && (at < 0 ? c.up : c.down) > 0 ? s : { x: s.x, side: s.side, tower: s.tower };
   };
-  return { road: p.road, cross: p.cross, sites: Object.fromEntries(ds.warehouses.map(w => [w.id, fix(p.sites[w.id] ?? def.sites[w.id])])), props: p.props ?? [] };
+  return { road: p.road, cross: p.cross, sites: Object.fromEntries(ds.warehouses.map(w => [w.id, fix(p.sites[w.id] ?? def.sites[w.id])])), props: p.props ?? [], ...(p.lamps ? { lamps: p.lamps } : {}) };
 }
 export type Side = 1 | -1;
 export interface XZ { x: number; z: number }

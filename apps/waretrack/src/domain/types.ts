@@ -70,7 +70,11 @@ export interface SitePlan {
   sites: Record<string, PlanSite>;
   /** edificios y muralla del predio (decorado: no los usan los camiones) */
   props?: PlanProp[];
+  /** faroles de calle puestos a mano (10 dic 2026). Sin dato: van solos en cada esquina y punta de calle. El brazo mira
+   *  solo a la calle más cercana. */
+  lamps?: PlanLamp[];
 }
+export interface PlanLamp { id: string; /** base del poste */ x: number; z: number }
 
 export interface Warehouse { id: WarehouseId; name: string; short: string; address: string; layout: WarehouseLayout }
 

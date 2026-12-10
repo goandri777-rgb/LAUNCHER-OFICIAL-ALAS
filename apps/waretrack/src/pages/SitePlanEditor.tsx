@@ -7,13 +7,14 @@
  * (planIssues); con errores no se puede guardar. Al guardar, el mapa 3D y la simulación DEMO usan el plano nuevo.
  * Medidas de ESCENA, no reales. */
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPE } from 'react';
-import { AlertTriangle, ArrowRight, Building2, BrickWall, CheckCircle2, Disc, Factory, Sprout, Droplet, Truck, Plus, RotateCcw, Save, Trash2, Undo2 } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Building2, BrickWall, CheckCircle2, Disc, Factory, Lightbulb, Sprout, Droplet, Truck, Plus, RotateCcw, Save, Trash2, Undo2 } from 'lucide-react';
 import { useStore, useUser } from '../data/store';
 import { can } from '../domain/calc';
-import type { PlanCross, PlanProp, PlanSide, PlanSite, PropKind, SitePlan, Warehouse } from '../domain/types';
+import type { PlanCross, PlanLamp, PlanProp, PlanSide, PlanSite, PropKind, SitePlan, Warehouse } from '../domain/types';
 import { dockX } from '../scene/layout';
 import { yardD, CROSS, CROSS_W, ROAD_Z, SITE_BACK, TOWER_DX, WALK, lotSides, defaultPlan, gateLX, gateMax, mainProf, planIssues, planOf, PROP_NAME, PROP_SIZE, factoryApron, propBox, propFlip, propFront, propName, roadZ, wallGaps, roundIsland, roundPave, siteBoxes, siteGeo, yardFront, type SiteGeo } from '../scene/yard';
 import { Btn, Card, Seg, inputCls } from '../ui/kit';
+import { lampArm, lampLayout } from '../scene/night';
 
 const ROAD_MAX = 400, ROAD_MIN_LEN = 160;
 const snap = (v: number, s = 1) => Math.round(v / s) * s;
@@ -34,7 +35,9 @@ const ptW = (g: SiteGeo, x: number, z: number) => ({ x: g.x + x * Math.cos(g.rot
 /** Tramos de una transversal con largo: donde puede apoyarse un depósito. */
 const armsOf = (c: PlanCross) => ([[-1, c.up], [1, c.down]] as const).filter(([, l]) => l > 0);
 
-type Sel = { kind: 'site'; id: string } | { kind: 'cross'; id: string } | { kind: 'prop'; id: string } | { kind: 'road' } | null;
+type Sel = { kind: 'site'; id: string } | { kind: 'cross'; id: string } | { kind: 'prop'; id: string } | { kind: 'lamp'; id: string } | { kind: 'road' } | null;
+/** largo del brazo del farol (igual que en la escena) */
+const LAMP_ARM = 2.6;
 const PROP_MIN: Record<PropKind, { w: number; d: number }> = { corporativo: { w: 10, d: 8 }, fabrica: { w: 20, d: 14 }, muralla: { w: 10, d: 0.8 }, pasto: { w: 4, d: 4 }, tanque: { w: 3.4, d: 3.4 }, bobinas: { w: 4, d: 3 }, camiones: { w: 12, d: 22 } };
 const PROP_ICON = { corporativo: Building2, fabrica: Factory, muralla: BrickWall, pasto: Sprout, tanque: Droplet, bobinas: Disc, camiones: Truck } as const;
 type Drag =
@@ -46,6 +49,7 @@ type Drag =
    *  (edificios del predio) al revés y el encuadre con ellos: en pantalla la calle sigue al mouse y el resto queda quieto */
   | { kind: 'road'; cx: number; cy: number; sc: number; props0: PlanProp[]; vb0: { x0: number; x1: number; z0: number; z1: number } }
   | { kind: 'prop'; id: string; dx: number; dz: number }
+  | { kind: 'lamp'; id: string; dx: number; dz: number }
   | { kind: 'psize'; id: string }
   | { kind: 'gate'; id: string };
 
@@ -97,6 +101,14 @@ export function SitePlanEditor() {
     edit({ ...plan, sites, cross: plan.cross.map(c => (c.id === id ? { ...c, ...p } : c)) }, record);
   };
   const props = plan.props ?? [];
+  /** Faroles: sin plan.lamps se muestran los automáticos (esquinas y puntas de calle); al tocar uno (mover, agregar o
+   *  quitar) pasan a ser una lista propia del plano. "Automáticos" vuelve a la ubicación sola. */
+  const autoLamps = useMemo<PlanLamp[]>(() => { const { lamps: _l, ...rest } = eff; void _l; return lampLayout(rest, geo, ds.warehouses).posts.map((q, i) => ({ id: 'a' + i, x: Math.round(q.x * 10) / 10, z: Math.round(q.z * 10) / 10 })); }, [eff, geo, ds.warehouses]);
+  const lamps = plan.lamps ?? autoLamps;
+  const setLamps = (list: PlanLamp[], record = true) => edit({ ...plan, lamps: list }, record);
+  const addLamp = () => { const id = 'l' + Date.now().toString(36); setLamps([...lamps, { id, x: snap((vb.x0 + vb.x1) / 2), z: ROAD_Z - hw - WALK * 0.72 }]); setSel({ kind: 'lamp', id }); };
+  const delLamp = (id: string) => { setLamps(lamps.filter(l => l.id !== id)); setSel(null); };
+  const autoLampsOn = () => { const { lamps: _l, ...rest } = plan; void _l; edit(rest); setSel(null); };
   const upProp = (id: string, p: Partial<PlanProp>, record = true) => edit({ ...plan, props: props.map(q => (q.id === id ? { ...q, ...p } : q)) }, record);
   const propOk = (q: PlanProp, list: PlanProp[]) => { const nm = propName(q, list); return !planIssues(ds, { ...plan, props: list }).some(i => i.level === 'error' && i.text.startsWith(nm + ' ')); };
   const NUDGE = Array.from({ length: 31 * 31 }, (_, i) => ({ dx: ((i % 31) - 15) * 2, dz: (Math.floor(i / 31) - 15) * 2 })).sort((a, b) => Math.hypot(a.dx, a.dz) - Math.hypot(b.dx, b.dz));
@@ -160,6 +172,7 @@ export function SitePlanEditor() {
     else if (d.kind === 'gate') { const W = ds.warehouses.find(x => x.id === d.id); if (W) { const g = geo[W.id]; const dX = w.x - g.x, dZ = w.z - g.z;
       const lx = dX * Math.cos(g.rot) - dZ * Math.sin(g.rot); moveGate(W, lx, false); } }
     else if (d.kind === 'prop') upProp(d.id, { x: snap(clamp(w.x - d.dx, -ROAD_MAX - 100, ROAD_MAX + 100)), z: snap(clamp(w.z - d.dz, ROAD_Z - 330, ROAD_Z + 330)) }, false);
+    else if (d.kind === 'lamp') setLamps(lamps.map(l => (l.id === d.id ? { ...l, x: snap(clamp(w.x - d.dx, -ROAD_MAX - 100, ROAD_MAX + 100), 0.5), z: snap(clamp(w.z - d.dz, ROAD_Z - 330, ROAD_Z + 330), 0.5) } : l)), false);
     else if (d.kind === 'psize') { const q = props.find(x => x.id === d.id); if (q) { const m = PROP_MIN[q.kind];
       const ax = Math.abs(w.x - q.x) * 2, az = Math.abs(w.z - q.z) * 2; const along = q.rot90 ? az : ax, across = q.rot90 ? ax : az;
       upProp(q.id, q.kind === 'muralla' ? { w: snap(clamp(along, m.w, 600)) } : { w: snap(clamp(along, m.w, 300)), d: snap(clamp(across, m.d, 300)) }, false); } }
@@ -211,6 +224,10 @@ export function SitePlanEditor() {
     if (!editable || !sel) return; const k = e.shiftKey ? 10 : 1;
     if (sel.kind === 'road') { const mx = e.key === 'ArrowLeft' ? -k : e.key === 'ArrowRight' ? k : 0, mz = e.key === 'ArrowUp' ? -k : e.key === 'ArrowDown' ? k : 0;
       if (mx || mz) { e.preventDefault(); moveRoad(mx, mz); } return; }
+    if (sel.kind === 'lamp') { const l = lamps.find(x => x.id === sel.id); if (!l) return;
+      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); delLamp(l.id); return; }
+      const mx = e.key === 'ArrowLeft' ? -k : e.key === 'ArrowRight' ? k : 0, mz = e.key === 'ArrowUp' ? -k : e.key === 'ArrowDown' ? k : 0;
+      if (mx || mz) { e.preventDefault(); setLamps(lamps.map(x => (x.id === l.id ? { ...x, x: x.x + mx, z: x.z + mz } : x))); } return; }
     if (sel.kind === 'prop') { const q = props.find(x => x.id === sel.id); if (!q) return;
       if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); delProp(q.id); return; }
       if ((e.key === 'r' || e.key === 'R') && q.kind !== 'tanque') { e.preventDefault(); rotProp(q); return; }
@@ -240,6 +257,7 @@ export function SitePlanEditor() {
   const selW = sel?.kind === 'site' ? ds.warehouses.find(w => w.id === sel.id) : undefined;
   const selC = sel?.kind === 'cross' ? plan.cross.find(c => c.id === sel.id) : undefined;
   const selP = sel?.kind === 'prop' ? props.find(q => q.id === sel.id) : undefined;
+  const selL = sel?.kind === 'lamp' ? lamps.find(l => l.id === sel.id) : undefined;
   const badP = (q: PlanProp) => errors.some(i => i.text.startsWith(propName(q, props) + ' '));
   const num = (v: string, d: number) => (v.trim() === '' || !Number.isFinite(+v) ? d : +v);
 
@@ -289,6 +307,15 @@ export function SitePlanEditor() {
             {ds.warehouses.map(W => <SiteShape key={W.id} W={W} g={geo[W.id]} sel={sel?.kind === 'site' && sel.id === W.id} bad={bad(W)} editable={editable}
               onDown={e => { const q = svgPt(e); start({ kind: 'site', id: W.id, dx: q.x - geo[W.id].x, dz: q.z - geo[W.id].z }, { kind: 'site', id: W.id })(e); }}
               onGate={start({ kind: 'gate', id: W.id }, { kind: 'site', id: W.id })} onTower={grabTower(W)} />)}
+            {/* faroles: base, brazo hacia su calle y cabezal */}
+            {lamps.map(l => { const a = lampArm(eff, l.x, l.z); const on = selL?.id === l.id; const k = (vb.x1 - vb.x0) / 900; const arm = Math.max(LAMP_ARM, 9 * k);
+              return <g key={l.id} className={editable ? 'cursor-move' : 'cursor-pointer'} onPointerDown={e => { const q = svgPt(e); start({ kind: 'lamp', id: l.id, dx: q.x - l.x, dz: q.z - l.z }, { kind: 'lamp', id: l.id })(e); }}>
+                <title>Farol (arrastralo para moverlo)</title>
+                <circle cx={l.x} cy={l.z} r={9 * k} fill="transparent" />
+                <line x1={l.x} y1={l.z} x2={l.x + a.dx * arm} y2={l.z + a.dz * arm} stroke={on ? '#0D5B83' : '#64748B'} strokeWidth={1.6 * k} strokeLinecap="round" />
+                <circle cx={l.x + a.dx * arm} cy={l.z + a.dz * arm} r={3.4 * k} fill="#FBBF24" stroke={on ? '#0D5B83' : '#B45309'} strokeWidth={1 * k} />
+                <circle cx={l.x} cy={l.z} r={(on ? 4 : 3) * k} fill="#fff" stroke={on ? '#0D5B83' : '#64748B'} strokeWidth={(on ? 2 : 1.3) * k} />
+              </g>; })}
             {/* círculos de la transversal elegida: encima de todo (el portón de un depósito en su punta no los tapa) */}
                 {selC && editable && ([-1, 1] as const).map(s => { const c = selC; const l = s < 0 ? c.up : c.down; const z = ROAD_Z + s * Math.max(l, 14);
                   return <Handle key={s} x={c.x} z={z} cursor="move" title={s < 0 ? 'Largo hacia arriba (y de costado, mueve la calle)' : 'Largo hacia abajo (y de costado, mueve la calle)'} onDown={e => { const q = svgPt(e); start({ kind: 'arm', id: c.id, s, dx: q.x - c.x, x0: q.x }, { kind: 'cross', id: c.id })(e); }} />; })}
@@ -359,6 +386,15 @@ export function SitePlanEditor() {
                 : <Grp label="Orientación"><Seg<'h' | 'v'> value={selP.rot90 ? 'v' : 'h'} onChange={v => editable && (v === 'v') !== !!selP.rot90 && rotProp(selP, { rot90: v === 'v', flip: !!selP.flip })} options={[{ id: 'h', label: wall ? 'Horizontal' : 'Normal' }, { id: 'v', label: wall ? 'Vertical' : 'Girado 90°' }]} /></Grp>}
               <p className="text-[11.5px] text-ink-500">{wall ? 'Donde la muralla cruza una calle se abre sola con un portón. Puede cerrar el predio por delante de los edificios.' : (selP.kind === 'pasto' ? 'Cantero de pasto: puede ir debajo o al lado de otros edificios del predio. ' : '') + (selP.kind === 'camiones' ? 'Dos camiones playos estacionados: uno con atados de chapas y otro con 5 bobinas grandes. Van a lo largo del lado más largo. ' : '') + (selP.kind === 'fabrica' ? 'El frente (muelles, camiones y acopio de caños y chapas) conviene que mire a su calle. ' : '') + 'Arrastralo para moverlo; el círculo de abajo cambia su tamaño y el azul de arriba lo gira 90° (tecla R). Si al girar pisa algo, se corre al lugar libre más cercano. No puede quedar sobre una calle ni sobre un depósito.'}</p>
             </>}</div>; })()}
+          {selL && <div className="space-y-3 rounded-2xl bg-ink-50 p-3 ring-1 ring-ink-200">
+            <div className="flex items-center justify-between"><span className="text-[13px] font-bold text-ink-900">Farol</span>
+              {editable && <Btn small kind="ghost" onClick={() => delLamp(selL.id)}><Trash2 size={14} />Quitar</Btn>}</div>
+            <div className="grid grid-cols-2 gap-2">
+              <Row label="Posición x"><input type="number" step={1} disabled={!editable} value={selL.x} onChange={e => setLamps(lamps.map(l => (l.id === selL.id ? { ...l, x: num(e.target.value, l.x) } : l)))} className={inputCls} /></Row>
+              <Row label="Posición z"><input type="number" step={1} disabled={!editable} value={selL.z} onChange={e => setLamps(lamps.map(l => (l.id === selL.id ? { ...l, z: num(e.target.value, l.z) } : l)))} className={inputCls} /></Row>
+            </div>
+            <p className="text-[11.5px] text-ink-500">Arrastralo (o flechas, Mayús = de a 10) para moverlo; Suprimir lo quita. El brazo apunta solo a la calle más cercana. Se enciende de noche.</p>
+          </div>}
           {sel?.kind === 'road' && <div className="space-y-3 rounded-2xl bg-ink-50 p-3 ring-1 ring-ink-200">
             <div className="text-[13px] font-bold text-ink-900">Calle principal</div>
             <div className="grid grid-cols-2 gap-2">
@@ -378,6 +414,7 @@ export function SitePlanEditor() {
               <li>Agregá el edificio corporativo, el almacén de fábrica o la muralla con los botones de abajo; la muralla se abre con un portón donde la cruza una calle.</li>
               <li>Arrastrá una calle transversal para moverla; elegila y estirá sus puntas.</li>
               <li>Arrastrá la calle principal para moverla (van con ella sus depósitos y transversales); los círculos en sus puntas cambian su largo.</li>
+              <li>Faroles: arrastralos para moverlos, agregá con el botón Farol y quitá con Suprimir. "Faroles automáticos" los vuelve a las esquinas.</li>
               <li>Tocá un elemento para ver y escribir sus valores: carriles de la principal, rotonda en un cruce.</li>
             </ul>
           </div>}
@@ -385,6 +422,8 @@ export function SitePlanEditor() {
             <Btn small onClick={addCross}><Plus size={14} />Calle transversal</Btn>
             {(['corporativo', 'fabrica', 'muralla', 'pasto', 'bobinas', 'camiones', 'tanque'] as const).map(k => { const I = PROP_ICON[k]; return <Btn key={k} small onClick={() => addProp(k)}><I size={14} />{k === 'muralla' ? 'Muralla de ladrillo' : PROP_NAME[k]}</Btn>; })}
             <Btn small onClick={() => addProp('muralla', 'gris')}><BrickWall size={14} />Muralla gris</Btn>
+            <Btn small onClick={addLamp}><Lightbulb size={14} />Farol</Btn>
+            {plan.lamps && <Btn small kind="ghost" onClick={autoLampsOn} title="Volver a poner los faroles solos en cada esquina y punta de calle"><RotateCcw size={14} />Faroles automáticos</Btn>}
           </div>}
 
           <div className="space-y-1.5">

@@ -125,7 +125,16 @@ interface Led { x: number; z: number; y: number; rot: number }
 interface Pool { x: number; z: number; r: number; /** altura del piso (sin dato: el de la calle) */ y?: number }
 const inBox = (b: SiteBox, x: number, z: number, m = 0) => x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m;
 
-/** Dónde van las luminarias según el plano (se recalcula si cambia el plano). */
+/** Hacia dónde apunta el brazo de un farol puesto a mano: al eje de la calle más cercana (principal o transversal). */
+export function lampArm(plan: SitePlan, x: number, z: number) {
+  let best = { d: Math.abs(z - ROAD_Z) + (x < plan.road.from || x > plan.road.to ? 1e3 : 0), dx: 0, dz: z > ROAD_Z ? -1 : 1 };
+  for (const c of plan.cross) { const inside = z >= ROAD_Z - c.up && z <= ROAD_Z + c.down; const d = Math.abs(x - c.x) + (inside ? 0 : 1e3);
+    if (d < best.d) best = { d, dx: x > c.x ? -1 : 1, dz: 0 }; }
+  return { dx: best.dx, dz: best.dz };
+}
+
+/** Dónde van las luminarias según el plano (se recalcula si cambia el plano). Si el plano trae faroles puestos a mano
+ *  (plan.lamps), los faroles de calle son esos; los LED de los depósitos siguen siendo automáticos. */
 export function lampLayout(plan: SitePlan, geo: Record<string, SiteGeo>, warehouses: Warehouse[]) {
   const MP = mainProf(plan); const hw = MP.hw; const pave = roundPave(MP);
   const props = (plan.props ?? []).map(propBox); const sites = warehouses.flatMap(W => (geo[W.id] ? siteBoxes(W, geo[W.id]) : []));
@@ -153,6 +162,9 @@ export function lampLayout(plan: SitePlan, geo: Record<string, SiteGeo>, warehou
       if (arm && !Object.values(geo).some(g => g.street === c.id)) post(c.x + xoff, ROAD_Z + s * (len - 4), -1, 0, xoff);
     }
   }
+  // faroles puestos a mano: reemplazan a los automáticos
+  if (plan.lamps) { posts.length = 0; warmPools.length = 0;
+    for (const l of plan.lamps) { const a = lampArm(plan, l.x, l.z); posts.push({ x: l.x, z: l.z, ...a }); warmPools.push({ x: l.x + a.dx * (ARM + 0.6), z: l.z + a.dz * (ARM + 0.6), r: 8 }); } }
   /** LED a lo largo de un frente (x0..x1 en z, mirando a +z, en coordenadas locales de g), cada ~12 m; pool = radio del
    *  charco de luz sobre el piso a la altura gy (0 = sin charco). */
   const front = (g: SiteGeo, x0: number, x1: number, z: number, y: number, pool: number, gy = 0) => {

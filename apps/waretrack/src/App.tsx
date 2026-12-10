@@ -51,7 +51,8 @@ export default function App() {
     <div className="relative h-screen overflow-hidden bg-gradient-to-b from-[#EEF2F9] to-[#E6EBF4]" data-mode={mode}>
       <Topbar />
       <div ref={mapLayer} className="absolute inset-0" aria-hidden={!onMap}><MapPage active={onMap} /></div>
-      {Page && <main ref={main} className="absolute inset-0 overflow-y-auto bg-gradient-to-b from-[#EEF2F9] to-[#E6EBF4]" style={{ paddingTop: HEADER_H }}><Page /></main>}
+      {/* el scroll empieza debajo de la cabecera (que no tiene fondo): el contenido no pasa por detrás de la marca */}
+      {Page && <main ref={main} className="absolute inset-0 bg-gradient-to-b from-[#EEF2F9] to-[#E6EBF4]"><div className="absolute inset-x-0 bottom-0 overflow-y-auto" style={{ top: HEADER_H }}><Page /></div></main>}
       <ProductSheet />
       {toast && <div ref={toastRef} className={`fixed bottom-5 left-1/2 z-[60] -translate-x-1/2 rounded-xl px-4 py-2.5 text-[13px] font-semibold text-white shadow-2xl ${toast.kind === 'err' ? 'bg-red-600' : 'bg-ink-900'}`}>{toast.text}</div>}
     </div>

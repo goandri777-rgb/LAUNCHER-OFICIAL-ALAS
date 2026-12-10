@@ -2,11 +2,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { StockSheet, type SheetCtl } from './StockSheet';
 import { ErpStockSheet } from './ErpStockSheet';
 import { ERP_SITES, erpCodes, erpRowsOf, erpSummary, useErpStock, type ErpSite, type ErpView } from '../data/erpStock';
-import { ROT_HINT, ROT_LABEL, rotSummary, useRotation, type Rot } from '../data/rotation';
+import { ROTS, ROT_HINT, ROT_LABEL, rotIndex, rotSummary, useRotation, type Rot } from '../data/rotation';
 import { BAR_ROTS, ROT_COLOR } from '../ui/rotation';
-import { Boxes, Factory, Warehouse } from 'lucide-react';
+import { AlertTriangle, Boxes, ChevronRight, Factory, LayoutGrid, Warehouse } from 'lucide-react';
 import { planOf, propName } from '../scene/yard';
-import { factoryStock } from '../domain/factory';
 import { Eye, EyeOff, Home, Layers3, Minus, Plus, RotateCcw, RotateCw, Truck, Forklift as ForkliftIcon, ArrowRight, ArrowLeft, Check, MapPin, DoorOpen, User as UserIcon, Sun, Moon, Clock3, Camera, Undo2, Table2 } from 'lucide-react';
 import { forgetCamView, useCamViews } from '../scene/camView';
 import { NIGHT_FROM, NIGHT_TO, useIsNight, useNightMode, type NightMode } from '../scene/night';
@@ -134,9 +133,9 @@ export function MapPage({ active = true }: { active?: boolean }) {
 
   return (
     <div ref={root} className="relative h-full min-h-[640px] overflow-hidden">
-      <div className="absolute inset-0 isolate"><WarehouseScene active={active} ds={ds} scope={scope} intel={intel} interior={interior} visible={visible} status={status} selected={sel} onSelect={onSelect} cmd={cmd} highlight={highlight} panelRight={372} panelBottom={16} panelTop={90} panelSheet={sheetPanel ? sheetH + 12 : 0} /></div>
+      <div className="absolute inset-0 isolate"><WarehouseScene active={active} ds={ds} scope={scope} intel={intel} interior={interior} visible={visible} status={status} selected={sel} onSelect={onSelect} cmd={cmd} highlight={highlight} panelRight={420} panelBottom={16} panelTop={90} panelSheet={sheetPanel ? sheetH + 12 : 0} /></div>
       {/* capa de inteligencia */}
-      <div className={`pointer-events-none absolute bottom-5 left-0 right-[372px] transition-opacity duration-300 flex flex-col-reverse items-center gap-2 px-4 max-xl:right-0 2xl:right-0 ${sheetPanel ? 'max-xl:bottom-[calc(42%+20px)]' : ''} ${sheet || zooming ? 'opacity-0 [&_*]:!pointer-events-none' : '[&>*]:pointer-events-auto'}`}><div className="flex flex-wrap items-center justify-center gap-2"><SceneControls scope={scope} onCmd={k => setCmd(c => ({ n: c.n + 1, kind: k }))} /><NightControls />{single && 
+      <div className={`pointer-events-none absolute bottom-5 left-0 right-[420px] transition-opacity duration-300 flex flex-col-reverse items-center gap-2 px-4 max-xl:right-0 2xl:right-0 ${sheetPanel ? 'max-xl:bottom-[calc(42%+20px)]' : ''} ${sheet || zooming ? 'opacity-0 [&_*]:!pointer-events-none' : '[&>*]:pointer-events-auto'}`}><div className="flex flex-wrap items-center justify-center gap-2"><SceneControls scope={scope} onCmd={k => setCmd(c => ({ n: c.n + 1, kind: k }))} /><NightControls />{single && 
         <div data-anim className="flex items-center gap-1 rounded-2xl bg-white/95 p-1 shadow-card ring-1 ring-ink-200">
           <button onClick={() => { const on = !intel; setIntel(on); if (on) setInterior(true); }} className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[12.5px] font-bold transition ${intel ? 'bg-brand-600 text-white' : 'text-ink-700 hover:bg-ink-100'}`}><Layers3 size={15} />Mapa de inteligencia</button>
           <button onClick={() => setInterior(!interior)} className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[12.5px] font-bold text-ink-700 hover:bg-ink-100">{interior ? <EyeOff size={15} /> : <Eye size={15} />}{interior ? 'Ver techo' : 'Ver interior'}</button>
@@ -148,7 +147,7 @@ export function MapPage({ active = true }: { active?: boolean }) {
           {visible && <button onClick={() => setVisible(null)} className="rounded-full bg-ink-900 px-2.5 py-1 text-[11.5px] font-semibold text-white">Mostrar todo</button>}
         </div></Enter>}
       </div>
-      <aside ref={side} className={`${dim} absolute right-4 top-[90px] max-h-[calc(100%-106px)] w-[344px] overflow-y-auto rounded-2xl bg-white/95 shadow-card ring-1 ring-ink-200 transition-opacity duration-300 ${sheetPanel ? 'max-xl:inset-x-3 max-xl:bottom-3 max-xl:top-auto max-xl:max-h-[42%] max-xl:w-auto' : 'max-xl:hidden'}`}>
+      <aside ref={side} className={`${dim} absolute right-4 top-[90px] max-h-[calc(100%-106px)] w-[392px] overflow-y-auto rounded-2xl bg-white/95 shadow-card ring-1 ring-ink-200 transition-opacity duration-300 ${sheetPanel ? 'max-xl:inset-x-3 max-xl:bottom-3 max-xl:top-auto max-xl:max-h-[42%] max-xl:w-auto' : 'max-xl:hidden'}`}>
         <OpenStock.Provider value={openStock}><Enter k={panelKey} from="right">
           {sel ? <Inspector k={sel} onClose={() => set({ mapSel: null })} /> : <OverviewPanel />}
         </Enter></OpenStock.Provider>
@@ -297,109 +296,159 @@ function Stat({ l, v, s, bar }: { l: string; v: string; s?: string; bar?: number
  *  cuentan materiales. Sin planilla STOCK quedan las unidades DEMO, marcadas. La tarjeta entra al almacén. */
 const pct = (v: number, t: number) => (t ? `${((v / t) * 100).toLocaleString('es-PY', { maximumFractionDigits: 1 })} %` : '—');
 const pctFmt = (n: number) => `${n.toLocaleString('es-PY', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
+const SITE_TAB: { id: 'ALL' | ErpSite; label: string; full?: string; icon: React.ReactNode; c: string }[] = [
+  { id: 'ALL', label: 'General', icon: <LayoutGrid size={14} />, c: '#0D5B83' },
+  { id: 'CEN', label: 'Central', icon: <Warehouse size={14} />, c: '#17729E' },
+  { id: 'LSB', label: 'Luque', full: 'Luque-Sanber', icon: <Warehouse size={14} />, c: '#0E7490' },
+  { id: 'FAB', label: 'Fábrica', icon: <Factory size={14} />, c: '#475569' },
+];
+/** códigos de "Status mat." que dicen que el material rota (A alta, B media) */
+const SAP_ROTA = new Set(['A', 'B']);
 
-/** Rotación de un almacén en porcentaje de sus materiales con stock (Alta · Normal · Baja · Sin ventas): barra fina que
- *  crece con GSAP y, debajo, cada porcentaje con su punto de color (hace de leyenda). */
-function RotSplit({ by }: { by: Record<Rot, number> }) {
-  const parts = BAR_ROTS.map(k => ({ k, v: by[k] ?? 0 })); const total = parts.reduce((a, p) => a + p.v, 0);
-  const ref = useRef<HTMLDivElement>(null);
+/** Pestañas del panel: misma pastilla que las secciones de arriba (seg3 del Tablero): blanca, íconos de color y
+ *  píldora que se desliza con rebote y toma el color de la pestaña. */
+function PanelTabs<T extends string>({ value, onChange, tabs }: { value: T; onChange: (v: T) => void; tabs: { id: T; label: string; full?: string; icon: React.ReactNode; c: string }[] }) {
+  const box = useRef<HTMLDivElement>(null); const placed = useRef(false);
   useGSAP(() => {
-    const el = ref.current; if (!el || reduced()) return;
-    gsap.from(el.querySelectorAll('[data-seg]'), { scaleX: 0, transformOrigin: '0% 50%', duration: 0.9, ease: 'expo.out', stagger: 0.09, delay: 0.25, clearProps: CLEAR });
-  }, { scope: ref, dependencies: [total] });
-  if (!total) return null;
-  const ringed = (k: Rot) => k === 'SIN VENTAS';
-  return <div ref={ref} className="mt-2.5">
-    <div className="flex h-1.5 w-full gap-[2px]" role="img" aria-label={parts.map(p => `${ROT_LABEL[p.k]} ${pct(p.v, total)}`).join(', ')}>
-      {parts.filter(p => p.v > 0).map(p => <span key={p.k} data-seg title={`${ROT_LABEL[p.k]}: ${n0(p.v)} materiales · ${ROT_HINT[p.k]}`}
-        className={`h-full min-w-[3px] rounded-full ${ringed(p.k) ? 'ring-1 ring-inset ring-ink-300/70' : ''}`} style={{ width: `${(p.v / total) * 100}%`, background: ROT_COLOR[p.k] }} />)}
-    </div>
-    <div className="mt-2 grid grid-cols-4 gap-1">
-      {parts.map(p => <div key={p.k} title={`${n0(p.v)} materiales · ${ROT_HINT[p.k]}`} className="min-w-0">
-        <div className="flex items-center gap-1 text-[10px] font-semibold text-ink-400"><span className={`h-1.5 w-1.5 shrink-0 rounded-full ${ringed(p.k) ? 'ring-1 ring-inset ring-ink-300' : ''}`} style={{ background: ROT_COLOR[p.k] }} /><span className="truncate">{ROT_LABEL[p.k]}</span></div>
-        <div className="mt-0.5 text-[13px] font-extrabold tracking-tight text-brand-800"><Count v={(p.v / total) * 100} fmt={pctFmt} /></div>
-      </div>)}
-    </div>
+    const el = box.current; if (!el) return;
+    const b = el.querySelector<HTMLElement>('[data-active="true"]'), pill = el.querySelector<HTMLElement>('[data-pill]'); if (!b || !pill) return;
+    const to = { x: b.offsetLeft - 4, width: b.offsetWidth, backgroundColor: tabs.find(t => t.id === value)?.c ?? '#0D5B83', autoAlpha: 1 };
+    if (placed.current && !reduced()) gsap.to(pill, { ...to, duration: 0.45, ease: 'back.out(1.5)', overwrite: true }); else gsap.set(pill, to);
+    placed.current = true;
+  }, { dependencies: [value] });
+  return <div ref={box} className="relative flex w-full rounded-[14px] bg-white p-1 ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)]">
+    <span data-pill className="pointer-events-none invisible absolute bottom-1 left-1 top-1 w-0 rounded-[10px] shadow-[0_6px_16px_rgba(13,91,131,.28)]" />
+    {tabs.map(t => { const on = t.id === value;
+      return <button key={t.id} data-active={on} onClick={() => onChange(t.id)} title={t.full ?? t.label} style={{ '--c': t.c } as React.CSSProperties}
+        className={`relative z-[1] flex h-[34px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[10px] px-1.5 text-[12px] font-extrabold transition-colors duration-200 ${on ? 'text-white' : 'text-ink-600 hover:text-[var(--c)]'}`}>
+        <span className={`shrink-0 transition-colors ${on ? 'text-white' : 'text-[var(--c)]'}`}>{t.icon}</span><span className="truncate">{t.label}</span>
+      </button>; })}
   </div>;
 }
 
-/** Todo entra en una sola vista, sin scroll (pedido del usuario): por almacén, materiales con su participación, rotación
- *  en porcentaje (Alta · Normal · Baja · Sin ventas), ventas del período con su participación, exceso y quiebres.
- *  Entrada con GSAP: cabecera y tarjetas en cascada, barras que crecen y números que cuentan. */
+/** Indicador: rótulo arriba, valor y una línea de contexto. */
+function Kpi({ l, v, s, tone = 'text-brand-800', icon }: { l: string; v: React.ReactNode; s?: React.ReactNode; tone?: string; icon?: React.ReactNode }) {
+  return <div data-in className="min-w-0 rounded-xl bg-white px-3 py-2.5 ring-1 ring-ink-200/80">
+    <div className="flex items-center gap-1 text-[9.5px] font-bold uppercase tracking-[0.1em] text-ink-400">{icon}{l}</div>
+    <div className={`mt-1 truncate text-[15px] font-bold leading-tight tabular-nums tracking-tight ${tone}`}>{v}</div>
+    {s && <div className="mt-0.5 truncate text-[10.5px] text-ink-400">{s}</div>}
+  </div>;
+}
+
+/** Rotación en filas: punto · nombre · barra · porcentaje (y materiales al pasar el mouse). Las barras crecen con GSAP. */
+function RotRows({ by }: { by: Record<Rot, number> }) {
+  const t = BAR_ROTS.reduce((a, k) => a + (by[k] ?? 0), 0); const ref = useRef<HTMLDivElement>(null);
+  useGSAP(() => { const el = ref.current; if (!el || reduced()) return;
+    gsap.from(el.querySelectorAll('[data-bar]'), { scaleX: 0, transformOrigin: '0% 50%', duration: 0.9, ease: 'expo.out', stagger: 0.07, delay: 0.15, clearProps: CLEAR }); }, { scope: ref, dependencies: [t, by.ALTA] });
+  if (!t) return null;
+  return <div ref={ref} className="space-y-1.5">
+    {BAR_ROTS.map(k => { const v = by[k] ?? 0; const f = v / t;
+      return <div key={k} title={`${n0(v)} materiales · ${ROT_HINT[k]}`} className="grid grid-cols-[78px_1fr_52px] items-center gap-2 text-[11.5px]">
+        <span className="flex items-center gap-1.5 font-semibold text-ink-600"><span className={`h-2 w-2 shrink-0 rounded-full ${k === 'SIN VENTAS' ? 'ring-1 ring-inset ring-ink-300' : ''}`} style={{ background: ROT_COLOR[k] }} />{ROT_LABEL[k]}</span>
+        <span className="h-1.5 overflow-hidden rounded-full bg-ink-100"><span data-bar className={`block h-full rounded-full ${k === 'SIN VENTAS' ? 'ring-1 ring-inset ring-ink-300/70' : ''}`} style={{ width: `${Math.max(f * 100, v ? 1.5 : 0)}%`, background: k === 'SIN VENTAS' ? '#C3CFDC' : ROT_COLOR[k] }} /></span>
+        <b className="text-right tabular-nums text-brand-800"><Count v={f * 100} fmt={pctFmt} /></b>
+      </div>; })}
+  </div>;
+}
+
+/** Resumen ejecutivo (rehecho 10 dic 2026 para gerencia, pedido del usuario: "que se entienda de entrada"). Entra en una
+ *  sola vista: pestañas General · Central · Luque-Sanber · Fábrica con el estilo de las secciones de arriba.
+ *  General: totales, participación de cada almacén en materiales y ventas, y la rotación de los tres.
+ *  Por almacén: rotación, ventas, exceso, quiebres, bajo mínimo de SAP, materiales que SAP marca que rotan y no
+ *  vendieron, y los 3 más vendidos. Todo sale de los Excel de la pestaña Stock; montos a precio de venta (sin costo). */
 function OverviewPanel() {
   const ds = useStore(s => s.ds); const set = useStore(s => s.set); const c1 = useWhCtx('CEN'), c2 = useWhCtx('LSB');
   const erp = useErpStock(s => s.snap); const rotSnap = useRotation(s => s.snap);
   useEffect(() => { useErpStock.getState().init(); useRotation.getState().init(); }, []);
-  const props = useMemo(() => planOf(ds).props ?? [], [ds]); const fabs = props.filter(p => p.kind === 'fabrica');
-  const site = (s: ErpSite) => { const r = erpRowsOf(erp, s); return { sum: r.length ? erpSummary(r) : null, rs: rotSummary(rotSnap, ERP_SITES[s].code), mats: new Set(r.map(x => x.material)) }; };
-  const info = useMemo(() => ({ CEN: site('CEN'), LSB: site('LSB'), FAB: site('FAB') }), [erp, rotSnap]); // eslint-disable-line react-hooks/exhaustive-deps
-  // sin planilla: unidades DEMO del sistema (como antes)
-  const demo = useMemo(() => Object.fromEntries(([['CEN', c1], ['LSB', c2]] as const).map(([wh, c]) => {
-    const as = ds.products.map(p => analyze(c, p)).filter(a => a.stock.onHand > 0); return [wh, as.reduce((a, x) => a + x.stock.onHand, 0)];
-  })) as Record<'CEN' | 'LSB', number>, [ds.products, c1, c2]);
-  const fabDemo = info.FAB.sum ? null : factoryStock(ds.mode);
-  const total = erp ? new Set([...info.CEN.mats, ...info.LSB.mats, ...info.FAB.mats]).size : demo.CEN + demo.LSB;
+  const props = useMemo(() => planOf(ds).props ?? [], [ds]); const fab = props.find(p => p.kind === 'fabrica');
+  const [tab, setTab] = useState<'ALL' | ErpSite>('ALL');
   const SITES: ErpSite[] = ['CEN', 'LSB', 'FAB'];
-  // participación: sobre la suma de materiales de cada almacén (un material en dos almacenes cuenta en los dos) y sobre las ventas
-  const matTotal = SITES.reduce((a, s) => a + (info[s].sum?.materials ?? 0), 0);
+  const info = useMemo(() => Object.fromEntries(SITES.map(s => {
+    const rows = erpRowsOf(erp, s); const code = ERP_SITES[s].code; const rs = rotSummary(rotSnap, code); const idx = rotIndex(rotSnap, code);
+    const sapOff = rotSnap ? new Set(rows.filter(r => SAP_ROTA.has((r.status ?? '').trim().toUpperCase()) && idx.get(r.material)?.rot === 'SIN VENTAS').map(r => r.material)).size : 0;
+    const top = rotSnap ? rotSnap.rows.filter(r => r.code === code && r.sold > 0 && r.price).sort((a, b) => b.sold * b.price! - a.sold * a.price!).slice(0, 3) : [];
+    return [s, { sum: rows.length ? erpSummary(rows) : null, rs, mats: new Set(rows.map(x => x.material)), sapOff, top }];
+  })) as Record<ErpSite, { sum: ReturnType<typeof erpSummary> | null; rs: ReturnType<typeof rotSummary>; mats: Set<string>; sapOff: number; top: NonNullable<typeof rotSnap>['rows'] }>, [erp, rotSnap]); // eslint-disable-line react-hooks/exhaustive-deps
+  const total = useMemo(() => new Set(SITES.flatMap(s => [...info[s].mats])).size, [info]); // eslint-disable-line react-hooks/exhaustive-deps
+  const matSum = SITES.reduce((a, s) => a + (info[s].sum?.materials ?? 0), 0);
   const salesTotal = SITES.reduce((a, s) => a + (info[s].rs?.sales ?? 0), 0);
-  /** códigos SAP fuera del mapa (se abren desde la fila del pie) */ const others = useMemo(() => erpCodes(erpRowsOf(erp, 'OTROS')).length, [erp]);
+  const allBy = useMemo(() => Object.fromEntries(ROTS.map(k => [k, SITES.reduce((a, s) => a + (info[s].rs?.by[k] ?? 0), 0)])) as Record<Rot, number>, [info]); // eslint-disable-line react-hooks/exhaustive-deps
+  const others = useMemo(() => erpCodes(erpRowsOf(erp, 'OTROS')).length, [erp]);
+  // sin planilla: unidades DEMO (como antes)
+  const demo = useMemo(() => Object.fromEntries(([['CEN', c1], ['LSB', c2]] as const).map(([wh, c]) => [wh, ds.products.map(p => analyze(c, p)).reduce((a, x) => a + Math.max(0, x.stock.onHand), 0)])) as Record<'CEN' | 'LSB', number>, [ds.products, c1, c2]);
 
-  // entrada: cabecera y tarjetas en cascada (se anima un envoltorio, así no pelea con la transición CSS del hover)
-  const root = useRef<HTMLDivElement>(null);
-  useGSAP(() => {
-    const el = root.current; if (!el || reduced()) return;
-    gsap.from(el.querySelectorAll('[data-card]'), { autoAlpha: 0, y: 14, duration: 0.55, ease: EASE.out, stagger: 0.07, clearProps: CLEAR });
-  }, { scope: root, dependencies: [!!erp, !!rotSnap] });
+  // entrada y cambio de pestaña: el contenido sube en cascada
+  const body = useRef<HTMLDivElement>(null);
+  useGSAP(() => { const el = body.current; if (!el || reduced()) return;
+    gsap.from(el.querySelectorAll('[data-in]'), { autoAlpha: 0, y: 10, duration: 0.45, ease: EASE.out, stagger: 0.045, clearProps: CLEAR });
+    gsap.from(el.querySelectorAll('[data-grow]'), { scaleX: 0, transformOrigin: '0% 50%', duration: 0.9, ease: 'expo.out', stagger: 0.06, delay: 0.2, clearProps: CLEAR }); }, { scope: body, dependencies: [tab, !!erp, !!rotSnap] });
 
-  const kv = (l: string, v: React.ReactNode, tone = 'text-brand-800', sub?: string) => <div className="flex items-center justify-between gap-2 py-[5px] text-[11.5px]"><span className="text-ink-500">{l}</span><span className="whitespace-nowrap text-right"><b className={`tabular-nums ${tone}`}>{v}</b>{sub && <span className="ml-1.5 text-[10.5px] font-semibold tabular-nums text-ink-400">{sub}</span>}</span></div>;
-  const card = 'group block w-full cursor-pointer rounded-2xl bg-white px-3.5 py-2.5 text-left ring-1 ring-ink-200/80 transition duration-300 hover:-translate-y-0.5 hover:shadow-card hover:ring-brand-300';
-  const arrow = <ArrowRight size={14} className="shrink-0 text-brand-600/40 transition duration-300 group-hover:translate-x-0.5 group-hover:text-brand-600" />;
-  /** fila de título: ícono · nombre y materiales · participación · flecha */
-  const head = (icon: React.ReactNode, name: string, v: React.ReactNode, unit: string, share: string | null, tag?: React.ReactNode) => <div className="flex items-center gap-2.5">
-    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600 ring-1 ring-brand-100 transition duration-300 group-hover:bg-brand-600 group-hover:text-white">{icon}</span>
-    <span className="min-w-0 flex-1 leading-none">
-      <span className="flex items-center gap-1.5 truncate text-[12px] font-bold text-ink-600">{name}{tag}</span>
-      <span className="mt-1 flex items-baseline gap-1"><b className="text-[19px] font-extrabold tabular-nums tracking-tight text-brand-800">{v}</b><span className="text-[11px] font-semibold text-ink-400">{unit}</span></span>
-    </span>
-    {share && <span title="Participación sobre los materiales de los tres almacenes" className="text-right leading-none"><b className="block text-[14px] font-extrabold tabular-nums text-brand-700">{share}</b><span className="text-[9.5px] font-bold uppercase tracking-[0.08em] text-ink-400">del total</span></span>}
-    {arrow}</div>;
-  /** detalle de un almacén con planilla STOCK */
-  const body = (s: ErpSite) => { const { sum, rs } = info[s]; if (!sum) return null;
-    return rs ? <>
-      <RotSplit by={rs.by} />
-      <div className="mt-2.5 divide-y divide-ink-100 border-t border-ink-100">
-        {kv('Ventas del período', rs.sales ? gs(rs.sales) : 'Sin ventas', rs.sales ? 'text-brand-800' : 'text-ink-400', rs.sales ? pct(rs.sales, salesTotal) : undefined)}
-        {rs.excessValue > 0 && kv('Exceso a precio de venta', gs(rs.excessValue))}
-        {rs.by.QUIEBRE > 0 && kv('Quiebres de stock', `${n0(rs.by.QUIEBRE)} materiales`, 'text-red-600')}
-      </div>
-    </> : <div className="mt-2 divide-y divide-ink-100 border-t border-ink-100">
-      {kv('Con bloqueo', sum.blocked ? `${n0(sum.blocked)} filas` : 'Ninguna')}
-      {sum.withMin > 0 && kv('Bajo mínimo', sum.below ? `${n0(sum.below)} materiales` : 'Ninguno')}
-    </div>; };
-  const demoTag = <Pill tone="amber">DEMO</Pill>;
-  return <div ref={root} className="space-y-2 p-3.5">
-    {/* cabecera: centrada */}
-    <div data-card className="rounded-2xl bg-gradient-to-b from-brand-600 to-brand-700 px-4 py-3 text-center text-white shadow-[0_14px_30px_-18px_rgba(6,47,68,.9)]">
-      <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/60">Almacenes ALAS</div>
-      <div className="mt-1 flex items-baseline justify-center gap-1.5"><b className="text-[26px] font-extrabold leading-none tabular-nums tracking-tight"><Count v={total} fmt={n0} /></b><span className="text-[12px] font-semibold text-white/65">{erp ? 'materiales' : 'unidades'}</span>{!erp && demoTag}</div>
-      <div className="mt-1 text-[11px] text-white/55">2 depósitos{fabs.length ? ` · ${fabs.length === 1 ? 'fábrica' : fabs.length + ' fábricas'}` : ''}{erp && rotSnap?.period ? ` · ventas ${rotSnap.period}` : ''}</div>
+  const sec = (t: string, right?: React.ReactNode) => <div data-in className="mb-1.5 mt-3 flex items-baseline justify-between"><span className="text-[10px] font-bold uppercase tracking-[0.14em] text-ink-400">{t}</span>{right}</div>;
+  const enter = (s: ErpSite) => (s === 'FAB' ? fab && set({ mapSel: 'fab:' + fab.id }) : set({ scope: s }));
+  const name = (s: ErpSite) => (s === 'FAB' ? 'Fábrica' : whName(s));
+
+  if (!erp) return <div className="p-4">
+    <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-400">Almacenes ALAS</div>
+    <div className="mt-1 flex items-baseline gap-2"><span className="text-[34px] font-light leading-none tabular-nums tracking-tight text-brand-800"><Count v={demo.CEN + demo.LSB} fmt={n0} /></span><span className="text-[12px] text-ink-400">unidades</span><Pill tone="amber">DEMO</Pill></div>
+    <p className="mt-3 rounded-xl bg-brand-50/70 px-3 py-2.5 text-[12px] text-brand-800 ring-1 ring-brand-100">Datos de ejemplo. Cargá los Excel de la carpeta STOCK en la pestaña <b>Stock</b>.</p>
+  </div>;
+
+  const cur = tab === 'ALL' ? null : info[tab];
+  return <div className="p-4">
+    {/* cabecera: número grande y fino, como la marca */}
+    <div className="text-center">
+      <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-400">{tab === 'ALL' ? 'Almacenes ALAS' : name(tab)}</div>
+      <div className="mt-1 flex items-baseline justify-center gap-2"><span className="text-[34px] font-light leading-none tabular-nums tracking-tight text-brand-800"><Count v={tab === 'ALL' ? total : cur?.sum?.materials ?? 0} fmt={n0} /></span><span className="text-[12px] font-semibold text-ink-400">materiales</span></div>
+      <div className="mt-1 text-[11px] text-ink-400">{tab === 'ALL' ? `en stock · 2 depósitos y fábrica` : `${pct(cur?.sum?.materials ?? 0, matSum)} de los materiales de ALAS`}{rotSnap?.period ? ` · ventas ${rotSnap.period}` : ''}</div>
     </div>
-    {(['CEN', 'LSB'] as const).map(wh => { const sm = info[wh].sum;
-      return <div key={wh} data-card><button onClick={() => set({ scope: wh })} className={card}>
-        {sm ? <>{head(<Warehouse size={17} />, whName(wh), <Count v={sm.materials} fmt={n0} />, 'materiales', pct(sm.materials, matTotal))}{body(wh)}</>
-          : head(<Warehouse size={17} />, whName(wh), <Count v={demo[wh]} fmt={n0} />, 'unidades', null, demoTag)}
-      </button></div>; })}
-    {fabs.map(f => { const sm = info.FAB.sum; const name = fabs.length > 1 ? propName(f, props) : 'Fábrica';
-      return <div key={f.id} data-card><div role="button" tabIndex={0} onClick={() => set({ mapSel: 'fab:' + f.id })} onKeyDown={e => { if (e.key === 'Enter') set({ mapSel: 'fab:' + f.id }); }} className={card}>
-        {sm ? <>{head(<Factory size={17} />, name, <Count v={sm.materials} fmt={n0} />, 'materiales', pct(sm.materials, matTotal))}{body('FAB')}</>
-          : head(<Factory size={17} />, name, fabDemo ? <Count v={fabDemo.units} fmt={n0} /> : '—', 'unidades', null, fabDemo ? demoTag : undefined)}
-      </div></div>; })}
-    {others > 0 && <div data-card><button onClick={() => useErpStock.getState().open('OTROS')} className="group flex w-full items-center gap-2.5 rounded-2xl bg-white px-3.5 py-2.5 text-left ring-1 ring-ink-200/80 transition duration-300 hover:ring-brand-300">
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600 ring-1 ring-brand-100 transition group-hover:bg-brand-600 group-hover:text-white"><Boxes size={16} /></span>
-      <span className="min-w-0 flex-1 text-[12.5px] font-bold text-ink-700">Otros almacenes</span>
-      <span className="text-[12px] font-bold tabular-nums text-brand-800">{n0(others)} <span className="font-semibold text-ink-400">códigos</span></span>{arrow}
-    </button></div>}
+    <div className="mt-3"><PanelTabs value={tab} onChange={setTab} tabs={SITE_TAB} /></div>
+
+    <div ref={body}>
+      {tab === 'ALL' ? <>
+        {rotSnap && <div data-in className="mt-3 grid grid-cols-2 gap-2">
+          <Kpi l="Ventas del período" v={gs(salesTotal)} s={`${n0(SITES.reduce((a, s) => a + (info[s].rs?.sellers ?? 0), 0))} materiales vendieron`} />
+          <Kpi l="Exceso de stock" v={gs(SITES.reduce((a, s) => a + (info[s].rs?.excessValue ?? 0), 0))} s="a precio de venta · cubre más de 90 días" />
+        </div>}
+        {sec('Participación por almacén', <span className="text-[10px] font-semibold text-ink-400">materiales · ventas</span>)}
+        <div className="space-y-1">
+          {SITES.map(s => { const m = info[s].sum?.materials ?? 0, v = info[s].rs?.sales ?? 0;
+            return <button data-in key={s} onClick={() => setTab(s)} className="group grid w-full grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 rounded-xl px-2.5 py-2 text-left transition hover:bg-brand-50/70">
+              <span className="flex items-center gap-2 text-[12.5px] font-bold text-ink-800">{name(s)}<ChevronRight size={13} className="text-ink-300 transition group-hover:translate-x-0.5 group-hover:text-brand-600" /></span>
+              <span className="text-right text-[12px] tabular-nums"><b className="text-brand-800">{pct(m, matSum)}</b><span className="mx-1.5 text-ink-300">·</span><b className={v ? 'text-brand-800' : 'text-ink-400'}>{rotSnap ? (v ? pct(v, salesTotal) : 'sin ventas') : '—'}</b></span>
+              <span className="col-span-2 flex h-1.5 gap-1"><span className="overflow-hidden rounded-full bg-ink-100" style={{ flex: 1 }}><span data-grow className="block h-full rounded-full bg-brand-600" style={{ width: `${matSum ? (m / matSum) * 100 : 0}%` }} /></span>
+                <span className="overflow-hidden rounded-full bg-ink-100" style={{ flex: 1 }}><span data-grow className="block h-full rounded-full bg-[#3A8DB5]" style={{ width: `${salesTotal ? (v / salesTotal) * 100 : 0}%` }} /></span></span>
+            </button>; })}
+        </div>
+        {rotSnap && <>{sec('Rotación de los tres almacenes')}<div data-in><RotRows by={allBy} /></div></>}
+      </> : cur && cur.sum ? <>
+        {cur.rs && <>{sec('Rotación', <span className="text-[10px] font-semibold text-ink-400">% de materiales con stock</span>)}<div data-in><RotRows by={cur.rs.by} /></div></>}
+        {cur.rs && <div data-in className="mt-3 grid grid-cols-2 gap-2">
+          <Kpi l="Ventas del período" v={cur.rs.sales ? gs(cur.rs.sales) : 'Sin ventas'} tone={cur.rs.sales ? 'text-brand-800' : 'text-ink-400'} s={cur.rs.sales ? `${pct(cur.rs.sales, salesTotal)} de las ventas` : 'en el período'} />
+          <Kpi l="Exceso de stock" v={cur.rs.excessValue ? gs(cur.rs.excessValue) : '—'} s="a precio de venta · más de 90 días" />
+          <Kpi l="Quiebres" v={n0(cur.rs.by.QUIEBRE)} tone={cur.rs.by.QUIEBRE ? 'text-red-600' : 'text-brand-800'} s="vendieron sin stock" />
+          <Kpi l="Bajo mínimo SAP" v={cur.sum.withMin ? n0(cur.sum.below) : '—'} tone={cur.sum.below ? 'text-amber-600' : 'text-brand-800'} s={cur.sum.withMin ? `de ${n0(cur.sum.withMin)} con mínimo` : 'sin mínimos en SAP'} />
+        </div>}
+        {cur.sapOff > 0 && <div data-in className="mt-2 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-[11.5px] text-amber-900 ring-1 ring-amber-200">
+          <AlertTriangle size={14} className="mt-px shrink-0" /><span><b className="tabular-nums">{n0(cur.sapOff)}</b> materiales que SAP marca de alta o media rotación no vendieron en el período.</span></div>}
+        {cur.top.length > 0 && <>{sec('Más vendidos')}
+          <div className="space-y-1">{cur.top.map((r, i) => <div data-in key={r.material} className="flex items-center gap-2.5 rounded-lg px-1 py-0.5">
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-brand-50 text-[11px] font-extrabold text-brand-700 ring-1 ring-brand-100">{i + 1}</span>
+            <span className="min-w-0 flex-1"><span className="block truncate text-[12px] font-semibold text-ink-800" title={r.description}>{r.description}</span><span className="block font-mono text-[10px] text-ink-400">{r.material} · {n0(r.sold)} {r.unit}</span></span>
+            <b className="shrink-0 text-[11.5px] tabular-nums text-brand-800">{gs(r.sold * r.price!)}</b>
+          </div>)}</div></>}
+        <div data-in className="mt-3 grid grid-cols-2 gap-2">
+          <button onClick={() => useErpStock.getState().open(tab as ErpSite)} className="flex h-9 items-center justify-center gap-1.5 rounded-xl bg-brand-600 text-[12px] font-bold text-white shadow-pill transition hover:bg-brand-700 active:scale-95"><Table2 size={14} />Ver stock</button>
+          <button onClick={() => enter(tab as ErpSite)} className="flex h-9 items-center justify-center gap-1.5 rounded-xl bg-white text-[12px] font-bold text-brand-700 ring-1 ring-brand-200 transition hover:bg-brand-50 active:scale-95">Ir al depósito<ArrowRight size={14} /></button>
+        </div>
+      </> : <p data-in className="mt-4 text-center text-[12px] text-ink-400">La planilla no tiene stock de este almacén.</p>}
+    </div>
+
+    {others > 0 && <button onClick={() => useErpStock.getState().open('OTROS')} className="group mt-3 flex w-full items-center gap-2.5 border-t border-ink-100 px-1 pt-2.5 text-left">
+      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-600 ring-1 ring-brand-100 transition group-hover:bg-brand-600 group-hover:text-white"><Boxes size={14} /></span>
+      <span className="min-w-0 flex-1 text-[12px] font-bold text-ink-700">Otros almacenes</span>
+      <span className="text-[11.5px] font-bold tabular-nums text-brand-800">{n0(others)} <span className="font-semibold text-ink-400">códigos</span></span>
+      <ArrowRight size={14} className="text-brand-600/40 transition group-hover:translate-x-0.5 group-hover:text-brand-600" />
+    </button>}
   </div>;
 }
 
