@@ -9,5 +9,6 @@ comercial permitido, modificables, sin crédito obligatorio; NO redistribuir est
 | dock-shelter.glb   | https://polyfork.dev/asset/dock-shelter-c75166      |
 | dock-leveller.glb  | https://polyfork.dev/asset/dock-leveller-bd28a3     |
 | dock-bumper.glb    | https://polyfork.dev/asset/dock-bumper-94978d       |
+| pallet-floor-scale.glb | https://polyfork.dev/asset/pallet-floor-scale-2bdf24 |
 
-Dock Shelter, Dock Leveller y Dock Bumper by Polyfork (https://polyfork.dev), modificados (colores).
+Dock Shelter, Dock Leveller, Dock Bumper y Pallet Floor Scale by Polyfork (https://polyfork.dev), modificados (colores).

@@ -12,7 +12,7 @@ import { stdMat } from './batch';
 
 export const PF_ON = typeof location === 'undefined' || !new URLSearchParams(location.search).has('nopf');
 
-export type PfName = 'dock-shelter' | 'dock-leveller' | 'dock-bumper';
+export type PfName = 'dock-shelter' | 'dock-leveller' | 'dock-bumper' | 'pallet-floor-scale';
 /** color original (sRGB) → color de la paleta; lo que no esté en la tabla usa `rest` */
 const RECOLOR: Record<PfName, { map: Record<string, string>; rest: string }> = {
   // sello de muelle: lona gris pizarra (la de antes) con bandas amarillas
@@ -21,10 +21,12 @@ const RECOLOR: Record<PfName, { map: Record<string, string>; rest: string }> = {
   'dock-leveller': { map: { '4c5966': '#AEB8C7', '758593': '#C3CBD8', 'a0988d': '#D3DAE5', '56514a': '#8A94A6', 'dbb64c': '#F7C21B', '393432': '#1F2937' }, rest: '#AEB8C7' },
   // tope de goma: negro con placa gris
   'dock-bumper': { map: { '4c5966': '#1F2937', 'ded8d5': '#2B3445', 'a0988d': '#9CA3AF', '758593': '#6B7280' }, rest: '#1F2937' },
+  // balanza de pallets: plataforma gris azulada, visor con pantalla
+  'pallet-floor-scale': { map: { '758593': '#9AA6B8', '4c5966': '#6B7690', '56514a': '#55607A', 'dbb64c': '#F7C21B', 'a0988d': '#AEB8C7', '393432': '#1F2937', 'e7e1db': '#E5E7EB', 'a64335': '#EF4444', 'ded8d5': '#E5E7EB', '49648c': '#3B5283' }, rest: '#9AA6B8' },
 };
 
 export interface PfPart { geo: THREE.BufferGeometry; color: string }
-export interface PfModel { parts: PfPart[]; size: THREE.Vector3 }
+export interface PfModel { name: PfName; parts: PfPart[]; size: THREE.Vector3 }
 
 const cache = new Map<PfName, PfModel | null>(); const subs = new Set<() => void>(); const started = new Set<PfName>();
 const hex = (c: THREE.Color) => c.getHexString(); const col = new THREE.Color();
@@ -54,7 +56,7 @@ function build(name: PfName, root: THREE.Object3D): PfModel {
   }
   // centrada en su caja: se coloca por centro y medida, como un <Box>
   const c = box.getCenter(new THREE.Vector3()); for (const x of parts) { x.geo.translate(-c.x, -c.y, -c.z); x.geo.computeBoundingSphere(); }
-  return { parts, size: box.getSize(new THREE.Vector3()) };
+  return { name, parts, size: box.getSize(new THREE.Vector3()) };
 }
 
 function load(name: PfName) {
@@ -73,7 +75,7 @@ export function usePf(name: PfName): PfModel | null {
 
 /** Pieza colocada como un <Box>: centro `p`, medida `s` en los ejes del modelo (estira sin espejar) y giro `rot`. */
 export function PfPiece({ m, p, s, rot, cast = false, swap }: { m: PfModel; p: [number, number, number]; s: [number, number, number]; rot?: [number, number, number]; cast?: boolean; /** cambia colores de la paleta (p. ej. topes amarillos) */ swap?: Record<string, string> }) {
-  return <group position={p} rotation={rot}>
+  return <group position={p} rotation={rot} userData={{ pf: m.name }}>
     <group scale={[s[0] / m.size.x, s[1] / m.size.y, s[2] / m.size.z]}>
       {m.parts.map(x => <mesh key={x.color} geometry={x.geo} material={stdMat({ color: swap?.[x.color] ?? x.color, rough: 0.8 })} castShadow={cast} receiveShadow />)}
     </group>

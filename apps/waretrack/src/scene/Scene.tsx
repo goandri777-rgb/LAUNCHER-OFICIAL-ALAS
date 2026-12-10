@@ -531,6 +531,7 @@ function StaticForklift({ f, pos, rot, sel, onSel }: { f: ForkliftT; pos: [numbe
 
 /* ───────── Un depósito ───────── */
 function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: Warehouse; detail: boolean; actors: boolean; g: SiteGeo; forkMap: Map<string, string>; baked: boolean }) {
+  const pfScale = usePf('pallet-floor-scale'); // balanza de pallets (Polyfork)
   const { ds } = p; const wh = W.id; const b = W.layout.building; const yard = { ...W.layout.yard, d: yardD(W) }; const demo = ds.mode === 'demo'; const lo = !detail; const FL = floorLift(W.layout);
   // dentro de las murallas: cordones grises y sin línea de pare blanca (la calle interna es toda gris, pedido del usuario)
   const inEnc = useMemo(() => { const e = enclosure(planOf(ds)); return !!e && g.x > e.x0 && g.x < e.x1 && g.z > e.z0 && g.z < e.z1; }, [ds, g.x, g.z]);
@@ -610,6 +611,8 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
         {<>
           <Dumpster p={[b.w / 2 - 3, 0, -b.d / 2 - 3]} />
           <group position={[FL ? rampX(b.w) + RAMP_W / 2 + 1.0 : -b.w / 2 + 2.6, 0, b.d / 2 + (FL ? 2.0 : 3.4)]}>{[0, 1, 2, 3, 4, 5].map(k => <Box key={k} p={[0, 0.08 + k * 0.15, 0]} s={[1.2, 0.13, 1.0]} map={woodTex()} rough={0.9} />)}</group>
+          {/* balanza de pallets junto a la entrada peatonal de Central (pedido del usuario, 10 dic 2026; Polyfork) */}
+          {pfScale && wh === 'CEN' && <PfPiece m={pfScale} p={[rampX(b.w) + RAMP_W / 2 + 3.0, 1.82 / 2 - 0.04, b.d / 2 + 5.2]} s={[2.82, 1.82, 3.7]} />}
           <group position={[FL ? rampX(b.w) + RAMP_W / 2 + 1.0 : -b.w / 2 + 4.2, 0, b.d / 2 + 3.4]}>{[0, 1, 2, 3].map(k => <Box key={k} p={[0, 0.08 + k * 0.15, 0]} s={[1.2, 0.13, 1.0]} color="#2453C9" rough={0.5} />)}</group>
         </>}
       </Batch>
@@ -949,6 +952,8 @@ function CameraRig({ cmd, home, onSave, panel = 0, bottom = 0, top = 0, sheet = 
     });
   };
   useEffect(() => () => { tw.current?.kill(); }, []);
+  // solo desarrollo: acceso a la cámara para las pruebas automáticas (capturas de cerca)
+  useEffect(() => { if (!import.meta.env.DEV) return; (window as unknown as { __wt?: unknown }).__wt = { cam, ctl, scene, invalidate }; }, [cam, scene, invalidate]);
   useEffect(() => {
     const c = ctl.current; if (!c) return;
     if (first.current) { first.current = false; place(c, H.target.clone(), H.dir ?? ISO, H.zoom); invalidate(); return; }
