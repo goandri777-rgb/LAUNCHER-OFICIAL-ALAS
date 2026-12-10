@@ -35,16 +35,39 @@ export interface TruckSim {
   op: 'carga' | 'descarga'; plan: Plan | null; seg: Seg | null; now: number;
 }
 
-const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
-/* Reloj de la simulación con controles (iniciar / pausar / reiniciar). En pausa la escena deja de redibujarse. */
-let offset = 0; let pausedAt: number | null = null; const subs = new Set<() => void>();
-const emit = () => subs.forEach(f => f());
-export const simNow = () => ((pausedAt ?? performance.now()) - t0 - offset) / 1000;
-export const simPlaying = () => pausedAt === null;
-export function simPlay() { if (pausedAt !== null) { offset += performance.now() - pausedAt; pausedAt = null; emit(); } }
-export function simPause() { if (pausedAt === null) { pausedAt = performance.now(); emit(); } }
+/* ───────── Reloj global de la simulación (F1, 10 dic 2026) ─────────
+ * Todo lo que se mueve en DEMO (camiones, autoelevadores, portones, fábrica, paneles) lee simNow(): un solo reloj.
+ * Controles: iniciar / pausar / reiniciar y velocidad ×0,5 / ×1 / ×2. En pausa la escena deja de redibujarse.
+ * Pestaña oculta: se pausa sola y, al volver, sigue donde estaba (si el usuario la había pausado, queda en pausa).
+ * prefers-reduced-motion: arranca en pausa (el usuario la inicia si quiere).
+ * simNow = acc + (ahora − anchor) · speed; al pausar o cambiar la velocidad se "cierra" el tramo en acc. */
+const SPEED_KEY = 'waretrack-alas:velocidad';
+export const SPEEDS = [0.5, 1, 2] as const;
+export type Speed = (typeof SPEEDS)[number];
+const rt = () => (typeof performance !== 'undefined' ? performance.now() : 0);
+const ls = () => { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch { return null; } };
+const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const C = {
+  acc: 0, anchor: rt(), playing: !reducedMotion(), auto: false, ver: 0,
+  speed: ((v: number) => (SPEEDS as readonly number[]).includes(v) ? v : 1)(Number(ls()?.getItem(SPEED_KEY) ?? 1)) as Speed,
+};
+const subs = new Set<() => void>();
+const emit = () => { C.ver++; subs.forEach(f => f()); };
+const fold = () => { const n = rt(); if (C.playing) C.acc += (n - C.anchor) * C.speed; C.anchor = n; };
+export const simNow = () => (C.playing ? C.acc + (rt() - C.anchor) * C.speed : C.acc) / 1000;
+export const simPlaying = () => C.playing;
+export const simSpeed = () => C.speed;
+export function simPlay() { C.auto = false; if (!C.playing) { C.anchor = rt(); C.playing = true; emit(); } }
+export function simPause() { C.auto = false; if (C.playing) { fold(); C.playing = false; emit(); } }
 /** Vuelve el ciclo al inicio (los camiones arrancan otra vez desde su punto de partida). */
-export function simRestart() { offset = (pausedAt ?? performance.now()) - t0; emit(); }
+export function simRestart() { C.acc = 0; C.anchor = rt(); emit(); }
+export function simSetSpeed(v: Speed) { if (v === C.speed) return; fold(); C.speed = v; ls()?.setItem(SPEED_KEY, String(v)); emit(); }
+/** Pausa automática con la pestaña oculta (no cuenta como pausa del usuario). */
+export function simHidden(hidden: boolean) {
+  if (hidden && C.playing) { fold(); C.playing = false; C.auto = true; emit(); }
+  else if (!hidden && C.auto) { C.auto = false; C.anchor = rt(); C.playing = true; emit(); }
+}
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => simHidden(document.hidden));
 /* ───────── Noche: los depósitos descansan (pedido del usuario, 9 dic 2026) ─────────
  * De noche no hay movimiento en los depósitos: los camiones quedan atracados y quietos, los montacargas estacionados.
  * Solo la fábrica sigue trabajando (usa simNow). Los depósitos usan depotNow: de día es el reloj de la simulación y de
@@ -63,7 +86,8 @@ export const depotFade = () => (restBlending() ? Math.min(1, Math.abs(nightMix.v
 /** Peso del descanso para deslizar (0 día → 1 noche, con arranque y frenado suaves). */
 export const restW = () => { const v = nightMix.v; return v * v * (3 - 2 * v); };
 export function useSimPlaying() { return useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f); }, simPlaying); }
-export function useSimVersion() { return useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f); }, () => offset + (pausedAt ?? 0)); }
+export function useSimVersion() { return useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f); }, () => C.ver); }
+export function useSimSpeed() { return useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f); }, simSpeed); }
 
 export const opOf = (t: Truck): 'carga' | 'descarga' => (/descarga|recep/i.test(t.operation) ? 'descarga' : 'carga');
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return ((h >>> 0) % 1000) / 1000; };

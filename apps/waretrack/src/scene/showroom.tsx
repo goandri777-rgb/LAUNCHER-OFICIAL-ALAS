@@ -12,6 +12,7 @@ import { Box, Round } from './models';
 import { blueWallTex, showroomSignTex, whiteWallTex } from './textures';
 import { yardD } from './yard';
 import { floorLift } from './layout';
+import { simNow } from './sim';
 
 /** w ancho, gap = lo que sale la base de hormigón del galpón (el showroom se apoya contra ella), door = ancho de la entrada. */
 export const SHOW = { w: 15, fd: 18, gap: 0.6, door: 4.4 } as const;
@@ -35,7 +36,7 @@ export function Showroom({ W, side, lo }: { W: Warehouse; side: 1 | -1; lo: bool
   const d = front - back, cz = (front + back) / 2, fw = 0.5; // fw: el frente blanco sale un poco (marco de la fachada)
   const dh = 3.0; // alto de las hojas
   const L = useRef<THREE.Group>(null), R = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => { const o = lo ? 0 : openAt(clock.elapsedTime) * (door / 2 - 0.1); if (L.current) L.current.position.x = -o; if (R.current) R.current.position.x = o; });
+  useFrame(() => { const o = lo ? 0 : openAt(simNow()) * (door / 2 - 0.1); if (L.current) L.current.position.x = -o; if (R.current) R.current.position.x = o; });
   return <group>
     <Batch>
       {/* zócalo continuo y camino peatonal hasta el frente del predio */}

@@ -305,7 +305,7 @@ export function PalletModel({ layers = 2, crate = false, tint, seed = 0 }: { lay
 /* ───────── Marcador azul flotante ───────── */
 export function Pin({ p, scale = 1, color = PAL.blue }: { p: V3; scale?: number; color?: string }) {
   const g = useRef<THREE.Group>(null); const ph = useMemo(() => Math.random() * 6, []);
-  useFrame(({ clock }) => { if (g.current) g.current.position.y = p[1] + Math.sin(clock.elapsedTime * 2 + ph) * 0.25 * scale; });
+  useFrame(({ clock }) => { if (g.current) g.current.position.y = p[1] + (reduced() ? 0 : Math.sin(clock.elapsedTime * 2 + ph) * 0.25 * scale); });
   const m = stdMat({ color, rough: 0.25, metal: 0.1 });
   return <group ref={g} position={p} scale={scale} userData={{ noMerge: true }}>
     <mesh geometry={unitSphere(24, 18)} material={m} position={[0, 1.55, 0]} scale={0.8} castShadow />
