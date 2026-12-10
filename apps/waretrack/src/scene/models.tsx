@@ -311,7 +311,8 @@ export function ForkliftModel({ liftRef, loadRef, load, maint, beacon, driver, c
         return <group key={'lw' + i} position={[x, rr, z]} userData={{ noMerge: true }}>{z < 0 ? <group name="fsteer">{roll}</group> : roll}</group>; })}
       <group ref={liftRef} userData={{ noMerge: true }}>
         <Batch>
-          {pfL ? <PfPiece m={pfL} p={pfL.center.toArray()} s={pfL.size.toArray()} cast /> : <>
+          {/* +0,07: la cara de arriba de la horquilla en reposo queda donde la espera la simulación (FORK0) */}
+          {pfL ? <PfPiece m={pfL} p={[pfL.center.x, pfL.center.y + 0.07, pfL.center.z]} s={pfL.size.toArray()} cast /> : <>
           <Box p={[0, 0.5, 1.12]} s={[1.0, 0.6, 0.06]} color="#2B3340" metal={0.5} />
           {[-0.25, 0, 0.25].map(x => <Box key={'br' + x} p={[x, 1.0, 1.12]} s={[0.05, 0.5, 0.05]} color="#2B3340" cast={false} />)}
           {[-0.3, 0.3].map(x => <Box key={'f' + x} p={[x, 0.16, 1.7]} s={[0.12, 0.06, 1.15]} color="#6B7280" metal={0.6} rough={0.3} />)}

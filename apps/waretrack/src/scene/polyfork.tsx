@@ -12,7 +12,7 @@ import { stdMat } from './batch';
 
 export const PF_ON = typeof location === 'undefined' || !new URLSearchParams(location.search).has('nopf');
 
-export type PfName = 'dock-shelter' | 'dock-leveller' | 'dock-bumper' | 'pallet-floor-scale' | 'lift2-body' | 'lift2-lift';
+export type PfName = 'dock-shelter' | 'dock-leveller' | 'dock-bumper' | 'pallet-floor-scale' | 'cantilever-rack' | 'lift2-body' | 'lift2-lift';
 /* Montacargas LIFT2 (Descargas\MODELOS del usuario, 10 dic 2026; ver public/models/lift2/LEEME.md): convertido a GLB ya
  * en metros y con el origen de ForkliftModel, sin sus ruedas (van las nuestras, que ruedan y doblan). Cuerpo y carro
  * de horquillas separados: el carro sube con liftRef. */
@@ -28,6 +28,8 @@ const RECOLOR: Record<PfName, { map: Record<string, string>; rest: string }> = {
   // balanza de pallets: plataforma gris azulada, visor con pantalla
   'lift2-body': { map: { 'd99800': FL.yellow, '474747': FL.mast, '575757': FL.deck, '575759': FL.seat, '2e2e2e': FL.dark, '2e2d2a': FL.iron }, rest: FL.mast },
   'lift2-lift': { map: { '474747': FL.iron }, rest: FL.iron },
+  // rack cantilever del acopio de caños: columnas y brazos azul de los racks, topes amarillos, cruces grises
+  'cantilever-rack': { map: { '54769e': '#2F62D6', 'dcb74b': '#F7C21B', 'a1998e': '#9AA3B2', '36312e': '#1F2937' }, rest: '#2F62D6' },
   'pallet-floor-scale': { map: { '758593': '#9AA6B8', '4c5966': '#6B7690', '56514a': '#55607A', 'dbb64c': '#F7C21B', 'a0988d': '#AEB8C7', '393432': '#1F2937', 'e7e1db': '#E5E7EB', 'a64335': '#EF4444', 'ded8d5': '#E5E7EB', '49648c': '#3B5283' }, rest: '#9AA6B8' },
 };
 
