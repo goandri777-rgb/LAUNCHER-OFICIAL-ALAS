@@ -407,8 +407,8 @@ function Factory({ w, d, lv = 0, live = false }: { w: number; d: number; lv?: nu
           Ni la entrada de la rampa ni su borde junto a la pared blanca llevan baranda (pedido) */}
       <Rail a={[rx1 + 0.2, PH, d / 2 - 0.2]} b={[w / 2 - 0.2, PH, d / 2 - 0.2]} />
       <Rail a={[w / 2 - 0.2, PH, -d / 2 + 0.2]} b={[w / 2 - 0.2, PH, d / 2 - 0.2]} />
-      {/* salida de emergencia de la fábrica 2 (pedido del usuario, 10 dic 2026): casi en la esquina, da al corredor */}
-      <group position={[halls[1].x1 - 9, PH, az1 + 0.15]}>
+      {/* salida de emergencia de la fábrica 2: al medio de su pared, da al corredor (pedido del usuario, 10 dic 2026) */}
+      <group position={[(ax0 + halls[1].x1) / 2, PH, az1 + 0.15]}>
         <Box p={[0, 1.4, 0.04]} s={[1.4, 2.5, 0.08]} color="#E5E7EB" cast={false} />
         <Box p={[0, 1.3, 0.09]} s={[1.1, 2.3, 0.06]} color="#D92D2D" rough={0.45} cast={false} />
         <Box p={[0, 1.8, 0.13]} s={[0.45, 0.55, 0.02]} color="#1C2333" cast={false} />
