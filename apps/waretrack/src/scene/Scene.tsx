@@ -32,7 +32,7 @@ import { MapTag, TagStat } from './tag';
 import { Warehouse as WarehouseIcon } from 'lucide-react';
 import { DOCK_GAP, K, enclosure, yardD, CROSS, CROSS_W, ROAD_Z, SITE_BACK, TOWER_DX, TOWER_DZ, lotSides, TOY, WALK, mainProf, planOf, poseOn, propBox, roundIsland, roundPave, siteBoxes, siteGeo, toWorld, transitRoute, type Box as SiteBox, type SiteGeo } from './yard';
 import { DockCanopy, GableRoof, Ribs, WaterTower, roofRise, styleOf } from './architecture';
-import { PerfProbe } from './perf';
+import { DEBUG_HUD, DebugHud, PerfProbe } from './perf';
 import { RoundedBoxGeometry } from 'three-stdlib';
 import { isToy, TOY_ON, TOY_R, TP } from './toyTheme';
 import { apronLayout, type IBox } from './apron';
@@ -1098,7 +1098,7 @@ export function WarehouseScene(p: SceneProps) {
       <CameraRig cmd={p.cmd} home={home} onSave={v => saveCamView(p.scope, v)} panel={p.panelRight} bottom={p.panelBottom} top={p.panelTop} selected={p.selected} routeFrame={routeFrame} drift={!single && animated && !p.selected && p.active !== false} />
       {T.post && !dbg.has('nopost') && <EffectComposer multisampling={dbg.has('msaa') ? Number(dbg.get('msaa')) : T.msaa} enableNormalPass={false}>{effects}</EffectComposer>}
       <WheelPool />
-      {import.meta.env.DEV && <PerfProbe tier={T.name} />}
-    </Canvas></>
+      {(import.meta.env.DEV || DEBUG_HUD) && <PerfProbe tier={T.name} />}
+    </Canvas>{DEBUG_HUD && <DebugHud />}</>
   );
 }
