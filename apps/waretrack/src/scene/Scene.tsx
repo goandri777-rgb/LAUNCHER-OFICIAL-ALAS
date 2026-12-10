@@ -29,6 +29,7 @@ import { Batch, TOY_METAL, TOY_ROUGH, UNIT_PLANE, basicMat, lamMat, setCheap, se
 import { Blob, Bollard, Box, Cyl, Dumpster, ForkliftModel, PAL, PalletModel, Pin, Plane, RB, REG, Round, SelectBox, TruckModel, rigForklift, rigTruck, setHeadOn } from './models';
 import { type DockState, dockStateOf, PHASE_LABEL, SIM, depotFade, depotNow, isRest, opForklifts, restBlending, restW, simNow, transitSim, transitsOf, truckDrive, truckSim, useSimPlaying } from './sim';
 import { MapTag } from './tag';
+import { PfPiece, usePf } from './polyfork';
 import { Warehouse as WarehouseIcon } from 'lucide-react';
 import { DOCK_GAP, K, enclosure, yardD, CROSS, CROSS_W, ROAD_Z, SITE_BACK, TOWER_DX, TOWER_DZ, lotSides, TOY, WALK, mainProf, planOf, poseOn, propBox, roundIsland, roundPave, siteBoxes, siteGeo, toWorld, transitRoute, type Box as SiteBox, type SiteGeo } from './yard';
 import { DockCanopy, GableRoof, Ribs, WaterTower, roofRise, styleOf } from './architecture';
@@ -180,9 +181,12 @@ function DockLed({ state }: { state: () => DockState }) {
 }
 
 /** Rampa de acceso de la Central (piso a nivel de andén): ancho, largo y centro x respecto de la puerta de personal. */
+/** topes de Luque-Sanber: amarillos como antes (la goma del modelo es negra) */
+const BUMP_YELLOW = { '#1F2937': C.yellow, '#2B3445': '#D9A70F' };
 function Building({ W, gs, tower, interior, lo, docksOpen, dockState, onPick, onDock, sel }: { dockState: (i: number) => DockState; W: Warehouse; gs: 1 | -1; tower: SiteGeo['tower']; interior: boolean; lo: boolean; docksOpen: (i: number) => boolean; onPick: () => void; onDock: (i: number) => void; sel: string | null }) {
   const { w, d, h } = W.layout.building; const t = 0.4; const low = 1.4; const style = styleOf(W);
   const toy = isToy(W); // estilo juguete: colores planos y relieve real en lugar de texturas
+  const pfShelter = usePf('dock-shelter'), pfLev = usePf('dock-leveller'), pfBump = usePf('dock-bumper'); // piezas de muelle Polyfork (piloto)
   const wallP = (m: THREE.Texture) => (toy ? { color: TP.blue, rough: TOY_R } : { map: m, rough: 0.45, metal: 0.2 });
   const whiteP = toy ? { color: TP.white, rough: TOY_R } : { map: undefined as THREE.Texture | undefined, rough: 0.5 };
   const trim = WHITE; // remates blancos sobre la chapa azul (estilo maqueta)
@@ -274,18 +278,19 @@ function Building({ W, gs, tower, interior, lo, docksOpen, dockState, onPick, on
           <group key={i} position={[x, 0, d / 2]} scale={K} onClick={e => { e.stopPropagation(); onDock(i + 1); }}>
             <Box p={[0, 4.35, 0.32]} s={[4.5, 0.55, 0.5]} color={BLUE} />
             {[-1, 1].map(s => <Box key={s} p={[s * 2.05, 2.2, 0.32]} s={[0.42, 4.4, 0.5]} color={BLUE} />)}
-            {[-1, 1].map(s => <Box key={'sh' + s} p={[s * 1.78, 2.4, 0.72]} s={[0.18, 3.4, 0.44]} color="#55607A" cast={false} />)}
-            <Box p={[0, 4.02, 0.72]} s={[3.7, 0.22, 0.44]} color="#55607A" cast={false} />
+            {pfShelter ? <PfPiece m={pfShelter} p={[0, 2.1, 0.72]} s={[3.74, 4.2, 0.44]} /> : <>
+              {[-1, 1].map(s => <Box key={'sh' + s} p={[s * 1.78, 2.4, 0.72]} s={[0.18, 3.4, 0.44]} color="#55607A" cast={false} />)}
+              <Box p={[0, 4.02, 0.72]} s={[3.7, 0.22, 0.44]} color="#55607A" cast={false} /></>}
             {!interior && <Box p={[0, 2.0, -0.05]} s={[3.6, 4.0, 0.05]} color="#4A5570" cast={false} />}
             {/* andén: con el piso elevado, el nivelador queda a ras del piso (a la altura de la caja) y los topes debajo */}
             {Lk > 0 ? <>
               <Box p={[0, (0.144 - Lk) / 2, 1.05]} s={[3.6, Lk + 0.144, 1.7]} color="#D3DAE5" />
-              <Box p={[0, 0.16, 1.05]} s={[2.4, 0.03, 1.6]} color="#AEB8C7" cast={false} />
-              {[-1.55, 1.55].map(s => <Box key={'yb' + s} p={[s, -0.42, 1.93]} s={[0.4, 0.9, 0.22]} color="#1F2937" cast={false} />)}
+              {pfLev ? <PfPiece m={pfLev} p={[0, 0.07, 1.05]} s={[2.6, 0.2, 1.62]} /> : <Box p={[0, 0.16, 1.05]} s={[2.4, 0.03, 1.6]} color="#AEB8C7" cast={false} />}
+              {[-1.55, 1.55].map(s => pfBump ? <PfPiece key={'yb' + s} m={pfBump} p={[s, -0.42, 1.93]} s={[0.9, 0.4, 0.22]} rot={[0, 0, Math.PI / 2]} /> : <Box key={'yb' + s} p={[s, -0.42, 1.93]} s={[0.4, 0.9, 0.22]} color="#1F2937" cast={false} />)}
             </> : <>
               {/* depósito a nivel del piso (Luque-Sanber, pedido del usuario): sin bloque de andén, chapa al ras y topes en la pared */}
-              <Box p={[0, 0.03, 1.05]} s={[3.6, 0.06, 1.7]} color="#AEB8C7" cast={false} />
-              {[-1.55, 1.55].map(s => <Box key={'yb' + s} p={[s * 1.15, 0.5, 0.55]} s={[0.4, 0.8, 0.22]} color={C.yellow} cast={false} />)}
+              {pfLev ? <PfPiece m={pfLev} p={[0, 0.03, 1.05]} s={[3.6, 0.06, 1.7]} /> : <Box p={[0, 0.03, 1.05]} s={[3.6, 0.06, 1.7]} color="#AEB8C7" cast={false} />}
+              {[-1.55, 1.55].map(s => pfBump ? <PfPiece key={'yb' + s} m={pfBump} p={[s * 1.15, 0.5, 0.55]} s={[0.8, 0.4, 0.22]} rot={[0, 0, Math.PI / 2]} swap={BUMP_YELLOW} /> : <Box key={'yb' + s} p={[s * 1.15, 0.5, 0.55]} s={[0.4, 0.8, 0.22]} color={C.yellow} cast={false} />)}
             </>}
             <mesh geometry={UNIT_PLANE} material={stdMat({ map: numberTex(i + 1), rough: 0.4 })} position={[0, 4.36, 0.58]} scale={[0.5, 0.5, 1]} />
             {!interior && <DockDoor open={() => docksOpen(i)} toy={toy} />}
