@@ -113,8 +113,24 @@ function QualityGovernor({ tier, setTier }: { tier: number; setTier: (t: number)
 }
 
 /* ───────── Instancias ───────── */
-function Boxes({ items, geo, map, onClick, onHover, cast = true, rough = 0.75, metal = 0.02 }: { items: IBox[]; geo?: THREE.BufferGeometry; map?: THREE.Texture; onClick?: (i: number, e: ThreeEvent<MouseEvent>) => void; onHover?: (i: number | null) => void; cast?: boolean; rough?: number; metal?: number }) {
-  const ref = useRef<THREE.InstancedMesh>(null);
+const POP_O = new THREE.Object3D();
+/** Rebote elástico de las cajas al aparecer (fase 3). */
+const POP_EASE = gsap.parseEase('elastic.out(1, 0.55)');
+/** pop: cada vez que cambia a un valor verdadero, las cajas aparecen desde el piso con rebote elástico y escalonadas,
+ *  después de popDelay s (al entrar a un depósito: cuando la cámara ya casi llegó). Avanza por cuadros con paso máximo
+ *  de 0,1 s: armar el depósito traba la escena un instante y con la hora real la animación se saltaba entera. */
+function Boxes({ items, geo, map, onClick, onHover, cast = true, rough = 0.75, metal = 0.02, pop, popDelay = 0.3 }: { items: IBox[]; geo?: THREE.BufferGeometry; map?: THREE.Texture; onClick?: (i: number, e: ThreeEvent<MouseEvent>) => void; onHover?: (i: number | null) => void; cast?: boolean; rough?: number; metal?: number; pop?: boolean; popDelay?: number }) {
+  const ref = useRef<THREE.InstancedMesh>(null); const inv = useThree(s => s.invalidate);
+  const anim = useRef<number | null>(null); // tiempo de la animación (s; negativo = esperando)
+  useEffect(() => { if (!pop || reduced() || !items.length) return; anim.current = -popDelay; inv(); }, [pop]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFrame((_, delta) => {
+    const m = ref.current; if (anim.current === null || !m) return;
+    const t = (anim.current += Math.min(delta, 0.1)), n = items.length, step = Math.min(0.035, 0.7 / n), dur = 0.75; const o = POP_O;
+    items.forEach((b, i) => { const k = Math.max(0, Math.min(1, (t - i * step) / dur)); const s = k <= 0 ? 0.0001 : k >= 1 ? 1 : Math.max(0.0001, POP_EASE(k));
+      o.position.set(b.x, b.y - b.sy / 2 + (b.sy * s) / 2, b.z); o.scale.set(b.sx * s, b.sy * s, b.sz * s); o.rotation.set(0, b.ry || 0, 0); o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
+    m.instanceMatrix.needsUpdate = true;
+    if (t > (n - 1) * step + dur) anim.current = null; else inv();
+  });
   const cheap = useCheap();
   const mat = useMemo(() => cheap ? new THREE.MeshLambertMaterial({ map: map ?? null }) : new THREE.MeshStandardMaterial({ map: map ?? null, roughness: Math.max(rough, TOY_ROUGH), metalness: Math.min(metal, TOY_METAL) }), [map, rough, metal, cheap]);
   useEffect(() => () => mat.dispose(), [mat]);
@@ -592,7 +608,7 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
       {/* camiones estacionados (disponibles o en mantenimiento): no se dibujan detrás del edificio (pedido del usuario, 9 dic 2026); siguen en los datos */}
 
       {baked && <BakedShadows boxes={interior ? shBoxes.slice(1) : shBoxes} rot={g.rot} />}
-      <StockApron W={W} />
+      <StockApron W={W} pop={p.scope === wh} />
       {show && <Showroom W={W} side={show} lo={lo} />}
       <Building W={W} gs={g.gs} tower={g.tower} interior={interior} lo={lo} docksOpen={dockOpen} dockState={dockState} onPick={S('site:' + wh)} onDock={n => p.onSelect(`dock:${wh}:${n}`)} sel={sel} />
       {sel === 'site:' + wh && detail && <SelectBox size={[b.w + 1.5, FL + b.h + 2.5, b.d + 1.5]} center={[0, (FL + b.h + 2.5) / 2, 0]} label={W.name} />}
@@ -627,7 +643,7 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
  *  ni tienen etiqueta). Instanciado: pocas llamadas de dibujo por predio. */
 /** Caja de juguete: aristas bien redondeadas (se escala por instancia). */
 const RB_TOY = new RoundedBoxGeometry(1, 1, 1, 2, 0.14);
-function StockApron({ W }: { W: Warehouse }) {
+function StockApron({ W, pop }: { W: Warehouse; /** al entrar al depósito las cajas aparecen con rebote */ pop: boolean }) {
   const toy = isToy(W);
   const { wood, cartons, areas, blobs } = useMemo(() => apronLayout(W, toy), [W, toy]);
   return <>
@@ -640,7 +656,7 @@ function StockApron({ W }: { W: Warehouse }) {
       {/* sombra de contacto difusa bajo cada pallet (mancha, sin pase extra de render) */}
       {blobs.map(([x, z], k) => <Blob key={'bl' + k} p={[x, 0.055, z]} s={[1.75 * TOY * 1.15, 1.5 * TOY * 1.15]} o={0.55} />)}
     </Batch>
-    {toy ? <><Boxes items={wood} geo={RB_TOY} rough={TOY_R} /><Boxes items={cartons} geo={RB_TOY} rough={TOY_R} /></>
+    {toy ? <><Boxes items={wood} geo={RB_TOY} rough={TOY_R} pop={pop} popDelay={0.85} /><Boxes items={cartons} geo={RB_TOY} rough={TOY_R} pop={pop} popDelay={1.0} /></>
       : <><Boxes items={wood} map={woodTex()} rough={0.85} /><Boxes items={cartons} geo={RB} map={cartonTex()} rough={0.85} /></>}
   </>;
 }
@@ -668,10 +684,10 @@ function SitePin({ p, W, y }: { p: SceneProps; W: Warehouse; y: number }) {
   const wh = W.id; let units = 0; for (const b of p.ds.balances) if (b.warehouseId === wh) units += b.qty;
   const st = p.status[wh]; let over = 0, crit = 0; st?.forEach(s => { if (s === 'SOBRESTOCK') over++; if (s === 'CRITICO') crit++; });
   const name = wh === 'CEN' ? 'Central' : 'Luque-Sanber';
-  return <CrispHtml position={[0, y, 0]} zIndexRange={[40, 0]}><Pop crisp origin="bottom center" items={false}>
+  return <CrispHtml position={[0, y, 0]} zIndexRange={[40, 0]}>
     <MapTag icon={<WarehouseIcon size={17} />} over={`Depósito · ${wh === 'CEN' ? 'WH-01' : 'WH-02'}`} name={name} onClick={() => p.onSelect('site:' + wh)} title={`Entrar a ${W.name}`}
       stats={<><TagStat v={<b className="text-ink-900">{units.toLocaleString('es-PY')} u.</b>} />{over > 0 && <TagStat dot="bg-amber-400" v={`${over} sobrestock`} />}{crit > 0 && <TagStat dot="bg-red-500" v={`${crit} críticos`} />}</>} />
-  </Pop></CrispHtml>;
+  </CrispHtml>;
 }
 
 /* ───────── Mundo: calles, traslados en ruta y recorrido de traslado ───────── */
@@ -944,7 +960,7 @@ function CameraRig({ cmd, home, onSave, panel = 0, bottom = 0, top = 0, selected
   // el área libre (sin paneles) es la que se encuadra: se corre el centro óptico
   useEffect(() => { const ox = wide ? panel / 2 : 0, oy = wide ? (bottom - top) / 2 : 0; cam.setViewOffset(size.width, size.height, ox, oy, size.width, size.height); cam.updateProjectionMatrix(); invalidate(); return () => { cam.clearViewOffset(); }; }, [cam, size.width, size.height, panel, bottom, top, wide, invalidate]);
   useFrame(() => {
-    if (pend.current) { const o = REG.get('__sel'); if (o) { pend.current = false; const kind = selected?.split(':')[0]; const f = kind === 'loc' || kind === 'pend' ? 2.4 : kind === 'fork' ? 2.3 : kind === 'truck' ? 1.8 : kind === 'dock' ? 1.5 : 1.25; const moving = kind === 'truck' || kind === 'fork';
+    if (pend.current) { const o = REG.get('__sel'); if (o) { pend.current = false; const kind = selected?.split(':')[0]; const f = kind === 'fab' ? 2.1 : kind === 'loc' || kind === 'pend' ? 2.4 : kind === 'fork' ? 2.3 : kind === 'truck' ? 1.8 : kind === 'dock' ? 1.5 : 1.25; const moving = kind === 'truck' || kind === 'fork';
         go(() => o.getWorldPosition(new THREE.Vector3()).setY(0), Math.max(zoomNow(), H.zoom * f), 1.5, 0, moving ? closeFor(H.dir ?? ISO) : undefined, moving ? () => { follow.current = o.getWorldPosition(new THREE.Vector3()).setY(0); } : undefined); } else invalidate(); }
     const fl = follow.current; const c = ctl.current;
     if (fl && c && !tw.current) {
@@ -1045,7 +1061,7 @@ export function WarehouseScene(p: SceneProps) {
       {p.ds.warehouses.map(W => <Site key={W.id} p={ps} W={W} detail={p.scope === W.id} actors={!single || p.scope === W.id} g={geo[W.id]} forkMap={forkMap} baked={T.shadow === 0} />)}
       <Streets plan={plan} geo={geo} />
       <StreetLamps plan={plan} geo={geo} warehouses={p.ds.warehouses} />
-      <Props plan={plan} pins={!single} mode={p.ds.mode} ds={p.ds} />
+      <Props plan={plan} pins={!single} mode={p.ds.mode} ds={p.ds} onSelect={p.onSelect} selected={p.selected} />
       <TransitTrucks ds={p.ds} sel={p.selected} onSelect={p.onSelect} />
       {route && <Route r={route} />}
       <CameraRig cmd={p.cmd} home={home} onSave={v => saveCamView(p.scope, v)} panel={p.panelRight} bottom={p.panelBottom} top={p.panelTop} selected={p.selected} routeFrame={routeFrame} />

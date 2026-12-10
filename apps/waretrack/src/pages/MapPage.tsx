@@ -17,7 +17,7 @@ import type { WarehouseId, Transfer, Truck as TruckT, Dataset } from '../domain/
 import { TRANSFER_STATUS, WORK_STATUS } from '../domain/types';
 import { Btn, StatusBadge, cov, gs, n0, n1, rot, whName, inputCls, Pill } from '../ui/kit';
 import { useUser } from '../data/store';
-import { CLEAR, EASE, revealBlocks, Count, Enter, Meter, gsap, reduced, useGSAP, useSlidePill } from '../ui/motion';
+import { CLEAR, EASE, revealBlocks, Count, Enter, Meter, gsap, reduced, useBump, useGSAP, useSlidePill } from '../ui/motion';
 import { simStats, PHASE_LABEL, PHASE_TONE, inWords, opForklifts, truckSim, useSimTick, useSimPlaying, useSimSpeed, simPlay, simPause, simRestart, simSetSpeed, SPEEDS } from '../scene/sim';
 
 const FILTERS: StockStatus[] = ['SOBRESTOCK', 'BAJA', 'SIN_MOVIMIENTO', 'ALTA', 'CRITICO'];
@@ -98,6 +98,8 @@ export function MapPage({ active = true }: { active?: boolean }) {
     set({ mapSel: k });
   };
   useEffect(() => { if (!active) set({ mapSel: null }); }, [active, set]);
+  const prevSel = useRef(sel);
+  useEffect(() => { const was = prevSel.current; prevSel.current = sel; if (was?.startsWith('fab:') && !sel && scope === 'ALL') setCmd(c => ({ n: c.n + 1, kind: 'reset' })); }, [sel, scope]);
   useEffect(() => () => set({ mapSel: null }), [set]);
   const single = scope !== 'ALL';
   const side = useRef<HTMLElement>(null); const root = useRef<HTMLDivElement>(null);
@@ -108,6 +110,7 @@ export function MapPage({ active = true }: { active?: boolean }) {
   }, { dependencies: [active] });
   const toggle = (s: StockStatus) => setVisible(v => { const n = new Set(v ?? []); n.has(s) ? n.delete(s) : n.add(s); return n.size ? n : null; });
   const panelKey = sel ?? (single ? 'site' : 'all');
+  useEffect(() => { side.current?.scrollTo({ top: 0 }); }, [panelKey]); // cada panel empieza arriba (no hereda el scroll del anterior)
   // panel de stock: lo abre "Ver stock" (stock ERP del almacén; sin planilla, el del sistema si lo pide). Cerrarlo deja la
   // vista del depósito; "Mapa" vuelve a la vista general mientras la cámara se aleja
   const [sheet, setSheet] = useState<{ site: ErpView; legacy?: boolean } | null>(null);
@@ -168,6 +171,7 @@ function Inspector({ k, onClose }: { k: string; onClose: () => void }) {
   if (kind === 'fork') return <ForkPanel id={k.split(':')[1]} onClose={onClose} />;
   if (kind === 'dock') return <DockPanel wh={k.split(':')[1] as WarehouseId} n={+k.split(':')[2]} onClose={onClose} />;
   if (kind === 'site') return <SitePanel wh={k.split(':')[1] as WarehouseId} />;
+  if (kind === 'fab') return <FactoryPanel id={k.slice(4)} onClose={onClose} />;
   return <SelectionPanel k={k} onClose={onClose} />;
 }
 function Head({ icon, over, title, sub, onClose }: { icon: React.ReactNode; over: string; title: string; sub?: React.ReactNode; onClose: () => void }) {
@@ -243,6 +247,46 @@ function DockPanel({ wh, n, onClose }: { wh: WarehouseId; n: number; onClose: ()
   </div>;
 }
 
+/** Tablero de la fábrica (pedido del usuario, 10 dic 2026): mismo lugar y lenguaje que el panel de un depósito.
+ *  Datos reales del almacén SAP LDFA (planilla STOCK): conteos, unidades de medida (cada una con su total, nunca
+ *  sumadas entre sí) y los materiales con cantidad bloqueada. Sin planilla, lo dice (no se inventan números). */
+function FactoryPanel({ id, onClose }: { id: string; onClose: () => void }) {
+  const ds = useStore(s => s.ds); const openStock = useContext(OpenStock);
+  const props = useMemo(() => planOf(ds).props ?? [], [ds]); const f = props.find(p => p.id === id);
+  const snap = useErpStock(s => s.snap); const rows = useMemo(() => erpRowsOf(snap, 'FAB'), [snap]); const sum = useMemo(() => erpSummary(rows), [rows]);
+  const blocked = useMemo(() => rows.filter(r => (r.blocked ?? 0) > 0).sort((a, b) => (b.blocked ?? 0) - (a.blocked ?? 0)).slice(0, 5), [rows]);
+  const demo = ds.mode === 'demo';
+  if (!f) return null;
+  const name = props.filter(p => p.kind === 'fabrica').length > 1 ? propName(f, props) : 'Fábrica';
+  const q = (v: number) => v.toLocaleString('es-PY', { maximumFractionDigits: 2 });
+  return <div className="p-4">
+    <div className="mb-3 flex items-center justify-between gap-2">
+      <button onClick={onClose} className="flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-[12px] font-bold text-brand-600 hover:bg-brand-50"><ArrowLeft size={14} />Vista general</button>
+      <button onClick={() => openStock('FAB')} title={`Stock ERP · almacén ${ERP_SITES.FAB.code}`} className="flex items-center gap-1.5 rounded-lg bg-brand-600 px-2.5 py-1.5 text-[12px] font-bold text-white transition hover:bg-brand-700 active:scale-95"><Table2 size={14} />Ver stock</button>
+    </div>
+    <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl wt-icon text-brand-600"><Factory size={20} /></span><div><div className="text-[10.5px] font-bold uppercase tracking-wide text-brand-600">Almacén de fábrica · SAP {ERP_SITES.FAB.code}</div><div className="text-[17px] font-extrabold text-ink-900">{name}</div><div className="text-[11.5px] text-ink-500">{snap ? <>Planilla {snap.fileName} · {new Date(snap.loadedAt).toLocaleDateString('es-PY')}</> : 'Sin planilla STOCK cargada'}</div></div></div>
+    {rows.length ? <>
+      <div className="mt-3 flex flex-wrap gap-1.5"><Pill tone="brand">{n0(sum.units.length)} unidades de medida</Pill>{sum.blocked > 0 && <Pill tone="red">{sum.blocked} con bloqueo</Pill>}</div>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <Stat l="Materiales" v={n0(sum.materials)} s="códigos con stock" />
+        <Stat l="Filas" v={n0(sum.rows)} s={sum.rows !== sum.materials ? 'por lote' : 'una por material'} />
+        <Stat l="Con ubicación" v={`${Math.round((sum.located / sum.rows) * 100)} %`} bar={sum.located / sum.rows} s={`${n0(sum.located)} de ${n0(sum.rows)} filas`} />
+        <Stat l="Con bloqueo" v={n0(sum.blocked)} s="filas" />
+      </div>
+      <div className="mt-4 flex items-center justify-between text-[13px] font-bold text-ink-900">Libre utilización por unidad<span className="text-[11px] font-semibold text-ink-400">no se suman entre sí</span></div>
+      <div className="mt-1 divide-y divide-ink-100">{sum.units.slice(0, 6).map(u => <div key={u.unit} className="flex items-center justify-between gap-2 py-1.5 text-[12.5px]">
+        <span className="flex items-center gap-2"><b className="w-10 font-mono text-[11.5px] text-brand-700">{u.unit}</b><span className="text-ink-500">{n0(u.rows)} filas</span></span><b className="tabular-nums text-ink-900">{q(u.free)} {u.unit}</b></div>)}</div>
+      {blocked.length > 0 && <>
+        <div className="mt-4 text-[13px] font-bold text-ink-900">Materiales con bloqueo</div>
+        <div className="mt-1 divide-y divide-ink-100">{blocked.map(r => <div key={r.sourceRow} className="flex items-center gap-2 py-2">
+          <span className="min-w-0 flex-1"><span className="block truncate text-[12.5px] font-semibold text-ink-900">{r.description || r.material}</span><span className="block font-mono text-[10.5px] text-ink-400">{r.material}{r.lot ? ` · ${r.lot}` : ''}</span></span>
+          <b className="shrink-0 text-[12px] tabular-nums text-red-600">{q(r.blocked ?? 0)} {r.unit}</b></div>)}</div>
+      </>}
+    </> : <div className="mt-4 rounded-xl bg-ink-50 p-3 text-[12px] text-ink-600 ring-1 ring-ink-100">{snap ? `La planilla no tiene filas del almacén ${ERP_SITES.FAB.code}.` : <>Cargá la planilla STOCK desde <b>Ver stock</b> para ver el almacén {ERP_SITES.FAB.code}.</>}</div>}
+    {demo && <div className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200">DEMO · los camiones y autoelevadores de la fábrica son una simulación; el stock es el de la planilla.</div>}
+  </div>;
+}
+
 function useWhCtx(wh: WarehouseId) { const ds = useStore(s => s.ds); const period = usePeriod(); return useMemo(() => makeCtx(ds, wh, period), [ds, wh, period]); }
 
 function SitePanel({ wh }: { wh: WarehouseId }) {
@@ -252,6 +296,7 @@ function SitePanel({ wh }: { wh: WarehouseId }) {
   const locs = ds.locations.filter(l => l.warehouseId === wh).length; const used = new Set(ds.balances.filter(b => b.warehouseId === wh && b.locationId).map(b => b.locationId)).size;
   const pend = ds.balances.filter(b => b.warehouseId === wh && !b.locationId).reduce((a, b) => a + b.qty, 0);
   useSimTick(ds.mode === 'demo'); const docks = simStats(ds, wh).busy; // mismo criterio que la barra de arriba y las luces de muelle
+  const dockBump = useBump<HTMLSpanElement>(docks); // llega o se va un camión: la pastilla "late" (las tarjetas reaccionan a la escena)
   const top = [...as].sort((a, b) => (b.value ?? 0) - (a.value ?? 0)).slice(0, 5);
   const lifts = ds.forklifts.filter(f => f.warehouseId === wh);
   const over = as.filter(a => a.status === 'SOBRESTOCK').length, crit = as.filter(a => a.status === 'CRITICO').length;
@@ -262,7 +307,7 @@ function SitePanel({ wh }: { wh: WarehouseId }) {
         <button onClick={() => openStock(wh)} title={`Stock ERP · almacén ${ERP_SITES[wh].code}`} className="flex items-center gap-1.5 rounded-lg bg-brand-600 px-2.5 py-1.5 text-[12px] font-bold text-white transition hover:bg-brand-700 active:scale-95"><Table2 size={14} />Ver stock</button>
       </div>
       <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl wt-icon text-brand-600"><BoxesIcon size={20} /></span><div><div className="text-[10.5px] font-bold uppercase tracking-wide text-brand-600">Depósito · {wh === 'CEN' ? 'WH-01' : 'WH-02'}</div><div className="text-[17px] font-extrabold text-ink-900">{W.name}</div><div className="text-[11.5px] text-ink-500">{W.address}</div></div></div>
-      <div className="mt-3 flex flex-wrap gap-1.5"><Pill tone="green">Operativo</Pill><Pill>{docks}/{W.layout.docks} muelles ocupados</Pill>{over > 0 && <Pill tone="amber">{over} con sobrestock</Pill>}{crit > 0 && <Pill tone="red">{crit} críticos</Pill>}</div>
+      <div className="mt-3 flex flex-wrap gap-1.5"><Pill tone="green">Operativo</Pill><span ref={dockBump} className="inline-flex"><Pill tone={docks ? 'brand' : 'slate'} live={docks > 0}>{docks}/{W.layout.docks} muelles ocupados</Pill></span>{over > 0 && <Pill tone="amber">{over} con sobrestock</Pill>}{crit > 0 && <Pill tone="red">{crit} críticos</Pill>}</div>
       <div className="mt-3 grid grid-cols-2 gap-2">
         <Stat l="Unidades en stock" v={n0(units)} bar={locs ? used / locs : 0} s={`${used}/${locs} ubicaciones`} />
         <Stat l="Valor a costo" v={gs(value)} s={as.some(a => a.value === null) ? 'hay productos sin valorizar' : 'todo valorizado'} />
@@ -308,8 +353,10 @@ function OverviewPanel() {
       <div className="mt-3 flex items-baseline gap-1.5"><b className="text-[20px] font-extrabold leading-none tabular-nums tracking-tight text-ink-900"><Count v={r.units} fmt={n0} /></b><span className="text-[11.5px] font-semibold text-ink-400">unidades</span></div>
       <div className="mt-2.5 divide-y divide-ink-100 border-t border-ink-100">{kv('Valor a costo', gs(r.value))}{kv('Sobrestock', r.over ? `${r.over} · ${gs(r.overV)}` : 'Ninguno', r.over ? '#F97316' : undefined)}{kv('Críticos', r.crit ? r.crit : 'Ninguno', r.crit ? '#DC2626' : undefined)}</div>
     </button>)}
-    {fabs.map(f => <div key={f.id} className="mt-2.5 rounded-2xl bg-white p-3.5 ring-1 ring-ink-200">
-      {head(<Factory size={18} />, fabs.length > 1 ? propName(f, props) : 'Fábrica', 'Almacén de fábrica', fe ? <Pill tone="brand">SAP · {ERP_SITES.FAB.code}</Pill> : fab ? <Pill tone="amber">DEMO</Pill> : <Pill>Sin datos</Pill>)}
+    {fabs.map(f => <div key={f.id} role="button" tabIndex={0} onClick={() => set({ mapSel: 'fab:' + f.id })} onKeyDown={e => { if (e.key === 'Enter') set({ mapSel: 'fab:' + f.id }); }}
+      className="group mt-2.5 block w-full cursor-pointer rounded-2xl bg-white p-3.5 text-left ring-1 ring-ink-200 transition duration-300 hover:-translate-y-0.5 hover:shadow-card hover:ring-brand-300">
+      {head(<Factory size={18} />, fabs.length > 1 ? propName(f, props) : 'Fábrica', `Almacén · ${ERP_SITES.FAB.code}`, <span className="flex items-center gap-1.5">{fe ? <Pill tone="brand">SAP · {ERP_SITES.FAB.code}</Pill> : fab ? <Pill tone="amber">DEMO</Pill> : <Pill>Sin datos</Pill>}
+        <span className="flex items-center gap-1 rounded-lg px-1.5 py-1 text-[11px] font-bold text-ink-300 transition duration-300 group-hover:bg-brand-50 group-hover:text-brand-600">Ver<ArrowRight size={13} className="transition duration-300 group-hover:translate-x-0.5" /></span></span>)}
       {fe ? <>
         <div className="mt-3 flex items-baseline gap-1.5"><b className="text-[20px] font-extrabold leading-none tabular-nums tracking-tight text-ink-900"><Count v={fe.materials} fmt={n0} /></b><span className="text-[11.5px] font-semibold text-ink-400">materiales</span></div>
         <div className="mt-2.5 divide-y divide-ink-100 border-t border-ink-100">{kv('Filas (por lote)', n0(fe.rows))}{kv('Con bloqueo', fe.blocked ? fe.blocked : 'Ninguno', fe.blocked ? '#DC2626' : undefined)}</div>
@@ -318,7 +365,7 @@ function OverviewPanel() {
         {fab && <div className="mt-2.5 divide-y divide-ink-100 border-t border-ink-100">{kv('Valor a costo', gs(fab.value))}{kv('Sobrestock', fab.over ? `${fab.over} · ${gs(fab.overV)}` : 'Ninguno', fab.over ? '#F97316' : undefined)}{kv('Críticos', fab.crit ? fab.crit : 'Ninguno', fab.crit ? '#DC2626' : undefined)}</div>}
         <p className="mt-1.5 text-[11px] text-ink-400">{fab ? 'Datos de ejemplo. ' : ''}Cargá la planilla STOCK para ver el almacén {ERP_SITES.FAB.code}.</p>
       </>}
-      <button onClick={() => openStock('FAB')} title={`Stock ERP · almacén ${ERP_SITES.FAB.code}`} className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl bg-brand-50 py-2 text-[12px] font-bold text-brand-700 ring-1 ring-brand-100 transition hover:bg-brand-100 active:scale-[.98]"><Table2 size={14} />Ver stock</button>
+      <button onClick={e => { e.stopPropagation(); openStock('FAB'); }} title={`Stock ERP · almacén ${ERP_SITES.FAB.code}`} className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl bg-brand-50 py-2 text-[12px] font-bold text-brand-700 ring-1 ring-brand-100 transition hover:bg-brand-100 active:scale-[.98]"><Table2 size={14} />Ver stock</button>
     </div>)}
   </div>;
 }

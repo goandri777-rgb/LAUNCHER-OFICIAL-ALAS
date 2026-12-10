@@ -12,12 +12,11 @@ import { dispatcher, keepAhead, simTrucks } from './dispatch';
 import { Batch } from './batch';
 import { CrispHtml } from './crisp';
 import { Factory as FactoryIcon } from 'lucide-react';
-import { Box, Cyl, ForkliftModel, HeadLights, LiveWheel, PAL, Plane, Round, TruckModel, rigForklift, rigTruck, setHeadOn } from './models';
+import { Box, Cyl, ForkliftModel, HeadLights, LiveWheel, PAL, Plane, REG, Round, TruckModel, rigForklift, rigTruck, setHeadOn } from './models';
 import { useFrame } from '@react-three/fiber';
 import { simNow } from './sim';
 import { live, truckNear } from './traffic';
 import { plan as maneuver, type Step } from './maneuver';
-import { Pop } from '../ui/motion';
 import { MapTag, TagStat } from './tag';
 import { factoryStock } from '../domain/factory';
 import { ERP_SITES, erpRowsOf, useErpStock } from '../data/erpStock';
@@ -32,8 +31,9 @@ const whiteP = (len: number) => (TOY_FAB ? { color: TP.white, rough: TOY_R } : {
 
 const GLASS = '#86ABF5', SLAB = '#F6F8FC';
 
-/** pins: cartel de cada almacén de fábrica (solo en la vista general, como los de los depósitos). */
-export function Props({ plan, pins = false, mode = 'real', ds }: { plan: SitePlan; pins?: boolean; mode?: 'demo' | 'real'; ds?: Dataset }) {
+/** pins: cartel de cada almacén de fábrica (solo en la vista general, como los de los depósitos). Tocarlo selecciona
+ *  'fab:<id>' (pedido del usuario, 10 dic 2026): la cámara se acerca a la fábrica y el panel muestra su tablero. */
+export function Props({ plan, pins = false, mode = 'real', ds, onSelect, selected }: { plan: SitePlan; pins?: boolean; mode?: 'demo' | 'real'; ds?: Dataset; onSelect?: (k: string) => void; selected?: string | null }) {
   const ps = plan.props ?? []; if (!ps.length) return null;
   // piso gris dentro de las murallas (pedido del usuario, 9 dic 2026): el rectángulo que encierran; afuera queda blanco
   const enc = enclosure(plan);
@@ -47,7 +47,9 @@ export function Props({ plan, pins = false, mode = 'real', ds }: { plan: SitePla
       </group>))}
     </Batch>
     {ps.filter(p => p.kind === 'fabrica').map(p => <group key={'v' + p.id} position={[p.x, 0, p.z]} rotation={[0, propRot(p, plan), 0]}><FactoryFleet w={p.w} d={p.d} lv={propLevel(p)} demo={mode === 'demo'} access={mode === 'demo' ? factoryAccess(p, plan) : null} ds={ds} place={{ x: p.x, z: p.z, rot: propRot(p, plan) }} />
-      {pins && <FactoryPin p={p} mode={mode} name={propName(p, ps).replace('Almacén de fábrica', 'Fábrica')} />}</group>)}
+      {pins && <FactoryPin p={p} mode={mode} name={propName(p, ps).replace('Almacén de fábrica', 'Fábrica')} onClick={onSelect ? () => onSelect('fab:' + p.id) : undefined} />}</group>)}
+    {/* ancla de la selección: la cámara vuela al centro de la fábrica elegida */}
+    {ps.filter(p => p.kind === 'fabrica' && selected === 'fab:' + p.id).map(p => <group key={'sel' + p.id} position={[p.x, 0, p.z]} userData={{ noMerge: true }} ref={el => { if (el) REG.set('__sel', el); }} />)}
   </>;
 }
 
@@ -624,13 +626,13 @@ function FactoryOps({ w, d, lv, access, ds, place }: { w: number; d: number; lv:
 
 /** Cartel del almacén de fábrica: mismo lenguaje que el de los depósitos, pero mínimo (ícono, tipo y nombre).
  *  Con la planilla STOCK cargada muestra cuántos materiales tiene el almacén SAP LDFA; sin ella, DEMO o "Sin datos". */
-function FactoryPin({ p, name, mode }: { p: PlanProp; name: string; mode: 'demo' | 'real' }) {
+function FactoryPin({ p, name, mode, onClick }: { p: PlanProp; name: string; mode: 'demo' | 'real'; onClick?: () => void }) {
   const { bz, h, bd, HL, PH } = factoryLayout(p.w, p.d, propLevel(p));
   const snap = useErpStock(s => s.snap); const mats = useMemo(() => new Set(erpRowsOf(snap, 'FAB').map(r => r.material)).size, [snap]); const st = mats ? null : factoryStock(mode);
-  return <CrispHtml position={[0, HL + PH + h + bd * 0.06 + 6, bz]} zIndexRange={[40, 0]}><Pop crisp origin="bottom center" items={false} className="pointer-events-none">
-    <MapTag icon={<FactoryIcon size={17} />} over="Almacén de fábrica" name={name} demo={!!st}
+  return <CrispHtml position={[0, HL + PH + h + bd * 0.06 + 6, bz]} zIndexRange={[40, 0]}>
+    <MapTag icon={<FactoryIcon size={17} />} over="Almacén de fábrica" name={name} demo={!!st} onClick={onClick} title={`Ver ${name}`}
       stats={mats ? <TagStat v={<b className="text-ink-900">{mats.toLocaleString('es-PY')} materiales · {ERP_SITES.FAB.code}</b>} /> : st ? <><TagStat v={<b className="text-ink-900">{st.units.toLocaleString('es-PY')} u.</b>} />{st.over > 0 && <TagStat dot="bg-amber-400" v={`${st.over} sobrestock`} />}{st.crit > 0 && <TagStat dot="bg-red-500" v={`${st.crit} críticos`} />}</> : <TagStat v="Sin datos" />} />
-  </Pop></CrispHtml>;
+  </CrispHtml>;
 }
 
 /** Vehículos del almacén de fábrica: camión ALAS en un muelle, playo con caños en otro y montacargas trabajando. */

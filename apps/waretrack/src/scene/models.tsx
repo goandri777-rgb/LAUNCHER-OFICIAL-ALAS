@@ -7,6 +7,7 @@ import { useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three-stdlib';
 import { WheelAnchor } from './wheels';
+import { simNow } from './sim';
 import { Batch, UNIT_BOX, UNIT_PLANE, basicMat, lamMat, stdMat, unitCyl, unitSphere, type MP } from './batch';
 import { gsap, Pop, reduced } from '../ui/motion';
 import { blobTex, cartonTex, carrierTex, containerTex, crateTex, trailerTex, woodTex } from './textures';
@@ -82,17 +83,33 @@ const WHEELBASE = 5.75, WHEEL_R = 0.56;
 /** Mueve las ruedas de un camión con rig (TruckModel/Flatbed con rig): las delanteras doblan según cuánto cambia el
  *  rumbo por metro recorrido (bicicleta: tan δ = L·κ) y todas giran según lo que avanzó. Llamar cada cuadro después de
  *  ubicar el grupo (x, z, h en el mundo; el grupo escalado por sc). */
+/** Cabeceo de la carrocería (fase 3): al frenar baja la trompa, al acelerar se agacha la cola, y al parar vuelve con un
+ *  pequeño rebote (resorte amortiguado). Estado puro para poder probarlo: v = velocidad con signo (+ adelante), p =
+ *  ángulo (rad, + = trompa abajo), w = velocidad angular. Tope ±2,3° (juguete: se nota sin parecer roto). */
+export interface Pitch { v: number; p: number; w: number }
+export const PITCH_MAX = 0.04;
+export function pitchStep(s: Pitch, sd: number, dt: number) {
+  if (dt <= 0) return;
+  const h = Math.min(dt, 0.1); const v = sd / dt; const acc = (v - s.v) / dt;
+  s.v += (v - s.v) * Math.min(1, h * 12); // velocidad suavizada: la derivada de la posición por cuadro es ruidosa
+  const target = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, -acc * 0.35)); // el simulador frena y arranca suave: con esta ganancia se nota (~1-2°)
+  const W = 9, Z = 0.42; // resorte: ω y amortiguamiento (subamortiguado → un rebote corto)
+  for (let t = h; t > 1e-6; t -= 1 / 120) { const k = Math.min(t, 1 / 120); s.w += (-W * W * (s.p - target) - 2 * Z * W * s.w) * k; s.p += s.w * k; }
+  if (Math.abs(s.p) > PITCH_MAX * 1.4) { s.p = Math.sign(s.p) * PITCH_MAX * 1.4; s.w = 0; }
+}
+type Rig = { x: number; z: number; h: number; d: number; a: number; t: number; pt: Pitch; steer: THREE.Object3D[]; roll: THREE.Object3D[]; body: THREE.Object3D | null };
 export function rigTruck(G: THREE.Object3D, x: number, z: number, h: number, sc: number) {
-  const u = G.userData as { rig?: { x: number; z: number; h: number; d: number; a: number; steer: THREE.Object3D[]; roll: THREE.Object3D[] } };
-  if (!u.rig) { const steer: THREE.Object3D[] = [], roll: THREE.Object3D[] = []; G.traverse(o => { if (o.name === 'steer') steer.push(o); else if (o.name === 'roll') roll.push(o); }); u.rig = { x, z, h, d: 0, a: 0, steer, roll }; return; }
-  const r = u.rig; const dx = x - r.x, dz = z - r.z; const ds = Math.hypot(dx, dz);
-  if (ds > 6) { r.x = x; r.z = z; r.h = h; return; } // salto (vuelve a empezar el ciclo): no se calcula giro
+  const u = G.userData as { rig?: Rig };
+  if (!u.rig) { const steer: THREE.Object3D[] = [], roll: THREE.Object3D[] = []; G.traverse(o => { if (o.name === 'steer') steer.push(o); else if (o.name === 'roll') roll.push(o); }); u.rig = { x, z, h, d: 0, a: 0, t: simNow(), pt: { v: 0, p: 0, w: 0 }, steer, roll, body: G.getObjectByName('sprung') ?? null }; return; }
+  const r = u.rig; const dx = x - r.x, dz = z - r.z; const ds = Math.hypot(dx, dz); const now = simNow(); const dt = now - r.t; r.t = now;
+  if (ds > 6) { r.x = x; r.z = z; r.h = h; r.pt.v = r.pt.p = r.pt.w = 0; if (r.body) r.body.rotation.x = 0; return; } // salto (vuelve a empezar el ciclo): no se calcula giro
   const sd = (dx * Math.sin(h) + dz * Math.cos(h)) >= 0 ? ds : -ds; // + adelante, − marcha atrás
   if (ds > 1e-4) { const k = Math.atan2(Math.sin(h - r.h), Math.cos(h - r.h)) / sd; const target = Math.max(-0.7, Math.min(0.7, Math.atan(WHEELBASE * sc * k)));
     r.d += (target - r.d) * 0.25; r.a += sd / (WHEEL_R * sc); }
   r.x = x; r.z = z; r.h = h;
   for (const o of r.steer) o.rotation.y = r.d;
   for (const o of r.roll) o.rotation.x = r.a;
+  if (r.body && !reduced()) { pitchStep(r.pt, sd / sc, dt); r.body.rotation.x = r.pt.p; }
 }
 
 /** Ruedas del autoelevador: x, z, radio base (delanteras de tracción, traseras de dirección). */
@@ -177,6 +194,8 @@ export function TruckModel({ brand, carrier, doorsOpen = false, cargo = 0, light
   const trim = brand === 'alas' ? PAL.blueDark : '#D5DCE6';
   return (
     <group>
+      {/* carrocería suspendida: pivote a la altura del chasis, entre los ejes; las ruedas quedan afuera (no cabecean) */}
+      <group name="sprung" position={[0, 0.9, 4.6]}><group position={[0, -0.9, -4.6]}>
       <Batch>
         <Blob p={[0, 0.06, 4.5]} s={[4.6, 12.4]} o={1} /> {/* sobre el piso del patio (0,03) y la demarcación (0,05): antes quedaba tapada */}
         {/* furgón */}
@@ -210,13 +229,14 @@ export function TruckModel({ brand, carrier, doorsOpen = false, cargo = 0, light
           {!rig && <><Wheel p={[-1.05, 0, 0.05]} /><Wheel p={[1.05, 0, 0.05]} /></>}
         </group>
       </Batch>
-      {rig && <>{[1.5, 2.8].map(z => [-1.02, 1.02].map(x => <LiveWheel key={x + '/' + z} p={[x, 0, z]} dual />))}
-        {[-1.05, 1.05].map(x => <LiveWheel key={'f' + x} p={[x, 0, 7.9]} steer />)}</>}
       {lightsRef && <TruckLights lightsRef={lightsRef} />}
       {lightsRef && <HeadLights />}
       {cargo > 0 && <group userData={{ noMerge: true }}>
         {Array.from({ length: Math.min(6, cargo) }).map((_, k) => <group key={k} position={[k % 2 ? 0.58 : -0.58, 1.18, 5.4 - Math.floor(k / 2) * 1.25]}><PalletModel layers={2} seed={k} /></group>)}
       </group>}
+      </group></group>
+      {rig && <>{[1.5, 2.8].map(z => [-1.02, 1.02].map(x => <LiveWheel key={x + '/' + z} p={[x, 0, z]} dual />))}
+        {[-1.05, 1.05].map(x => <LiveWheel key={'f' + x} p={[x, 0, 7.9]} steer />)}</>}
     </group>
   );
 }
