@@ -12,6 +12,7 @@ import { Batch, UNIT_BOX, UNIT_PLANE, basicMat, lamMat, stdMat, unitCyl, unitSph
 import { gsap, Pop, reduced } from '../ui/motion';
 import { blobTex, carrierTex, containerTex, trailerTex } from './textures';
 import { CARTON_PARTS, PALLET, PALLET_PARTS } from './pallet';
+import { PfPiece, usePf } from './polyfork';
 import { TP } from './toyTheme';
 
 /** Registro de objetos seleccionables (para centrar la cámara). */
@@ -115,7 +116,8 @@ export function rigTruck(G: THREE.Object3D, x: number, z: number, h: number, sc:
 }
 
 /** Ruedas del autoelevador: x, z, radio base (delanteras de tracción, traseras de dirección). */
-const FL_WHEELS: [number, number, number][] = [[-0.56, 0.55, 0.32], [0.56, 0.55, 0.32], [-0.52, -0.78, 0.26], [0.52, -0.78, 0.26]];
+/** ruedas (x, z, r; el radio dibujado es r·1,12): las del montacargas LIFT2 (10 dic 2026), que es el que se ve */
+const FL_WHEELS: [number, number, number][] = [[-0.53, 0.55, 0.295], [0.53, 0.55, 0.295], [-0.55, -0.895, 0.24], [0.55, -0.895, 0.24]];
 /** Mueve las ruedas de un autoelevador con rig: dirección TRASERA (dobla al revés que un auto) y, al girar en el lugar,
  *  las traseras se cruzan casi a 80° y las delanteras ruedan en sentidos opuestos. Llamar cada cuadro tras ubicarlo. */
 export function rigForklift(G: THREE.Object3D, x: number, z: number, h: number, sc: number) {
@@ -123,7 +125,7 @@ export function rigForklift(G: THREE.Object3D, x: number, z: number, h: number, 
   if (!u.frig) { const steer: THREE.Object3D[] = [], L: THREE.Object3D[] = [], R: THREE.Object3D[] = []; G.traverse(o => { if (o.name === 'fsteer') steer.push(o); else if (o.name === 'rollL') L.push(o); else if (o.name === 'rollR') R.push(o); }); u.frig = { x, z, h, d: 0, aL: 0, aR: 0, steer, L, R }; return; }
   const r = u.frig; const dx = x - r.x, dz = z - r.z, ds = Math.hypot(dx, dz), dh = Math.atan2(Math.sin(h - r.h), Math.cos(h - r.h));
   if (ds > 4 * sc) { r.x = x; r.z = z; r.h = h; return; }
-  const sd = (dx * Math.sin(h) + dz * Math.cos(h)) >= 0 ? ds : -ds; const WB = 1.33 * sc, TR = 0.56 * sc, RW = 0.36 * sc;
+  const sd = (dx * Math.sin(h) + dz * Math.cos(h)) >= 0 ? ds : -ds; const WB = 1.445 * sc, TR = 0.54 * sc, RW = 0.33 * sc;
   let target = r.d;
   if (Math.abs(sd) > 1e-3) target = Math.max(-1.25, Math.min(1.25, -Math.atan((WB * dh) / sd))); // trasera: signo opuesto
   else if (Math.abs(dh) > 1e-4) target = -Math.sign(dh) * 1.3; // giro en el lugar
@@ -247,10 +249,19 @@ export function TruckModel({ brand, carrier, doorsOpen = false, cargo = 0, light
  * Origen = centro del chasis; horquillas hacia +z. `liftRef` sube el carro; `loadRef`/`load` muestran el pallet. */
 export function ForkliftModel({ liftRef, loadRef, load, maint, beacon, driver, carried, rig }: { liftRef?: RefObject<THREE.Group>; loadRef?: RefObject<THREE.Group>; load?: boolean; maint?: boolean; beacon?: boolean; driver?: boolean; carried?: React.ReactNode; rig?: boolean }) {
   const body = maint ? '#A3ADBA' : PAL.yellow;
+  // modelo LIFT2 (pedido del usuario, 10 dic 2026); mientras carga, o con ?nopf, el de piezas de antes
+  const pfB = usePf('lift2-body'), pfL = usePf('lift2-lift');
   return (
     <group>
       <Batch>
         <Blob p={[0, 0.06, 0.35]} s={[2.6, 4.0]} />
+        {pfB && <>
+          <PfPiece m={pfB} p={pfB.center.toArray()} s={pfB.size.toArray()} cast swap={maint ? { [PAL.yellow]: body } : undefined} />
+          {[-0.45, 0.45].map(x => <Box key={'tl' + x} p={[x, 0.85, -1.33]} s={[0.12, 0.1, 0.03]} color={PAL.red} emissive="#B91C1C" cast={false} />)}
+          {[-0.5, 0.5].map(x => <Box key={'hl' + x} p={[x, 2.02, 0.47]} s={[0.14, 0.1, 0.06]} color="#FFFFFF" emissive="#FFF7D6" cast={false} />)}
+          {beacon && <mesh geometry={unitSphere(10, 8)} material={stdMat({ color: PAL.amber, emissive: PAL.amber })} position={[0, 2.27, -0.5]} scale={0.09} />}
+        </>}
+        {!pfB && <>
         <mesh geometry={FL_BODY} material={stdMat({ color: body, rough: 0.38, metal: 0.12 })} position={[0, 0.62, 0.05]} castShadow receiveShadow />
         <mesh geometry={FL_CW} material={stdMat({ color: '#4A5570' })} position={[0, 0.78, -0.92]} castShadow />
         <Box p={[0, 0.99, 0.7]} s={[1.0, 0.1, 0.5]} color="#2E3643" cast={false} />
@@ -263,14 +274,17 @@ export function ForkliftModel({ liftRef, loadRef, load, maint, beacon, driver, c
         <Round p={[0, 2.26, 0]} s={[1.22, 0.18, 1.46]} rad={0.08} color="#2F3747" />
         {[-0.5, 0.5].map(x => <Box key={'hl' + x} p={[x, 2.08, 0.68]} s={[0.14, 0.1, 0.06]} color="#FFFFFF" emissive="#FFF7D6" cast={false} />)}
         {beacon && <mesh geometry={unitSphere(10, 8)} material={stdMat({ color: PAL.amber, emissive: PAL.amber })} position={[0, 2.38, -0.5]} scale={0.09} />}
+        </>}
         {/* luz azul de seguridad proyectada al piso (solo trabajando) */}
         {beacon && <mesh geometry={UNIT_PLANE} material={basicMat('#3B82F6', { opacity: 0.55 })} position={[0, 0.035, 3.1]} rotation={[-Math.PI / 2, 0, 0]} scale={[0.55, 0.55, 1]} renderOrder={2} />}
-        {/* asiento, volante, operador */}
+        {/* asiento, volante, operador (LIFT2 trae asiento y volante; el operador baja un poco: su techo es más bajo) */}
+        {!pfB && <>
         <Box p={[0, 1.08, -0.38]} s={[0.55, 0.14, 0.5]} color="#111827" />
         <Box p={[0, 1.35, -0.6]} s={[0.55, 0.5, 0.1]} color="#111827" />
         <Cyl p={[0, 1.3, 0.3]} r={0.03} h={0.5} rot={[0.5, 0, 0]} color="#111827" />
         <Cyl p={[0, 1.5, 0.42]} r={0.17} h={0.03} rot={[0.5, 0, 0]} color="#111827" />
-        {driver && <group position={[0, 0, -0.3]}>
+        </>}
+        {driver && <group position={[0, pfB ? -0.12 : 0, pfB ? -0.36 : -0.3]}>
           <mesh geometry={VEST} material={stdMat({ color: '#F97316', rough: 0.6 })} position={[0, 1.5, 0]} castShadow />
           <Box p={[0, 1.25, 0.2]} s={[0.4, 0.14, 0.42]} color="#1E3A8A" cast={false} />
           {[-0.22, 0.22].map(x => <Box key={x} p={[x, 1.5, 0.28]} s={[0.1, 0.1, 0.42]} r={[0.3, 0, 0]} color="#F97316" cast={false} />)}
@@ -278,8 +292,10 @@ export function ForkliftModel({ liftRef, loadRef, load, maint, beacon, driver, c
           <mesh geometry={unitSphere(14, 8, true)} material={stdMat({ color: '#FFFFFF', rough: 0.35 })} position={[0, 1.99, 0]} scale={0.17} castShadow />
         </group>}
         {/* mástil, cadenas y cilindros de inclinación */}
+        {!pfB && <>
         {[-0.38, 0.38].map(x => <Round key={'m' + x} p={[x, 1.32, 1.0]} s={[0.2, 2.5, 0.22]} rad={0.07} color="#3B4558" />)}
         {[0.45, 1.5, 2.52].map(y => <Box key={'mx' + y} p={[0, y, 1.0]} s={[0.88, 0.1, 0.12]} color="#4A5570" />)}
+        </>}
         {!rig && FL_WHEELS.map(([x, z, r], i) => <group key={'w' + i}>
           <Cyl p={[x, r * 1.12, z]} r={r * 1.12} h={0.32} rot={[0, 0, Math.PI / 2]} color={PAL.tire} rough={0.95} seg={20} />
           <Cyl p={[x + Math.sign(x) * 0.165, r * 1.12, z]} r={r * 0.68} h={0.03} rot={[0, 0, Math.PI / 2]} color="#F1F4F9" cast={false} seg={16} />
@@ -295,9 +311,11 @@ export function ForkliftModel({ liftRef, loadRef, load, maint, beacon, driver, c
         return <group key={'lw' + i} position={[x, rr, z]} userData={{ noMerge: true }}>{z < 0 ? <group name="fsteer">{roll}</group> : roll}</group>; })}
       <group ref={liftRef} userData={{ noMerge: true }}>
         <Batch>
+          {pfL ? <PfPiece m={pfL} p={pfL.center.toArray()} s={pfL.size.toArray()} cast /> : <>
           <Box p={[0, 0.5, 1.12]} s={[1.0, 0.6, 0.06]} color="#2B3340" metal={0.5} />
           {[-0.25, 0, 0.25].map(x => <Box key={'br' + x} p={[x, 1.0, 1.12]} s={[0.05, 0.5, 0.05]} color="#2B3340" cast={false} />)}
           {[-0.3, 0.3].map(x => <Box key={'f' + x} p={[x, 0.16, 1.7]} s={[0.12, 0.06, 1.15]} color="#6B7280" metal={0.6} rough={0.3} />)}
+          </>}
         </Batch>
         <group ref={loadRef} visible={!!load} userData={{ noMerge: true }} position={[0, 0.2, 1.75]}><PalletModel layers={2} /></group>
         {carried}
