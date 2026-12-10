@@ -99,7 +99,10 @@ export function MapPage({ active = true }: { active?: boolean }) {
   };
   useEffect(() => { if (!active) set({ mapSel: null }); }, [active, set]);
   const prevSel = useRef(sel);
-  useEffect(() => { const was = prevSel.current; prevSel.current = sel; if (was?.startsWith('fab:') && !sel && scope === 'ALL') setCmd(c => ({ n: c.n + 1, kind: 'reset' })); }, [sel, scope]);
+  useEffect(() => { const was = prevSel.current; prevSel.current = sel; if (was?.startsWith('fab:') && !sel && scope === 'ALL') setCmd(c => ({ n: c.n + 1, kind: 'reset' }));
+    if (!sel?.startsWith('fab:') || was === sel || !active) return;
+    setZooming(true); const t = setTimeout(() => { setZooming(false); setSheet({ site: 'FAB' }); }, reduced() ? 0 : SHEET_AT); return () => { clearTimeout(t); setZooming(false); };
+  }, [sel, scope]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => set({ mapSel: null }), [set]);
   const single = scope !== 'ALL';
   const side = useRef<HTMLElement>(null); const root = useRef<HTMLDivElement>(null);
@@ -133,7 +136,8 @@ export function MapPage({ active = true }: { active?: boolean }) {
   const openStock = useCallback((site: ErpSite) => setSheet({ site }), []);
   const dim = sheet || zooming ? 'pointer-events-none opacity-0' : 'opacity-100';
   // la tabla abierta al entrar a un depósito: cerrarla (X, Esc, velo o Mapa) vuelve al mapa general (ya no hay vista de depósito)
-  const closeAny = sheet && single && sheet.site === scope ? backToMap : closeSheet;
+  const closeFab = useCallback(() => { closeSheet(); set({ mapSel: null }); }, [closeSheet, set]);
+  const closeAny = sheet && single && sheet.site === scope ? backToMap : sheet?.site === 'FAB' && sel?.startsWith('fab:') ? closeFab : closeSheet;
   // pantallas angostas (< 1280 px): sin columna lateral; el panel del depósito o de la selección aparece como hoja abajo
   const sheetPanel = !!sel && !sel.startsWith('site:');
   // alto de esa hoja (en saltos de 16 px para no re-encuadrar por cada píxel): la cámara encuadra el área libre de arriba
@@ -277,7 +281,7 @@ function FactoryPanel({ id, onClose }: { id: string; onClose: () => void }) {
       <div className="mt-3 grid grid-cols-2 gap-2">
         <Stat l="Materiales" v={n0(sum.materials)} s="códigos con stock" />
         <Stat l="Filas" v={n0(sum.rows)} s={sum.rows !== sum.materials ? 'por lote' : 'una por material'} />
-        <Stat l="Con ubicación" v={`${Math.round((sum.located / sum.rows) * 100)} %`} bar={sum.located / sum.rows} s={`${n0(sum.located)} de ${n0(sum.rows)} filas`} />
+        <Stat l="Bajo mínimo" v={sum.withMin ? n0(sum.below) : '—'} s={sum.withMin ? `de ${n0(sum.withMin)} con mínimo` : 'sin mínimos cargados'} />
         <Stat l="Con bloqueo" v={n0(sum.blocked)} s="filas" />
       </div>
       <div className="mt-4 flex items-center justify-between text-[13px] font-bold text-ink-900">Libre utilización por unidad<span className="text-[11px] font-semibold text-ink-400">no se suman entre sí</span></div>
@@ -309,7 +313,7 @@ function OverviewPanel() {
     const as = ds.products.map(p => analyze(c, p)).filter(a => a.stock.onHand > 0);
     return { wh, units: as.reduce((a, x) => a + x.stock.onHand, 0), prods: as.length, value: as.reduce((a, x) => a + (x.value ?? 0), 0), unvalued: as.some(a => a.value === null) };
   }), [ds.products, c1, c2]);
-  const props = useMemo(() => planOf(ds).props ?? [], [ds]); const fabs = props.filter(p => p.kind === 'fabrica'); const openStock = useContext(OpenStock);
+  const props = useMemo(() => planOf(ds).props ?? [], [ds]); const fabs = props.filter(p => p.kind === 'fabrica');
   const erp = useErpStock(s => s.snap); const fe = useMemo(() => { const r = erpRowsOf(erp, 'FAB'); return r.length ? erpSummary(r) : null; }, [erp]); const fab = fe ? null : factoryStock(ds.mode);
   const total = rows.reduce((a, r) => a + r.units, 0);
   const kv = (l: string, v: React.ReactNode) => <div className="flex items-center justify-between gap-2 py-[7px] text-[12px]"><span className="text-ink-500">{l}</span><b className="tabular-nums text-ink-900">{v}</b></div>;
@@ -332,20 +336,18 @@ function OverviewPanel() {
         </div>
       </button>; })}
     {fabs.map(f => <div key={f.id} role="button" tabIndex={0} onClick={() => set({ mapSel: 'fab:' + f.id })} onKeyDown={e => { if (e.key === 'Enter') set({ mapSel: 'fab:' + f.id }); }} className={card}>
-      {head(<Factory size={17} />, fabs.length > 1 ? propName(f, props) : 'Fábrica', !fe && fab ? <Pill tone="amber">DEMO</Pill> : null)}
+      {head(<Factory size={17} />, fabs.length > 1 ? propName(f, props) : 'Fábrica', <span className="flex items-center gap-1.5">{!fe && fab && <Pill tone="amber">DEMO</Pill>}{go}</span>)}
       {fe ? <>
         {big(<Count v={fe.materials} fmt={n0} />, 'materiales')}
         <div className="mt-2.5 divide-y divide-ink-100 border-t border-ink-100">
-          {kv('Con ubicación', `${Math.round((fe.located / fe.rows) * 100)} %`)}
           {kv('Con cantidad bloqueada', fe.blocked ? `${n0(fe.blocked)} materiales` : 'Ninguno')}
-          {kv('En traslado', fe.transit ? `${n0(fe.transit)} materiales` : 'Ninguno')}
+          {fe.withMin > 0 && kv('Bajo mínimo', fe.below ? `${n0(fe.below)} materiales` : 'Ninguno')}
         </div>
       </> : <>
         {big(fab ? <Count v={fab.units} fmt={n0} /> : '—', 'unidades', !fab)}
         {fab && <div className="mt-2.5 divide-y divide-ink-100 border-t border-ink-100">{kv('Valor a costo', gs(fab.value))}</div>}
         <p className="mt-1.5 text-[11px] text-ink-400">{fab ? 'Datos de ejemplo. ' : ''}Cargá la planilla STOCK para ver los datos reales.</p>
       </>}
-      <button onClick={e => { e.stopPropagation(); openStock('FAB'); }} className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl bg-brand-600 py-2 text-[12px] font-bold text-white shadow-sm transition hover:bg-brand-700 active:scale-[.98]"><Table2 size={14} />Ver stock</button>
     </div>)}
   </div>;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ERP_SITES, erpCodes, erpNumber, erpRowsOf, erpSummary, parseStockMatrix, siteOfCode } from './erpStock';
+import { ERP_SITES, erpCodes, erpLevels, erpNumber, erpRowsOf, erpStale, erpSummary, levelKey, parseStockMatrix, siteOfCode } from './erpStock';
 
 // encabezados como los exporta SAP (incluye la columna "Unidad medida base" repetida)
 const H = ['Material', 'Texto breve de material', 'Almacén', 'Ubicación', 'Lote', 'Centro', 'Libre utilización', 'Unidad medida base', 'Unidad medida base', 'En traslado', 'Bloqueado', 'Entrega a Cliente', 'Disponible'];
@@ -30,7 +30,7 @@ describe('stock ERP', () => {
     const cen = erpRowsOf({ fileName: 'f', loadedAt: '', rows }, 'CEN');
     expect(cen.map(r => r.material)).toEqual(['A1', 'A2']);
     const fab = erpSummary(erpRowsOf({ fileName: 'f', loadedAt: '', rows }, 'FAB'));
-    expect(fab).toMatchObject({ rows: 2, materials: 1, located: 0, blocked: 1, transit: 0 });
+    expect(fab).toMatchObject({ rows: 2, materials: 1, blocked: 1, transit: 0, withMin: 0, below: 0 });
     expect(erpRowsOf(null, 'LSB')).toEqual([]);
   });
 
@@ -56,5 +56,20 @@ describe('stock ERP', () => {
     expect(erpNumber('1,234.5')).toBe(1234.5);
     expect(erpNumber('12.345')).toBe(12345);
     expect(erpNumber('')).toBeNull();
+  });
+
+  it('bajo mínimo / sobre máximo por material: suma sus lotes y sin mínimo no hay alerta', () => {
+    const HM = [...H, 'Código EAN/UPC', 'Stock Minimo', 'Stock Maximo'];
+    const r = (mat: string, lot: string, disp: number, min: number, max: number) => [...row(mat, 'LDFA', '', lot, disp, 'UN'), '7841230145696', min, max];
+    const rows = parseStockMatrix([HM, r('M1', 'L1', 3, 10, 50), r('M1', 'L2', 4, 10, 50), r('M2', '', 80, 5, 60), r('M3', '', 0, 0, 0), r('M4', '', 20, 10, 50)]);
+    expect(rows[0].ean).toBe('7841230145696');
+    const lv = erpLevels(rows);
+    expect(lv.get(levelKey(rows[0]))).toMatchObject({ available: 7, min: 10, level: 'BAJO' }); // 3 + 4 < 10
+    expect(lv.get(levelKey(rows[2]))?.level).toBe('SOBRE');
+    expect(lv.get(levelKey(rows[3]))?.level).toBeNull(); // sin mínimo ni máximo
+    expect(lv.get(levelKey(rows[4]))?.level).toBeNull();
+    expect(erpSummary(rows)).toMatchObject({ withMin: 3, below: 1, over: 1 });
+    expect(erpStale(rows)).toBe(false);
+    expect(erpStale([{ ...rows[0], minStock: undefined }])).toBe(true); // planilla guardada antes de leer mínimos
   });
 });

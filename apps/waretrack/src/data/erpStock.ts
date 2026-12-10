@@ -2,7 +2,8 @@
  *  "Stock ERP" y el botón "Ver stock" del mapa 3D leen lo mismo. Cada almacén del mapa se conecta con su código de
  *  almacén SAP (pedido del usuario, 10 dic 2026): LDAL = Depósito Central, LDLQ = Luque-Sanber, LDFA = Fábrica.
  *  Los demás códigos (LDDV, LFTD, LF01, sucursales…) son "Otros almacenes": se abren desde la barra de arriba del mapa.
- *  La planilla no trae costo y mezcla unidades de medida: nunca se suman cantidades de unidades distintas. */
+ *  La planilla no trae costo y mezcla unidades de medida: nunca se suman cantidades de unidades distintas.
+ *  La ubicación no se usa (pedido del usuario, 10 dic 2026): se lee pero no se muestra. */
 import { create } from 'zustand';
 import { get as idbGet, set as idbSet } from 'idb-keyval';
 
@@ -20,6 +21,9 @@ export interface StockRow {
   blocked: number | null;
   customerDelivery: number | null;
   transit: number | null;
+  /** Código EAN/UPC, Stock Minimo y Stock Maximo de SAP (10 dic 2026). Opcionales: una planilla guardada antes no los
+   *  tiene (undefined) hasta que se vuelva a cargar el Excel. */
+  ean?: string; minStock?: number | null; maxStock?: number | null;
 }
 export interface ErpSnapshot { fileName: string; loadedAt: string; rows: StockRow[] }
 
@@ -59,6 +63,7 @@ export function parseStockMatrix(matrix: unknown[][]): StockRow[] {
     material: col('Material'), description: col('Texto breve de material'), storage: col('Almacén'), location: col('Ubicación'),
     lot: col('Lote'), center: col('Centro'), free: col('Libre utilización'), unit: col('Unidad medida base'), blocked: col('Bloqueado'),
     delivery: col('Entrega a Cliente'), transit: col('En traslado'), available: col('Disponible'),
+    ean: col('Código EAN/UPC'), min: col('Stock Minimo'), max: col('Stock Maximo'),
   };
   const missing = ['material', 'storage', 'center', 'free', 'available'].filter(k => c[k as keyof typeof c] < 0);
   if (missing.length) throw new Error('Faltan columnas necesarias: ' + missing.join(', '));
@@ -71,6 +76,7 @@ export function parseStockMatrix(matrix: unknown[][]): StockRow[] {
     location: opt(raw, c.location), lot: opt(raw, c.lot), unit: opt(raw, c.unit),
     free: erpNumber(raw[c.free]), available: erpNumber(raw[c.available]),
     blocked: num(raw, c.blocked), customerDelivery: num(raw, c.delivery), transit: num(raw, c.transit),
+    ean: opt(raw, c.ean), minStock: num(raw, c.min), maxStock: num(raw, c.max),
   })).filter(r => r.material || r.storageCode !== '(sin código)');
 }
 
@@ -82,16 +88,32 @@ export async function readStockFile(file: File): Promise<StockRow[]> {
   return parseStockMatrix(XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[sheetName], { header: 1, raw: true, defval: '', blankrows: false }));
 }
 
+/** Nivel de un material contra su Stock Minimo / Maximo de SAP. Se evalúa por material y unidad de medida (sus lotes
+ *  se suman: el mínimo es del material, no del lote). Sin mínimo (0 o vacío) no hay "bajo mínimo"; igual con el máximo. */
+export type ErpLevel = 'BAJO' | 'SOBRE' | null;
+export interface ErpLevelInfo { available: number; min: number; max: number; level: ErpLevel }
+export const levelKey = (r: StockRow) => `${r.material}|${r.unit}`;
+export function erpLevels(rows: StockRow[]): Map<string, ErpLevelInfo> {
+  const by = new Map<string, ErpLevelInfo>();
+  for (const r of rows) { const k = levelKey(r); const x = by.get(k) ?? { available: 0, min: 0, max: 0, level: null }; x.available += r.available ?? 0; x.min = Math.max(x.min, r.minStock ?? 0); x.max = Math.max(x.max, r.maxStock ?? 0); by.set(k, x); }
+  for (const x of by.values()) x.level = x.min > 0 && x.available < x.min ? 'BAJO' : x.max > 0 && x.available > x.max ? 'SOBRE' : null;
+  return by;
+}
+/** La planilla guardada es anterior a mínimos/máximos (hay que volver a cargar el Excel para verlos). */
+export const erpStale = (rows: StockRow[]) => rows.length > 0 && rows[0].minStock === undefined;
+
 /** Resumen de un almacén: cuenta filas y materiales; las cantidades solo se suman dentro de cada unidad de medida. */
-export interface ErpSummary { rows: number; materials: number; located: number; blocked: number; transit: number; units: { unit: string; rows: number; free: number }[] }
+export interface ErpSummary { rows: number; materials: number; blocked: number; delivery: number; transit: number; withMin: number; below: number; over: number; units: { unit: string; rows: number; free: number }[] }
 export function erpSummary(rows: StockRow[]): ErpSummary {
   const by = new Map<string, { unit: string; rows: number; free: number }>();
   for (const r of rows) { const k = r.unit || '—'; const u = by.get(k) ?? { unit: k, rows: 0, free: 0 }; u.rows++; u.free += r.free ?? 0; by.set(k, u); }
+  const lv = [...erpLevels(rows).values()];
   return {
     rows: rows.length, materials: new Set(rows.map(r => r.material)).size,
-    located: rows.filter(r => r.location).length,
     blocked: rows.filter(r => (r.blocked ?? 0) > 0).length,
+    delivery: rows.filter(r => (r.customerDelivery ?? 0) > 0).length,
     transit: rows.filter(r => (r.transit ?? 0) > 0).length,
+    withMin: lv.filter(x => x.min > 0).length, below: lv.filter(x => x.level === 'BAJO').length, over: lv.filter(x => x.level === 'SOBRE').length,
     units: [...by.values()].sort((a, b) => b.rows - a.rows || a.unit.localeCompare(b.unit)),
   };
 }

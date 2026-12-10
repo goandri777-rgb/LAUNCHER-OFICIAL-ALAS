@@ -1,12 +1,13 @@
 /* "Ver stock" de un almacén del mapa con el stock del ERP (pedido del usuario, 10 dic 2026): Central = almacén SAP
  * LDAL, Luque-Sanber = LDLQ, Fábrica = LDFA (los códigos no se muestran: solo el nombre). Datos de la planilla STOCK tal
  * cual (sin costo; cantidades solo dentro de su unidad de medida). Diseño (10 dic 2026): cabecera azul con título
- * centrado, indicadores en una franja centrada y los filtros (búsqueda · unidad · almacén) unidos en una barra.
+ * centrado, indicadores en una franja centrada y los filtros (búsqueda · estado · unidad · almacén) unidos en una barra.
+ * Sin ubicación (pedido del usuario: no se maneja). Estado = Disponible contra Stock Minimo / Maximo de SAP.
  * Al entrar a un depósito se abre sola tras el zoom; X / Esc / clic afuera / Mapa vuelven al mapa general.
  * "Otros almacenes" (barra de arriba): todos los códigos que no son de un almacén del mapa, con selector por código. */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Download, FileSpreadsheet, MapPin, Search, X } from 'lucide-react';
-import { ERP_SITES, erpCodes, erpRowsOf, erpSummary, normalize, useErpStock, type ErpView } from '../data/erpStock';
+import { ArrowLeft, Download, FileSpreadsheet, Search, X } from 'lucide-react';
+import { ERP_SITES, erpCodes, erpLevels, erpRowsOf, erpStale, erpSummary, levelKey, normalize, useErpStock, type ErpView } from '../data/erpStock';
 import { exportXlsx } from '../data/importers';
 import { n0 } from '../ui/kit';
 import { CLEAR, Count, EASE, gsap, reduced, useSlidePill } from '../ui/motion';
@@ -26,15 +27,18 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
   const codes = useMemo(() => erpCodes(all), [all]);
   const [wc, setWc] = useState(''); // otros almacenes: código elegido ('' = todos)
   const rows = useMemo(() => (wc ? all.filter(r => r.storageCode === wc) : all), [all, wc]);
-  const sum = useMemo(() => erpSummary(rows), [rows]);
+  const sum = useMemo(() => erpSummary(rows), [rows]); const lv = useMemo(() => erpLevels(rows), [rows]); const stale = erpStale(rows);
 
   const [u, setU] = useState('ALL'); const [q, setQ] = useState(''); const [page, setPage] = useState(0);
-  useEffect(() => setU('ALL'), [wc]);
+  /** estado: todos, bajo mínimo, sobre máximo, con bloqueo o con entrega a cliente */ const [st, setSt] = useState('ALL');
+  useEffect(() => { setU('ALL'); setSt('ALL'); }, [wc]);
+  const stOk = (r: (typeof rows)[number]) => st === 'ALL' || (st === 'BAJO' || st === 'SOBRE' ? lv.get(levelKey(r))?.level === st : st === 'BLOQ' ? (r.blocked ?? 0) > 0 : (r.customerDelivery ?? 0) > 0);
   const list = useMemo(() => { const t = normalize(q);
-    return rows.filter(r => (u === 'ALL' || (r.unit || '—') === u) && (!t || normalize(`${r.material} ${r.description} ${r.location} ${r.lot} ${other ? r.storageCode : ''}`).includes(t)))
-      .sort((a, b) => Number(!a.location) - Number(!b.location) || a.location.localeCompare(b.location) || a.material.localeCompare(b.material)); }, [rows, u, q, other]);
+    return rows.filter(r => (u === 'ALL' || (r.unit || '—') === u) && stOk(r) && (!t || normalize(`${r.material} ${r.description} ${r.ean ?? ''} ${r.lot} ${other ? r.storageCode : ''}`).includes(t)))
+      .sort((a, b) => a.material.localeCompare(b.material) || a.lot.localeCompare(b.lot)); }, [rows, u, q, other, st, lv]); // eslint-disable-line react-hooks/exhaustive-deps
   const pages = Math.max(1, Math.ceil(list.length / PER)); const pg = Math.min(page, pages - 1); const view = list.slice(pg * PER, pg * PER + PER);
-  useEffect(() => setPage(0), [u, q, snap, wc]);
+  useEffect(() => setPage(0), [u, q, snap, wc, st]);
+  const states = [{ id: 'ALL', label: 'Todos' }, ...(sum.withMin ? [{ id: 'BAJO', label: 'Bajo mínimo', n: sum.below }, { id: 'SOBRE', label: 'Sobre máximo', n: sum.over }] : []), { id: 'BLOQ', label: 'Con bloqueo', n: sum.blocked }, ...(sum.delivery ? [{ id: 'ENT', label: 'Entrega a cliente', n: sum.delivery }] : [])];
   const unitTotal = u === 'ALL' ? null : sum.units.find(x => x.unit === u);
 
   // ── animaciones: mismas que el panel de stock del depósito ──
@@ -58,10 +62,10 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
   useEffect(() => {
     const b = body.current; if (!b || reduced()) return; const tr = b.querySelectorAll('tr');
     gsap.set(tr, { autoAlpha: 0, y: 8 }); gsap.to(tr, { autoAlpha: 1, y: 0, duration: 0.36, ease: EASE.out, stagger: { amount: 0.45 }, delay: ctl.current && !ctl.current.exiting ? 0 : 0.25, clearProps: CLEAR });
-  }, [u, q, pg, snap, wc]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [u, q, pg, snap, wc, st]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
 
-  const exp = () => exportXlsx(`stock_${wc || code}_${new Date().toISOString().slice(0, 10)}.xlsx`, [{ name: code, rows: list.map(r => ({ Material: r.material, Descripción: r.description, Almacén: r.storageCode, Centro: r.center, Ubicación: r.location, Lote: r.lot, 'Libre utilización': r.free, 'U.M.': r.unit, Disponible: r.available, Bloqueado: r.blocked, 'Entrega a cliente': r.customerDelivery, 'En traslado': r.transit })) }]);
+  const exp = () => exportXlsx(`stock_${wc || code}_${new Date().toISOString().slice(0, 10)}.xlsx`, [{ name: code, rows: list.map(r => { const l = lv.get(levelKey(r)); return { Material: r.material, Descripción: r.description, EAN: r.ean ?? '', Almacén: r.storageCode, Centro: r.center, Lote: r.lot, 'Libre utilización': r.free, 'U.M.': r.unit, Disponible: r.available, Bloqueado: r.blocked, 'Entrega a cliente': r.customerDelivery, 'Stock mínimo': r.minStock ?? null, 'Stock máximo': r.maxStock ?? null, Estado: l?.level === 'BAJO' ? 'Bajo mínimo' : l?.level === 'SOBRE' ? 'Sobre máximo' : '' }; }) }]);
   /** indicador de la franja centrada: rótulo arriba, número grande (los separadores los pone la franja) */
   const kpi = (l: string, v: React.ReactNode, s?: React.ReactNode, tone = 'text-ink-900') => <div className="min-w-[150px] px-5 py-2.5 text-center max-sm:min-w-[120px] max-sm:px-3"><div className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink-400">{l}</div><div className={`mt-0.5 text-[20px] font-extrabold leading-tight tabular-nums tracking-tight ${tone}`}>{v}</div>{s && <div className="truncate text-[10.5px] text-ink-400">{s}</div>}</div>;
   const ghost = 'flex h-9 items-center gap-1.5 rounded-xl bg-white/10 px-3 text-[12.5px] font-bold text-white ring-1 ring-white/25 transition hover:bg-white/20 active:scale-95 disabled:opacity-40';
@@ -103,19 +107,24 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
           <div className="flex max-w-full divide-x divide-ink-100 overflow-x-auto rounded-2xl bg-white ring-1 ring-ink-200 shadow-[0_6px_18px_-12px_rgba(11,79,138,.35)] [scrollbar-width:none]">
             {other && kpi('Almacenes', wc ? wc : n0(codes.length), wc ? codes.find(c => c.code === wc)?.center : 'fuera del mapa')}
             {kpi('Materiales', <Count v={sum.materials} fmt={n0} />, sum.rows !== sum.materials ? `${n0(sum.rows)} filas (por lote)` : undefined)}
-            {kpi('Con ubicación', `${Math.round((sum.located / sum.rows) * 100)} %`, `${n0(sum.located)} filas`)}
+            {sum.withMin > 0 && kpi('Bajo mínimo', n0(sum.below), `de ${n0(sum.withMin)} con mínimo`, sum.below ? 'text-red-600' : 'text-ink-900')}
+            {sum.withMin > 0 && kpi('Sobre máximo', n0(sum.over), 'materiales', sum.over ? 'text-amber-600' : 'text-ink-900')}
             {kpi('Con bloqueo', n0(sum.blocked), 'filas', sum.blocked ? 'text-red-600' : 'text-ink-900')}
-            {!other && kpi('En traslado', n0(sum.transit), 'filas', sum.transit ? 'text-brand-700' : 'text-ink-900')}
+            {kpi('Entrega a cliente', n0(sum.delivery), 'filas')}
           </div>
         </div>
         {/* filtros unidos en una sola barra centrada: búsqueda · unidad de medida · almacén */}
         <div data-in className="flex justify-center px-4 pb-3 pt-3">
-          <div className="flex w-[min(1000px,100%)] items-center gap-1 rounded-2xl bg-brand-50/70 p-1 ring-1 ring-brand-100 max-md:flex-wrap">
-            <label className="flex h-9 w-[300px] shrink-0 items-center gap-2 rounded-xl bg-white px-3 ring-1 ring-brand-100 focus-within:ring-2 focus-within:ring-brand-400 max-md:w-full">
-              <Search size={15} className="text-brand-500" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar material, ubicación o lote" className="w-full bg-transparent text-[12.5px] text-ink-900 outline-none placeholder:text-ink-400" />
+          <div className="flex w-[min(1120px,100%)] items-center gap-1 rounded-2xl bg-brand-50/70 p-1 ring-1 ring-brand-100 max-md:flex-wrap">
+            <label className="flex h-9 w-[250px] shrink-0 items-center gap-2 rounded-xl bg-white px-3 ring-1 ring-brand-100 focus-within:ring-2 focus-within:ring-brand-400 max-md:w-full">
+              <Search size={15} className="text-brand-500" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar material, EAN o lote" className="w-full bg-transparent text-[12.5px] text-ink-900 outline-none placeholder:text-ink-400" />
               {q && <button onClick={() => setQ('')} aria-label="Borrar búsqueda" className="text-ink-400 hover:text-ink-700"><X size={14} /></button>}
             </label>
-            <UnitChips key={wc} units={sum.units} total={sum.rows} u={u} setU={setU} />
+            <Segment key={wc + states.length} opts={states} v={st} set={setSt} />
+            <select value={u} onChange={e => setU(e.target.value)} aria-label="Unidad de medida" className="h-9 max-w-[180px] shrink-0 rounded-xl bg-white px-3 text-[12.5px] font-bold text-brand-700 ring-1 ring-brand-100 focus:outline-none focus:ring-2 focus:ring-brand-400">
+              <option value="ALL">Todas las unidades</option>
+              {sum.units.map(x => <option key={x.unit} value={x.unit}>{x.unit} · {n0(x.rows)} filas</option>)}
+            </select>
             {other && <select value={wc} onChange={e => setWc(e.target.value)} aria-label="Almacén" className="h-9 max-w-[240px] shrink-0 rounded-xl bg-white px-3 text-[12.5px] font-bold text-brand-700 ring-1 ring-brand-100 focus:outline-none focus:ring-2 focus:ring-brand-400">
               <option value="">Todos los almacenes ({n0(codes.length)})</option>
               {codes.map(c => <option key={c.code} value={c.code}>{c.code}{c.center ? ` · ${c.center}` : ''} · {n0(c.rows)} filas</option>)}
@@ -126,18 +135,18 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
         <div className="min-h-0 flex-1 overflow-auto border-t border-ink-100">
           <table className="w-full text-[12.5px]">
             <thead className="sticky top-0 z-10 bg-brand-50 text-left text-[10.5px] font-bold uppercase tracking-[0.08em] text-brand-700 shadow-[inset_0_-1px_0_rgba(47,98,214,.15)]">
-              <tr><th className="px-6 py-2.5">Material</th>{other && <th className="px-3 py-2.5">Almacén</th>}<th className="px-3 py-2.5">Ubicación</th><th className="px-3 py-2.5">Lote</th><th className="px-3 py-2.5 text-right">Libre utilización</th><th className="px-3 py-2.5 text-right">Disponible</th><th className="px-3 py-2.5 text-right">Bloqueado</th><th className="px-6 py-2.5 text-right">En traslado</th></tr>
+              <tr><th className="px-6 py-2.5">Material</th>{other && <th className="px-3 py-2.5">Almacén</th>}<th className="px-3 py-2.5">Lote</th><th className="px-3 py-2.5 text-right">Libre utilización</th><th className="px-3 py-2.5 text-right">Disponible</th><th className="px-3 py-2.5 text-right">Bloqueado</th><th className="px-3 py-2.5 text-right">Entrega a cliente</th><th className="px-6 py-2.5 text-right">Mín · Máx</th></tr>
             </thead>
             <tbody ref={body} className="divide-y divide-ink-100">
               {view.map(r => <tr key={r.sourceRow} className="transition-colors even:bg-ink-50/40 hover:bg-brand-50/70">
-                <td className="px-6 py-2.5"><div className="max-w-[380px] truncate font-bold text-ink-900" title={r.description}>{r.description || '—'}</div><div className="font-mono text-[10.5px] text-ink-400">{r.material}</div></td>
+                <td className="px-6 py-2.5"><div className="max-w-[380px] truncate font-bold text-ink-900" title={r.description}>{r.description || '—'}</div><div className="font-mono text-[10.5px] text-ink-400">{r.material}{r.ean ? <span className="ml-2 text-ink-300">EAN {r.ean}</span> : null}</div></td>
                 {other && <td className="px-3 py-2.5"><b className="font-mono text-[11.5px] text-ink-800">{r.storageCode}</b><div className="text-[10.5px] text-ink-400">{r.center || '—'}</div></td>}
-                <td className="px-3 py-2.5">{r.location ? <span className="inline-flex items-center gap-1 rounded-md bg-brand-50 px-1.5 py-0.5 font-mono text-[11px] font-bold text-brand-700 ring-1 ring-brand-100">{r.location}</span> : <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-ink-400"><MapPin size={11} />Sin ubicación</span>}</td>
                 <td className="px-3 py-2.5 text-[11.5px] text-ink-600">{r.lot || '—'}</td>
                 <td className="px-3 py-2.5 text-right"><b className="tabular-nums text-ink-900">{qty(r.free)}</b> <span className="text-[11px] text-ink-400">{r.unit}</span></td>
                 <td className="px-3 py-2.5 text-right tabular-nums text-ink-700">{qty(r.available)}</td>
                 <td className={`px-3 py-2.5 text-right tabular-nums ${(r.blocked ?? 0) > 0 ? 'font-bold text-red-600' : 'text-ink-400'}`}>{qty(r.blocked)}</td>
-                <td className={`px-6 py-2.5 text-right tabular-nums ${(r.transit ?? 0) > 0 ? 'font-bold text-brand-700' : 'text-ink-400'}`}>{qty(r.transit)}</td>
+                <td className={`px-3 py-2.5 text-right tabular-nums ${(r.customerDelivery ?? 0) > 0 ? 'font-bold text-brand-700' : 'text-ink-400'}`}>{qty(r.customerDelivery ?? null)}</td>
+                <td className="px-6 py-2.5 text-right"><Level r={r} l={lv.get(levelKey(r))} /></td>
               </tr>)}
               {!view.length && <tr><td colSpan={other ? 8 : 7} className="px-6 py-14 text-center text-[13px] text-ink-400">Sin resultados{q && <> para “{q}”</>}.</td></tr>}
             </tbody>
@@ -149,20 +158,28 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
             {pageList(pg, pages).map((p, i) => p < 0 ? <span key={'e' + i} className="px-1 text-ink-300">…</span>
               : <button key={p} onClick={() => setPage(p)} className={`grid h-8 min-w-8 place-items-center rounded-lg px-2 text-[12px] font-bold transition active:scale-95 ${p === pg ? 'bg-brand-600 text-white shadow-[0_6px_14px_-6px_rgba(11,79,138,.7)]' : 'text-ink-600 hover:bg-brand-50 hover:text-brand-700'}`}>{p + 1}</button>)}
           </div>
-          <span>Mostrando <b className="text-ink-800">{list.length ? pg * PER + 1 : 0}–{Math.min(list.length, pg * PER + PER)}</b> de <b className="text-ink-800">{n0(list.length)}</b> filas{unitTotal && <> · libre utilización en {unitTotal.unit}: <b className="text-ink-800">{qty(unitTotal.free)}</b></>}</span>
+          <span>Mostrando <b className="text-ink-800">{list.length ? pg * PER + 1 : 0}–{Math.min(list.length, pg * PER + PER)}</b> de <b className="text-ink-800">{n0(list.length)}</b> filas{unitTotal && <> · libre utilización en {unitTotal.unit}: <b className="text-ink-800">{qty(unitTotal.free)}</b></>}{stale && <> · <b className="text-amber-700">volvé a cargar el Excel para ver mínimos y máximos</b></>}</span>
         </div>
       </>}
     </div>
   </>;
 }
 
-/** Filtro por unidad de medida (con su píldora deslizante; se monta recién cuando hay filas, así la píldora se ubica). */
-function UnitChips({ units, total, u, setU }: { units: { unit: string; rows: number }[]; total: number; u: string; setU: (u: string) => void }) {
-  const chips = useSlidePill(u);
-  return <div ref={chips as React.RefObject<HTMLDivElement>} className="relative flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-0.5 [scrollbar-width:none] max-md:basis-full">
+/** Segmento con píldora azul deslizante (se monta cuando hay filas, así la píldora se ubica). */
+function Segment({ opts, v, set }: { opts: { id: string; label: string; n?: number }[]; v: string; set: (v: string) => void }) {
+  const ref = useSlidePill(v);
+  return <div ref={ref as React.RefObject<HTMLDivElement>} className="relative flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-0.5 [scrollbar-width:none] max-md:basis-full">
     <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-xl bg-brand-600 shadow-[0_6px_14px_-6px_rgba(11,79,138,.7)]" />
-    {[{ unit: 'ALL', rows: total }, ...units].map(x => { const on = u === x.unit;
-      return <button key={x.unit} data-active={on} onClick={() => setU(x.unit)} className={`relative flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3 text-[12px] font-bold transition-colors ${on ? 'text-white' : 'text-ink-600 hover:text-brand-700'}`}>
-        {x.unit === 'ALL' ? 'Todas' : x.unit}<span className={`tabular-nums ${on ? 'text-white/70' : 'text-ink-400'}`}>{n0(x.rows)}</span></button>; })}
+    {opts.map(x => { const on = v === x.id;
+      return <button key={x.id} data-active={on} onClick={() => set(x.id)} className={`relative flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3 text-[12px] font-bold transition-colors ${on ? 'text-white' : 'text-ink-600 hover:text-brand-700'}`}>
+        {x.label}{x.n !== undefined && <span className={`tabular-nums ${on ? 'text-white/70' : 'text-ink-400'}`}>{n0(x.n)}</span>}</button>; })}
   </div>;
+}
+
+/** Mínimo y máximo de SAP con el estado del material (color siempre con texto). */
+function Level({ r, l }: { r: { minStock?: number | null; maxStock?: number | null }; l?: { level: 'BAJO' | 'SOBRE' | null } }) {
+  const mn = r.minStock ?? 0, mx = r.maxStock ?? 0; if (!mn && !mx) return <span className="text-ink-300">—</span>;
+  return <span className="inline-flex items-center gap-2"><span className="tabular-nums text-ink-600">{qty(mn)} · {qty(mx)}</span>
+    {l?.level === 'BAJO' && <span className="rounded-md bg-red-50 px-1.5 py-0.5 text-[10.5px] font-bold text-red-700 ring-1 ring-red-200">Bajo mínimo</span>}
+    {l?.level === 'SOBRE' && <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[10.5px] font-bold text-amber-700 ring-1 ring-amber-200">Sobre máximo</span>}</span>;
 }
