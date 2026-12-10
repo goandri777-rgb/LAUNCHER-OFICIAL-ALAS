@@ -11,7 +11,7 @@ import { Html, OrbitControls, SoftShadows } from '@react-three/drei';
 import { CrispHtml } from './crisp';
 import { BrightnessContrast, EffectComposer, FXAA, HueSaturation, N8AO, SMAA, TiltShift2, ToneMapping } from '@react-three/postprocessing';
 import { MotionBlur } from './motionBlur';
-import { ToneMappingMode } from 'postprocessing';
+import { SMAAPreset, ToneMappingMode } from 'postprocessing';
 import { createRef, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { live } from './traffic';
@@ -25,8 +25,8 @@ import { STATUS_META, TRANSIT, type StockStatus } from '../domain/calc';
 import { dockX, floorLift, RAMP_L, RAMP_W, rampX, locationSlot, stagingSlots, LEVEL_H, zoneCell, type Slot } from './layout';
 import { arrowTex, asphaltTex, blueWallTex, cartonTex, crateTex, doorTex, floorTex, numberTex, STUDIO_EDGE, studioFloorTex, whiteWallTex, woodTex } from './textures';
 import { Batch, TOY_METAL, TOY_ROUGH, UNIT_PLANE, basicMat, lamMat, setCheap, setMetalScale, stdMat, useCheap } from './batch';
-import { Blob, Bollard, Box, Cyl, Dumpster, ForkliftModel, PAL, PalletModel, Pin, Plane, RB, REG, Round, SelectBox, TruckModel, rigForklift, rigTruck } from './models';
-import { type DockState, dockStateOf, PHASE_LABEL, SIM, opForklifts, simNow, transitSim, transitsOf, truckDrive, truckSim, useSimPlaying } from './sim';
+import { Blob, Bollard, Box, Cyl, Dumpster, ForkliftModel, PAL, PalletModel, Pin, Plane, RB, REG, Round, SelectBox, TruckModel, rigForklift, rigTruck, setHeadOn } from './models';
+import { type DockState, dockStateOf, PHASE_LABEL, SIM, depotFade, depotNow, isRest, opForklifts, restBlending, restW, simNow, transitSim, transitsOf, truckDrive, truckSim, useSimPlaying } from './sim';
 import { MapTag, TagStat } from './tag';
 import { Warehouse as WarehouseIcon } from 'lucide-react';
 import { DOCK_GAP, K, yardD, CROSS, CROSS_W, ROAD_Z, SITE_BACK, TOWER_DX, TOWER_DZ, lotSides, TOY, WALK, mainProf, planOf, poseOn, propBox, roundIsland, roundPave, siteBoxes, siteGeo, toWorld, transitRoute, type Box as SiteBox, type SiteGeo } from './yard';
@@ -72,8 +72,11 @@ interface Tier { name: string; dpr: number; ao: boolean; smaa: boolean; shadow: 
 const TIERS: Tier[] = [
   // bajo: resolución nativa (nunca por debajo de 1: se ve borroso); pase liviano: MSAA 4x + desenfoque de movimiento de cámara
   { name: 'bajo', dpr: 1, ao: false, smaa: false, fxaa: true, shadow: 0, env: false, post: true, msaa: 0, tilt: false },
+  // 9 dic 2026 (pedido del usuario: bordes suaves y sombras ultra suaves): SMAA en calidad máxima y, en alto, mapa de
+  // sombras 4096 para que el PCSS no muestre escalones. Sin MSAA en el posproceso: al resolver las muestras sobre la
+  // imagen HDR deja puntitos blancos en todos los bordes (medido: con 0 no hay, con 2 aparecen y con 8 empeoran).
   { name: 'medio', dpr: 1, ao: false, smaa: true, shadow: 2048, env: false, post: true, msaa: 0, tilt: true },
-  { name: 'alto', dpr: Math.min(1.5, typeof window !== 'undefined' ? window.devicePixelRatio : 1), ao: true, smaa: true, shadow: 2048, env: true, post: true, msaa: 0, tilt: true },
+  { name: 'alto', dpr: Math.min(1.5, typeof window !== 'undefined' ? window.devicePixelRatio : 1), ao: true, smaa: true, shadow: 4096, env: true, post: true, msaa: 0, tilt: true },
 ];
 /** Calidad fija para pruebas: ?q=bajo|medio|alto en la URL, o localStorage 'wt-calidad'. Si no, es automática. */
 function forcedTier(): number | null {
@@ -369,12 +372,16 @@ function SimTruck({ t, c, sel, onSel }: { t: TruckT; c: DockCtx; sel: boolean; o
   useFrame(() => {
     const s = truckSim(t, c.ds); const G = g.current; if (!G) return;
     G.visible = s.phase !== 'fuera';
-    const o = s.phase === 'operando'; if (o !== open) setOpen(o);
+    const o = s.phase === 'operando' && !isRest(); if (o !== open) setOpen(o); // de noche: atracado con las puertas cerradas
     const cg = cargoOf(s, c.demo); if (cg !== cargo) setCargo(cg);
     if (sel) { const lb = `${t.plate} · ${PHASE_LABEL(s)}${c.demo ? ' · DEMO' : ''}`; if (lb !== label) setLabel(lb); }
     const d = c.demo ? truckDrive(s) : null;
     if (!d) { G.position.set(c.dx, 0, c.W.layout.building.d / 2 + DOCK_GAP); G.rotation.y = 0; return; }
-    G.position.set(d.x, 0, d.z); G.rotation.y = d.h; G.scale.setScalar(TOY * Math.max(0.001, d.fade)); G.visible = d.fade > 0.002; rigTruck(G, d.x, d.z, d.h, TOY); live(G, 'sim:' + t.id, G.visible);
+    // cruce día ↔ noche: el que no estaba atracado se achica y aparece atracado (sin saltos)
+    let mf = 1; if (restBlending()) { const ph = truckSim(t, c.ds, simNow()).phase; if (ph !== 'operando' && ph !== 'listo') mf = depotFade(); }
+    const fd = d.fade * mf; const parked = s.phase === 'operando' || s.phase === 'listo';
+    G.position.set(d.x, 0, d.z); G.rotation.y = d.h; G.scale.setScalar(TOY * Math.max(0.001, fd)); G.visible = fd > 0.002; rigTruck(G, d.x, d.z, d.h, TOY); live(G, 'sim:' + t.id, G.visible);
+    setHeadOn(G, !parked); // faros: solo en marcha (estacionado, motor apagado)
     // luces: freno al frenar o detenido en la maniobra, blanca en marcha atrás, giro que titila antes de doblar
     const L = lights.current; if (!L) return; const m = lamp.current;
     if (!m.brake) for (const k of ['brake', 'rev', 'blL', 'blR']) m[k] = L.getObjectByName(k);
@@ -401,7 +408,8 @@ function DockForklift({ t, c, sel, onSel }: { t: TruckT; f: ForkliftT; c: DockCt
   const g = useRef<THREE.Group>(null); const lift = useRef<THREE.Group>(null); const load = useRef<THREE.Group>(null);
   const stage = useRef<(THREE.Group | null)[]>([]); const n = SIM.pallets;
   useFrame(() => {
-    const s = truckSim(t, c.ds); let z = S, face = 0, ly = 0.05, cr = false, st = s.op === 'carga' ? n : 0;
+    const w = restW();
+    const s = truckSim(t, c.ds, w >= 1 ? depotNow() : simNow()); let z = S, face = 0, ly = 0.05, cr = false, st = s.op === 'carga' ? n : 0;
     const L = (a: number, b2: number, k: number) => a + (b2 - a) * clamp01(k);
     if (s.phase === 'operando' && c.demo) {
       const j = Math.floor(s.t / SIM.perPallet); const x = s.t - j * SIM.perPallet;
@@ -425,6 +433,8 @@ function DockForklift({ t, c, sel, onSel }: { t: TruckT; f: ForkliftT; c: DockCt
       }
     } else if (s.phase === 'listo' || s.phase === 'saliendo' || s.phase === 'fuera') st = s.op === 'carga' ? 0 : n;
     if (!c.demo) st = 0;
+    // noche: estacionado frente al muelle, horquilla abajo y sin carga; se desliza hasta ahí con la transición
+    if (w > 0) { z = L(z, S, w); face = face * (1 - w); ly = L(ly, 0.05, w); cr = cr && w < 0.5; if (w >= 0.5) st = truckSim(t, c.ds, depotNow()).op === 'carga' ? n : 0; }
     if (g.current) { g.current.position.set(c.dx, 0.24, z); g.current.rotation.y = face; rigForklift(g.current, c.dx, z, face, TOY); }
     if (lift.current) lift.current.position.y = ly;
     if (load.current) load.current.visible = cr;
@@ -461,6 +471,8 @@ function ZoneForklift({ z, demo, sel, onSel, idx }: { f: ForkliftT; z: ZoneLayou
     else if (x < 20) { px = L(x1, x0, ease((x - 14) / 6)); ry = -Math.PI * 1.5; ly = 0.05; cr = false; }
     else if (x < 21) { px = x0; ry = L(-Math.PI * 1.5, -Math.PI * 2.5, ease(x - 20)); ly = 0.05; cr = false; }
     else { px = x0; ry = -Math.PI / 2; ly = L(0.05, 0.2, x - 21); cr = x > 21.4; }
+    const w = restW(); // noche: vuelve a su lugar en el pasillo y queda quieto
+    if (w > 0) { px = L(px, x0, w); pz = L(pz, aisle, w); ry += Math.atan2(Math.sin(Math.PI - ry), Math.cos(Math.PI - ry)) * w; ly = L(ly, 0.05, w); cr = cr && w < 0.5; }
     G.position.set(px, 0.24, pz); G.rotation.y = ry; rigForklift(G, px, pz, ry, 1); if (lift.current) lift.current.position.y = ly; if (load.current) load.current.visible = cr;
   });
   return <group ref={g} position={[x0, 0.24, aisle]} rotation={[0, Math.PI, 0]} onClick={e => { e.stopPropagation(); onSel(); }} {...hov}>
@@ -510,7 +522,8 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
   const dockState = (i: number) => { const t = docked.find(x => (x.dock! - 1) % W.layout.docks === i); return t && actors ? dockStateOf(truckSim(t, ds)) : 'libre'; };
   // recepción DEMO: el portón del muelle de al lado de la salida de emergencia se abre mientras entran los pallets
   const rec = actors && demo && FL > 0 && receptionFits(W, g) ? receptionFor(W, g, ds) : null;
-  const dockOpen = (i: number) => { if (rec && i === rec.dock && receptionAt(rec, simNow()).door) return true;
+  const dockOpen = (i: number) => { if (isRest()) return false; // de noche los portones quedan cerrados
+    if (rec && i === rec.dock && receptionAt(rec, simNow()).door) return true;
     const t = docked.find(x => (x.dock! - 1) % W.layout.docks === i); return !!t && actors && truckSim(t, ds).phase === 'operando'; };
   const sel = p.selected; const S = (k: string) => () => p.onSelect(k);
 
@@ -715,7 +728,7 @@ function TransitTrucks({ ds, sel, onSelect }: { ds: Dataset; sel: string | null;
       if (ds.mode !== 'demo') { const q = still[i]; if (!q) { g.visible = false; return; } g.position.set(q.x, 0, q.z); g.rotation.y = q.h; return; }
       const st = transitSim(t, ds); const d = truckDrive(st);
       if (!d || st.phase === 'fuera' || d.fade < 0.002) { g.visible = false; live(g, 'trf:' + t.id, false); return; }
-      g.visible = true; g.position.set(d.x, 0, d.z); g.rotation.y = d.h; g.scale.setScalar(TOY * d.fade); rigTruck(g, d.x, d.z, d.h, TOY); live(g, 'trf:' + t.id, true);
+      const fd = d.fade * depotFade(); g.visible = fd > 0.002; g.position.set(d.x, 0, d.z); g.rotation.y = d.h; g.scale.setScalar(TOY * Math.max(0.001, fd)); rigTruck(g, d.x, d.z, d.h, TOY); live(g, 'trf:' + t.id, true);
       const L = lamps[i]?.current; if (!L) return; const blink = Math.floor(st.now * 2.6) % 2 === 0;
       const br = L.getObjectByName('brake'), r = L.getObjectByName('blR'), l = L.getObjectByName('blL');
       if (br) br.visible = d.brake; if (r) r.visible = d.turn > 0 && blink; if (l) l.visible = d.turn < 0 && blink;
@@ -984,7 +997,7 @@ export function WarehouseScene(p: SceneProps) {
     return { cx: (Math.min(...xs) + Math.max(...xs)) / 2, cz: (Math.min(...zs) + Math.max(...zs)) / 2 + 10, half: (Math.max(...xs) - Math.min(...xs)) / 2 + 70 };
   }, [single, geo, p.ds.warehouses]);
   const dbg = useMemo(() => (import.meta.env.DEV ? new URLSearchParams(location.search) : new URLSearchParams()), []);
-  const effects = [T.ao && <N8AO key="ao" aoRadius={3} distanceFalloff={1.2} intensity={2.2} color="#16213A" halfRes quality="performance" />, T.smaa && <SMAA key="aa" />, T.fxaa && <FXAA key="fx" />, !dbg.has('noblur') && T.name !== 'medio' && <MotionBlur key="mb" />, T.tilt && <TiltShift2 key="ts" ref={tiltFx as never} blur={TILT_BLUR} taper={0.6} start={[0, 0.55]} end={[1, 0.55]} samples={6} />, <ToneMapping key="tm" mode={ToneMappingMode.NEUTRAL} />, <HueSaturation key="hs" saturation={0.2} />, <BrightnessContrast key="bc" contrast={0.06} />].filter(Boolean) as JSX.Element[];
+  const effects = [T.ao && <N8AO key="ao" aoRadius={3} distanceFalloff={1.2} intensity={2.2} color="#16213A" halfRes quality="performance" />, T.smaa && <SMAA key="aa" preset={SMAAPreset.ULTRA} />, T.fxaa && <FXAA key="fx" />, !dbg.has('noblur') && T.name !== 'medio' && <MotionBlur key="mb" />, T.tilt && <TiltShift2 key="ts" ref={tiltFx as never} blur={TILT_BLUR} taper={0.6} start={[0, 0.55]} end={[1, 0.55]} samples={6} />, <ToneMapping key="tm" mode={ToneMappingMode.NEUTRAL} />, <HueSaturation key="hs" saturation={0.2} />, <BrightnessContrast key="bc" contrast={0.06} />].filter(Boolean) as JSX.Element[];
 
   return (
     <><Canvas shadows={dbg.has('nosh') ? false : 'percentage'} frameloop={p.active === false ? 'never' : animated ? 'always' : 'demand'} dpr={dbg.has('dpr') ? Number(dbg.get('dpr')) : T.dpr} camera={{ fov: FOV, near: 1, far: 4000, position: [300, 240, 310] }}
@@ -998,7 +1011,7 @@ export function WarehouseScene(p: SceneProps) {
       <DayNight night={night} hemiDay={T.env ? 0.45 : 0.65} front={!T.env} sun={sunRef} />
       <Sun cx={sh.cx} cz={sh.cz} half={sh.half} mapSize={T.shadow} light={sunRef} />
       {/* sombras suaves reales (PCSS): nítidas donde el objeto toca el piso y más difusas cuanto más lejos cae la sombra */}
-      {T.shadow > 0 && !dbg.has('nopcss') && <SoftShadows size={T.name === 'alto' ? 26 : 20} focus={0.5} samples={T.name === 'alto' ? 14 : 9} />}
+      {T.shadow > 0 && !dbg.has('nopcss') && <SoftShadows size={T.name === 'alto' ? 32 : 25} focus={0.45} samples={T.name === 'alto' ? 18 : 12} />}
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow position={[sh.cx, -0.02, sh.cz]} geometry={UNIT_PLANE} scale={[2400, 2400, 1]} material={lamMat('#FFFFFF', studioFloorTex())} />
       {p.ds.warehouses.map(W => <Site key={W.id} p={ps} W={W} detail={p.scope === W.id} actors={!single || p.scope === W.id} g={geo[W.id]} forkMap={forkMap} baked={T.shadow === 0} />)}
       <Streets plan={plan} geo={geo} />
@@ -1007,7 +1020,7 @@ export function WarehouseScene(p: SceneProps) {
       <TransitTrucks ds={p.ds} sel={p.selected} onSelect={p.onSelect} />
       {route && <Route r={route} />}
       <CameraRig cmd={p.cmd} home={home} onSave={v => saveCamView(p.scope, v)} panel={p.panelRight} bottom={p.panelBottom} top={p.panelTop} selected={p.selected} routeFrame={routeFrame} />
-      {T.post && !dbg.has('nopost') && <EffectComposer multisampling={T.msaa} enableNormalPass={false}>{effects}</EffectComposer>}
+      {T.post && !dbg.has('nopost') && <EffectComposer multisampling={dbg.has('msaa') ? Number(dbg.get('msaa')) : T.msaa} enableNormalPass={false}>{effects}</EffectComposer>}
       {import.meta.env.DEV && <PerfProbe tier={T.name} />}
     </Canvas></>
   );

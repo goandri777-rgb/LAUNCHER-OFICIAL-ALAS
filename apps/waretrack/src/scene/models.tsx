@@ -119,6 +119,44 @@ export function rigForklift(G: THREE.Object3D, x: number, z: number, h: number, 
 const LGEO = new THREE.BoxGeometry(1, 1, 1);
 const LMAT = { brake: new THREE.MeshBasicMaterial({ color: '#FF2B2B' }), rev: new THREE.MeshBasicMaterial({ color: '#F8FAFC' }), blink: new THREE.MeshBasicMaterial({ color: '#FFB020' }) };
 const Lamp = ({ p, s, m }: { p: [number, number, number]; s: [number, number, number]; m: THREE.Material }) => <mesh geometry={LGEO} material={m} position={p} scale={s} />;
+
+/* ───────── Faros de noche (pedido del usuario, 9 dic 2026) ─────────
+ * Halo en cada faro, haz cálido sobre el piso delante de la cabina y pilotos traseros rojos. Sin luces reales (con
+ * muchos camiones la placa de video no da): sprites y un plano aditivo. Materiales únicos y compartidos: DayNight los
+ * enciende con la noche (setHeadK); cada camión los apaga cuando está estacionado (grupo "head" invisible). Mismas
+ * medidas de cabina en los tres modelos (furgón, playo y con carpa): faros en z 8,97, pilotos en z −0,05. */
+const glowTex = (() => { if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!;
+  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.22, 'rgba(255,255,255,0.55)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+/** haz: fuerte al pie del camión, se abre y se apaga hacia adelante, bordes suaves */
+const beamTex = (() => { if (typeof document === 'undefined') return null;
+  const W = 64, H = 128, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d')!; const img = g.createImageData(W, H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = y / (H - 1), half = 0.18 + 0.32 * v, u = Math.abs(x / (W - 1) - 0.5) / half;
+    const a = Math.max(0, 1 - u * u) * Math.pow(1 - v, 1.6) * Math.min(1, v * 9); const i = (y * W + x) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = 255; img.data[i + 3] = Math.round(255 * a); }
+  g.putImageData(img, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+const HEAD = {
+  glow: new THREE.PointsMaterial({ color: '#FFF1D2', map: glowTex, size: 3.4, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }),
+  tail: new THREE.PointsMaterial({ color: '#FF3030', map: glowTex, size: 1.9, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }),
+  lens: new THREE.MeshBasicMaterial({ color: '#FFF6DE', transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+  beam: new THREE.MeshBasicMaterial({ color: '#FFE4B0', map: beamTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
+};
+for (const m of Object.values(HEAD)) m.visible = false;
+/** 0 día → 1 noche (lo llama DayNight en cada cambio). */
+export function setHeadK(k: number) { HEAD.glow.opacity = k; HEAD.lens.opacity = k; HEAD.tail.opacity = 0.85 * k; HEAD.beam.opacity = 0.5 * k; for (const m of Object.values(HEAD)) m.visible = k > 0.01; }
+const ptsGeo = (pts: number[]) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); return g; };
+const HEAD_GEO = ptsGeo([-0.92, 1.62, 9.08, 0.92, 1.62, 9.08]), TAIL_GEO = ptsGeo([-0.95, 1.0, -0.14, 0.95, 1.0, -0.14]);
+const noRay = () => null;
+export function HeadLights() {
+  return <group name="head" userData={{ noMerge: true }}>
+    {[-0.92, 0.92].map(x => <mesh key={x} geometry={UNIT_PLANE} material={HEAD.lens} position={[x, 1.62, 9.0]} scale={[0.34, 0.24, 1]} raycast={noRay} />)}
+    <points geometry={HEAD_GEO} material={HEAD.glow} raycast={noRay} />
+    <points geometry={TAIL_GEO} material={HEAD.tail} raycast={noRay} />
+    <mesh geometry={UNIT_PLANE} material={HEAD.beam} position={[0, 0.07, 9.2 + 4.6]} rotation={[-Math.PI / 2, 0, 0]} scale={[3.8, 9.2, 1]} raycast={noRay} />
+  </group>;
+}
+/** Prende o apaga los faros de un camión (estacionado = apagado). */
+export function setHeadOn(G: THREE.Object3D, on: boolean) { const u = G.userData as { head?: THREE.Object3D | null }; if (u.head === undefined) u.head = G.getObjectByName('head') ?? null; if (u.head) u.head.visible = on; }
 function TruckLights({ lightsRef }: { lightsRef: RefObject<THREE.Group> }) {
   return <group ref={lightsRef} userData={{ noMerge: true }}>
     <group name="brake" visible={false}>{[-0.95, 0.95].map(x => <Lamp key={x} p={[x, 1.0, -0.09]} s={[0.36, 0.17, 0.04]} m={LMAT.brake} />)}<Lamp p={[0, 3.82, -0.09]} s={[0.7, 0.07, 0.03]} m={LMAT.brake} /></group>
@@ -164,7 +202,7 @@ export function TruckModel({ brand, carrier, doorsOpen = false, cargo = 0, light
           {[-1, 1].map(s => <mesh key={'sw' + s} geometry={UNIT_PLANE} material={stdMat({ color: '#1C2333', rough: 0.5, polygonOffset: true })} position={[s * 1.23, 2.8, 0.3]} rotation={[0, s * Math.PI / 2, 0]} scale={[1.05, 0.9, 1]} />)}
           <Box p={[0, 1.72, 1.13]} s={[1.3, 0.62, 0.06]} color="#2A3245" cast={false} />
           {[1.56, 1.72, 1.88].map(y => <Box key={'gr' + y} p={[0, y, 1.17]} s={[1.18, 0.06, 0.03]} color="#8C97AB" cast={false} />)}
-          {[-0.92, 0.92].map(x => <Box key={'hl' + x} p={[x, 1.62, 1.12]} s={[0.34, 0.24, 0.05]} color="#FFFFFF" emissive="#FFF4D0" cast={false} />)}
+          {[-0.92, 0.92].map(x => <Box key={'hl' + x} p={[x, 1.62, 1.12]} s={[0.34, 0.24, 0.05]} color="#F4F1E8" cast={false} />)}
           <mesh geometry={BUMPER} material={stdMat({ color: '#E6EBF2' })} position={[0, 1.12, 1.08]} castShadow />
           {[-1, 1].map(s => <Round key={'mi' + s} p={[s * 1.42, 2.75, 0.85]} s={[0.14, 0.62, 0.26]} rad={0.06} color="#2A3245" />)}
           {!rig && <><Wheel p={[-1.05, 0, 0.05]} /><Wheel p={[1.05, 0, 0.05]} /></>}
@@ -173,6 +211,7 @@ export function TruckModel({ brand, carrier, doorsOpen = false, cargo = 0, light
       {rig && <>{[1.5, 2.8].map(z => [-1.02, 1.02].map(x => <LiveWheel key={x + '/' + z} p={[x, 0, z]} dual />))}
         {[-1.05, 1.05].map(x => <LiveWheel key={'f' + x} p={[x, 0, 7.9]} steer />)}</>}
       {lightsRef && <TruckLights lightsRef={lightsRef} />}
+      {lightsRef && <HeadLights />}
       {cargo > 0 && <group userData={{ noMerge: true }}>
         {Array.from({ length: Math.min(6, cargo) }).map((_, k) => <group key={k} position={[k % 2 ? 0.58 : -0.58, 1.18, 5.4 - Math.floor(k / 2) * 1.25]}><PalletModel layers={2} seed={k} /></group>)}
       </group>}

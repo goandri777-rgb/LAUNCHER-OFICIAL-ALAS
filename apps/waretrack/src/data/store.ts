@@ -20,7 +20,7 @@ const storedPlan = (): SitePlan | null => { try { const p = JSON.parse(localStor
 const withLayout = (ds: Dataset): Dataset => ({ ...ds, warehouses: ds.warehouses.map(w => { const s = WAREHOUSES.find(x => x.id === w.id); return s ? { ...w, layout: s.layout } : w; }) });
 const withPlan = (ds: Dataset): Dataset => { const p = storedPlan(); const d = withLayout(ds); return p ? { ...d, plan: p } : d; };
 
-export type Route = 'control' | 'mapa' | 'inventario' | 'inteligencia' | 'ventas' | 'sobrestock' | 'traslados' | 'trabajos' | 'recursos' | 'reportes' | 'config';
+export type Route = 'control' | 'mapa' | 'stock' | 'inventario' | 'inteligencia' | 'ventas' | 'sobrestock' | 'traslados' | 'trabajos' | 'recursos' | 'reportes' | 'config';
 
 interface State {
   ready: boolean; mode: Mode; ds: Dataset;
@@ -43,7 +43,7 @@ interface State {
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 const persist = (m: Mode, ds: Dataset) => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { idbSet(KEY(m), ds).catch(e => console.error('No se pudo guardar', e)); }, 250); };
 /** Secciones habilitadas (las demás se quitaron del menú el 9 dic 2026; una dirección vieja cae en el mapa). */
-export const ROUTES_ON: Route[] = ['mapa', 'trabajos', 'config'];
+export const ROUTES_ON: Route[] = ['mapa', 'stock', 'trabajos', 'config'];
 const routeFromHash = (): Route => { const h = location.hash.replace('#/', '') as Route; if (ROUTES_ON.includes(h)) return h; if (location.hash) history.replaceState(null, '', '#/mapa'); return 'mapa'; };
 
 export const useStore = create<State>((set, get) => ({

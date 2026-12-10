@@ -8,11 +8,11 @@
  * Medidas de escena, no reales. Lo construido y el acopio se fusionan con <Batch>; los vehículos llevan su propio Batch. */
 import * as THREE from 'three';
 import type { Dataset, PlanProp, SitePlan } from '../domain/types';
-import { dispatcher, simTrucks } from './dispatch';
+import { dispatcher, keepAhead, simTrucks } from './dispatch';
 import { Batch } from './batch';
 import { CrispHtml } from './crisp';
 import { Factory as FactoryIcon } from 'lucide-react';
-import { Box, Cyl, ForkliftModel, LiveWheel, PAL, Plane, Round, TruckModel, rigForklift, rigTruck } from './models';
+import { Box, Cyl, ForkliftModel, HeadLights, LiveWheel, PAL, Plane, Round, TruckModel, rigForklift, rigTruck, setHeadOn } from './models';
 import { useFrame } from '@react-three/fiber';
 import { simNow } from './sim';
 import { live, truckNear } from './traffic';
@@ -338,7 +338,7 @@ function FlatbedTruck({ rig = false, load = true, cargo = 'pipes' }: { rig?: boo
       <Box p={[0, 2.78, 1.11]} s={[2.1, 1.0, 0.04]} color="#1C2333" cast={false} />
       {[-1, 1].map(s => <Box key={s} p={[s * 1.23, 2.8, 0.3]} s={[0.03, 0.9, 1.05]} color="#1C2333" cast={false} />)}
       <Box p={[0, 1.12, 1.1]} s={[2.4, 0.4, 0.2]} color="#E6EBF2" />
-      {[-0.92, 0.92].map(x => <Box key={x} p={[x, 1.62, 1.12]} s={[0.34, 0.24, 0.05]} color="#FFFFFF" emissive="#FFF4D0" cast={false} />)}
+      {[-0.92, 0.92].map(x => <Box key={x} p={[x, 1.62, 1.12]} s={[0.34, 0.24, 0.05]} color="#F4F1E8" cast={false} />)}
     </group>
     {/* carga: dos filas de atados de caños a lo largo de la caja, dos niveles (medidas del modelo: /TOY) */}
     {load && cargo === 'sheets' && <group scale={1 / TOY}>
@@ -460,6 +460,7 @@ function FactoryOps({ w, d, lv, access, ds, place }: { w: number; d: number; lv:
     const G = place as never; const put = (q: { x: number; z: number; h: number }) => toWorld(G, { x: q.x - Math.sin(q.h) * AX, z: q.z - Math.cos(q.h) * AX, h: q.h });
     return { ...o, disp: dispatcher({ arrive: o.arrive, depart: o.depart, work: o.work, place: put, others: t => simTrucks(ds, geo, t) }) };
   }, [w, d, lv, JSON.stringify(access), ds, place.x, place.z, place.rot]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => keepAhead(P.disp, simNow), [P]);
   const fl = useRef<THREE.Group>(null), lift = useRef<THREE.Group>(null), tk = useRef<THREE.Group>(null);
   const bs = { s: useRef<THREE.Group>(null), p: useRef<THREE.Group>(null) };
   useFrame(() => {
@@ -470,7 +471,7 @@ function FactoryOps({ w, d, lv, access, ds, place }: { w: number; d: number; lv:
     const G = fl.current; if (G) { G.position.set(F.x, 0, F.z); G.rotation.y = F.h; rigForklift(G, F.x, F.z, F.h, TOY); }
     if (lift.current) lift.current.position.y = forkLift(F.fork);
     const ox = Tk.x - Math.sin(Tk.h) * AX, oz = Tk.z - Math.cos(Tk.h) * AX; // cola (origen del modelo)
-    const T = tk.current; if (T) { T.position.set(ox, 0, oz); T.rotation.y = Tk.h; T.scale.setScalar(TOY * Math.max(0.001, fade)); T.visible = fade > 0.002; rigTruck(T, ox, oz, Tk.h, TOY); live(T, 'fab-playo', T.visible); }
+    const T = tk.current; if (T) { T.position.set(ox, 0, oz); T.rotation.y = Tk.h; T.scale.setScalar(TOY * Math.max(0.001, fade)); T.visible = fade > 0.002; rigTruck(T, ox, oz, Tk.h, TOY); live(T, 'fab-playo', T.visible); setHeadOn(T, !sl || now < sl.A + P.arrive.T || now >= sl.D); } // faros: apagados mientras carga
     for (const k of ['s', 'p'] as const) {
       const g = bs[k].current; if (!g) continue; const tp = P.fork.when(k + ':pick'), td = P.fork.when(k + ':drop');
       if (!sl || t < tp) { // sobre el camión (sigue al camión mientras entra)
@@ -480,7 +481,7 @@ function FactoryOps({ w, d, lv, access, ds, place }: { w: number; d: number; lv:
     }
   });
   return <>
-    <group ref={tk} scale={TOY}><FlatbedTruck rig load={false} /></group>
+    <group ref={tk} scale={TOY}><FlatbedTruck rig load={false} /><HeadLights /></group>
     <group ref={fl} scale={TOY}><ForkliftModel liftRef={lift} driver beacon rig /></group>
     <group ref={bs.s}><CargoBundle kind="sheet" /></group>
     <group ref={bs.p}><CargoBundle kind="pipe" /></group>

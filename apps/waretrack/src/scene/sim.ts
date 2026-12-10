@@ -45,6 +45,23 @@ export function simPlay() { if (pausedAt !== null) { offset += performance.now()
 export function simPause() { if (pausedAt === null) { pausedAt = performance.now(); emit(); } }
 /** Vuelve el ciclo al inicio (los camiones arrancan otra vez desde su punto de partida). */
 export function simRestart() { offset = (pausedAt ?? performance.now()) - t0; emit(); }
+/* ───────── Noche: los depósitos descansan (pedido del usuario, 9 dic 2026) ─────────
+ * De noche no hay movimiento en los depósitos: los camiones quedan atracados y quietos, los montacargas estacionados.
+ * Solo la fábrica sigue trabajando (usa simNow). Los depósitos usan depotNow: de día es el reloj de la simulación y de
+ * noche el instante REST (todos los camiones de muelle atracados, ningún traslado en la calle).
+ * nightMix (0 día → 1 noche) lo mueve DayNight con la misma transición suave de la luz: en la mitad se cambia de estado
+ * y, para que nada salte, lo que cambia de lugar se achica hasta la mitad y crece después (depotFade); los montacargas
+ * se deslizan a su lugar de descanso (restW). */
+export const REST = 1;
+export const nightMix = { v: 0 };
+export const isRest = () => nightMix.v >= 0.5;
+export const depotNow = () => (nightMix.v >= 0.5 ? REST : simNow());
+/** ¿Está cruzando entre el día y la noche? */
+export const restBlending = () => nightMix.v > 0 && nightMix.v < 1;
+/** Escala para lo que cambia de lugar entre el día y la noche: 1 → 0 en la mitad → 1. */
+export const depotFade = () => (restBlending() ? Math.min(1, Math.abs(nightMix.v - 0.5) * 2) : 1);
+/** Peso del descanso para deslizar (0 día → 1 noche, con arranque y frenado suaves). */
+export const restW = () => { const v = nightMix.v; return v * v * (3 - 2 * v); };
 export function useSimPlaying() { return useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f); }, simPlaying); }
 export function useSimVersion() { return useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f); }, () => offset + (pausedAt ?? 0)); }
 
@@ -166,9 +183,9 @@ function sample(plan: Plan | null, op: 'carga' | 'descarga', now: number): Truck
   return { phase: ph, k: Math.min(1, t2 / dur), t: t2, done, total: n, left, op, plan, seg, now: x };
 }
 /** Estado del camión en este momento según el plan. */
-export function truckSim(t: Truck, ds: Dataset, now = simNow()): TruckSim { return sample(plansOf(ds).get(t.id) ?? null, opOf(t), now); }
+export function truckSim(t: Truck, ds: Dataset, now = depotNow()): TruckSim { return sample(plansOf(ds).get(t.id) ?? null, opOf(t), now); }
 /** Estado de un traslado en la calle (coordenadas del mundo). 'fuera' = adentro de un depósito, no se ve. */
-export function transitSim(tr: Transfer, ds: Dataset, now = simNow()): TruckSim { return sample(plansOf(ds).get('trf:' + tr.id) ?? null, 'carga', now); }
+export function transitSim(tr: Transfer, ds: Dataset, now = depotNow()): TruckSim { return sample(plansOf(ds).get('trf:' + tr.id) ?? null, 'carga', now); }
 
 /** Dónde está el camión y qué hace al volante: velocidad, marcha atrás, frenando, giro próximo.
  *  fade 0..1 = tamaño al entrar o salir del mapa / del portón (aparece y desaparece suave, sin saltos). */
@@ -195,7 +212,7 @@ export function truckDrive(s: TruckSim): Drive | null {
 }
 
 /** ¿Hay que levantar la barrera del portón? Sí si un camión de muelle está por pasar o pasando. */
-export function gateShouldOpen(W: Warehouse, ds: Dataset, now = simNow()) {
+export function gateShouldOpen(W: Warehouse, ds: Dataset, now = depotNow()) {
   const g = siteGeo(ds)[W.id]; const gx = g.gx, yf = yardFront(W);
   for (const p of plansOf(ds).values()) {
     if (p.kind === 'transit' || p.wh !== W.id) continue; // los traslados pasan por la calle: no usan portones
@@ -216,7 +233,7 @@ export const dockStateOf = (s: TruckSim | null): DockState =>
 
 /** Contadores de la operación en este momento, con el mismo reloj que la escena (los paneles y el 3D muestran lo mismo):
  *  muelles ocupados y, en DEMO, pallets movidos y operaciones terminadas en el ciclo simulado. */
-export function simStats(ds: Dataset, scope: string, now = simNow()) {
+export function simStats(ds: Dataset, scope: string, now = depotNow()) {
   let busy = 0, pallets = 0, desp = 0, recep = 0;
   for (const t of ds.trucks) {
     if (t.status !== 'en_muelle' || !t.dock || (scope !== 'ALL' && t.warehouseId !== scope)) continue;

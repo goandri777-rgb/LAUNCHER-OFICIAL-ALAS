@@ -8,14 +8,14 @@
  *     entra al galpón (pedido del usuario, 9 dic 2026: la rampa ahora es de la salida de emergencia).
  * Todo con el reloj de la simulación: movimientos deterministas (maneuver.ts) y despacho (dispatch.ts). */
 import * as THREE from 'three';
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type { Dataset, Warehouse } from '../domain/types';
 import { Batch } from './batch';
-import { Box, ForkliftModel, LiveWheel, PAL, PalletModel, Plane, Round, rigForklift, rigTruck } from './models';
+import { Box, ForkliftModel, HeadLights, LiveWheel, PAL, PalletModel, Plane, Round, rigForklift, rigTruck, setHeadOn } from './models';
 import { plan as maneuver, type Frame, type Plan, type Step } from './maneuver';
-import { dispatcher, simTrucks, type Slot } from './dispatch';
-import { simNow } from './sim';
+import { dispatcher, keepAhead, simTrucks, type Slot } from './dispatch';
+import { REST, depotFade, isRest, restBlending, restW, simNow } from './sim';
 import { live } from './traffic';
 import { TOY, chain, dockRoute, poseOn, runAt, siteGeo, toWorld, type Pose, type SiteGeo } from './yard';
 import { dockX, floorLift } from './layout';
@@ -153,7 +153,7 @@ function CurtainTruck({ curtains }: { curtains: React.MutableRefObject<(THREE.Gr
         <Box p={[0, 2.78, 1.11]} s={[2.1, 1.0, 0.04]} color="#1C2333" cast={false} />
         {[-1, 1].map(s => <Box key={s} p={[s * 1.23, 2.8, 0.3]} s={[0.03, 0.9, 1.05]} color="#1C2333" cast={false} />)}
         <Box p={[0, 1.12, 1.1]} s={[2.4, 0.4, 0.2]} color="#E6EBF2" />
-        {[-0.92, 0.92].map(x => <Box key={x} p={[x, 1.62, 1.12]} s={[0.34, 0.24, 0.05]} color="#FFFFFF" emissive="#FFF4D0" cast={false} />)}
+        {[-0.92, 0.92].map(x => <Box key={x} p={[x, 1.62, 1.12]} s={[0.34, 0.24, 0.05]} color="#F4F1E8" cast={false} />)}
       </group>
     </Batch>
     {/* lonas: ancladas al frente de la caja, se juntan hacia la cabina */}
@@ -164,25 +164,34 @@ function CurtainTruck({ curtains }: { curtains: React.MutableRefObject<(THREE.Gr
     </group>)}
     {[1.5, 2.8].map(z => [-1.02, 1.02].map(x => <LiveWheel key={x + '/' + z} p={[x, 0, z]} dual />))}
     {[-1.02, 1.02].map(x => <LiveWheel key={'f' + x} p={[x, 0, 7.9]} steer />)}
+    <HeadLights />
   </>;
 }
 
 /** El ciclo dibujado (coordenadas del predio). */
 export function ReceptionOps({ W, g, ds }: { W: Warehouse; g: SiteGeo; ds: Dataset }) {
   const P = useMemo(() => receptionFor(W, g, ds), [W, g, ds]);
+  useEffect(() => keepAhead(P.disp, simNow), [P]);
   const tk = useRef<THREE.Group>(null), fl = useRef<THREE.Group>(null), lift = useRef<THREE.Group>(null);
   const curtains = useRef<(THREE.Group | null)[]>([]); const pal = useRef<(THREE.Group | null)[]>([]);
   useFrame(() => {
-    const S = receptionAt(P, simNow());
+    // noche: la recepción descansa (camión estacionado con la lona cerrada, montacargas en su lugar); el cruce es suave
+    const now = simNow(), night = isRest(), blend = restBlending(), w = restW();
+    const S = receptionAt(P, night ? REST : now); const D = blend && night ? receptionAt(P, now) : S; // D: estado de día
+    const parkedDay = !!D.slot && now >= D.slot.A + P.arrive.T && now < D.slot.D, mf = blend && !parkedDay ? depotFade() : 1;
     const T = tk.current; if (T) {
-      const vis = !!S.truck && S.truck.fade > 0.002; T.visible = vis;
-      if (S.truck) { T.position.set(S.truck.x, 0, S.truck.z); T.rotation.y = S.truck.h; T.scale.setScalar(TOY * Math.max(0.001, S.truck.fade)); rigTruck(T, S.truck.x, S.truck.z, S.truck.h, TOY); }
-      live(T, 'rec-truck', vis);
-      for (const c of curtains.current) if (c) c.scale.z = 1 - 0.93 * S.open;
+      const f = (S.truck?.fade ?? 0) * mf, vis = !!S.truck && f > 0.002; T.visible = vis;
+      if (S.truck) { T.position.set(S.truck.x, 0, S.truck.z); T.rotation.y = S.truck.h; T.scale.setScalar(TOY * Math.max(0.001, f)); rigTruck(T, S.truck.x, S.truck.z, S.truck.h, TOY); }
+      live(T, 'rec-truck', vis); setHeadOn(T, !night && !parkedDay);
+      const open = night ? 0 : S.open * clamp01(1 - 2 * w);
+      for (const c of curtains.current) if (c) c.scale.z = 1 - 0.93 * open;
     }
-    const G = fl.current; if (G) { G.position.set(S.fork.x, S.fork.y, S.fork.z); G.rotation.y = S.fork.h; rigForklift(G, S.fork.x, S.fork.z, S.fork.h, TOY); }
-    if (lift.current) lift.current.position.y = S.fork.fork / TOY - 0.19;
-    pal.current.forEach((o, j) => { if (!o) return; const q = S.pallets.find(p => p.set * N + p.i === j); o.visible = !!q && (q.y !== BED_Y || (S.truck?.fade ?? 0) > 0.3); if (q) { o.position.set(q.x, q.y, q.z); o.rotation.y = q.h; } });
+    const F = D.fork, H = P.fl.at(0); // H: lugar de descanso del montacargas
+    const fx = F.x + (H.x - F.x) * w, fz = F.z + (H.z - F.z) * w, fh = F.h + wrap(H.h - F.h) * w, fk = F.fork + (H.fork - F.fork) * w;
+    const G = fl.current; if (G) { G.position.set(fx, 0, fz); G.rotation.y = fh; rigForklift(G, fx, fz, fh, TOY); }
+    if (lift.current) lift.current.position.y = fk / TOY - 0.19;
+    const ps = TOY * Math.max(0.001, blend ? depotFade() : 1);
+    pal.current.forEach((o, j) => { if (!o) return; const q = S.pallets.find(p => p.set * N + p.i === j); o.visible = !!q && (q.y !== BED_Y || (S.truck?.fade ?? 0) > 0.3); if (q) { o.position.set(q.x, q.y, q.z); o.rotation.y = q.h; o.scale.setScalar(ps); } });
   });
   const cx = P.XP, z0 = Math.min(...P.slotZ) - 1.2, z1 = Math.max(...P.slotZ) + 1.6;
   return <>

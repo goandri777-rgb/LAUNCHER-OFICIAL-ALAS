@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect, type ReactNode } from 'react';
-import { Bell, ChevronDown, ClipboardList, LayoutGrid, Map as MapIcon, Settings, Warehouse, FlaskConical, Database } from 'lucide-react';
+import { Bell, ChevronDown, ClipboardList, LayoutGrid, Map as MapIcon, Settings, Warehouse, FlaskConical, Database, FileSpreadsheet } from 'lucide-react';
 import { useStore, useUser, type Route } from '../data/store';
 import type { Scope } from '../domain/types';
 import { ROLE_LABEL } from '../domain/types';
@@ -10,6 +10,7 @@ import { CLEAR, Count, EASE, gsap, Pop, reduced, useBump, useGSAP, useSlidePill 
  *  se muestran ni se puede entrar por la dirección (ver ROUTES_ON en store.ts). */
 export const MENU: { id: Route; label: string; short: string; icon: ReactNode }[] = [
   { id: 'mapa', label: 'Gestión de almacenes', short: 'Gestión de almacenes', icon: <MapIcon size={16} /> },
+  { id: 'stock', label: 'Stock ERP', short: 'Stock', icon: <FileSpreadsheet size={16} /> },
   { id: 'trabajos', label: 'Trabajos', short: 'Trabajos', icon: <ClipboardList size={16} /> },
   { id: 'config', label: 'Configuración', short: 'Ajustes', icon: <Settings size={16} /> },
 ];

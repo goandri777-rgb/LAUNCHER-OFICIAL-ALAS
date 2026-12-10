@@ -645,12 +645,23 @@ export function wallGaps(p: PlanProp, plan: SitePlan): [number, number][] {
 /** Rectángulo de un camión (cola + rumbo) como 4 esquinas (mundo), con un margen a cada lado. */
 /** ¿Se tocan dos polígonos convexos? (ejes separadores) */
 export function polyHit(A: XZ[], B: XZ[]) {
-  for (const P of [A, B]) for (let i = 0; i < P.length; i++) {
+  // descarte rápido: círculos que contienen a cada polígono (casi todos los pares están lejos). Sin reservar memoria:
+  // se llama cientos de miles de veces al buscar turnos y un pico de cálculo se ve como un tirón en la animación.
+  const ca = circ(A), ax = cx, az = cz, cb = circ(B), dx = cx - ax, dz = cz - az;
+  if (dx * dx + dz * dz > (ca + cb) * (ca + cb)) return false;
+  return !(sepAxis(A, A, B) || sepAxis(B, A, B));
+}
+let cx = 0, cz = 0;
+function circ(P: XZ[]) { let x = 0, z = 0; for (const q of P) { x += q.x; z += q.z; } x /= P.length; z /= P.length; let r = 0; for (const q of P) r = Math.max(r, (q.x - x) * (q.x - x) + (q.z - z) * (q.z - z)); cx = x; cz = z; return Math.sqrt(r); }
+function sepAxis(P: XZ[], A: XZ[], B: XZ[]) {
+  for (let i = 0; i < P.length; i++) {
     const a = P[i], b = P[(i + 1) % P.length]; const nx = -(b.z - a.z), nz = b.x - a.x;
-    const pa = A.map(q => q.x * nx + q.z * nz), pb = B.map(q => q.x * nx + q.z * nz);
-    if (Math.max(...pa) < Math.min(...pb) || Math.max(...pb) < Math.min(...pa)) return false;
+    let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+    for (const q of A) { const v = q.x * nx + q.z * nz; if (v < a0) a0 = v; if (v > a1) a1 = v; }
+    for (const q of B) { const v = q.x * nx + q.z * nz; if (v < b0) b0 = v; if (v > b1) b1 = v; }
+    if (a1 < b0 || b1 < a0) return true;
   }
-  return true;
+  return false;
 }
 export function truckCorners(q: { x: number; z: number; h: number }, m = 0): XZ[] {
   const fx = Math.sin(q.h), fz = Math.cos(q.h), w = 2.5 * TOY / 2 + m, l0 = -m, l1 = FRONT + m;

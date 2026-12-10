@@ -16,14 +16,18 @@ export function simTrucks(ds: Dataset, geo: Record<string, SiteGeo>, t: number):
   return out;
 }
 export interface Slot { A: number; D: number; end: number }
-export interface Dispatcher { at: (t: number) => Slot | null; /** último turno que ya empezó (o null) */ last: (t: number) => Slot | null; slots: Slot[] }
+export interface Dispatcher { /** calcula a lo sumo un turno más si los calculados no llegan hasta t (para hacerlo en tiempo ocioso) */ ahead: (t: number) => void; at: (t: number) => Slot | null; /** último turno que ya empezó (o null) */ last: (t: number) => Slot | null; slots: Slot[] }
 /** arrive / depart: maniobras del camión (pose del eje trasero, coordenadas propias); place: esa pose → cola en el
  *  mundo; work: lo que dura la carga desde que empieza a llegar; others(t): los demás camiones. */
 export function dispatcher(o: { arrive: Plan; depart: Plan; work: number; place: (p: Pose) => Pose; others: (t: number) => Pose[]; gap?: number; first?: number; margin?: number; /** pose (cola, mundo) mientras espera estacionado entre la llegada y la salida */ hold?: Pose; /** margen para la pose estacionada (al lado de un muelle las maniobras pasan cerca, pero no la tocan) */ holdMargin?: number; /** inicio mínimo del turno siguiente */ next?: (prev: Slot) => number; /** el primer turno ya venía en curso: llegó `warm` segundos antes del inicio */ warm?: number }): Dispatcher {
   const step = 0.2, m = o.margin ?? 0.7; const cache = new Map<number, XZ[][]>();
   const boxes = (k: number) => { let b = cache.get(k); if (!b) { if (cache.size > 8000) cache.clear(); b = o.others(k * step).map(q => truckCorners(q, m)); cache.set(k, b); } return b; };
+  // las cajas propias de cada maniobra son las mismas para cualquier horario: se calculan una sola vez
+  const mine = new Map<Plan, XZ[][]>();
+  const own = (M: Plan) => { let b = mine.get(M); if (!b) { b = []; for (let tau = 0; tau <= M.T + 1e-6; tau += step) b.push(truckCorners(o.place(M.at(tau)), m)); mine.set(M, b); } return b; };
   const clear = (M: Plan, t0: number) => {
-    for (let tau = 0; tau <= M.T + 1e-6; tau += step) { const me = truckCorners(o.place(M.at(tau)), m); for (const b of boxes(Math.round((t0 + tau) / step))) if (polyHit(me, b)) return false; }
+    const me = own(M); const k0 = Math.round(t0 / step);
+    for (let i = 0; i < me.length; i++) for (const b of boxes(k0 + i)) if (polyHit(me[i], b)) return false;
     return true;
   };
   const slots: Slot[] = [];
@@ -45,9 +49,18 @@ export function dispatcher(o: { arrive: Plan; depart: Plan; work: number; place:
     slots.push({ A, D, end: D + o.depart.T });
   };
   const upto = (t: number) => { while (!slots.length || slots[slots.length - 1].A <= t) next(); };
-  return { slots, last: t => { if (t < 0) return null; upto(t); for (let i = slots.length - 1; i >= 0; i--) if (slots[i].A <= t) return slots[i]; return null; }, at: t => {
+  return { slots, ahead: t => { if (!slots.length || slots[slots.length - 1].end < t) next(); }, last: t => { if (t < 0) return null; upto(t); for (let i = slots.length - 1; i >= 0; i--) if (slots[i].A <= t) return slots[i]; return null; }, at: t => {
     if (t < 0) return null; while (!slots.length || slots[slots.length - 1].end < t) next();
     for (let i = slots.length - 1; i >= 0; i--) { const s = slots[i]; if (t >= s.A && t <= s.end) return s; if (s.end < t) break; }
     return null;
   } };
+}
+
+/** Turnos por adelantado en tiempo ocioso (9 dic 2026): buscar un turno lleva unos 10-30 ms; hecho dentro de un
+ *  cuadro se ve como un tirón. Cada segundo, si el navegador está libre, se calcula el próximo con varios minutos de
+ *  anticipación. Devuelve la función para dejar de hacerlo. */
+export function keepAhead(d: Dispatcher, now: () => number, lead = 600) {
+  const ric: (cb: () => void) => number = typeof requestIdleCallback === 'function' ? cb => requestIdleCallback(cb, { timeout: 1000 }) : cb => window.setTimeout(cb, 30);
+  const id = window.setInterval(() => ric(() => d.ahead(now() + lead)), 1000);
+  return () => window.clearInterval(id);
 }

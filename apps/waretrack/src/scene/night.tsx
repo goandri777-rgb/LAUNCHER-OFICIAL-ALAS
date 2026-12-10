@@ -20,6 +20,8 @@ import { Box, Cyl } from './models';
 import { STUDIO_EDGE } from './textures';
 import { CROSS, ROAD_Z, WALK, mainProf, propBox, propLevel, propRot, roundPave, siteBoxes, toWorld, type Box as SiteBox, type SiteGeo } from './yard';
 import { factoryLayout } from './props';
+import { setHeadK } from './models';
+import { nightMix } from './sim';
 import { floorLift } from './layout';
 
 /* ───────── Modo y hora ───────── */
@@ -89,7 +91,7 @@ export function DayNight({ night, hemiDay, front, sun }: { night: boolean; hemiD
   useFrame((_, dt) => {
     let v = k.current ?? goal; // la primera vez, sin transición
     if (Math.abs(goal - v) > 1e-3) { v += (goal - v) * (1 - Math.exp(-Math.min(dt, 1 / 30) * 3)); if (Math.abs(goal - v) < 4e-3) v = goal; invalidate(); }
-    k.current = v; if (v === last.current) return; last.current = v; nightK.v = v;
+    k.current = v; if (v === last.current) return; last.current = v; nightK.v = v; nightMix.v = v;
     bg.lerpColors(DAYC.bg, NIGHTC.bg, v); if (scene.fog) scene.fog.color.copy(bg);
     scene.environmentIntensity = envIntensity();
     if (hemi.current) { hemi.current.intensity = lerp(hemiDay, I_NIGHT.hemi, v); hemi.current.color.lerpColors(DAYC.sky, NIGHTC.sky, v); hemi.current.groundColor.lerpColors(DAYC.ground, NIGHTC.ground, v); }
@@ -99,7 +101,7 @@ export function DayNight({ night, hemiDay, front, sun }: { night: boolean; hemiD
     if (fr.current) { fr.current.intensity = lerp(I_DAY.front, I_NIGHT.front, v); fr.current.color.lerpColors(DAYC.front, NIGHTC.front, v); }
     // las luminarias se encienden en la segunda mitad de la transición (al oscurecer)
     const on = THREE.MathUtils.smoothstep(v, 0.35, 0.95);
-    WARM.set(on, 0.62); LED.set(on, 0.42);
+    WARM.set(on, 0.62); LED.set(on, 0.42); setHeadK(on);
     setEmissiveScale(1 + 1.5 * v);
   });
   return <>
