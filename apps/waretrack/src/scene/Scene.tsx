@@ -351,7 +351,7 @@ function ZoneFloors({ zones, works, labels }: { zones: ZoneLayout[]; works: Data
 /** Pallets de las ubicaciones: base de madera (o plástica azul) armada con tablas y tacos + cajas.
  *  Todo instanciado: 2 llamadas de dibujo para las bases y 2 para las cajas, sin importar la cantidad. */
 interface PSlot { key: string; s: Slot; status: StockStatus | null; blocked: boolean; ghost?: boolean; hl: boolean; qty: number; crate: boolean; label: string }
-function Pallets({ slots, intel, visible, selected, onSelect }: { slots: PSlot[]; intel: boolean; visible: Set<StockStatus> | null; selected: string | null; onSelect: (k: string) => void }) {
+function Pallets({ slots, intel, visible, selected, onSelect, pick = true }: { slots: PSlot[]; intel: boolean; visible: Set<StockStatus> | null; selected: string | null; onSelect: (k: string) => void; /** false = oculto (precargado): no recibe clics */ pick?: boolean }) {
   const [hover, setHover] = useState<string | null>(null);
   const { wood, plastic, cartons, crates, cIdx, kIdx, sel } = useMemo(() => {
     const wood: IBox[] = [], plastic: IBox[] = [], cartons: IBox[] = [], crates: IBox[] = [], cIdx: number[] = [], kIdx: number[] = []; let sel: PSlot | null = null;
@@ -382,8 +382,8 @@ function Pallets({ slots, intel, visible, selected, onSelect }: { slots: PSlot[]
   return <>
     <Boxes items={wood} map={woodTex()} cast={false} rough={0.85} />
     <Boxes items={plastic} cast={false} rough={0.5} />
-    <Boxes items={cartons} map={cartonTex()} rough={0.82} onClick={i => onSelect(slots[cIdx[i]].key)} onHover={i => setHover(i === null ? null : slots[cIdx[i]].key)} />
-    <Boxes items={crates} map={crateTex()} rough={0.5} onClick={i => onSelect(slots[kIdx[i]].key)} onHover={i => setHover(i === null ? null : slots[kIdx[i]].key)} />
+    <Boxes items={cartons} map={cartonTex()} rough={0.82} onClick={pick ? i => onSelect(slots[cIdx[i]].key) : undefined} onHover={pick ? i => setHover(i === null ? null : slots[cIdx[i]].key) : undefined} />
+    <Boxes items={crates} map={crateTex()} rough={0.5} onClick={pick ? i => onSelect(slots[kIdx[i]].key) : undefined} onHover={pick ? i => setHover(i === null ? null : slots[kIdx[i]].key) : undefined} />
     {sel && <SelectBox size={[sel.s.w + 0.35, 1.55, sel.s.d + 0.35]} center={[sel.s.x, sel.s.y + 0.78, sel.s.z]} />}
   </>;
 }
@@ -533,7 +533,7 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
   const zones = useMemo(() => ds.zones.filter(z => z.warehouseId === wh), [ds.zones, wh]);
   const interior = detail && p.interior; const roadZl = g.rz; const hwl = g.prof.hw; const gx = g.gx; const yf = b.d / 2 + yard.d;
   const slots = useMemo<PSlot[]>(() => {
-    if (!detail) return [];
+    // también fuera del depósito: el interior queda montado (oculto) para precompilarlo y entrar sin trabas
     const zmap = new Map(zones.map(z => [z.id, z])); const lmap = new Map(ds.locations.map(l => [l.id, l]));
     const st = p.status[wh]; const by = new Map<string, PSlot>(); let pend = 0, pendQ = 0;
     for (const bal of ds.balances) {
@@ -552,7 +552,7 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
     void pendQ; // lo pendiente de ubicación se muestra en la playa de recepción del patio (<YardReception>)
     inbound.forEach((t, i) => out.push({ key: 'trf:' + t.id, s: extra[i], status: null, blocked: false, ghost: true, hl: false, qty: 50, crate: false, label: `${t.number} por recibir` }));
     return out;
-  }, [detail, zones, ds.balances, ds.locations, ds.transfers, p.status, p.highlight, wh, b]);
+  }, [zones, ds.balances, ds.locations, ds.transfers, p.status, p.highlight, wh, b]);
 
   const docked = ds.trucks.filter(t => t.warehouseId === wh && t.status === 'en_muelle' && t.dock);
   const opF = new Set(docked.map(t => forkMap.get(t.id)).filter(Boolean) as string[]);
@@ -592,14 +592,16 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
           return <group key={i}>{[-2.3, 2.3].map(s => <Box key={s} p={[x + s, 0.045, b.d / 2 + 9]} s={[0.18, 0.02, 15]} color={C.yellow} cast={false} recv={false} />)}<Box p={[x, 0.045, b.d / 2 + 16.4]} s={[4.78, 0.02, 0.18]} color={C.yellow} cast={false} recv={false} /></group>; })}
         {/* franja peatonal amarilla frente a los muelles, flechas de circulación y línea de pare */}
         {!lo && Array.from({ length: Math.floor(b.w / 1.2) }).map((_, i) => <Box key={'hz' + i} p={[-b.w / 2 + 0.6 + i * 1.2, 0.046, b.d / 2 + 0.5]} s={[0.55, 0.02, 0.5]} color={C.yellow} cast={false} recv={false} />)}
-        {!lo && [[gx - 1.6, yf - 8, Math.PI], [gx + 1.6, yf - 8, 0]].map(([x, z, r], i) => <Plane key={'ar' + i} p={[x, 0.05, z]} s={[1.4, 2.8]} r={[-Math.PI / 2, 0, r]} map={arrowTex()} opacity={0.95} />)}
+        {/* flechas de circulación: siempre (2 planos); antes solo de cerca y su shader se compilaba al entrar (tirón) */}
+        {[[gx - 1.6, yf - 8, Math.PI], [gx + 1.6, yf - 8, 0]].map(([x, z, r], i) => <Plane key={'ar' + i} p={[x, 0.05, z]} s={[1.4, 2.8]} r={[-Math.PI / 2, 0, r]} map={arrowTex()} opacity={0.95} />)}
         {!inEnc && <Box p={[gx, 0.046, yf - 1.4]} s={[8.6, 0.02, 0.3]} color="#FFFFFF" cast={false} recv={false} />}
         {[0, 1, 2].map(i => <group key={'fp' + i}>{[-1, 1].map(s => <Box key={s} p={[parkX(i) + s * 1.05, 0.045, parkZ]} s={[0.12, 0.02, 3.6]} color={C.yellow} cast={false} recv={false} />)}</group>)}
         {/* límite del patio: cordón bajo y macizo (estilo maqueta; el cerco translúcido con postes se veía fotográfico) */}
         {[-1, 1].map(s => <Round key={'fn' + s} p={[s * (yard.w / 2 + 0.4), 0.3, b.d / 2 + yard.d / 2]} s={[0.5, 0.6, yard.d]} rad={0.24} color={curbC} />)}
         {[[-yard.w / 2, gx - 4.6], [gx + 4.6, yard.w / 2]].filter(([a, b2]) => b2 - a > 1).map(([a, b2]) => <Round key={'cf' + a} p={[(a + b2) / 2, 0.3, yf + 0.3]} s={[b2 - a, 0.6, 0.5]} rad={0.24} color={curbC} />)}
         {/* residuos y pallets vacíos (equipamiento, no stock). Autos y estacionamiento del personal quitados a pedido (6 dic 2026) */}
-        {!lo && <>
+        {/* siempre (también lejos): son pocas piezas y así su material con textura ya está compilado al entrar */}
+        {<>
           <Dumpster p={[b.w / 2 - 3, 0, -b.d / 2 - 3]} />
           <group position={[FL ? rampX(b.w) + RAMP_W / 2 + 1.0 : -b.w / 2 + 2.6, 0, b.d / 2 + (FL ? 2.0 : 3.4)]}>{[0, 1, 2, 3, 4, 5].map(k => <Box key={k} p={[0, 0.08 + k * 0.15, 0]} s={[1.2, 0.13, 1.0]} map={woodTex()} rough={0.9} />)}</group>
           <group position={[FL ? rampX(b.w) + RAMP_W / 2 + 1.0 : -b.w / 2 + 4.2, 0, b.d / 2 + 3.4]}>{[0, 1, 2, 3].map(k => <Box key={k} p={[0, 0.08 + k * 0.15, 0]} s={[1.2, 0.13, 1.0]} color="#2453C9" rough={0.5} />)}</group>
@@ -612,11 +614,12 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
       {show && <Showroom W={W} side={show} lo={lo} />}
       <Building W={W} gs={g.gs} tower={g.tower} interior={interior} lo={lo} docksOpen={dockOpen} dockState={dockState} onPick={S('site:' + wh)} onDock={n => p.onSelect(`dock:${wh}:${n}`)} sel={sel} />
       {sel === 'site:' + wh && detail && <SelectBox size={[b.w + 1.5, FL + b.h + 2.5, b.d + 1.5]} center={[0, (FL + b.h + 2.5) / 2, 0]} label={W.name} />}
-      {detail && <group position={[0, FL, 0]}>
+      {/* interior siempre montado y oculto fuera del depósito: así <Prewarm> lo compila de antemano y entrar no traba */}
+      <group position={[0, FL, 0]} visible={detail} userData={{ prewarm: true }}>
         <ZoneFloors zones={zones} works={ds.works} labels={interior} />
         <Racks zones={zones} />
-        <Pallets slots={slots} intel={p.intel && interior} visible={p.visible} selected={sel} onSelect={p.onSelect} />
-      </group>}
+        <Pallets slots={slots} intel={p.intel && interior} visible={p.visible} selected={sel} onSelect={p.onSelect} pick={detail} />
+      </group>
       {actors && docked.map(t => { const c: DockCtx = { W, dx: g.gs * dockX(W.layout, (t.dock! - 1) % W.layout.docks), demo, ds };
         const fid = forkMap.get(t.id); const f = fid ? ds.forklifts.find(x => x.id === fid) : undefined;
         return <group key={t.id}>
@@ -979,6 +982,26 @@ function CameraRig({ cmd, home, onSave, panel = 0, bottom = 0, top = 0, selected
 }
 
 /** Al volver a la sección del mapa: un cuadro nuevo enseguida (en modo "demand" no se dibuja solo). */
+/** Precalentamiento (10 dic 2026): la primera vez que se entraba a un depósito la escena se trababa ~1-2 s compilando
+ *  shaders y subiendo geometría a la GPU (la segunda vez, no). En un momento libre después de cargar se dibuja una vez
+ *  todo lo oculto marcado con userData.prewarm en un destino de 1×1 píxel (no se ve) y se vuelve a ocultar. */
+function Prewarm() {
+  const { gl, scene, camera } = useThree();
+  useEffect(() => {
+    let done = false; const run = () => {
+      if (done) return; done = true;
+      const hidden: THREE.Object3D[] = []; scene.traverse(o => { if (o.userData.prewarm && !o.visible) hidden.push(o); });
+      if (!hidden.length) return;
+      const rt = new THREE.WebGLRenderTarget(1, 1); const prev = gl.getRenderTarget();
+      hidden.forEach(o => { o.visible = true; });
+      // compile: todos los materiales sin importar el encuadre; el dibujo con el mapa de sombras sube geometría y compila las variantes de sombra
+      try { gl.compile(scene, camera); gl.shadowMap.needsUpdate = true; gl.setRenderTarget(rt); gl.render(scene, camera); } finally { hidden.forEach(o => { o.visible = false; }); gl.setRenderTarget(prev); rt.dispose(); }
+    };
+    const idle = (cb: () => void) => ('requestIdleCallback' in window ? window.requestIdleCallback(cb, { timeout: 4000 }) : setTimeout(cb, 0));
+    const t = setTimeout(() => idle(run), 2500); return () => { done = true; clearTimeout(t); };
+  }, [gl, scene, camera]);
+  return null;
+}
 function Wake({ on }: { on: boolean }) { const { invalidate } = useThree(); useEffect(() => { if (on) invalidate(); }, [on, invalidate]); return null; }
 
 export function WarehouseScene(p: SceneProps) {
@@ -1048,6 +1071,7 @@ export function WarehouseScene(p: SceneProps) {
     <><Canvas shadows={dbg.has('nosh') ? false : 'percentage'} frameloop={p.active === false ? 'never' : animated ? 'always' : 'demand'} dpr={dbg.has('dpr') ? Number(dbg.get('dpr')) : T.dpr} camera={{ fov: FOV, near: 1, far: 4000, position: [300, 240, 310] }}
       gl={{ antialias: true, stencil: false, powerPreference: 'high-performance' }} onCreated={({ gl }) => { gl.toneMapping = THREE.NeutralToneMapping; }}>
       <Wake on={p.active !== false} />
+      <Prewarm />
       {forced === null && animated && p.active !== false && <QualityGovernor tier={tier} setTier={setTier} />}
       {/* estudio (9 dic 2026): fondo y niebla del mismo celeste suave que el borde del piso; de noche, azul noche (DayNight) */}
       <fog attach="fog" args={[STUDIO_EDGE, 400, 1400]} />

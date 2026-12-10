@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import type { Dataset, PlanProp, SitePlan } from '../domain/types';
 import { dispatcher, keepAhead, simTrucks } from './dispatch';
-import { Batch } from './batch';
+import { Batch, stdMat } from './batch';
 import { CrispHtml } from './crisp';
 import { Factory as FactoryIcon } from 'lucide-react';
 import { Box, Cyl, ForkliftModel, HeadLights, LiveWheel, PAL, Plane, REG, Round, TruckModel, rigForklift, rigTruck, setHeadOn } from './models';
@@ -230,16 +230,16 @@ function BigGate({ GW, GH, posts = true, cv = [-GW / 2 - 1, GW / 2 + 1] }: { GW:
 }
 /** Casita de control en la boca del pasillo (pedido del usuario, 10 dic 2026: "es una casita, no una cabina"): paredes
  *  blancas, techo a dos aguas gris azulado, puerta hacia el carril y ventanas. Apoyada en y = 0. */
+/** Techo de la casita: geometría creada UNA vez. Antes se armaba en cada render (new Shape en los args) y R3F la
+ *  recreaba: el <Batch> del predio (~980 mallas, ~20 MB) se volvía a fusionar y subir a la GPU en cada cambio de vista. */
+const CASITA_ROOF = new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(-3.4 / 2, 0), new THREE.Vector2(3.4 / 2, 0), new THREE.Vector2(0, 1.1)]), { depth: 4.0, bevelEnabled: false });
 function Casita({ p }: { p: [number, number, number] }) {
   const W = 3.4, D = 4.0, H = 2.7, R = 1.1, T = Math.atan2(R, W / 2 + 0.35), Ls = Math.hypot(W / 2 + 0.35, R);
   return <group position={p}>
     <Box p={[0, 0.1, 0]} s={[W + 0.4, 0.2, D + 0.4]} color={SLAB} cast={false} />
     <Box p={[0, 0.2 + H / 2, 0]} s={[W, H, D]} color="#F4F6FA" rough={0.6} />
     {/* hastiales y techo a dos aguas (cumbrera a lo largo de z) */}
-    <mesh position={[0, 0.2 + H, 0]} castShadow receiveShadow>
-      <extrudeGeometry args={[new THREE.Shape([new THREE.Vector2(-W / 2, 0), new THREE.Vector2(W / 2, 0), new THREE.Vector2(0, R)]), { depth: D, bevelEnabled: false }]} />
-      <meshStandardMaterial color="#F4F6FA" roughness={0.6} />
-    </mesh>
+    <mesh position={[0, 0.2 + H, 0]} geometry={CASITA_ROOF} material={stdMat({ color: '#F4F6FA', rough: 0.6 })} castShadow receiveShadow />
     {[-1, 1].map(s => <Box key={'t' + s} p={[s * (W / 4 + 0.09), 0.2 + H + R / 2 + 0.05, 0]} s={[Ls, 0.14, D + 0.6]} r={[0, 0, -s * T]} color="#5B6B84" />)}
     <Box p={[W / 2 + 0.01, 1.25, D / 2 - 1.0]} s={[0.04, 2.0, 0.9]} color={PAL.blueDark} cast={false} />
     <Box p={[W / 2 + 0.01, 1.75, -0.7]} s={[0.04, 0.8, 1.1]} color="#A9C3F5" cast={false} />
