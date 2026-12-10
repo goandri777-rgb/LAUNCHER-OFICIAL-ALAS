@@ -38,11 +38,11 @@ export function Select({ value, options, onChange, label, placeholder, className
   };
   const btn = tone === 'field'
     ? 'h-10 rounded-xl bg-white px-3 ring-1 ring-ink-200 hover:ring-brand-300'
-    : 'h-9 rounded-xl bg-white px-3 ring-1 ring-brand-100 hover:ring-brand-300';
+    : 'h-9 rounded-[12px] px-3 bg-white ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)] hover:ring-brand-300';
 
   return <div ref={root} className={`relative shrink-0 ${className}`} onKeyDown={onKey}>
     <button type="button" aria-haspopup="listbox" aria-expanded={open} aria-label={label} onClick={() => setOpen(o => !o)}
-      className={`${btn} ${width} flex items-center gap-2 text-left text-[12.5px] font-bold transition duration-200 active:scale-[.98] ${open ? '!ring-2 !ring-brand-400' : ''} ${isAll ? 'text-brand-700/80' : 'text-brand-800'}`}>
+      className={`${btn} ${width} flex items-center gap-2 text-left text-[12.5px] font-semibold transition duration-200 active:scale-[.98] ${open ? '!ring-2 !ring-brand-400' : ''} ${isAll ? 'text-brand-700/80' : 'text-brand-800'}`}>
       <span className="min-w-0 flex-1 truncate">{isAll && placeholder ? placeholder : cur?.label}{!isAll && cur?.sub && <span className="ml-1 font-semibold text-ink-400">{cur.sub}</span>}</span>
       {!isAll && <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand-500" />}
       <ChevronDown size={15} className={`shrink-0 text-brand-500 transition-transform duration-300 ${open ? 'rotate-180' : ''}`} />

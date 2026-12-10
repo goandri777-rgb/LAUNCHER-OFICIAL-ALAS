@@ -62,11 +62,11 @@ export function StockSourcePage() {
   const gPill = useSlidePill(group); const rPill = useSlidePill(rf);
 
   const chip = (key: string, on: boolean, label: React.ReactNode, sub: string | undefined, onClick: () => void, title?: string, dot?: string) =>
-    <button key={key} data-active={on} onClick={onClick} title={title} className={`relative flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-bold transition-colors duration-200 ${on ? 'text-white' : 'text-brand-800/80 hover:text-brand-800'}`}>
+    <button key={key} data-active={on} onClick={onClick} title={title} className={`relative flex h-8 shrink-0 items-center gap-1.5 rounded-[10px] px-2.5 text-[12px] font-bold transition-colors duration-200 ${on ? 'text-white' : 'text-ink-600 hover:text-brand-700'}`}>
       {dot && <span className={`h-2 w-2 rounded-full ${on ? 'ring-1 ring-white/70' : ''}`} style={{ background: dot }} />}{label}
       {sub && <span className={`tabular-nums text-[11px] font-semibold ${on ? 'text-white/70' : 'text-ink-400'}`}>{sub}</span>}</button>;
   const file = (label: string, name: string | undefined, at: string | undefined) => <span title={name ? `${name} · cargado ${at ? when(at) : ''}` : 'Sin cargar'}
-    className={`flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[11.5px] font-bold ring-1 ${name ? 'bg-white text-brand-800 ring-brand-100' : 'bg-white text-ink-400 ring-ink-200'}`}>
+    className={`flex h-8 items-center gap-1.5 rounded-[10px] px-2.5 text-[11.5px] font-semibold ring-1 ${name ? 'bg-white/70 text-brand-700 ring-brand-100' : 'bg-white/70 text-ink-400 ring-ink-200'}`}>
     <span className={`h-1.5 w-1.5 rounded-full ${name ? 'bg-emerald-500' : 'bg-ink-300'}`} />{label}{name && at && <span className="font-semibold text-ink-400">{when(at)}</span>}</span>;
 
   return (
@@ -74,7 +74,7 @@ export function StockSourcePage() {
       {/* barra superior: título · archivos · actualizar */}
       <div data-anim className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 max-xl:grid-cols-1">
         <div className="flex min-w-0 items-center gap-2">
-        <h1 className="mr-2 text-[20px] font-extrabold tracking-tight text-ink-900">Stock</h1>
+        <h1 className="mr-2 text-[28px] font-light leading-none tracking-[-0.01em] text-brand-700/80">Stock</h1>
         {file('STOCK', snap?.fileName, snap?.loadedAt)}
         {file(rot?.period ? `Rotación ${rot.period}` : 'Rotación', rot?.fileName, rot?.loadedAt)}
         </div>
@@ -99,24 +99,24 @@ export function StockSourcePage() {
       {(error || rotErr) && <div role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-[12px] font-semibold text-red-700 ring-1 ring-red-200">{error || rotErr}</div>}
 
       {/* filtros: almacén y rotación como chips con su porcentaje · código · unidad · búsqueda */}
-      <div data-anim className="flex flex-wrap items-center justify-center gap-2 rounded-2xl bg-white p-2 ring-1 ring-ink-200/80">
-        <div ref={gPill as React.RefObject<HTMLDivElement>} className="relative flex items-center gap-0.5 rounded-xl bg-brand-50/70 p-0.5 ring-1 ring-brand-100">
-          <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-lg bg-brand-600 shadow-pill" />
+      <div data-anim className="flex flex-wrap items-center justify-center gap-2">
+        <div ref={gPill as React.RefObject<HTMLDivElement>} className="relative flex items-center gap-0.5 rounded-[14px] p-1 bg-white ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)]">
+          <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-[10px] bg-brand-600 shadow-[0_6px_16px_rgba(13,91,131,.28)]" />
           {GROUPS.map(g => chip(g, group === g, groupName(g), g === 'ALL' ? n0(groupMats.ALL?.m ?? 0) : groupMats[g]?.p, () => { setGroup(g); setStorageCode(''); setUnit(''); },
             g === 'ALL' ? 'Materiales distintos en la planilla' : `${n0(groupMats[g]?.m ?? 0)} materiales (${groupMats[g]?.p} del total)`))}
         </div>
         {/* siempre montado (oculto sin análisis): así la píldora se ubica cuando aparece */}
-        <div ref={rPill as React.RefObject<HTMLDivElement>} className={`${rotBy.t > 0 ? 'flex' : 'hidden'} relative items-center gap-0.5 rounded-xl bg-brand-50/70 p-0.5 ring-1 ring-brand-100`}>
-          <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-lg bg-brand-600 shadow-pill" />
+        <div ref={rPill as React.RefObject<HTMLDivElement>} className={`${rotBy.t > 0 ? 'flex' : 'hidden'} relative items-center gap-0.5 rounded-[14px] p-1 bg-white ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)]`}>
+          <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-[10px] bg-brand-600 shadow-[0_6px_16px_rgba(13,91,131,.28)]" />
           {chip('ALL', rf === 'ALL', 'Rotación', undefined, () => setRf('ALL'), 'Todas las rotaciones')}
           {BAR_ROTS.map(k => chip(k, rf === k, ROT_LABEL[k], pct(rotBy.n[k], rotBy.t), () => setRf(k), `${n0(rotBy.n[k])} materiales · ${ROT_HINT[k]}`, ROT_COLOR[k]))}
         </div>
       </div>
 
-      <div data-anim className="overflow-hidden rounded-2xl bg-white ring-1 ring-ink-200/80">
+      <div data-anim className="overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-ink-200/80">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1080px] text-[12.5px]">
-            <thead className="bg-brand-50 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-brand-700/75">
+            <thead className="bg-brand-50 text-left text-[10px] font-bold uppercase tracking-[0.12em] text-brand-700/75">
               <tr><th className="py-3 pl-5 pr-3">Código</th><th className="px-3 py-3">Descripción</th><th className="px-3 py-3">Almacén</th><th className="px-3 py-3">Lote</th>
                 <th className="px-3 py-3 text-right">Libre utilización</th><th className="px-3 py-3 text-right">Disponible</th><th className="px-3 py-3 text-right">Bloqueado</th>
                 {rot && <th className="px-3 py-3">Rotación</th>}<th className="py-3 pl-3 pr-5">Estado SAP</th></tr>
@@ -124,12 +124,12 @@ export function StockSourcePage() {
             <tbody ref={body} className="divide-y divide-ink-100">
               {pageRows.map(r => { const g = groupOf(r.storageCode); const sap = sapStatus(r.status);
                 return <tr key={r.sourceRow} className="transition-colors hover:bg-brand-50/50">
-                  <td className="whitespace-nowrap py-2.5 pl-5 pr-3"><b className="font-mono text-[12px] text-brand-800">{r.material}</b></td>
-                  <td className="px-3 py-2.5"><div className="max-w-[380px] truncate font-semibold text-ink-900" title={r.description}>{r.description || '—'}</div></td>
+                  <td className="whitespace-nowrap py-2.5 pl-5 pr-3"><span className="text-[12px] font-semibold tabular-nums text-brand-700">{r.material}</span></td>
+                  <td className="px-3 py-2.5"><div className="max-w-[380px] truncate font-medium text-ink-700" title={r.description}>{r.description || '—'}</div></td>
                   <td className="whitespace-nowrap px-3 py-2.5"><span className={`inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11px] font-bold ring-1 ${g === 'OTHER' ? 'bg-ink-50 text-ink-600 ring-ink-200' : 'bg-brand-50 text-brand-700 ring-brand-100'}`}>{g === 'OTHER' ? r.storageCode : groupName(g)}</span></td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-[11.5px] text-ink-500">{r.lot || '—'}</td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-right"><b className="tabular-nums text-ink-900">{qty(r.free)}</b> <span className="text-[11px] text-ink-400">{r.unit}</span></td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-ink-700">{qty(r.available)}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right"><span className="font-semibold tabular-nums text-brand-800">{qty(r.free)}</span> <span className="text-[11px] text-ink-400">{r.unit}</span></td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-ink-500">{qty(r.available)}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-right">{(r.blocked ?? 0) > 0 ? <span className="rounded-md bg-red-50 px-1.5 py-0.5 text-[11.5px] font-bold tabular-nums text-red-700 ring-1 ring-red-200">{qty(r.blocked)}</span> : <span className="text-ink-300">0</span>}</td>
                   {rot && <td className="whitespace-nowrap px-3 py-2.5"><RotChip rot={rIdx.get(`${r.storageCode}|${r.material}`)} /></td>}
                   <td className="whitespace-nowrap py-2.5 pl-3 pr-5">{sap ? <span title={`Status SAP: ${r.status}`} className="rounded-md bg-ink-50 px-1.5 py-0.5 text-[11px] font-semibold text-ink-600 ring-1 ring-ink-200">{sap}</span> : <span className="text-ink-300">—</span>}</td>

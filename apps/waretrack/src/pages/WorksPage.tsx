@@ -24,11 +24,11 @@ export function WorksPage() {
       <div className="grid grid-cols-4 gap-3 max-xl:grid-cols-2 max-md:grid-cols-1">
         {COLS.map(c => { const ws = list.filter(w => w.status === c); return (
           <div key={c} className="rounded-2xl bg-ink-50 p-2.5 ring-1 ring-ink-200/70">
-            <div className="flex items-center justify-between px-1.5 py-1 text-[13px] font-bold text-ink-900">{WORK_STATUS[c]}<span className="rounded-full bg-white px-2 text-[11px] text-ink-500 ring-1 ring-ink-200">{ws.length}</span></div>
+            <div className="flex items-center justify-between px-1.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-brand-700/70">{WORK_STATUS[c]}<span className="rounded-full bg-white px-2 text-[11px] text-ink-500 ring-1 ring-ink-200">{ws.length}</span></div>
             <div className="mt-1.5 space-y-2">{ws.map(w => (
               <button key={w.id} onClick={() => setEdit(w)} className="block w-full rounded-xl bg-white p-3 text-left shadow-sm ring-1 ring-ink-200 hover:ring-brand-200">
                 <div className="flex items-center justify-between gap-2"><span className="text-[11px] font-bold text-brand-700">{w.number}</span><Pill tone={PR[w.priority]}>{w.priority}</Pill></div>
-                <div className="mt-1 text-[13px] font-bold text-ink-900">{w.category}</div>
+                <div className="mt-1 text-[13.5px] font-semibold text-brand-800">{w.category}</div>
                 <div className="text-[12px] text-ink-600">{w.description}</div>
                 <div className="mt-1.5 text-[11px] text-ink-500">{whName(w.warehouseId)} · {ds.zones.find(z => z.id === w.zoneId)?.name ?? 'sin sector'} · {fdate(w.date)}</div>
                 <div className="text-[11px] text-ink-500">Resp.: {emp(w.responsibleId)}{w.assignedIds.length ? ` · ${w.assignedIds.length} asignados` : ''}{w.start ? ` · ${w.start}${w.end ? '–' + w.end : ''}` : ''}</div>

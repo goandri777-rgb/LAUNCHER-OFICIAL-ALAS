@@ -3,6 +3,7 @@ import { ClipboardList, FileDown, LayoutGrid, Map as MapIcon, Settings, Warehous
 import { useStore, type Route } from '../data/store';
 import type { Scope } from '../domain/types';
 import { CLEAR, EASE, gsap, reduced, useGSAP } from './motion';
+import { useIsNight } from '../scene/night';
 
 /** Secciones visibles (9 dic 2026, pedido del usuario: quedan solo estas). Las demás páginas siguen en el código pero no
  *  se muestran ni se puede entrar por la dirección (ver ROUTES_ON en store.ts). */
@@ -26,7 +27,9 @@ export const SCOPES: { id: Scope; label: string; short: string; code: string; ic
 ];
 
 function Logo({ className = '' }: { className?: string }) {
-  return <div data-logo className={`${className} flex h-[52px] shrink-0 items-center gap-3.5 px-2`}>
+  // de noche el mapa queda oscuro detrás: la marca va sobre una pastilla blanca para que se lea
+  const night = useIsNight(); const route = useStore(s => s.route); const dark = night && route === 'mapa';
+  return <div data-logo className={`${className} flex h-[52px] shrink-0 items-center gap-3.5 rounded-2xl px-2 transition-colors duration-300 ${dark ? 'bg-white/95 pr-4 shadow-card ring-1 ring-ink-200' : ''}`}>
     <img src="/logo-alas.png" alt="ALAS" className="h-[30px] w-auto" draggable={false} />
     <span className="h-7 w-px bg-ink-300/70 max-lg:hidden" />
     <span className="text-[27px] font-light leading-none tracking-[-0.01em] text-brand-700/75 max-lg:hidden">Waretrack</span>
@@ -89,5 +92,5 @@ export function Topbar() {
 }
 
 export function PageHead({ title, sub, right }: { title: string; sub?: ReactNode; right?: ReactNode }) {
-  return <div data-anim className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-[22px] font-extrabold tracking-tight text-ink-900">{title}</h1>{sub && <p className="mt-0.5 text-[13px] text-ink-500">{sub}</p>}</div>{right && <div className="flex flex-wrap gap-2">{right}</div>}</div>;
+  return <div data-anim className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-[28px] font-light leading-none tracking-[-0.01em] text-brand-700/80">{title}</h1>{sub && <p className="mt-1.5 text-[12.5px] text-ink-400">{sub}</p>}</div>{right && <div className="flex flex-wrap gap-2">{right}</div>}</div>;
 }

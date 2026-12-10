@@ -14,6 +14,7 @@ import { ReportsPage } from './pages/ReportsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { ProductSheet } from './pages/ProductSheet';
 import { StockSourcePage } from './pages/StockSourcePage';
+import { Tooltips } from './ui/Tooltips';
 
 const PAGES = { control: ControlCenter, stock: StockSourcePage, inventario: InventoryPage, inteligencia: IntelligencePage, ventas: SalesPage, sobrestock: OverstockPage, traslados: TransfersPage, trabajos: WorksPage, recursos: ResourcesPage, reportes: ReportsPage, config: SettingsPage };
 
@@ -54,6 +55,7 @@ export default function App() {
       {/* el scroll empieza debajo de la cabecera (que no tiene fondo): el contenido no pasa por detrás de la marca */}
       {Page && <main ref={main} className="absolute inset-0 bg-gradient-to-b from-[#EEF2F9] to-[#E6EBF4]"><div className="absolute inset-x-0 bottom-0 overflow-y-auto" style={{ top: HEADER_H }}><Page /></div></main>}
       <ProductSheet />
+      <Tooltips />
       {toast && <div ref={toastRef} className={`fixed bottom-5 left-1/2 z-[60] -translate-x-1/2 rounded-xl px-4 py-2.5 text-[13px] font-semibold text-white shadow-2xl ${toast.kind === 'err' ? 'bg-red-600' : 'bg-ink-900'}`}>{toast.text}</div>}
     </div>
   );

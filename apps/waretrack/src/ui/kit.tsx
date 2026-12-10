@@ -32,7 +32,7 @@ export function Card({ title, sub, right, children, className = '', pad = true }
     <section data-anim className={`overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-ink-200/70 ${className}`}>
       {(title || right) && <header className="flex items-center justify-between gap-3 px-5 pb-1 pt-4">
         <div className="flex min-w-0 items-center gap-2">
-          <h3 className="truncate text-[11.5px] font-extrabold uppercase tracking-[0.07em] text-ink-500">{title}</h3>
+          <h3 className="truncate text-[10px] font-bold uppercase tracking-[0.14em] text-brand-700/70">{title}</h3>
           {sub && (long ? <span title={sub as string} className="cursor-help text-ink-300 transition-colors hover:text-brand-500"><Info size={14} /></span> : <span className="truncate text-[11.5px] font-semibold text-ink-400">{sub}</span>)}
         </div>{right}
       </header>}
@@ -48,8 +48,8 @@ export function Kpi({ icon, label, value, sub, tone = 'brand', onClick, warn }: 
     <El data-anim data-lift={onClick ? '' : undefined} onClick={onClick} className={`flex min-w-0 items-center gap-3 rounded-2xl bg-white/95 p-3.5 text-left shadow-card ring-1 ring-ink-200/70 ${onClick ? 'transition-colors hover:ring-brand-200' : ''}`}>
       <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${T}`}>{icon}</span>
       <span className="min-w-0">
-        <span className="block truncate text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-ink-500">{label}</span>
-        <span className="block truncate text-[20px] font-extrabold leading-tight tracking-tight text-brand-700">{typeof value === 'string' ? <CountText text={value} /> : typeof value === 'number' ? <Count v={value} fmt={n0} /> : value}</span>
+        <span className="block truncate text-[10px] font-bold uppercase tracking-[0.14em] text-ink-400">{label}</span>
+        <span className="block truncate text-[24px] font-light leading-tight tabular-nums tracking-tight text-brand-800">{typeof value === 'string' ? <CountText text={value} /> : typeof value === 'number' ? <Count v={value} fmt={n0} /> : value}</span>
         {sub && <span className="block truncate text-[11px] text-ink-400">{sub}</span>}
         {warn && <span className="block truncate text-[11px] font-semibold text-amber-600">{warn}</span>}
       </span>
@@ -87,9 +87,9 @@ export function Btn({ children, onClick, kind = 'secondary', disabled, type = 'b
 export function Seg<T extends string>({ value, options, onChange }: { value: T; options: { id: T; label: ReactNode }[]; onChange: (v: T) => void }) {
   const ref = useSlidePill(value);
   return (
-    <div ref={ref as React.RefObject<HTMLDivElement>} data-anim className="relative inline-flex rounded-2xl bg-white p-1 shadow-card ring-1 ring-ink-200/70">
-      <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-xl bg-brand-600 shadow-pill" />
-      {options.map(o => <button key={o.id} data-active={value === o.id} onClick={() => onChange(o.id)} className={`relative whitespace-nowrap rounded-xl px-3.5 py-2 text-[12.5px] font-extrabold transition-colors duration-300 ${value === o.id ? 'text-white' : 'text-ink-500 hover:text-brand-600'}`}>{o.label}</button>)}
+    <div ref={ref as React.RefObject<HTMLDivElement>} data-anim className="relative inline-flex rounded-[14px] p-1 bg-white ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)]">
+      <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-[10px] bg-brand-600 shadow-[0_6px_16px_rgba(13,91,131,.28)]" />
+      {options.map(o => <button key={o.id} data-active={value === o.id} onClick={() => onChange(o.id)} className={`relative whitespace-nowrap rounded-[10px] px-3.5 py-2 text-[12.5px] font-bold transition-colors duration-300 ${value === o.id ? 'text-white' : 'text-ink-600 hover:text-brand-700'}`}>{o.label}</button>)}
     </div>
   );
 }
@@ -126,7 +126,7 @@ export function Table({ head, children, r = [] }: { head: ReactNode[]; children:
   return (
     <div className="overflow-x-auto">
       <table className="w-full border-separate border-spacing-0 text-left text-[12.5px]">
-        <thead><tr>{head.map((h, i) => <th key={i} className={`sticky top-0 z-[1] whitespace-nowrap bg-brand-600 px-3 py-2 text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-white/90 first:pl-5 last:pr-5 ${r.includes(i) ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
+        <thead><tr>{head.map((h, i) => <th key={i} className={`sticky top-0 z-[1] whitespace-nowrap bg-brand-50 px-3 py-2.5 text-[10px] font-bold uppercase tracking-[0.12em] text-brand-700/75 first:pl-5 last:pr-5 ${r.includes(i) ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
         <tbody className="[&>tr:nth-child(even)]:bg-brand-50/40 [&>tr:hover]:bg-brand-50 [&>tr>td:first-child]:pl-5 [&>tr>td:last-child]:pr-5 [&>tr>td]:border-b [&>tr>td]:border-ink-100 [&>tr]:transition-colors">{children}</tbody>
       </table>
     </div>

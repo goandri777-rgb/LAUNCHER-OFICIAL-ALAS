@@ -50,7 +50,7 @@ export interface SceneProps {
   ds: Dataset; scope: Scope; intel: boolean; interior: boolean; visible: Set<StockStatus> | null;
   status: StatusMaps; selected: string | null; onSelect: (key: string | null) => void; cmd: CamCmd; highlight?: Set<string>;
   /** false = la escena sigue armada pero oculta (otra sección): no dibuja nada hasta volver */ active?: boolean;
-  /** píxeles que tapa un panel a la derecha / abajo: se corre el encuadre la mitad */ panelRight?: number; panelBottom?: number; panelTop?: number;
+  /** píxeles que tapa un panel a la derecha / abajo: se corre el encuadre la mitad */ panelRight?: number; panelBottom?: number; panelTop?: number; /** columna fija a la izquierda */ panelLeft?: number;
   /** pantallas angostas (< 1280 px): alto de la hoja inferior que tapa el mapa (0 = sin hoja) */ panelSheet?: number;
   /** (interno) zonas del mundo ocupadas por otros predios y calles: ahí no van pallets de adorno */ keepOut?: Record<string, SiteBox[]>;
 }
@@ -918,11 +918,11 @@ function fitFrame(pts: THREE.Vector3[], dir: THREE.Vector3, aw: number, ah: numb
   return { target: T, zoom: H / (2 * TAN * d), dir };
 }
 interface Frame { target: THREE.Vector3; zoom: number; /** ángulo de la cámara (sin dato: el estándar) */ dir?: THREE.Vector3 }
-function CameraRig({ cmd, home, onSave, panel = 0, bottom = 0, top = 0, sheet = 0, selected, routeFrame }: { cmd: CamCmd; home: (w: number, h: number, W?: number, H?: number) => Frame; onSave: (v: CamView) => void; panel?: number; bottom?: number; top?: number; /** hoja inferior en pantallas angostas */ sheet?: number; selected: string | null; routeFrame: ((w: number, h: number) => Frame) | null }) {
+function CameraRig({ cmd, home, onSave, panel = 0, left = 0, bottom = 0, top = 0, sheet = 0, selected, routeFrame }: { cmd: CamCmd; home: (w: number, h: number, W?: number, H?: number) => Frame; onSave: (v: CamView) => void; panel?: number; left?: number; bottom?: number; top?: number; /** hoja inferior en pantallas angostas */ sheet?: number; selected: string | null; routeFrame: ((w: number, h: number) => Frame) | null }) {
   const ctl = useRef<OC>(null); const { camera, size, invalidate, scene } = useThree(); const cam = camera as THREE.PerspectiveCamera;
   const tw = useRef<gsap.core.Tween | null>(null); const first = useRef(true); const pend = useRef(false);
   /** cámara de seguimiento: última posición del vehículo elegido (null = no sigue) */ const follow = useRef<THREE.Vector3 | null>(null);
-  const wide = size.width >= 1280; const aw = size.width - (wide ? panel : 0), ah = size.height - (wide ? bottom + top : top + sheet);
+  const wide = size.width >= 1280; const aw = size.width - (wide ? panel + left : 0), ah = size.height - (wide ? bottom + top : top + sheet);
   const H = home(aw, ah, size.width, size.height);
   const distOf = (z: number) => size.height / (2 * TAN * z);
   const zoomNow = () => { const c = ctl.current; return c ? size.height / (2 * TAN * cam.position.distanceTo(c.target)) : H.zoom; };
@@ -974,7 +974,7 @@ function CameraRig({ cmd, home, onSave, panel = 0, bottom = 0, top = 0, sheet = 
     follow.current = null; pend.current = !!selected && !selected.startsWith('site:'); if (pend.current) invalidate();
   }, [selected, !!routeFrame]); // eslint-disable-line
   // el área libre (sin paneles) es la que se encuadra: se corre el centro óptico
-  useEffect(() => { const ox = wide ? panel / 2 : 0, oy = wide ? (bottom - top) / 2 : (sheet - top) / 2; cam.setViewOffset(size.width, size.height, ox, oy, size.width, size.height); cam.updateProjectionMatrix(); invalidate(); return () => { cam.clearViewOffset(); }; }, [cam, size.width, size.height, panel, bottom, top, sheet, wide, invalidate]);
+  useEffect(() => { const ox = wide ? (panel - left) / 2 : 0, oy = wide ? (bottom - top) / 2 : (sheet - top) / 2; cam.setViewOffset(size.width, size.height, ox, oy, size.width, size.height); cam.updateProjectionMatrix(); invalidate(); return () => { cam.clearViewOffset(); }; }, [cam, size.width, size.height, panel, left, bottom, top, sheet, wide, invalidate]);
   // sin deriva en reposo ni arco en los vuelos (pedido del usuario, 10 dic 2026: "que no se mueva la cámara, marea")
   useFrame(() => {
     if (pend.current) { const o = REG.get('__sel'); if (o) { pend.current = false; const kind = selected?.split(':')[0]; const f = kind === 'fab' ? 2.1 : kind === 'loc' || kind === 'pend' ? 2.4 : kind === 'fork' ? 2.3 : kind === 'truck' ? 1.8 : kind === 'dock' ? 1.5 : 1.25; const moving = kind === 'truck' || kind === 'fork';
@@ -1102,7 +1102,7 @@ export function WarehouseScene(p: SceneProps) {
       <Props plan={plan} pins={!single} mode={p.ds.mode} ds={p.ds} onSelect={p.onSelect} selected={p.selected} />
       <TransitTrucks ds={p.ds} sel={p.selected} onSelect={p.onSelect} />
       {route && <Route r={route} />}
-      <CameraRig cmd={p.cmd} home={home} onSave={v => saveCamView(p.scope, v)} panel={p.panelRight} bottom={p.panelBottom} top={p.panelTop} sheet={p.panelSheet} selected={p.selected} routeFrame={routeFrame} />
+      <CameraRig cmd={p.cmd} home={home} onSave={v => saveCamView(p.scope, v)} panel={p.panelRight} left={p.panelLeft} bottom={p.panelBottom} top={p.panelTop} sheet={p.panelSheet} selected={p.selected} routeFrame={routeFrame} />
       {T.post && !dbg.has('nopost') && <EffectComposer multisampling={dbg.has('msaa') ? Number(dbg.get('msaa')) : T.msaa} enableNormalPass={false}>{effects}</EffectComposer>}
       <WheelPool />
       {(import.meta.env.DEV || DEBUG_HUD) && <PerfProbe tier={T.name} />}

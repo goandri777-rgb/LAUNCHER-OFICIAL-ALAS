@@ -13,14 +13,14 @@ import { erpNumber, normalize, useErpStock } from './erpStock';
 export const ROTS = ['ALTA', 'NORMAL', 'BAJA', 'SIN VENTAS', 'QUIEBRE', 'SIN STOCK'] as const;
 export type Rot = (typeof ROTS)[number];
 /** Rótulo corto para la interfaz. */
-export const ROT_LABEL: Record<Rot, string> = { ALTA: 'Alta', NORMAL: 'Normal', BAJA: 'Baja', 'SIN VENTAS': 'Sin ventas', QUIEBRE: 'Quiebre', 'SIN STOCK': 'Sin stock' };
+export const ROT_LABEL: Record<Rot, string> = { ALTA: 'Alta', NORMAL: 'Normal', BAJA: 'Baja', 'SIN VENTAS': 'Sin ventas', QUIEBRE: 'Agotado', 'SIN STOCK': 'Sin stock' };
 /** Qué significa cada chip (textos de la hoja Parametros del Excel). */
 export const ROT_HINT: Record<Rot, string> = {
   ALTA: 'Vende y el stock cubre hasta 30 días: vigilar reposición',
   NORMAL: 'Cobertura entre 30 y 90 días: saludable',
   BAJA: 'Vende, pero el stock cubre más de 90 días: sobrestock',
   'SIN VENTAS': 'Hay stock y no hubo ventas en el período: validar con histórico antes de actuar',
-  QUIEBRE: 'Hubo ventas y el stock disponible es 0',
+  QUIEBRE: 'Agotado: hubo ventas y el stock disponible es 0 (en el Excel figura como QUIEBRE)',
   'SIN STOCK': 'Sin stock y sin ventas en el período',
 };
 
@@ -108,4 +108,40 @@ export function coverageWords(d: number | null): string {
   if (d < 1) return 'menos de 1 día'; if (d < 14) { const x = Math.round(d); return `${x} ${x === 1 ? 'día' : 'días'}`; }
   if (d < 60) return `${Math.round(d / 7)} semanas`; if (d < 365) { const x = Math.round(d / 30); return `${x} ${x === 1 ? 'mes' : 'meses'}`; }
   const y = d / 365; return y < 2 ? 'más de 1 año' : `más de ${Math.floor(y)} años`;
+}
+
+/** Traslado sugerido según ventas (pedido del usuario, 10 dic 2026: "la sugerencia para trasladar de acuerdo a las
+ *  ventas"). Regla, con los valores que ya calcula el Excel (no se inventa ninguna métrica):
+ *  - destino: el material vendió y está en QUIEBRE o en ALTA (cubre hasta 30 días, "vigilar reposición");
+ *  - origen: otro almacén con el mismo material y unidad que no lo vendió (SIN VENTAS: todo su stock) o que tiene
+ *    sobrestock (BAJA: su "Exceso (u)");
+ *  - cantidad: lo que falta para que el destino cubra el horizonte elegido (semana o mes; SUG_DAYS por defecto) a su venta diaria, sin pasar lo que sobra en origen.
+ *  Valor = cantidad × precio de venta del destino. Es una sugerencia: SIN VENTAS se valida con el histórico. */
+export const SUG_DAYS = 30;
+/** horizontes que se pueden elegir (botón Semana · Mes) */
+export const SUG_HORIZONS = [{ id: 7, label: 'Semana' }, { id: 30, label: 'Mes' }] as const;
+export interface TransferSug {
+  material: string; description: string; unit: string; from: string; to: string;
+  qty: number; value: number; toRot: Rot; fromRot: Rot; toCoverage: number | null;
+  /** días que cubre el destino con lo que ya tiene más este traslado (a su venta diaria) */ after: number;
+}
+const sugCache = new WeakMap<RotSnapshot, Map<number, TransferSug[]>>();
+export function transferSuggestions(snap: RotSnapshot | null, horizon = SUG_DAYS): TransferSug[] {
+  if (!snap) return []; let per = sugCache.get(snap); if (!per) sugCache.set(snap, (per = new Map())); const hit = per.get(horizon); if (hit) return hit;
+  const by = new Map<string, RotRow[]>(); for (const r of snap.rows) { const l = by.get(r.material); if (l) l.push(r); else by.set(r.material, [r]); }
+  const out: TransferSug[] = [];
+  for (const rs of by.values()) {
+    if (rs.length < 2) continue;
+    for (const d of rs) {
+      if (!(d.sold > 0 && (d.rot === 'QUIEBRE' || d.rot === 'ALTA'))) continue;
+      let need = Math.ceil(d.daily * horizon - d.stock), sent = 0;
+      for (const o of rs) {
+        if (need <= 0) break; if (o === d || o.code === d.code || o.unit !== d.unit) continue;
+        const spare = Math.floor(o.rot === 'SIN VENTAS' ? o.stock : o.rot === 'BAJA' ? o.excess : 0); const qty = Math.min(need, spare); if (qty <= 0) continue;
+        need -= qty; sent += qty;
+        out.push({ material: d.material, description: d.description, unit: d.unit, from: o.code, to: d.code, qty, value: qty * (d.price ?? 0), toRot: d.rot, fromRot: o.rot, toCoverage: d.coverage, after: d.daily > 0 ? (d.stock + sent) / d.daily : 0 });
+      }
+    }
+  }
+  out.sort((a, b) => b.value - a.value || b.qty - a.qty); per.set(horizon, out); return out;
 }
