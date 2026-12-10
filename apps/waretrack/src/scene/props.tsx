@@ -20,6 +20,7 @@ import { plan as maneuver, type Step } from './maneuver';
 import { Pop } from '../ui/motion';
 import { MapTag, TagStat } from './tag';
 import { factoryStock } from '../domain/factory';
+import { ERP_SITES, erpRowsOf, useErpStock } from '../data/erpStock';
 import { blueWallTex, brickTex, metalRoofTex, whiteWallTex } from './textures';
 import { useEffect, useMemo, useRef } from 'react';
 import { CROSS, DOCK_GAP, END_IN, K, ROAD_Z, TOY, enclosure, factoryApron, mainProf, propLevel, propName, propRot, rounded, siteGeo, toLocal, toWorld, wallGaps } from './yard';
@@ -622,12 +623,13 @@ function FactoryOps({ w, d, lv, access, ds, place }: { w: number; d: number; lv:
 }
 
 /** Cartel del almacén de fábrica: mismo lenguaje que el de los depósitos, pero mínimo (ícono, tipo y nombre).
- *  Sin unidades ni alertas: la fábrica no tiene stock cargado en el sistema, y no se inventan datos. */
+ *  Con la planilla STOCK cargada muestra cuántos materiales tiene el almacén SAP LDFA; sin ella, DEMO o "Sin datos". */
 function FactoryPin({ p, name, mode }: { p: PlanProp; name: string; mode: 'demo' | 'real' }) {
-  const { bz, h, bd, HL, PH } = factoryLayout(p.w, p.d, propLevel(p)); const st = factoryStock(mode);
+  const { bz, h, bd, HL, PH } = factoryLayout(p.w, p.d, propLevel(p));
+  const snap = useErpStock(s => s.snap); const mats = useMemo(() => new Set(erpRowsOf(snap, 'FAB').map(r => r.material)).size, [snap]); const st = mats ? null : factoryStock(mode);
   return <CrispHtml position={[0, HL + PH + h + bd * 0.06 + 6, bz]} zIndexRange={[40, 0]}><Pop crisp origin="bottom center" items={false} className="pointer-events-none">
     <MapTag icon={<FactoryIcon size={17} />} over="Almacén de fábrica" name={name} demo={!!st}
-      stats={st ? <><TagStat v={<b className="text-ink-900">{st.units.toLocaleString('es-PY')} u.</b>} />{st.over > 0 && <TagStat dot="bg-amber-400" v={`${st.over} sobrestock`} />}{st.crit > 0 && <TagStat dot="bg-red-500" v={`${st.crit} críticos`} />}</> : <TagStat v="Sin datos" />} />
+      stats={mats ? <TagStat v={<b className="text-ink-900">{mats.toLocaleString('es-PY')} materiales · {ERP_SITES.FAB.code}</b>} /> : st ? <><TagStat v={<b className="text-ink-900">{st.units.toLocaleString('es-PY')} u.</b>} />{st.over > 0 && <TagStat dot="bg-amber-400" v={`${st.over} sobrestock`} />}{st.crit > 0 && <TagStat dot="bg-red-500" v={`${st.crit} críticos`} />}</> : <TagStat v="Sin datos" />} />
   </Pop></CrispHtml>;
 }
 

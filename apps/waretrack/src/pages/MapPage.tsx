@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { StockSheet, type SheetCtl } from './StockSheet';
+import { ErpStockSheet } from './ErpStockSheet';
+import { ERP_SITES, erpRowsOf, erpSummary, useErpStock, type ErpSite } from '../data/erpStock';
 import { Factory, Warehouse } from 'lucide-react';
 import { planOf, propName } from '../scene/yard';
 import { factoryStock } from '../domain/factory';
@@ -76,8 +78,9 @@ export function whOf(ds: Dataset, k: string): WarehouseId | null {
 }
 const simOf = (ds: Dataset, t: TruckT) => truckSim(t, ds);
 /** Abre el panel de stock del depósito (desde el panel lateral, ya dentro del depósito en 3D). */
-const OpenStock = createContext<(wh: WarehouseId) => void>(() => {});
-/** Momento del vuelo de la cámara (1,6 s) en que sube el panel de stock: cuando ya casi llegó y está frenando. */
+const OpenStock = createContext<(site: ErpSite) => void>(() => {});
+/** Momento del vuelo de la cámara (1,6 s) en que vuelve el panel lateral del depósito: cuando ya casi llegó y está frenando.
+ *  El stock ya no se abre solo (pedido del usuario, 10 dic 2026): primero la vista cercana del depósito y "Ver stock" lo abre. */
 const SHEET_AT = 1050;
 
 /** El mapa queda montado siempre (armar la escena 3D cuesta 1-2 s de pantalla trabada): con active=false está oculto
@@ -105,8 +108,10 @@ export function MapPage({ active = true }: { active?: boolean }) {
   }, { dependencies: [active] });
   const toggle = (s: StockStatus) => setVisible(v => { const n = new Set(v ?? []); n.has(s) ? n.delete(s) : n.add(s); return n.size ? n : null; });
   const panelKey = sel ?? (single ? 'site' : 'all');
-  // panel de stock: entra al terminar el zoom a un depósito; al volver al mapa sale mientras la cámara se aleja
-  const [sheet, setSheet] = useState<WarehouseId | null>(null); const sheetCtl = useRef<SheetCtl | null>(null); const prevScope = useRef(scope);
+  // panel de stock: lo abre "Ver stock" (stock ERP del almacén; sin planilla, el del sistema si lo pide). Cerrarlo deja la
+  // vista del depósito; "Mapa" vuelve a la vista general mientras la cámara se aleja
+  const [sheet, setSheet] = useState<{ site: ErpSite; legacy?: boolean } | null>(null);
+  useEffect(() => useErpStock.getState().init(), []); const sheetCtl = useRef<SheetCtl | null>(null); const prevScope = useRef(scope);
   // mientras la cámara viaja al depósito no se muestra el panel lateral (pedido del usuario): solo el zoom y después el stock
   const [zooming, setZooming] = useState(false);
   const closeSheet = useCallback(() => { const c = sheetCtl.current; if (c) c.exit(() => setSheet(null)); else setSheet(null); }, []);
@@ -116,10 +121,10 @@ export function MapPage({ active = true }: { active?: boolean }) {
     if (scope === 'ALL') { setZooming(false); closeSheet(); return; }
     if (scope === was) return;
     setZooming(true);
-    const t = setTimeout(() => { set({ mapSel: null }); setSheet(scope as WarehouseId); setZooming(false); }, reduced() ? 0 : SHEET_AT); return () => clearTimeout(t);
+    const t = setTimeout(() => { set({ mapSel: null }); setZooming(false); }, reduced() ? 0 : SHEET_AT); return () => clearTimeout(t);
   }, [scope, active]); // eslint-disable-line react-hooks/exhaustive-deps
   const backToMap = useCallback(() => { closeSheet(); set({ scope: 'ALL', mapSel: null }); }, [closeSheet, set]);
-  const openStock = useCallback((wh: WarehouseId) => setSheet(wh), []);
+  const openStock = useCallback((site: ErpSite) => setSheet({ site }), []);
   const dim = sheet || zooming ? 'pointer-events-none opacity-0' : 'opacity-100';
 
   return (
@@ -144,7 +149,10 @@ export function MapPage({ active = true }: { active?: boolean }) {
           {sel ? <Inspector k={sel} onClose={() => set({ mapSel: null })} /> : single ? <SitePanel wh={scope as WarehouseId} /> : <OverviewPanel />}
         </Enter></OpenStock.Provider>
       </aside>
-      {sheet && <StockSheet key={sheet} wh={sheet} ctl={sheetCtl} onBack={backToMap} />}
+      {sheet && (sheet.legacy && sheet.site !== 'FAB'
+        ? <StockSheet key={'old' + sheet.site} wh={sheet.site} ctl={sheetCtl} onBack={closeSheet} onMap={backToMap} />
+        : <ErpStockSheet key={sheet.site} site={sheet.site} name={sheet.site === 'FAB' ? ERP_SITES.FAB.name : whName(sheet.site)} ctl={sheetCtl} onClose={closeSheet} onMap={backToMap}
+            onLegacy={sheet.site !== 'FAB' && ds.balances.some(b => b.warehouseId === sheet.site) ? () => setSheet({ site: sheet.site, legacy: true }) : undefined} />)}
     </div>
   );
 }
@@ -248,7 +256,7 @@ function SitePanel({ wh }: { wh: WarehouseId }) {
     <div className="p-4">
       <div className="mb-3 flex items-center justify-between gap-2">
         <button onClick={() => set({ scope: 'ALL', mapSel: null })} className="flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-[12px] font-bold text-brand-600 hover:bg-brand-50"><ArrowLeft size={14} />Vista general</button>
-        <button onClick={() => openStock(wh)} className="flex items-center gap-1.5 rounded-lg bg-brand-600 px-2.5 py-1.5 text-[12px] font-bold text-white transition hover:bg-brand-700 active:scale-95"><Table2 size={14} />Ver stock</button>
+        <button onClick={() => openStock(wh)} title={`Stock ERP · almacén ${ERP_SITES[wh].code}`} className="flex items-center gap-1.5 rounded-lg bg-brand-600 px-2.5 py-1.5 text-[12px] font-bold text-white transition hover:bg-brand-700 active:scale-95"><Table2 size={14} />Ver stock</button>
       </div>
       <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl wt-icon text-brand-600"><BoxesIcon size={20} /></span><div><div className="text-[10.5px] font-bold uppercase tracking-wide text-brand-600">Depósito · {wh === 'CEN' ? 'WH-01' : 'WH-02'}</div><div className="text-[17px] font-extrabold text-ink-900">{W.name}</div><div className="text-[11.5px] text-ink-500">{W.address}</div></div></div>
       <div className="mt-3 flex flex-wrap gap-1.5"><Pill tone="green">Operativo</Pill><Pill>{docks}/{W.layout.docks} muelles ocupados</Pill>{over > 0 && <Pill tone="amber">{over} con sobrestock</Pill>}{crit > 0 && <Pill tone="red">{crit} críticos</Pill>}</div>
@@ -278,7 +286,9 @@ function Stat({ l, v, s, bar }: { l: string; v: string; s?: string; bar?: number
 function OverviewPanel() {
   const ds = useStore(s => s.ds); const set = useStore(s => s.set); const c1 = useWhCtx('CEN'), c2 = useWhCtx('LSB');
   const rows = useMemo(() => ([['CEN', c1], ['LSB', c2]] as const).map(([wh, c]) => { const as = ds.products.map(p => analyze(c, p)); return { wh, units: as.reduce((a, x) => a + x.stock.onHand, 0), value: as.reduce((a, x) => a + (x.value ?? 0), 0), over: as.filter(a => a.status === 'SOBRESTOCK').length, overV: as.reduce((a, x) => a + (x.status === 'SOBRESTOCK' ? x.overValue ?? 0 : 0), 0), crit: as.filter(a => a.status === 'CRITICO').length }; }), [ds.products, c1, c2]);
-  const props = useMemo(() => planOf(ds).props ?? [], [ds]); const fabs = props.filter(p => p.kind === 'fabrica'); const fab = factoryStock(ds.mode);
+  const props = useMemo(() => planOf(ds).props ?? [], [ds]); const fabs = props.filter(p => p.kind === 'fabrica'); const openStock = useContext(OpenStock);
+  // fábrica: con la planilla STOCK cargada, conteos reales del almacén LDFA; sin ella, lo de antes (DEMO o sin datos)
+  const erp = useErpStock(s => s.snap); const fe = useMemo(() => { const r = erpRowsOf(erp, 'FAB'); return r.length ? erpSummary(r) : null; }, [erp]); const fab = fe ? null : factoryStock(ds.mode);
     /** fila de indicador: punto de color solo si hay algo que mirar (el color nunca va solo: va con el número) */
   const kv = (l: string, v: React.ReactNode, dot?: string) => <div className="flex items-center justify-between gap-2 py-1.5 text-[12px]">
     <span className="flex items-center gap-1.5 text-ink-500">{dot && <i className="h-1.5 w-1.5 rounded-full" style={{ background: dot }} />}{l}</span><b className="tabular-nums text-ink-900">{v}</b></div>;
@@ -296,10 +306,16 @@ function OverviewPanel() {
       <div className="mt-2.5 divide-y divide-ink-100 border-t border-ink-100">{kv('Valor a costo', gs(r.value))}{kv('Sobrestock', r.over ? `${r.over} · ${gs(r.overV)}` : 'Ninguno', r.over ? '#F97316' : undefined)}{kv('Críticos', r.crit ? r.crit : 'Ninguno', r.crit ? '#DC2626' : undefined)}</div>
     </button>)}
     {fabs.map(f => <div key={f.id} className="mt-2.5 rounded-2xl bg-white p-3.5 ring-1 ring-ink-200">
-      {head(<Factory size={18} />, fabs.length > 1 ? propName(f, props) : 'Fábrica', 'Almacén de fábrica', fab ? <Pill tone="amber">DEMO</Pill> : <Pill>Sin datos</Pill>)}
-      <div className="mt-3 flex items-baseline gap-1.5"><b className={`text-[20px] font-extrabold leading-none tabular-nums tracking-tight ${fab ? 'text-ink-900' : 'text-ink-300'}`}>{fab ? <Count v={fab.units} fmt={n0} /> : '—'}</b><span className="text-[11.5px] font-semibold text-ink-400">unidades</span></div>
-      {fab && <div className="mt-2.5 divide-y divide-ink-100 border-t border-ink-100">{kv('Valor a costo', gs(fab.value))}{kv('Sobrestock', fab.over ? `${fab.over} · ${gs(fab.overV)}` : 'Ninguno', fab.over ? '#F97316' : undefined)}{kv('Críticos', fab.crit ? fab.crit : 'Ninguno', fab.crit ? '#DC2626' : undefined)}</div>}
-      <p className="mt-1.5 text-[11px] text-ink-400">{fab ? 'Datos de ejemplo: el stock real de fábrica todavía no está conectado.' : 'Stock de fábrica todavía no conectado.'}</p>
+      {head(<Factory size={18} />, fabs.length > 1 ? propName(f, props) : 'Fábrica', 'Almacén de fábrica', fe ? <Pill tone="brand">SAP · {ERP_SITES.FAB.code}</Pill> : fab ? <Pill tone="amber">DEMO</Pill> : <Pill>Sin datos</Pill>)}
+      {fe ? <>
+        <div className="mt-3 flex items-baseline gap-1.5"><b className="text-[20px] font-extrabold leading-none tabular-nums tracking-tight text-ink-900"><Count v={fe.materials} fmt={n0} /></b><span className="text-[11.5px] font-semibold text-ink-400">materiales</span></div>
+        <div className="mt-2.5 divide-y divide-ink-100 border-t border-ink-100">{kv('Filas (por lote)', n0(fe.rows))}{kv('Con bloqueo', fe.blocked ? fe.blocked : 'Ninguno', fe.blocked ? '#DC2626' : undefined)}</div>
+      </> : <>
+        <div className="mt-3 flex items-baseline gap-1.5"><b className={`text-[20px] font-extrabold leading-none tabular-nums tracking-tight ${fab ? 'text-ink-900' : 'text-ink-300'}`}>{fab ? <Count v={fab.units} fmt={n0} /> : '—'}</b><span className="text-[11.5px] font-semibold text-ink-400">unidades</span></div>
+        {fab && <div className="mt-2.5 divide-y divide-ink-100 border-t border-ink-100">{kv('Valor a costo', gs(fab.value))}{kv('Sobrestock', fab.over ? `${fab.over} · ${gs(fab.overV)}` : 'Ninguno', fab.over ? '#F97316' : undefined)}{kv('Críticos', fab.crit ? fab.crit : 'Ninguno', fab.crit ? '#DC2626' : undefined)}</div>}
+        <p className="mt-1.5 text-[11px] text-ink-400">{fab ? 'Datos de ejemplo. ' : ''}Cargá la planilla STOCK para ver el almacén {ERP_SITES.FAB.code}.</p>
+      </>}
+      <button onClick={() => openStock('FAB')} title={`Stock ERP · almacén ${ERP_SITES.FAB.code}`} className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl bg-brand-50 py-2 text-[12px] font-bold text-brand-700 ring-1 ring-brand-100 transition hover:bg-brand-100 active:scale-[.98]"><Table2 size={14} />Ver stock</button>
     </div>)}
   </div>;
 }

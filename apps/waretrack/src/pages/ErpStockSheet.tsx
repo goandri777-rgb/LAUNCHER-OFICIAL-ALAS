@@ -1,0 +1,150 @@
+/* "Ver stock" de un almacén del mapa con el stock del ERP (pedido del usuario, 10 dic 2026): Central = almacén SAP
+ * LDAL, Luque-Sanber = LDLQ, Fábrica = LDFA. Misma tarjeta y animaciones que el panel de stock del depósito; los datos
+ * son los de la planilla STOCK tal cual (sin costo: no se valoriza; cantidades solo dentro de su unidad de medida).
+ * X / Esc / clic afuera cierran y se queda en el depósito; "Mapa" vuelve a la vista general. */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Download, FileSpreadsheet, MapPin, Search, X } from 'lucide-react';
+import { ERP_SITES, erpRowsOf, erpSummary, normalize, useErpStock, type ErpSite } from '../data/erpStock';
+import { exportXlsx } from '../data/importers';
+import { n0 } from '../ui/kit';
+import { CLEAR, Count, EASE, gsap, reduced, useSlidePill } from '../ui/motion';
+import { pageList, type SheetCtl } from './StockSheet';
+
+const PER = 25;
+const qty = (v: number | null) => (v === null ? '—' : v.toLocaleString('es-PY', { maximumFractionDigits: 3 }));
+const dt = (s: string) => { const d = new Date(s); return Number.isNaN(+d) ? '' : d.toLocaleString('es-PY', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+
+export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
+  site: ErpSite; name: string; ctl: React.MutableRefObject<SheetCtl | null>; onClose: () => void; onMap: () => void;
+  /** sin planilla: abrir el stock que ya tiene el sistema (si el almacén lo tiene) */ onLegacy?: () => void;
+}) {
+  const code = ERP_SITES[site].code;
+  const snap = useErpStock(s => s.snap); const ready = useErpStock(s => s.ready); const loading = useErpStock(s => s.loading); const error = useErpStock(s => s.error); const load = useErpStock(s => s.load);
+  const rows = useMemo(() => erpRowsOf(snap, site), [snap, site]);
+  const sum = useMemo(() => erpSummary(rows), [rows]);
+
+  const [u, setU] = useState('ALL'); const [q, setQ] = useState(''); const [page, setPage] = useState(0);
+  const list = useMemo(() => { const t = normalize(q);
+    return rows.filter(r => (u === 'ALL' || (r.unit || '—') === u) && (!t || normalize(`${r.material} ${r.description} ${r.location} ${r.lot}`).includes(t)))
+      .sort((a, b) => Number(!a.location) - Number(!b.location) || a.location.localeCompare(b.location) || a.material.localeCompare(b.material)); }, [rows, u, q]);
+  const pages = Math.max(1, Math.ceil(list.length / PER)); const pg = Math.min(page, pages - 1); const view = list.slice(pg * PER, pg * PER + PER);
+  useEffect(() => setPage(0), [u, q, snap]);
+  const unitTotal = u === 'ALL' ? null : sum.units.find(x => x.unit === u);
+
+  // ── animaciones: mismas que el panel de stock del depósito ──
+  const veil = useRef<HTMLDivElement>(null), card = useRef<HTMLDivElement>(null), body = useRef<HTMLTableSectionElement>(null);
+  useEffect(() => {
+    const v = veil.current, c = card.current; if (!v || !c) return;
+    const self: SheetCtl = { exiting: false, exit: then => {
+      if (self.exiting) return; self.exiting = true;
+      if (reduced()) { then(); return; }
+      gsap.to(c, { y: 22, scale: 0.94, autoAlpha: 0, filter: 'blur(6px)', duration: 0.26, ease: 'power2.in', overwrite: true });
+      gsap.to(v, { autoAlpha: 0, duration: 0.75, ease: EASE.soft, overwrite: true, onComplete: then });
+    } };
+    ctl.current = self;
+    if (!reduced()) {
+      gsap.fromTo(v, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.55, ease: EASE.soft });
+      gsap.fromTo(c, { y: 46, scale: 0.93, autoAlpha: 0, transformOrigin: '50% 30%' }, { y: 0, scale: 1, autoAlpha: 1, duration: 0.7, ease: 'expo.out', clearProps: CLEAR });
+      gsap.fromTo(c.querySelectorAll('[data-in]'), { y: 14, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.5, ease: EASE.out, stagger: 0.05, delay: 0.12, clearProps: CLEAR });
+    } else gsap.set([v, c], { autoAlpha: 1 });
+    return () => { if (ctl.current === self) ctl.current = null; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const b = body.current; if (!b || reduced()) return; const tr = b.querySelectorAll('tr');
+    gsap.set(tr, { autoAlpha: 0, y: 8 }); gsap.to(tr, { autoAlpha: 1, y: 0, duration: 0.36, ease: EASE.out, stagger: { amount: 0.45 }, delay: ctl.current && !ctl.current.exiting ? 0 : 0.25, clearProps: CLEAR });
+  }, [u, q, pg, snap]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
+
+  const exp = () => exportXlsx(`stock_${code}_${new Date().toISOString().slice(0, 10)}.xlsx`, [{ name: code, rows: list.map(r => ({ Material: r.material, Descripción: r.description, Almacén: r.storageCode, Centro: r.center, Ubicación: r.location, Lote: r.lot, 'Libre utilización': r.free, 'U.M.': r.unit, Disponible: r.available, Bloqueado: r.blocked, 'Entrega a cliente': r.customerDelivery, 'En traslado': r.transit })) }]);
+  const kpi = (l: string, v: React.ReactNode, s?: React.ReactNode, tone = 'text-ink-900') => <div data-in className="rounded-2xl bg-ink-50/80 px-3.5 py-2.5 ring-1 ring-ink-100"><div className="text-[11px] font-semibold text-ink-500">{l}</div><div className={`text-[17px] font-extrabold tabular-nums tracking-tight ${tone}`}>{v}</div>{s && <div className="truncate text-[10.5px] text-ink-400">{s}</div>}</div>;
+  const upload = (label: string, primary: boolean) => <label className={`flex h-10 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-[12.5px] font-bold transition active:scale-95 ${primary ? 'bg-brand-600 text-white hover:bg-brand-700' : 'text-ink-700 ring-1 ring-ink-200 hover:bg-ink-50'} ${loading ? 'pointer-events-none opacity-60' : ''}`}>
+    <FileSpreadsheet size={15} />{loading ? 'Leyendo Excel…' : label}
+    <input type="file" accept=".xlsx,.xls,.csv" className="hidden" disabled={loading} onChange={e => { const f = e.target.files?.[0]; e.currentTarget.value = ''; if (f) void load(f); }} /></label>;
+
+  return <>
+    <div ref={veil} onClick={onClose} className="absolute inset-0 z-30 bg-[radial-gradient(120%_90%_at_50%_45%,rgba(15,30,55,.16),rgba(15,30,55,.42))]" style={{ visibility: 'hidden' }} />
+    <div ref={card} role="dialog" aria-modal="true" aria-label={`Stock ERP en ${name}`} className="absolute left-1/2 top-[150px] bottom-5 z-40 flex w-[min(1180px,calc(100%-40px))] -translate-x-1/2 flex-col overflow-hidden rounded-[22px] bg-white shadow-[0_40px_90px_-30px_rgba(8,24,52,.55)] ring-1 ring-ink-200" style={{ visibility: 'hidden' }}>
+      {/* cabecera */}
+      <div className="flex items-start gap-4 border-b border-ink-100 px-6 pb-4 pt-5">
+        <button data-in onClick={onMap} title="Volver a la vista general" className="group mt-0.5 flex h-10 items-center gap-1.5 rounded-xl bg-brand-600 px-3 text-[12.5px] font-bold text-white shadow-[0_6px_16px_-6px_rgba(11,79,138,.6)] transition hover:bg-brand-700 active:scale-95"><ArrowLeft size={16} className="transition group-hover:-translate-x-0.5" />Mapa</button>
+        <div data-in className="min-w-0 flex-1">
+          <div className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-brand-600">Stock ERP · Almacén {code}</div>
+          <div className="text-[22px] font-extrabold leading-tight tracking-tight text-ink-900">Stock en {name}</div>
+          <div className="truncate text-[12px] text-ink-500">{snap ? <><b className="text-ink-800">{snap.fileName}</b> · cargada {dt(snap.loadedAt)}</> : ready ? 'Sin planilla cargada' : 'Buscando la última planilla…'}</div>
+        </div>
+        <div data-in className="flex items-center gap-2">
+          {snap && upload('Actualizar Excel', false)}
+          <button onClick={exp} disabled={!list.length} className="flex h-10 items-center gap-1.5 rounded-xl px-3 text-[12.5px] font-bold text-ink-700 ring-1 ring-ink-200 transition hover:bg-ink-50 active:scale-95 disabled:opacity-40"><Download size={15} />Exportar</button>
+          <button onClick={onClose} aria-label="Cerrar" title="Cerrar (Esc)" className="grid h-10 w-10 place-items-center rounded-xl text-ink-500 ring-1 ring-ink-200 transition hover:bg-ink-50 hover:text-ink-900 active:scale-95"><X size={17} /></button>
+        </div>
+      </div>
+      {error && <div role="alert" className="mx-6 mt-3 rounded-xl bg-red-50 px-3 py-2 text-[12px] font-semibold text-red-700 ring-1 ring-red-200">{error}</div>}
+
+      {!snap || !rows.length ? (
+        <div data-in className="grid flex-1 place-items-center px-6 text-center">
+          <div className="max-w-[440px]">
+            <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-brand-50 text-brand-600 ring-1 ring-brand-100"><FileSpreadsheet size={26} /></span>
+            <div className="mt-3 text-[16px] font-extrabold text-ink-900">{!ready ? 'Buscando la última planilla…' : snap ? `La planilla no tiene filas del almacén ${code}` : 'Todavía no hay planilla STOCK cargada'}</div>
+            <p className="mt-1 text-[12.5px] text-ink-500">Cargá el Excel STOCK exportado de SAP. {name} toma las filas con Almacén <b className="text-ink-800">{code}</b>; la planilla queda guardada en este navegador.</p>
+            {ready && <div className="mt-4 flex justify-center gap-2">{upload(snap ? 'Cargar otra planilla' : 'Cargar planilla STOCK', true)}{onLegacy && !snap && <button onClick={onLegacy} className="h-10 rounded-xl px-3 text-[12.5px] font-bold text-ink-600 ring-1 ring-ink-200 transition hover:bg-ink-50 active:scale-95">Ver stock del sistema</button>}</div>}
+          </div>
+        </div>
+      ) : <>
+        {/* indicadores: conteos (la planilla no trae costo y mezcla unidades) */}
+        <div className="grid grid-cols-4 gap-2.5 px-6 pt-4 max-lg:grid-cols-2">
+          {kpi('Materiales', <Count v={sum.materials} fmt={n0} />, `${n0(sum.rows)} filas${sum.rows !== sum.materials ? ' (por lote)' : ''}`)}
+          {kpi('Con ubicación', `${Math.round((sum.located / sum.rows) * 100)} %`, `${n0(sum.located)} de ${n0(sum.rows)} filas`)}
+          {kpi('Con bloqueo', n0(sum.blocked), 'filas con cantidad bloqueada', sum.blocked ? 'text-red-600' : 'text-ink-900')}
+          {kpi('En traslado', n0(sum.transit), 'filas con cantidad en traslado')}
+        </div>
+        {/* unidad de medida y búsqueda */}
+        <div data-in className="flex flex-wrap items-center gap-3 px-6 pb-3 pt-4">
+          <UnitChips units={sum.units} total={sum.rows} u={u} setU={setU} />
+          <label className="ml-auto flex h-9 w-[280px] items-center gap-2 rounded-xl bg-ink-50 px-3 ring-1 ring-ink-200 focus-within:bg-white focus-within:ring-2 focus-within:ring-brand-400 max-lg:w-full">
+            <Search size={15} className="text-ink-400" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar material, ubicación o lote" className="w-full bg-transparent text-[12.5px] text-ink-900 outline-none placeholder:text-ink-400" />
+            {q && <button onClick={() => setQ('')} aria-label="Borrar búsqueda" className="text-ink-400 hover:text-ink-700"><X size={14} /></button>}
+          </label>
+        </div>
+        {/* tabla */}
+        <div className="min-h-0 flex-1 overflow-auto border-t border-ink-100">
+          <table className="w-full text-[12.5px]">
+            <thead className="sticky top-0 z-10 bg-ink-50/95 text-left text-[10.5px] font-bold uppercase tracking-[0.08em] text-ink-500">
+              <tr><th className="px-6 py-2.5">Material</th><th className="px-3 py-2.5">Ubicación</th><th className="px-3 py-2.5">Lote</th><th className="px-3 py-2.5 text-right">Libre utilización</th><th className="px-3 py-2.5 text-right">Disponible</th><th className="px-3 py-2.5 text-right">Bloqueado</th><th className="px-6 py-2.5 text-right">En traslado</th></tr>
+            </thead>
+            <tbody ref={body} className="divide-y divide-ink-100">
+              {view.map(r => <tr key={r.sourceRow} className="transition-colors hover:bg-brand-50/50">
+                <td className="px-6 py-2.5"><div className="max-w-[380px] truncate font-bold text-ink-900" title={r.description}>{r.description || '—'}</div><div className="font-mono text-[10.5px] text-ink-400">{r.material}</div></td>
+                <td className="px-3 py-2.5">{r.location ? <span className="inline-flex items-center gap-1 rounded-md bg-white px-1.5 py-0.5 font-mono text-[11px] font-bold text-brand-700 ring-1 ring-ink-200">{r.location}</span> : <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-ink-400"><MapPin size={11} />Sin ubicación</span>}</td>
+                <td className="px-3 py-2.5 text-[11.5px] text-ink-600">{r.lot || '—'}</td>
+                <td className="px-3 py-2.5 text-right"><b className="tabular-nums text-ink-900">{qty(r.free)}</b> <span className="text-[11px] text-ink-400">{r.unit}</span></td>
+                <td className="px-3 py-2.5 text-right tabular-nums text-ink-700">{qty(r.available)}</td>
+                <td className={`px-3 py-2.5 text-right tabular-nums ${(r.blocked ?? 0) > 0 ? 'font-bold text-red-600' : 'text-ink-400'}`}>{qty(r.blocked)}</td>
+                <td className={`px-6 py-2.5 text-right tabular-nums ${(r.transit ?? 0) > 0 ? 'font-bold text-brand-700' : 'text-ink-400'}`}>{qty(r.transit)}</td>
+              </tr>)}
+              {!view.length && <tr><td colSpan={7} className="px-6 py-14 text-center text-[13px] text-ink-400">Sin resultados{q && <> para “{q}”</>}.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        {/* pie */}
+        <div className="flex items-center justify-between gap-3 border-t border-ink-100 px-6 py-3 text-[12px] text-ink-500">
+          <span>Mostrando <b className="text-ink-800">{list.length ? pg * PER + 1 : 0}–{Math.min(list.length, pg * PER + PER)}</b> de <b className="text-ink-800">{n0(list.length)}</b> filas{unitTotal && <> · libre utilización en {unitTotal.unit}: <b className="text-ink-800">{qty(unitTotal.free)}</b></>}</span>
+          <div className="flex items-center gap-1">
+            {pageList(pg, pages).map((p, i) => p < 0 ? <span key={'e' + i} className="px-1 text-ink-300">…</span>
+              : <button key={p} onClick={() => setPage(p)} className={`grid h-8 min-w-8 place-items-center rounded-lg px-2 text-[12px] font-bold transition active:scale-95 ${p === pg ? 'bg-brand-600 text-white' : 'text-ink-600 ring-1 ring-ink-200 hover:bg-ink-50'}`}>{p + 1}</button>)}
+          </div>
+        </div>
+      </>}
+    </div>
+  </>;
+}
+
+/** Filtro por unidad de medida (con su píldora deslizante; se monta recién cuando hay filas, así la píldora se ubica). */
+function UnitChips({ units, total, u, setU }: { units: { unit: string; rows: number }[]; total: number; u: string; setU: (u: string) => void }) {
+  const chips = useSlidePill(u);
+  return <div ref={chips as React.RefObject<HTMLDivElement>} className="relative flex flex-wrap items-center gap-1.5">
+    <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-full bg-brand-600" />
+    {[{ unit: 'ALL', rows: total }, ...units].map(x => { const on = u === x.unit;
+      return <button key={x.unit} data-active={on} onClick={() => setU(x.unit)} className={`relative flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-bold ring-1 transition-colors ${on ? 'text-white ring-transparent' : 'text-ink-700 ring-ink-200 hover:bg-ink-50'}`}>
+        {x.unit === 'ALL' ? 'Todas' : x.unit}<span className={`tabular-nums ${on ? 'text-white/70' : 'text-ink-400'}`}>{n0(x.rows)}</span></button>; })}
+  </div>;
+}

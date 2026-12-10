@@ -21,7 +21,7 @@ export interface SheetCtl { exit: (then: () => void) => void; exiting: boolean }
 
 interface Row { id: string; pid: string; code: string; name: string; uom: string; loc: string | null; zone: string; qty: number; reserved: number; blocked: number; a: ProductAnalysis; last: string | null }
 
-export function StockSheet({ wh, ctl, onBack }: { wh: WarehouseId; ctl: React.MutableRefObject<SheetCtl | null>; onBack: () => void }) {
+export function StockSheet({ wh, ctl, onBack, onMap }: { wh: WarehouseId; ctl: React.MutableRefObject<SheetCtl | null>; /** X, Esc y clic afuera */ onBack: () => void; /** botón Mapa (sin él, igual que onBack) */ onMap?: () => void }) {
   const ds = useStore(s => s.ds); const period = usePeriod();
   const W = ds.warehouses.find(w => w.id === wh)!;
   const ctx = useMemo(() => makeCtx(ds, wh, period), [ds, wh, period]);
@@ -90,7 +90,7 @@ export function StockSheet({ wh, ctl, onBack }: { wh: WarehouseId; ctl: React.Mu
     <div ref={card} role="dialog" aria-modal="true" aria-label={`Stock en ${W.name}`} className="absolute left-1/2 top-[150px] bottom-5 z-40 flex w-[min(1180px,calc(100%-40px))] -translate-x-1/2 flex-col overflow-hidden rounded-[22px] bg-white shadow-[0_40px_90px_-30px_rgba(8,24,52,.55)] ring-1 ring-ink-200" style={{ visibility: 'hidden' }}>
       {/* cabecera */}
       <div className="flex items-start gap-4 border-b border-ink-100 px-6 pb-4 pt-5">
-        <button data-in onClick={onBack} title="Volver al mapa (Esc)" className="group mt-0.5 flex h-10 items-center gap-1.5 rounded-xl bg-brand-600 px-3 text-[12.5px] font-bold text-white shadow-[0_6px_16px_-6px_rgba(11,79,138,.6)] transition hover:bg-brand-700 active:scale-95"><ArrowLeft size={16} className="transition group-hover:-translate-x-0.5" />Mapa</button>
+        <button data-in onClick={onMap ?? onBack} title="Volver a la vista general" className="group mt-0.5 flex h-10 items-center gap-1.5 rounded-xl bg-brand-600 px-3 text-[12.5px] font-bold text-white shadow-[0_6px_16px_-6px_rgba(11,79,138,.6)] transition hover:bg-brand-700 active:scale-95"><ArrowLeft size={16} className="transition group-hover:-translate-x-0.5" />Mapa</button>
         <div data-in className="min-w-0 flex-1">
           <div className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-brand-600">Inventario · Depósito {wh === 'CEN' ? 'WH-01' : 'WH-02'}</div>
           <div className="text-[22px] font-extrabold leading-tight tracking-tight text-ink-900">Stock en {W.name}</div>
@@ -98,7 +98,7 @@ export function StockSheet({ wh, ctl, onBack }: { wh: WarehouseId; ctl: React.Mu
         </div>
         <div data-in className="flex items-center gap-2">
           <button onClick={exp} disabled={!list.length} className="flex h-10 items-center gap-1.5 rounded-xl px-3 text-[12.5px] font-bold text-ink-700 ring-1 ring-ink-200 transition hover:bg-ink-50 active:scale-95 disabled:opacity-40"><Download size={15} />Exportar</button>
-          <button onClick={onBack} aria-label="Cerrar y volver al mapa" className="grid h-10 w-10 place-items-center rounded-xl text-ink-500 ring-1 ring-ink-200 transition hover:bg-ink-50 hover:text-ink-900 active:scale-95"><X size={17} /></button>
+          <button onClick={onBack} aria-label="Cerrar" title="Cerrar (Esc)" className="grid h-10 w-10 place-items-center rounded-xl text-ink-500 ring-1 ring-ink-200 transition hover:bg-ink-50 hover:text-ink-900 active:scale-95"><X size={17} /></button>
         </div>
       </div>
       {/* indicadores */}
@@ -235,7 +235,7 @@ function lapse(d: number) {
   const mo = Math.round(d / 30); return mo >= 24 ? `${Math.round(d / 365)} años` : `${mo} meses`;
 }
 /** Páginas a mostrar: primera, última y vecinas de la actual (−1 = puntos suspensivos). */
-function pageList(cur: number, n: number) {
+export function pageList(cur: number, n: number) {
   if (n <= 7) return Array.from({ length: n }, (_, i) => i);
   const s = new Set([0, n - 1, cur - 1, cur, cur + 1].filter(p => p >= 0 && p < n)); const a = [...s].sort((x, y) => x - y); const out: number[] = [];
   a.forEach((p, i) => { if (i && p - a[i - 1] > 1) out.push(-1); out.push(p); }); return out;
