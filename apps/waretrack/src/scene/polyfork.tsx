@@ -12,11 +12,7 @@ import { stdMat } from './batch';
 
 export const PF_ON = typeof location === 'undefined' || !new URLSearchParams(location.search).has('nopf');
 
-export type PfName = 'dock-shelter' | 'dock-leveller' | 'dock-bumper' | 'pallet-floor-scale' | 'cantilever-rack' | 'lift2-body' | 'lift2-lift';
-/* Montacargas LIFT2 (Descargas\MODELOS del usuario, 10 dic 2026; ver public/models/lift2/LEEME.md): convertido a GLB ya
- * en metros y con el origen de ForkliftModel, sin sus ruedas (van las nuestras, que ruedan y doblan). Cuerpo y carro
- * de horquillas separados: el carro sube con liftRef. */
-const FL = { yellow: '#F7C21B', dark: '#2F3747', mast: '#3B4558', deck: '#4A5570', seat: '#1F2937', iron: '#2B3340' };
+export type PfName = 'dock-shelter' | 'dock-leveller' | 'dock-bumper' | 'pallet-floor-scale' | 'cantilever-rack';
 /** color original (sRGB) → color de la paleta; lo que no esté en la tabla usa `rest` */
 const RECOLOR: Record<PfName, { map: Record<string, string>; rest: string }> = {
   // sello de muelle: lona gris pizarra (la de antes) con bandas amarillas
@@ -25,11 +21,9 @@ const RECOLOR: Record<PfName, { map: Record<string, string>; rest: string }> = {
   'dock-leveller': { map: { '4c5966': '#AEB8C7', '758593': '#C3CBD8', 'a0988d': '#D3DAE5', '56514a': '#8A94A6', 'dbb64c': '#F7C21B', '393432': '#1F2937' }, rest: '#AEB8C7' },
   // tope de goma: negro con placa gris
   'dock-bumper': { map: { '4c5966': '#1F2937', 'ded8d5': '#2B3445', 'a0988d': '#9CA3AF', '758593': '#6B7280' }, rest: '#1F2937' },
-  // balanza de pallets: plataforma gris azulada, visor con pantalla
-  'lift2-body': { map: { 'd99800': FL.yellow, '474747': FL.mast, '575757': FL.deck, '575759': FL.seat, '2e2e2e': FL.dark, '2e2d2a': FL.iron }, rest: FL.mast },
-  'lift2-lift': { map: { '474747': FL.iron }, rest: FL.iron },
   // rack cantilever del acopio de caños: columnas y brazos azul de los racks, topes amarillos, cruces grises
   'cantilever-rack': { map: { '54769e': '#2F62D6', 'dcb74b': '#F7C21B', 'a1998e': '#9AA3B2', '36312e': '#1F2937' }, rest: '#2F62D6' },
+  // balanza de pallets: plataforma gris azulada, visor con pantalla
   'pallet-floor-scale': { map: { '758593': '#9AA6B8', '4c5966': '#6B7690', '56514a': '#55607A', 'dbb64c': '#F7C21B', 'a0988d': '#AEB8C7', '393432': '#1F2937', 'e7e1db': '#E5E7EB', 'a64335': '#EF4444', 'ded8d5': '#E5E7EB', '49648c': '#3B5283' }, rest: '#9AA6B8' },
 };
 
@@ -69,7 +63,7 @@ function build(name: PfName, root: THREE.Object3D): PfModel {
 
 function load(name: PfName) {
   if (started.has(name)) return; started.add(name);
-  new GLTFLoader().load(`${import.meta.env.BASE_URL}models/${name.startsWith('lift2-') ? 'lift2' : 'polyfork'}/${name}.glb`,
+  new GLTFLoader().load(`${import.meta.env.BASE_URL}models/polyfork/${name}.glb`,
     g => { cache.set(name, build(name, g.scene)); subs.forEach(f => f()); },
     undefined,
     () => { cache.set(name, null); subs.forEach(f => f()); }); // sin archivo: quedan las cajas de antes

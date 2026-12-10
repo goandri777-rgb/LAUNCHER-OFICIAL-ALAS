@@ -12,7 +12,7 @@ import { dispatcher, keepAhead, simTrucks } from './dispatch';
 import { Batch, stdMat } from './batch';
 import { CrispHtml } from './crisp';
 import { Factory as FactoryIcon } from 'lucide-react';
-import { Box, Cyl, ForkliftModel, HeadLights, LiveWheel, PAL, Plane, REG, Round, TruckModel, rigForklift, rigTruck, setHeadOn } from './models';
+import { Box, ChassisKit, Cyl, ForkliftModel, HeadLights, LiveWheel, PAL, Plane, REG, Round, TruckCab, TruckModel, rigForklift, rigTruck, setHeadOn } from './models';
 import { useFrame } from '@react-three/fiber';
 import { simNow } from './sim';
 import { live, truckNear } from './traffic';
@@ -462,14 +462,12 @@ function FlatbedTruck({ rig = false, load = true, cargo = 'pipes' }: { rig?: boo
     <Box p={[0, 1.2, 3.1]} s={[2.45, 0.2, 6.2]} color="#3A4352" />
     {[-1, 1].map(s => <Box key={s} p={[s * 1.2, 1.38, 3.1]} s={[0.08, 0.18, 6.2]} color="#55607A" cast={false} />)}
     <Box p={[0, 2.0, 6.25]} s={[2.45, 1.4, 0.14]} color="#55607A" />
-    {!rig && [[1.5, true], [2.8, true], [7.9, false]].map(([z, dual]) => [-1, 1].map(s => <Cyl key={`${z}${s}`} p={[s * 1.02, 0.56, z as number]} r={0.56} h={dual ? 0.7 : 0.42} rot={[0, 0, Math.PI / 2]} color={PAL.tire} rough={0.95} seg={16} />))}
-    <group position={[0, 0, 7.85]}>
-      <Round p={[0, 2.25, 0]} s={[2.45, 2.7, 2.2]} rad={0.35} color={PAL.blue} />
-      <Box p={[0, 2.78, 1.11]} s={[2.1, 1.0, 0.04]} color="#1C2333" cast={false} />
-      {[-1, 1].map(s => <Box key={s} p={[s * 1.23, 2.8, 0.3]} s={[0.03, 0.9, 1.05]} color="#1C2333" cast={false} />)}
-      <Box p={[0, 1.12, 1.1]} s={[2.4, 0.4, 0.2]} color="#E6EBF2" />
-      {[-0.92, 0.92].map(x => <Box key={x} p={[x, 1.62, 1.12]} s={[0.34, 0.24, 0.05]} color="#F4F1E8" cast={false} />)}
-    </group>
+    <TruckCab color={PAL.blue} trim={PAL.blueDark} />
+    <ChassisKit />
+    {/* paragolpes trasero con pilotos */}
+    <Box p={[0, 0.62, 0.05]} s={[2.2, 0.14, 0.12]} color={PAL.dark} />
+    {[-0.95, 0.95].map(x => <Box key={'tl' + x} p={[x, 0.95, -0.02]} s={[0.32, 0.14, 0.05]} color={PAL.red} emissive="#991B1B" cast={false} />)}
+    {[-0.95, 0.95].map(x => <Box key={'tb' + x} p={[x, 0.95, 0.02]} s={[0.4, 0.22, 0.06]} color={PAL.dark} cast={false} />)}
     {/* carga: dos filas de atados de caños a lo largo de la caja, dos niveles (medidas del modelo: /TOY) */}
     {load && cargo === 'sheets' && <group scale={1 / TOY}>
       {/* atados de chapas: 2 a lo largo x 2 de ancho, 3 niveles con tacos de madera entre niveles */}
@@ -489,8 +487,9 @@ function FlatbedTruck({ rig = false, load = true, cargo = 'pipes' }: { rig?: boo
       {[0, 1].map(k => [-1, 1].map(s => <group key={`${k}${s}`} position={[s * 0.5, 1.3 * TOY + k * (PB_H + 0.04), 3.1 * TOY]} rotation={[0, Math.PI / 2, 0]}><PipeBundle p={[0, 0, 0]} len={5.6} /></group>))}
     </group>}
   </Batch>
-  {rig && <>{[1.5, 2.8].map(z => [-1.02, 1.02].map(x => <LiveWheel key={x + '/' + z} p={[x, 0, z]} dual />))}
-    {[-1.02, 1.02].map(x => <LiveWheel key={'f' + x} p={[x, 0, 7.9]} steer />)}</>}
+  {/* ruedas instanciadas: con rig giran y las delanteras doblan; sin rig quedan quietas */}
+  {[1.5, 2.8].map(z => [-1.02, 1.02].map(x => <LiveWheel key={x + '/' + z} p={[x, 0, z]} dual />))}
+  {[-1.05, 1.05].map(x => <LiveWheel key={'f' + x} p={[x, 0, 7.9]} steer={rig} />)}
   </>;
 }
 

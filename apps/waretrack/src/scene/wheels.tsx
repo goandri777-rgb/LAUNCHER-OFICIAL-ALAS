@@ -10,7 +10,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useThree } from '@react-three/fiber';
 
 /** Pieza de una rueda (unidades del modelo, eje de la rueda = x). */
-export type Part = { k: 'cyl'; r: number; h: number; x: number; seg: number; color: string } | { k: 'box'; p: [number, number, number]; s: [number, number, number]; color: string };
+export type Part = { k: 'cyl'; r: number; h: number; x: number; seg: number; color: string }
+  | { k: 'lathe'; pts: [number, number][]; x: number; seg: number; color: string } // perfil (radio, eje): cubiertas
+  | { k: 'box'; p: [number, number, number]; s: [number, number, number]; color: string };
 
 interface Kind { geo: THREE.BufferGeometry; anchors: Set<THREE.Object3D> }
 const kinds = new Map<string, Kind>();
@@ -19,8 +21,9 @@ let version = 0; // cambia cuando aparece un tipo nuevo: WheelPool crea su malla
 function build(parts: Part[]) {
   const c = new THREE.Color();
   const gs = parts.map(pt => {
-    const g = pt.k === 'cyl' ? new THREE.CylinderGeometry(1, 1, 1, pt.seg) : new THREE.BoxGeometry(1, 1, 1);
+    const g: THREE.BufferGeometry = pt.k === 'cyl' ? new THREE.CylinderGeometry(1, 1, 1, pt.seg) : pt.k === 'lathe' ? new THREE.LatheGeometry(pt.pts.map(([r, y]) => new THREE.Vector2(r, y)), pt.seg) : new THREE.BoxGeometry(1, 1, 1);
     if (pt.k === 'cyl') { g.scale(pt.r, pt.h, pt.r); g.rotateZ(Math.PI / 2); g.translate(pt.x, 0, 0); }
+    else if (pt.k === 'lathe') { g.rotateZ(Math.PI / 2); g.translate(pt.x, 0, 0); }
     else { g.scale(...pt.s); g.translate(...pt.p); }
     c.set(pt.color); const n = g.attributes.position.count, col = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }

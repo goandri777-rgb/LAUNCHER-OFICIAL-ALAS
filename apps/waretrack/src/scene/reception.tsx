@@ -12,7 +12,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type { Dataset, Warehouse } from '../domain/types';
 import { Batch } from './batch';
-import { Box, ForkliftModel, HeadLights, LiveWheel, PAL, PalletModel, Plane, Round, rigForklift, rigTruck, setHeadOn } from './models';
+import { Box, ChassisKit, ForkliftModel, HeadLights, LiveWheel, PAL, PalletModel, Plane, Round, rigForklift, rigTruck, setHeadOn, TruckCab } from './models';
 import { plan as maneuver, type Frame, type Plan, type Step } from './maneuver';
 import { dispatcher, keepAhead, simTrucks, type Slot } from './dispatch';
 import { REST, depotFade, isRest, restBlending, restW, simNow } from './sim';
@@ -148,13 +148,10 @@ function CurtainTruck({ curtains }: { curtains: React.MutableRefObject<(THREE.Gr
       {[-1, 1].map(s => <Box key={'pt' + s} p={[s * 1.2, (H0 + H1) / 2, 0.05]} s={[0.1, h, 0.1]} color={FRAME} />)}
       {/* rieles de la lona */}
       {[-1, 1].map(s => <Box key={'rl' + s} p={[s * 1.24, H1 - 0.05, Z1 / 2]} s={[0.06, 0.08, Z1]} color={FRAME} cast={false} />)}
-      <group position={[0, 0, 7.85]}>
-        <Round p={[0, 2.25, 0]} s={[2.45, 2.7, 2.2]} rad={0.35} color={PAL.blue} />
-        <Box p={[0, 2.78, 1.11]} s={[2.1, 1.0, 0.04]} color="#1C2333" cast={false} />
-        {[-1, 1].map(s => <Box key={s} p={[s * 1.23, 2.8, 0.3]} s={[0.03, 0.9, 1.05]} color="#1C2333" cast={false} />)}
-        <Box p={[0, 1.12, 1.1]} s={[2.4, 0.4, 0.2]} color="#E6EBF2" />
-        {[-0.92, 0.92].map(x => <Box key={x} p={[x, 1.62, 1.12]} s={[0.34, 0.24, 0.05]} color="#F4F1E8" cast={false} />)}
-      </group>
+      <TruckCab color={PAL.blue} trim={PAL.blueDark} deflector={H1 + 0.1} />
+      <ChassisKit />
+      <Box p={[0, 0.62, 0.05]} s={[2.2, 0.14, 0.12]} color={PAL.dark} />
+      {[-0.95, 0.95].map(x => <Box key={'tl' + x} p={[x, 0.95, -0.02]} s={[0.32, 0.14, 0.05]} color={PAL.red} emissive="#991B1B" cast={false} />)}
     </Batch>
     {/* lonas: ancladas al frente de la caja, se juntan hacia la cabina */}
     {[-1, 1].map((s, k) => <group key={s} ref={el => (curtains.current[k] = el)} position={[s * 1.25, 0, Z1 - 0.1]} userData={{ noMerge: true }}>
@@ -163,7 +160,7 @@ function CurtainTruck({ curtains }: { curtains: React.MutableRefObject<(THREE.Gr
       {Array.from({ length: 8 }, (_, i) => <Box key={i} p={[s * 0.03, (H0 + H1) / 2, -((Z1 - 0.1) * (i + 0.5)) / 8]} s={[0.02, h - 0.3, 0.07]} color="#8E99AA" cast={false} />)}
     </group>)}
     {[1.5, 2.8].map(z => [-1.02, 1.02].map(x => <LiveWheel key={x + '/' + z} p={[x, 0, z]} dual />))}
-    {[-1.02, 1.02].map(x => <LiveWheel key={'f' + x} p={[x, 0, 7.9]} steer />)}
+    {[-1.05, 1.05].map(x => <LiveWheel key={'f' + x} p={[x, 0, 7.9]} steer />)}
     <HeadLights />
   </>;
 }
