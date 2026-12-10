@@ -195,27 +195,21 @@ npm install
 
 ---
 
-## PASO 6 — Copiar los archivos secretos (.env y configs SSO)
+## PASO 6 — Configurar y desplegar SSO
 
-Estos NO están en Git. Copiá desde tu PC de trabajo (USB o email a vos mismo).
+No copies VITE_SSO_SECRET ni claves HMAC a .env o a archivos de los módulos.
+La clave nueva debe existir solo como secreto de Supabase. Al rotarla, los tokens
+emitidos por versiones anteriores dejan de funcionar; realiza estos pasos en una
+ventana corta de mantenimiento:
 
-| Archivo | Destino |
-|---------|---------|
-| `logistic-launcher/.env` | `/home/eladripc/LAUNCHER ALAS/LAUNCHER 2.0/logistic-launcher/.env` |
-| `cajaventa/js/alas-sso-config.js` | `/home/eladripc/LAUNCHER ALAS/LAUNCHER 2.0/cajaventa/js/alas-sso-config.js` |
-| `itemsborrados/alas-sso-config.js` | `/home/eladripc/LAUNCHER ALAS/LAUNCHER 2.0/itemsborrados/alas-sso-config.js` |
-| `Calendario tareas Alas/sso-config.js` | `/home/eladripc/LAUNCHER ALAS/LAUNCHER 2.0/Calendario tareas Alas/sso-config.js` |
+    cd "/home/eladripc/LAUNCHER ALAS/LAUNCHER 2.0/logistic-launcher"
+    supabase secrets set SSO_SECRET="$(openssl rand -hex 32)"
+    supabase functions deploy issue-sso-token
+    supabase functions deploy verify-sso-token
 
-### Contenido del .env del Launcher:
-
-```env
-VITE_SUPABASE_URL=https://xkgumqztscqcwamtimuh.supabase.co
-VITE_SUPABASE_ANON_KEY=(copiá desde el .env de Windows)
-VITE_SSO_SECRET=(copiá desde el .env de Windows)
-VITE_LAUNCHER_URL=https://launcher-tawny.vercel.app
-```
-
----
+Luego despliega el nuevo build del Launcher. En el .env solo quedan la URL de
+Supabase, la anon key pública y la URL pública del Launcher. Los archivos de
+configuración de módulos pueden conservar la URL del Launcher, pero no secretos.
 
 ## PASO 7 — Levantar los proyectos
 

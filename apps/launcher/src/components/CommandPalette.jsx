@@ -123,7 +123,7 @@ export default function CommandPalette({ open, onClose, onRequestOpen, modules, 
 
             <footer>
               <span><kbd>↑</kbd><kbd>↓</kbd> navegar</span>
-              <span><kbd>Enter</kbd> abrir</span>
+              <span><kbd>Enter</kbd> abrir pestaña</span>
               <span><kbd>Esc</kbd> cerrar</span>
             </footer>
           </motion.section>

@@ -130,41 +130,24 @@ body {
 
 ## 3. SSO — Control de sesión
 
-### Flujo completo
+### Flujo seguro de apertura
 
-```
-Launcher (logistic-launcher)
-  │
-  ├─ Usuario hace clic en módulo
-  ├─ RPC open_module(key) → Supabase verifica permiso → retorna URL
-  ├─ sessionBridge.generateToken({ userId, name, email, role, permissions })
-  │    → firma con HMAC-SHA-256 usando VITE_SSO_SECRET
-  │    → TTL: 60 minutos
-  └─ Navega a: https://modulo.vercel.app?alas_token=payload.firma
+Launcher
+  - El usuario elige un módulo y ALAS solicita autorización al servidor.
+  - issue-sso-token recibe la sesión Supabase del usuario.
+  - Supabase comprueba la cuenta, el permiso y el estado del módulo.
+  - La Edge Function firma el token con SSO_SECRET, guardado solo en Supabase.
+  - El módulo se carga en una pestaña interna de ALAS y el Launcher permanece disponible.
+  - Las pestañas no activas quedan montadas para conservar el estado de cada módulo.
 
-Módulo (vanilla JS)
-  │
-  ├─ alas-auth-client.js detecta ?alas_token en URL
-  ├─ Limpia URL con history.replaceState() INMEDIATAMENTE
-  ├─ Verifica firma HMAC-SHA-256 con mismo secreto compartido
-  ├─ Verifica que Date.now() < payload.exp
-  ├─ Guarda en localStorage['alas.sso.session']
-  └─ Expone window.AlasAuthClient con API pública
-```
+Módulo
+  - alas-auth-client.js detecta alas_token y lo quita de la dirección.
+  - verify-sso-token valida firma, vencimiento, cuenta y permisos actuales.
+  - La aplicación conserva la sesión según su flujo existente.
 
-### Estructura del token (payload)
-
-```json
-{
-  "userId":      "uuid-del-usuario",
-  "name":        "Nombre Apellido",
-  "email":       "usuario@empresa.com",
-  "role":        "operador",
-  "permissions": ["pedidos", "calendario"],
-  "iat":         1717000000000,
-  "exp":         1717003600000
-}
-```
+El token conserva la duración vigente de una hora y usa el formato base64url(payload).base64url(firma).
+La clave de firma nunca se compila en el frontend ni se copia a los módulos.
+Los despliegues deben permitir el iframe de ALAS mediante sus cabeceras CSP y X-Frame-Options.
 
 ### localStorage keys estándar
 
@@ -179,7 +162,6 @@ Módulo (vanilla JS)
 // js/alas-sso-config.js — LOCAL ONLY
 // Agregar a .gitignore. Copiar desde alas-sso-config.example.js y rellenar.
 window.ALAS_SSO_CONFIG = {
-  secret:     '64-hex-chars-identico-a-VITE_SSO_SECRET',
   launcherUrl: 'https://launcher-tawny.vercel.app',
 };
 ```

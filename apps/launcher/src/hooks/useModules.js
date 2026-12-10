@@ -1,7 +1,6 @@
 import { useEffect, useState, useCallback, useMemo } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/AuthContext'
-import { generateToken } from '../lib/sessionBridge'
 
 // ── DEMO MODE ──────────────────────────────────────────────────────────────
 // IMPORTANTE: Cambiar a false en producción para usar usuarios reales de Supabase.
@@ -11,7 +10,6 @@ const DEMO_MODE = false
 // Desarrollo: localhost. Producción: reemplazar con URLs de Vercel/dominio real.
 // En producción con DEMO_MODE=false, la URL viene del RPC `open_module` de Supabase.
 const IS_DEV = import.meta.env.DEV
-const LAUNCH_TRANSITION_MS = 1400
 const RPC_TIMEOUT_MS = 8000
 const EXCLUSIVE_ROLE_MODULE = {
   calendario: 'calendario',
@@ -116,68 +114,49 @@ export function useModules() {
     if (!DEMO_MODE) fetchModules()
   }, [fetchModules])
 
-  // Abre un módulo con token SSO firmado adjunto en la URL.
-  // En modo producción: reverifica el permiso en servidor antes de abrir.
-  // En modo demo: usa la URL configurada en DEMO_MODULES.
+  // Obtiene una URL autorizada y un token emitido por Supabase para el iframe.
   const openModule = useCallback(async (moduleKey) => {
     const exclusiveModuleKey = getExclusiveModuleKey(profile?.role)
     if (exclusiveModuleKey && moduleKey !== exclusiveModuleKey) {
-      return { ok: false, reason: `Rol ${profile?.role}: solo puede abrir su módulo asignado` }
+      return { ok: false, reason: 'Este rol solo puede abrir su módulo asignado' }
     }
 
-    // ── Bloqueo de seguridad: sin sesión no se genera ningún token ──────
     if (!session) {
       if (import.meta.env.DEV) console.warn('[ALAS SSO] openModule bloqueado: sin sesión activa.')
       return { ok: false, reason: 'Sin sesión activa' }
     }
 
-    // ── Obtener URL de destino ──────────────────────────────────────────
-    let destUrl
-
-    if (DEMO_MODE) {
-      const mod = modules.find(m => m.key === moduleKey)
-      if (!mod) return { ok: false, reason: 'Módulo no encontrado' }
-      if (!mod.url) {
-        if (import.meta.env.DEV) console.info(`[ALAS SSO] El módulo "${moduleKey}" no tiene URL configurada aún.`)
-        return { ok: false, reason: 'URL del módulo no configurada' }
-      }
-      destUrl = getModuleEntryUrl(mod.url, moduleKey)
-    } else {
-      // Producción: el RPC verifica permisos en servidor y devuelve la URL
-      const { data, error } = await supabase.rpc('open_module', { p_module_key: moduleKey })
-      if (error || !data?.url) {
-        return { ok: false, reason: error?.message || 'No autorizado' }
-      }
-      destUrl = getModuleEntryUrl(data.url, moduleKey)
-    }
-
-    // ── Generar token SSO firmado ────────────────────────────────────────
-    let tokenStr
     try {
-      tokenStr = await generateToken({
-        userId:      profile?.id        || 'demo-user',
-        name:        profile?.full_name || 'Usuario Demo',
-        email:       session?.user?.email || 'demo@alas.com',
-        role:        profile?.role      || 'operador',
-        // Solo los módulos activos y no bloqueados que el usuario puede ver
-        permissions: filterModulesForRole(modules, profile?.role)
-          .filter(m => m.is_active && !m.is_blocked)
-          .map(m => m.key),
-      })
-    } catch (e) {
-      if (import.meta.env.DEV) console.error('[ALAS SSO] Error generando token:', e.message)
-      return { ok: false, reason: 'Error generando sesión' }
+      let destUrl
+      let tokenStr = ''
+
+      if (DEMO_MODE) {
+        const mod = modules.find(m => m.key === moduleKey)
+        if (!mod?.url) return { ok: false, reason: 'URL del módulo no configurada' }
+        destUrl = getModuleEntryUrl(mod.url, moduleKey)
+      } else {
+        const { data, error } = await supabase.functions.invoke('issue-sso-token', {
+          body: { moduleKey },
+        })
+        if (error || !data?.ok || !data?.url || !data?.token) {
+          if (import.meta.env.DEV && error) console.warn('[ALAS SSO] No se pudo autorizar el módulo:', error.message)
+          return { ok: false, reason: data?.reason || error?.message || 'No autorizado' }
+        }
+        destUrl = getModuleEntryUrl(data.url, moduleKey)
+        tokenStr = data.token
+      }
+
+      const destination = new URL(destUrl)
+      const isLocalDevelopment = import.meta.env.DEV && ['localhost', '127.0.0.1'].includes(destination.hostname)
+      if (destination.protocol !== 'https:' && !(isLocalDevelopment && destination.protocol === 'http:')) {
+        return { ok: false, reason: 'La dirección del módulo no es segura' }
+      }
+
+      return { ok: true, url: destination.toString(), token: tokenStr, keepLauncherOpen: true }
+    } catch (error) {
+      if (import.meta.env.DEV) console.error('[ALAS SSO] Error preparando módulo:', error)
+      return { ok: false, reason: 'No se pudo abrir el módulo. Revisá la conexión e intentá de nuevo.' }
     }
-
-    // ── Construir URL final y navegar en la misma pestaña ───────────────
-    const separator = destUrl.includes('?') ? '&' : '?'
-    const finalUrl  = `${destUrl}${separator}alas_token=${encodeURIComponent(tokenStr)}`
-
-    if (import.meta.env.DEV) console.info(`[ALAS SSO] Navegando a ${moduleKey} con token firmado.`)
-    // Espera breve para que el loader institucional cubra la salida sin flashes.
-    await new Promise(r => setTimeout(r, LAUNCH_TRANSITION_MS))
-    window.location.href = finalUrl
-    return { ok: true }
   }, [modules, profile, session])
 
   return { modules: visibleModules, loading, openModule, refresh: fetchModules }

@@ -22,7 +22,7 @@ y los abre con sesión automática vía SSO.
 | Framer Motion | Animaciones (Hyde-style) |
 | GSAP | Timeline de intro y microinteracciones del launcher |
 | Supabase Auth | Autenticación de usuarios (en producción) |
-| Web Crypto API | Firma HMAC-SHA-256 de tokens SSO |
+| Supabase Edge Functions | Emisión y validación de tokens SSO del lado servidor |
 | React Router DOM | Rutas: `/` (Launcher), `/admin` (Panel) |
 
 ---
@@ -34,8 +34,6 @@ src/
 ├── lib/
 │   ├── AuthContext.jsx      # Contexto global de sesión. DEMO_MODE aquí.
 │   ├── supabase.js          # Cliente Supabase (usa VITE_SUPABASE_URL)
-│   └── sessionBridge.js     # Generación y verificación de tokens SSO
-│                              (generateToken, verifyToken, readTokenFromUrl)
 ├── hooks/
 │   └── useModules.js        # Lista módulos permitidos + openModule() con SSO
 ├── data/
@@ -61,8 +59,7 @@ MEMORIA.md                   # Este archivo
 VITE_SUPABASE_URL=https://...supabase.co
 VITE_SUPABASE_ANON_KEY=eyJ...
 
-# SSO — secreto HMAC-SHA-256 (debe ser idéntico en TODOS los sistemas)
-VITE_SSO_SECRET=REDACTED_SECRET
+# SSO signing key: configured only as SSO_SECRET in Supabase Edge Function Secrets; never in VITE_* or Git.
 
 # URLs del Launcher y subsistemas
 VITE_LAUNCHER_URL=http://localhost:5173          # Dev. En prod: URL de Vercel
@@ -118,7 +115,7 @@ text3:      '#94a3b8'
 - Intro: timeline GSAP con hub, órbita, líneas y módulos en cascada; cleanup con `gsap.context()`
 - Hover actual: animación imperativa simple solo sobre el botón del módulo (`scale 1.07`, `y -2`, sombra/color)
 - Loader de salida: `AlasTransitionLoader.jsx`, overlay institucional sin texto visible, logo central + anillos GSAP
-- Al abrir módulo: delay `LAUNCH_TRANSITION_MS = 1400` para cubrir la salida y evitar flashes blancos
+- ALAS muestra Inicio y cada módulo en pestañas internas de la misma ventana.
 - Importante: no usar estado React para hover del launcher ni parallax del sistema; provocaba re-render/flicker del SVG
 - Animaciones CSS residuales: `hub-float 5s`, `hub-ring 4s`, `dash-march 1.8s`
 
@@ -147,40 +144,21 @@ text3:      '#94a3b8'
 
 ## 8. ARQUITECTURA SSO
 
-### Problema
-Los tres sistemas corren en orígenes distintos (puertos diferentes), por lo que `localStorage`
-no se comparte. Se usa un token firmado pasado por URL.
+### Flujo vigente
 
-### Flujo
-```
-LAUNCHER (login) → generateToken() → openModule(key)
-  → URL: http://destino?alas_token=payloadB64url.firmaHMAC
-    ↓
-SUBSISTEMA carga alas-auth-client.js
-  → lee ?alas_token del URL
-  → verifica firma HMAC-SHA-256
-  → limpia el token del URL con history.replaceState()
-  → guarda sesión en localStorage["alas.sso.session"]
-  → popula localStorage["acuse.currentUser"] (para auditoría)
-  → llama setLoggedInUser() o AlasAuthClient.isAuthenticated = true
-  → la app carga con el usuario del Launcher
-```
+1. El usuario elige un módulo desde Inicio o desde la paleta.
+2. issue-sso-token valida la sesión Supabase y llama open_module para comprobar
+   el permiso y registrar la apertura.
+3. La Edge Function firma un token de una hora con SSO_SECRET, guardado
+   únicamente en Supabase.
+4. ALAS abre el módulo en una pestaña interna; cada módulo abierto conserva su
+   iframe al cambiar entre pestañas.
+5. El módulo llama verify-sso-token, que revisa la firma y vuelve a leer la
+   cuenta y los permisos actuales.
 
-### Token SSO
-```
-Formato:  base64url(payload).base64url(firma_HMAC_SHA256)
-Payload:  { userId, name, email, role, permissions[], iat, exp }
-TTL:      60 minutos
-Secreto:  VITE_SSO_SECRET (compartido, NO en código fuente)
-```
-
-### Seguridad
-- El secreto vive en `.env` del Launcher y en archivos de config gitignoreados en subsistemas
-- Token manipulado → firma inválida → rechazado
-- Token expirado → `Date.now() > exp` → rechazado
-- Sin sesión → redirige al Launcher (CajaVenta) o muestra login PIN (Calendario)
-
----
+La clave de firma no debe aparecer en VITE_*, bundles, documentación ni archivos
+de configuración de los módulos. Para cambiarla, se despliegan ambas Edge
+Functions y el nuevo Launcher en una ventana corta de mantenimiento.
 
 ## 9. SISTEMAS CONECTADOS
 
@@ -283,7 +261,7 @@ ALASTransition.exitToLauncher(url)                  // anima salida hacia derech
 - [x] CircularLauncher refinado con GSAP: intro fluida, hover estable sin parallax ni re-render SVG
 - [x] Fix pantalla blanca: `isBusy` definido en connector lines SVG
 - [x] Hover de módulos simplificado a zoom animado estable para evitar parpadeo del cursor
-- [x] Loader institucional sin palabras al abrir módulos: logo central, anillos GSAP y overlay anti-flash
+- [x] Barra de pestañas internas para Inicio y varios módulos en una ventana ALAS
 - [x] Tema light (Linear/Stripe/Raycast feel)
 - [x] Logo ALAS en hub central (watermark sutil, opacity 0.07)
 - [x] Líneas SVG con dashes marchantes (azul → módulo)
@@ -292,11 +270,11 @@ ALASTransition.exitToLauncher(url)                  // anima salida hacia derech
 - [x] AnimatePresence + stagger en AdminPanel (sin motion.tr para evitar bugs de re-animación)
 
 ### Autenticación / SSO
-- [x] Etapa 1: `sessionBridge.js` — token HMAC-SHA-256, `openModule()` con token
+- [x] SSO: emisión server-side mediante Edge Function y validación centralizada
 - [x] Etapa 2: CajaVenta — `alas-auth-client.js`, sin prompt(), sin romper KPIs
 - [x] Etapa 3: Calendario — `alas-auth-client.js` en bundle, bypass PIN, guard anti-eviction
 - [x] Etapa 4: Pruebas E2E (29/29 OK con Playwright)
-- [x] Etapa 5: Endurecimiento — secreto fuerte, config gitignoreada, TTL 60 min, logout
+- [x] SSO: clave solo server-side, token de una hora y permisos vigentes en la verificación
 - [x] Login por `username` alineado con Supabase: `admin_create_user`, `admin_edit_user`, `get_email_by_username`
 - [x] Catálogo de módulos sin URLs vía `get_module_catalog`; URLs solo por `open_module` o panel admin
 - [x] Dependencia directa Linux de Rollup removida; build verificado en Windows

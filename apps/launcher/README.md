@@ -56,6 +56,33 @@ Después entrá al **panel admin → Nuevo usuario**, cargá los datos y asigná
 La `service_role` queda solo en Supabase; el frontend sigue usando únicamente la anon key pública.
 El RPC `admin_create_user` del SQL queda como respaldo para enlazar un usuario Auth existente si alguna vez lo necesitás.
 
+## Emisión SSO segura y apertura de varios módulos
+
+El Launcher mantiene Inicio y cada módulo como pestañas dentro de la misma
+ventana de ALAS. Los módulos se cargan en un espacio integrado y permanecen
+abiertos al cambiar de pestaña. La Edge Function `issue-sso-token` comprueba
+la sesión y el permiso antes de emitir un token de una hora. La firma queda en
+Supabase; nunca agregues una variable `VITE_SSO_SECRET` al frontend.
+
+Cada despliegue de módulo debe permitir que ALAS lo muestre dentro de un iframe:
+no configures `X-Frame-Options: DENY` ni una política CSP `frame-ancestors`
+que excluya el dominio del Launcher.
+
+Configura una clave nueva y despliega las dos funciones antes de publicar el
+nuevo build del Launcher. La rotación invalida los tokens firmados con la clave
+anterior, por eso conviene hacerlo en una ventana corta de mantenimiento:
+
+```powershell
+$alasSsoSecret = node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('hex'))"
+supabase secrets set "SSO_SECRET=$alasSsoSecret"
+Remove-Variable alasSsoSecret
+supabase functions deploy issue-sso-token
+supabase functions deploy verify-sso-token
+```
+
+La función `verify-sso-token` sigue siendo compatible con los módulos que ya la
+consumen y ahora también consulta el estado actual de la cuenta y sus permisos.
+
 ## 6. Configurar tus URLs reales de Vercel
 
 Los módulos demo usan `*.example.vercel.app`. Cámbialos:
@@ -104,6 +131,8 @@ logistic-launcher/
 │   └── data/icons.js                      # iconos por módulo
 ├── supabase/schema.sql                    # tablas + RLS + funciones + demo
 ├── supabase/functions/admin-create-user   # crea usuarios Auth con password
+├── supabase/functions/issue-sso-token     # verifica permiso y firma token en servidor
+├── supabase/functions/verify-sso-token    # verifica token y permisos vigentes
 ├── .env.example
 └── README.md
 ```

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { motion } from 'framer-motion'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { AlertCircle, Home, Plus, X } from 'lucide-react'
 import { useAuth } from '../lib/AuthContext'
 import { useModules } from '../hooks/useModules'
-import AlasTransitionLoader from '../components/AlasTransitionLoader'
+import { getModuleIcon } from '../data/icons'
 import CircularLauncher from '../components/CircularLauncher'
 import CommandPalette from '../components/CommandPalette'
 import MobileHub from '../components/MobileHub'
@@ -84,12 +85,23 @@ export default function Launcher() {
   const isMobile = useIsMobile()
 
   const [isExiting, setIsExiting] = useState(false)
-  const [isLaunching, setIsLaunching] = useState(false)
+  const [pendingOpenCount, setPendingOpenCount] = useState(0)
   const [hubEditMode, setHubEditMode] = useState(false)
   const [pendingOrder, setPendingOrder] = useState(null)
   const [hubOrderVersion, setHubOrderVersion] = useState(0)
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [commandOpen, setCommandOpen] = useState(false)
+  const [workspaceTabs, setWorkspaceTabs] = useState([])
+  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState('home')
+  const [workspaceNotice, setWorkspaceNotice] = useState(null)
+  const tabSequence = useRef(0)
+  const openingModules = useRef(new Set())
+
+  useEffect(() => {
+    if (!workspaceNotice) return undefined
+    const timer = setTimeout(() => setWorkspaceNotice(null), 6000)
+    return () => clearTimeout(timer)
+  }, [workspaceNotice])
 
   useEffect(() => {
     if (modulesLoading || authLoading) return undefined
@@ -118,24 +130,77 @@ export default function Launcher() {
 
   const handleOpenModule = useCallback(async (key) => {
     setCommandOpen(false)
-    setIsLaunching(true)
+    const existingTab = workspaceTabs.find((tab) => tab.moduleKey === key)
+    if (existingTab) {
+      setActiveWorkspaceTab(existingTab.id)
+      return { ok: true, keepLauncherOpen: true }
+    }
+    if (openingModules.current.has(key)) return { ok: false, reason: 'Este módulo ya se está preparando' }
+
+    openingModules.current.add(key)
+    setPendingOpenCount((count) => count + 1)
     try {
       const result = await openModule(key)
-      if (!result?.ok) setIsLaunching(false)
-      return result
-    } catch (error) {
-      setIsLaunching(false)
-      throw error
+      if (!result?.ok) {
+        const reason = result?.reason || 'No se pudo abrir el módulo'
+        setWorkspaceNotice({ message: reason })
+        return result || { ok: false, reason }
+      }
+      if (!result.url) {
+        const reason = 'El módulo no devolvió una dirección válida'
+        setWorkspaceNotice({ message: reason })
+        return { ok: false, reason }
+      }
+
+      const module = modules.find((item) => item.key === key)
+      const destination = new URL(result.url)
+      if (result.token) destination.searchParams.set('alas_token', result.token)
+      const id = `module-${++tabSequence.current}`
+      setWorkspaceTabs((tabs) => [...tabs, {
+        id,
+        moduleKey: key,
+        title: module?.name || key,
+        src: destination.toString(),
+      }])
+      setActiveWorkspaceTab(id)
+      return { ...result, keepLauncherOpen: true }
+    } catch {
+      const reason = 'No se pudo preparar el módulo. Revisá la conexión e intentá de nuevo.'
+      setWorkspaceNotice({ message: reason })
+      return { ok: false, reason }
+    } finally {
+      openingModules.current.delete(key)
+      setPendingOpenCount((count) => Math.max(0, count - 1))
     }
-  }, [openModule])
+  }, [modules, openModule, workspaceTabs])
+
+  const closeWorkspaceTab = useCallback((id) => {
+    const closingIndex = workspaceTabs.findIndex((tab) => tab.id === id)
+    if (activeWorkspaceTab === id) {
+      const nextTab = workspaceTabs[closingIndex - 1] || workspaceTabs[closingIndex + 1]
+      setActiveWorkspaceTab(nextTab?.id || 'home')
+    }
+    setWorkspaceTabs((tabs) => tabs.filter((tab) => tab.id !== id))
+  }, [activeWorkspaceTab, workspaceTabs])
+
+  const handleModuleFrameLoad = useCallback((event, id) => {
+    // Los módulos ya envían de vuelta al Launcher al cerrar sesión. Si esa
+    // navegación ocurre dentro del iframe, detectamos el retorno same-origin
+    // y mostramos Inicio en la ventana principal.
+    try {
+      if (event.currentTarget.contentWindow.location.origin !== window.location.origin) return
+      setWorkspaceTabs((tabs) => tabs.filter((tab) => tab.id !== id))
+      setActiveWorkspaceTab('home')
+    } catch {
+      // El documento del módulo es cross-origin durante su uso normal.
+    }
+  }, [])
 
   // Sin y:0 el contenedor se quedaba 10 px abajo (el valor de 'initial') y el
   // alto 100% terminaba 10 px fuera de la pantalla.
   const exitState = isExiting
     ? { opacity: 0, y: 0, scale: 0.965, filter: 'blur(8px)' }
-    : isLaunching
-      ? { opacity: 0, y: 0, scale: 0.985, filter: 'blur(5px)' }
-      : { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }
+    : { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }
 
   const roleLabel = ROLE_LABEL[profile?.role] || profile?.role || '—'
 
@@ -156,103 +221,196 @@ export default function Launcher() {
         <div className="alas-aurora alas-aurora-2" />
       </div>
 
-      <motion.div
-        className="h-full"
+      <div
+        className="launcher-workspace"
         style={{ position: 'relative', zIndex: 1 }}
-        initial={{ opacity: 0, y: 10, scale: 0.985 }}
-        animate={exitState}
-        transition={{
-          duration: isExiting || isLaunching ? 0.26 : 0.48,
-          ease: isExiting || isLaunching ? [0.4, 0, 1, 1] : EASE,
-        }}
-        onAnimationComplete={() => {
-          if (isExiting) signOut()
-        }}
       >
-        {isMobile ? (
-          <MobileHub
-            profile={profile}
-            modules={orderedModules}
-            onOpen={handleOpenModule}
-            onSignOut={() => setIsExiting(true)}
-            canAdmin={profile?.role === 'admin'}
-            roleLabel={roleLabel}
-            onAdminNav={stopEntry}
-          />
-        ) : (
-          <div className="launcher-desktop-shell">
-            {/* Aerea del predio como fondo. Es decorativa: aria-hidden y sin
-                pointer-events, para que no se cruce con lectores ni con clicks. */}
-            <div className="launcher-photo" aria-hidden>
-              <img src="/predio-alas.webp" alt="" decoding="async" />
-            </div>
+        <nav className="launcher-workspace-tabs" aria-label="Pestañas de ALAS">
+          <button
+            type="button"
+            aria-current={activeWorkspaceTab === 'home' ? 'page' : undefined}
+            className={`launcher-workspace-tab launcher-home-tab${activeWorkspaceTab === 'home' ? ' is-active' : ''}`}
+            onClick={() => setActiveWorkspaceTab('home')}
+          >
+            <Home aria-hidden="true" />
+            <span>Inicio</span>
+          </button>
 
-            <motion.header
-              className="launcher-brand"
-              initial={{ opacity: 0, y: -18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, ease: EASE, delay: 0.08 }}
-            >
-              <img src="/alas_logo.png" alt="ALAS" />
-            </motion.header>
+          <div className="launcher-workspace-tab-list">
+            {workspaceTabs.map((tab) => {
+              const ModuleIcon = getModuleIcon(tab.moduleKey)
+              const isActive = activeWorkspaceTab === tab.id
+              return (
+                <div key={tab.id} className={`launcher-workspace-tab-item${isActive ? ' is-active' : ''}`}>
+                  <button
+                    type="button"
+                    aria-current={isActive ? 'page' : undefined}
+                    className="launcher-workspace-tab"
+                    title={tab.title}
+                    onClick={() => setActiveWorkspaceTab(tab.id)}
+                  >
+                    <ModuleIcon aria-hidden="true" />
+                    <span>{tab.title}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="launcher-workspace-tab-close"
+                    aria-label={`Cerrar ${tab.title}`}
+                    title={`Cerrar ${tab.title}`}
+                    onClick={() => closeWorkspaceTab(tab.id)}
+                  >
+                    <X aria-hidden="true" />
+                  </button>
+                </div>
+              )
+            })}
+          </div>
 
-            <motion.div
-              className="launcher-hello"
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.7, ease: EASE, delay: 0.16 }}
-            >
-              <h1 className="launcher-hello-title">
-                <span>{saludo},</span> <b>{nombreCorto}</b>
-              </h1>
-              <small className="launcher-hello-role"><i aria-hidden />{roleLabel}</small>
-            </motion.div>
+          <button
+            type="button"
+            className="launcher-workspace-new"
+            title="Elegir otro módulo"
+            aria-label="Elegir otro módulo"
+            onClick={() => setActiveWorkspaceTab('home')}
+          >
+            <Plus aria-hidden="true" />
+            <span>Nuevo módulo</span>
+          </button>
+        </nav>
 
-            <main className="launcher-orbit-stage">
-              {modulesLoading ? null : modules.length === 0 ? (
-                <motion.div
-                  className="launcher-empty-state"
-                  initial={{ opacity: 0, y: 10 }}
+        <div className="launcher-workspace-panel">
+          <motion.div
+            className="launcher-home-panel"
+            style={{ display: activeWorkspaceTab === 'home' ? 'block' : 'none' }}
+            initial={{ opacity: 0, y: 10, scale: 0.985 }}
+            animate={exitState}
+            transition={{
+              duration: isExiting ? 0.26 : 0.48,
+              ease: isExiting ? [0.4, 0, 1, 1] : EASE,
+            }}
+            onAnimationComplete={() => {
+              if (isExiting) signOut()
+            }}
+          >
+            {isMobile ? (
+              <MobileHub
+                profile={profile}
+                modules={orderedModules}
+                onOpen={handleOpenModule}
+                onSignOut={() => setIsExiting(true)}
+                canAdmin={profile?.role === 'admin'}
+                roleLabel={roleLabel}
+                onAdminNav={stopEntry}
+              />
+            ) : (
+              <div className="launcher-desktop-shell">
+                {/* Aerea del predio como fondo. Es decorativa: aria-hidden y sin
+                    pointer-events, para que no se cruce con lectores ni con clicks. */}
+                <div className="launcher-photo" aria-hidden>
+                  <img src="/predio-alas.webp" alt="" decoding="async" />
+                </div>
+
+                <motion.header
+                  className="launcher-brand"
+                  initial={{ opacity: 0, y: -18 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.45, ease: EASE }}
+                  transition={{ duration: 0.7, ease: EASE, delay: 0.08 }}
                 >
-                  <strong>Sin módulos asignados</strong>
-                  <span>Pedí acceso al administrador.</span>
+                  <img src="/alas_logo.png" alt="ALAS" />
+                </motion.header>
+
+                <motion.div
+                  className="launcher-hello"
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.7, ease: EASE, delay: 0.16 }}
+                >
+                  <h1 className="launcher-hello-title">
+                    <span>{saludo},</span> <b>{nombreCorto}</b>
+                  </h1>
+                  <small className="launcher-hello-role"><i aria-hidden />{roleLabel}</small>
+                  <small className="launcher-hello-open-mode">Cambiá entre módulos desde las pestañas superiores</small>
                 </motion.div>
-              ) : (
-                <CircularLauncher
+
+                <main className="launcher-orbit-stage">
+                  {modulesLoading ? null : modules.length === 0 ? (
+                    <motion.div
+                      className="launcher-empty-state"
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.45, ease: EASE }}
+                    >
+                      <strong>Sin módulos asignados</strong>
+                      <span>Pedí acceso al administrador.</span>
+                    </motion.div>
+                  ) : (
+                    <CircularLauncher
+                      modules={orderedModules}
+                      onOpen={handleOpenModule}
+                      editMode={hubEditMode}
+                      onOrderChange={setPendingOrder}
+                    />
+                  )}
+                </main>
+
+                <ProjectsSidebar
+                  open={sidebarOpen}
+                  setOpen={setSidebarOpen}
+                  roleLabel={roleLabel}
+                  editMode={hubEditMode}
+                  onStartEdit={() => setHubEditMode(true)}
+                  onSaveEdit={handleSaveHubOrder}
+                  onCancelEdit={handleCancelHubOrder}
+                  onSignOut={() => setIsExiting(true)}
+                  onAdminNav={stopEntry}
+                />
+
+                <CommandPalette
+                  open={commandOpen}
+                  onClose={() => setCommandOpen(false)}
+                  onRequestOpen={() => setCommandOpen(true)}
                   modules={orderedModules}
                   onOpen={handleOpenModule}
-                  editMode={hubEditMode}
-                  onOrderChange={setPendingOrder}
                 />
-              )}
-            </main>
+              </div>
+            )}
+          </motion.div>
 
-            <ProjectsSidebar
-              open={sidebarOpen}
-              setOpen={setSidebarOpen}
-              roleLabel={roleLabel}
-              editMode={hubEditMode}
-              onStartEdit={() => setHubEditMode(true)}
-              onSaveEdit={handleSaveHubOrder}
-              onCancelEdit={handleCancelHubOrder}
-              onSignOut={() => setIsExiting(true)}
-              onAdminNav={stopEntry}
+          {workspaceTabs.map((tab) => (
+            <iframe
+              key={tab.id}
+              className="launcher-module-frame"
+              title={tab.title}
+              src={tab.src}
+              onLoad={(event) => handleModuleFrameLoad(event, tab.id)}
+              style={{ display: activeWorkspaceTab === tab.id ? 'block' : 'none' }}
+              referrerPolicy="no-referrer"
+              allow="clipboard-read; clipboard-write; fullscreen"
+              allowFullScreen
             />
+          ))}
+        </div>
+      </div>
 
-            <CommandPalette
-              open={commandOpen}
-              onClose={() => setCommandOpen(false)}
-              onRequestOpen={() => setCommandOpen(true)}
-              modules={orderedModules}
-              onOpen={handleOpenModule}
-            />
-          </div>
+      {pendingOpenCount > 0 && <div className="launcher-workspace-loading" role="status">Preparando módulo…</div>}
+      <AnimatePresence>
+        {workspaceNotice && (
+          <motion.div
+            className="launcher-launch-notice is-error"
+            role="alert"
+            initial={{ opacity: 0, y: 12, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.98 }}
+            transition={{ duration: 0.2, ease: EASE }}
+          >
+            <AlertCircle className="launcher-launch-notice-icon" aria-hidden="true" />
+            <span>{workspaceNotice.message}</span>
+            <button type="button" onClick={() => setWorkspaceNotice(null)} aria-label="Cerrar aviso">
+              <X aria-hidden="true" />
+            </button>
+          </motion.div>
         )}
-      </motion.div>
-
-      <AlasTransitionLoader active={isLaunching} label="Abriendo módulo" />
+      </AnimatePresence>
     </>
   )
 }
