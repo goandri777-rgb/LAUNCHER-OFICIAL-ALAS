@@ -30,12 +30,11 @@ export function apronLayout(W: Warehouse, toy: boolean) {
     areas.push({ x0: xs[0] - P / 2 - 0.45, x1: xs[1] + P / 2 + 0.45, z0: z0 - Q / 2 - 0.45, z1: z0 + (rows - 1) * Q + Q / 2 + 0.45 });
   };
   // derecha: entre el último muelle y la esquina del galpón (como siempre)
-  apron(b.w / 2 - 1 - P / 2, dockX(L, L.docks - 1) + 3.5 + P / 2, b.d / 2 + 6.8 + Q / 2, toy ? 3 : 4);
+  apron(b.w / 2 - 1 - P / 2, dockX(L, L.docks - 1) + 3.5 + P / 2, b.d / 2 + 6.8 + Q / 2, toy ? (floorLift(L) ? 3 : 2) : 4); // sin andenes (Luque-Sanber): menos filas
   if (toy && !floorLift(L)) { // con andenes (Central) no entran entre muelles, y a la izquierda trabaja la recepción con carpa
     // izquierda: espejo, más corta (detrás queda la playa de recepción de los datos)
-    apron(-b.w / 2 + 1 + P / 2, dockX(L, 0) - 3.5 - P / 2, b.d / 2 + 4.5 + Q / 2, 2);
-    // entre muelles, contra la fachada (fuera de los carriles demarcados)
-    for (let k = 0; k < L.docks - 1; k++) pallet((dockX(L, k) + dockX(L, k + 1)) / 2, b.d / 2 + 1.6 + Q / 2, 1.6);
+    apron(-b.w / 2 + 1 + P / 2, dockX(L, 0) - 3.5 - P / 2, b.d / 2 + 4.5 + Q / 2, 1);
+    // sin pallets entre muelles (pedido del usuario, 10 dic 2026: "que no haya tantas cajas en el piso")
   }
   return { wood, cartons, areas, blobs, spots };
 }
