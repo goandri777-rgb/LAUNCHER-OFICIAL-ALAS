@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
+import gsap from 'gsap'
 import { AlertCircle, Home, Plus, X } from 'lucide-react'
 import { useAuth } from '../lib/AuthContext'
 import { useModules } from '../hooks/useModules'
@@ -96,6 +97,28 @@ export default function Launcher() {
   const [workspaceNotice, setWorkspaceNotice] = useState(null)
   const tabSequence = useRef(0)
   const openingModules = useRef(new Set())
+  const workspaceNavRef = useRef(null)
+  const newModuleIconRef = useRef(null)
+
+  useEffect(() => {
+    const nav = workspaceNavRef.current
+    if (!nav) return undefined
+    const tween = gsap.fromTo(nav,
+      { y: -8, autoAlpha: 0 },
+      { y: 0, autoAlpha: 1, duration: 0.38, ease: 'power3.out', clearProps: 'transform,opacity,visibility' },
+    )
+    return () => tween.kill()
+  }, [])
+
+  useEffect(() => {
+    const selectedTab = workspaceNavRef.current?.querySelector('.launcher-workspace-tab.is-active')
+    if (!selectedTab) return undefined
+    const tween = gsap.fromTo(selectedTab,
+      { y: 3, scale: 0.985 },
+      { y: 0, scale: 1, duration: 0.2, ease: 'power2.out', clearProps: 'transform' },
+    )
+    return () => tween.kill()
+  }, [activeWorkspaceTab])
 
   useEffect(() => {
     if (!workspaceNotice) return undefined
@@ -183,6 +206,16 @@ export default function Launcher() {
     setWorkspaceTabs((tabs) => tabs.filter((tab) => tab.id !== id))
   }, [activeWorkspaceTab, workspaceTabs])
 
+  const handleChooseModule = () => {
+    setActiveWorkspaceTab('home')
+    if (!newModuleIconRef.current) return
+    gsap.killTweensOf(newModuleIconRef.current)
+    gsap.fromTo(newModuleIconRef.current,
+      { rotation: -90, scale: 0.72 },
+      { rotation: 0, scale: 1, duration: 0.36, ease: 'back.out(2)', clearProps: 'transform' },
+    )
+  }
+
   const handleModuleFrameLoad = useCallback((event, id) => {
     // Los módulos ya envían de vuelta al Launcher al cerrar sesión. Si esa
     // navegación ocurre dentro del iframe, detectamos el retorno same-origin
@@ -225,7 +258,7 @@ export default function Launcher() {
         className="launcher-workspace"
         style={{ position: 'relative', zIndex: 1 }}
       >
-        <nav className="launcher-workspace-tabs" aria-label="Pestañas de ALAS">
+        <nav ref={workspaceNavRef} className="launcher-workspace-tabs" aria-label="Pestañas de ALAS">
           <button
             type="button"
             aria-current={activeWorkspaceTab === 'home' ? 'page' : undefined}
@@ -245,7 +278,7 @@ export default function Launcher() {
                   <button
                     type="button"
                     aria-current={isActive ? 'page' : undefined}
-                    className="launcher-workspace-tab"
+                    className={`launcher-workspace-tab${isActive ? ' is-active' : ''}`}
                     title={tab.title}
                     onClick={() => setActiveWorkspaceTab(tab.id)}
                   >
@@ -270,10 +303,10 @@ export default function Launcher() {
             type="button"
             className="launcher-workspace-new"
             title="Elegir otro módulo"
-            aria-label="Elegir otro módulo"
-            onClick={() => setActiveWorkspaceTab('home')}
+            aria-label="Volver al inicio para elegir otro módulo"
+            onClick={handleChooseModule}
           >
-            <Plus aria-hidden="true" />
+            <Plus ref={newModuleIconRef} aria-hidden="true" />
             <span>Nuevo módulo</span>
           </button>
         </nav>
@@ -329,7 +362,6 @@ export default function Launcher() {
                     <span>{saludo},</span> <b>{nombreCorto}</b>
                   </h1>
                   <small className="launcher-hello-role"><i aria-hidden />{roleLabel}</small>
-                  <small className="launcher-hello-open-mode">Cambiá entre módulos desde las pestañas superiores</small>
                 </motion.div>
 
                 <main className="launcher-orbit-stage">

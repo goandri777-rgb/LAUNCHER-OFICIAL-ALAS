@@ -1355,11 +1355,13 @@ body::before {
   height: 38px;
   align-items: center;
   padding-right: 5px;
+  color: rgba(240, 249, 255, 0.9);
   border-radius: 9px 9px 0 0;
 }
 
 .launcher-workspace-tab-item.is-active {
   background: #f5f8fa;
+  color: #244b63;
 }
 
 .launcher-workspace-tab-item .launcher-workspace-tab {
@@ -1374,27 +1376,30 @@ body::before {
 
 .launcher-workspace-tab-close {
   display: grid;
-  width: 25px;
-  height: 25px;
+  width: 28px;
+  height: 28px;
   flex: 0 0 auto;
   place-items: center;
   color: currentColor;
   background: transparent;
   border: 0;
-  border-radius: 6px;
+  border-radius: 7px;
   cursor: pointer;
-  opacity: 0.72;
+  opacity: 0.96;
+  transition: color 140ms ease, background 140ms ease, transform 140ms ease;
 }
 
 .launcher-workspace-tab-close:hover {
-  color: #9f2d35;
-  background: rgba(216, 71, 78, 0.12);
+  color: #a32431;
+  background: rgba(216, 71, 78, 0.14);
   opacity: 1;
+  transform: scale(1.06);
 }
 
 .launcher-workspace-tab-close svg {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.5;
 }
 
 .launcher-workspace-new {
