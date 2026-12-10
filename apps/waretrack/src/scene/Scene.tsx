@@ -11,6 +11,7 @@ import { Html, OrbitControls, SoftShadows } from '@react-three/drei';
 import { CrispHtml } from './crisp';
 import { BrightnessContrast, EffectComposer, FXAA, HueSaturation, N8AO, SMAA, TiltShift2, ToneMapping } from '@react-three/postprocessing';
 import { MotionBlur } from './motionBlur';
+import { WheelPool } from './wheels';
 import { SMAAPreset, ToneMappingMode } from 'postprocessing';
 import { createRef, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -68,15 +69,18 @@ const UNIT_BOX_GEO = new THREE.BoxGeometry(1, 1, 1);
 
 
 /* ───────── Calidad adaptativa ───────── */
-interface Tier { name: string; dpr: number; ao: boolean; smaa: boolean; shadow: number; env: boolean; post: boolean; /** MSAA del pase de posproceso (sin SMAA) */ msaa: number; tilt: boolean; /** suavizado barato de un solo pase */ fxaa?: boolean }
+interface Tier { /** sombras PCSS (las más suaves, caras por píxel); si no, PCF con radio */ pcss?: boolean; /** redibujar el mapa de sombra cada N cuadros */ shEvery?: number; name: string; dpr: number; ao: boolean; smaa: boolean; shadow: number; env: boolean; post: boolean; /** MSAA del pase de posproceso (sin SMAA) */ msaa: number; tilt: boolean; /** suavizado barato de un solo pase */ fxaa?: boolean }
 const TIERS: Tier[] = [
   // bajo: resolución nativa (nunca por debajo de 1: se ve borroso); pase liviano: MSAA 4x + desenfoque de movimiento de cámara
   { name: 'bajo', dpr: 1, ao: false, smaa: false, fxaa: true, shadow: 0, env: false, post: true, msaa: 0, tilt: false },
   // 9 dic 2026 (pedido del usuario: bordes suaves y sombras ultra suaves): SMAA en calidad máxima y, en alto, mapa de
   // sombras 4096 para que el PCSS no muestre escalones. Sin MSAA en el posproceso: al resolver las muestras sobre la
   // imagen HDR deja puntitos blancos en todos los bordes (medido: con 0 no hay, con 2 aparecen y con 8 empeoran).
-  { name: 'medio', dpr: 1, ao: false, smaa: true, shadow: 2048, env: false, post: true, msaa: 0, tilt: true },
-  { name: 'alto', dpr: Math.min(1.5, typeof window !== 'undefined' ? window.devicePixelRatio : 1), ao: true, smaa: true, shadow: 4096, env: true, post: true, msaa: 0, tilt: true },
+  // 10 dic 2026 (F0 rendimiento, medido en una GeForce GT 710 a 1600×900): PCSS costaba más de la mitad del cuadro
+  // (15 → 39 FPS con PCF) y SMAA ULTRA otro tanto. En medio: sombra PCF con radio, mapa 1024 redibujado cada 2 cuadros
+  // (a la vista igual que 2048) y FXAA → ~49 FPS, p95 26 ms.
+  { name: 'medio', shEvery: 2, dpr: 1, ao: false, smaa: false, fxaa: true, shadow: 1024, env: false, post: true, msaa: 0, tilt: true },
+  { name: 'alto', pcss: true, dpr: Math.min(1.5, typeof window !== 'undefined' ? window.devicePixelRatio : 1), ao: true, smaa: true, shadow: 4096, env: true, post: true, msaa: 0, tilt: true },
 ];
 /** Calidad fija para pruebas: ?q=bajo|medio|alto en la URL, o localStorage 'wt-calidad'. Si no, es automática. */
 function forcedTier(): number | null {
@@ -796,7 +800,9 @@ function BakedShadows({ boxes, rot = 0 }: { boxes: SBox[]; rot?: number }) {
 }
 
 /** Sol con sombras ajustadas al área en pantalla (más nitidez con un mapa más chico). */
-function Sun({ cx, cz, half, mapSize, light }: { cx: number; cz: number; half: number; mapSize: number; light: React.RefObject<THREE.DirectionalLight> }) { const scene = useThree(s => s.scene); const inv = useThree(s => s.invalidate);
+function Sun({ cx, cz, half, mapSize, light, radius = 1, every = 1 }: { cx: number; cz: number; half: number; mapSize: number; light: React.RefObject<THREE.DirectionalLight>; /** desenfoque PCF (sin PCSS) */ radius?: number; /** redibuja el mapa de sombra cada N cuadros (1 = siempre) */ every?: number }) { const scene = useThree(s => s.scene); const inv = useThree(s => s.invalidate);
+  const fr = useRef(0);
+  useFrame(() => { const l = light.current; if (!l) return; l.shadow.autoUpdate = every <= 1; if (every > 1 && ++fr.current % every === 0) l.shadow.needsUpdate = true; });
   const target = useMemo(() => new THREE.Object3D(), []);
   useEffect(() => { scene.add(target); return () => { scene.remove(target); }; }, [scene, target]);
   useLayoutEffect(() => {
@@ -806,7 +812,7 @@ function Sun({ cx, cz, half, mapSize, light }: { cx: number; cz: number; half: n
     if (mapSize > 0 && l.shadow.mapSize.x !== mapSize) { l.shadow.mapSize.set(mapSize, mapSize); l.shadow.map?.dispose(); (l.shadow as unknown as { map: null }).map = null; }
     l.shadow.needsUpdate = true; inv();
   }, [cx, cz, half, mapSize, target, inv]);
-  return <directionalLight ref={light} intensity={2.3} color="#FFF8F0" castShadow={mapSize > 0} shadow-bias={-0.0005} shadow-normalBias={0.06} shadow-intensity={0.88} />;
+  return <directionalLight ref={light} intensity={2.3} color="#FFF8F0" castShadow={mapSize > 0} shadow-radius={radius} shadow-bias={-0.0005} shadow-normalBias={0.06} shadow-intensity={0.88} />;
 }
 
 /** Cámara de juego (6 dic 2026): perspectiva de 30° (antes 14°, casi isométrica: se veía "a escala",
@@ -995,7 +1001,7 @@ export function WarehouseScene(p: SceneProps) {
     return { cx: (Math.min(...xs) + Math.max(...xs)) / 2, cz: (Math.min(...zs) + Math.max(...zs)) / 2 + 10, half: (Math.max(...xs) - Math.min(...xs)) / 2 + 70 };
   }, [single, geo, p.ds.warehouses]);
   const dbg = useMemo(() => (import.meta.env.DEV ? new URLSearchParams(location.search) : new URLSearchParams()), []);
-  const effects = [T.ao && <N8AO key="ao" aoRadius={3} distanceFalloff={1.2} intensity={2.2} color="#16213A" halfRes quality="performance" />, T.smaa && <SMAA key="aa" preset={SMAAPreset.ULTRA} />, T.fxaa && <FXAA key="fx" />, !dbg.has('noblur') && T.name !== 'medio' && <MotionBlur key="mb" />, T.tilt && <TiltShift2 key="ts" ref={tiltFx as never} blur={TILT_BLUR} taper={0.6} start={[0, 0.55]} end={[1, 0.55]} samples={6} />, <ToneMapping key="tm" mode={ToneMappingMode.NEUTRAL} />, <HueSaturation key="hs" saturation={0.2} />, <BrightnessContrast key="bc" contrast={0.06} />].filter(Boolean) as JSX.Element[];
+  const effects = [T.ao && !dbg.has('noao') && <N8AO key="ao" aoRadius={3} distanceFalloff={1.2} intensity={2.2} color="#16213A" halfRes quality="performance" />, T.smaa && !dbg.has('nosmaa') && <SMAA key="aa" preset={SMAAPreset.ULTRA} />, T.fxaa && !dbg.has('noaa') && <FXAA key="fx" />, !dbg.has('noblur') && T.name !== 'medio' && <MotionBlur key="mb" />, T.tilt && !dbg.has('notilt') && <TiltShift2 key="ts" ref={tiltFx as never} blur={TILT_BLUR} taper={0.6} start={[0, 0.55]} end={[1, 0.55]} samples={6} />, <ToneMapping key="tm" mode={ToneMappingMode.NEUTRAL} />, <HueSaturation key="hs" saturation={0.2} />, <BrightnessContrast key="bc" contrast={0.06} />].filter(Boolean) as JSX.Element[];
 
   return (
     <><Canvas shadows={dbg.has('nosh') ? false : 'percentage'} frameloop={p.active === false ? 'never' : animated ? 'always' : 'demand'} dpr={dbg.has('dpr') ? Number(dbg.get('dpr')) : T.dpr} camera={{ fov: FOV, near: 1, far: 4000, position: [300, 240, 310] }}
@@ -1007,9 +1013,9 @@ export function WarehouseScene(p: SceneProps) {
       {T.env && !dbg.has('noenv') && <Env />}
       {/* luz envolvente de estudio (cielo + rebote del piso + relleno), mezclada entre día y noche */}
       <DayNight night={night} hemiDay={T.env ? 0.45 : 0.65} front={!T.env} sun={sunRef} />
-      <Sun cx={sh.cx} cz={sh.cz} half={sh.half} mapSize={T.shadow} light={sunRef} />
+      <Sun cx={sh.cx} cz={sh.cz} half={sh.half} mapSize={dbg.has('smap') ? Number(dbg.get('smap')) : T.shadow} light={sunRef} radius={T.pcss ? 1 : Number(dbg.get('srad') ?? 3)} every={animated ? Number(dbg.get('severy') ?? T.shEvery ?? 1) : 1} />
       {/* sombras suaves reales (PCSS): nítidas donde el objeto toca el piso y más difusas cuanto más lejos cae la sombra */}
-      {T.shadow > 0 && !dbg.has('nopcss') && <SoftShadows size={T.name === 'alto' ? 32 : 25} focus={0.45} samples={T.name === 'alto' ? 18 : 12} />}
+      {T.shadow > 0 && T.pcss && !dbg.has('nopcss') && <SoftShadows size={T.name === 'alto' ? 32 : 25} focus={0.45} samples={T.name === 'alto' ? 18 : 12} />}
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow position={[sh.cx, -0.02, sh.cz]} geometry={UNIT_PLANE} scale={[2400, 2400, 1]} material={lamMat('#FFFFFF', studioFloorTex())} />
       {p.ds.warehouses.map(W => <Site key={W.id} p={ps} W={W} detail={p.scope === W.id} actors={!single || p.scope === W.id} g={geo[W.id]} forkMap={forkMap} baked={T.shadow === 0} />)}
       <Streets plan={plan} geo={geo} />
@@ -1019,6 +1025,7 @@ export function WarehouseScene(p: SceneProps) {
       {route && <Route r={route} />}
       <CameraRig cmd={p.cmd} home={home} onSave={v => saveCamView(p.scope, v)} panel={p.panelRight} bottom={p.panelBottom} top={p.panelTop} selected={p.selected} routeFrame={routeFrame} />
       {T.post && !dbg.has('nopost') && <EffectComposer multisampling={dbg.has('msaa') ? Number(dbg.get('msaa')) : T.msaa} enableNormalPass={false}>{effects}</EffectComposer>}
+      <WheelPool />
       {import.meta.env.DEV && <PerfProbe tier={T.name} />}
     </Canvas></>
   );

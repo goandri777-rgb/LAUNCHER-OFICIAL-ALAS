@@ -15,11 +15,19 @@ function tune(t: THREE.Texture, srgb = true) {
   t.anisotropy = ANISO; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-function make(key: string, w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, repeat?: [number, number], srgb = true) {
+/* Familias (F0 rendimiento, 10 dic 2026): las texturas que se repiten (muros, techos, pisos, ladrillo) son el mismo
+ * dibujo con otra repetición. Cada una lleva userData.fam; al fusionar, <Batch> pasa la repetición a las UV y usa la
+ * versión de repetición 1 (unitTex), así todas las piezas de una familia quedan en una sola malla. */
+const fams = new Map<string, () => THREE.Texture>();
+/** Misma textura de la familia, con repetición 1 (la repetición va en las UV de la geometría fusionada). */
+export const unitTex = (fam: string) => fams.get(fam)?.() ?? null;
+function make(key: string, w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, repeat?: [number, number], srgb = true, fam?: string) {
   if (cache.has(key)) return cache.get(key)!;
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')!; draw(g, w, h);
   const t = tune(new THREE.CanvasTexture(c), srgb);
-  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); }
+  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat);
+    const f = fam ?? key.replace(/[\d.x-]+$/, ''); t.userData.fam = f;
+    if (!fams.has(f)) fams.set(f, () => make(f + '@1', w, h, draw, [1, 1], srgb, f)); }
   cache.set(key, t); return t;
 }
 /** Calzada: base blanca; el color lo pone el material (C.road), así la rotonda sin textura coincide. */

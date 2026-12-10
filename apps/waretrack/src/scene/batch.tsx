@@ -13,6 +13,7 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { unitTex } from './textures';
 
 export type MP = { color?: string; map?: THREE.Texture | null; rough?: number; metal?: number; emissive?: string; opacity?: number; side?: THREE.Side; polygonOffset?: boolean };
 const mats = new Map<string, THREE.MeshStandardMaterial>();
@@ -64,19 +65,19 @@ export function unitSphere(ws = 16, hs = 12, half = false) { const k = `${ws}|${
 interface BState { sig: string; merged: THREE.Mesh[]; hidden: THREE.Mesh[] }
 /** Material "con color por vértice" equivalente (misma textura, rugosidad, metal, emisión y transparencia). */
 const qr = (r: number) => Math.round(r * 4) / 4; const qm = (v: number) => (v < 0.15 ? 0.05 : v < 0.45 ? 0.3 : 0.6);
-const vcKey = (m: THREE.MeshStandardMaterial) => `vc|${m.map?.uuid ?? ''}|${qr(m.roughness)}|${qm(m.userData.m0 ?? m.metalness)}|${m.emissive.getHexString()}|${m.userData.e0 ?? m.emissiveIntensity}|${m.transparent ? m.opacity : 1}|${m.side}|${m.polygonOffset ? 1 : 0}|${m.depthWrite ? 1 : 0}`;
+const vcKey = (m: THREE.MeshStandardMaterial, tex?: THREE.Texture | null) => `vc|${(tex ?? m.map)?.uuid ?? ''}|${qr(m.roughness)}|${qm(m.userData.m0 ?? m.metalness)}|${m.emissive.getHexString()}|${m.userData.e0 ?? m.emissiveIntensity}|${m.transparent ? m.opacity : 1}|${m.side}|${m.polygonOffset ? 1 : 0}|${m.depthWrite ? 1 : 0}`;
 const vcMats = new Map<string, THREE.MeshStandardMaterial>();
-function vcMat(src: THREE.MeshStandardMaterial, key: string) {
-  let m = vcMats.get(key); if (!m) { m = src.clone(); m.color.set('#FFFFFF'); m.vertexColors = true; m.roughness = qr(src.roughness); m.userData.m0 = qm(src.userData.m0 ?? src.metalness); m.metalness = (m.userData.m0 as number) * metalK; vcMats.set(key, m); } return m;
+function vcMat(src: THREE.MeshStandardMaterial, key: string, tex?: THREE.Texture | null) {
+  let m = vcMats.get(key); if (!m) { m = src.clone(); if (tex) m.map = tex; m.color.set('#FFFFFF'); m.vertexColors = true; m.roughness = qr(src.roughness); m.userData.m0 = qm(src.userData.m0 ?? src.metalness); m.metalness = (m.userData.m0 as number) * metalK; vcMats.set(key, m); } return m;
 }
 /* Modo liviano (calidad baja): las mallas fusionadas usan Lambert (solo difuso) en lugar del material físico.
  * Sin mapa de entorno el brillo especular casi no se ve y el sombreado físico es lo que más cuesta por píxel
  * en placas de video modestas. Se cambia en caliente: no hace falta volver a fusionar. */
 const lamVc = new Map<string, THREE.MeshLambertMaterial>();
-function vcLam(src: THREE.MeshStandardMaterial, key: string) {
+function vcLam(src: THREE.MeshStandardMaterial, key: string, tex?: THREE.Texture | null) {
   let m = lamVc.get(key);
   if (!m) {
-    m = new THREE.MeshLambertMaterial({ map: src.map, vertexColors: true, emissive: src.emissive, emissiveIntensity: src.emissiveIntensity, transparent: src.transparent, opacity: src.opacity, side: src.side, depthWrite: src.depthWrite });
+    m = new THREE.MeshLambertMaterial({ map: tex ?? src.map, vertexColors: true, emissive: src.emissive, emissiveIntensity: src.emissiveIntensity, transparent: src.transparent, opacity: src.opacity, side: src.side, depthWrite: src.depthWrite });
     if (src.polygonOffset) { m.polygonOffset = true; m.polygonOffsetFactor = src.polygonOffsetFactor; m.polygonOffsetUnits = src.polygonOffsetUnits; }
     m.userData.e0 = src.userData.e0 ?? src.emissiveIntensity; lamVc.set(key, m);
   }
@@ -117,12 +118,15 @@ function rebuild(root: THREE.Group, st: BState) {
   meshes.forEach((m, i) => {
     const r = rels[i]; if (r.determinant() <= 0) return; // espejados: se dejan como están
     const src = m.material as THREE.Material; const std = (src as THREE.MeshStandardMaterial).isMeshStandardMaterial ? src as THREE.MeshStandardMaterial : null;
-    const mk = std ? vcKey(std) : src.uuid; const k = `${mk}|${m.renderOrder}`;
-    let g = groups.get(k); if (!g) { g = { mat: std ? vcMat(std, mk) : src, lam: std ? vcLam(std, mk) : null, cast: false, recv: true, order: m.renderOrder, geos: [], src: [] }; groups.set(k, g); }
+    // textura de una familia que se repite: la repetición pasa a las UV y se comparte la textura de repetición 1
+    const fam = std?.map?.userData.fam as string | undefined, tex = fam && std!.map!.wrapS === THREE.RepeatWrapping ? unitTex(fam) : null;
+    const mk = std ? vcKey(std, tex) : src.uuid; const k = `${mk}|${m.renderOrder}`;
+    let g = groups.get(k); if (!g) { g = { mat: std ? vcMat(std, mk, tex) : src, lam: std ? vcLam(std, mk, tex) : null, cast: false, recv: true, order: m.renderOrder, geos: [], src: [] }; groups.set(k, g); }
     if (m.castShadow) g.cast = true; if (!m.receiveShadow && !std) g.recv = false;
     const geo = m.geometry.clone();
     for (const name of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(name)) geo.deleteAttribute(name);
     if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
+    if (tex) { const uv = geo.attributes.uv as THREE.BufferAttribute, rp = std!.map!.repeat, of = std!.map!.offset; for (let j = 0; j < uv.count; j++) uv.setXY(j, uv.getX(j) * rp.x + of.x, uv.getY(j) * rp.y + of.y); }
     if (std) { const n = geo.attributes.position.count; const a = new Float32Array(n * 3); const c = std.color; for (let j = 0; j < n; j++) { a[j * 3] = c.r; a[j * 3 + 1] = c.g; a[j * 3 + 2] = c.b; } geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); }
     geo.applyMatrix4(r); g.geos.push(geo); g.src.push(m);
   });

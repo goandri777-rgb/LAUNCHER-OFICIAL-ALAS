@@ -6,6 +6,7 @@ import { CrispHtml } from './crisp';
 import { useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three-stdlib';
+import { WheelAnchor } from './wheels';
 import { Batch, UNIT_BOX, UNIT_PLANE, basicMat, lamMat, stdMat, unitCyl, unitSphere, type MP } from './batch';
 import { gsap, Pop, reduced } from '../ui/motion';
 import { blobTex, cartonTex, carrierTex, containerTex, crateTex, trailerTex, woodTex } from './textures';
@@ -67,12 +68,13 @@ function Wheel({ p, r = 0.56, w = 0.42, dual = false }: { p: V3; r?: number; w?:
  *  si es delantera, "steer" dobla. Las mueve rigTruck. */
 export function LiveWheel({ p, r = 0.56, w = 0.42, dual = false, steer = false }: { p: V3; r?: number; w?: number; dual?: boolean; steer?: boolean }) {
   const side = p[0] > 0 ? 1 : -1; const hub = side * (dual ? w * 0.96 + 0.05 : w / 2 + 0.06);
-  const roll = <group name="roll">
-    <Cyl p={[0, 0, 0]} r={r} h={dual ? w * 1.9 : w} rot={[0, 0, Math.PI / 2]} color={PAL.tire} rough={0.92} seg={22} />
-    <Cyl p={[side * (dual ? w * 0.96 : w / 2 + 0.01), 0, 0]} r={r * 0.62} h={0.05} rot={[0, 0, Math.PI / 2]} color="#F1F4F9" cast={false} seg={20} />
-    <Cyl p={[side * (dual ? w * 0.96 + 0.03 : w / 2 + 0.04), 0, 0]} r={r * 0.24} h={0.05} rot={[0, 0, Math.PI / 2]} color="#B9C3D2" cast={false} seg={12} />
-    {[0, 1, 2, 3].map(k => <Box key={k} p={[hub, Math.cos((k * Math.PI) / 2) * r * 0.42, Math.sin((k * Math.PI) / 2) * r * 0.42]} s={[0.03, 0.1, 0.1]} color="#7C8799" cast={false} />)}
-  </group>;
+  // instanciada (wheels.tsx): el grupo "roll" lleva solo el ancla; WheelPool dibuja todas las ruedas iguales juntas
+  const roll = <group name="roll"><WheelAnchor id={`t${r}|${w}|${dual}|${side}`} parts={() => [
+    { k: 'cyl', r, h: dual ? w * 1.9 : w, x: 0, seg: 22, color: PAL.tire },
+    { k: 'cyl', r: r * 0.62, h: 0.05, x: side * (dual ? w * 0.96 : w / 2 + 0.01), seg: 20, color: '#F1F4F9' },
+    { k: 'cyl', r: r * 0.24, h: 0.05, x: side * (dual ? w * 0.96 + 0.03 : w / 2 + 0.04), seg: 12, color: '#B9C3D2' },
+    ...[0, 1, 2, 3].map(k => ({ k: 'box' as const, p: [hub, Math.cos((k * Math.PI) / 2) * r * 0.42, Math.sin((k * Math.PI) / 2) * r * 0.42] as V3, s: [0.03, 0.1, 0.1] as V3, color: '#7C8799' })),
+  ]} /></group>;
   return <group position={[p[0], r, p[2]]} userData={{ noMerge: true }}>{steer ? <group name="steer">{roll}</group> : roll}</group>;
 }
 /** Distancia entre ejes del camión (modelo) y radio de rueda: para el ángulo de las delanteras y el giro al rodar. */
@@ -263,11 +265,11 @@ export function ForkliftModel({ liftRef, loadRef, load, maint, beacon, driver, c
       </Batch>
       {/* ruedas que se mueven (rig): las delanteras traccionan, las traseras doblan (como un autoelevador real) */}
       {rig && FL_WHEELS.map(([x, z, r], i) => { const rr = r * 1.12, side = Math.sign(x);
-        const roll = <group name={side < 0 ? 'rollL' : 'rollR'}>
-          <Cyl p={[0, 0, 0]} r={rr} h={0.32} rot={[0, 0, Math.PI / 2]} color={PAL.tire} rough={0.95} seg={20} />
-          <Cyl p={[side * 0.165, 0, 0]} r={rr * 0.68} h={0.03} rot={[0, 0, Math.PI / 2]} color="#F1F4F9" cast={false} seg={16} />
-          {[0, 1, 2].map(k => <Box key={k} p={[side * 0.18, Math.cos((k * 2 * Math.PI) / 3) * rr * 0.4, Math.sin((k * 2 * Math.PI) / 3) * rr * 0.4]} s={[0.02, 0.07, 0.07]} color="#7C8799" cast={false} />)}
-        </group>;
+        const roll = <group name={side < 0 ? 'rollL' : 'rollR'}><WheelAnchor id={`f${rr}|${side}`} parts={() => [
+          { k: 'cyl', r: rr, h: 0.32, x: 0, seg: 20, color: PAL.tire },
+          { k: 'cyl', r: rr * 0.68, h: 0.03, x: side * 0.165, seg: 16, color: '#F1F4F9' },
+          ...[0, 1, 2].map(k => ({ k: 'box' as const, p: [side * 0.18, Math.cos((k * 2 * Math.PI) / 3) * rr * 0.4, Math.sin((k * 2 * Math.PI) / 3) * rr * 0.4] as V3, s: [0.02, 0.07, 0.07] as V3, color: '#7C8799' })),
+        ]} /></group>;
         return <group key={'lw' + i} position={[x, rr, z]} userData={{ noMerge: true }}>{z < 0 ? <group name="fsteer">{roll}</group> : roll}</group>; })}
       <group ref={liftRef} userData={{ noMerge: true }}>
         <Batch>
