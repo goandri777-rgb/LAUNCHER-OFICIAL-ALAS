@@ -39,7 +39,7 @@ import { apronLayout, type IBox } from './apron';
 import { SHOW, Showroom, showroomBox, showroomH } from './showroom';
 import { DayNight, StreetLamps, envIntensity, useIsNight } from './night';
 import { Props, RAMP_MAT, rampGeo } from './props';
-import { saveCamView, useCamViews, type CamView } from './camView';
+import { IDLE_S, arcOf, driftAt, saveCamView, useCamViews, type CamView } from './camView';
 import { gsap, Pop, reduced } from '../ui/motion';
 
 export type StatusMaps = Record<WarehouseId, Map<string, StockStatus>>;
@@ -907,7 +907,7 @@ function fitFrame(pts: THREE.Vector3[], dir: THREE.Vector3, aw: number, ah: numb
   return { target: T, zoom: H / (2 * TAN * d), dir };
 }
 interface Frame { target: THREE.Vector3; zoom: number; /** ángulo de la cámara (sin dato: el estándar) */ dir?: THREE.Vector3 }
-function CameraRig({ cmd, home, onSave, panel = 0, bottom = 0, top = 0, selected, routeFrame }: { cmd: CamCmd; home: (w: number, h: number, W?: number, H?: number) => Frame; onSave: (v: CamView) => void; panel?: number; bottom?: number; top?: number; selected: string | null; routeFrame: ((w: number, h: number) => Frame) | null }) {
+function CameraRig({ cmd, home, onSave, panel = 0, bottom = 0, top = 0, selected, routeFrame, drift = false }: { cmd: CamCmd; home: (w: number, h: number, W?: number, H?: number) => Frame; onSave: (v: CamView) => void; panel?: number; bottom?: number; top?: number; selected: string | null; routeFrame: ((w: number, h: number) => Frame) | null; /** se permite la deriva en reposo */ drift?: boolean }) {
   const ctl = useRef<OC>(null); const { camera, size, invalidate, scene } = useThree(); const cam = camera as THREE.PerspectiveCamera;
   const tw = useRef<gsap.core.Tween | null>(null); const first = useRef(true); const pend = useRef(false);
   /** cámara de seguimiento: última posición del vehículo elegido (null = no sigue) */ const follow = useRef<THREE.Vector3 | null>(null);
@@ -933,11 +933,13 @@ function CameraRig({ cmd, home, onSave, panel = 0, bottom = 0, top = 0, selected
     const s0 = new THREE.Spherical().setFromVector3(dir0), s1 = dirTo ? new THREE.Spherical().setFromVector3(dirTo) : null;
     if (s1) { let d = s1.theta - s0.theta; d = Math.atan2(Math.sin(d), Math.cos(d)); s1.theta = s0.theta + d; }
     const sk = new THREE.Spherical(1);
+    // arco: en vuelos largos la cámara se eleva un poco a mitad de camino y baja al llegar (no viaja pegada al piso)
+    const arc = rot ? 0 : arcOf(from.distanceTo(to()), distOf(Math.min(z0, z1)) * 0.9);
     tw.current = gsap.to(st, {
       k: 1, duration: reduced() ? 0.01 : dur, ease: rot ? 'power2.inOut' : 'power3.inOut',
       onUpdate: () => {
         const k = st.k; const dir = s1 ? new THREE.Vector3().setFromSpherical(sk.set(1, s0.phi + (s1.phi - s0.phi) * k, s0.theta + (s1.theta - s0.theta) * k)) : rot ? dir0.clone().applyAxisAngle(Y_AXIS, rot * k) : dir0;
-        place(c, from.clone().lerp(to(), k), dir, z0 * Math.pow(z1 / z0, k)); invalidate(); // zoom en escala logarítmica
+        place(c, from.clone().lerp(to(), k), dir, z0 * Math.pow(z1 / z0, k) * (1 - arc * Math.sin(Math.PI * k))); invalidate(); // zoom en escala logarítmica
       },
       onComplete: () => { tw.current = null; done?.(); },
     });
@@ -962,7 +964,12 @@ function CameraRig({ cmd, home, onSave, panel = 0, bottom = 0, top = 0, selected
   }, [selected, !!routeFrame]); // eslint-disable-line
   // el área libre (sin paneles) es la que se encuadra: se corre el centro óptico
   useEffect(() => { const ox = wide ? panel / 2 : 0, oy = wide ? (bottom - top) / 2 : 0; cam.setViewOffset(size.width, size.height, ox, oy, size.width, size.height); cam.updateProjectionMatrix(); invalidate(); return () => { cam.clearViewOffset(); }; }, [cam, size.width, size.height, panel, bottom, top, wide, invalidate]);
-  useFrame(() => {
+  const idle = useRef({ t: 0, a: 0 }); // segundos sin tocar y ángulo de deriva ya aplicado
+  useFrame((_, delta) => {
+    { const I = idle.current; const c = ctl.current;
+      if (!drift || reduced() || tw.current || follow.current || !c || document.hidden) { I.t = 0; I.a = 0; }
+      else { I.t += Math.min(delta, 0.1); const a = driftAt(I.t - IDLE_S); const da = a - I.a; I.a = a;
+        if (da) { cam.position.sub(c.target).applyAxisAngle(Y_AXIS, da).add(c.target); c.update(); } } }
     if (pend.current) { const o = REG.get('__sel'); if (o) { pend.current = false; const kind = selected?.split(':')[0]; const f = kind === 'fab' ? 2.1 : kind === 'loc' || kind === 'pend' ? 2.4 : kind === 'fork' ? 2.3 : kind === 'truck' ? 1.8 : kind === 'dock' ? 1.5 : 1.25; const moving = kind === 'truck' || kind === 'fork';
         go(() => o.getWorldPosition(new THREE.Vector3()).setY(0), Math.max(zoomNow(), H.zoom * f), 1.5, 0, moving ? closeFor(H.dir ?? ISO) : undefined, moving ? () => { follow.current = o.getWorldPosition(new THREE.Vector3()).setY(0); } : undefined); } else invalidate(); }
     const fl = follow.current; const c = ctl.current;
@@ -977,7 +984,7 @@ function CameraRig({ cmd, home, onSave, panel = 0, bottom = 0, top = 0, selected
       fl.copy(p);
     }
   });
-  return <OrbitControls ref={ctl as never} onStart={() => { tw.current?.kill(); tw.current = null; follow.current = null; }} onChange={() => { const c = ctl.current; if (c && !tw.current) fit(cam.position.distanceTo(c.target)); }}
+  return <OrbitControls ref={ctl as never} onStart={() => { tw.current?.kill(); tw.current = null; follow.current = null; idle.current.t = 0; idle.current.a = 0; }} onChange={() => { const c = ctl.current; if (c && !tw.current) fit(cam.position.distanceTo(c.target)); }}
     makeDefault enableDamping dampingFactor={0.09} minPolarAngle={0.4} maxPolarAngle={1.12} minDistance={distOf(H.zoom * 7)} maxDistance={distOf(H.zoom * 0.35)} screenSpacePanning />;
 }
 
@@ -1088,7 +1095,7 @@ export function WarehouseScene(p: SceneProps) {
       <Props plan={plan} pins={!single} mode={p.ds.mode} ds={p.ds} onSelect={p.onSelect} selected={p.selected} />
       <TransitTrucks ds={p.ds} sel={p.selected} onSelect={p.onSelect} />
       {route && <Route r={route} />}
-      <CameraRig cmd={p.cmd} home={home} onSave={v => saveCamView(p.scope, v)} panel={p.panelRight} bottom={p.panelBottom} top={p.panelTop} selected={p.selected} routeFrame={routeFrame} />
+      <CameraRig cmd={p.cmd} home={home} onSave={v => saveCamView(p.scope, v)} panel={p.panelRight} bottom={p.panelBottom} top={p.panelTop} selected={p.selected} routeFrame={routeFrame} drift={!single && animated && !p.selected && p.active !== false} />
       {T.post && !dbg.has('nopost') && <EffectComposer multisampling={dbg.has('msaa') ? Number(dbg.get('msaa')) : T.msaa} enableNormalPass={false}>{effects}</EffectComposer>}
       <WheelPool />
       {import.meta.env.DEV && <PerfProbe tier={T.name} />}
