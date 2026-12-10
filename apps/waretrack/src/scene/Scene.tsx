@@ -221,14 +221,12 @@ function Building({ W, gs, tower, interior, lo, docksOpen, dockState, onPick, on
           </>}
         </>}
         {!interior && L > 0 && <>
-            {/* puerta de emergencia roja de dos hojas, barra antipánico y cartel de salida */}
-            <Box p={[doorX, 1.55, d / 2 + 0.22]} s={[2.4, 2.75, 0.08]} color="#E5E7EB" cast={false} />
-            {[-1, 1].map(k => <group key={'pe' + k}>
-              <Box p={[doorX + k * 0.53, 1.45, d / 2 + 0.27]} s={[1.0, 2.42, 0.06]} color="#D92D2D" rough={0.45} cast={false} />
-              <Box p={[doorX + k * 0.53, 1.95, d / 2 + 0.31]} s={[0.4, 0.55, 0.02]} color="#1C2333" cast={false} />
-              <Box p={[doorX + k * 0.53, 1.3, d / 2 + 0.33]} s={[0.82, 0.07, 0.06]} color="#E5E7EB" cast={false} />
-            </group>)}
-            <Box p={[doorX, 3.15, d / 2 + 0.27]} s={[1.0, 0.32, 0.06]} color="#16A34A" emissive="#16A34A" cast={false} />
+            {/* puerta de emergencia roja de una hoja (pedido del usuario, 10 dic 2026), barra antipánico y cartel de salida */}
+            <Box p={[doorX, 1.4, d / 2 + 0.22]} s={[1.4, 2.5, 0.08]} color="#E5E7EB" cast={false} />
+            <Box p={[doorX, 1.3, d / 2 + 0.27]} s={[1.1, 2.3, 0.06]} color="#D92D2D" rough={0.45} cast={false} />
+            <Box p={[doorX, 1.8, d / 2 + 0.31]} s={[0.45, 0.55, 0.02]} color="#1C2333" cast={false} />
+            <Box p={[doorX, 1.15, d / 2 + 0.33]} s={[0.9, 0.07, 0.06]} color="#E5E7EB" cast={false} />
+            <Box p={[doorX, 2.95, d / 2 + 0.27]} s={[0.8, 0.28, 0.06]} color="#16A34A" emissive="#16A34A" cast={false} />
             <Box p={[doorX, 3.55, d / 2 + 0.85]} s={[RW, 0.1, 1.4]} />
         </>}
         <Box p={[0, 0.45, d / 2 + 0.22]} s={[w, 0.9, 0.06]} color="#DCE3EE" cast={false} />

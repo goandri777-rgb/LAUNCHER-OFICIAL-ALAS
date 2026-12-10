@@ -101,20 +101,23 @@ export function factoryLayout(w: number, d: number, lv = 0) {
   // pasillo entre las dos fábricas: con la fábrica 2 en la loma es más ancho (pedido del usuario, 10 dic 2026: ahí se
   // apilan caños); 7 m es lo más que entra sin perder un muelle ni una columna del acopio
   const G = w >= 40 ? (lv > 0 ? 7 : 4.5) : 0;
-  const two = G > 0 && lv > 0, PH = two ? lv : 0; const yOf = (x: number) => (two && x > 0 ? PH : 0);
+  const two = G > 0 && lv > 0, PH = two ? lv : 0; const yOf = (x: number) => (two && x > -G / 2 ? PH : 0);
   // ancho de cada acopio: una sola columna de estibas (pedido: sin exagerar). Con la fábrica 2 en la loma, todo el acopio
   // queda en el patio de la fábrica 1 (pedido del usuario): dos columnas, caños y chapas, si entran con sus 4 muelles
   const zw0 = clamp((w - 24) / 2, 0, PL + 2.4), zw = two ? clamp(w / 2 - G / 2 - 0.8 - 26.2 - 2.5, zw0, 2 * PL + 2.6) : zw0;
   const cx0 = -w / 2 + 1.5 + zw + (zw > 0 ? 1 : 0), cx1 = -cx0, cw = cx1 - cx0;
   // en la loma, la fábrica 2 deja atrás (lado largo de afuera) un corredor de 1,3 m para caminar, con baranda (pedido del usuario)
-  const halls = G ? [{ x0: -w / 2, x1: -G / 2 }, { x0: G / 2, x1: two ? w / 2 - 1.3 : w / 2 }] : [{ x0: -w / 2, x1: w / 2 }];
+  // con la loma el pasillo es más ancho (pedido del usuario, 10 dic 2026): se ensancha 5 m a costa de la fábrica 2 y queda a
+  // la altura de la loma; la rampa gris del portón se ensancha hasta cubrir también la boca del pasillo
+  const H1 = two ? G / 2 + 5 : G / 2;
+  const halls = G ? [{ x0: -w / 2, x1: -G / 2 }, { x0: H1, x1: two ? w / 2 - 1.3 : w / 2 }] : [{ x0: -w / 2, x1: w / 2 }];
   const seg = (a: number, b: number, max: number) => { const L = b - a; if (L < 5) return []; const n = Math.max(1, Math.min(max, Math.floor(L / 6.5))); return Array.from({ length: n }, (_, i) => a + (L * (i + 0.5)) / n); };
   const hallDoors = halls.map(hl => seg(Math.max(cx0, hl.x0 + 0.8), Math.min(cx1, hl.x1 - 0.8), G ? (two ? 4 : 3) : 5));
   // fábrica 2 (pedido del usuario): solo almacena bobinas y chapas adentro. Sin muelles ni camiones: el galpón está al ras de
   // la cima de la loma y se entra únicamente por la rampa gris ancha, al lado del pasillo, hasta un portón grande.
   // El galpón ocupa el resto de la loma: se amplía hacia la calle al costado de la rampa (ax0..w/2, fz..az1)
-  const RW = clamp((w / 2 - G / 2) * 0.4, 9, 18); // ancho de la rampa (pedido del usuario: bien ancha, con el portón casi del mismo ancho)
-  const rx0 = G / 2 - 0.5, rx1 = rx0 + RW, rz0 = d / 2 - Math.min(22, A - 2), GW = RW - 3, GH = Math.min(7.2, h - 2.6), gateX = (Math.max(G / 2, rx0) + rx1) / 2;
+  const RW = clamp((w / 2 - H1) * 0.4, 9, 18); // ancho de la rampa (pedido del usuario: bien ancha, con el portón casi del mismo ancho)
+  const rx0 = two ? -G / 2 + 0.45 : G / 2 - 0.5, rx1 = H1 - 0.5 + RW, rz0 = d / 2 - Math.min(22, A - 2), GW = RW - 3, GH = Math.min(7.2, h - 2.6), gateX = (Math.max(H1, rx0) + rx1) / 2;
   const ax0 = rx1 + 0.6, az1 = d / 2 - 1.2;
   if (two) hallDoors[1] = [];
   const doors = hallDoors.flat();
@@ -133,7 +136,7 @@ export function factoryLayout(w: number, d: number, lv = 0) {
     const a = j > 0 ? xs[j - 1] + FO : hl.x0 + (hk === 0 ? 8 : 0.8), b = j < xs.length - 1 ? xs[j + 1] - FO : hl.x1 - 0.8;
     return b - a < 2 * HO ? null : { i, x: clamp(doors[i], a + HO, b - HO), Wk, HO };
   })();
-  return { A, bd, fz, bz, h, zw, cx0, cx1, cw, G, halls, hallDoors, doors, trucks, box, flat, lg, two, PH, HL, yOf, rx0, rx1, rz0, GW, GH, gateX, ax0, az1 };
+  return { A, bd, fz, bz, h, zw, cx0, cx1, cw, G, H1, halls, hallDoors, doors, trucks, box, flat, lg, two, PH, HL, yOf, rx0, rx1, rz0, GW, GH, gateX, ax0, az1 };
 }
 /** Techo a dos aguas de la fábrica 2 (pedido del usuario: un solo techo, pero sin cubrir la rampa). Mismo faldón de
  *  atrás y misma cumbrera en todo el ancho; el faldón de adelante llega hasta la calle solo del lado de la ampliación
@@ -209,22 +212,38 @@ function Rail({ a, b }: { a: [number, number, number]; b: [number, number, numbe
     {Array.from({ length: n + 1 }, (_, i) => { const u = i / n; return <Box key={i} p={[a[0] + dx * u, a[1] + dy * u + 0.53, a[2] + dz * u]} s={[0.08, 1.06, 0.08]} color={C} cast={false} />; })}
   </>;
 }
-/** Cabina chica de control (pedido del usuario, 10 dic 2026): en la boca del pasillo. Blanca, con ventanas corridas, puerta
- *  hacia el carril y techo azul con alero. Apoyada en y = 0. */
-function Booth({ p }: { p: [number, number, number] }) {
-  const W = 1.8, D = 1.9, H = 2.5;
+/** Portón grande seccional (fábrica 2): marco azul, hoja gris nervada, alero y topes amarillos. Mira hacia +z. */
+function BigGate({ GW, GH }: { GW: number; GH: number }) {
+  return <>
+    {[-1, 1].map(s => <Box key={'gc' + s} p={[s * (GW / 2 + 0.35), (GH + 0.7) / 2, 0.35]} s={[0.7, GH + 0.7, 0.6]} color={PAL.blue} />)}
+    <Box p={[0, GH + 0.35, 0.35]} s={[GW + 1.4, 0.7, 0.6]} color={PAL.blue} />
+    <Box p={[0, GH / 2, 0.2]} s={[GW, GH, 0.1]} color="#D5DBE3" cast={false} />
+    {Array.from({ length: Math.floor(GH / 0.6) }, (_, k) => <Box key={'gr' + k} p={[0, 0.6 * (k + 1), 0.26]} s={[GW, 0.05, 0.02]} color="#AEB8C5" cast={false} />)}
+    <Round p={[0, GH + 1.0, 1.4]} s={[GW + 2, 0.22, 2.6]} rad={0.08} color="#F7F9FC" />
+    {[-1, 1].map(s => <Cyl key={'gb' + s} p={[s * (GW / 2 + 1.0), 0.6, 1.3]} r={0.16} h={1.2} color={PAL.yellow} seg={12} cast={false} />)}
+  </>;
+}
+/** Casita de control en la boca del pasillo (pedido del usuario, 10 dic 2026: "es una casita, no una cabina"): paredes
+ *  blancas, techo a dos aguas gris azulado, puerta hacia el carril y ventanas. Apoyada en y = 0. */
+function Casita({ p }: { p: [number, number, number] }) {
+  const W = 3.4, D = 4.0, H = 2.7, R = 1.1, T = Math.atan2(R, W / 2 + 0.35), Ls = Math.hypot(W / 2 + 0.35, R);
   return <group position={p}>
-    <Box p={[0, 0.08, 0]} s={[W + 0.3, 0.16, D + 0.3]} color={SLAB} cast={false} />
-    <Box p={[0, 0.16 + H / 2, 0]} s={[W, H, D]} color="#F4F6FA" rough={0.6} />
-    {[-1, 1].map(s => <Box key={s} p={[0, 1.65, s * (D / 2 + 0.01)]} s={[W - 0.4, 0.8, 0.03]} color="#A9C3F5" cast={false} />)}
-    <Box p={[-W / 2 - 0.01, 1.65, 0]} s={[0.03, 0.8, D - 0.4]} color="#A9C3F5" cast={false} />
-    <Box p={[W / 2 + 0.01, 1.12, 0.35]} s={[0.03, 1.9, 0.8]} color={PAL.blueDark} cast={false} />
-    <Box p={[W / 2 + 0.01, 1.85, -0.5]} s={[0.03, 0.55, 0.6]} color="#A9C3F5" cast={false} />
-    <Round p={[0, 0.16 + H + 0.14, 0]} s={[W + 0.6, 0.28, D + 0.6]} rad={0.08} color="#3A6CE0" />
+    <Box p={[0, 0.1, 0]} s={[W + 0.4, 0.2, D + 0.4]} color={SLAB} cast={false} />
+    <Box p={[0, 0.2 + H / 2, 0]} s={[W, H, D]} color="#F4F6FA" rough={0.6} />
+    {/* hastiales y techo a dos aguas (cumbrera a lo largo de z) */}
+    <mesh position={[0, 0.2 + H, 0]} castShadow receiveShadow>
+      <extrudeGeometry args={[new THREE.Shape([new THREE.Vector2(-W / 2, 0), new THREE.Vector2(W / 2, 0), new THREE.Vector2(0, R)]), { depth: D, bevelEnabled: false }]} />
+      <meshStandardMaterial color="#F4F6FA" roughness={0.6} />
+    </mesh>
+    {[-1, 1].map(s => <Box key={'t' + s} p={[s * (W / 4 + 0.09), 0.2 + H + R / 2 + 0.05, 0]} s={[Ls, 0.14, D + 0.6]} r={[0, 0, -s * T]} color="#5B6B84" />)}
+    <Box p={[W / 2 + 0.01, 1.25, D / 2 - 1.0]} s={[0.04, 2.0, 0.9]} color={PAL.blueDark} cast={false} />
+    <Box p={[W / 2 + 0.01, 1.75, -0.7]} s={[0.04, 0.8, 1.1]} color="#A9C3F5" cast={false} />
+    <Box p={[0, 1.75, D / 2 + 0.01]} s={[1.3, 0.8, 0.04]} color="#A9C3F5" cast={false} />
+    <Box p={[0, 1.3, D / 2 + 0.02]} s={[1.45, 0.08, 0.06]} color={SLAB} cast={false} />
   </group>;
 }
 function Factory({ w, d, lv = 0, live = false }: { w: number; d: number; lv?: number; /** el portón de largos lo anima FactoryOps */ live?: boolean }) {
-  const L = factoryLayout(w, d, lv); const { A, bd, fz, bz, h, zw, cx0, cx1, doors, G, halls, hallDoors, two, PH, HL, yOf, rx0, rx1, rz0, box, flat, lg, GW, GH, gateX, ax0, az1 } = L;
+  const L = factoryLayout(w, d, lv); const { A, bd, fz, bz, h, zw, cx0, cx1, doors, G, H1, halls, hallDoors, two, PH, HL, yOf, rx0, rx1, rz0, box, flat, lg, GW, GH, gateX, ax0, az1 } = L;
   const yardZ = fz + A / 2, x0 = -w / 2 + 1.5;
   // acopios: columnas de estibas a lo ancho de cada zona y filas hacia el frente, con pasillo entre filas
   const cols = zw >= PL + 1 ? Math.floor((zw + 0.7) / (PL + 0.7)) : 0;
@@ -337,14 +356,9 @@ function Factory({ w, d, lv = 0, live = false }: { w: number; d: number; lv?: nu
           {[-1.55, 1.55].map(s => <Box key={'yb' + s} p={[s, -0.42, 1.93]} s={[0.4, 0.9, 0.22]} color="#1F2937" cast={false} />)}
         </group>; })}
       {/* portón grande de la fábrica 2: adonde llega la rampa (se entra con vehículos al nivel de la loma) */}
-      {two && <group position={[gateX, PH, bd / 2]}>
-        {[-1, 1].map(s => <Box key={'gc' + s} p={[s * (GW / 2 + 0.35), (GH + 0.7) / 2, 0.35]} s={[0.7, GH + 0.7, 0.6]} color={PAL.blue} />)}
-        <Box p={[0, GH + 0.35, 0.35]} s={[GW + 1.4, 0.7, 0.6]} color={PAL.blue} />
-        <Box p={[0, GH / 2, 0.2]} s={[GW, GH, 0.1]} color="#D5DBE3" cast={false} />
-        {Array.from({ length: Math.floor(GH / 0.6) }, (_, k) => <Box key={'gr' + k} p={[0, 0.6 * (k + 1), 0.26]} s={[GW, 0.05, 0.02]} color="#AEB8C5" cast={false} />)}
-        <Round p={[0, GH + 1.0, 1.4]} s={[GW + 2, 0.22, 2.6]} rad={0.08} color="#F7F9FC" />
-        {[-1, 1].map(s => <Cyl key={'gb' + s} p={[s * (GW / 2 + 1.0), 0.6, 1.3]} r={0.16} h={1.2} color={PAL.yellow} seg={12} cast={false} />)}
-      </group>}
+      {two && <group position={[gateX, PH, bd / 2]}><BigGate GW={GW} GH={GH} /></group>}
+      {/* 2.º portón de la fábrica 2 (pedido del usuario, 10 dic 2026): en el costado que da al pasillo, cerca del frente */}
+      {two && <group position={[H1 - 0.15, PH, bd / 2 - 9]} rotation={[0, -Math.PI / 2, 0]}><BigGate GW={6.5} GH={Math.min(5.6, GH)} /></group>}
       {/* puerta de personal con alero, descanso y escalera hasta el nivel del piso */}
       <group position={[pdX, pdY + HL, bd / 2]}>
         <Box p={[0, 1.38, 0.22]} s={[1.15, 2.3, 0.08]} color={PAL.blueDark} cast={false} />
@@ -358,27 +372,19 @@ function Factory({ w, d, lv = 0, live = false }: { w: number; d: number; lv?: nu
       <planeGeometry args={[1, 1]} />
       <meshLambertMaterial color="#D3D7DD" />
     </mesh>)}
-    {two && (() => { // pasillo entre fábricas (pedido del usuario, 10 dic 2026): entra por una rampa gris y sigue plano; contra la
-      // fábrica 1 se apilan estibas de caños galvanizados (a lo largo del pasillo) y en la boca hay una cabina chica
-      const px0 = -G / 2 + 0.4, px1 = rx0, pw = px1 - px0, RZ = Math.min(7, bd * 0.2), RH = 1.2, zb = -d / 2 + 0.4, zt = fz - RZ;
-      const SW = 2 * (PB_W + 0.06) * IND, sx = px0 + 0.25 + SW / 2, nS = Math.max(0, Math.min(3, Math.floor((zt - 1 - zb) / (PL + 1.6))));
+    {two && (() => { // pasillo entre fábricas (pedido del usuario, 10 dic 2026): a la altura de la loma, se sube por la rampa gris
+      // del portón; contra la fábrica 1 se apilan estibas de caños galvanizados a lo largo y en la boca hay una casita
+      const px0 = -G / 2 + 0.45, px1 = H1, zb = -d / 2 + 0.4, zt = fz - 5.2;
+      const SW = 2 * (PB_W + 0.06) * IND, sx = px0 + 0.3 + SW / 2, nS = Math.max(0, Math.min(3, Math.floor((zt - zb) / (PL + 1.6))));
       return <>
-        <mesh geometry={rampGeo(zt, fz, RH, pw)} position={[px1, 0, 0]} rotation={[0, -Math.PI / 2, 0]} material={RAMP_MAT} castShadow receiveShadow />
-        <Box p={[(px0 + px1) / 2, RH / 2, (zb + zt) / 2]} s={[pw, RH, zt - zb]} color="#C3C8CF" rough={0.95} />
-        {Array.from({ length: Math.max(1, Math.floor((zt - zb - 2) / 3)) }, (_, i) => <Box key={'pd' + i} p={[(sx + SW / 2 + px1) / 2, RH + 0.015, zt - 1.5 - i * 3]} s={[0.14, 0.02, 1.6]} color={PAL.yellow} cast={false} recv={false} />)}
-        {Array.from({ length: nS }, (_, i) => { const z = zt - 1 - PL / 2 - i * (PL + 1.6), dep = SW / IND;
-          return <group key={'ps' + i} position={[sx, RH, z]} rotation={[0, Math.PI / 2, 0]} scale={IND}>
+        {Array.from({ length: Math.max(1, Math.floor((fz - zb - 2) / 3)) }, (_, i) => <Box key={'pd' + i} p={[(sx + SW / 2 + px1) / 2, PH + 0.035, fz - 1.5 - i * 3]} s={[0.14, 0.02, 1.6]} color={PAL.yellow} cast={false} recv={false} />)}
+        {Array.from({ length: nS }, (_, i) => { const z = zt - PL / 2 - i * (PL + 1.6), dep = SW / IND;
+          return <group key={'ps' + i} position={[sx, PH, z]} rotation={[0, Math.PI / 2, 0]} scale={IND}>
             <Sleepers x={0} y={0} z={0} dep={dep + 0.3} />
             {[0, 1].map(k => <PipeBundle key={k} p={[0, 0.16, -dep / 2 + (k + 0.5) * (PB_W + 0.06)]} />)}
             {i !== 1 && <><Sleepers x={0} y={0.16 + PB_H} z={0} dep={dep - 0.3} /><PipeBundle p={[0, 0.32 + PB_H, 0]} /></>}
           </group>; })}
-        {/* portón de entrada del pasillo, arriba de la rampa (pedido del usuario): corredizo gris como los de la muralla */}
-        <group position={[(px0 + px1) / 2, RH, zt]}>
-          {[-1, 1].map(s => <Box key={s} p={[s * (pw / 2 + 0.05), 2.1, 0]} s={[0.3, 4.2, 0.3]} color="#565E6A" />)}
-          <Box p={[0, 0.03, 0]} s={[pw, 0.06, 0.12]} color="#3A414C" cast={false} />
-          <group position={[0, 0, 0]}><GateLeaf len={pw - 0.2} /></group>
-        </group>
-        <Booth p={[px0 + 1.05, 0, fz + 1.35]} />
+        <Casita p={[px0 + 2.0, PH, fz - 2.3]} />
       </>; })()}
     {two && <>
       {/* loma de la fábrica 2: el terreno sube; muro de contención gris detrás de la rampa y a su costado */}
@@ -392,15 +398,13 @@ function Factory({ w, d, lv = 0, live = false }: { w: number; d: number; lv?: nu
       <Rail a={[rx1 + 0.2, PH, rz0]} b={[rx1 + 0.2, PH, d / 2 - 0.2]} />
       <Rail a={[w / 2 - 0.2, PH, -d / 2 + 0.2]} b={[w / 2 - 0.2, PH, d / 2 - 0.2]} />
       {/* salida de emergencia de la fábrica 2 (pedido del usuario, 10 dic 2026): casi en la esquina, da al corredor */}
-      <group position={[halls[1].x1 - 2.3, PH, az1 + 0.15]}>
-        <Box p={[0, 1.55, 0.04]} s={[2.4, 2.75, 0.08]} color="#E5E7EB" cast={false} />
-        {[-1, 1].map(k => <group key={'pe' + k}>
-          <Box p={[k * 0.53, 1.45, 0.09]} s={[1.0, 2.42, 0.06]} color="#D92D2D" rough={0.45} cast={false} />
-          <Box p={[k * 0.53, 1.95, 0.13]} s={[0.4, 0.55, 0.02]} color="#1C2333" cast={false} />
-          <Box p={[k * 0.53, 1.3, 0.15]} s={[0.82, 0.07, 0.06]} color="#E5E7EB" cast={false} />
-        </group>)}
-        <Box p={[0, 3.15, 0.09]} s={[1.0, 0.32, 0.06]} color="#16A34A" emissive="#16A34A" cast={false} />
-        <Box p={[0, 3.55, 0.5]} s={[2.8, 0.1, 0.9]} color={SLAB} />
+      <group position={[halls[1].x1 - 9, PH, az1 + 0.15]}>
+        <Box p={[0, 1.4, 0.04]} s={[1.4, 2.5, 0.08]} color="#E5E7EB" cast={false} />
+        <Box p={[0, 1.3, 0.09]} s={[1.1, 2.3, 0.06]} color="#D92D2D" rough={0.45} cast={false} />
+        <Box p={[0, 1.8, 0.13]} s={[0.45, 0.55, 0.02]} color="#1C2333" cast={false} />
+        <Box p={[0, 1.15, 0.15]} s={[0.9, 0.07, 0.06]} color="#E5E7EB" cast={false} />
+        <Box p={[0, 2.95, 0.09]} s={[0.8, 0.28, 0.06]} color="#16A34A" emissive="#16A34A" cast={false} />
+        <Box p={[0, 3.3, 0.5]} s={[1.9, 0.1, 0.9]} color={SLAB} />
       </group>
     </>}
     {(two ? [-1] : [-1, 1]).map(s => <Round key={'cb' + s} p={[s * (w / 2 - 0.25), yOf(s) + 0.2, yardZ]} s={[0.5, 0.4, A]} rad={0.16} color="#F7F9FC" cast={false} />)}
