@@ -24,7 +24,7 @@ import { K, dockRoute, passRoute, planOf, polyHit, poseOn, runAt, siteGeo, toWor
 
 export const SIM = { perPallet: 9, pallets: 6, gateCheck: 1, horizon: 7200 };
 export type Phase = 'llegando' | 'porton' | 'ingresando' | 'atracando' | 'operando' | 'listo' | 'saliendo' | 'fuera';
-interface Seg { ph: Phase; t0: number; t1: number }
+interface Seg { ph: Phase; t0: number; t1: number; /** pasa el portón sin parar (patio libre) */ roll?: boolean }
 interface Plan {
   kind: 'dock' | 'transit'; segs: Seg[]; route: DockRoute | null; /** traslados: pasada por la principal */ pass: PassRoute | null; op: 'carga' | 'descarga'; n: number;
   /** depósito del muelle (o de origen, en traslados) */ wh: string; /** destino (traslados) */ dest: string | null;
@@ -140,13 +140,16 @@ function planAll(ds: Dataset): Map<string, Plan> {
       // llega a la barrera cuando: la barrera está libre, el último que salió ya dobló a la calle
       // y el patio queda libre durante el control (no espera con la cola atravesada en la calle)
       const atGate = Math.max(e.at, gate[w] + 1, mouth[w] + MARGIN, yard[w] - SIM.gateCheck, street[w] + R.rIn.T);
-      const leave = atGate - R.rIn.T; if (last.ph === 'fuera') last.t1 = leave;
-      segs.push({ ph: 'llegando', t0: leave, t1: atGate });
-      const enter = Math.max(atGate + SIM.gateCheck, yard[w]);
-      segs.push({ ph: 'porton', t0: atGate, t1: enter });
-      const atP = enter + R.rEnter.T, docked = atP + R.rBack.T;
-      segs.push({ ph: 'ingresando', t0: enter, t1: atP }, { ph: 'atracando', t0: atP, t1: docked }, { ph: 'operando', t0: docked, t1: docked + svc });
-      yard[w] = docked; gate[w] = enter + R.tGate + HEAD(w);
+      // sin barrera (pedido del usuario, 6 dic 2026): si el patio ya está libre pasa el portón rodando, sin frenar
+      // (10 dic 2026: "frenan cada rato"); si no, espera en la entrada hasta que se libere
+      const roll = yard[w] <= atGate;
+      const leave = atGate - (roll ? R.rInRoll.T : R.rIn.T); if (last.ph === 'fuera') last.t1 = leave;
+      segs.push({ ph: 'llegando', t0: leave, t1: atGate, roll });
+      const enter = roll ? atGate : Math.max(atGate + SIM.gateCheck, yard[w]);
+      if (!roll) segs.push({ ph: 'porton', t0: atGate, t1: enter });
+      const atP = enter + (roll ? R.rEnterRoll.T : R.rEnter.T), docked = atP + R.rBack.T;
+      segs.push({ ph: 'ingresando', t0: enter, t1: atP, roll }, { ph: 'atracando', t0: atP, t1: docked }, { ph: 'operando', t0: docked, t1: docked + svc });
+      yard[w] = docked; gate[w] = enter + (roll ? R.tGateRoll : R.tGate) + HEAD(w);
       evs.push({ at: docked + svc, kind: 'out', a: e.a });
     }
   }
@@ -225,9 +228,9 @@ export function truckDrive(s: TruckSim): Drive | null {
   }
   const R = p.route!;
   switch (s.phase) {
-    case 'llegando': { const r = at(R.rIn, s.t); return { ...poseOn(R.arrive, r.s), v: r.v, rev: false, brake: r.slowing, turn: turnAhead(R.arrive, r.s, 12), fade: clamp01(r.s / R.fade) }; }
+    case 'llegando': { const r = at(s.seg?.roll ? R.rInRoll : R.rIn, s.t); return { ...poseOn(R.arrive, r.s), v: r.v, rev: false, brake: r.slowing, turn: turnAhead(R.arrive, r.s, 12), fade: clamp01(r.s / R.fade) }; }
     case 'porton': return { ...poseOn(R.arrive, R.sGate), v: 0, rev: false, brake: true, turn: turnAhead(R.arrive, R.sGate, 12), fade: 1 };
-    case 'ingresando': { const r = at(R.rEnter, s.t); const d = R.sGate + r.s; return { ...poseOn(R.arrive, d), v: r.v, rev: false, brake: r.slowing || r.v < 0.05, turn: turnAhead(R.arrive, d), fade: 1 }; }
+    case 'ingresando': { const r = at(s.seg?.roll ? R.rEnterRoll : R.rEnter, s.t); const d = R.sGate + r.s; return { ...poseOn(R.arrive, d), v: r.v, rev: false, brake: r.slowing || r.v < 0.05, turn: turnAhead(R.arrive, d), fade: 1 }; }
     case 'atracando': { const r = at(R.rBack, s.t); return { ...poseOn(R.back, r.s, true), v: r.v, rev: true, brake: r.slowing, turn: 0, fade: 1 }; }
     case 'saliendo': { const r = at(R.rOut, s.t); return { ...poseOn(R.depart, r.s), v: r.v, rev: false, brake: r.slowing || r.v < 0.05, turn: turnAhead(R.depart, r.s), fade: clamp01((R.depart.len - r.s) / R.fade) }; }
     case 'fuera': return { ...poseOn(R.depart, R.depart.len), v: 0, rev: false, brake: false, turn: 0, fade: 0 };

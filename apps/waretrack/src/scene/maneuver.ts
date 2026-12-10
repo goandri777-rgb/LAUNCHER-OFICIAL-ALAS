@@ -31,6 +31,20 @@ function trap(L: number, v: number, a: number) {
   return { T, s: (t: number) => (t < ta ? 0.5 * a * t * t : t < ta + tc ? da + v * (t - ta) : L - 0.5 * a * (T - t) ** 2) };
 }
 export interface Plan { T: number; at: (t: number) => Frame; when: (ev: string) => number }
+/** Rectas largas partidas en tramos de ≤12 (alineados con sus vecinos): con un tramo de cientos de metros la curva mide
+ *  mal el largo y el camión avanza a tirones (pedido del usuario, 10 dic 2026: "frenan cada rato"). */
+function split(ps: { x: number; z: number }[]) {
+  const dir = (a: { x: number; z: number }, b: { x: number; z: number }) => { const l = Math.hypot(b.x - a.x, b.z - a.z) || 1; return { x: (b.x - a.x) / l, z: (b.z - a.z) / l }; };
+  const dot = (u: { x: number; z: number }, v: { x: number; z: number }) => u.x * v.x + u.z * v.z;
+  const out: { x: number; z: number }[] = [];
+  ps.forEach((q, i) => {
+    if (i === 0) { out.push(q); return; } const p = ps[i - 1], L = Math.hypot(q.x - p.x, q.z - p.z), d = dir(p, q);
+    if (L > 24 && (i < 2 || dot(dir(ps[i - 2], p), d) > 0.98) && (i + 1 >= ps.length || dot(dir(q, ps[i + 1]), d) > 0.98)) {
+      const n = Math.ceil(L / 12); for (let k = 1; k < n; k++) out.push({ x: p.x + (q.x - p.x) * k / n, z: p.z + (q.z - p.z) * k / n }); }
+    out.push(q);
+  });
+  return out;
+}
 
 export function plan(start: Pose, fork0: number, steps: Step[]): Plan {
   const segs: Seg[] = []; const marks = new Map<string, number>();
@@ -38,7 +52,8 @@ export function plan(start: Pose, fork0: number, steps: Step[]): Plan {
   for (const s of steps) {
     if (s.k === 'mark') { marks.set(s.ev, t); continue; }
     if (s.k === 'path') {
-      const curve = new THREE.CatmullRomCurve3([{ x: p.x, z: p.z }, ...s.pts].filter((q, i, a) => i === 0 || Math.hypot(q.x - a[i - 1].x, q.z - a[i - 1].z) > 0.3).map(q => new THREE.Vector3(q.x, 0, q.z)), false, 'centripetal', 0.5);
+      const curve = new THREE.CatmullRomCurve3(split([{ x: p.x, z: p.z }, ...s.pts].filter((q, i, a) => i === 0 || Math.hypot(q.x - a[i - 1].x, q.z - a[i - 1].z) > 0.3)).map(q => new THREE.Vector3(q.x, 0, q.z)), false, 'centripetal', 0.5);
+      curve.arcLengthDivisions = Math.max(200, Math.ceil(curve.getLength() / 0.2), (curve.points.length - 1) * 48); curve.updateArcLengths();
       const L = curve.getLength(), a = s.acc ?? 1.4, T = trap(L, s.v, a).T;
       segs.push({ t0: t, T, s, p0: { ...p }, f0: f, c: { curve, L, v: s.v, a } }); t += T;
       const e = curve.getPointAt(1), tg = curve.getTangentAt(1); p = { x: e.x, z: e.z, h: Math.atan2(tg.x, tg.z) }; continue;

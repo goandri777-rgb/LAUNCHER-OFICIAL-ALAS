@@ -37,7 +37,7 @@ export function receptionPlan(W: Warehouse, g: SiteGeo, ds: Dataset) {
   const b = W.layout.building; const L = floorLift(W.layout);
   const TX = -13.5; // camión estacionado (x local): frente al muelle 5 (sin uso), con aire respecto de los camiones del 4
   const R = dockRoute(W, 0, g, TX);
-  const rArr = chain(...R.rIn.parts.map(p => p.p), ...R.rEnter.parts.map(p => p.p));
+  const rArr = chain(...R.rInRoll.parts.map(p => p.p), ...R.rEnterRoll.parts.map(p => p.p)); // pasa el portón sin frenar
   const tA = rArr.T, tB = R.rBack.T;
   // camión: llegada (calle + patio + marcha atrás), estacionado y salida — poses de la COLA (coordenadas del predio)
   const fadeOf = (s: number) => clamp01(s / R.fade);

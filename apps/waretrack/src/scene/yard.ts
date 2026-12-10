@@ -196,7 +196,11 @@ export function siteBoxes(W: Warehouse, g: SiteGeo): Box[] {
 /** Medidas del camión desde la cola: eje trasero (pivote) y frente del paragolpes, ya a escala de maqueta. */
 export const AXLE = 2.15 * TOY, FRONT = 9.3 * TOY;
 /** Velocidades en unidades de escena por segundo y aceleración (la misma para frenar). */
-export const SPEED = { road: 11, round: 4.5, turn: 3.0, yard: 3.2, reverse: 1.25, acc: 2.0 };
+/*  Pedido del usuario (10 dic 2026: "frenan cada rato"): menos diferencia entre calle y curvas, frenado más largo y
+ *  suave, y sin pasar a paso de hombre antes del portón. */
+export const SPEED = { road: 9, round: 6, turn: 4.6, yard: 3.4, reverse: 1.25, acc: 1.5 };
+/** Velocidad con la que pasa la línea del portón cuando el patio está libre (no hay barrera: no para). */
+export const ROLL = 2.4;
 /** Distancia al portón (sobre la calle) a la que el que sale ya no estorba al que entra (su giro arranca a 16). */
 const AWAY = 26 * K;
 
@@ -248,7 +252,9 @@ function zoned(len: number, zones: Zone[], vBase: number, v0: number, v1: number
   if (len > x + 1e-6) segs.push({ a: x, b: len, v: vBase });
   const ps = segs.map((s, i) => {
     const vin = i === 0 ? Math.min(v0, s.v) : Math.min(s.v, segs[i - 1].v), vout = i === segs.length - 1 ? Math.min(v1, s.v) : Math.min(s.v, segs[i + 1].v);
-    return prof(s.b - s.a, vin, s.v, vout);
+    // tramo corto entre dos zonas lentas: si apenas llegaría a ganar velocidad, sigue parejo (sin acelerar y frenar)
+    const L = s.b - s.a, top = Math.sqrt(Math.max(0, (2 * SPEED.acc * L + vin * vin + vout * vout) / 2));
+    return prof(L, vin, Math.min(s.v, top) < Math.max(vin, vout) + 1.6 ? Math.max(vin, vout) : s.v, vout);
   });
   return chain(...ps);
 }
@@ -306,12 +312,16 @@ function nodePts(c: XZ, din: XZ, lin: number, dout: XZ, lout: number, R: number)
 
 /* ───────── Recorridos de cada muelle ───────── */
 export interface Path { c: THREE.Curve<THREE.Vector3>; len: number }
-const mk = (c: THREE.Curve<THREE.Vector3>): Path => ({ c, len: c.getLength() });
+/** La tabla de largo de la curva se arma cada ~0,2 (three usa 200 divisiones para toda la curva: en recorridos de
+ *  cientos de metros el camión avanzaba a tirones aun a velocidad pareja — pedido del usuario, 10 dic 2026). */
+const mk = (c: THREE.Curve<THREE.Vector3>): Path => { const n = c instanceof THREE.CatmullRomCurve3 ? c.points.length - 1 : 1;
+  c.arcLengthDivisions = Math.max(200, Math.ceil(c.getLength() / 0.2), n * 48); c.updateArcLengths(); return { c, len: c.getLength() }; };
 export interface DockRoute {
   arrive: Path; back: Path; depart: Path;
   /** distancia (sobre `arrive`) donde el frente queda ante la barrera del portón */ sGate: number;
   /** llegada: calle + curva hasta la barrera */ rIn: Run;
   /** de la barrera al punto de maniobra */ rEnter: Run;
+  /** variantes sin parar en el portón (patio libre): llega a ROLL y sigue */ rInRoll: Run; rEnterRoll: Run; tGateRoll: number;
   /** marcha atrás hasta el muelle */ rBack: Run;
   /** salida: patio + calle */ rOut: Run;
   /** segundos de la salida en que la cola ya dejó el patio (el patio queda libre) */ tClear: number;
@@ -339,7 +349,21 @@ function zoneNear(p: Path, c: XZ, rad: number, v: number, from = 0): Zone | null
   const a = firstS(p, near, from); if (a >= p.len) return null; return { a, b: firstS(p, pt => !near(pt), a), v };
 }
 /** Saca puntos repetidos (la curva no admite dos puntos iguales seguidos). */
-const dedupe = (ps: THREE.Vector3[]) => ps.filter((q, i) => i === 0 || q.distanceTo(ps[i - 1]) > 0.4);
+const dedupe = (ps: THREE.Vector3[]) => straights(ps.filter((q, i) => i === 0 || q.distanceTo(ps[i - 1]) > 0.4));
+/** Rectas largas (calle) partidas en tramos de ≤12 m: la Catmull-Rom con un tramo de cientos de metros al lado de uno
+ *  de pocos mide mal el largo y el camión avanza a tirones. Solo se parten tramos alineados con sus vecinos (la forma
+ *  no cambia); las curvas y las esquinas del patio quedan como estaban. */
+function straights(ps: THREE.Vector3[]) {
+  const dir = (a: THREE.Vector3, b: THREE.Vector3) => b.clone().sub(a).normalize();
+  const out: THREE.Vector3[] = [];
+  ps.forEach((q, i) => {
+    if (i === 0) { out.push(q); return; } const p = ps[i - 1]; const L = p.distanceTo(q); const d = dir(p, q);
+    const okPrev = i < 2 || dir(ps[i - 2], p).dot(d) > 0.98, okNext = i + 1 >= ps.length || dir(q, ps[i + 1]).dot(d) > 0.98;
+    if (L > 24 && okPrev && okNext) { const n = Math.ceil(L / 12); for (let k = 1; k < n; k++) out.push(p.clone().lerp(q, k / n)); }
+    out.push(q);
+  });
+  return out;
+}
 
 const cache = new WeakMap<Warehouse, Map<string, DockRoute>>();
 /** Recorridos del muelle `dock` (0-based) del depósito con geometría g (coordenadas locales). Se calculan una vez.
@@ -379,11 +403,12 @@ export function dockRoute(W: Warehouse, dock: number, g: Pick<SiteGeo, 'endL' | 
   const depart = mk(new THREE.CatmullRomCurve3(dedupe([D.clone(), V(dx, b.d / 2 + 13 * K), ...gateOut, ...outPts, V(far, laneOut)]), false, 'centripetal', 0.5));
 
   const reach = FRONT - AXLE;
-  const sTurn = firstS(arrive, pt => sg * (pt.x - gx) <= TURN_R + 26);
+  const sTurn = firstS(arrive, pt => sg * (pt.x - gx) <= TURN_R + 8);
   const sGate = firstS(arrive, (pt, tg) => pt.z + tg.z * reach <= yf + 0.9, sTurn); // frente frente a la barrera
   const zin = rs.map(cx => zoneNear(arrive, { x: cx, z: rz }, R + 5, SPEED.round)).filter((z): z is Zone => !!z);
   const rIn = zoned(sGate, [...zin, { a: sTurn, b: sGate, v: SPEED.turn }], SPEED.road, SPEED.road, 0);
   const rEnter = chain(prof(arrive.len - sGate, 0, SPEED.yard, 0));
+  const rInRoll = zoned(sGate, [...zin, { a: sTurn, b: sGate, v: SPEED.turn }], SPEED.road, SPEED.road, ROLL), rEnterRoll = chain(prof(arrive.len - sGate, ROLL, SPEED.yard, 0));
   const rBack = chain(prof(back.len, 0, SPEED.reverse, 0, 1.2));
   const sOut = firstS(depart, pt => pt.z >= yf - 0.5); // pasa el portón
   const zout = rs.map(cx => zoneNear(depart, { x: cx, z: rz }, R + 5, SPEED.round, sOut)).filter((z): z is Zone => !!z);
@@ -392,7 +417,7 @@ export function dockRoute(W: Warehouse, dock: number, g: Pick<SiteGeo, 'endL' | 
   const sMouth = firstS(depart, (pt, tg) => { const h = Math.atan2(tg.x, tg.z); const tx = pt.x - Math.sin(h) * AXLE; return sg * (tx - gx) >= 7; }, sOut);
   const sAway = firstS(depart, (pt, tg) => { const h = Math.atan2(tg.x, tg.z); const tx = pt.x - Math.sin(h) * AXLE; return sg * (tx - gx) >= AWAY; }, sMouth);
   const sGateIn = firstS(arrive, (pt, tg) => pt.z - tg.z * AXLE <= yf - 1, sGate); // la cola pasó la barrera
-  const r: DockRoute = { arrive, back, depart, sGate, rIn, rEnter, rBack, rOut, tClear: timeAt(rOut, sClear), tMouth: timeAt(rOut, sMouth), tGate: timeAt(rEnter, sGateIn - sGate), tAway: timeAt(rOut, sAway), fade: 14 };
+  const r: DockRoute = { arrive, back, depart, sGate, rIn, rEnter, rBack, rOut, tClear: timeAt(rOut, sClear), tMouth: timeAt(rOut, sMouth), tGate: timeAt(rEnter, sGateIn - sGate), tAway: timeAt(rOut, sAway), fade: 14, rInRoll, rEnterRoll, tGateRoll: timeAt(rEnterRoll, sGateIn - sGate) };
   m.set(key, r); return r;
 }
 
@@ -413,11 +438,12 @@ function headRoute(W: Warehouse, dock: number, h: NonNullable<SiteGeo['head']>, 
   const l0 = lv[0];
   const depart = mk(new THREE.CatmullRomCurve3(dedupe([D.clone(), V(dx, b.d / 2 + 13 * K), V(dx + s0 * 3, b.d / 2 + 19 * K), V(gx - gs * 2, yf - 3), V(gx, yf - 0.5), V((l0.x + gx) / 2, yf + 6), ...lv]), false, 'centripetal', 0.5));
   const reach = FRONT - AXLE; const G = { x: gx, z: yf };
-  const sTurn = firstS(arrive, pt => Math.hypot(pt.x - gx, pt.z - yf) <= 18);
+  const sTurn = firstS(arrive, pt => Math.hypot(pt.x - gx, pt.z - yf) <= 12);
   const sGate = firstS(arrive, (pt, tg) => pt.z + tg.z * reach <= yf + 0.9, sTurn);
   const zin = h.slow.map(z => zoneNear(arrive, z.c, z.r, z.v)).filter((z): z is Zone => !!z);
   const rIn = zoned(sGate, [...zin, { a: sTurn, b: sGate, v: SPEED.turn }], SPEED.road, SPEED.road, 0);
   const rEnter = chain(prof(arrive.len - sGate, 0, SPEED.yard, 0));
+  const rInRoll = zoned(sGate, [...zin, { a: sTurn, b: sGate, v: SPEED.turn }], SPEED.road, SPEED.road, ROLL), rEnterRoll = chain(prof(arrive.len - sGate, ROLL, SPEED.yard, 0));
   const rBack = chain(prof(back.len, 0, SPEED.reverse, 0, 1.2));
   const sOut = firstS(depart, pt => pt.z >= yf - 0.5);
   const zout = h.slow.map(z => zoneNear(depart, z.c, z.r, z.v, sOut)).filter((z): z is Zone => !!z);
@@ -427,7 +453,7 @@ function headRoute(W: Warehouse, dock: number, h: NonNullable<SiteGeo['head']>, 
   const sMouth = firstS(depart, (pt, tg) => tailOff(pt, tg) >= 7 && pt.z > yf, sOut);
   const sAway = firstS(depart, (pt, tg) => tailOff(pt, tg) >= AWAY, sMouth);
   const sGateIn = firstS(arrive, (pt, tg) => pt.z - tg.z * AXLE <= yf - 1, sGate);
-  return { arrive, back, depart, sGate, rIn, rEnter, rBack, rOut, tClear: timeAt(rOut, sClear), tMouth: timeAt(rOut, sMouth), tGate: timeAt(rEnter, sGateIn - sGate), tAway: timeAt(rOut, sAway), fade: 14 };
+  return { arrive, back, depart, sGate, rIn, rEnter, rBack, rOut, tClear: timeAt(rOut, sClear), tMouth: timeAt(rOut, sMouth), tGate: timeAt(rEnter, sGateIn - sGate), tAway: timeAt(rOut, sAway), fade: 14, rInRoll, rEnterRoll, tGateRoll: timeAt(rEnterRoll, sGateIn - sGate) };
 }
 
 /* ───────── Pose del camión ───────── */

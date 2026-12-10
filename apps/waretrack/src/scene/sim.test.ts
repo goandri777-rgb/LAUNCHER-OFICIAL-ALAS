@@ -134,7 +134,8 @@ for (const [name, plan] of PLANS) describe(`simulación de patio · ${name}`, ()
       for (let i = 1; i < segs.length; i++) {
         expect(Math.abs(segs[i].t0 - segs[i - 1].t1)).toBeLessThan(1e-6);
         const a = order.indexOf(segs[i - 1].ph), b = order.indexOf(segs[i].ph);
-        expect(b === (a + 1) % order.length || (segs[i - 1].ph === 'operando' && segs[i].ph === 'saliendo'), `${segs[i - 1].ph} → ${segs[i].ph}`).toBe(true);
+        // con el patio libre pasa el portón sin parar: de llegando a ingresando, sin fase de portón
+        expect(b === (a + 1) % order.length || (segs[i - 1].ph === 'operando' && segs[i].ph === 'saliendo') || (segs[i - 1].ph === 'llegando' && segs[i].ph === 'ingresando' && !!segs[i].roll), `${segs[i - 1].ph} → ${segs[i].ph}`).toBe(true);
       }
       expect(segs.filter(s => s.ph === 'operando').length).toBeGreaterThan(3); // el ciclo se repite
     }
