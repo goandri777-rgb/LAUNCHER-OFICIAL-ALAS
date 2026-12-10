@@ -13,6 +13,7 @@ import { blueWallTex, showroomSignTex, whiteWallTex } from './textures';
 import { yardD } from './yard';
 import { floorLift } from './layout';
 import { simNow } from './sim';
+import { isToy, TOY_R, TP } from './toyTheme';
 
 /** w ancho, gap = lo que sale la base de hormigón del galpón (el showroom se apoya contra ella), door = ancho de la entrada. */
 export const SHOW = { w: 15, fd: 18, gap: 0.6, door: 4.4 } as const;
@@ -43,14 +44,14 @@ export function Showroom({ W, side, lo }: { W: Warehouse; side: 1 | -1; lo: bool
       <Round p={[cx, 0.15, cz]} s={[w + 1.0, 0.3, d + 1.0]} rad={0.12} color="#E9EDF2" cast={false} />
       <Plane2 p={[cx, 0.05, (front + yf) / 2]} s={[4, yf - front]} color="#EEF1F5" />
       {/* volumen único, cerrado: mismo muro azul que el galpón, remate blanco arriba y abajo */}
-      <Box p={[cx, Y0 + h / 2, cz - fw / 2]} s={[w, h, d - fw]} map={blueWallTex(Math.max(1, Math.round(d / 5)))} rough={0.45} metal={0.2} />
+      <Box p={[cx, Y0 + h / 2, cz - fw / 2]} s={[w, h, d - fw]} {...(isToy(W) ? { color: TP.blue, rough: TOY_R } : { map: blueWallTex(Math.max(1, Math.round(d / 5))), rough: 0.45, metal: 0.2 })} />
       <Box p={[cx + out * (w / 2 + 0.06), Y0 + h - 0.35, cz]} s={[0.12, 0.7, d]} color="#FFFFFF" cast={false} />
       {!lo && <Box p={[cx + out * (w / 2 + 0.06), Y0 + 0.45, cz]} s={[0.12, 0.9, d]} color="#FFFFFF" cast={false} />}
       <Box p={[cx, Y0 + h + 0.1, cz]} s={[w + 0.4, 0.2, d + 0.2]} color="#DDE3EA" />
       <Round p={[cx + out * (w / 2 + 0.1), Y0 + h + 0.45, cz]} s={[0.35, 0.7, d + 0.2]} rad={0.08} color="#F7F9FC" />
       <Round p={[cx, Y0 + h + 0.45, back - 0.05]} s={[w + 0.4, 0.7, 0.35]} rad={0.08} color="#F7F9FC" />
       {/* frente: placa blanca lisa con la faja azul de marca (lleva el cartel) */}
-      <Box p={[cx, Y0 + h / 2, front - fw / 2]} s={[w + 0.3, h, fw]} map={whiteWallTex(Math.max(2, Math.round(w / 3)))} rough={0.5} />
+      <Box p={[cx, Y0 + h / 2, front - fw / 2]} s={[w + 0.3, h, fw]} {...(isToy(W) ? { color: TP.white, rough: TOY_R } : { map: whiteWallTex(Math.max(2, Math.round(w / 3))), rough: 0.5 })} />
       <Round p={[cx, Y0 + h + 0.75, front + 0.12]} s={[w + 0.8, 1.5, 0.45]} rad={0.08} color={BRAND} />
       {/* entrada: vano con marco oscuro, alero liso y las dos hojas corredizas */}
       <Box p={[cx, Y0 + dh / 2, front + 0.01]} s={[door, dh, 0.02]} color="#27303D" cast={false} />

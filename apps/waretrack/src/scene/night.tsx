@@ -23,6 +23,7 @@ import { factoryLayout } from './props';
 import { setHeadK } from './models';
 import { nightMix } from './sim';
 import { floorLift } from './layout';
+import { TOY_ON } from './toyTheme';
 
 /* ───────── Modo y hora ───────── */
 export type NightMode = 'auto' | 'dia' | 'noche';
@@ -50,7 +51,9 @@ export function useIsNight() {
 const DAY = { bg: STUDIO_EDGE, sky: '#F2F6FF', ground: '#E8E3DA', amb: '#FFFFFF', sun: '#FFF8F0', back: '#DCE6FF', front: '#FFFFFF' };
 const NIGHT = { bg: '#121D33', sky: '#93A8D8', ground: '#1B2642', amb: '#8EA3D1', sun: '#B7C9FF', back: '#6F86C0', front: '#A9B9E2' };
 // 9 dic 2026: más sol y menos relleno → la sombra se lee (medido: la zona en sombra quedaba al ~82 % de la iluminada y no se leía; ahora ~45 %, como de día real)
-const I_DAY = { amb: 0.12, sun: 2.3, back: 0.22, front: 0.4, env: 0.45 };
+// 10 dic 2026 (estilo juguete / clay): más relleno y algo menos de sol → sombras más livianas y colores limpios, sin
+// perder la lectura de las caras en sombra.
+const I_DAY = TOY_ON ? { amb: 0.2, sun: 2.05, back: 0.26, front: 0.55, env: 0.45 } : { amb: 0.12, sun: 2.3, back: 0.22, front: 0.4, env: 0.45 };
 const I_NIGHT = { hemi: 0.5, amb: 0.16, sun: 0.38, back: 0.12, front: 0.22, env: 0.1 };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const C = (h: string) => new THREE.Color(h);

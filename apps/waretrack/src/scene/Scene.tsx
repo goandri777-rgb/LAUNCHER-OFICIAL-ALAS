@@ -31,10 +31,11 @@ import { type DockState, dockStateOf, PHASE_LABEL, SIM, depotFade, depotNow, isR
 import { MapTag, TagStat } from './tag';
 import { Warehouse as WarehouseIcon } from 'lucide-react';
 import { DOCK_GAP, K, enclosure, yardD, CROSS, CROSS_W, ROAD_Z, SITE_BACK, TOWER_DX, TOWER_DZ, lotSides, TOY, WALK, mainProf, planOf, poseOn, propBox, roundIsland, roundPave, siteBoxes, siteGeo, toWorld, transitRoute, type Box as SiteBox, type SiteGeo } from './yard';
-import { DockCanopy, GableRoof, WaterTower, roofRise, styleOf } from './architecture';
+import { DockCanopy, GableRoof, Ribs, WaterTower, roofRise, styleOf } from './architecture';
 import { PerfProbe } from './perf';
 import { RoundedBoxGeometry } from 'three-stdlib';
-import { isToy, TOY_R, TP } from './toyTheme';
+import { isToy, TOY_ON, TOY_R, TP } from './toyTheme';
+import { apronLayout, type IBox } from './apron';
 import { SHOW, Showroom, showroomBox, showroomH } from './showroom';
 import { DayNight, StreetLamps, envIntensity, useIsNight } from './night';
 import { Props, RAMP_MAT, rampGeo } from './props';
@@ -112,7 +113,6 @@ function QualityGovernor({ tier, setTier }: { tier: number; setTier: (t: number)
 }
 
 /* ───────── Instancias ───────── */
-interface IBox { x: number; y: number; z: number; sx: number; sy: number; sz: number; color: string; ry?: number }
 function Boxes({ items, geo, map, onClick, onHover, cast = true, rough = 0.75, metal = 0.02 }: { items: IBox[]; geo?: THREE.BufferGeometry; map?: THREE.Texture; onClick?: (i: number, e: ThreeEvent<MouseEvent>) => void; onHover?: (i: number | null) => void; cast?: boolean; rough?: number; metal?: number }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const cheap = useCheap();
@@ -212,15 +212,11 @@ function Building({ W, gs, tower, interior, lo, docksOpen, dockState, onPick, on
         <Box p={[w / 2, right / 2, 0]} s={[t, right, d]} {...wallP(bw)} />
         {/* toy: nervaduras verticales grandes EN RELIEVE (geometría, no textura), entre el zócalo y la faja blancos.
             En el muro derecho se saltean las puertas de emergencia. Se fusionan con el resto: no suman llamadas de dibujo */}
-        {toy && !interior && (() => {
-          const RW = 0.42, RD = 0.26, y0 = 0.9, y1 = h - 0.7, rh = y1 - y0, step = 2.6;
-          const along = (len: number) => { const n = Math.floor((len - 2.4) / step); const s0 = -((n - 1) * step) / 2; return Array.from({ length: n }, (_, k) => s0 + k * step); };
-          const doors = [d / 2 - 5, -d / 2 + 6];
-          return <>
-            {along(w).map(x => <Box key={'rb' + x} p={[x, y0 + rh / 2, -d / 2 - t / 2 - RD / 2 + 0.02]} s={[RW, rh, RD]} color={TP.rib} rough={TOY_R} cast={false} />)}
-            {along(d).flatMap(z => [-1, 1].filter(sx => sx < 0 || doors.every(dz => Math.abs(z - dz) > 1.3)).map(sx => <Box key={'rs' + z + sx} p={[sx * (w / 2 + t / 2 + RD / 2 - 0.02), y0 + rh / 2, z]} s={[RD, rh, RW]} color={TP.rib} rough={TOY_R} cast={false} />))}
-          </>;
-        })()}
+        {toy && !interior && <>
+          <Ribs c={[0, -d / 2 - t / 2 + 0.02]} len={w} dir="x" out={[0, -1]} y0={0.9} y1={h - 0.7} />
+          <Ribs c={[-w / 2 - t / 2 + 0.02, 0]} len={d} dir="z" out={[-1, 0]} y0={0.9} y1={h - 0.7} />
+          <Ribs c={[w / 2 + t / 2 - 0.02, 0]} len={d} dir="z" out={[1, 0]} y0={0.9} y1={h - 0.7} skip={[d / 2 - 5, -d / 2 + 6]} />
+        </>}
         {!interior && !lo && <>
           {/* zócalo y faja superior blancos; puertas cortafuego rojas */}
           {[-1, 1].map(s => <Box key={'zs' + s} p={[s * (w / 2 + 0.24), 0.45, 0]} s={[0.14, 0.9, d + 0.4]} color={WHITE} cast={false} />)}
@@ -633,44 +629,7 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
 const RB_TOY = new RoundedBoxGeometry(1, 1, 1, 2, 0.14);
 function StockApron({ W }: { W: Warehouse }) {
   const toy = isToy(W);
-  const { wood, cartons, areas, blobs } = useMemo(() => {
-    const L = W.layout, b = L.building; const wood: IBox[] = [], cartons: IBox[] = [], blobs: [number, number][] = [];
-    // toy: pallets un 15 % más grandes y cajas más gruesas (2 por capa), colores planos y una parte en cajas azules
-    const S = toy ? TOY * 1.15 : TOY, P = 1.32 * S, Q = 1.12 * S;
-    let i = 0;
-    const pallet = (x: number, z: number, maxL = 2.6) => {
-      const j = i++; wood.push({ x, y: 0.075 * S, z, sx: 1.2 * S, sy: 0.15 * S, sz: 1.0 * S, color: toy ? TP.wood : '#DDAE74' });
-      const layers = 1 + Math.floor(hash(j * 7 + 3) * maxL);
-      if (toy) {
-        const blue = hash(j * 31 + 5) < 0.3, bh = 0.42 * S; blobs.push([x, z]);
-        for (let l = 0; l < layers; l++) for (const a2 of [-1, 1]) {
-          const pal = blue ? TP.boxBlue : TP.carton; const col = pal[Math.floor(hash(j * 13 + l * 3 + a2 + 9) * pal.length)];
-          cartons.push({ x: x + a2 * 0.29 * S, y: 0.15 * S + bh / 2 + l * (bh + 0.02), z, sx: 0.55 * S, sy: bh, sz: 0.94 * S, color: col });
-        }
-      } else {
-        const bh = 0.4 * S;
-        for (let l = 0; l < layers; l++) for (const a2 of [-1, 1]) for (const c2 of [-1, 1])
-          cartons.push({ x: x + a2 * 0.29 * S, y: 0.15 * S + bh / 2 + l * (bh + 0.015), z: z + c2 * 0.24 * S, sx: 0.56 * S, sy: bh, sz: 0.46 * S, color: CARTON[Math.floor(hash(j * 13 + l * 3 + a2 + c2 * 2 + 9) * 4)] });
-      }
-    };
-    /** playa demarcada en amarillo: columnas desde xFar hacia xNear, filas desde z0 */
-    const areas: { x0: number; x1: number; z0: number; z1: number }[] = [];
-    const apron = (xFar: number, xNear: number, z0: number, rows: number) => {
-      const dir = Math.sign(xNear - xFar); const cols = Math.max(1, Math.floor(Math.abs(xNear - xFar) / P) + 1);
-      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { if (hash(i * 5 + 1) < 0.1) { i++; continue; } pallet(xFar + dir * c * P, z0 + r * Q); }
-      const xs = [xFar, xFar + dir * (cols - 1) * P].sort((a, c) => a - c);
-      areas.push({ x0: xs[0] - P / 2 - 0.45, x1: xs[1] + P / 2 + 0.45, z0: z0 - Q / 2 - 0.45, z1: z0 + (rows - 1) * Q + Q / 2 + 0.45 });
-    };
-    // derecha: entre el último muelle y la esquina del galpón (como siempre)
-    apron(b.w / 2 - 1 - P / 2, dockX(L, L.docks - 1) + 3.5 + P / 2, b.d / 2 + 6.8 + Q / 2, toy ? 3 : 4);
-    if (toy) {
-      // izquierda: espejo, más corta (detrás queda la playa de recepción de los datos)
-      apron(-b.w / 2 + 1 + P / 2, dockX(L, 0) - 3.5 - P / 2, b.d / 2 + 4.5 + Q / 2, 2);
-      // entre muelles, contra la fachada (fuera de los carriles demarcados)
-      for (let k = 0; k < L.docks - 1; k++) pallet((dockX(L, k) + dockX(L, k + 1)) / 2, b.d / 2 + 1.6 + Q / 2, 1.6);
-    }
-    return { wood, cartons, areas, blobs };
-  }, [W, toy]);
+  const { wood, cartons, areas, blobs } = useMemo(() => apronLayout(W, toy), [W, toy]);
   return <>
     <Batch>
       {areas.map(({ x0, x1, z0, z1 }, k) => { const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; return <group key={k}>
@@ -752,7 +711,7 @@ function Streets({ plan, geo }: { plan: SitePlan; geo: Record<string, SiteGeo> }
   const armStart = (c: PlanCross) => (c.round ? Math.sqrt(pave * pave - CROSS.hw * CROSS.hw) - 0.5 : hw - 0.3);
   const walkStart = (c: PlanCross) => (c.round ? Math.sqrt(pave * pave - (CROSS.hw + WALK) ** 2) + 0.4 : hw + WALK + 1.3);
   return <Batch>
-    <Plane p={[(from + to) / 2, 0.02, ROAD_Z]} s={[L, 2 * hw]} map={roadTex} color={C.road} lam />
+    <Plane p={[(from + to) / 2, 0.02, ROAD_Z]} s={[L, 2 * hw]} map={TOY_ON ? undefined : roadTex} color={C.road} lam />
     {/* líneas de borde de calzada, blancas y continuas (se cortan en los cruces y rotondas, como las veredas) */}
     {walks.map(({ s, a, b }) => b - a > 2 && <Box key={`eb${s}${a}`} p={[(a + b) / 2, 0.05, ROAD_Z + s * (hw - 0.5)]} s={[b - a, 0.02, 0.2]} color="#FFFFFF" cast={false} recv={false} />)}
     {walks.map(({ s, a, b }) => <Box key={`w${s}${a}`} p={[(a + b) / 2, 0.09, ROAD_Z + s * (hw + WALK / 2)]} s={[b - a, 0.18, WALK]} color={C.walk} cast={false} />)}
@@ -769,7 +728,7 @@ function Streets({ plan, geo }: { plan: SitePlan; geo: Record<string, SiteGeo> }
     {arms.map(({ c, s, len }) => { const a0 = armStart(c), w0 = walkStart(c), zc = c.round ? w0 + 2.5 : hw + 2.3;
       const sp = encSpan(c.x, s); const out = (u: number, r = 0) => u + r < sp[0] || u - r > sp[1];
       return <group key={c.id + s}>
-        <Plane p={[c.x, 0.02, ROAD_Z + s * (a0 + len) / 2]} s={[CROSS_W, len - a0]} map={roadTex} color={C.road} lam />
+        <Plane p={[c.x, 0.02, ROAD_Z + s * (a0 + len) / 2]} s={[CROSS_W, len - a0]} map={TOY_ON ? undefined : roadTex} color={C.road} lam />
         {split(w0, len, sp).flatMap(([a, b, inn]) => [-1, 1].map(k => <Box key={'v' + k + a} p={[c.x + k * (CROSS.hw + WALK / 2), 0.09, ROAD_Z + s * (a + b) / 2]} s={[WALK, 0.18, b - a]} color={inn ? C.walkIn : C.walk} cast={false} />))}
         {split(w0, len, sp).filter(([, , inn]) => !inn).flatMap(([a, b]) => [-1, 1].map(k => <Box key={'eb' + k + a} p={[c.x + k * (CROSS.hw - 0.5), 0.05, ROAD_Z + s * (a + b) / 2]} s={[0.2, 0.02, b - a]} color="#FFFFFF" cast={false} recv={false} />))}
         {out(zc, 1.3) && [-3, -1.5, 0, 1.5, 3].map(x => <Box key={'zc' + x} p={[c.x + x, 0.05, ROAD_Z + s * zc]} s={[0.8, 0.02, 2.6]} color="#FFFFFF" cast={false} recv={false} />)}
@@ -875,7 +834,7 @@ function Sun({ cx, cz, half, mapSize, light, radius = 1, every = 1 }: { cx: numb
     if (mapSize > 0 && l.shadow.mapSize.x !== mapSize) { l.shadow.mapSize.set(mapSize, mapSize); l.shadow.map?.dispose(); (l.shadow as unknown as { map: null }).map = null; }
     l.shadow.needsUpdate = true; inv();
   }, [cx, cz, half, mapSize, target, inv]);
-  return <directionalLight ref={light} intensity={2.3} color="#FFF8F0" castShadow={mapSize > 0} shadow-radius={radius} shadow-bias={-0.0005} shadow-normalBias={0.06} shadow-intensity={0.88} />;
+  return <directionalLight ref={light} intensity={2.3} color="#FFF8F0" castShadow={mapSize > 0} shadow-radius={radius} shadow-bias={-0.0005} shadow-normalBias={0.06} shadow-intensity={TOY_ON ? 0.62 : 0.88} />;
 }
 
 /** Cámara de juego (6 dic 2026): perspectiva de 30° (antes 14°, casi isométrica: se veía "a escala",
@@ -894,7 +853,9 @@ const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const isoCache = new Map<number, THREE.Vector3>();
 /** Primer plano "de juego" para un vehículo elegido: mismo acimut que la vista del depósito, más bajo (unos 34°). */
 const closeFor = (base: THREE.Vector3) => new THREE.Vector3().setFromSpherical(new THREE.Spherical().setFromVector3(base).set(1, 0.98, new THREE.Spherical().setFromVector3(base).theta));
-const isoFor = (rot: number) => { const k = Math.round(rot * 1000); let v = isoCache.get(k); if (!v) isoCache.set(k, (v = k === 0 ? ISO : ISO.clone().applyAxisAngle(Y_AXIS, rot))); return v; };
+const isoFor = (rot: number, base = ISO) => { const k = Math.round(rot * 1000) * 2 + (base === ISO ? 0 : 1); let v = isoCache.get(k); if (!v) isoCache.set(k, (v = rot === 0 ? base : base.clone().applyAxisAngle(Y_AXIS, rot))); return v; };
+/** Vista de un depósito en el estilo juguete (10 dic 2026): más baja (~29° en lugar de ~33°), como un diorama visto de cerca. */
+const ISO_TOY = new THREE.Vector3(1, 0.72, 1.08).normalize();
 /** Vista general estándar = la que el usuario armó a mano y guardó (9 dic 2026, leída de su navegador): desde adelante,
  *  apenas a la izquierda (13° de acimut) y baja (26° de altura). Sobre el encuadre automático (todo a la vista) se aplica
  *  su ajuste: la escena corrida a la derecha y un poco abajo (fracción del área libre) y el zoom casi igual. */
@@ -1038,8 +999,9 @@ export function WarehouseScene(p: SceneProps) {
     }
     const g = geo[single.id]; const b = single.layout.building;
     // el depósito protagonista: fachada, muelles y patio ocupan la pantalla (la cámara lo mira desde su calle)
-    const t = toWorld(g, { x: 0, z: b.d * 0.3 + 4, h: 0 });
-    return { target: new THREE.Vector3(t.x, 0, t.z), zoom: Math.max(2, Math.min(w, h * 1.45) / (b.w * 0.84 + 6)), dir: isoFor(g.rot) };
+    // estilo juguete: más cerca y más bajo, centrado en el frente de muelles (los muelles y el patio en primer plano)
+    const t = toWorld(g, { x: 0, z: b.d * (TOY_ON ? 0.45 : 0.3) + 4, h: 0 });
+    return { target: new THREE.Vector3(t.x, 0, t.z), zoom: Math.max(2, Math.min(w, h * 1.45) / (b.w * (TOY_ON ? 0.7 : 0.84) + 6)), dir: isoFor(g.rot, TOY_ON ? ISO_TOY : ISO) };
   };
   // traslado: camión en ruta o traslado seleccionado → encuadre origen–destino con el recorrido
   const route = useMemo<RouteT | null>(() => {
@@ -1064,7 +1026,7 @@ export function WarehouseScene(p: SceneProps) {
     return { cx: (Math.min(...xs) + Math.max(...xs)) / 2, cz: (Math.min(...zs) + Math.max(...zs)) / 2 + 10, half: (Math.max(...xs) - Math.min(...xs)) / 2 + 70 };
   }, [single, geo, p.ds.warehouses]);
   const dbg = useMemo(() => (import.meta.env.DEV ? new URLSearchParams(location.search) : new URLSearchParams()), []);
-  const effects = [T.ao && !dbg.has('noao') && <N8AO key="ao" aoRadius={3} distanceFalloff={1.2} intensity={2.2} color="#16213A" halfRes quality="performance" />, T.smaa && !dbg.has('nosmaa') && <SMAA key="aa" preset={SMAAPreset.ULTRA} />, T.fxaa && !dbg.has('noaa') && <FXAA key="fx" />, !dbg.has('noblur') && T.name !== 'medio' && !reduced() && <MotionBlur key="mb" />, T.tilt && !dbg.has('notilt') && <TiltShift2 key="ts" ref={tiltFx as never} blur={TILT_BLUR} taper={0.6} start={[0, 0.55]} end={[1, 0.55]} samples={6} />, <ToneMapping key="tm" mode={ToneMappingMode.NEUTRAL} />, <HueSaturation key="hs" saturation={0.2} />, <BrightnessContrast key="bc" contrast={0.06} />].filter(Boolean) as JSX.Element[];
+  const effects = [T.ao && !dbg.has('noao') && <N8AO key="ao" aoRadius={3} distanceFalloff={1.2} intensity={2.2} color="#16213A" halfRes quality="performance" />, T.smaa && !dbg.has('nosmaa') && <SMAA key="aa" preset={SMAAPreset.ULTRA} />, T.fxaa && !dbg.has('noaa') && <FXAA key="fx" />, !dbg.has('noblur') && T.name !== 'medio' && !reduced() && <MotionBlur key="mb" />, T.tilt && !dbg.has('notilt') && <TiltShift2 key="ts" ref={tiltFx as never} blur={TILT_BLUR} taper={0.6} start={[0, 0.55]} end={[1, 0.55]} samples={6} />, <ToneMapping key="tm" mode={ToneMappingMode.NEUTRAL} />, <HueSaturation key="hs" saturation={TOY_ON ? 0.08 : 0.2} />, <BrightnessContrast key="bc" contrast={0.06} />].filter(Boolean) as JSX.Element[];
 
   return (
     <><Canvas shadows={dbg.has('nosh') ? false : 'percentage'} frameloop={p.active === false ? 'never' : animated ? 'always' : 'demand'} dpr={dbg.has('dpr') ? Number(dbg.get('dpr')) : T.dpr} camera={{ fov: FOV, near: 1, far: 4000, position: [300, 240, 310] }}
@@ -1075,7 +1037,7 @@ export function WarehouseScene(p: SceneProps) {
       <fog attach="fog" args={[STUDIO_EDGE, 400, 1400]} />
       {T.env && !dbg.has('noenv') && <Env />}
       {/* luz envolvente de estudio (cielo + rebote del piso + relleno), mezclada entre día y noche */}
-      <DayNight night={night} hemiDay={T.env ? 0.45 : 0.65} front={!T.env} sun={sunRef} />
+      <DayNight night={night} hemiDay={TOY_ON ? (T.env ? 0.6 : 0.85) : T.env ? 0.45 : 0.65} front={!T.env} sun={sunRef} />
       <Sun cx={sh.cx} cz={sh.cz} half={sh.half} mapSize={dbg.has('smap') ? Number(dbg.get('smap')) : T.shadow} light={sunRef} radius={T.pcss ? 1 : Number(dbg.get('srad') ?? 3)} every={animated ? Number(dbg.get('severy') ?? T.shEvery ?? 1) : 1} />
       {/* sombras suaves reales (PCSS): nítidas donde el objeto toca el piso y más difusas cuanto más lejos cae la sombra */}
       {T.shadow > 0 && T.pcss && !dbg.has('nopcss') && <SoftShadows size={T.name === 'alto' ? 32 : 25} focus={0.45} samples={T.name === 'alto' ? 18 : 12} />}

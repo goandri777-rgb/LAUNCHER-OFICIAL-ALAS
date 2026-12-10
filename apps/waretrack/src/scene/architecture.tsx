@@ -17,6 +17,18 @@ import { TOY_R, TP } from './toyTheme';
 export type BStyle = 'moderno' | 'clasico';
 export const styleOf = (W: Warehouse): BStyle => W.layout.style ?? (W.id === 'LSB' ? 'clasico' : 'moderno');
 
+/** Nervaduras verticales EN RELIEVE sobre un muro (estilo juguete). c: punto del eje del muro sobre su cara de afuera;
+ *  dir: dirección del muro; out: normal hacia afuera; skip: posiciones (a lo largo del muro) que se saltean (puertas).
+ *  Son cajas simples (12 triángulos): las redondeadas costaban 588 cada una y de lejos no se distinguen. */
+export function Ribs({ c, len, dir, out, y0, y1, skip = [], step = 2.6 }: { c: [number, number]; len: number; dir: 'x' | 'z'; out: [number, number]; y0: number; y1: number; skip?: number[]; step?: number }) {
+  const RW = 0.42, RD = 0.26, n = Math.floor((len - 2.4) / step); if (n < 1 || y1 - y0 < 0.5) return null;
+  const s0 = -((n - 1) * step) / 2;
+  return <>{Array.from({ length: n }, (_, k) => s0 + k * step).filter(u => skip.every(v => Math.abs(u - v) > 1.3)).map(u => {
+    const x = c[0] + (dir === 'x' ? u : 0) + (out[0] * RD) / 2, z = c[1] + (dir === 'z' ? u : 0) + (out[1] * RD) / 2;
+    return <Box key={u} p={[x, (y0 + y1) / 2, z]} s={dir === 'x' ? [RW, y1 - y0, RD] : [RD, y1 - y0, RW]} color={TP.rib} rough={TOY_R} cast={false} />;
+  })}</>;
+}
+
 /** Pendiente del techo (~6°, típica de un galpón de chapa). */
 export const PITCH = 0.1;
 export const roofRise = (d: number) => Math.tan(PITCH) * (d / 2 + 0.7);

@@ -23,7 +23,11 @@ import { factoryStock } from '../domain/factory';
 import { blueWallTex, brickTex, metalRoofTex, whiteWallTex } from './textures';
 import { useEffect, useMemo, useRef } from 'react';
 import { CROSS, DOCK_GAP, END_IN, K, ROAD_Z, TOY, enclosure, factoryApron, mainProf, propLevel, propName, propRot, rounded, siteGeo, toLocal, toWorld, wallGaps } from './yard';
-import { DockCanopy, GableRoof, PITCH, WaterTower } from './architecture';
+import { DockCanopy, GableRoof, PITCH, Ribs, WaterTower } from './architecture';
+import { TOY_FAB, TOY_ON, TOY_R, TP } from './toyTheme';
+/** Estilo juguete: colores planos en lugar de texturas (fábrica y murallas). */
+const blueP = (len: number) => (TOY_FAB ? { color: TP.blue, rough: TOY_R } : { map: blueWallTex(Math.max(1, Math.round(len / 5))), rough: 0.45 });
+const whiteP = (len: number) => (TOY_FAB ? { color: TP.white, rough: TOY_R } : { map: whiteWallTex(Math.max(2, Math.round(len / 3))), rough: 0.5 });
 
 const GLASS = '#86ABF5', SLAB = '#F6F8FC';
 
@@ -150,13 +154,13 @@ function SplitRoof({ w, d, h, xa, zt }: { w: number; d: number; h: number; xa: n
     bay: tri([[cz, 0], [d / 2, 0], [cz, T * (d / 2 - cz)]]),
   }), [d, cz, T]);
   useEffect(() => () => Object.values(geo).forEach(g => g.dispose()), [geo]);
-  const wallMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#5282EE', roughness: 0.6 }), []);
+  const wallMat = useMemo(() => new THREE.MeshStandardMaterial(TOY_FAB ? { color: TP.blue, roughness: TOY_R } : { color: '#5282EE', roughness: 0.6 }), []);
   useEffect(() => () => wallMat.dispose(), [wallMat]);
   const TRIM = '#F4F7FB', X0 = -w / 2 - 0.6, X1 = w / 2 + 0.6;
   /** faldón entre t0 y t1 (distancia horizontal desde la cumbrera), hacia sd; con remate en el borde de afuera */
   const slope = (k: string, x0: number, x1: number, t1: number, sd: 1 | -1, sides: number[]) => { const L = t1 / Math.cos(PITCH);
     return <group key={k} position={[(x0 + x1) / 2, h + rise - (T * t1) / 2 + 0.15, (sd * t1) / 2]} rotation={[sd * PITCH, 0, 0]}>
-      <Box p={[0, 0, 0]} s={[x1 - x0, 0.45, L]} map={tex} />
+      <Box p={[0, 0, 0]} s={[x1 - x0, 0.45, L]} {...(TOY_FAB ? { color: TP.roof, rough: TOY_R } : { map: tex })} />
       <Round rad={0.3} p={[0, 0, sd * (L / 2 - 0.15)]} s={[x1 - x0 + 0.5, 0.75, 0.6]} color={TRIM} />
       {sides.map(x => <Round key={x} rad={0.3} p={[x - (x0 + x1) / 2, 0.05, 0]} s={[0.55, 0.7, L + 0.2]} color={TRIM} />)}
     </group>; };
@@ -169,7 +173,7 @@ function SplitRoof({ w, d, h, xa, zt }: { w: number; d: number; h: number; xa: n
     <mesh geometry={geo.cut} material={wallMat} position={[-w / 2, h, 0]} castShadow receiveShadow />
     <mesh geometry={geo.bay} material={wallMat} position={[xa, h, 0]} castShadow receiveShadow />
     {/* sobre el portón: cierre entre el muro y el borde del techo */}
-    <Box p={[(-w / 2 + xa) / 2, h + (T * (d / 2 - cz)) / 2, cz]} s={[xa + w / 2, T * (d / 2 - cz), 0.3]} map={whiteWallTex(Math.max(2, Math.round((xa + w / 2) / 3)))} rough={0.5} />
+    <Box p={[(-w / 2 + xa) / 2, h + (T * (d / 2 - cz)) / 2, cz]} s={[xa + w / 2, T * (d / 2 - cz), 0.3]} {...whiteP(xa + w / 2)} />
   </>;
 }
 
@@ -272,7 +276,6 @@ function Factory({ w, d, lv = 0, live = false }: { w: number; d: number; lv?: nu
         <SheetBundle p={[0, k * 0.52 + 0.16, o]} />
       </group>))}</group>); }
   }
-  const wallBlue = (len: number) => blueWallTex(Math.max(1, Math.round(len / 5)));
   // patio: el de la fábrica 1 a nivel de la calle; el de la fábrica 2 arriba de la loma, abierto donde sube la rampa
   const yardParts: [number, number, number, number, number][] = two
     ? [[-w / 2, rx0, fz, d / 2, 0], [rx1, w / 2, fz, d / 2, PH], [rx0, rx1, fz, rz0, PH]] : [[-w / 2, w / 2, fz, d / 2, 0]];
@@ -286,25 +289,29 @@ function Factory({ w, d, lv = 0, live = false }: { w: number; d: number; lv?: nu
         return <group key={'h' + k} position={[hx, gy + lift, 0]}>
           {lift > 0 && <Box p={[0, -lift / 2, 0]} s={[hw + 0.8, lift, bd + 0.8]} color={BASE} rough={0.92} />}
           <Round p={[0, 0.3, 0]} s={[hw + 0.8, 0.6, bd + 0.8]} rad={0.25} color="#E3E8F0" />
-          <Box p={[0, h / 2, -bd / 2]} s={[hw, h, 0.3]} map={wallBlue(hw)} rough={0.45} />
-          {[-1, 1].map(s => <Box key={'sw' + s} p={[s * hw / 2, h / 2, 0]} s={[0.3, h, bd]} map={wallBlue(bd)} rough={0.45} />)}
-          <Box p={[0, h / 2, bd / 2]} s={[hw, h, 0.3]} map={whiteWallTex(Math.max(2, Math.round(hw / 3)))} rough={0.5} />
+          <Box p={[0, h / 2, -bd / 2]} s={[hw, h, 0.3]} {...blueP(hw)} />
+          {[-1, 1].map(s => <Box key={'sw' + s} p={[s * hw / 2, h / 2, 0]} s={[0.3, h, bd]} {...blueP(bd)} />)}
+          <Box p={[0, h / 2, bd / 2]} s={[hw, h, 0.3]} {...whiteP(hw)} />
+          {/* estilo juguete: nervaduras en relieve (atrás hasta la faja; a los costados por debajo de los ventanales) */}
+          {TOY_FAB && <>
+            <Ribs c={[0, -bd / 2 - 0.13]} len={hw} dir="x" out={[0, -1]} y0={0.9} y1={h - 0.7} />
+            {[-1, 1].map(s => <Ribs key={'rb' + s} c={[s * (hw / 2 + 0.13), 0]} len={bd} dir="z" out={[s, 0]} y0={0.9} y1={h - 2.9} />)}
+          </>}
           <Box p={[0, h - 0.4, bd / 2 + 0.22]} s={[hw + 0.4, 0.8, 0.16]} color="#3A6CE0" cast={false} />
           {[-1, 1].map(s => <Box key={'zs' + s} p={[s * (hw / 2 + 0.2), 0.45, 0]} s={[0.12, 0.9, bd + 0.3]} color={SLAB} cast={false} />)}
           {/* ventanales altos a los costados (luz natural del galpón) */}
           {!flush && <>
             {[-1, 1].map(s => <Box key={'cl' + s} p={[s * (hw / 2 + 0.17), h - 2.2, 0]} s={[0.06, 1.1, Math.max(2, bd - 5)]} color="#A9C3F5" cast={false} />)}
-            <GableRoof w={hw} d={bd} h={h} />
+            <GableRoof w={hw} d={bd} h={h} toy={TOY_FAB} />
           </>}
           {flush && (() => { // fábrica 2: un solo galpón hasta la calle (pedido del usuario: que se vea unido), con un solo techo
             // que cubre también la entrada: la rampa sube bajo techo hasta el portón, como una bahía de carga cubierta
             const zf = az1 - bz, D2 = zf + bd / 2, zc = (zf - bd / 2) / 2, xa = ax0 - hx, aw = hw / 2 - xa, za = (bd / 2 + zf) / 2, ad = zf - bd / 2;
-            const white = (len: number) => whiteWallTex(Math.max(2, Math.round(len / 3)));
             return <>
               <Round p={[xa + aw / 2, 0.3, za]} s={[aw + 0.8, 0.6, ad + 0.8]} rad={0.25} color="#E3E8F0" />
-              <Box p={[hw / 2, h / 2, za]} s={[0.3, h, ad]} map={wallBlue(ad)} rough={0.45} />
-              <Box p={[xa, h / 2, za]} s={[0.3, h, ad]} map={white(ad)} rough={0.5} />
-              <Box p={[xa + aw / 2, h / 2, zf]} s={[aw, h, 0.3]} map={white(aw)} rough={0.5} />
+              <Box p={[hw / 2, h / 2, za]} s={[0.3, h, ad]} {...blueP(ad)} />
+              <Box p={[xa, h / 2, za]} s={[0.3, h, ad]} {...whiteP(ad)} />
+              <Box p={[xa + aw / 2, h / 2, zf]} s={[aw, h, 0.3]} {...whiteP(aw)} />
               <Box p={[xa + aw / 2, h - 0.4, zf + 0.22]} s={[aw + 0.4, 0.8, 0.16]} color="#3A6CE0" cast={false} />
               <Box p={[hw / 2 + 0.17, h - 2.2, zc]} s={[0.06, 1.1, D2 - 5]} color="#A9C3F5" cast={false} />
               <Box p={[-hw / 2 - 0.17, h - 2.2, 0]} s={[0.06, 1.1, Math.max(2, bd - 5)]} color="#A9C3F5" cast={false} />
@@ -312,7 +319,7 @@ function Factory({ w, d, lv = 0, live = false }: { w: number; d: number; lv?: nu
               <group position={[0, 0, zc]}><SplitRoof w={hw} d={D2} h={h} xa={xa} zt={bd / 2 - zc} /></group>
             </>; })()}
           {ds.length > 0 && (() => { const a = Math.min(ds[0] - 2.6, lg && ds.includes(doors[lg.i]) ? lg.x - lg.HO - 0.2 : Infinity), b = ds[ds.length - 1] + 2.6;
-            return <group position={[(a + b) / 2 - hx, 0, 0]}><DockCanopy w={b - a} d={bd} h={h} /></group>; })()}
+            return <group position={[(a + b) / 2 - hx, 0, 0]}><DockCanopy w={b - a} d={bd} h={h} toy={TOY_FAB} /></group>; })()}
         </group>; })}
       {/* pasillo central: calzada de hormigón con línea amarilla al medio (a nivel de la calle) */}
       {G > 0 && !two && <>
@@ -703,7 +710,7 @@ function Wall({ p, plan }: { p: PlanProp; plan: SitePlan }) {
   if (a < half) segs.push([a, half]);
   const gray = p.finish === 'gris'; const CAP = gray ? '#E4E7EC' : '#EFE7DD';
   // ladrillo: textura y blanco; gris: color plano de revoque (sin textura)
-  const face = (len: number) => (gray ? { color: '#A9B0BB' } : { map: brickTex(Math.max(1, Math.round(len / 3))), color: '#FFFFFF' });
+  const face = (len: number) => (gray ? { color: '#A9B0BB' } : TOY_ON ? { color: TP.brick, rough: TOY_R } : { map: brickTex(Math.max(1, Math.round(len / 3))), color: '#FFFFFF' });
   const pier = (x: number, k: string, big = false) => { const s = big ? 1.3 : 0.95, hh = big ? WALL_H + 0.7 : WALL_H + 0.25;
     return <group key={k}>
       <Box p={[x, hh / 2, 0]} s={[s, hh, s]} {...(gray ? { color: '#9CA4B0' } : face(3))} />

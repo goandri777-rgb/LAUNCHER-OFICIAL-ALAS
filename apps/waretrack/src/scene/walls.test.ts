@@ -7,8 +7,8 @@ import { FRONT, TOY, propBox, propLevel, propRot, siteGeo, toWorld, wallGaps, ty
 import { factoryAccess, factoryOps } from './props';
 import { dispatcher, simTrucks } from './dispatch';
 import { receptionAt, receptionFits, receptionPlan } from './reception';
+import { USER_PLAN as USER } from './testPlan';
 
-const USER: SitePlan = JSON.parse('{"road":{"from":-235,"to":85},"cross":[{"id":"cmx9gyzan","x":-186,"up":0,"down":0},{"id":"cmxahjj84","x":-67,"up":145,"down":0}],"sites":{"CEN":{"x":-80,"side":"arriba","tower":null,"street":"cmxahjj84","at":-1,"head":true,"gateX":-23},"LSB":{"x":-177,"side":"arriba","tower":null}},"props":[{"id":"pmxah5kgm","kind":"muralla","x":-10,"z":56,"w":183,"d":0.8},{"id":"pmxahix2c","kind":"muralla","x":-101,"z":-56,"w":220,"d":0.8,"finish":"gris","rot90":true},{"id":"pmxahl7mc","kind":"pasto","x":-41,"z":45,"w":34,"d":16},{"id":"pmxahr061","kind":"fabrica","x":-25,"z":-16,"w":98,"d":68,"rot90":true},{"id":"pmxai1jpn","kind":"tanque","x":-90,"z":-79,"w":3.4,"d":3.4},{"id":"pmxai2dmj","kind":"muralla","x":13,"z":-55,"w":218,"d":0.8,"rot90":true},{"id":"pmxg23rtq","kind":"bobinas","x":-46,"z":46,"w":16,"d":12},{"id":"pmxg2g4qp","kind":"muralla","x":-44,"z":-166,"w":113,"d":0.8,"finish":"gris"},{"id":"pmxg2kr9i","kind":"corporativo","x":-22,"z":-74,"w":26,"d":16}]}');
 
 /** Tramos macizos de muralla (sin los huecos de portón). */
 export function wallBoxes(plan: SitePlan): Box[] {

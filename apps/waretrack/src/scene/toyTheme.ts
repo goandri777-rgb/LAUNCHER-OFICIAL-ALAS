@@ -1,14 +1,19 @@
 /* Tema "juguete / clay" (10 dic 2026, brief de dirección de arte del usuario).
  * Paleta cerrada y materiales PLANOS: sin texturas, rugosidad 0,85, metal 0. Las formas se marcan con relieve real
  * (nervaduras, escalones, remates redondeados), no con dibujos en una textura.
- * Piloto: solo Luque-Sanber (WH-02). Cuando el usuario lo apruebe se extiende a Central y Fábrica (TOY_SITES).
+ * Piloto en Luque-Sanber aprobado (10 dic 2026): ahora en los dos depósitos (LSB, CEN), la fábrica (FAB), el showroom,
+ * las murallas y las calles.
  * Pisos, patios y calles: GRISES (pedido del usuario, 10 dic 2026), nunca celeste.
  * Reglas del usuario que siguen vigentes: sin árboles, pasto, edificios de fondo, estacionamientos, personas ni logos
  * en los edificios. */
 import type { Warehouse } from '../domain/types';
 
 /** Depósitos con el estilo nuevo. ?notoy en la URL lo apaga (comparar antes/después). */
-export const TOY_SITES: ReadonlySet<string> = new Set(typeof location !== 'undefined' && /[?&]notoy\b/.test(location.search) ? [] : ['LSB']);
+export const TOY_SITES: ReadonlySet<string> = new Set(typeof location !== 'undefined' && /[?&]notoy\b/.test(location.search) ? [] : ['LSB', 'CEN', 'FAB']);
+/** Estilo juguete encendido (calles, murallas: lo que no es de un depósito). */
+export const TOY_ON = TOY_SITES.size > 0;
+/** Almacén de fábrica con el estilo juguete. */
+export const TOY_FAB = TOY_SITES.has('FAB');
 export const isToy = (W: Pick<Warehouse, 'id'>) => TOY_SITES.has(W.id);
 
 /** Rugosidad única del estilo (mate, sin brillo especular). */
@@ -22,6 +27,7 @@ export const TP = {
   /** blanco luminoso: fachada de muelles, remates */ white: '#FBFCFF',
   /** piso interior */ floor: '#EEF2F8',
   /** hoja del portón seccional y sus juntas */ door: '#E6ECF5', doorGroove: '#C3CEDF',
+  /** muralla de ladrillo: terracota plano (sin dibujo de hiladas) */ brick: '#C48A6D',
   /** madera del pallet */ wood: '#D8A46A',
   /** cajas de cartón (cálidas) */ carton: ['#EEBF83', '#E5B275', '#F2C994', '#E9B97F'],
   /** cajas azules (plásticas) */ boxBlue: ['#3B79F2', '#5A8FF6'],
