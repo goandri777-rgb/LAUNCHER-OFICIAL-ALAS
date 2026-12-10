@@ -28,7 +28,7 @@ import { arrowTex, asphaltTex, blueWallTex, cartonTex, crateTex, doorTex, floorT
 import { Batch, TOY_METAL, TOY_ROUGH, UNIT_PLANE, basicMat, lamMat, setCheap, setMetalScale, stdMat, useCheap } from './batch';
 import { Blob, Bollard, Box, Cyl, Dumpster, ForkliftModel, PAL, PalletModel, Pin, Plane, RB, REG, Round, SelectBox, TruckModel, rigForklift, rigTruck, setHeadOn } from './models';
 import { type DockState, dockStateOf, PHASE_LABEL, SIM, depotFade, depotNow, isRest, opForklifts, restBlending, restW, simNow, transitSim, transitsOf, truckDrive, truckSim, useSimPlaying } from './sim';
-import { MapTag, TagStat } from './tag';
+import { MapTag } from './tag';
 import { Warehouse as WarehouseIcon } from 'lucide-react';
 import { DOCK_GAP, K, enclosure, yardD, CROSS, CROSS_W, ROAD_Z, SITE_BACK, TOWER_DX, TOWER_DZ, lotSides, TOY, WALK, mainProf, planOf, poseOn, propBox, roundIsland, roundPave, siteBoxes, siteGeo, toWorld, transitRoute, type Box as SiteBox, type SiteGeo } from './yard';
 import { DockCanopy, GableRoof, Ribs, WaterTower, roofRise, styleOf } from './architecture';
@@ -39,7 +39,7 @@ import { apronLayout, type IBox } from './apron';
 import { SHOW, Showroom, showroomBox, showroomH } from './showroom';
 import { DayNight, StreetLamps, envIntensity, useIsNight } from './night';
 import { Props, RAMP_MAT, rampGeo } from './props';
-import { IDLE_S, arcOf, driftAt, saveCamView, useCamViews, type CamView } from './camView';
+import { saveCamView, useCamViews, type CamView } from './camView';
 import { gsap, Pop, reduced } from '../ui/motion';
 
 export type StatusMaps = Record<WarehouseId, Map<string, StockStatus>>;
@@ -49,6 +49,7 @@ export interface SceneProps {
   status: StatusMaps; selected: string | null; onSelect: (key: string | null) => void; cmd: CamCmd; highlight?: Set<string>;
   /** false = la escena sigue armada pero oculta (otra sección): no dibuja nada hasta volver */ active?: boolean;
   /** píxeles que tapa un panel a la derecha / abajo: se corre el encuadre la mitad */ panelRight?: number; panelBottom?: number; panelTop?: number;
+  /** pantallas angostas (< 1280 px): alto de la hoja inferior que tapa el mapa (0 = sin hoja) */ panelSheet?: number;
   /** (interno) zonas del mundo ocupadas por otros predios y calles: ahí no van pallets de adorno */ keepOut?: Record<string, SiteBox[]>;
 }
 
@@ -684,12 +685,12 @@ function YardReception({ p, W }: { p: SceneProps; W: Warehouse }) {
   </group>;
 }
 function SitePin({ p, W, y }: { p: SceneProps; W: Warehouse; y: number }) {
-  const wh = W.id; let units = 0; for (const b of p.ds.balances) if (b.warehouseId === wh) units += b.qty;
-  const st = p.status[wh]; let over = 0, crit = 0; st?.forEach(s => { if (s === 'SOBRESTOCK') over++; if (s === 'CRITICO') crit++; });
+  // datos concretos (pedido del usuario): unidades y productos distintos con stock
+  const wh = W.id; let units = 0; const prods = new Set<string>(); for (const b of p.ds.balances) if (b.warehouseId === wh && b.qty > 0) { units += b.qty; prods.add(b.productId); }
   const name = wh === 'CEN' ? 'Central' : 'Luque-Sanber';
   return <CrispHtml position={[0, y, 0]} zIndexRange={[40, 0]}>
-    <MapTag icon={<WarehouseIcon size={17} />} over={`Depósito · ${wh === 'CEN' ? 'WH-01' : 'WH-02'}`} name={name} onClick={() => p.onSelect('site:' + wh)} title={`Entrar a ${W.name}`}
-      stats={<><TagStat v={<b className="text-ink-900">{units.toLocaleString('es-PY')} u.</b>} />{over > 0 && <TagStat dot="bg-amber-400" v={`${over} sobrestock`} />}{crit > 0 && <TagStat dot="bg-red-500" v={`${crit} críticos`} />}</>} />
+    <MapTag icon={<WarehouseIcon size={16} />} name={name} onClick={() => p.onSelect('site:' + wh)} title={`Entrar a ${W.name}`}
+      stats={<><b className="text-ink-800">{units.toLocaleString('es-PY')}</b> unidades · {prods.size.toLocaleString('es-PY')} productos</>} />
   </CrispHtml>;
 }
 
@@ -907,11 +908,11 @@ function fitFrame(pts: THREE.Vector3[], dir: THREE.Vector3, aw: number, ah: numb
   return { target: T, zoom: H / (2 * TAN * d), dir };
 }
 interface Frame { target: THREE.Vector3; zoom: number; /** ángulo de la cámara (sin dato: el estándar) */ dir?: THREE.Vector3 }
-function CameraRig({ cmd, home, onSave, panel = 0, bottom = 0, top = 0, selected, routeFrame, drift = false }: { cmd: CamCmd; home: (w: number, h: number, W?: number, H?: number) => Frame; onSave: (v: CamView) => void; panel?: number; bottom?: number; top?: number; selected: string | null; routeFrame: ((w: number, h: number) => Frame) | null; /** se permite la deriva en reposo */ drift?: boolean }) {
+function CameraRig({ cmd, home, onSave, panel = 0, bottom = 0, top = 0, sheet = 0, selected, routeFrame }: { cmd: CamCmd; home: (w: number, h: number, W?: number, H?: number) => Frame; onSave: (v: CamView) => void; panel?: number; bottom?: number; top?: number; /** hoja inferior en pantallas angostas */ sheet?: number; selected: string | null; routeFrame: ((w: number, h: number) => Frame) | null }) {
   const ctl = useRef<OC>(null); const { camera, size, invalidate, scene } = useThree(); const cam = camera as THREE.PerspectiveCamera;
   const tw = useRef<gsap.core.Tween | null>(null); const first = useRef(true); const pend = useRef(false);
   /** cámara de seguimiento: última posición del vehículo elegido (null = no sigue) */ const follow = useRef<THREE.Vector3 | null>(null);
-  const wide = size.width >= 1100; const aw = size.width - (wide ? panel : 0), ah = size.height - (wide ? bottom + top : 0);
+  const wide = size.width >= 1280; const aw = size.width - (wide ? panel : 0), ah = size.height - (wide ? bottom + top : top + sheet);
   const H = home(aw, ah, size.width, size.height);
   const distOf = (z: number) => size.height / (2 * TAN * z);
   const zoomNow = () => { const c = ctl.current; return c ? size.height / (2 * TAN * cam.position.distanceTo(c.target)) : H.zoom; };
@@ -933,13 +934,11 @@ function CameraRig({ cmd, home, onSave, panel = 0, bottom = 0, top = 0, selected
     const s0 = new THREE.Spherical().setFromVector3(dir0), s1 = dirTo ? new THREE.Spherical().setFromVector3(dirTo) : null;
     if (s1) { let d = s1.theta - s0.theta; d = Math.atan2(Math.sin(d), Math.cos(d)); s1.theta = s0.theta + d; }
     const sk = new THREE.Spherical(1);
-    // arco: en vuelos largos la cámara se eleva un poco a mitad de camino y baja al llegar (no viaja pegada al piso)
-    const arc = rot ? 0 : arcOf(from.distanceTo(to()), distOf(Math.min(z0, z1)) * 0.9);
     tw.current = gsap.to(st, {
       k: 1, duration: reduced() ? 0.01 : dur, ease: rot ? 'power2.inOut' : 'power3.inOut',
       onUpdate: () => {
         const k = st.k; const dir = s1 ? new THREE.Vector3().setFromSpherical(sk.set(1, s0.phi + (s1.phi - s0.phi) * k, s0.theta + (s1.theta - s0.theta) * k)) : rot ? dir0.clone().applyAxisAngle(Y_AXIS, rot * k) : dir0;
-        place(c, from.clone().lerp(to(), k), dir, z0 * Math.pow(z1 / z0, k) * (1 - arc * Math.sin(Math.PI * k))); invalidate(); // zoom en escala logarítmica
+        place(c, from.clone().lerp(to(), k), dir, z0 * Math.pow(z1 / z0, k)); invalidate(); // zoom en escala logarítmica
       },
       onComplete: () => { tw.current = null; done?.(); },
     });
@@ -963,13 +962,9 @@ function CameraRig({ cmd, home, onSave, panel = 0, bottom = 0, top = 0, selected
     follow.current = null; pend.current = !!selected && !selected.startsWith('site:'); if (pend.current) invalidate();
   }, [selected, !!routeFrame]); // eslint-disable-line
   // el área libre (sin paneles) es la que se encuadra: se corre el centro óptico
-  useEffect(() => { const ox = wide ? panel / 2 : 0, oy = wide ? (bottom - top) / 2 : 0; cam.setViewOffset(size.width, size.height, ox, oy, size.width, size.height); cam.updateProjectionMatrix(); invalidate(); return () => { cam.clearViewOffset(); }; }, [cam, size.width, size.height, panel, bottom, top, wide, invalidate]);
-  const idle = useRef({ t: 0, a: 0 }); // segundos sin tocar y ángulo de deriva ya aplicado
-  useFrame((_, delta) => {
-    { const I = idle.current; const c = ctl.current;
-      if (!drift || reduced() || tw.current || follow.current || !c || document.hidden) { I.t = 0; I.a = 0; }
-      else { I.t += Math.min(delta, 0.1); const a = driftAt(I.t - IDLE_S); const da = a - I.a; I.a = a;
-        if (da) { cam.position.sub(c.target).applyAxisAngle(Y_AXIS, da).add(c.target); c.update(); } } }
+  useEffect(() => { const ox = wide ? panel / 2 : 0, oy = wide ? (bottom - top) / 2 : (sheet - top) / 2; cam.setViewOffset(size.width, size.height, ox, oy, size.width, size.height); cam.updateProjectionMatrix(); invalidate(); return () => { cam.clearViewOffset(); }; }, [cam, size.width, size.height, panel, bottom, top, sheet, wide, invalidate]);
+  // sin deriva en reposo ni arco en los vuelos (pedido del usuario, 10 dic 2026: "que no se mueva la cámara, marea")
+  useFrame(() => {
     if (pend.current) { const o = REG.get('__sel'); if (o) { pend.current = false; const kind = selected?.split(':')[0]; const f = kind === 'fab' ? 2.1 : kind === 'loc' || kind === 'pend' ? 2.4 : kind === 'fork' ? 2.3 : kind === 'truck' ? 1.8 : kind === 'dock' ? 1.5 : 1.25; const moving = kind === 'truck' || kind === 'fork';
         go(() => o.getWorldPosition(new THREE.Vector3()).setY(0), Math.max(zoomNow(), H.zoom * f), 1.5, 0, moving ? closeFor(H.dir ?? ISO) : undefined, moving ? () => { follow.current = o.getWorldPosition(new THREE.Vector3()).setY(0); } : undefined); } else invalidate(); }
     const fl = follow.current; const c = ctl.current;
@@ -984,7 +979,7 @@ function CameraRig({ cmd, home, onSave, panel = 0, bottom = 0, top = 0, selected
       fl.copy(p);
     }
   });
-  return <OrbitControls ref={ctl as never} onStart={() => { tw.current?.kill(); tw.current = null; follow.current = null; idle.current.t = 0; idle.current.a = 0; }} onChange={() => { const c = ctl.current; if (c && !tw.current) fit(cam.position.distanceTo(c.target)); }}
+  return <OrbitControls ref={ctl as never} onStart={() => { tw.current?.kill(); tw.current = null; follow.current = null; }} onChange={() => { const c = ctl.current; if (c && !tw.current) fit(cam.position.distanceTo(c.target)); }}
     makeDefault enableDamping dampingFactor={0.09} minPolarAngle={0.4} maxPolarAngle={1.12} minDistance={distOf(H.zoom * 7)} maxDistance={distOf(H.zoom * 0.35)} screenSpacePanning />;
 }
 
@@ -1095,7 +1090,7 @@ export function WarehouseScene(p: SceneProps) {
       <Props plan={plan} pins={!single} mode={p.ds.mode} ds={p.ds} onSelect={p.onSelect} selected={p.selected} />
       <TransitTrucks ds={p.ds} sel={p.selected} onSelect={p.onSelect} />
       {route && <Route r={route} />}
-      <CameraRig cmd={p.cmd} home={home} onSave={v => saveCamView(p.scope, v)} panel={p.panelRight} bottom={p.panelBottom} top={p.panelTop} selected={p.selected} routeFrame={routeFrame} drift={!single && animated && !p.selected && p.active !== false} />
+      <CameraRig cmd={p.cmd} home={home} onSave={v => saveCamView(p.scope, v)} panel={p.panelRight} bottom={p.panelBottom} top={p.panelTop} sheet={p.panelSheet} selected={p.selected} routeFrame={routeFrame} />
       {T.post && !dbg.has('nopost') && <EffectComposer multisampling={dbg.has('msaa') ? Number(dbg.get('msaa')) : T.msaa} enableNormalPass={false}>{effects}</EffectComposer>}
       <WheelPool />
       {(import.meta.env.DEV || DEBUG_HUD) && <PerfProbe tier={T.name} />}

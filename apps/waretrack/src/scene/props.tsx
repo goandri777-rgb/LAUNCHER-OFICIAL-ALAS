@@ -17,9 +17,9 @@ import { useFrame } from '@react-three/fiber';
 import { simNow } from './sim';
 import { live, truckNear } from './traffic';
 import { plan as maneuver, type Step } from './maneuver';
-import { MapTag, TagStat } from './tag';
+import { MapTag } from './tag';
 import { factoryStock } from '../domain/factory';
-import { ERP_SITES, erpRowsOf, useErpStock } from '../data/erpStock';
+import { erpRowsOf, useErpStock } from '../data/erpStock';
 import { blueWallTex, brickTex, metalRoofTex, whiteWallTex } from './textures';
 import { useEffect, useMemo, useRef } from 'react';
 import { CROSS, DOCK_GAP, END_IN, K, ROAD_Z, TOY, enclosure, factoryApron, mainProf, propLevel, propName, propRot, rounded, siteGeo, toLocal, toWorld, wallGaps } from './yard';
@@ -630,8 +630,8 @@ function FactoryPin({ p, name, mode, onClick }: { p: PlanProp; name: string; mod
   const { bz, h, bd, HL, PH } = factoryLayout(p.w, p.d, propLevel(p));
   const snap = useErpStock(s => s.snap); const mats = useMemo(() => new Set(erpRowsOf(snap, 'FAB').map(r => r.material)).size, [snap]); const st = mats ? null : factoryStock(mode);
   return <CrispHtml position={[0, HL + PH + h + bd * 0.06 + 6, bz]} zIndexRange={[40, 0]}>
-    <MapTag icon={<FactoryIcon size={17} />} over="Almacén de fábrica" name={name} demo={!!st} onClick={onClick} title={`Ver ${name}`}
-      stats={mats ? <TagStat v={<b className="text-ink-900">{mats.toLocaleString('es-PY')} materiales · {ERP_SITES.FAB.code}</b>} /> : st ? <><TagStat v={<b className="text-ink-900">{st.units.toLocaleString('es-PY')} u.</b>} />{st.over > 0 && <TagStat dot="bg-amber-400" v={`${st.over} sobrestock`} />}{st.crit > 0 && <TagStat dot="bg-red-500" v={`${st.crit} críticos`} />}</> : <TagStat v="Sin datos" />} />
+    <MapTag icon={<FactoryIcon size={16} />} name={name} demo={!!st} onClick={onClick} title={`Ver ${name}`}
+      stats={mats ? <><b className="text-ink-800">{mats.toLocaleString('es-PY')}</b> materiales en stock</> : st ? <><b className="text-ink-800">{st.units.toLocaleString('es-PY')}</b> unidades</> : 'Sin datos de stock'} />
   </CrispHtml>;
 }
 

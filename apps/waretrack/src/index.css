@@ -34,13 +34,12 @@ body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antial
 @keyframes wt-ring { 0% { transform: scale(1); opacity: .9; } 75%, 100% { transform: scale(1.65); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .wt-meter::after, .wt-dot.wt-live::after, .wt-step-now::after { animation: none; } }
 
-/* cartel del mapa (MapTag): al pasar el mouse el punto de anclaje hace ping y la flecha late */
-.wt-tag-dot { position: relative; }
-.wt-tag-on .wt-icon { transition: background-image .3s, color .3s, box-shadow .3s; }
-.wt-tag-on:hover .wt-icon { background-image: linear-gradient(145deg, #3B79F2 0%, #2257D6 100%); color: #fff; box-shadow: 0 6px 14px -6px rgba(34,87,214,.7); }
-.wt-tag-dot::after, .wt-tag-go::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; }
-.wt-tag-dot::after { background: currentColor; }
-.wt-tag-go::after { box-shadow: 0 0 0 2px rgba(37, 99, 235, .55); }
-.wt-tag-on:hover .wt-tag-dot::after { animation: wt-ping 1.3s cubic-bezier(0,0,.2,1) infinite; }
-.wt-tag-on:hover .wt-tag-go::after { animation: wt-ring 1.3s cubic-bezier(0,0,.2,1) infinite; }
-@media (prefers-reduced-motion: reduce) { .wt-tag-on:hover .wt-tag-dot::after, .wt-tag-on:hover .wt-tag-go::after { animation: none; } }
+/* cartel del mapa (MapTag), minimalista: al pasar el mouse se eleva 2 px (propiedad translate: no pisa el transform de GSAP),
+ * la sombra crece, el ícono se pinta de azul y la flecha avanza. Sin pulsos ni latidos. */
+.wt-tag-card { box-shadow: 0 1px 2px rgba(15,23,42,.06), 0 8px 20px -10px rgba(15,23,42,.28); transition: translate .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s, --tw-ring-color .25s; }
+.wt-tag-on .wt-tag-card:hover { translate: 0 -2px; box-shadow: 0 1px 2px rgba(15,23,42,.06), 0 14px 28px -12px rgba(11,79,138,.38); --tw-ring-color: rgba(59,121,242,.45); }
+.wt-tag-on .wt-tag-card:active { translate: 0 0; transition-duration: .08s; }
+.wt-tag-on .wt-icon, .wt-tag-go { transition: background-image .25s, color .25s, box-shadow .25s, translate .25s cubic-bezier(.2,.8,.2,1); }
+.wt-tag-on .wt-tag-card:hover .wt-icon { background-image: linear-gradient(145deg, #3B79F2 0%, #2257D6 100%); color: #fff; box-shadow: none; }
+.wt-tag-on .wt-tag-card:hover .wt-tag-go { translate: 2px 0; color: #2257D6; }
+@media (prefers-reduced-motion: reduce) { .wt-tag-card, .wt-tag-on .wt-icon, .wt-tag-go { transition: none; } }
