@@ -18,18 +18,11 @@ const once = (s, a, b, what) => { const n = s.split(a).length - 1; if (n !== 1) 
 const SYNC = '<script>/* ALAS · sincronización con Supabase (la agrega tools/publicar.mjs) */' +
   '(function(){try{var P=window.parent;if(P===window||!P.__alasModSync)return;var pr=Storage.prototype,s=pr.setItem;' +
   'pr.setItem=function(k,v){s.call(this,k,v);if(this===window.localStorage){try{P.__alasModSync(String(k),String(v));}catch(e){}}};}catch(e){}})();</script>';
-// Navegación del módulo DENTRO de la barra lateral de cada app (la página contenedora no tiene barra propia):
-// barra lateral: solo los dos módulos y abajo "Launcher" con el estado de guardado;
-// secciones de la app como filtros centrados y "Configuración" al lado de Exportar.
+// Navegación del módulo dentro de cada app; el cambio entre proyectos queda en las pestañas del Launcher.
 const NAV = `<style>/* ALAS · navegación del módulo (la agrega tools/publicar.mjs) */
 .alas-mod.on{background:#fff!important;color:#0B5F8D!important;box-shadow:0 2px 8px rgba(0,0,0,.14)}
 .alas-mod.on:hover{background:#fff!important}
 .alas-div{height:1px;margin:2px 8px;background:rgba(255,255,255,.18);flex:none}
-.alas-back{position:relative}
-.alas-dot{position:absolute;left:30px;top:10px;width:9px;height:9px;border-radius:50%;background:#94a3b8;box-shadow:0 0 0 2px #0a5885}
-.alas-back.alas-ok .alas-dot{background:#22c55e}.alas-back.alas-busy .alas-dot{background:#f59e0b;animation:alasP 1s infinite}.alas-back.alas-err .alas-dot{background:#ef4444}
-@keyframes alasP{50%{opacity:.35}}
-@media (max-width:768px){.alas-dot{left:auto;right:6px;top:6px}.alas-back .tooltip{display:none!important}}
 /* La barra lateral queda solo con los módulos; las secciones pasan a filtros centrados arriba. */
 .sidebar-icon[data-view],.sidebar-icon[data-sb],#sbInd{display:none!important}
 .alas-seg{display:flex;width:max-content;max-width:100%;border:1px solid #d6e3ef;border-radius:12px;background:#fff;box-shadow:0 2px 10px rgba(15,36,64,.06);overflow:hidden}
@@ -77,11 +70,6 @@ if(me!=='vacaciones'&&secs.length){var top=document.querySelector('.top-in');seg
 function mark(){var inCfg=cfgO&&cfgO.classList.contains('active');if(cfg)cfg.classList.toggle('on',!!inCfg);
   if(seg)[].forEach.call(seg.children,function(b){var o=secs.filter(function(x){return x.dataset.view===b.dataset.v;})[0];b.classList.toggle('on',!!o&&o.classList.contains('active'));});}
 new MutationObserver(mark).observe(box,{subtree:true,attributes:true,attributeFilter:['class']});mark();
-var old=document.getElementById('btnBack');if(old)old.remove();
-var back=btn('alas-back',I.back+'<i class="alas-dot"></i>','Volver al launcher',function(){P.__alasModBack();});
-box.appendChild(back);
-window.__alasModPaint=function(s){back.classList.remove('alas-ok','alas-busy','alas-err','alas-empty');back.classList.add('alas-'+s.cls);back.dataset.estado=s.text;};
-window.__alasModPaint(P.__alasModState(me));
 }catch(e){}})();</script>`;
 const inject = (html, what) => once(once(html, '<head>', '<head>\n' + SYNC, what), '</body>', NAV + '\n</body>', what + ' (body)');
 
