@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import gsap from 'gsap'
 import { AlertCircle, Home, Plus, X } from 'lucide-react'
 import { useAuth } from '../lib/AuthContext'
@@ -84,6 +84,7 @@ export default function Launcher() {
   const { profile, loading: authLoading, signOut, stopEntry } = useAuth()
   const { modules, loading: modulesLoading, openModule } = useModules()
   const isMobile = useIsMobile()
+  const reduceMotion = useReducedMotion()
 
   const [isExiting, setIsExiting] = useState(false)
   const [pendingOpenCount, setPendingOpenCount] = useState(0)
@@ -97,28 +98,68 @@ export default function Launcher() {
   const [workspaceNotice, setWorkspaceNotice] = useState(null)
   const tabSequence = useRef(0)
   const openingModules = useRef(new Set())
+  const closingWorkspaceTabs = useRef(new Set())
+  const closingWorkspaceTweens = useRef(new Map())
   const workspaceNavRef = useRef(null)
+  const workspacePanelRef = useRef(null)
   const newModuleIconRef = useRef(null)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const nav = workspaceNavRef.current
-    if (!nav) return undefined
+    if (!nav || reduceMotion) return undefined
     const tween = gsap.fromTo(nav,
       { y: -8, autoAlpha: 0 },
-      { y: 0, autoAlpha: 1, duration: 0.38, ease: 'power3.out', clearProps: 'transform,opacity,visibility' },
+      { y: 0, autoAlpha: 1, duration: 0.34, ease: 'power3.out', clearProps: 'transform,opacity,visibility' },
     )
-    return () => tween.kill()
-  }, [])
+    return () => tween.revert()
+  }, [reduceMotion])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const selectedTab = workspaceNavRef.current?.querySelector('.launcher-workspace-tab.is-active')
     if (!selectedTab) return undefined
+
+    const tabList = selectedTab.closest('.launcher-workspace-tab-list')
+    const tabItem = selectedTab.closest('.launcher-workspace-tab-item') || selectedTab
+    if (tabList) {
+      const tabRect = tabItem.getBoundingClientRect()
+      const listRect = tabList.getBoundingClientRect()
+      const scrollRight = tabRect.right - listRect.right
+      const scrollLeft = listRect.left - tabRect.left
+      if (scrollRight > 0) {
+        tabList.scrollTo({ left: tabList.scrollLeft + scrollRight + 8, behavior: reduceMotion ? 'auto' : 'smooth' })
+      } else if (scrollLeft > 0) {
+        tabList.scrollTo({ left: Math.max(0, tabList.scrollLeft - scrollLeft - 8), behavior: reduceMotion ? 'auto' : 'smooth' })
+      }
+    }
+
+    if (reduceMotion) return undefined
     const tween = gsap.fromTo(selectedTab,
-      { y: 3, scale: 0.985 },
-      { y: 0, scale: 1, duration: 0.2, ease: 'power2.out', clearProps: 'transform' },
+      { y: 3, scale: 0.99 },
+      { y: 0, scale: 1, duration: 0.22, ease: 'power2.out', clearProps: 'transform' },
     )
-    return () => tween.kill()
-  }, [activeWorkspaceTab])
+    return () => tween.revert()
+  }, [activeWorkspaceTab, reduceMotion])
+
+  useLayoutEffect(() => {
+    const activeContent = workspacePanelRef.current?.querySelector('[data-workspace-active="true"]')
+    if (!activeContent || reduceMotion) return undefined
+    const tween = gsap.fromTo(activeContent,
+      { autoAlpha: 0, y: 7 },
+      {
+        autoAlpha: 1,
+        y: 0,
+        duration: 0.3,
+        ease: 'power3.out',
+        clearProps: 'opacity,visibility,transform',
+      },
+    )
+    return () => tween.revert()
+  }, [activeWorkspaceTab, reduceMotion])
+
+  useEffect(() => () => {
+    closingWorkspaceTweens.current.forEach((tween) => tween.kill())
+    closingWorkspaceTweens.current.clear()
+  }, [])
 
   useEffect(() => {
     if (!workspaceNotice) return undefined
@@ -155,6 +196,14 @@ export default function Launcher() {
     setCommandOpen(false)
     const existingTab = workspaceTabs.find((tab) => tab.moduleKey === key)
     if (existingTab) {
+      const closingTween = closingWorkspaceTweens.current.get(existingTab.id)
+      if (closingTween) {
+        closingTween.kill()
+        closingWorkspaceTweens.current.delete(existingTab.id)
+        closingWorkspaceTabs.current.delete(existingTab.id)
+        const tabElement = workspaceNavRef.current?.querySelector(`[data-workspace-tab-id="${existingTab.id}"]`)
+        if (tabElement) gsap.set(tabElement, { clearProps: 'opacity,visibility,transform' })
+      }
       setActiveWorkspaceTab(existingTab.id)
       return { ok: true, keepLauncherOpen: true }
     }
@@ -203,16 +252,39 @@ export default function Launcher() {
       const nextTab = workspaceTabs[closingIndex - 1] || workspaceTabs[closingIndex + 1]
       setActiveWorkspaceTab(nextTab?.id || 'home')
     }
-    setWorkspaceTabs((tabs) => tabs.filter((tab) => tab.id !== id))
-  }, [activeWorkspaceTab, workspaceTabs])
+    if (closingWorkspaceTabs.current.has(id)) return
+
+    const tabElement = workspaceNavRef.current?.querySelector(`[data-workspace-tab-id="${id}"]`)
+    const finishClose = () => {
+      closingWorkspaceTweens.current.delete(id)
+      closingWorkspaceTabs.current.delete(id)
+      setWorkspaceTabs((tabs) => tabs.filter((tab) => tab.id !== id))
+    }
+
+    if (!tabElement || reduceMotion) {
+      finishClose()
+      return
+    }
+
+    closingWorkspaceTabs.current.add(id)
+    const tween = gsap.to(tabElement, {
+      autoAlpha: 0,
+      scaleX: 0.92,
+      transformOrigin: 'left center',
+      duration: 0.17,
+      ease: 'power2.in',
+      onComplete: finishClose,
+    })
+    closingWorkspaceTweens.current.set(id, tween)
+  }, [activeWorkspaceTab, reduceMotion, workspaceTabs])
 
   const handleChooseModule = () => {
     setActiveWorkspaceTab('home')
-    if (!newModuleIconRef.current) return
+    if (reduceMotion || !newModuleIconRef.current) return
     gsap.killTweensOf(newModuleIconRef.current)
     gsap.fromTo(newModuleIconRef.current,
       { rotation: -90, scale: 0.72 },
-      { rotation: 0, scale: 1, duration: 0.36, ease: 'back.out(2)', clearProps: 'transform' },
+      { rotation: 0, scale: 1, duration: 0.34, ease: 'back.out(1.7)', clearProps: 'transform' },
     )
   }
 
@@ -274,13 +346,19 @@ export default function Launcher() {
               const ModuleIcon = getModuleIcon(tab.moduleKey)
               const isActive = activeWorkspaceTab === tab.id
               return (
-                <div key={tab.id} className={`launcher-workspace-tab-item${isActive ? ' is-active' : ''}`}>
+                <div
+                  key={tab.id}
+                  data-workspace-tab-id={tab.id}
+                  className={`launcher-workspace-tab-item${isActive ? ' is-active' : ''}`}
+                >
                   <button
                     type="button"
                     aria-current={isActive ? 'page' : undefined}
                     className={`launcher-workspace-tab${isActive ? ' is-active' : ''}`}
                     title={tab.title}
-                    onClick={() => setActiveWorkspaceTab(tab.id)}
+                    onClick={() => {
+                      if (!closingWorkspaceTabs.current.has(tab.id)) setActiveWorkspaceTab(tab.id)
+                    }}
                   >
                     <ModuleIcon aria-hidden="true" />
                     <span>{tab.title}</span>
@@ -303,115 +381,120 @@ export default function Launcher() {
             type="button"
             className="launcher-workspace-new"
             title="Elegir otro módulo"
-            aria-label="Volver al inicio para elegir otro módulo"
+            aria-label="Elegir otro módulo"
             onClick={handleChooseModule}
           >
             <Plus ref={newModuleIconRef} aria-hidden="true" />
-            <span>Nuevo módulo</span>
           </button>
         </nav>
 
-        <div className="launcher-workspace-panel">
+        <div ref={workspacePanelRef} className="launcher-workspace-panel">
           <motion.div
             className="launcher-home-panel"
             style={{ display: activeWorkspaceTab === 'home' ? 'block' : 'none' }}
-            initial={{ opacity: 0, y: 10, scale: 0.985 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 10, scale: 0.985 }}
             animate={exitState}
             transition={{
-              duration: isExiting ? 0.26 : 0.48,
+              duration: reduceMotion ? 0 : isExiting ? 0.26 : 0.48,
               ease: isExiting ? [0.4, 0, 1, 1] : EASE,
             }}
             onAnimationComplete={() => {
               if (isExiting) signOut()
             }}
           >
-            {isMobile ? (
-              <MobileHub
-                profile={profile}
-                modules={orderedModules}
-                onOpen={handleOpenModule}
-                onSignOut={() => setIsExiting(true)}
-                canAdmin={profile?.role === 'admin'}
-                roleLabel={roleLabel}
-                onAdminNav={stopEntry}
-              />
-            ) : (
-              <div className="launcher-desktop-shell">
-                {/* Aerea del predio como fondo. Es decorativa: aria-hidden y sin
-                    pointer-events, para que no se cruce con lectores ni con clicks. */}
-                <div className="launcher-photo" aria-hidden>
-                  <img src="/predio-alas.webp" alt="" decoding="async" />
-                </div>
-
-                <motion.header
-                  className="launcher-brand"
-                  initial={{ opacity: 0, y: -18 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.7, ease: EASE, delay: 0.08 }}
-                >
-                  <img src="/alas_logo.png" alt="ALAS" />
-                </motion.header>
-
-                <motion.div
-                  className="launcher-hello"
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ duration: 0.7, ease: EASE, delay: 0.16 }}
-                >
-                  <h1 className="launcher-hello-title">
-                    <span>{saludo},</span> <b>{nombreCorto}</b>
-                  </h1>
-                  <small className="launcher-hello-role"><i aria-hidden />{roleLabel}</small>
-                </motion.div>
-
-                <main className="launcher-orbit-stage">
-                  {modulesLoading ? null : modules.length === 0 ? (
-                    <motion.div
-                      className="launcher-empty-state"
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.45, ease: EASE }}
-                    >
-                      <strong>Sin módulos asignados</strong>
-                      <span>Pedí acceso al administrador.</span>
-                    </motion.div>
-                  ) : (
-                    <CircularLauncher
-                      modules={orderedModules}
-                      onOpen={handleOpenModule}
-                      editMode={hubEditMode}
-                      onOrderChange={setPendingOrder}
-                    />
-                  )}
-                </main>
-
-                <ProjectsSidebar
-                  open={sidebarOpen}
-                  setOpen={setSidebarOpen}
-                  roleLabel={roleLabel}
-                  editMode={hubEditMode}
-                  onStartEdit={() => setHubEditMode(true)}
-                  onSaveEdit={handleSaveHubOrder}
-                  onCancelEdit={handleCancelHubOrder}
-                  onSignOut={() => setIsExiting(true)}
-                  onAdminNav={stopEntry}
-                />
-
-                <CommandPalette
-                  open={commandOpen}
-                  onClose={() => setCommandOpen(false)}
-                  onRequestOpen={() => setCommandOpen(true)}
+            <div
+              className="launcher-workspace-home-content"
+              data-workspace-active={activeWorkspaceTab === 'home'}
+            >
+              {isMobile ? (
+                <MobileHub
+                  profile={profile}
                   modules={orderedModules}
                   onOpen={handleOpenModule}
+                  onSignOut={() => setIsExiting(true)}
+                  canAdmin={profile?.role === 'admin'}
+                  roleLabel={roleLabel}
+                  onAdminNav={stopEntry}
                 />
-              </div>
-            )}
+              ) : (
+                <div className="launcher-desktop-shell">
+                  {/* Aerea del predio como fondo. Es decorativa: aria-hidden y sin
+                      pointer-events, para que no se cruce con lectores ni con clicks. */}
+                  <div className="launcher-photo" aria-hidden>
+                    <img src="/predio-alas.webp" alt="" decoding="async" />
+                  </div>
+
+                  <motion.header
+                    className="launcher-brand"
+                    initial={reduceMotion ? false : { opacity: 0, y: -18 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: reduceMotion ? 0 : 0.7, ease: EASE, delay: reduceMotion ? 0 : 0.08 }}
+                  >
+                    <img src="/alas_logo.png" alt="ALAS" />
+                  </motion.header>
+
+                  <motion.div
+                    className="launcher-hello"
+                    initial={reduceMotion ? false : { opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ duration: reduceMotion ? 0 : 0.7, ease: EASE, delay: reduceMotion ? 0 : 0.16 }}
+                  >
+                    <h1 className="launcher-hello-title">
+                      <span>{saludo},</span> <b>{nombreCorto}</b>
+                    </h1>
+                    <small className="launcher-hello-role"><i aria-hidden />{roleLabel}</small>
+                  </motion.div>
+
+                  <main className="launcher-orbit-stage">
+                    {modulesLoading ? null : modules.length === 0 ? (
+                      <motion.div
+                        className="launcher-empty-state"
+                        initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: reduceMotion ? 0 : 0.45, ease: EASE }}
+                      >
+                        <strong>Sin módulos asignados</strong>
+                        <span>Pedí acceso al administrador.</span>
+                      </motion.div>
+                    ) : (
+                      <CircularLauncher
+                        modules={orderedModules}
+                        onOpen={handleOpenModule}
+                        editMode={hubEditMode}
+                        onOrderChange={setPendingOrder}
+                      />
+                    )}
+                  </main>
+
+                  <ProjectsSidebar
+                    open={sidebarOpen}
+                    setOpen={setSidebarOpen}
+                    roleLabel={roleLabel}
+                    editMode={hubEditMode}
+                    onStartEdit={() => setHubEditMode(true)}
+                    onSaveEdit={handleSaveHubOrder}
+                    onCancelEdit={handleCancelHubOrder}
+                    onSignOut={() => setIsExiting(true)}
+                    onAdminNav={stopEntry}
+                  />
+
+                  <CommandPalette
+                    open={commandOpen}
+                    onClose={() => setCommandOpen(false)}
+                    onRequestOpen={() => setCommandOpen(true)}
+                    modules={orderedModules}
+                    onOpen={handleOpenModule}
+                  />
+                </div>
+              )}
+            </div>
           </motion.div>
 
           {workspaceTabs.map((tab) => (
             <iframe
               key={tab.id}
               className="launcher-module-frame"
+              data-workspace-active={activeWorkspaceTab === tab.id}
               title={tab.title}
               src={tab.src}
               onLoad={(event) => handleModuleFrameLoad(event, tab.id)}
@@ -424,7 +507,20 @@ export default function Launcher() {
         </div>
       </div>
 
-      {pendingOpenCount > 0 && <div className="launcher-workspace-loading" role="status">Preparando módulo…</div>}
+      <AnimatePresence>
+        {pendingOpenCount > 0 && (
+          <motion.div
+            className="launcher-workspace-loading"
+            role="status"
+            initial={reduceMotion ? false : { opacity: 0, y: 8, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 6, scale: 0.98 }}
+            transition={{ duration: reduceMotion ? 0 : 0.2, ease: EASE }}
+          >
+            Preparando módulo…
+          </motion.div>
+        )}
+      </AnimatePresence>
       <AnimatePresence>
         {workspaceNotice && (
           <motion.div
@@ -433,7 +529,7 @@ export default function Launcher() {
             initial={{ opacity: 0, y: 12, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.98 }}
-            transition={{ duration: 0.2, ease: EASE }}
+            transition={{ duration: reduceMotion ? 0 : 0.2, ease: EASE }}
           >
             <AlertCircle className="launcher-launch-notice-icon" aria-hidden="true" />
             <span>{workspaceNotice.message}</span>

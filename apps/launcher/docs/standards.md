@@ -379,45 +379,9 @@ h1, h2, h3, .display {
 
 ---
 
-## 9. Volver al menú
+## 9. Navegación entre módulos
 
-### Patrón estándar (vanilla JS)
-
-```html
-<!-- En el sidebar o navbar -->
-<a
-  href="https://launcher-tawny.vercel.app"
-  class="btn-volver"
-  title="Volver al Launcher ALAS"
-  onclick="alasGoToLauncher(event)"
->
-  <!-- ícono SVG inline aquí -->
-  Menú principal
-</a>
-```
-
-```js
-function alasGoToLauncher(e) {
-  if (e) e.preventDefault();   // SIEMPRE — bloquea el href aunque haya return false
-
-  var url = (window.ALAS_SSO_CONFIG && window.ALAS_SSO_CONFIG.launcherUrl)
-    ? window.ALAS_SSO_CONFIG.launcherUrl
-    : 'https://launcher-tawny.vercel.app';
-
-  if (window.ALASTransition) {
-    ALASTransition.exitToLauncher(url);
-  } else {
-    window.location.href = url;   // fallback sin transición
-  }
-}
-```
-
-### Reglas
-
-1. **Siempre `e.preventDefault()`** si el elemento es `<a href>`. Sin esto, el href navega antes de que termine la animación de 420ms y la transición no se ve.
-2. Leer la URL desde `ALAS_SSO_CONFIG.launcherUrl` — no hardcodear, permite dev/prod.
-3. Siempre tener fallback a `window.location.href` por si ALASTransition no cargó.
-4. Verificar con el patrón "Botón B aislado" si la transición parece no funcionar (ver §2).
+El Launcher muestra los módulos abiertos en pestañas superiores. No agregues un botón "Volver al Launcher" ni un enlace al menú principal en la barra lateral de los módulos; el usuario cambia de módulo desde esas pestañas. Conserva los retornos automáticos que necesite el flujo de sesión expirada o acceso no autorizado.
 
 ---
 
@@ -523,7 +487,7 @@ window.AlasAuthClient.auditAction('eliminar_item', 'ID: ' + itemId);
       }
     }, 30000);
 
-    // Función global para volver al launcher
+    // Función global para redirecciones automáticas de sesión, no para un botón lateral.
     function alasGoToLauncher(e) {
       if (e) e.preventDefault();
       var url = (window.ALAS_SSO_CONFIG && window.ALAS_SSO_CONFIG.launcherUrl)
@@ -589,10 +553,8 @@ Antes de aprobar un módulo nuevo como parte del ecosistema ALAS:
 
 ### Navegación
 
-- [ ] Botón "Volver al menú" presente en sidebar / navbar
-- [ ] Usa `ALASTransition.exitToLauncher(url)` con `e.preventDefault()`
-- [ ] URL leída desde `ALAS_SSO_CONFIG.launcherUrl` (no hardcodeada)
-- [ ] Fallback a `window.location.href` si ALASTransition no está disponible
+- [ ] Sin botón lateral redundante para volver al Launcher
+- [ ] Retornos automáticos por sesión expirada conservados
 
 ### Rendimiento visual
 

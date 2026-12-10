@@ -236,15 +236,15 @@ ALASTransition.exitToLauncher(url)                  // anima salida hacia derech
 | Proyecto | Script | Root | `enterProject()` | `exitToLauncher()` |
 |---|---|---|---|---|
 | **CajaVenta pedidos** | `/js/alas-transition.js` | `#layout-root` | `alas-layout.js` post-render | intercepta `<a>` sidebar |
-| **CajaVenta dashboard** | `/js/alas-transition.js` | `.dashboard-card` | `DOMContentLoaded` | intercepta `#btnSidebarHome` |
-| **Calendario** | `alas-transition.js` (raíz) | `.app-container` | fin de `bootstrap()` en `app-boot.js` | `alasGoToLauncher()` en botones |
+| **CajaVenta dashboard** | `/js/alas-transition.js` | `.dashboard-card` | `DOMContentLoaded` | retorno automático por sesión; cambio de módulo desde pestañas del Launcher |
+| **Calendario** | `alas-transition.js` (raíz) | `.app-container` | fin de `bootstrap()` en `app-boot.js` | retorno automático por sesión |
 
 ### Receta para futuros proyectos
 1. Copiar `alas-transition.js` al proyecto
 2. Cargar antes de `sso-config.js`: `<script src="/js/alas-transition.js"></script>`
 3. Llamar `ALASTransition.init({ root: '.contenedor-principal' })`
 4. Llamar `ALASTransition.enterProject()` cuando el contenido esté listo
-5. En botón "Volver": `ALASTransition.exitToLauncher(launcherUrl)`
+5. Conserva `ALASTransition.exitToLauncher(launcherUrl)` para retornos automáticos de sesión; el módulo no agrega un botón lateral para cambiar al Launcher.
 
 ### Garantías del bridge
 - No toca SSO, tokens, Supabase ni lógica de negocio
