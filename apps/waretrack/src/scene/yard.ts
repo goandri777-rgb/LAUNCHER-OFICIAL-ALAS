@@ -620,6 +620,14 @@ export const FACTORY_LEVEL = 5;
 export const propLevel = (p: PlanProp) => (p.kind === 'fabrica' ? p.level ?? FACTORY_LEVEL : 0);
 export const factoryApron = (d: number) => Math.min(24, Math.max(Math.min(14, d - 10), d * 0.45));
 /** Rectángulo (mundo) que ocupa un elemento del predio. */
+/** Rectángulo que encierran las murallas (al menos una horizontal y una vertical), o null. Adentro el piso es gris
+ *  y las calles también (pedidos del usuario, 9 y 10 dic 2026). */
+export function enclosure(plan: SitePlan): Box | null {
+  const wb = (plan.props ?? []).filter(p => p.kind === 'muralla').map(propBox);
+  if (wb.length < 2 || !wb.some(b => b.x1 - b.x0 > b.z1 - b.z0) || !wb.some(b => b.z1 - b.z0 > b.x1 - b.x0)) return null;
+  const e = { x0: Math.min(...wb.map(b => b.x0)) + 0.4, x1: Math.max(...wb.map(b => b.x1)) - 0.4, z0: Math.min(...wb.map(b => b.z0)) + 0.4, z1: Math.max(...wb.map(b => b.z1)) - 0.4 };
+  return e.x1 - e.x0 > 20 && e.z1 - e.z0 > 20 ? e : null;
+}
 export function propBox(p: PlanProp): Box { const w = p.rot90 ? p.d : p.w, d = p.rot90 ? p.w : p.d; return { x0: p.x - w / 2, x1: p.x + w / 2, z0: p.z - d / 2, z1: p.z + d / 2 }; }
 /** Huecos de la muralla donde la cruza una calle (en su eje, desde el centro): ahí va el portón. */
 export function wallGaps(p: PlanProp, plan: SitePlan): [number, number][] {

@@ -2,6 +2,7 @@
  * Paleta cerrada y materiales PLANOS: sin texturas, rugosidad 0,85, metal 0. Las formas se marcan con relieve real
  * (nervaduras, escalones, remates redondeados), no con dibujos en una textura.
  * Piloto: solo Luque-Sanber (WH-02). Cuando el usuario lo apruebe se extiende a Central y Fábrica (TOY_SITES).
+ * Pisos, patios y calles: GRISES (pedido del usuario, 10 dic 2026), nunca celeste.
  * Reglas del usuario que siguen vigentes: sin árboles, pasto, edificios de fondo, estacionamientos, personas ni logos
  * en los edificios. */
 import type { Warehouse } from '../domain/types';
@@ -19,8 +20,6 @@ export const TP = {
   /** techo liso */ roof: '#2C66EC',
   /** escalón de la cumbrera (lucernario corrido) */ roofStep: '#2257D6',
   /** blanco luminoso: fachada de muelles, remates */ white: '#FBFCFF',
-  /** celeste muy claro: terreno del predio */ sky: '#E6EFFB',
-  /** gris azulado claro: patio y asfalto */ yard: '#D5DFEC',
   /** piso interior */ floor: '#EEF2F8',
   /** hoja del portón seccional y sus juntas */ door: '#E6ECF5', doorGroove: '#C3CEDF',
   /** madera del pallet */ wood: '#D8A46A',

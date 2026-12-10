@@ -22,7 +22,7 @@ import { MapTag, TagStat } from './tag';
 import { factoryStock } from '../domain/factory';
 import { blueWallTex, brickTex, metalRoofTex, whiteWallTex } from './textures';
 import { useEffect, useMemo, useRef } from 'react';
-import { CROSS, DOCK_GAP, END_IN, K, ROAD_Z, TOY, factoryApron, mainProf, propBox, propLevel, propName, propRot, rounded, siteGeo, toLocal, toWorld, wallGaps } from './yard';
+import { CROSS, DOCK_GAP, END_IN, K, ROAD_Z, TOY, enclosure, factoryApron, mainProf, propLevel, propName, propRot, rounded, siteGeo, toLocal, toWorld, wallGaps } from './yard';
 import { DockCanopy, GableRoof, PITCH, WaterTower } from './architecture';
 
 const GLASS = '#86ABF5', SLAB = '#F6F8FC';
@@ -31,11 +31,9 @@ const GLASS = '#86ABF5', SLAB = '#F6F8FC';
 export function Props({ plan, pins = false, mode = 'real', ds }: { plan: SitePlan; pins?: boolean; mode?: 'demo' | 'real'; ds?: Dataset }) {
   const ps = plan.props ?? []; if (!ps.length) return null;
   // piso gris dentro de las murallas (pedido del usuario, 9 dic 2026): el rectángulo que encierran; afuera queda blanco
-  const wb = ps.filter(p => p.kind === 'muralla').map(propBox);
-  const enc = wb.length >= 2 && wb.some(b => b.x1 - b.x0 > b.z1 - b.z0) && wb.some(b => b.z1 - b.z0 > b.x1 - b.x0)
-    ? { x0: Math.min(...wb.map(b => b.x0)) + 0.4, x1: Math.max(...wb.map(b => b.x1)) - 0.4, z0: Math.min(...wb.map(b => b.z0)) + 0.4, z1: Math.max(...wb.map(b => b.z1)) - 0.4 } : null;
+  const enc = enclosure(plan);
   return <>
-    {enc && enc.x1 - enc.x0 > 20 && enc.z1 - enc.z0 > 20 && <mesh position={[(enc.x0 + enc.x1) / 2, 0.006, (enc.z0 + enc.z1) / 2]} rotation={[-Math.PI / 2, 0, 0]} scale={[enc.x1 - enc.x0, enc.z1 - enc.z0, 1]} receiveShadow userData={{ noMerge: true }}>
+    {enc && <mesh position={[(enc.x0 + enc.x1) / 2, 0.006, (enc.z0 + enc.z1) / 2]} rotation={[-Math.PI / 2, 0, 0]} scale={[enc.x1 - enc.x0, enc.z1 - enc.z0, 1]} receiveShadow userData={{ noMerge: true }}>
       <planeGeometry args={[1, 1]} /><meshLambertMaterial color="#DCDFE4" />
     </mesh>}
     <Batch>{[...ps].sort((a, b) => Number(b.kind === 'pasto') - Number(a.kind === 'pasto')).map(p => (

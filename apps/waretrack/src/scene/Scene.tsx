@@ -30,7 +30,7 @@ import { Blob, Bollard, Box, Cyl, Dumpster, ForkliftModel, PAL, PalletModel, Pin
 import { type DockState, dockStateOf, PHASE_LABEL, SIM, depotFade, depotNow, isRest, opForklifts, restBlending, restW, simNow, transitSim, transitsOf, truckDrive, truckSim, useSimPlaying } from './sim';
 import { MapTag, TagStat } from './tag';
 import { Warehouse as WarehouseIcon } from 'lucide-react';
-import { DOCK_GAP, K, yardD, CROSS, CROSS_W, ROAD_Z, SITE_BACK, TOWER_DX, TOWER_DZ, lotSides, TOY, WALK, mainProf, planOf, poseOn, propBox, roundIsland, roundPave, siteBoxes, siteGeo, toWorld, transitRoute, type Box as SiteBox, type SiteGeo } from './yard';
+import { DOCK_GAP, K, enclosure, yardD, CROSS, CROSS_W, ROAD_Z, SITE_BACK, TOWER_DX, TOWER_DZ, lotSides, TOY, WALK, mainProf, planOf, poseOn, propBox, roundIsland, roundPave, siteBoxes, siteGeo, toWorld, transitRoute, type Box as SiteBox, type SiteGeo } from './yard';
 import { DockCanopy, GableRoof, WaterTower, roofRise, styleOf } from './architecture';
 import { PerfProbe } from './perf';
 import { RoundedBoxGeometry } from 'three-stdlib';
@@ -55,7 +55,7 @@ export interface SceneProps {
  * racks quedan a escala real para que entren en los pasillos. */
 /* Paleta maqueta (5 dic 2026): azul intenso para edificios, blanco para fachadas, gris muy claro para el pavimento,
  * amarillo para autoelevadores y demarcación. Sin negros dominantes. */
-const C = { rack: '#2F62D6', beam: '#F59E2E', dim: '#DCE2EA', yellow: '#F7C21B', road: '#A9B0BB', walk: '#F9FAFC', ground: '#F2F4F8', lot: '#DCDFE4', yard: '#D3D7DD' }; // terreno y patio grises alrededor de los almacenes (pedido 9 dic 2026)
+const C = { rack: '#2F62D6', beam: '#F59E2E', dim: '#DCE2EA', yellow: '#F7C21B', road: '#A9B0BB', walk: '#F9FAFC', /** vereda dentro de las murallas: gris */ walkIn: '#C3C8CF', ground: '#F2F4F8', lot: '#DCDFE4', yard: '#D3D7DD' }; // terreno y patio grises alrededor de los almacenes (pedido 9 dic 2026)
 const BLUE = '#3A6CE0', WHITE = '#F5F7FB';
 const RANK: StockStatus[] = ['CRITICO', 'SOBRESTOCK', 'SIN_MOVIMIENTO', 'BAJA', 'ALTA', 'NORMAL', 'SIN_HISTORIAL'];
 const worst = (a: StockStatus, b: StockStatus) => (RANK.indexOf(a) <= RANK.indexOf(b) ? a : b);
@@ -514,7 +514,10 @@ function StaticForklift({ f, pos, rot, sel, onSel }: { f: ForkliftT; pos: [numbe
 /* ───────── Un depósito ───────── */
 function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: Warehouse; detail: boolean; actors: boolean; g: SiteGeo; forkMap: Map<string, string>; baked: boolean }) {
   const { ds } = p; const wh = W.id; const b = W.layout.building; const yard = { ...W.layout.yard, d: yardD(W) }; const demo = ds.mode === 'demo'; const lo = !detail; const FL = floorLift(W.layout);
-  const toy = isToy(W); const lotC = toy ? TP.sky : C.lot, yardC = toy ? TP.yard : C.yard;
+  // dentro de las murallas: cordones grises y sin línea de pare blanca (la calle interna es toda gris, pedido del usuario)
+  const inEnc = useMemo(() => { const e = enclosure(planOf(ds)); return !!e && g.x > e.x0 && g.x < e.x1 && g.z > e.z0 && g.z < e.z1; }, [ds, g.x, g.z]);
+  const curbC = inEnc ? C.walkIn : '#F7F9FC';
+  const lotC = C.lot, yardC = C.yard; // terreno y patio GRISES también en el estilo juguete (pedido del usuario, 10 dic 2026: nada de celeste)
   const zones = useMemo(() => ds.zones.filter(z => z.warehouseId === wh), [ds.zones, wh]);
   const interior = detail && p.interior; const roadZl = g.rz; const hwl = g.prof.hw; const gx = g.gx; const yf = b.d / 2 + yard.d;
   const slots = useMemo<PSlot[]>(() => {
@@ -568,9 +571,9 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
         {/* terreno del predio = el recuadro punteado del plano: tono propio y cordón en todo el borde, así lo que se apoya
             en él en el plano (una muralla, otro elemento) se ve apoyado también en 3D (6 dic 2026) */}
         <Plane p={[lcx, 0.012, (yf - b.d / 2 - SITE_BACK) / 2]} s={[lw, yf + b.d / 2 + SITE_BACK]} color={lotC} lam />
-        {[lx0 + 0.25, lx1 - 0.25].map(x => <Round key={'lt' + x} p={[x, 0.2, (yf - b.d / 2 - SITE_BACK) / 2]} s={[0.5, 0.4, yf + b.d / 2 + SITE_BACK]} rad={0.16} color="#F7F9FC" cast={false} />)}
-        <Round p={[lcx, 0.2, -b.d / 2 - SITE_BACK + 0.25]} s={[lw, 0.4, 0.5]} rad={0.16} color="#F7F9FC" cast={false} />
-        {fronts.map(([a, e]) => <Round key={'lf' + a} p={[(a + e) / 2, 0.2, yf + 0.3]} s={[e - a, 0.4, 0.5]} rad={0.16} color="#F7F9FC" cast={false} />)}
+        {[lx0 + 0.25, lx1 - 0.25].map(x => <Round key={'lt' + x} p={[x, 0.2, (yf - b.d / 2 - SITE_BACK) / 2]} s={[0.5, 0.4, yf + b.d / 2 + SITE_BACK]} rad={0.16} color={curbC} cast={false} />)}
+        <Round p={[lcx, 0.2, -b.d / 2 - SITE_BACK + 0.25]} s={[lw, 0.4, 0.5]} rad={0.16} color={curbC} cast={false} />
+        {fronts.map(([a, e]) => <Round key={'lf' + a} p={[(a + e) / 2, 0.2, yf + 0.3]} s={[e - a, 0.4, 0.5]} rad={0.16} color={curbC} cast={false} />)}
         <Plane p={[0, 0.03, b.d / 2 + yard.d / 2]} s={[yard.w, yard.d]} color={yardC} lam /> {/* liso, sin grilla de baldosas: la grilla daba aspecto de foto/plano (9 dic 2026) */}
         <Plane p={[gx, 0.025, (yf + roadZl - hwl) / 2]} s={[9, roadZl - hwl - yf + 0.2]} color={yardC} lam />
         {Array.from({ length: W.layout.docks }).map((_, i) => { const x = dockX(W.layout, i);
@@ -578,11 +581,11 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
         {/* franja peatonal amarilla frente a los muelles, flechas de circulación y línea de pare */}
         {!lo && Array.from({ length: Math.floor(b.w / 1.2) }).map((_, i) => <Box key={'hz' + i} p={[-b.w / 2 + 0.6 + i * 1.2, 0.046, b.d / 2 + 0.5]} s={[0.55, 0.02, 0.5]} color={C.yellow} cast={false} recv={false} />)}
         {!lo && [[gx - 1.6, yf - 8, Math.PI], [gx + 1.6, yf - 8, 0]].map(([x, z, r], i) => <Plane key={'ar' + i} p={[x, 0.05, z]} s={[1.4, 2.8]} r={[-Math.PI / 2, 0, r]} map={arrowTex()} opacity={0.95} />)}
-        <Box p={[gx, 0.046, yf - 1.4]} s={[8.6, 0.02, 0.3]} color="#FFFFFF" cast={false} recv={false} />
+        {!inEnc && <Box p={[gx, 0.046, yf - 1.4]} s={[8.6, 0.02, 0.3]} color="#FFFFFF" cast={false} recv={false} />}
         {[0, 1, 2].map(i => <group key={'fp' + i}>{[-1, 1].map(s => <Box key={s} p={[parkX(i) + s * 1.05, 0.045, parkZ]} s={[0.12, 0.02, 3.6]} color={C.yellow} cast={false} recv={false} />)}</group>)}
         {/* límite del patio: cordón bajo y macizo (estilo maqueta; el cerco translúcido con postes se veía fotográfico) */}
-        {[-1, 1].map(s => <Round key={'fn' + s} p={[s * (yard.w / 2 + 0.4), 0.3, b.d / 2 + yard.d / 2]} s={[0.5, 0.6, yard.d]} rad={0.24} color="#F7F9FC" />)}
-        {[[-yard.w / 2, gx - 4.6], [gx + 4.6, yard.w / 2]].filter(([a, b2]) => b2 - a > 1).map(([a, b2]) => <Round key={'cf' + a} p={[(a + b2) / 2, 0.3, yf + 0.3]} s={[b2 - a, 0.6, 0.5]} rad={0.24} color="#F7F9FC" />)}
+        {[-1, 1].map(s => <Round key={'fn' + s} p={[s * (yard.w / 2 + 0.4), 0.3, b.d / 2 + yard.d / 2]} s={[0.5, 0.6, yard.d]} rad={0.24} color={curbC} />)}
+        {[[-yard.w / 2, gx - 4.6], [gx + 4.6, yard.w / 2]].filter(([a, b2]) => b2 - a > 1).map(([a, b2]) => <Round key={'cf' + a} p={[(a + b2) / 2, 0.3, yf + 0.3]} s={[b2 - a, 0.6, 0.5]} rad={0.24} color={curbC} />)}
         {/* residuos y pallets vacíos (equipamiento, no stock). Autos y estacionamiento del personal quitados a pedido (6 dic 2026) */}
         {!lo && <>
           <Dumpster p={[b.w / 2 - 3, 0, -b.d / 2 - 3]} />
@@ -737,6 +740,15 @@ function Streets({ plan, geo }: { plan: SitePlan; geo: Record<string, SiteGeo> }
   const dashes = (z: number) => keep(noDash).flatMap(([a, b]) => Array.from({ length: Math.max(0, Math.floor((b - a - 8) / 6) + 1) }, (_, i) => ({ x: a + 5.5 + i * 6, z })));
   const gates = Object.values(geo).filter(g => g.street === 'main').map(g => [g.gate.x - 13, g.gate.x + 13] as [number, number]);
   const median = four ? keep([...gates, ...arms.map(a => [a.c.x - CROSS.hw - 6, a.c.x + CROSS.hw + 6] as [number, number]), ...rounds.map(c => [c.x - pave - 1, c.x + pave + 1] as [number, number])]).filter(([a, b]) => b - a > 3) : [];
+  // dentro de las murallas la calle es TODA gris: sin líneas blancas, sin cebra y con veredas grises (pedido del usuario, 10 dic 2026)
+  const enc = enclosure(plan);
+  /** distancia desde el eje de la principal a la que el brazo entra al recinto (Infinity si no entra) y a la que sale */
+  const encSpan = (x: number, s: number): [number, number] => {
+    if (!enc || x <= enc.x0 || x >= enc.x1) return [Infinity, Infinity];
+    const a = s > 0 ? enc.z0 - ROAD_Z : ROAD_Z - enc.z1, b = s > 0 ? enc.z1 - ROAD_Z : ROAD_Z - enc.z0; return b > Math.max(0, a) ? [Math.max(0, a), b] : [Infinity, Infinity];
+  };
+  /** parte [u0, u1] en tramos de afuera / de adentro del recinto */
+  const split = (u0: number, u1: number, [i0, i1]: [number, number]) => [[u0, Math.min(u1, i0), false], [Math.max(u0, i0), Math.min(u1, i1), true], [Math.max(u0, i1), u1, false]].filter(([a, b]) => (b as number) - (a as number) > 0.05) as [number, number, boolean][];
   const armStart = (c: PlanCross) => (c.round ? Math.sqrt(pave * pave - CROSS.hw * CROSS.hw) - 0.5 : hw - 0.3);
   const walkStart = (c: PlanCross) => (c.round ? Math.sqrt(pave * pave - (CROSS.hw + WALK) ** 2) + 0.4 : hw + WALK + 1.3);
   return <Batch>
@@ -755,12 +767,13 @@ function Streets({ plan, geo }: { plan: SitePlan; geo: Record<string, SiteGeo> }
       <Cyl p={[c.x, 0.22, ROAD_Z]} r={isl} h={0.36} color="#D6DBE3" seg={48} />
     </group>)}
     {arms.map(({ c, s, len }) => { const a0 = armStart(c), w0 = walkStart(c), zc = c.round ? w0 + 2.5 : hw + 2.3;
+      const sp = encSpan(c.x, s); const out = (u: number, r = 0) => u + r < sp[0] || u - r > sp[1];
       return <group key={c.id + s}>
         <Plane p={[c.x, 0.02, ROAD_Z + s * (a0 + len) / 2]} s={[CROSS_W, len - a0]} map={roadTex} color={C.road} lam />
-        {[-1, 1].map(k => <Box key={'v' + k} p={[c.x + k * (CROSS.hw + WALK / 2), 0.09, ROAD_Z + s * (w0 + len) / 2]} s={[WALK, 0.18, len - w0]} color={C.walk} cast={false} />)}
-        {[-1, 1].map(k => <Box key={'eb' + k} p={[c.x + k * (CROSS.hw - 0.5), 0.05, ROAD_Z + s * (w0 + len) / 2]} s={[0.2, 0.02, len - w0]} color="#FFFFFF" cast={false} recv={false} />)}
-        {[-3, -1.5, 0, 1.5, 3].map(x => <Box key={'zc' + x} p={[c.x + x, 0.05, ROAD_Z + s * zc]} s={[0.8, 0.02, 2.6]} color="#FFFFFF" cast={false} recv={false} />)}
-        {Array.from({ length: Math.max(0, Math.floor((len - zc - 10) / 6) + 1) }).map((_, i) => <Box key={'e' + i} p={[c.x, 0.05, ROAD_Z + s * (zc + 4.4 + i * 6)]} s={[0.22, 0.02, 3]} color="#FFFFFF" cast={false} recv={false} />)}
+        {split(w0, len, sp).flatMap(([a, b, inn]) => [-1, 1].map(k => <Box key={'v' + k + a} p={[c.x + k * (CROSS.hw + WALK / 2), 0.09, ROAD_Z + s * (a + b) / 2]} s={[WALK, 0.18, b - a]} color={inn ? C.walkIn : C.walk} cast={false} />))}
+        {split(w0, len, sp).filter(([, , inn]) => !inn).flatMap(([a, b]) => [-1, 1].map(k => <Box key={'eb' + k + a} p={[c.x + k * (CROSS.hw - 0.5), 0.05, ROAD_Z + s * (a + b) / 2]} s={[0.2, 0.02, b - a]} color="#FFFFFF" cast={false} recv={false} />))}
+        {out(zc, 1.3) && [-3, -1.5, 0, 1.5, 3].map(x => <Box key={'zc' + x} p={[c.x + x, 0.05, ROAD_Z + s * zc]} s={[0.8, 0.02, 2.6]} color="#FFFFFF" cast={false} recv={false} />)}
+        {Array.from({ length: Math.max(0, Math.floor((len - zc - 10) / 6) + 1) }).map((_, i) => zc + 4.4 + i * 6).filter(u => out(u, 1.5)).map(u => <Box key={'e' + u} p={[c.x, 0.05, ROAD_Z + s * u]} s={[0.22, 0.02, 3]} color="#FFFFFF" cast={false} recv={false} />)}
       </group>; })}
   </Batch>;
 }
