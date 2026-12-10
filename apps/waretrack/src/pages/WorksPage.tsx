@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { Plus, Download } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useStore, useUser } from '../data/store';
 import { saveWork, uid, withAudit } from '../domain/ops';
 import { can, iso } from '../domain/calc';
 import type { WorkOrder, WorkStatus, WarehouseId, Employee, Truck, Forklift } from '../domain/types';
 import { WORK_CATEGORIES, WORK_STATUS } from '../domain/types';
-import { exportXlsx } from '../data/importers';
 import { Btn, Card, Field, Modal, Pill, Table, inputCls, td, whName, fdate, Empty, Seg } from '../ui/kit';
 import { PageHead } from '../ui/Shell';
 
@@ -17,11 +16,10 @@ export function WorksPage() {
   const [edit, setEdit] = useState<Partial<WorkOrder> | null>(null); const [day, setDay] = useState<'hoy' | 'todos'>('todos');
   const list = ds.works.filter(w => (scope === 'ALL' || w.warehouseId === scope) && (day === 'todos' || w.date === iso(new Date())));
   const emp = (id: string | null) => ds.employees.find(e => e.id === id)?.name ?? '—';
-  const exp = () => exportXlsx('trabajos.xlsx', [{ name: 'Trabajos', rows: list.map(w => ({ Número: w.number, Fecha: w.date, Depósito: whName(w.warehouseId), Categoría: w.category, Descripción: w.description, Sector: ds.zones.find(z => z.id === w.zoneId)?.name ?? '', Responsable: emp(w.responsibleId), Personal: w.assignedIds.map(emp).join(', '), Prioridad: w.priority, Inicio: w.start ?? '', Fin: w.end ?? '', Estado: WORK_STATUS[w.status], Observaciones: w.notes })) }]);
   return (
     <div className="space-y-4 p-5">
       <PageHead title="Trabajos operativos" sub={`Recepción, control, reposición, ordenamiento, mantenimiento, limpieza, basura y más · ${whName(scope)}`}
-        right={<><Btn onClick={exp}><Download size={15} />Exportar</Btn>{can(u, 'trabajos') && <Btn kind="primary" onClick={() => setEdit({ warehouseId: scope === 'ALL' ? 'CEN' : scope, date: iso(new Date()), status: 'pendiente', priority: 'media', category: WORK_CATEGORIES[0], assignedIds: [], description: '', notes: '', zoneId: null, responsibleId: null, start: null, end: null })}><Plus size={15} />Nuevo trabajo</Btn>}</>} />
+        right={<>{can(u, 'trabajos') && <Btn kind="primary" onClick={() => setEdit({ warehouseId: scope === 'ALL' ? 'CEN' : scope, date: iso(new Date()), status: 'pendiente', priority: 'media', category: WORK_CATEGORIES[0], assignedIds: [], description: '', notes: '', zoneId: null, responsibleId: null, start: null, end: null })}><Plus size={15} />Nuevo trabajo</Btn>}</>} />
       <Seg value={day} onChange={setDay} options={[{ id: 'todos', label: 'Todos' }, { id: 'hoy', label: 'Solo hoy' }]} />
       <div className="grid grid-cols-4 gap-3 max-xl:grid-cols-2 max-md:grid-cols-1">
         {COLS.map(c => { const ws = list.filter(w => w.status === c); return (

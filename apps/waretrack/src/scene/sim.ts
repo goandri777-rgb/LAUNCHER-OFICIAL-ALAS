@@ -49,7 +49,8 @@ const ls = () => { try { return typeof localStorage !== 'undefined' ? localStora
 const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const C = {
   acc: 0, anchor: rt(), playing: !reducedMotion(), auto: false, ver: 0,
-  speed: ((v: number) => (SPEEDS as readonly number[]).includes(v) ? v : 1)(Number(ls()?.getItem(SPEED_KEY) ?? 1)) as Speed,
+  /** ×1 fijo: los controles de la simulación se quitaron (pedido del usuario, 10 dic 2026); no se lee la velocidad guardada */
+  speed: 1 as Speed,
 };
 const subs = new Set<() => void>();
 const emit = () => { C.ver++; subs.forEach(f => f()); };

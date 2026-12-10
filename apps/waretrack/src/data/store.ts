@@ -43,7 +43,7 @@ interface State {
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 const persist = (m: Mode, ds: Dataset) => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { idbSet(KEY(m), ds).catch(e => console.error('No se pudo guardar', e)); }, 250); };
 /** Secciones habilitadas (las demás se quitaron del menú el 9 dic 2026; una dirección vieja cae en el mapa). */
-export const ROUTES_ON: Route[] = ['mapa', 'stock', 'trabajos', 'config'];
+export const ROUTES_ON: Route[] = ['mapa', 'stock', 'reportes', 'trabajos', 'config'];
 const routeFromHash = (): Route => { const h = location.hash.replace('#/', '') as Route; if (ROUTES_ON.includes(h)) return h; if (location.hash) history.replaceState(null, '', '#/mapa'); return 'mapa'; };
 
 export const useStore = create<State>((set, get) => ({

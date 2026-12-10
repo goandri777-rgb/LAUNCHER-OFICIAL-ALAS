@@ -8,12 +8,13 @@
  * Sin ubicación (pedido del usuario: no se maneja). Al entrar a un depósito se abre sola tras el zoom; X / Esc / clic
  * afuera / Mapa vuelven al mapa general. "Otros almacenes": todos los códigos fuera del mapa, con selector por código. */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Download, FileSpreadsheet, Search, X } from 'lucide-react';
-import { ERP_SITES, erpCodes, erpLevels, erpRowsOf, erpStale, erpSummary, levelKey, normalize, sapStatus, useErpStock, type ErpView, type StockRow } from '../data/erpStock';
-import { ROT_LABEL, coverageWords, loadStockFiles, rotIndex, rotSummary, useRotation, type Rot } from '../data/rotation';
-import { exportXlsx } from '../data/importers';
+import { ArrowLeft, FileSpreadsheet, Search, X } from 'lucide-react';
+import { ERP_SITES, erpCodes, erpLevels, erpRowsOf, erpSummary, levelKey, normalize, sapStatus, useErpStock, type ErpView, type StockRow } from '../data/erpStock';
+import { ROT_LABEL, coverageWords, rotIndex, rotSummary, useRotation, type Rot } from '../data/rotation';
+import { useStore } from '../data/store';
 import { gs, n0 } from '../ui/kit';
 import { RotChip } from '../ui/rotation';
+import { Select } from '../ui/Select';
 import { CLEAR, Count, EASE, gsap, reduced, useSlidePill } from '../ui/motion';
 import { pageList, type SheetCtl } from './StockSheet';
 
@@ -27,14 +28,14 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
   /** sin planilla: abrir el stock que ya tiene el sistema (si el almacén lo tiene) */ onLegacy?: () => void;
 }) {
   const other = site === 'OTROS'; const code = other ? 'OTROS' : ERP_SITES[site].code;
-  const snap = useErpStock(s => s.snap); const ready = useErpStock(s => s.ready); const loading = useErpStock(s => s.loading); const error = useErpStock(s => s.error);
+  const snap = useErpStock(s => s.snap); const ready = useErpStock(s => s.ready); const error = useErpStock(s => s.error);
   const rotSnap = useRotation(s => s.snap); const rotErr = useRotation(s => s.error);
   useEffect(() => useRotation.getState().init(), []);
   const all = useMemo(() => erpRowsOf(snap, site), [snap, site]);
   const codes = useMemo(() => erpCodes(all), [all]);
   const [wc, setWc] = useState(''); // otros almacenes: código elegido ('' = todos)
   const rows = useMemo(() => (wc ? all.filter(r => r.storageCode === wc) : all), [all, wc]);
-  const sum = useMemo(() => erpSummary(rows), [rows]); const lv = useMemo(() => erpLevels(rows), [rows]); const stale = erpStale(rows);
+  const sum = useMemo(() => erpSummary(rows), [rows]); const lv = useMemo(() => erpLevels(rows), [rows]);
   const ri = useMemo(() => (other ? null : rotIndex(rotSnap, code)), [rotSnap, code, other]);
   const rs = useMemo(() => (other ? null : rotSummary(rotSnap, code)), [rotSnap, code, other]);
 
@@ -82,22 +83,14 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
   }, [u, q, pg, snap, wc, st, rf, rotSnap]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
 
-  const exp = () => exportXlsx(`stock_${wc || code}_${new Date().toISOString().slice(0, 10)}.xlsx`, [{ name: code, rows: list.map(r => { const l = lv.get(levelKey(r)); const x = ri?.get(r.material);
-    return { Material: r.material, Descripción: r.description, EAN: r.ean ?? '', Almacén: r.storageCode, Centro: r.center, Lote: r.lot, 'Libre utilización': r.free, 'U.M.': r.unit, Disponible: r.available, Bloqueado: r.blocked, 'Entrega a cliente': r.customerDelivery,
-      'Stock mínimo': r.minStock ?? null, 'Stock máximo': r.maxStock ?? null, Estado: l?.level === 'BAJO' ? 'Bajo mínimo' : l?.level === 'SOBRE' ? 'Sobre máximo' : '', 'Estado SAP': sapStatus(r.status),
-      ...(ri ? { Rotación: x ? ROT_LABEL[x.rot] : '', 'Venta diaria': x?.daily ?? null, 'Cobertura (días)': x?.coverage ?? null, 'Exceso (u)': x?.excess ?? null, 'Exceso a precio de venta (Gs)': x?.excessValue ?? null } : {}) }; }) }]);
   /** indicador de la franja: rótulo arriba, número grande (los separadores los pone la franja) */
-  const kpi = (l: string, v: React.ReactNode, s?: React.ReactNode, tone = 'text-ink-900') => <div className="min-w-[140px] px-5 py-2.5 text-center max-sm:min-w-[116px] max-sm:px-3"><div className="text-[10px] font-bold uppercase tracking-[0.11em] text-ink-400">{l}</div><div className={`mt-1 text-[19px] font-extrabold leading-tight tabular-nums tracking-tight ${tone}`}>{v}</div>{s && <div className="truncate text-[10.5px] text-ink-400">{s}</div>}</div>;
+  const kpi = (l: string, v: React.ReactNode, s?: React.ReactNode, tone = 'text-brand-800') => <div className="min-w-[140px] px-5 py-2.5 text-center max-sm:min-w-[116px] max-sm:px-3"><div className="text-[10px] font-bold uppercase tracking-[0.11em] text-brand-700/60">{l}</div><div className={`mt-1 text-[19px] font-extrabold leading-tight tabular-nums tracking-tight ${tone}`}>{v}</div>{s && <div className="truncate text-[10.5px] text-ink-400">{s}</div>}</div>;
   const ghost = 'flex h-9 items-center gap-1.5 rounded-xl bg-white/10 px-3 text-[12.5px] font-bold text-white ring-1 ring-white/20 transition hover:bg-white/20 active:scale-95 disabled:opacity-40';
-  const upload = (label: string, primary: boolean, onBlue = false) => <label title="Elegí STOCK.XLSX, Analisis_Stock_Rotacion o los dos" className={`${onBlue ? ghost : `flex h-10 items-center gap-1.5 rounded-xl px-3.5 text-[12.5px] font-bold transition active:scale-95 ${primary ? 'bg-brand-600 text-white shadow-pill hover:bg-brand-700' : 'text-ink-700 ring-1 ring-ink-200 hover:bg-ink-50'}`} cursor-pointer ${loading ? 'pointer-events-none opacity-60' : ''}`}>
-    <FileSpreadsheet size={15} />{loading ? 'Leyendo Excel…' : label}
-    <input type="file" multiple accept=".xlsx,.xls,.csv" className="hidden" disabled={loading} onChange={e => { const fs = [...(e.target.files ?? [])]; e.currentTarget.value = ''; if (fs.length) void loadStockFiles(fs); }} /></label>;
-  const sel = 'h-9 max-w-[150px] shrink-0 rounded-xl bg-white px-3 text-[12.5px] font-bold text-brand-700 ring-1 ring-brand-100 focus:outline-none focus:ring-2 focus:ring-brand-400';
-  const cols = 6 + (other ? 1 : 0) + (showMinMax ? 1 : 0) + (ri ? 1 : 0);
+  const cols = 7 + (other ? 1 : 0) + (showMinMax ? 1 : 0) + (ri ? 1 : 0);
 
   return <>
     <div ref={veil} onClick={onClose} className="absolute inset-0 z-30 bg-[radial-gradient(120%_90%_at_50%_45%,rgba(6,47,68,.14),rgba(6,47,68,.42))]" style={{ visibility: 'hidden' }} />
-    <div ref={card} role="dialog" aria-modal="true" aria-label={other ? 'Stock de otros almacenes' : `Stock en ${name}`} className="absolute left-1/2 top-[150px] bottom-5 z-40 flex w-[min(1180px,calc(100%-40px))] -translate-x-1/2 flex-col overflow-hidden rounded-[22px] bg-white shadow-[0_40px_90px_-30px_rgba(6,47,68,.55)] ring-1 ring-ink-200 max-sm:w-[calc(100%-16px)] max-sm:top-[146px] max-sm:bottom-2" style={{ visibility: 'hidden' }}>
+    <div ref={card} role="dialog" aria-modal="true" aria-label={other ? 'Stock de otros almacenes' : `Stock en ${name}`} className="absolute left-1/2 top-[90px] bottom-5 z-40 flex w-[min(1180px,calc(100%-40px))] -translate-x-1/2 flex-col overflow-hidden rounded-[22px] bg-white shadow-[0_40px_90px_-30px_rgba(6,47,68,.55)] ring-1 ring-ink-200 max-sm:w-[calc(100%-16px)] max-sm:top-[86px] max-sm:bottom-2" style={{ visibility: 'hidden' }}>
       {/* cabecera azul: título centrado, acciones a los costados */}
       <div className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-3 bg-gradient-to-b from-brand-600 to-brand-700 px-5 py-4 text-white max-md:grid-cols-[auto_1fr_auto]">
         <div data-in className="justify-self-start"><button onClick={onMap} title="Volver al mapa" className={`group ${ghost}`}><ArrowLeft size={16} className="transition group-hover:-translate-x-0.5" />Mapa</button></div>
@@ -107,8 +100,6 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
           <div className="truncate text-[11.5px] text-white/65">{snap ? <>{snap.fileName} · {dt(snap.loadedAt)}{rs && rotSnap ? <> · rotación con ventas del {rotSnap.period || 'período'}</> : null}</> : ready ? 'Sin planilla cargada' : 'Buscando la última planilla…'}</div>
         </div>
         <div data-in className="flex items-center gap-2 justify-self-end">
-          {snap && <span className="max-md:hidden">{upload('Actualizar', false, true)}</span>}
-          <button onClick={exp} disabled={!list.length} className={`${ghost} max-md:hidden`}><Download size={15} />Exportar</button>
           <button onClick={onClose} aria-label="Cerrar" title="Cerrar (Esc)" className="grid h-9 w-9 place-items-center rounded-xl bg-white/10 text-white ring-1 ring-white/20 transition hover:bg-white/20 active:scale-95"><X size={17} /></button>
         </div>
       </div>
@@ -119,8 +110,8 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
           <div className="max-w-[460px]">
             <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-brand-50 text-brand-600 ring-1 ring-brand-100"><FileSpreadsheet size={26} /></span>
             <div className="mt-3 text-[16px] font-extrabold text-ink-900">{!ready ? 'Buscando la última planilla…' : snap ? (other ? 'La planilla no tiene otros almacenes' : `La planilla no tiene stock de ${name}`) : 'Todavía no hay planilla STOCK cargada'}</div>
-            <p className="mt-1 text-[12.5px] text-ink-500">Cargá los Excel de la carpeta STOCK (STOCK.XLSX y Analisis_Stock_Rotacion; podés elegir los dos juntos). Quedan guardados en este navegador.</p>
-            {ready && <div className="mt-4 flex justify-center gap-2">{upload(snap ? 'Cargar otra planilla' : 'Cargar carpeta STOCK', true)}{onLegacy && !snap && <button onClick={onLegacy} className="h-10 rounded-xl px-3 text-[12.5px] font-bold text-ink-600 ring-1 ring-ink-200 transition hover:bg-ink-50 active:scale-95">Ver stock del sistema</button>}</div>}
+            <p className="mt-1 text-[12.5px] text-ink-500">Los Excel de la carpeta STOCK se cargan y actualizan desde la pestaña Stock.</p>
+            {ready && <div className="mt-4 flex justify-center gap-2"><button onClick={() => useStore.getState().go('stock')} className="flex h-10 items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 text-[12.5px] font-bold text-white shadow-pill transition hover:bg-brand-700 active:scale-95"><FileSpreadsheet size={15} />Ir a Stock</button>{onLegacy && !snap && <button onClick={onLegacy} className="h-10 rounded-xl px-3 text-[12.5px] font-bold text-ink-600 ring-1 ring-ink-200 transition hover:bg-ink-50 active:scale-95">Ver stock del sistema</button>}</div>}
           </div>
         </div>
       ) : <>
@@ -132,12 +123,12 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
             {rs ? <>
               {kpi('Rotación baja', n0(rs.by.BAJA), 'cubren más de 90 días')}
               {kpi('Sin ventas', n0(rs.by['SIN VENTAS']), rotSnap?.period ? `del ${rotSnap.period}` : 'en el período')}
-              {kpi('Quiebres', n0(rs.by.QUIEBRE), 'vendieron sin stock', rs.by.QUIEBRE ? 'text-red-600' : 'text-ink-900')}
+              {kpi('Quiebres', n0(rs.by.QUIEBRE), 'vendieron sin stock', rs.by.QUIEBRE ? 'text-red-600' : 'text-brand-800')}
               {rs.excessValue > 0 && kpi('Exceso a precio de venta', gs(rs.excessValue), 'rotación baja')}
             </> : <>
-              {sum.withMin > 0 && kpi('Bajo mínimo', n0(sum.below), `de ${n0(sum.withMin)} con mínimo`, sum.below ? 'text-red-600' : 'text-ink-900')}
-              {sum.withMin > 0 && kpi('Sobre máximo', n0(sum.over), 'materiales', sum.over ? 'text-amber-600' : 'text-ink-900')}
-              {kpi('Con bloqueo', n0(sum.blocked), 'filas', sum.blocked ? 'text-red-600' : 'text-ink-900')}
+              {sum.withMin > 0 && kpi('Bajo mínimo', n0(sum.below), `de ${n0(sum.withMin)} con mínimo`, sum.below ? 'text-red-600' : 'text-brand-800')}
+              {sum.withMin > 0 && kpi('Sobre máximo', n0(sum.over), 'materiales', sum.over ? 'text-amber-600' : 'text-brand-800')}
+              {kpi('Con bloqueo', n0(sum.blocked), 'filas', sum.blocked ? 'text-red-600' : 'text-brand-800')}
               {kpi('Entrega a cliente', n0(sum.delivery), 'filas')}
             </>}
           </div>
@@ -151,30 +142,26 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
             </label>
             {rotOpts ? <Segment key={'r' + rotOpts.length} opts={rotOpts} v={rf} set={v => setRf(v as 'ALL' | Rot)} />
               : <Segment key={wc + states.length} opts={states} v={st} set={setSt} />}
-            {rotOpts && <select value={st} onChange={e => setSt(e.target.value)} aria-label="Estado" className={sel}>
-              {states.map(x => <option key={x.id} value={x.id}>{x.id === 'ALL' ? 'Estado' : `${x.label} · ${n0(x.n ?? 0)}`}</option>)}
-            </select>}
-            <select value={u} onChange={e => setU(e.target.value)} aria-label="Unidad de medida" className={sel}>
-              <option value="ALL">Unidad</option>
-              {sum.units.map(x => <option key={x.unit} value={x.unit}>{x.unit} · {n0(x.rows)} filas</option>)}
-            </select>
-            {other && <select value={wc} onChange={e => setWc(e.target.value)} aria-label="Almacén" className={sel + ' !max-w-[240px]'}>
-              <option value="">Todos los almacenes ({n0(codes.length)})</option>
-              {codes.map(c => <option key={c.code} value={c.code}>{c.code}{c.center ? ` · ${c.center}` : ''} · {n0(c.rows)} filas</option>)}
-            </select>}
+            {rotOpts && <Select label="Estado" placeholder="Estado" value={st} onChange={setSt} width="w-[150px]" align="right"
+              options={states.map(x => ({ id: x.id, label: x.id === 'ALL' ? 'Todos los estados' : x.label, n: x.n }))} />}
+            <Select label="Unidad de medida" placeholder="Unidad" value={u} onChange={setU} width="w-[130px]" menuWidth="w-[220px]" align="right"
+              options={[{ id: 'ALL', label: 'Todas las unidades' }, ...sum.units.map(x => ({ id: x.unit, label: x.unit, n: x.rows }))]} />
+            {other && <Select label="Almacén" value={wc} onChange={setWc} width="w-[210px]" menuWidth="w-[300px]" align="right"
+              options={[{ id: '', label: `Todos los almacenes`, n: codes.reduce((t, c) => t + c.rows, 0) }, ...codes.map(c => ({ id: c.code, label: c.code, sub: c.center, n: c.rows }))]} />}
           </div>
         </div>
         {/* tabla */}
         <div className="min-h-0 flex-1 overflow-auto border-t border-ink-100">
           <table className="w-full text-[12.5px]">
-            <thead className="sticky top-0 z-10 bg-white text-left text-[10px] font-bold uppercase tracking-[0.1em] text-ink-400 shadow-[inset_0_-1px_0_#E2E8F0]">
-              <tr><th className="px-6 py-3">Material</th>{other && <th className="px-3 py-3">Almacén</th>}<th className="px-3 py-3">Lote</th><th className="px-3 py-3 text-right">Libre utilización</th><th className="px-3 py-3 text-right">Disponible</th><th className="px-3 py-3 text-right">Bloqueado</th>
+            <thead className="sticky top-0 z-10 bg-brand-50 text-left text-[10px] font-bold uppercase tracking-[0.1em] text-brand-700/75 shadow-[inset_0_-1px_0_#D4E8F1]">
+              <tr><th className="py-3 pl-6 pr-3">Código</th><th className="px-3 py-3">Descripción</th>{other && <th className="px-3 py-3">Almacén</th>}<th className="px-3 py-3">Lote</th><th className="px-3 py-3 text-right">Libre utilización</th><th className="px-3 py-3 text-right">Disponible</th><th className="px-3 py-3 text-right">Bloqueado</th>
                 <th className="px-3 py-3">{ri ? 'Rotación' : 'Estado SAP'}</th>{ri && <th className="px-3 py-3 text-right">Cobertura</th>}{showMinMax && <th className="px-6 py-3 text-right">Mín · Máx</th>}</tr>
             </thead>
             <tbody ref={body} className="divide-y divide-ink-100">
               {view.map(r => { const x = ri?.get(r.material); const sap = sapStatus(r.status);
                 return <tr key={r.sourceRow} className="transition-colors hover:bg-brand-50/60">
-                  <td className="px-6 py-2.5"><div className="max-w-[360px] truncate font-bold text-ink-900" title={r.description}>{r.description || '—'}</div><div className="font-mono text-[10.5px] text-ink-400">{r.material}{r.ean ? <span className="ml-2 text-ink-300">EAN {r.ean}</span> : null}</div></td>
+                  <td className="whitespace-nowrap py-2.5 pl-6 pr-3"><b className="font-mono text-[12px] text-brand-800">{r.material}</b>{r.ean ? <div className="font-mono text-[10px] text-ink-400">EAN {r.ean}</div> : null}</td>
+                  <td className="px-3 py-2.5"><div className="max-w-[340px] truncate font-bold text-ink-900" title={r.description}>{r.description || '—'}</div></td>
                   {other && <td className="px-3 py-2.5"><b className="font-mono text-[11.5px] text-ink-800">{r.storageCode}</b><div className="text-[10.5px] text-ink-400">{r.center || '—'}</div></td>}
                   <td className="px-3 py-2.5 text-[11.5px] text-ink-500">{r.lot || '—'}</td>
                   <td className="px-3 py-2.5 text-right"><b className="tabular-nums text-ink-900">{qty(r.free)}</b> <span className="text-[11px] text-ink-400">{r.unit}</span></td>
@@ -194,8 +181,7 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
             {pageList(pg, pages).map((p, i) => p < 0 ? <span key={'e' + i} className="px-1 text-ink-300">…</span>
               : <button key={p} onClick={() => setPage(p)} className={`grid h-8 min-w-8 place-items-center rounded-lg px-2 text-[12px] font-bold transition active:scale-95 ${p === pg ? 'bg-brand-600 text-white shadow-pill' : 'text-ink-600 hover:bg-brand-50 hover:text-brand-700'}`}>{p + 1}</button>)}
           </div>
-          <span>Mostrando <b className="text-ink-800">{list.length ? pg * PER + 1 : 0}–{Math.min(list.length, pg * PER + PER)}</b> de <b className="text-ink-800">{n0(list.length)}</b> {rf === 'QUIEBRE' ? 'materiales en quiebre' : 'filas'}{unitTotal && <> · libre utilización en {unitTotal.unit}: <b className="text-ink-800">{qty(unitTotal.free)}</b></>}
-            {!other && !rotSnap && <> · <b className="text-brand-700">cargá Analisis_Stock_Rotacion para ver la rotación</b></>}{stale && <> · <b className="text-amber-700">volvé a cargar el Excel para ver mínimos y máximos</b></>}</span>
+          <span>Mostrando <b className="text-ink-800">{list.length ? pg * PER + 1 : 0}–{Math.min(list.length, pg * PER + PER)}</b> de <b className="text-ink-800">{n0(list.length)}</b> {rf === 'QUIEBRE' ? 'materiales en quiebre' : 'filas'}{unitTotal && <> · libre utilización en {unitTotal.unit}: <b className="text-ink-800">{qty(unitTotal.free)}</b></>}</span>
         </div>
       </>}
     </div>

@@ -95,11 +95,12 @@ export async function loadStockFiles(files: File[]) {
 export function rotIndex(snap: RotSnapshot | null, code: string) {
   const m = new Map<string, RotRow>(); if (snap) for (const r of snap.rows) if (r.code === code) m.set(r.material, r); return m;
 }
-export interface RotSummary { total: number; by: Record<Rot, number>; excessValue: number; lost: number }
+/** sales = ventas del período a precio de venta (ventas netas × precio unitario, tal cual del Excel); sellers = materiales que vendieron */
+export interface RotSummary { total: number; by: Record<Rot, number>; excessValue: number; lost: number; sales: number; sellers: number }
 export function rotSummary(snap: RotSnapshot | null, code: string): RotSummary | null {
-  if (!snap) return null; const by = Object.fromEntries(ROTS.map(k => [k, 0])) as Record<Rot, number>; let total = 0, excessValue = 0, lost = 0;
-  for (const r of snap.rows) if (r.code === code) { total++; by[r.rot]++; excessValue += r.excessValue; lost += r.lost; }
-  return total ? { total, by, excessValue, lost } : null;
+  if (!snap) return null; const by = Object.fromEntries(ROTS.map(k => [k, 0])) as Record<Rot, number>; let total = 0, excessValue = 0, lost = 0, sales = 0, sellers = 0;
+  for (const r of snap.rows) if (r.code === code) { total++; by[r.rot]++; excessValue += r.excessValue; lost += r.lost; if (r.sold > 0) { sellers++; sales += r.sold * (r.price ?? 0); } }
+  return total ? { total, by, excessValue, lost, sales, sellers } : null;
 }
 /** Cobertura en palabras (preferencia del usuario: tiempos en palabras, no en días sueltos). */
 export function coverageWords(d: number | null): string {

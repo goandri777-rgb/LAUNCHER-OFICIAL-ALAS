@@ -60,7 +60,7 @@ export function DebugHud() {
   const row = (l: string, v: string) => <div className="flex justify-between gap-4"><span className="text-ink-400">{l}</span><b className="tabular-nums text-ink-800">{v}</b></div>;
   const n = (v: number) => Math.round(v).toLocaleString('es-PY');
   const copy = () => { void navigator.clipboard?.writeText(JSON.stringify({ ...s, url: location.href, at: new Date().toISOString() }, null, 1)).then(() => { setOk(true); setTimeout(() => setOk(false), 1500); }); };
-  return <div className="pointer-events-auto absolute left-4 top-[156px] z-20 w-[210px] rounded-xl bg-white/95 p-3 font-mono text-[11px] shadow-card ring-1 ring-ink-200">
+  return <div className="pointer-events-auto absolute left-4 top-[90px] z-20 w-[210px] rounded-xl bg-white/95 p-3 font-mono text-[11px] shadow-card ring-1 ring-ink-200">
     <div className="mb-1.5 flex items-center justify-between"><span className="text-[10px] font-bold uppercase tracking-[0.12em] text-brand-600">Diagnóstico 3D</span><button onClick={copy} className="rounded-md px-1.5 py-0.5 text-[10px] font-bold text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50">{ok ? 'Copiado' : 'Copiar'}</button></div>
     <div className={`text-[22px] font-extrabold leading-none ${tone}`}>{s.idle ? 'en pausa' : `${s.fps.toFixed(0)} FPS`}</div>
     <div className="mt-2 space-y-0.5">

@@ -5,13 +5,12 @@
  * Todo con datos reales del dataset: estado = el mismo análisis del resto del sistema; la barra compara el stock del
  * producto en el depósito con su stock objetivo (si no hay historial suficiente no hay objetivo y se dice). */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Download, Lightbulb, MapPin, Search, Truck, X } from 'lucide-react';
+import { ArrowLeft, Lightbulb, MapPin, Search, Truck, X } from 'lucide-react';
 import { useStore, usePeriod } from '../data/store';
 import { analyze, makeCtx, salesSeries, STATUS_META, iso, addDays, type ProductAnalysis, type StockStatus } from '../domain/calc';
 import type { WarehouseId } from '../domain/types';
 import { StatusBadge, fdate, gs, n0, whName } from '../ui/kit';
 import { CLEAR, Count, EASE, gsap, reduced, useSlidePill } from '../ui/motion';
-import { exportXlsx } from '../data/importers';
 
 const ORDER: StockStatus[] = ['CRITICO', 'SOBRESTOCK', 'ALTA', 'NORMAL', 'BAJA', 'SIN_MOVIMIENTO', 'SIN_HISTORIAL'];
 const SEV: Record<StockStatus, number> = { CRITICO: 0, SOBRESTOCK: 1, BAJA: 2, SIN_MOVIMIENTO: 3, ALTA: 4, NORMAL: 5, SIN_HISTORIAL: 6 };
@@ -81,13 +80,12 @@ export function StockSheet({ wh, ctl, onBack, onMap }: { wh: WarehouseId; ctl: R
   const chips = useSlidePill(f);
   const today = iso(new Date()), yest = addDays(today, -1);
   const when = (d: string | null) => (!d ? '—' : d.slice(0, 10) === today ? 'Hoy' : d.slice(0, 10) === yest ? 'Ayer' : fdate(d));
-  const exp = () => exportXlsx(`stock_${W.short || wh}_${today}.xlsx`, [{ name: 'Stock', rows: list.map(r => ({ Código: r.code, Producto: r.name, Ubicación: r.loc ?? 'PENDIENTE DE UBICACIÓN', Zona: r.zone, Cantidad: r.qty, Reservado: r.reserved, Bloqueado: r.blocked, 'Stock del producto en el depósito': r.a.stock.onHand, 'Stock objetivo': r.a.target === null ? 'SIN DATOS' : Math.round(r.a.target), Estado: STATUS_META[r.a.status].label, 'Último movimiento': r.last ?? '' })) }]);
   const kpi = (l: string, v: React.ReactNode, s?: React.ReactNode, tone = 'text-ink-900') => <div data-in className="rounded-2xl bg-ink-50/80 px-3.5 py-2.5 ring-1 ring-ink-100"><div className="text-[11px] font-semibold text-ink-500">{l}</div><div className={`text-[17px] font-extrabold tabular-nums tracking-tight ${tone}`}>{v}</div>{s && <div className="truncate text-[10.5px] text-ink-400">{s}</div>}</div>;
 
   return <>
     {/* velo sobre la escena (sin blur sobre el 3D): la apaga y la empuja al fondo */}
     <div ref={veil} onClick={onBack} className="absolute inset-0 z-30 bg-[radial-gradient(120%_90%_at_50%_45%,rgba(15,30,55,.16),rgba(15,30,55,.42))]" style={{ visibility: 'hidden' }} />
-    <div ref={card} role="dialog" aria-modal="true" aria-label={`Stock en ${W.name}`} className="absolute left-1/2 top-[150px] bottom-5 z-40 flex w-[min(1180px,calc(100%-40px))] -translate-x-1/2 flex-col overflow-hidden rounded-[22px] bg-white shadow-[0_40px_90px_-30px_rgba(8,24,52,.55)] ring-1 ring-ink-200" style={{ visibility: 'hidden' }}>
+    <div ref={card} role="dialog" aria-modal="true" aria-label={`Stock en ${W.name}`} className="absolute left-1/2 top-[90px] bottom-5 z-40 flex w-[min(1180px,calc(100%-40px))] -translate-x-1/2 flex-col overflow-hidden rounded-[22px] bg-white shadow-[0_40px_90px_-30px_rgba(8,24,52,.55)] ring-1 ring-ink-200" style={{ visibility: 'hidden' }}>
       {/* cabecera */}
       <div className="flex items-start gap-4 border-b border-ink-100 px-6 pb-4 pt-5">
         <button data-in onClick={onMap ?? onBack} title="Volver a la vista general" className="group mt-0.5 flex h-10 items-center gap-1.5 rounded-xl bg-brand-600 px-3 text-[12.5px] font-bold text-white shadow-[0_6px_16px_-6px_rgba(13,91,131,.6)] transition hover:bg-brand-700 active:scale-95"><ArrowLeft size={16} className="transition group-hover:-translate-x-0.5" />Mapa</button>
@@ -97,7 +95,6 @@ export function StockSheet({ wh, ctl, onBack, onMap }: { wh: WarehouseId; ctl: R
           <div className="text-[12px] text-ink-500"><b className="text-ink-800">{n0(units)}</b> unidades · <b className="text-ink-800">{used}</b>/{locs} ubicaciones ocupadas{pend > 0 && <> · <span className="text-amber-700">{n0(pend)} u. pendientes de ubicación</span></>}{ds.mode === 'demo' && <span className="ml-2 rounded-full bg-amber-50 px-2 py-px text-[10.5px] font-bold text-amber-700 ring-1 ring-amber-200">DEMO</span>}</div>
         </div>
         <div data-in className="flex items-center gap-2">
-          <button onClick={exp} disabled={!list.length} className="flex h-10 items-center gap-1.5 rounded-xl px-3 text-[12.5px] font-bold text-ink-700 ring-1 ring-ink-200 transition hover:bg-ink-50 active:scale-95 disabled:opacity-40"><Download size={15} />Exportar</button>
           <button onClick={onBack} aria-label="Cerrar" title="Cerrar (Esc)" className="grid h-10 w-10 place-items-center rounded-xl text-ink-500 ring-1 ring-ink-200 transition hover:bg-ink-50 hover:text-ink-900 active:scale-95"><X size={17} /></button>
         </div>
       </div>
