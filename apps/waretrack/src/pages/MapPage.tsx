@@ -45,14 +45,14 @@ export function SceneControls({ onCmd, scope }: { onCmd: (k: CamCmd['kind']) => 
   </div>;
 }
 
-/** Controles de la simulación DEMO: iniciar / pausar / reiniciar / velocidad. En pausa la escena deja de redibujarse. */
+/** Controles de la simulación: iniciar / pausar / reiniciar / velocidad. En pausa la escena deja de redibujarse.
+ *  Sin el rótulo "Simulación DEMO" (pedido del usuario, 10 dic 2026). */
 function SimControls() {
   const playing = useSimPlaying(); const speed = useSimSpeed(); const ref = useSlidePill(playing);
   const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
   const b = (on: () => void, icon: React.ReactNode, t: string, active = false) => <button title={t} aria-label={t} data-active={active} onClick={on} className={`relative grid h-8 w-8 place-items-center rounded-lg transition-colors active:scale-95 ${active ? 'text-white' : 'text-ink-700 hover:bg-ink-100'}`}>{icon}</button>;
-  return <div ref={ref as React.RefObject<HTMLDivElement>} data-anim className="relative flex items-center gap-1 rounded-2xl bg-white/95 p-1 pl-2.5 shadow-card ring-1 ring-ink-200">
+  return <div ref={ref as React.RefObject<HTMLDivElement>} data-anim className="relative flex items-center gap-1 rounded-2xl bg-white/95 p-1 shadow-card ring-1 ring-ink-200">
     <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-lg bg-brand-600" />
-    <span className="mr-1 text-[11px] font-bold uppercase tracking-wide text-amber-600">Simulación DEMO</span>
     {b(simPlay, <Play size={15} />, 'Iniciar', playing)}{b(simPause, <Pause size={15} />, 'Pausar', !playing)}{b(simRestart, <RotateCcw size={15} />, 'Reiniciar el ciclo')}
     <button title={`Velocidad de la simulación (pasar a ×${String(next).replace('.', ',')})`} aria-label={`Velocidad ×${String(speed).replace('.', ',')}`} onClick={() => simSetSpeed(next)}
       className={`h-8 min-w-[42px] rounded-lg px-1.5 text-[12px] font-bold tabular-nums transition-colors active:scale-95 ${speed === 1 ? 'text-ink-700 hover:bg-ink-100' : 'bg-amber-50 text-amber-700 ring-1 ring-amber-200 hover:bg-amber-100'}`}>×{String(speed).replace('.', ',')}</button>

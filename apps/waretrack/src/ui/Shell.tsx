@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, useEffect, type ReactNode } from 'react';
-import { Bell, ChevronDown, ChevronRight, ClipboardList, LayoutGrid, Map as MapIcon, Settings, Warehouse, FlaskConical, Database, FileSpreadsheet, Boxes, Factory } from 'lucide-react';
+import { Bell, ChevronDown, ChevronRight, ClipboardList, LayoutGrid, Map as MapIcon, Settings, Warehouse, FileSpreadsheet, Boxes, Factory } from 'lucide-react';
 import { erpCodes, erpRowsOf, useErpStock } from '../data/erpStock';
 import { useStore, useUser, type Route } from '../data/store';
 import type { Scope } from '../domain/types';
@@ -142,9 +142,9 @@ function NavTabs() {
 
 /** Cabecera (9 dic 2026): fila 1 = una barra ancha de lado a lado con marca · secciones (al centro) · modo y cuenta;
  *  fila 2 = filtro de almacenes, centrado (pedido del usuario). Sin buscadores, período, categoría ni reloj (pedido: quitar lo innecesario).
- *  Flota sobre el mapa: solo las píldoras reciben clics. */
+ *  Flota sobre el mapa: solo las píldoras reciben clics. Sin el botón MODO DEMO / DATOS REALES (pedido del usuario,
+ *  10 dic 2026): el modo guardado queda como está. */
 export function Topbar() {
-  const mode = useStore(s => s.mode); const setMode = useStore(s => s.setMode);
   const ref = useRef<HTMLElement>(null);
   useGSAP(() => {
     if (reduced()) return;
@@ -152,18 +152,12 @@ export function Topbar() {
       .from('[data-row] > *', { autoAlpha: 0, y: -14, duration: 0.5, stagger: 0.06, clearProps: CLEAR })
       .from('[data-logo] img', { x: -10, scale: 0.6, transformOrigin: '0% 50%', duration: 0.7, ease: 'back.out(2)', clearProps: CLEAR }, 0);
   }, { scope: ref });
-  const modeBtn = useBump<HTMLButtonElement>(mode); // al cambiar DEMO / DATOS REALES el botón "late"
   return (
     <header ref={ref} className="pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col gap-2.5 px-4 pt-3 max-sm:px-2 [&>*]:pointer-events-auto">
       <div data-row className={`grid h-[62px] grid-cols-[1fr_auto_1fr] items-center gap-2.5 rounded-2xl px-2.5 max-sm:grid-cols-[auto_minmax(0,1fr)_auto] max-sm:gap-1.5 max-sm:px-1.5 ${GLASS}`}>
         <Logo className="justify-self-start" />
         <NavTabs />
         <div className="flex items-center gap-2 justify-self-end">
-          <button ref={modeBtn} onClick={() => setMode(mode === 'demo' ? 'real' : 'demo')} title="Cambiar entre datos de ejemplo y datos reales (nunca se mezclan)"
-            className={`flex h-[42px] items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-[12px] font-bold shadow-sm ring-1 ${mode === 'demo' ? 'bg-amber-50 text-amber-700 ring-amber-200' : 'bg-emerald-50 text-emerald-700 ring-emerald-200'}`}>
-            {mode === 'demo' ? <FlaskConical size={15} /> : <Database size={15} />}<span className="max-sm:hidden">{mode === 'demo' ? 'MODO DEMO' : 'DATOS REALES'}</span>
-          </button>
-          <span className="mx-0.5 h-7 w-px bg-ink-200 max-sm:hidden" />
           <Notifications />
           <UserMenu />
         </div>
