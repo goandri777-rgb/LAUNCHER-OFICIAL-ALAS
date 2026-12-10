@@ -1310,7 +1310,7 @@ body::before {
 .launcher-workspace-tab-list {
   display: flex;
   min-width: 0;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   align-items: stretch;
   gap: 4px;
   overflow-x: auto;

@@ -341,16 +341,6 @@ export default function Launcher() {
             <span>Inicio</span>
           </button>
 
-          <button
-            type="button"
-            className="launcher-workspace-new"
-            title="Elegir otro módulo"
-            aria-label="Elegir otro módulo"
-            onClick={handleChooseModule}
-          >
-            <Plus ref={newModuleIconRef} aria-hidden="true" />
-          </button>
-
           <div className="launcher-workspace-tab-list">
             {workspaceTabs.map((tab) => {
               const ModuleIcon = getModuleIcon(tab.moduleKey)
@@ -386,6 +376,16 @@ export default function Launcher() {
               )
             })}
           </div>
+
+          <button
+            type="button"
+            className="launcher-workspace-new"
+            title="Elegir otro módulo"
+            aria-label="Elegir otro módulo"
+            onClick={handleChooseModule}
+          >
+            <Plus ref={newModuleIconRef} aria-hidden="true" />
+          </button>
 
         </nav>
 
