@@ -1829,10 +1829,6 @@ tfoot .val{font-weight:800;color:var(--primary);font-variant-numeric:tabular-num
       <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-7 8-7s8 3 8 7"/></svg>
       <span class="label" id="ssoUserName">Usuario</span>
     </div>
-    <button class="sidebar-item" type="button" id="btnBack">
-      <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M11 15l-3-3m0 0l3-3m-3 3h8M3 12a9 9 0 1118 0 9 9 0 01-18 0z"/></svg>
-      <span class="label">Volver al Menú</span>
-    </button>
   </div>
 </nav>
 
@@ -6183,13 +6179,6 @@ async function initApp(){
   const chipEl=document.getElementById('ssoUserChip');
   if(nameEl)nameEl.textContent=ssoUser.name||ssoUser.email||'Usuario';
   if(chipEl)chipEl.style.display='flex';
-  const btnBack=document.getElementById('btnBack');
-  if(btnBack)btnBack.addEventListener('click',function(e){
-    e.preventDefault();
-    const url=(window.ALAS_SSO_CONFIG||{}).launcherUrl||'https://launcher-tawny.vercel.app';
-    if(window.ALASTransition)window.ALASTransition.exitToLauncher(url);
-    else window.location.replace(url);
-  });
   // Recuperar la carga local de esta persona antes de dibujar la calculadora.
   const _draftRestored=_cfDraftRestore(ssoUser);
   // Fecha por defecto: hoy
@@ -7970,12 +7959,9 @@ function showSaveAnim(text){
   /* Detalle de planilla: la tabla scrollea y el encabezado queda fijo */
   .rr-detail .rrd-tablecard .rrd-tablewrap{max-height:calc(100vh - 300px);overflow:auto}
   .rr-detail .rrd-tablecard .rrd-tbl thead th{position:sticky;top:0;z-index:3;background:#fff;box-shadow:0 1px 0 var(--gray-100,#f1f5f9)}
-  /* Selector de fecha en edición: muestra DD/MM y abre el calendario nativo al tocar */
-  .rr-detail .rrd-datewrap{position:relative;display:inline-flex;align-items:center;min-width:118px}
-  .rr-detail .rrd-datewrap .rrd-fdate{position:absolute;inset:0;width:100%;height:100%;min-width:0;opacity:0;cursor:pointer;margin:0;padding:0;border:0}
-  .rr-detail .rrd-datewrap .rrd-datelbl{display:inline-flex;align-items:center;justify-content:center;gap:7px;width:100%;pointer-events:none;font-size:14px;font-weight:800;color:var(--primary,#0B5F8D);background:rgba(37,120,184,.13);border:1px solid rgba(37,120,184,.5);border-radius:9px;padding:8px 12px}
-  .rr-detail .rrd-datewrap .rrd-datelbl svg{width:15px;height:15px;flex-shrink:0}
-  .rr-detail .rrd-datewrap:hover .rrd-datelbl{background:rgba(37,120,184,.2)}
+  /* En edición mostramos el campo nativo para que se pueda abrir y modificar
+     directamente desde la celda, también en navegadores de escritorio. */
+  .rr-detail .rrd-tbl--edit .rrd-fdate{cursor:pointer}
   .rrd-tbl tbody tr{cursor:pointer;transition:background .12s}
   .rrd-tbl tbody tr:hover{background:#f4f9fd}
   .rrd-tbl tbody tr:last-child td{border-bottom:none}
@@ -11793,8 +11779,7 @@ function _rrOpenDetail(g,periodLbl,wkObj){
       const _dCam=d=>{const t=d.trId?(trucks.find(x=>x.id===d.trId)||{}).d:null;return t||d.trDesc||'';};
       rowsHtml=(_dashDraft||[]).filter(d=>!d.del&&(d.isNew||!_camFilter||_dCam(d)===_camFilter)).map(d=>{const dd=d.fecha?String(d.fecha).slice(0,10):'';const pk=k=>{const on=k==='tr'?d.trId:k==='rep'?d.rep:d.zona;const lbl=k==='tr'?(d.trId?_escp(d.trDesc||'—'):'Elegir'):k==='rep'?(d.rep?_escp(d.rep):'Tercerizado'):(d.zona?_escp(d.zona):'—');return '<button type="button" class="xls-pick'+(on?'':' ph')+'" data-dk="'+d.k+'" data-pick="'+k+'"><span>'+lbl+'</span>'+CHV+'</button>';};
         const km2=_dfKm(d);const fleteCell='<td class="r"><input class="xls-in r rrd-fin rrd-fflete'+(km2?' is-auto':'')+'" data-dk="'+d.k+'" inputmode="numeric" placeholder="0"'+(km2?' readonly':'')+' value="'+(km2?_nnum(_dfFlete(d)):(d.precio?_nnum(d.precio):''))+'"></td>';
-        const _fdmE=dd&&dd.length>=10?(dd.slice(8,10)+'/'+dd.slice(5,7)):'—';
-        const fecCell='<td><span class="rrd-datewrap"><input type="date" class="xls-in rrd-fin rrd-fdate" data-dk="'+d.k+'" value="'+dd+'"><span class="rrd-datelbl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><b class="rrd-datelbl__t">'+_fdmE+'</b></span></span></td>';
+        const fecCell='<td><input type="date" class="xls-in rrd-fin rrd-fdate" data-dk="'+d.k+'" value="'+dd+'" aria-label="Fecha del reparto"></td>';
         const segCell='<td><button type="button" class="xls-pick rrd-segpick'+((d.seg&&d.seg!==sk)?' moved':'')+'" data-segpick="'+d.k+'"><span>'+SEGN[d.seg||sk]+'</span>'+CHV+'</button></td>';
         let c;
         if(isTr)c=fecCell+'<td><span class="rrd-mut">Transportadora (total)</span></td><td class="r"><input class="xls-in r rrd-fin rrd-fcant" data-dk="'+d.k+'" inputmode="numeric" placeholder="0" value="'+(d.cant||'')+'"></td>'+fleteCell+'<td class="rrd-actc"><input type="checkbox" class="rrd-selrow" data-dk="'+d.k+'"'+(_dashSel.has(d.k)?' checked':'')+'>'+dtrash(d.k)+'</td>';
@@ -12134,8 +12119,7 @@ function _rrOpenDetail(g,periodLbl,wkObj){
       if(stats[1]&&stats[1].textContent!==_nnum(count)){stats[1].textContent=_nnum(count);pop(stats[1]);}
     };
     const _updDashFlete=d=>{const fi=bd.querySelector('.rrd-fflete[data-dk="'+d.k+'"]');if(!fi)return;if(_dfKm(d)){fi.value=_nnum(Math.round(d.km*d.precioKm));fi.readOnly=true;fi.classList.add('is-auto');}else{fi.readOnly=false;fi.classList.remove('is-auto');fi.value=d.precio?_nnum(d.precio):'';}};
-    bd.querySelectorAll('.rrd-fdate').forEach(i=>i.addEventListener('change',()=>{const d=_DD(i.dataset.dk);if(d)d.fecha=i.value||null;const lbl=i.parentNode&&i.parentNode.querySelector('.rrd-datelbl__t');if(lbl){const v=i.value;lbl.textContent=v&&v.length>=10?(v.slice(8,10)+'/'+v.slice(5,7)):'—';}}));
-    bd.querySelectorAll('.rrd-datewrap').forEach(wp=>wp.addEventListener('click',()=>{const inp=wp.querySelector('.rrd-fdate');if(inp){try{inp.showPicker?inp.showPicker():inp.focus();}catch(_){try{inp.focus();}catch(__){}}}}));
+    bd.querySelectorAll('.rrd-fdate').forEach(i=>i.addEventListener('change',()=>{const d=_DD(i.dataset.dk);if(d)d.fecha=i.value||null;}));
     bd.querySelectorAll('.rrd-fkm').forEach(i=>i.addEventListener('input',()=>{const d=_DD(i.dataset.dk);if(d){d.fleteManual=false;d.km=_kmParse(i.value);_updDashFlete(d);_dashRefreshLive();}}));
     bd.querySelectorAll('.rrd-fpkm').forEach(i=>i.addEventListener('input',()=>{const d=_DD(i.dataset.dk);if(d){d.fleteManual=false;d.precioKm=parseInt(i.value.replace(/\D/g,''),10)||0;i.value=d.precioKm?_nnum(d.precioKm):'';_updDashFlete(d);_dashRefreshLive();}}));
     bd.querySelectorAll('.rrd-fflete').forEach(i=>i.addEventListener('input',()=>{const d=_DD(i.dataset.dk);if(d&&!i.readOnly){d.precio=parseInt(i.value.replace(/\D/g,''),10)||0;i.value=d.precio?_nnum(d.precio):'';_dashRefreshLive();}}));
