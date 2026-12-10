@@ -1,5 +1,6 @@
-import { useRef, useState, useEffect, type ReactNode } from 'react';
-import { Bell, ChevronDown, ClipboardList, LayoutGrid, Map as MapIcon, Settings, Warehouse, FlaskConical, Database, FileSpreadsheet } from 'lucide-react';
+import { useMemo, useRef, useState, useEffect, type ReactNode } from 'react';
+import { Bell, ChevronDown, ClipboardList, LayoutGrid, Map as MapIcon, Settings, Warehouse, FlaskConical, Database, FileSpreadsheet, Boxes } from 'lucide-react';
+import { erpCodes, erpRowsOf, useErpStock } from '../data/erpStock';
 import { useStore, useUser, type Route } from '../data/store';
 import type { Scope } from '../domain/types';
 import { ROLE_LABEL } from '../domain/types';
@@ -29,10 +30,15 @@ export const SCOPES: { id: Scope; label: string; short: string; code: string; ic
 function useOutside(cb: () => void) { const r = useRef<HTMLDivElement>(null); useEffect(() => { const h = (e: MouseEvent) => { if (r.current && !r.current.contains(e.target as Node)) cb(); }; addEventListener('mousedown', h); return () => removeEventListener('mousedown', h); }, [cb]); return r; }
 
 /** Unidades en stock por almacén (pedido del usuario, 9 dic 2026): solo KPIs, sin clic. A un depósito se entra desde
- *  su cartel en el mapa y se vuelve con "Vista general" en su panel. El total va resaltado en azul. */
+ *  su cartel en el mapa y se vuelve con "Vista general" en su panel. El total va resaltado en azul.
+ *  Al final, "Otros almacenes" (pedido del usuario, 10 dic 2026): los códigos SAP de la planilla STOCK que no son
+ *  Central, Luque-Sanber ni Fábrica; abre su stock sobre el mapa. */
 function StockKpis({ disabled }: { disabled?: boolean }) {
   const ds = useStore(s => s.ds);
   const units = (id: Scope) => ds.balances.reduce((a, b) => a + (id === 'ALL' || b.warehouseId === id ? b.qty : 0), 0);
+  const snap = useErpStock(s => s.snap); const go = useStore(s => s.go);
+  useEffect(() => useErpStock.getState().init(), []);
+  const others = useMemo(() => (snap ? erpCodes(erpRowsOf(snap, 'OTROS')).length : null), [snap]);
   return (
     <div className={`relative inline-flex shrink-0 items-center rounded-2xl p-1 ${GLASS} ${disabled ? 'opacity-50' : ''}`}>
       {SCOPES.map((x, i) => { const hero = x.id === 'ALL';
@@ -48,6 +54,16 @@ function StockKpis({ disabled }: { disabled?: boolean }) {
           </div>
         </div>;
       })}
+      <span aria-hidden className="h-8 w-px shrink-0 bg-ink-200" />
+      <button onClick={() => { go('mapa'); useErpStock.getState().open('OTROS'); }} disabled={disabled}
+        title={others === null ? 'Otros almacenes del ERP · cargá la planilla STOCK' : `Otros almacenes del ERP · ${others} códigos SAP fuera del mapa`}
+        className="group flex h-[50px] items-center gap-3 whitespace-nowrap rounded-xl pl-3.5 pr-5 transition hover:bg-brand-50 active:scale-[.97]">
+        <span className="grid h-8 w-8 place-items-center rounded-lg text-ink-400 transition group-hover:text-brand-600"><Boxes size={16} /></span>
+        <span className="flex flex-col items-start leading-none">
+          <span className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-ink-400 transition group-hover:text-brand-600">Otros almacenes</span>
+          <span className="mt-1 text-[17px] font-extrabold tabular-nums tracking-tight text-ink-900">{others === null ? <span className="text-[13px] text-ink-400">Ver ERP</span> : <><Count v={others} fmt={n0} /><span className="ml-1 text-[11px] font-bold text-ink-400">cód.</span></>}</span>
+        </span>
+      </button>
     </div>
   );
 }

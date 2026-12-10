@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ERP_SITES, erpNumber, erpRowsOf, erpSummary, parseStockMatrix, siteOfCode } from './erpStock';
+import { ERP_SITES, erpCodes, erpNumber, erpRowsOf, erpSummary, parseStockMatrix, siteOfCode } from './erpStock';
 
 // encabezados como los exporta SAP (incluye la columna "Unidad medida base" repetida)
 const H = ['Material', 'Texto breve de material', 'Almacén', 'Ubicación', 'Lote', 'Centro', 'Libre utilización', 'Unidad medida base', 'Unidad medida base', 'En traslado', 'Bloqueado', 'Entrega a Cliente', 'Disponible'];
@@ -32,6 +32,14 @@ describe('stock ERP', () => {
     const fab = erpSummary(erpRowsOf({ fileName: 'f', loadedAt: '', rows }, 'FAB'));
     expect(fab).toMatchObject({ rows: 2, materials: 1, located: 0, blocked: 1, transit: 0 });
     expect(erpRowsOf(null, 'LSB')).toEqual([]);
+  });
+
+  it('junta en "Otros almacenes" todo lo que no es Central, Luque-Sanber ni Fábrica', () => {
+    const rows = parseStockMatrix([H, row('A1', 'LDAL', '', '', 1, 'UN'), row('B1', 'LDLQ', '', '', 1, 'UN'), row('F1', 'LDFA', '', '', 1, 'UN'),
+      row('X1', 'LDDV', '', '', 1, 'UN'), row('X2', 'LDDV', '', '', 1, 'UN'), row('Y1', 'LF01', '', '', 1, 'KG')]);
+    const otros = erpRowsOf({ fileName: 'f', loadedAt: '', rows }, 'OTROS');
+    expect(otros.map(r => r.material)).toEqual(['X1', 'X2', 'Y1']);
+    expect(erpCodes(otros)).toEqual([{ code: 'LDDV', center: 'LCC1', rows: 2 }, { code: 'LF01', center: 'LCC1', rows: 1 }]);
   });
 
   it('no suma cantidades de unidades distintas', () => {

@@ -1,7 +1,7 @@
 /** Stock del ERP (planilla STOCK exportada de SAP). Una sola lectura y un solo caché para toda la app: la página
  *  "Stock ERP" y el botón "Ver stock" del mapa 3D leen lo mismo. Cada almacén del mapa se conecta con su código de
  *  almacén SAP (pedido del usuario, 10 dic 2026): LDAL = Depósito Central, LDLQ = Luque-Sanber, LDFA = Fábrica.
- *  Los demás códigos (LDDV, LFTD, LF01, sucursales…) se conservan y se ven en la página Stock ERP como "Otros".
+ *  Los demás códigos (LDDV, LFTD, LF01, sucursales…) son "Otros almacenes": se abren desde la barra de arriba del mapa.
  *  La planilla no trae costo y mezcla unidades de medida: nunca se suman cantidades de unidades distintas. */
 import { create } from 'zustand';
 import { get as idbGet, set as idbSet } from 'idb-keyval';
@@ -32,6 +32,8 @@ export const ERP_SITES = {
 export type ErpSite = keyof typeof ERP_SITES;
 export const siteOfCode = (code: string): ErpSite | null =>
   (Object.keys(ERP_SITES) as ErpSite[]).find(s => ERP_SITES[s].code === code.trim().toUpperCase()) ?? null;
+/** Lo que abre "Ver stock": un almacén del mapa o el resto de los códigos ("Otros almacenes"). */
+export type ErpView = ErpSite | 'OTROS';
 
 export const ERP_CACHE_KEY = 'waretrack-alas:stock-source';
 
@@ -96,12 +98,15 @@ export function erpSummary(rows: StockRow[]): ErpSummary {
 
 interface ErpState {
   ready: boolean; loading: boolean; error: string; snap: ErpSnapshot | null;
+  /** pedido de abrir un stock desde fuera del mapa (barra de arriba); el mapa lo toma y lo limpia */ request: ErpView | null;
+  open: (v: ErpView | null) => void;
   /** lee la última planilla guardada en este navegador (una sola vez) */ init: () => void;
   /** lee un Excel nuevo y lo guarda como la planilla vigente */ load: (file: File) => Promise<boolean>;
 }
 let started = false;
 export const useErpStock = create<ErpState>((set) => ({
-  ready: false, loading: false, error: '', snap: null,
+  ready: false, loading: false, error: '', snap: null, request: null,
+  open: v => set({ request: v }),
   init: () => {
     if (started) return; started = true;
     idbGet<ErpSnapshot>(ERP_CACHE_KEY)
@@ -123,5 +128,13 @@ export const useErpStock = create<ErpState>((set) => ({
   },
 }));
 
-/** Filas de un almacén del mapa (por su código SAP). */
-export const erpRowsOf = (snap: ErpSnapshot | null, site: ErpSite) => (snap ? snap.rows.filter(r => r.storageCode === ERP_SITES[site].code) : []);
+/** Filas de un almacén del mapa (por su código SAP) o de todos los demás códigos. */
+export const erpRowsOf = (snap: ErpSnapshot | null, v: ErpView) =>
+  (snap ? snap.rows.filter(r => (v === 'OTROS' ? !siteOfCode(r.storageCode) : r.storageCode === ERP_SITES[v].code)) : []);
+
+/** Códigos de almacén presentes (con su centro), de más a menos filas. */
+export function erpCodes(rows: StockRow[]) {
+  const by = new Map<string, { code: string; centers: Set<string>; rows: number }>();
+  for (const r of rows) { const c = by.get(r.storageCode) ?? { code: r.storageCode, centers: new Set<string>(), rows: 0 }; c.rows++; if (r.center) c.centers.add(r.center); by.set(r.storageCode, c); }
+  return [...by.values()].map(c => ({ code: c.code, center: [...c.centers].sort().join(', '), rows: c.rows })).sort((a, b) => b.rows - a.rows || a.code.localeCompare(b.code));
+}

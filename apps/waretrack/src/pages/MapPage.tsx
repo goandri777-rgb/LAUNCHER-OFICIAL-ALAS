@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { StockSheet, type SheetCtl } from './StockSheet';
 import { ErpStockSheet } from './ErpStockSheet';
-import { ERP_SITES, erpRowsOf, erpSummary, useErpStock, type ErpSite } from '../data/erpStock';
+import { ERP_SITES, erpRowsOf, erpSummary, useErpStock, type ErpSite, type ErpView } from '../data/erpStock';
 import { Factory, Warehouse } from 'lucide-react';
 import { planOf, propName } from '../scene/yard';
 import { factoryStock } from '../domain/factory';
@@ -110,15 +110,18 @@ export function MapPage({ active = true }: { active?: boolean }) {
   const panelKey = sel ?? (single ? 'site' : 'all');
   // panel de stock: lo abre "Ver stock" (stock ERP del almacén; sin planilla, el del sistema si lo pide). Cerrarlo deja la
   // vista del depósito; "Mapa" vuelve a la vista general mientras la cámara se aleja
-  const [sheet, setSheet] = useState<{ site: ErpSite; legacy?: boolean } | null>(null);
-  useEffect(() => useErpStock.getState().init(), []); const sheetCtl = useRef<SheetCtl | null>(null); const prevScope = useRef(scope);
+  const [sheet, setSheet] = useState<{ site: ErpView; legacy?: boolean } | null>(null);
+  useEffect(() => useErpStock.getState().init(), []);
+  // "Otros almacenes" se pide desde la barra de arriba (Shell): el mapa lo abre cuando está activo
+  const req = useErpStock(s => s.request);
+  useEffect(() => { if (!req || !active) return; useErpStock.getState().open(null); set({ mapSel: null }); setSheet({ site: req }); }, [req, active, set]); const sheetCtl = useRef<SheetCtl | null>(null); const prevScope = useRef(scope);
   // mientras la cámara viaja al depósito no se muestra el panel lateral (pedido del usuario): solo el zoom y después el stock
   const [zooming, setZooming] = useState(false);
   const closeSheet = useCallback(() => { const c = sheetCtl.current; if (c) c.exit(() => setSheet(null)); else setSheet(null); }, []);
   useEffect(() => {
     const was = prevScope.current; prevScope.current = scope;
     if (!active) { setSheet(null); setZooming(false); return; }
-    if (scope === 'ALL') { setZooming(false); closeSheet(); return; }
+    if (scope === 'ALL') { setZooming(false); if (was !== 'ALL') closeSheet(); return; } // al volver de un depósito; no cierra lo que se abrió en la general
     if (scope === was) return;
     setZooming(true);
     const t = setTimeout(() => { set({ mapSel: null }); setZooming(false); }, reduced() ? 0 : SHEET_AT); return () => clearTimeout(t);
@@ -149,10 +152,10 @@ export function MapPage({ active = true }: { active?: boolean }) {
           {sel ? <Inspector k={sel} onClose={() => set({ mapSel: null })} /> : single ? <SitePanel wh={scope as WarehouseId} /> : <OverviewPanel />}
         </Enter></OpenStock.Provider>
       </aside>
-      {sheet && (sheet.legacy && sheet.site !== 'FAB'
+      {sheet && (sheet.legacy && (sheet.site === 'CEN' || sheet.site === 'LSB')
         ? <StockSheet key={'old' + sheet.site} wh={sheet.site} ctl={sheetCtl} onBack={closeSheet} onMap={backToMap} />
-        : <ErpStockSheet key={sheet.site} site={sheet.site} name={sheet.site === 'FAB' ? ERP_SITES.FAB.name : whName(sheet.site)} ctl={sheetCtl} onClose={closeSheet} onMap={backToMap}
-            onLegacy={sheet.site !== 'FAB' && ds.balances.some(b => b.warehouseId === sheet.site) ? () => setSheet({ site: sheet.site, legacy: true }) : undefined} />)}
+        : <ErpStockSheet key={sheet.site} site={sheet.site} name={sheet.site === 'OTROS' ? 'Otros almacenes' : sheet.site === 'FAB' ? ERP_SITES.FAB.name : whName(sheet.site)} ctl={sheetCtl} onClose={closeSheet} onMap={backToMap}
+            onLegacy={(sheet.site === 'CEN' || sheet.site === 'LSB') && ds.balances.some(b => b.warehouseId === sheet.site) ? () => setSheet({ site: sheet.site, legacy: true }) : undefined} />)}
     </div>
   );
 }
