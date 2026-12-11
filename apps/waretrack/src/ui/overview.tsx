@@ -2,7 +2,7 @@
  *  dato lo tengamos en Stock y en cada tabla de los almacenes". Todo sale de STOCK.XLSX (materiales) y del análisis de
  *  rotación (ventas, rotación, agotados, exceso). Sobrestock = rotación BAJA (cubre más de 90 días); "equivale a N días
  *  de venta" = exceso a precio de venta ÷ (ventas del período ÷ días del período). */
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { ERP_SITES, erpRowsOf, erpSummary, useErpStock, type ErpSite } from '../data/erpStock';
 import { coverageWords, rotSummary, useRotation, type Rot, type RotSnapshot } from '../data/rotation';
@@ -11,7 +11,23 @@ import { gs, n0 } from './kit';
 
 export const SITES: ErpSite[] = ['CEN', 'LSB', 'FAB'];
 export const SITE_LABEL: Record<ErpSite, string> = { CEN: 'Central', LSB: 'Luque-Sanber', FAB: 'Fábrica' };
-export type SiteInfo = { sum: ReturnType<typeof erpSummary> | null; rs: ReturnType<typeof rotSummary>; mats: Set<string> };
+export type SiteInfo = { sum: ReturnType<typeof erpSummary> | null; rs: ReturnType<typeof rotSummary>; mats: Set<string>; st: SiteStats | null };
+
+/** Indicadores gerenciales de un almacén, todos del análisis de rotación (12 dic 2026, pedido: "más datos gerenciales"):
+ *  - stockV: stock disponible a precio de venta (solo materiales con precio, es decir que vendieron en el período)
+ *  - doi: días de inventario = stockV ÷ venta diaria a precio de venta (mismos materiales)
+ *  - excShare: sobrestock (exceso a precio de venta) sobre stockV
+ *  - lostV: demanda perdida (u) × precio
+ *  - p80: cuántos materiales hacen el 80 % de las ventas (Pareto / ABC) y qué parte son de los que venden */
+export interface SiteStats { stockV: number; dailyV: number; doi: number | null; exc: number; excShare: number; lostV: number; sales: number; sellers: number; p80: number; p80Share: number }
+export function siteStats(rot: RotSnapshot | null, code: string): SiteStats | null {
+  if (!rot) return null; let stockV = 0, dailyV = 0, exc = 0, lostV = 0, sales = 0; const sold: number[] = [];
+  for (const r of rot.rows) if (r.code === code) { const p = r.price ?? 0;
+    if (p) { stockV += Math.max(0, r.stock) * p; dailyV += r.daily * p; }
+    exc += r.excessValue; lostV += r.lost * p; const v = r.sold * p; if (v > 0) { sales += v; sold.push(v); } }
+  sold.sort((a, b) => b - a); let c = 0, k = 0; for (const v of sold) { c += v; k++; if (c >= 0.8 * sales) break; }
+  return { stockV, dailyV, doi: dailyV > 0 ? stockV / dailyV : null, exc, excShare: stockV ? exc / stockV : 0, lostV, sales, sellers: sold.length, p80: k, p80Share: sold.length ? k / sold.length : 0 };
+}
 
 let cache: { erp: unknown; rot: unknown; v: Record<ErpSite, SiteInfo> } | null = null;
 /** Datos de los tres almacenes, calculados una vez por planilla. */
@@ -22,7 +38,7 @@ export function useOverview() {
     if (cache && cache.erp === erp && cache.rot === rotSnap) return cache.v;
     const v = Object.fromEntries(SITES.map(s => {
       const rows = erpRowsOf(erp, s); const rs = rotSummary(rotSnap, ERP_SITES[s].code);
-      return [s, { sum: rows.length ? erpSummary(rows) : null, rs, mats: new Set(rows.map(x => x.material)) }];
+      return [s, { sum: rows.length ? erpSummary(rows) : null, rs, mats: new Set(rows.map(x => x.material)), st: siteStats(rotSnap, ERP_SITES[s].code) }];
     })) as Record<ErpSite, SiteInfo>;
     cache = { erp, rot: rotSnap, v }; return v;
   }, [erp, rotSnap]);
@@ -107,4 +123,20 @@ export function TopExcessList({ rows, label }: { rows: ReturnType<typeof topExce
       <div className="truncate text-[10px] text-ink-400">{label(x.code)} · stock para {coverageWords(x.coverage)}</div></div>
     <span className="shrink-0 text-[11px] font-semibold tabular-nums text-amber-700">{gs(x.excessValue)}</span>
   </div>)}</div>;
+}
+
+/** Historial de venta diaria por almacén, un punto por análisis de rotación cargado (12 dic 2026, pedido: "línea de
+ *  tendencia por almacén"). Los Excel traen un solo período, así que la tendencia se arma con los análisis que se van
+ *  cargando: se guarda en este navegador (localStorage) y la línea aparece desde el segundo período. Nada inventado. */
+const HIST_KEY = 'waretrack-alas:historial-venta-diaria';
+export type HistPoint = { period: string; end: string; v: Partial<Record<ErpSite, number>> };
+const periodEnd = (p: string, at: string) => { const m = p.match(/(\d{2})\/(\d{2})\/(\d{4})\s*$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : at.slice(0, 10); };
+export function useSalesHistory(rotSnap: RotSnapshot | null, info: Record<ErpSite, SiteInfo>): HistPoint[] {
+  const [h, setH] = useState<HistPoint[]>(() => { try { const v = JSON.parse(localStorage.getItem(HIST_KEY) ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; } });
+  useEffect(() => { if (!rotSnap) return;
+    const v = Object.fromEntries(SITES.filter(s => info[s].st?.sellers).map(s => [s, Math.round(info[s].st!.dailyV)]));
+    setH(prev => { const next = [...prev.filter(p => p.period !== rotSnap.period), { period: rotSnap.period, end: periodEnd(rotSnap.period, rotSnap.loadedAt), v }]
+      .sort((a, b) => a.end.localeCompare(b.end)).slice(-24);
+      try { localStorage.setItem(HIST_KEY, JSON.stringify(next)); } catch { /* sin espacio: queda en memoria */ } return next; }); }, [rotSnap, info]);
+  return h;
 }
