@@ -199,17 +199,17 @@ function DockDoor({ open, toy = false }: { open: () => boolean; toy?: boolean })
 
 /** Luz de estado sobre cada muelle: verde libre, ámbar maniobra, roja ocupado. Cambia con la simulación. */
 const LED: Record<DockState, string> = { libre: '#22C55E', maniobra: '#F59E0B', ocupado: '#EF4444' };
-function DockLed({ state }: { state: () => DockState }) {
-  const m = useRef<THREE.MeshStandardMaterial>(null); const cur = useRef<DockState | null>(null);
-  useFrame(() => { const s = state(); if (s === cur.current || !m.current) return; cur.current = s; m.current.color.set(LED[s]); m.current.emissive.set(LED[s]); });
-  return <group userData={{ noMerge: true }}><mesh position={[-1.25, 4.36, 0.6]}><boxGeometry args={[0.62, 0.3, 0.12]} /><meshStandardMaterial ref={m} color={LED.libre} emissive={LED.libre} emissiveIntensity={0.85} roughness={0.4} toneMapped={false} /></mesh></group>;
+function DockLed({ state, on }: { state: () => DockState; /** se ve solo de cerca; se decide por cuadro, sin redibujar el edificio */ on: () => boolean }) {
+  const m = useRef<THREE.MeshStandardMaterial>(null); const cur = useRef<DockState | null>(null); const g = useRef<THREE.Group>(null);
+  useFrame(() => { if (g.current) g.current.visible = on(); const s = state(); if (s === cur.current || !m.current) return; cur.current = s; m.current.color.set(LED[s]); m.current.emissive.set(LED[s]); });
+  return <group ref={g} visible={false} userData={{ noMerge: true }}><mesh position={[-1.25, 4.36, 0.6]}><boxGeometry args={[0.62, 0.3, 0.12]} /><meshStandardMaterial ref={m} color={LED.libre} emissive={LED.libre} emissiveIntensity={0.85} roughness={0.4} toneMapped={false} /></mesh></group>;
 }
 
 /** Rampa de acceso de la Central (piso a nivel de andén): ancho, largo y centro x respecto de la puerta de personal. */
 /** topes de Luque-Sanber: amarillos como antes (la goma del modelo es negra) */
 const BUMP_YELLOW = { '#1F2937': C.yellow, '#2B3445': '#D9A70F' };
 const BuildingM = memo(Building);
-function Building({ W, gs, tower, interior, lo, docksOpen, dockState, onPick, sel }: { dockState: (i: number) => DockState; W: Warehouse; gs: 1 | -1; tower: SiteGeo['tower']; interior: boolean; lo: boolean; docksOpen: (i: number) => boolean; onPick: () => void; onDock: (i: number) => void; sel: string | null }) {
+function Building({ W, gs, tower, interior, near, docksOpen, dockState, onPick, sel }: { dockState: (i: number) => DockState; W: Warehouse; gs: 1 | -1; tower: SiteGeo['tower']; interior: boolean; /** ¿se mira de cerca? (por cuadro) */ near: () => boolean; docksOpen: (i: number) => boolean; onPick: () => void; onDock: (i: number) => void; sel: string | null }) {
   const { w, d, h } = W.layout.building; const t = 0.4; const low = 1.4; const style = styleOf(W);
   const toy = isToy(W); // estilo juguete: colores planos y relieve real en lugar de texturas
   const pfShelter = usePf('dock-shelter'), pfLev = usePf('dock-leveller'), pfBump = usePf('dock-bumper'); // piezas de muelle Polyfork (piloto)
@@ -235,10 +235,10 @@ function Building({ W, gs, tower, interior, lo, docksOpen, dockState, onPick, se
           <Box p={[0, L / 2, 0]} s={[w + 1.2, L, d + 0.6]} color="#7C8591" rough={0.92} />
           <Box p={[0, L - 0.07, 0]} s={[w + 1.3, 0.14, d + 0.7]} color="#E3E7ED" rough={0.8} cast={false} />
           <Box p={[0, L - 0.2, d / 2 + 0.36]} s={[w + 1.2, 0.12, 0.04]} color={C.yellow} cast={false} />
-          {!lo && <>
+          <>
             {Array.from({ length: Math.max(0, Math.floor(w / 6) - 1) }, (_, k) => -w / 2 + (w * (k + 1)) / Math.floor(w / 6)).map(x => <Box key={'jb' + x} p={[x, L / 2 - 0.07, -d / 2 - 0.31]} s={[0.07, L - 0.14, 0.03]} color="#646C78" cast={false} />)}
             {Array.from({ length: Math.max(0, Math.floor(d / 6) - 1) }, (_, k) => -d / 2 + (d * (k + 1)) / Math.floor(d / 6)).flatMap(z => [-1, 1].map(sx => <Box key={'js' + z + sx} p={[sx * (w / 2 + 0.61), L / 2 - 0.07, z]} s={[0.03, L - 0.14, 0.07]} color="#646C78" cast={false} />))}
-          </>}
+          </>
           {/* salida de emergencia (pedido del usuario, 9 dic 2026): descanso y rampa maciza gris como la de la fábrica, con baranda.
               Se ve también en la vista general (el depósito se mira desde ahí) */}
           <>
@@ -264,7 +264,7 @@ function Building({ W, gs, tower, interior, lo, docksOpen, dockState, onPick, se
           <Ribs c={[-w / 2 - t / 2 + 0.02, 0]} len={d} dir="z" out={[-1, 0]} y0={0.9} y1={h - 0.7} />
           <Ribs c={[w / 2 + t / 2 - 0.02, 0]} len={d} dir="z" out={[1, 0]} y0={0.9} y1={h - 0.7} skip={[d / 2 - 5, -d / 2 + 6]} />
         </>}
-        {!interior && !lo && <>
+        {!interior && <>
           {/* zócalo y faja superior blancos; puertas cortafuego rojas */}
           {[-1, 1].map(s => <Box key={'zs' + s} p={[s * (w / 2 + 0.24), 0.45, 0]} s={[0.14, 0.9, d + 0.4]} color={WHITE} cast={false} />)}
           <Box p={[0, 0.45, -d / 2 - 0.24]} s={[w + 0.4, 0.9, 0.14]} color={WHITE} cast={false} />
@@ -277,7 +277,7 @@ function Building({ W, gs, tower, interior, lo, docksOpen, dockState, onPick, se
         {segs.map(([a, b], i) => <Box key={'fs' + i} p={[(a + b) / 2, front / 2, d / 2]} s={[b - a, front, t]} {...whiteP} map={toy ? undefined : ww} />)}
         {!interior && <Box p={[0, (h + 4.1 * K) / 2, d / 2]} s={[w, h - 4.1 * K, t]} {...whiteP} map={toy ? undefined : ww} />}
         {!interior && <Box p={[0, h - 0.4, d / 2 + 0.26]} s={[w + 0.5, 0.8, 0.16]} color={BLUE} />}
-        {!interior && !lo && <>
+        {!interior && <>
           {segs.slice(1, -1).map(([a, b], i) => <Box key={'fp' + i} p={[(a + b) / 2, h / 2 - 0.3, d / 2 + 0.16]} s={[0.55, h - 1.1, 0.3]} color="#E8EDF5" />)}
           {/* puerta de personal con alero, escalón y salida de emergencia */}
           {L > 0 ? null : <>
@@ -320,14 +320,14 @@ function Building({ W, gs, tower, interior, lo, docksOpen, dockState, onPick, se
             </>}
             <mesh geometry={UNIT_PLANE} material={stdMat({ map: numberTex(i + 1), rough: 0.4 })} position={[0, 4.36, 0.58]} scale={[0.5, 0.5, 1]} />
             {!interior && <DockDoor open={() => docksOpen(i)} toy={toy} />}
-            {!lo && <DockLed state={() => dockState(i)} />}
+            <DockLed state={() => dockState(i)} on={near} />
             {sel === `dock:${W.id}:${i + 1}` && <SelectBox size={[4.8, 5.4, 3.8]} center={[0, 2.7, 1.2]} label={`Muelle ${i + 1}`} />}
           </group>
         ))}
         {!interior && <GableRoof w={w} d={d} h={h} style={style} toy={toy} />}
         {!interior && <DockCanopy w={w} d={d} h={h} style={style} toy={toy} />}
         </group>
-        {!interior && !lo && [[-w / 2 + 0.5, d / 2 + 0.9], [w / 2 - 0.5, d / 2 + 0.9], ...(L > 0 ? [] : [[doorX - 1.1, d / 2 + 1.4], [doorX + 1.1, d / 2 + 1.4]])].map(([x, z], i) => <Bollard key={'bo' + i} p={[x, 0, z]} />)}
+        {!interior && [[-w / 2 + 0.5, d / 2 + 0.9], [w / 2 - 0.5, d / 2 + 0.9], ...(L > 0 ? [] : [[doorX - 1.1, d / 2 + 1.4], [doorX + 1.1, d / 2 + 1.4]])].map(([x, z], i) => <Bollard key={'bo' + i} p={[x, 0, z]} />)}
         {/* tanque de agua en la esquina del predio (foto del usuario) */}
         {tower && <WaterTower p={[(tower === 'izq' ? -1 : 1) * (w / 2 + TOWER_DX), 0, d / 2 + TOWER_DZ]} />}
       </Batch>
@@ -433,6 +433,14 @@ const cargoOf = (s: ReturnType<typeof truckSim>, demo: boolean) => {
   return s.phase === 'operando' ? n - done : full || s.phase === 'fuera' ? 0 : n;
 };
 const BLINK = (t: number) => Math.floor(t * 2.6) % 2 === 0; // ~1,3 destellos por segundo, como un camión real
+/* vehículos memorizados (12 dic 2026): al pasar el depósito a detalle se redibujaban todos con sus cargas (pallets) en el
+   mismo cuadro. onSel no se usa adentro (sin clic en vehículos) y DockCtx se compara por campos */
+const sameCtx = (a: DockCtx, b: DockCtx) => a.W === b.W && a.dx === b.dx && a.demo === b.demo && a.ds === b.ds;
+const SimTruckM = memo(SimTruck, (a, b) => a.t === b.t && a.sel === b.sel && sameCtx(a.c, b.c));
+const DockForkliftM = memo(DockForklift, (a, b) => a.t === b.t && a.f === b.f && a.sel === b.sel && sameCtx(a.c, b.c));
+const StaticForkliftM = memo(StaticForklift, (a, b) => a.f === b.f && a.rot === b.rot && a.sel === b.sel && a.pos[0] === b.pos[0] && a.pos[1] === b.pos[1] && a.pos[2] === b.pos[2]);
+const ZoneForkliftM = memo(ZoneForklift, (a, b) => a.f === b.f && a.z === b.z && a.demo === b.demo && a.sel === b.sel && a.idx === b.idx);
+const ReceptionOpsM = memo(ReceptionOps);
 function SimTruck({ t, c, sel }: { t: TruckT; c: DockCtx; sel: boolean; onSel: () => void }) {
   const g = useRef<THREE.Group>(null); const lights = useRef<THREE.Group>(null);
   const s0 = truckSim(t, c.ds);
@@ -526,7 +534,7 @@ function ZoneForklift({ z, demo, sel, idx }: { f: ForkliftT; z: ZoneLayout; demo
   const aisle = z.z + z.d / 2 + 1.5; const x0 = z.x + z.w / 2 + 1.7; const x1 = z.x - z.w / 4 + (idx % 2) * z.w / 3;
   const lvl = z.kind === 'rack' ? LEVEL_H + 0.25 : 0.2; const T = 22;
   useFrame(() => {
-    const G = g.current; if (!G) return;
+    const G = g.current; if (!G || !G.parent?.visible) return; // oculto fuera del depósito: no se anima
     if (!demo) { G.position.set(x0, 0.24, aisle); G.rotation.y = Math.PI; if (lift.current) lift.current.position.y = 0.05; if (load.current) load.current.visible = false; return; }
     const x = ((simNow() + idx * 7) % T + T) % T; const L = (a: number, b: number, k: number) => a + (b - a) * clamp01(k);
     let px = x0, pz = aisle, ry = -Math.PI / 2, ly = 0.2, cr = true;
@@ -604,7 +612,8 @@ function SiteImpl({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; 
   const sel = p.selected; const S = (k: string) => () => p.onSelect(k);
   /* funciones estables para el edificio (12 dic 2026): leen lo último por ref, así <Building> memorizado no se redibuja
      cuando solo cambia si los vehículos se ven (salir de otro depósito) */
-  const live = useRef({ dockOpen, dockState }); live.current = { dockOpen, dockState };
+  const live = useRef({ dockOpen, dockState, detail }); live.current = { dockOpen, dockState, detail };
+  const nearS = useCallback(() => live.current.detail, []);
   const dockOpenS = useCallback((i: number) => live.current.dockOpen(i), []); const dockStateS = useCallback((i: number) => live.current.dockState(i), []);
   const { onSelect } = p; const pickS = useCallback(() => onSelect('site:' + wh), [onSelect, wh]); const dockS = useCallback((n: number) => onSelect(`dock:${wh}:${n}`), [onSelect, wh]);
 
@@ -633,7 +642,7 @@ function SiteImpl({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; 
         {Array.from({ length: W.layout.docks }).map((_, i) => { const x = dockX(W.layout, i);
           return <group key={i}>{[-2.3, 2.3].map(s => <Box key={s} p={[x + s, 0.045, b.d / 2 + 9]} s={[0.18, 0.02, 15]} color={C.yellow} cast={false} recv={false} />)}<Box p={[x, 0.045, b.d / 2 + 16.4]} s={[4.78, 0.02, 0.18]} color={C.yellow} cast={false} recv={false} /></group>; })}
         {/* franja peatonal amarilla frente a los muelles, flechas de circulación y línea de pare */}
-        {!lo && Array.from({ length: Math.floor(b.w / 1.2) }).map((_, i) => <Box key={'hz' + i} p={[-b.w / 2 + 0.6 + i * 1.2, 0.046, b.d / 2 + 0.5]} s={[0.55, 0.02, 0.5]} color={C.yellow} cast={false} recv={false} />)}
+        {Array.from({ length: Math.floor(b.w / 1.2) }).map((_, i) => <Box key={'hz' + i} p={[-b.w / 2 + 0.6 + i * 1.2, 0.046, b.d / 2 + 0.5]} s={[0.55, 0.02, 0.5]} color={C.yellow} cast={false} recv={false} />)}
         {/* flechas de circulación: siempre (2 planos); antes solo de cerca y su shader se compilaba al entrar (tirón) */}
         {[[gx - 1.6, yf - 8, Math.PI], [gx + 1.6, yf - 8, 0]].map(([x, z, r], i) => <Plane key={'ar' + i} p={[x, 0.05, z]} s={[1.4, 2.8]} r={[-Math.PI / 2, 0, r]} map={arrowTex()} opacity={0.95} />)}
         {!inEnc && <Box p={[gx, 0.046, yf - 1.4]} s={[8.6, 0.02, 0.3]} color="#FFFFFF" cast={false} recv={false} />}
@@ -651,7 +660,7 @@ function SiteImpl({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; 
           <group position={[FL ? rampX(b.w) + RAMP_W / 2 + 1.0 : -b.w / 2 + 4.2, 0, b.d / 2 + 3.4]}>{[0, 1, 2, 3].map(k => <Box key={k} p={[0, 0.08 + k * 0.15, 0]} s={[1.2, 0.13, 1.0]} color="#0D5B83" rough={0.5} />)}</group>
         </>}
       </Batch>
-  ), [W, g, lo, inEnc, pfScale]); // eslint-disable-line react-hooks/exhaustive-deps
+  ), [W, g, inEnc, pfScale]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <group position={[g.x, 0, g.z]} rotation={[0, g.rot, 0]} onPointerMissed={() => detail && p.onSelect(null)}>
@@ -662,7 +671,7 @@ function SiteImpl({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; 
       {baked && <BakedShadows boxes={interior ? shBoxes.slice(1) : shBoxes} rot={g.rot} />}
       <StockApronM W={W} pop={detail} />
       {show && <ShowroomM W={W} side={show} lo={lo} />}
-      <BuildingM W={W} gs={g.gs} tower={g.tower} interior={interior} lo={lo} docksOpen={dockOpenS} dockState={dockStateS} onPick={pickS} onDock={dockS} sel={sel} />
+      <BuildingM W={W} gs={g.gs} tower={g.tower} interior={interior} near={nearS} docksOpen={dockOpenS} dockState={dockStateS} onPick={pickS} onDock={dockS} sel={sel} />
       {sel === 'site:' + wh && detail && <SelectBox size={[b.w + 1.5, FL + b.h + 2.5, b.d + 1.5]} center={[0, (FL + b.h + 2.5) / 2, 0]} label={W.name} />}
       {/* interior siempre montado y oculto fuera del depósito: así <Prewarm> lo compila de antemano y entrar no traba */}
       <group position={[0, FL, 0]} visible={detail} userData={{ prewarm: true }}>
@@ -676,19 +685,19 @@ function SiteImpl({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; 
       {docked.map(t => { const c: DockCtx = { W, dx: g.gs * dockX(W.layout, (t.dock! - 1) % W.layout.docks), demo, ds };
         const fid = forkMap.get(t.id); const f = fid ? ds.forklifts.find(x => x.id === fid) : undefined;
         return <group key={t.id}>
-          <SimTruck t={t} c={c} sel={sel === 'truck:' + t.id} onSel={S('truck:' + t.id)} />
-          {f && <group position={[0, FL, 0]}><DockForklift t={t} f={f} c={c} sel={sel === 'fork:' + f.id} onSel={S('fork:' + f.id)} /></group>}
+          <SimTruckM t={t} c={c} sel={sel === 'truck:' + t.id} onSel={S('truck:' + t.id)} />
+          {f && <group position={[0, FL, 0]}><DockForkliftM t={t} f={f} c={c} sel={sel === 'fork:' + f.id} onSel={S('fork:' + f.id)} /></group>}
         </group>; })}
       {others.map((f, k) => {
         const z = zones.find(x => x.id === f.zoneId);
-        if (f.status === 'en_uso' && z && z.kind !== 'muelle') return detail ? <group key={f.id} position={[0, FL, 0]}><ZoneForklift f={f} z={z} demo={demo} idx={k} sel={sel === 'fork:' + f.id} onSel={S('fork:' + f.id)} /></group> : null;
-        const i = parkI++; return <StaticForklift key={f.id} f={f} pos={[parkX(i), 0, parkZ]} rot={FL ? Math.PI * 0.08 : Math.PI * 0.92} sel={sel === 'fork:' + f.id} onSel={S('fork:' + f.id)} />;
+        if (f.status === 'en_uso' && z && z.kind !== 'muelle') return <group key={f.id} position={[0, FL, 0]} visible={detail}><ZoneForkliftM f={f} z={z} demo={demo} idx={k} sel={sel === 'fork:' + f.id} onSel={S('fork:' + f.id)} /></group>;
+        const i = parkI++; return <StaticForkliftM key={f.id} f={f} pos={[parkX(i), 0, parkZ]} rot={FL ? Math.PI * 0.08 : Math.PI * 0.92} sel={sel === 'fork:' + f.id} onSel={S('fork:' + f.id)} />;
       })}
       </group>
       {!detail && <SitePin p={p} W={W} y={FL + b.h + 7} />}
       {/* recepción: en DEMO, ciclo del camión con carpa + montacargas (si el patio lo permite); si no, la playa con los datos */}
-      {demo && FL > 0 && receptionFits(W, g) ? <group visible={actors}><ReceptionOps W={W} g={g} ds={ds} /></group> : <>
-        {detail && <YardReception p={p} W={W} />}
+      {demo && FL > 0 && receptionFits(W, g) ? <group visible={actors}><ReceptionOpsM W={W} g={g} ds={ds} /></group> : <>
+        <group visible={detail}><YardReception p={p} W={W} /></group>
       </>}
     </group>
   );

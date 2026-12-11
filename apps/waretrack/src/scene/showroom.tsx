@@ -46,7 +46,7 @@ export function Showroom({ W, side, lo }: { W: Warehouse; side: 1 | -1; lo: bool
       {/* volumen único, cerrado: mismo muro azul que el galpón, remate blanco arriba y abajo */}
       <Box p={[cx, Y0 + h / 2, cz - fw / 2]} s={[w, h, d - fw]} {...(isToy(W) ? { color: TP.blue, rough: TOY_R } : { map: blueWallTex(Math.max(1, Math.round(d / 5))), rough: 0.45, metal: 0.2 })} />
       <Box p={[cx + out * (w / 2 + 0.06), Y0 + h - 0.35, cz]} s={[0.12, 0.7, d]} color="#FFFFFF" cast={false} />
-      {!lo && <Box p={[cx + out * (w / 2 + 0.06), Y0 + 0.45, cz]} s={[0.12, 0.9, d]} color="#FFFFFF" cast={false} />}
+      {<Box p={[cx + out * (w / 2 + 0.06), Y0 + 0.45, cz]} s={[0.12, 0.9, d]} color="#FFFFFF" cast={false} />}
       <Box p={[cx, Y0 + h + 0.1, cz]} s={[w + 0.4, 0.2, d + 0.2]} color="#DDE3EA" />
       <Round p={[cx + out * (w / 2 + 0.1), Y0 + h + 0.45, cz]} s={[0.35, 0.7, d + 0.2]} rad={0.08} color="#F7F9FC" />
       <Round p={[cx, Y0 + h + 0.45, back - 0.05]} s={[w + 0.4, 0.7, 0.35]} rad={0.08} color="#F7F9FC" />
