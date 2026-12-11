@@ -79,14 +79,16 @@ const UNIT_BOX_GEO = new THREE.BoxGeometry(1, 1, 1);
 interface Tier { /** sombras PCSS (las más suaves, caras por píxel); si no, PCF con radio */ pcss?: boolean; /** redibujar el mapa de sombra cada N cuadros */ shEvery?: number; name: string; dpr: number; ao: boolean; smaa: boolean; shadow: number; env: boolean; post: boolean; /** MSAA del pase de posproceso (sin SMAA) */ msaa: number; tilt: boolean; /** suavizado barato de un solo pase */ fxaa?: boolean }
 const TIERS: Tier[] = [
   // bajo: resolución nativa (nunca por debajo de 1: se ve borroso); pase liviano: MSAA 4x + desenfoque de movimiento de cámara
-  { name: 'bajo', dpr: 1, ao: false, smaa: false, fxaa: true, shadow: 0, env: false, post: true, msaa: 0, tilt: false },
+  { name: 'bajo', dpr: 1, ao: false, smaa: true, fxaa: false, shadow: 0, env: false, post: true, msaa: 0, tilt: false },
   // 9 dic 2026 (pedido del usuario: bordes suaves y sombras ultra suaves): SMAA en calidad máxima y, en alto, mapa de
   // sombras 4096 para que el PCSS no muestre escalones. Sin MSAA en el posproceso: al resolver las muestras sobre la
   // imagen HDR deja puntitos blancos en todos los bordes (medido: con 0 no hay, con 2 aparecen y con 8 empeoran).
   // 10 dic 2026 (F0 rendimiento, medido en una GeForce GT 710 a 1600×900): PCSS costaba más de la mitad del cuadro
   // (15 → 39 FPS con PCF) y SMAA ULTRA otro tanto. En medio: sombra PCF con radio, mapa 1024 redibujado cada 2 cuadros
   // (a la vista igual que 2048) y FXAA → ~49 FPS, p95 26 ms.
-  { name: 'medio', shEvery: 2, dpr: 1, ao: false, smaa: false, fxaa: true, shadow: 1024, env: false, post: true, msaa: 0, tilt: true },
+  // 12 dic 2026 (pedido del usuario: "no quiero verlo con dientes de sierra"; eligió bordes limpios a ~40 FPS antes que
+  // FXAA a 60): SMAA en todas las calidades. Medido en GT 710: FXAA ~59 FPS, SMAA ~40 FPS, MSAA 4x ~16 FPS.
+  { name: 'medio', shEvery: 2, dpr: 1, ao: false, smaa: true, fxaa: false, shadow: 1024, env: false, post: true, msaa: 0, tilt: true },
   { name: 'alto', pcss: true, dpr: Math.min(1.5, typeof window !== 'undefined' ? window.devicePixelRatio : 1), ao: true, smaa: true, shadow: 4096, env: true, post: true, msaa: 0, tilt: true },
 ];
 /** Calidad fija para pruebas: ?q=bajo|medio|alto en la URL, o localStorage 'wt-calidad'. Si no, es automática. */
@@ -98,7 +100,8 @@ function forcedTier(): number | null {
 /** Ajuste automático de calidad según el tiempo real de cada cuadro (ventanas de 2 s mientras hay animación).
  *  Baja apenas el promedio supera 24 ms (< 42 FPS) y ese nivel queda como techo (se recuerda en el equipo);
  *  sube solo si se sostiene en 60 FPS durante 6 s y el techo lo permite. Así no oscila ni se traba al cambiar de vista. */
-const MAX_KEY = 'wt-calidad-max';
+/** v2 (12 dic 2026): el tope viejo se guardó con umbrales de 60 FPS; se ignora para que vuelva a medir */
+const MAX_KEY = 'wt-calidad-max-2';
 /** Hasta cuándo la escena está en movimiento a propósito (vuelo de cámara, arrastre, entrada a un depósito). En ese lapso
  *  el regulador de calidad no mide ni cambia nada: subir de calidad recompila todos los shaders (en una GT 710, ~4 s con la
  *  pantalla congelada) y caía justo en medio del zoom al abrir un almacén (11 dic 2026). */
@@ -118,8 +121,9 @@ function QualityGovernor({ tier, setTier }: { tier: number; setTier: (t: number)
     const max = Number(localStorage.getItem(MAX_KEY) ?? TIERS.length - 1);
     // por encima del mínimo, la calidad se queda solo si sostiene ~60 FPS: muy lento, o algo lento dos ventanas seguidas
     // (unos 4 s), baja y no vuelve a subir. Sin esto se quedaba en ~45 FPS, entre los dos umbrales.
-    a.slow = ms > 18.5 ? a.slow + 1 : 0;
-    if (tier > 0 && (ms > 24 || a.slow >= 2)) { localStorage.setItem(MAX_KEY, String(tier - 1)); a.good = 0; a.slow = 0; a.skip = 1.5; setTier(tier - 1); return; }
+    // 12 dic 2026: con SMAA el objetivo es ~40 FPS (bordes limpios antes que 60): baja solo por debajo de ~33 FPS
+    a.slow = ms > 30 ? a.slow + 1 : 0;
+    if (tier > 0 && (ms > 42 || a.slow >= 2)) { localStorage.setItem(MAX_KEY, String(tier - 1)); a.good = 0; a.slow = 0; a.skip = 1.5; setTier(tier - 1); return; }
     if (ms < 17.6) a.good++; else a.good = 0;
     if (a.good >= 3 && tier < max) { a.good = 0; a.slow = 0; a.skip = 1.5; setTier(tier + 1); }
   });
@@ -1128,7 +1132,7 @@ function WarehouseSceneImpl(p: SceneProps) {
     return { cx: (Math.min(...xs) + Math.max(...xs)) / 2, cz: (Math.min(...zs) + Math.max(...zs)) / 2 + 10, half: (Math.max(...xs) - Math.min(...xs)) / 2 + 70 };
   }, [single, geo, p.ds.warehouses]);
   const dbg = useMemo(() => (import.meta.env.DEV ? new URLSearchParams(location.search) : new URLSearchParams()), []);
-  const effects = [T.ao && !dbg.has('noao') && <N8AO key="ao" aoRadius={3} distanceFalloff={1.2} intensity={2.2} color="#16213A" halfRes quality="performance" />, T.smaa && !dbg.has('nosmaa') && <SMAA key="aa" preset={SMAAPreset.ULTRA} />, T.fxaa && !dbg.has('noaa') && <FXAA key="fx" />, !dbg.has('noblur') && T.name !== 'medio' && !reduced() && <MotionBlur key="mb" />, T.tilt && !dbg.has('notilt') && <TiltShift2 key="ts" ref={tiltFx as never} blur={TILT_BLUR} taper={0.6} start={[0, 0.55]} end={[1, 0.55]} samples={6} />, <ToneMapping key="tm" mode={ToneMappingMode.NEUTRAL} />, <HueSaturation key="hs" saturation={TOY_ON ? 0.08 : 0.2} />, <BrightnessContrast key="bc" contrast={0.06} />].filter(Boolean) as JSX.Element[];
+  const effects = [T.ao && !dbg.has('noao') && <N8AO key="ao" aoRadius={3} distanceFalloff={1.2} intensity={2.2} color="#16213A" halfRes quality="performance" />, T.smaa && !dbg.has('nosmaa') && <SMAA key="aa" preset={T.name === 'alto' ? SMAAPreset.ULTRA : SMAAPreset.HIGH} />, T.fxaa && !dbg.has('noaa') && <FXAA key="fx" />, !dbg.has('noblur') && T.name !== 'medio' && !reduced() && <MotionBlur key="mb" />, T.tilt && !dbg.has('notilt') && <TiltShift2 key="ts" ref={tiltFx as never} blur={TILT_BLUR} taper={0.6} start={[0, 0.55]} end={[1, 0.55]} samples={6} />, <ToneMapping key="tm" mode={ToneMappingMode.NEUTRAL} />, <HueSaturation key="hs" saturation={TOY_ON ? 0.08 : 0.2} />, <BrightnessContrast key="bc" contrast={0.06} />].filter(Boolean) as JSX.Element[];
 
   return (
     <><Canvas shadows={dbg.has('nosh') ? false : 'percentage'} frameloop={p.active === false ? 'never' : animated ? 'always' : 'demand'} dpr={(dbg.has('dpr') ? Number(dbg.get('dpr')) : T.dpr) * (flyLow ? FLY_DPR : 1)} camera={{ fov: FOV, near: 1, far: 4000, position: [300, 240, 310] }}
