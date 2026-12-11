@@ -13,6 +13,9 @@ import { useGSAP } from '@gsap/react';
 import { useEffect, useRef, type ReactNode, type CSSProperties } from 'react';
 
 gsap.registerPlugin(useGSAP);
+// si un cuadro se traba (armar una vista, abrir una tabla) las animaciones siguen desde donde estaban en lugar de saltar
+// el tiempo perdido: con más de 100 ms de atraso cuentan solo 33 ms (11 dic 2026, transiciones fluidas)
+gsap.ticker.lagSmoothing(100, 33);
 gsap.defaults({ ease: 'power3.out', duration: 0.5 });
 
 export { gsap, useGSAP };

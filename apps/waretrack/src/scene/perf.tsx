@@ -24,7 +24,7 @@ export function PerfProbe({ tier }: { tier: string }) {
   useEffect(() => { (window as unknown as { __wtScene: unknown }).__wtScene = scene; }, [scene]);
   // cámara y controles para encuadrar vistas fijas en las pruebas (capturas antes/después)
   useEffect(() => { (window as unknown as { __wtCam: unknown }).__wtCam = { camera, controls, invalidate }; }, [camera, controls, invalidate]);
-  useEffect(() => { gl.info.autoReset = false; (window as unknown as { __wtPerf: PerfStats }).__wtPerf = perf; return () => { gl.info.autoReset = true; }; }, [gl]);
+  useEffect(() => { gl.info.autoReset = false; (window as unknown as { __wtPerf: PerfStats; __wtGL: unknown }).__wtPerf = perf; (window as unknown as { __wtGL: unknown }).__wtGL = gl; return () => { gl.info.autoReset = true; }; }, [gl]);
   useEffect(() => { perf.tier = tier; }, [tier]);
   useEffect(() => { const c = gl.getContext(); const x = c.getExtension('WEBGL_debug_renderer_info'); perf.gpu = String(x ? c.getParameter(x.UNMASKED_RENDERER_WEBGL) : c.getParameter(c.RENDERER)).replace(/^ANGLE \((.*)\)$/, '$1'); }, [gl]);
   useFrame(() => {

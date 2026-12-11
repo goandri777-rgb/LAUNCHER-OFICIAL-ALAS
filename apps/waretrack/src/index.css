@@ -32,7 +32,10 @@ body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antial
 .wt-step-now { position: relative; }
 .wt-step-now::after { content: ''; position: absolute; inset: -3px; border-radius: 99px; border: 2px solid rgba(13,91,131,.55); animation: wt-ring 2.2s cubic-bezier(0,0,.2,1) infinite; pointer-events: none; }
 @keyframes wt-ring { 0% { transform: scale(1); opacity: .9; } 75%, 100% { transform: scale(1.65); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .wt-meter::after, .wt-dot.wt-live::after, .wt-step-now::after { animation: none; } }
+/* filas de tabla en cascada (sin JS: no fuerza recálculo de estilos) */
+.wt-rows > tr { animation: wt-row-in .36s cubic-bezier(.16,1,.3,1) both; }
+@keyframes wt-row-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .wt-meter::after, .wt-dot.wt-live::after, .wt-step-now::after, .wt-rows > tr { animation: none; } }
 
 /* cartel del mapa (MapTag), minimalista: al pasar el mouse se eleva 2 px (propiedad translate: no pisa el transform de GSAP),
  * la sombra crece, el ícono se pinta de azul y la flecha avanza. Sin pulsos ni latidos. */

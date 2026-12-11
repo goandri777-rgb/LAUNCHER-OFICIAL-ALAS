@@ -92,8 +92,11 @@ export async function loadStockFiles(files: File[]) {
 }
 
 /** Índice material → fila de rotación de un almacén SAP. */
+const idxCache = new WeakMap<RotSnapshot, Map<string, Map<string, RotRow>>>();
 export function rotIndex(snap: RotSnapshot | null, code: string) {
-  const m = new Map<string, RotRow>(); if (snap) for (const r of snap.rows) if (r.code === code) m.set(r.material, r); return m;
+  if (!snap) return new Map<string, RotRow>();
+  let c = idxCache.get(snap); if (!c) idxCache.set(snap, (c = new Map())); const hit = c.get(code); if (hit) return hit;
+  const m = new Map<string, RotRow>(); for (const r of snap.rows) if (r.code === code) m.set(r.material, r); c.set(code, m); return m;
 }
 /** sales = ventas del período a precio de venta (ventas netas × precio unitario, tal cual del Excel); sellers = materiales que vendieron */
 export interface RotSummary { total: number; by: Record<Rot, number>; excessValue: number; lost: number; sales: number; sellers: number }

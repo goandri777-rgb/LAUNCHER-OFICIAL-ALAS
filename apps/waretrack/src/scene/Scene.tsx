@@ -14,7 +14,8 @@ import { BrightnessContrast, EffectComposer, FXAA, HueSaturation, N8AO, SMAA, Ti
 import { MotionBlur } from './motionBlur';
 import { WheelPool } from './wheels';
 import { SMAAPreset, ToneMappingMode } from 'postprocessing';
-import { createRef, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useStore } from '../data/store';
+import { createRef, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { live } from './traffic';
 import { ReceptionOps, receptionAt, receptionFits, receptionFor } from './reception';
@@ -98,10 +99,20 @@ function forcedTier(): number | null {
  *  Baja apenas el promedio supera 24 ms (< 42 FPS) y ese nivel queda como techo (se recuerda en el equipo);
  *  sube solo si se sostiene en 60 FPS durante 6 s y el techo lo permite. Así no oscila ni se traba al cambiar de vista. */
 const MAX_KEY = 'wt-calidad-max';
+/** Hasta cuándo la escena está en movimiento a propósito (vuelo de cámara, arrastre, entrada a un depósito). En ese lapso
+ *  el regulador de calidad no mide ni cambia nada: subir de calidad recompila todos los shaders (en una GT 710, ~4 s con la
+ *  pantalla congelada) y caía justo en medio del zoom al abrir un almacén (11 dic 2026). */
+let busyUntil = 0;
+export const markBusy = (ms: number) => { busyUntil = Math.max(busyUntil, performance.now() + ms); };
+/** Hasta cuándo vuela la cámara: en el vuelo el mapa de sombras queda quieto (el sol y casi todo están fijos). Volver a
+ *  la vista general bajaba a ~25 FPS en una GT 710 por el pase de sombras de todo el predio (11 dic 2026). */
+let flyUntil = 0;
 function QualityGovernor({ tier, setTier }: { tier: number; setTier: (t: number) => void }) {
   const acc = useRef({ t: 0, n: 0, good: 0, skip: 1.5, slow: 0 });
   useFrame((_, dt) => {
-    const a = acc.current; if (a.skip > 0) { a.skip -= dt; return; } // tras un cambio se ignora la recompilación
+    const a = acc.current;
+    if (performance.now() < busyUntil) { a.t = 0; a.n = 0; a.good = 0; a.slow = 0; return; } // en movimiento: no se mide
+    if (a.skip > 0) { a.skip -= dt; return; } // tras un cambio se ignora la recompilación
     a.t += dt; a.n++; if (a.t < 2) return;
     const ms = (a.t / a.n) * 1000; a.t = 0; a.n = 0;
     const max = Number(localStorage.getItem(MAX_KEY) ?? TIERS.length - 1);
@@ -532,7 +543,9 @@ function StaticForklift({ f, pos, rot, sel, onSel }: { f: ForkliftT; pos: [numbe
 }
 
 /* ───────── Un depósito ───────── */
-function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: Warehouse; detail: boolean; actors: boolean; g: SiteGeo; forkMap: Map<string, string>; baked: boolean }) {
+/** memo: solo se vuelve a dibujar si cambia algo suyo (antes cada cambio de la página rearmaba los miles de piezas) */
+const Site = memo(SiteImpl);
+function SiteImpl({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: Warehouse; detail: boolean; actors: boolean; g: SiteGeo; forkMap: Map<string, string>; baked: boolean }) {
   const pfScale = usePf('pallet-floor-scale'); // balanza de pallets (Polyfork)
   const { ds } = p; const wh = W.id; const b = W.layout.building; const yard = { ...W.layout.yard, d: yardD(W) }; const demo = ds.mode === 'demo'; const lo = !detail; const FL = floorLift(W.layout);
   // dentro de las murallas: cordones grises y sin línea de pare blanca (la calle interna es toda gris, pedido del usuario)
@@ -621,7 +634,7 @@ function Site({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; W: W
       {/* camiones estacionados (disponibles o en mantenimiento): no se dibujan detrás del edificio (pedido del usuario, 9 dic 2026); siguen en los datos */}
 
       {baked && <BakedShadows boxes={interior ? shBoxes.slice(1) : shBoxes} rot={g.rot} />}
-      <StockApron W={W} pop={p.scope === wh} />
+      <StockApron W={W} pop={detail} />
       {show && <Showroom W={W} side={show} lo={lo} />}
       <Building W={W} gs={g.gs} tower={g.tower} interior={interior} lo={lo} docksOpen={dockOpen} dockState={dockState} onPick={S('site:' + wh)} onDock={n => p.onSelect(`dock:${wh}:${n}`)} sel={sel} />
       {sel === 'site:' + wh && detail && <SelectBox size={[b.w + 1.5, FL + b.h + 2.5, b.d + 1.5]} center={[0, (FL + b.h + 2.5) / 2, 0]} label={W.name} />}
@@ -696,6 +709,8 @@ function SitePin({ p, W, y }: { p: SceneProps; W: Warehouse; y: number }) {
   // SAP (Central = LDAL, Luque-Sanber = LDLQ); sin planilla, unidades y productos DEMO del sistema, marcados
   const wh = W.id; const snap = useErpStock(s => s.snap);
   const mats = useMemo(() => (snap && (wh === 'CEN' || wh === 'LSB') ? new Set(erpRowsOf(snap, wh).map(r => r.material)).size : 0), [snap, wh]);
+  // al entrar a un depósito el cartel se va enseguida (el detalle del predio cambia más tarde, ver LOD_IN)
+  const inside = useStore(s => s.scope) !== 'ALL'; if (inside) return null;
   let units = 0; const prods = new Set<string>(); if (!snap) for (const b of p.ds.balances) if (b.warehouseId === wh && b.qty > 0) { units += b.qty; prods.add(b.productId); }
   const name = wh === 'CEN' ? 'Central' : 'Luque-Sanber';
   return <CrispHtml position={[0, y, 0]} zIndexRange={[40, 0]}>
@@ -854,7 +869,10 @@ function BakedShadows({ boxes, rot = 0 }: { boxes: SBox[]; rot?: number }) {
 /** Sol con sombras ajustadas al área en pantalla (más nitidez con un mapa más chico). */
 function Sun({ cx, cz, half, mapSize, light, radius = 1, every = 1 }: { cx: number; cz: number; half: number; mapSize: number; light: React.RefObject<THREE.DirectionalLight>; /** desenfoque PCF (sin PCSS) */ radius?: number; /** redibuja el mapa de sombra cada N cuadros (1 = siempre) */ every?: number }) { const scene = useThree(s => s.scene); const inv = useThree(s => s.invalidate);
   const fr = useRef(0);
-  useFrame(() => { const l = light.current; if (!l) return; l.shadow.autoUpdate = every <= 1; if (every > 1 && ++fr.current % every === 0) l.shadow.needsUpdate = true; });
+  useFrame(() => { const l = light.current; if (!l) return;
+    if (performance.now() < flyUntil) { l.shadow.autoUpdate = false; fr.current = -1; return; } // en vuelo: sombras quietas
+    if (fr.current < 0) { fr.current = 0; l.shadow.needsUpdate = true; } // al aterrizar, una al día
+    l.shadow.autoUpdate = every <= 1; if (every > 1 && ++fr.current % every === 0) l.shadow.needsUpdate = true; });
   const target = useMemo(() => new THREE.Object3D(), []);
   useEffect(() => { scene.add(target); return () => { scene.remove(target); }; }, [scene, target]);
   useLayoutEffect(() => {
@@ -918,8 +936,11 @@ function fitFrame(pts: THREE.Vector3[], dir: THREE.Vector3, aw: number, ah: numb
   return { target: T, zoom: H / (2 * TAN * d), dir };
 }
 interface Frame { target: THREE.Vector3; zoom: number; /** ángulo de la cámara (sin dato: el estándar) */ dir?: THREE.Vector3 }
-function CameraRig({ cmd, home, onSave, panel = 0, left = 0, bottom = 0, top = 0, sheet = 0, selected, routeFrame }: { cmd: CamCmd; home: (w: number, h: number, W?: number, H?: number) => Frame; onSave: (v: CamView) => void; panel?: number; left?: number; bottom?: number; top?: number; /** hoja inferior en pantallas angostas */ sheet?: number; selected: string | null; routeFrame: ((w: number, h: number) => Frame) | null }) {
-  const ctl = useRef<OC>(null); const { camera, size, invalidate, scene } = useThree(); const cam = camera as THREE.PerspectiveCamera;
+function CameraRig({ cmd, home, onSave, panel = 0, left = 0, bottom = 0, top = 0, sheet = 0, selected, routeFrame, onLowRes }: { /** pide bajar la resolución durante un vuelo largo (la aplica el Canvas) */ onLowRes?: (on: boolean) => void; cmd: CamCmd; home: (w: number, h: number, W?: number, H?: number) => Frame; onSave: (v: CamView) => void; panel?: number; left?: number; bottom?: number; top?: number; /** hoja inferior en pantallas angostas */ sheet?: number; selected: string | null; routeFrame: ((w: number, h: number) => Frame) | null }) {
+  const ctl = useRef<OC>(null); const { camera, size, invalidate, scene } = useThree();
+  // resolución adaptativa (11 dic 2026): en los vuelos largos se dibuja al 70 % y al aterrizar vuelve la nitidez completa.
+  // Volver a la vista general caía a ~25 FPS en una GT 710 (sombras + efecto maqueta a pantalla completa).
+  const low = useRef(false); const lowRes = (on: boolean) => { if (low.current === on) return; low.current = on; onLowRes?.(on); }; const cam = camera as THREE.PerspectiveCamera;
   const tw = useRef<gsap.core.Tween | null>(null); const first = useRef(true); const pend = useRef(false);
   /** cámara de seguimiento: última posición del vehículo elegido (null = no sigue) */ const follow = useRef<THREE.Vector3 | null>(null);
   const wide = size.width >= 1280; const aw = size.width - (wide ? panel + left : 0), ah = size.height - (wide ? bottom + top : top + sheet);
@@ -938,7 +959,8 @@ function CameraRig({ cmd, home, onSave, panel = 0, left = 0, bottom = 0, top = 0
   /** dirTo: ángulo final de la cámara (el botón de inicio vuelve siempre al ángulo estándar, aunque el usuario la haya girado o inclinado) */
   const go = (to: () => THREE.Vector3, z1: number, dur = 1.3, rot = 0, dirTo?: THREE.Vector3, done?: () => void) => {
     const c = ctl.current; if (!c) return;
-    tw.current?.kill(); follow.current = null;
+    tw.current?.kill(); follow.current = null; markBusy((reduced() ? 0 : dur * 1000) + 3000); if (dur >= 1) flyUntil = performance.now() + (reduced() ? 0 : dur * 1000);
+    lowRes(dur >= 1 && !reduced());
     const from = c.target.clone(); const z0 = zoomNow(); const dir0 = cam.position.clone().sub(c.target).normalize(); const st = { k: 0 };
     // giro por el camino más corto: se interpolan acimut e inclinación por separado
     const s0 = new THREE.Spherical().setFromVector3(dir0), s1 = dirTo ? new THREE.Spherical().setFromVector3(dirTo) : null;
@@ -950,7 +972,7 @@ function CameraRig({ cmd, home, onSave, panel = 0, left = 0, bottom = 0, top = 0
         const k = st.k; const dir = s1 ? new THREE.Vector3().setFromSpherical(sk.set(1, s0.phi + (s1.phi - s0.phi) * k, s0.theta + (s1.theta - s0.theta) * k)) : rot ? dir0.clone().applyAxisAngle(Y_AXIS, rot * k) : dir0;
         place(c, from.clone().lerp(to(), k), dir, z0 * Math.pow(z1 / z0, k)); invalidate(); // zoom en escala logarítmica
       },
-      onComplete: () => { tw.current = null; done?.(); },
+      onComplete: () => { tw.current = null; flyUntil = 0; lowRes(false); done?.(); },
     });
   };
   useEffect(() => () => { tw.current?.kill(); }, []);
@@ -991,7 +1013,7 @@ function CameraRig({ cmd, home, onSave, panel = 0, left = 0, bottom = 0, top = 0
       fl.copy(p);
     }
   });
-  return <OrbitControls ref={ctl as never} onStart={() => { tw.current?.kill(); tw.current = null; follow.current = null; }} onChange={() => { const c = ctl.current; if (c && !tw.current) fit(cam.position.distanceTo(c.target)); }}
+  return <OrbitControls ref={ctl as never} onStart={() => { tw.current?.kill(); tw.current = null; flyUntil = 0; lowRes(false); follow.current = null; markBusy(3000); }} onEnd={() => markBusy(2000)} onChange={() => { const c = ctl.current; if (c && !tw.current) fit(cam.position.distanceTo(c.target)); }}
     makeDefault enableDamping dampingFactor={0.09} minPolarAngle={0.4} maxPolarAngle={1.12} minDistance={distOf(H.zoom * 7)} maxDistance={distOf(H.zoom * 0.35)} screenSpacePanning />;
 }
 
@@ -1016,9 +1038,26 @@ function Prewarm() {
   }, [gl, scene, camera]);
   return null;
 }
+/** El posproceso no se redimensiona solo al cambiar la resolución (solo con el tamaño): sin esto, bajar la resolución en
+ *  los vuelos no aliviaba nada porque la escena se seguía dibujando a tamaño completo. */
+function ComposerFit({ target, dpr }: { target: React.MutableRefObject<{ setSize: (w: number, h: number) => void } | null>; dpr: number }) {
+  const size = useThree(s => s.size); const inv = useThree(s => s.invalidate);
+  useEffect(() => { target.current?.setSize(size.width, size.height); inv(); }, [dpr, size, target, inv]);
+  return null;
+}
 function Wake({ on }: { on: boolean }) { const { invalidate } = useThree(); useEffect(() => { if (on) invalidate(); }, [on, invalidate]); return null; }
 
-export function WarehouseScene(p: SceneProps) {
+/** Transición al entrar o salir de un depósito (11 dic 2026, pedido del usuario: "zoom pro y fluido"): el cambio de nivel de
+ *  detalle (piezas de cerca, camiones de cada predio) rearma geometría y trababa 100-250 ms justo al arrancar el vuelo. Ahora
+ *  la cámara vuela sola y el detalle cambia después, cuando la tabla del almacén ya está abierta encima. Al salir el
+ *  detalle se quita enseguida (con la tabla todavía tapando; la página la cierra un instante después): volar con el depósito
+ *  completo a la vista general bajaba a ~25 FPS. */
+const LOD_IN = 2400;
+/** resolución relativa durante los vuelos largos de cámara */
+const FLY_DPR = 0.7;
+/** memo: la escena no se vuelve a dibujar por cambios de la página que no le tocan (tabla, paneles, medidas) */
+export const WarehouseScene = memo(WarehouseSceneImpl);
+function WarehouseSceneImpl(p: SceneProps) {
   const plan = useMemo(() => planOf(p.ds), [p.ds]);
   const geo = useMemo(() => siteGeo(p.ds, plan), [p.ds, plan]);
   const forkMap = useMemo(() => opForklifts(p.ds), [p.ds]);
@@ -1027,10 +1066,20 @@ export function WarehouseScene(p: SceneProps) {
     const props: SiteBox[] = (plan.props ?? []).map(propBox);
     return Object.fromEntries(p.ds.warehouses.map(W => [W.id, [...arms, ...props, ...p.ds.warehouses.filter(o => o.id !== W.id).flatMap(o => siteBoxes(o, geo[o.id]))]]));
   }, [p.ds.warehouses, plan, geo]);
-  const ps = useMemo(() => ({ ...p, keepOut }), [p, keepOut]);
+  // solo lo que usan los predios: así un cambio de alcance, cámara o paneles no los vuelve a dibujar
+  const ps = useMemo(() => ({ ...p, keepOut }), [p.ds, p.highlight, p.intel, p.interior, p.onSelect, p.selected, p.status, p.visible, keepOut]); // eslint-disable-line react-hooks/exhaustive-deps
   const playing = useSimPlaying(); const animated = p.ds.mode === 'demo' && playing;
   const forced = useMemo(forcedTier, []); const [tier, setTier] = useState(() => forced ?? Math.min(1, Number(localStorage.getItem(MAX_KEY) ?? 0))); const T = TIERS[tier];
   const single = p.scope !== 'ALL' ? p.ds.warehouses.find(x => x.id === p.scope) : undefined;
+  /** alcance del nivel de detalle: sigue al de la cámara con retraso (ver LOD_IN) */ const [lod, setLod] = useState(p.scope);
+  useEffect(() => { if (lod === p.scope) return; markBusy(LOD_IN + 2000); const t = setTimeout(() => setLod(p.scope), reduced() || p.scope === 'ALL' ? 0 : LOD_IN); return () => clearTimeout(t); }, [p.scope]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** vuelo largo de cámara en curso: se dibuja a menor resolución (ver CameraRig) */ const [flyLow, setFlyLow] = useState(false);
+  const composerRef = useRef<{ setSize: (w: number, h: number) => void } | null>(null);
+  /** al salir a la vista general el detalle se quita en el mismo cuadro (no espera al efecto) */ const lodNow = p.scope === 'ALL' ? 'ALL' : lod;
+  // carteles de los almacenes: al volver a la vista general aparecen cuando la cámara aterriza (recolocar sus HTML en cada
+  // cuadro del vuelo costaba ~30 ms por cuadro en una GT 710); al entrar se ocultan enseguida
+  const [pinsOn, setPinsOn] = useState(!single);
+  useEffect(() => { if (single) { setPinsOn(false); return; } const t = setTimeout(() => setPinsOn(true), reduced() ? 0 : 1650); return () => clearTimeout(t); }, [!!single]); // eslint-disable-line react-hooks/exhaustive-deps
   const night = useIsNight(); const sunRef = useRef<THREE.DirectionalLight>(null);
   useLayoutEffect(() => { setMetalScale(T.env ? 1 : 0.4); setCheap(T.name === 'bajo'); }, [T.env, T.name]);
 
@@ -1082,7 +1131,7 @@ export function WarehouseScene(p: SceneProps) {
   const effects = [T.ao && !dbg.has('noao') && <N8AO key="ao" aoRadius={3} distanceFalloff={1.2} intensity={2.2} color="#16213A" halfRes quality="performance" />, T.smaa && !dbg.has('nosmaa') && <SMAA key="aa" preset={SMAAPreset.ULTRA} />, T.fxaa && !dbg.has('noaa') && <FXAA key="fx" />, !dbg.has('noblur') && T.name !== 'medio' && !reduced() && <MotionBlur key="mb" />, T.tilt && !dbg.has('notilt') && <TiltShift2 key="ts" ref={tiltFx as never} blur={TILT_BLUR} taper={0.6} start={[0, 0.55]} end={[1, 0.55]} samples={6} />, <ToneMapping key="tm" mode={ToneMappingMode.NEUTRAL} />, <HueSaturation key="hs" saturation={TOY_ON ? 0.08 : 0.2} />, <BrightnessContrast key="bc" contrast={0.06} />].filter(Boolean) as JSX.Element[];
 
   return (
-    <><Canvas shadows={dbg.has('nosh') ? false : 'percentage'} frameloop={p.active === false ? 'never' : animated ? 'always' : 'demand'} dpr={dbg.has('dpr') ? Number(dbg.get('dpr')) : T.dpr} camera={{ fov: FOV, near: 1, far: 4000, position: [300, 240, 310] }}
+    <><Canvas shadows={dbg.has('nosh') ? false : 'percentage'} frameloop={p.active === false ? 'never' : animated ? 'always' : 'demand'} dpr={(dbg.has('dpr') ? Number(dbg.get('dpr')) : T.dpr) * (flyLow ? FLY_DPR : 1)} camera={{ fov: FOV, near: 1, far: 4000, position: [300, 240, 310] }}
       gl={{ antialias: true, stencil: false, powerPreference: 'high-performance' }} onCreated={({ gl }) => { gl.toneMapping = THREE.NeutralToneMapping; }}>
       <Wake on={p.active !== false} />
       <Prewarm />
@@ -1096,14 +1145,15 @@ export function WarehouseScene(p: SceneProps) {
       {/* sombras suaves reales (PCSS): nítidas donde el objeto toca el piso y más difusas cuanto más lejos cae la sombra */}
       {T.shadow > 0 && T.pcss && !dbg.has('nopcss') && <SoftShadows size={T.name === 'alto' ? 32 : 25} focus={0.45} samples={T.name === 'alto' ? 18 : 12} />}
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow position={[sh.cx, -0.02, sh.cz]} geometry={UNIT_PLANE} scale={[2400, 2400, 1]} material={lamMat('#FFFFFF', studioFloorTex())} />
-      {p.ds.warehouses.map(W => <Site key={W.id} p={ps} W={W} detail={p.scope === W.id} actors={!single || p.scope === W.id} g={geo[W.id]} forkMap={forkMap} baked={T.shadow === 0} />)}
+      {p.ds.warehouses.map(W => <Site key={W.id} p={ps} W={W} detail={lodNow === W.id} actors={lodNow === 'ALL' || lodNow === W.id} g={geo[W.id]} forkMap={forkMap} baked={T.shadow === 0} />)}
       <Streets plan={plan} geo={geo} />
       <StreetLamps plan={plan} geo={geo} warehouses={p.ds.warehouses} />
-      <Props plan={plan} pins={!single} mode={p.ds.mode} ds={p.ds} onSelect={p.onSelect} selected={p.selected} />
+      <Props plan={plan} pins={!single && pinsOn} mode={p.ds.mode} ds={p.ds} onSelect={p.onSelect} selected={p.selected} />
       <TransitTrucks ds={p.ds} sel={p.selected} onSelect={p.onSelect} />
       {route && <Route r={route} />}
-      <CameraRig cmd={p.cmd} home={home} onSave={v => saveCamView(p.scope, v)} panel={p.panelRight} left={p.panelLeft} bottom={p.panelBottom} top={p.panelTop} sheet={p.panelSheet} selected={p.selected} routeFrame={routeFrame} />
-      {T.post && !dbg.has('nopost') && <EffectComposer multisampling={dbg.has('msaa') ? Number(dbg.get('msaa')) : T.msaa} enableNormalPass={false}>{effects}</EffectComposer>}
+      <CameraRig onLowRes={setFlyLow} cmd={p.cmd} home={home} onSave={v => saveCamView(p.scope, v)} panel={p.panelRight} left={p.panelLeft} bottom={p.panelBottom} top={p.panelTop} sheet={p.panelSheet} selected={p.selected} routeFrame={routeFrame} />
+      {T.post && !dbg.has('nopost') && <ComposerFit target={composerRef} dpr={flyLow ? 1 : 0} />}
+      {T.post && !dbg.has('nopost') && <EffectComposer ref={composerRef as never} multisampling={dbg.has('msaa') ? Number(dbg.get('msaa')) : T.msaa} enableNormalPass={false}>{effects}</EffectComposer>}
       <WheelPool />
       {(import.meta.env.DEV || DEBUG_HUD) && <PerfProbe tier={T.name} />}
     </Canvas>{DEBUG_HUD && <DebugHud />}</>

@@ -105,18 +105,24 @@ export async function readStockFile(file: File): Promise<StockRow[]> {
 export type ErpLevel = 'BAJO' | 'SOBRE' | null;
 export interface ErpLevelInfo { available: number; min: number; max: number; level: ErpLevel }
 export const levelKey = (r: StockRow) => `${r.material}|${r.unit}`;
+const levelsCache = new WeakMap<StockRow[], Map<string, ErpLevelInfo>>();
 export function erpLevels(rows: StockRow[]): Map<string, ErpLevelInfo> {
+  const hit = levelsCache.get(rows); if (hit) return hit;
   const by = new Map<string, ErpLevelInfo>();
   for (const r of rows) { const k = levelKey(r); const x = by.get(k) ?? { available: 0, min: 0, max: 0, level: null }; x.available += r.available ?? 0; x.min = Math.max(x.min, r.minStock ?? 0); x.max = Math.max(x.max, r.maxStock ?? 0); by.set(k, x); }
   for (const x of by.values()) x.level = x.min > 0 && x.available < x.min ? 'BAJO' : x.max > 0 && x.available > x.max ? 'SOBRE' : null;
-  return by;
+  levelsCache.set(rows, by); return by;
 }
 /** La planilla guardada es anterior a mínimos/máximos (hay que volver a cargar el Excel para verlos). */
 export const erpStale = (rows: StockRow[]) => rows.length > 0 && rows[0].minStock === undefined;
 
 /** Resumen de un almacén: cuenta filas y materiales; las cantidades solo se suman dentro de cada unidad de medida. */
 export interface ErpSummary { rows: number; materials: number; blocked: number; delivery: number; transit: number; withMin: number; below: number; over: number; units: { unit: string; rows: number; free: number }[] }
+const sumCache = new WeakMap<StockRow[], ErpSummary>();
 export function erpSummary(rows: StockRow[]): ErpSummary {
+  const hit = sumCache.get(rows); if (hit) return hit; const out = erpSummaryOf(rows); sumCache.set(rows, out); return out;
+}
+function erpSummaryOf(rows: StockRow[]): ErpSummary {
   const by = new Map<string, { unit: string; rows: number; free: number }>();
   for (const r of rows) { const k = r.unit || '—'; const u = by.get(k) ?? { unit: k, rows: 0, free: 0 }; u.rows++; u.free += r.free ?? 0; by.set(k, u); }
   const lv = [...erpLevels(rows).values()];
@@ -163,8 +169,15 @@ export const useErpStock = create<ErpState>((set) => ({
 }));
 
 /** Filas de un almacén del mapa (por su código SAP) o de todos los demás códigos. */
-export const erpRowsOf = (snap: ErpSnapshot | null, v: ErpView) =>
-  (snap ? snap.rows.filter(r => (v === 'OTROS' ? !siteOfCode(r.storageCode) : r.storageCode === ERP_SITES[v].code)) : []);
+/* Cachés por planilla (11 dic 2026): abrir la tabla de un almacén recalculaba filas, resumen y niveles (~90 ms trabados
+ * justo al final del zoom). Mismas entradas, mismo resultado: se guarda por identidad (las filas no se modifican). */
+const rowsCache = new WeakMap<ErpSnapshot, Map<ErpView, StockRow[]>>();
+export const erpRowsOf = (snap: ErpSnapshot | null, v: ErpView): StockRow[] => {
+  if (!snap) return [];
+  let m = rowsCache.get(snap); if (!m) rowsCache.set(snap, (m = new Map()));
+  let rows = m.get(v); if (!rows) m.set(v, (rows = snap.rows.filter(r => (v === 'OTROS' ? !siteOfCode(r.storageCode) : r.storageCode === ERP_SITES[v].code))));
+  return rows;
+};
 
 /** Códigos de almacén presentes (con su centro), de más a menos filas. */
 export function erpCodes(rows: StockRow[]) {

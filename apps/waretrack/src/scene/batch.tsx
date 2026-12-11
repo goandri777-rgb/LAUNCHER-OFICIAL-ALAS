@@ -62,7 +62,7 @@ export function unitCyl(seg: number) { let g = cyls.get(seg); if (!g) { g = new 
 const spheres = new Map<string, THREE.SphereGeometry>();
 export function unitSphere(ws = 16, hs = 12, half = false) { const k = `${ws}|${hs}|${half}`; let g = spheres.get(k); if (!g) { g = half ? new THREE.SphereGeometry(1, ws, hs, 0, Math.PI * 2, 0, Math.PI / 2) : new THREE.SphereGeometry(1, ws, hs); spheres.set(k, g); } return g; }
 
-interface BState { sig: string; merged: THREE.Mesh[]; hidden: THREE.Mesh[] }
+interface BState { sig: string; merged: THREE.Mesh[]; hidden: THREE.Mesh[]; /** fusiones anteriores por firma, para volver a usarlas */ cache: Map<string, { merged: THREE.Mesh[]; hidden: THREE.Mesh[] }> }
 /** Material "con color por vértice" equivalente (misma textura, rugosidad, metal, emisión y transparencia). */
 const qr = (r: number) => Math.round(r * 4) / 4; const qm = (v: number) => (v < 0.15 ? 0.05 : v < 0.45 ? 0.3 : 0.6);
 const vcKey = (m: THREE.MeshStandardMaterial, tex?: THREE.Texture | null) => `vc|${(tex ?? m.map)?.uuid ?? ''}|${qr(m.roughness)}|${qm(m.userData.m0 ?? m.metalness)}|${m.emissive.getHexString()}|${m.userData.e0 ?? m.emissiveIntensity}|${m.transparent ? m.opacity : 1}|${m.side}|${m.polygonOffset ? 1 : 0}|${m.depthWrite ? 1 : 0}`;
@@ -104,14 +104,23 @@ function collect(o: THREE.Object3D, root: THREE.Object3D, out: THREE.Mesh[]) {
   }
 }
 
+/** Las piezas ocultas (ya fusionadas) no se mueven respecto de su grupo: se congela su matriz local para que three no la
+ *  recalcule en cada cuadro (~8.000 por cuadro, ~6 ms; 11 dic 2026). Su matriz de mundo sigue al padre si este se mueve,
+ *  así el clic sobre ellas sigue funcionando. Al revisar el contenido se descongelan un momento. */
+const freeze = (st: BState, on: boolean) => { for (const s of st.hidden) s.matrixAutoUpdate = !on; };
 function rebuild(root: THREE.Group, st: BState) {
-  root.updateWorldMatrix(true, true); inv.copy(root.matrixWorld).invert();
+  freeze(st, false); root.updateWorldMatrix(true, true); inv.copy(root.matrixWorld).invert();
   const meshes: THREE.Mesh[] = []; collect(root, root, meshes);
   const rels = meshes.map(m => rel.multiplyMatrices(inv, m.matrixWorld).clone());
   let sig = '';
   meshes.forEach((m, i) => { const e = rels[i].elements; sig += `${m.id}.${(m.material as THREE.Material).id}.${m.geometry.id}.${(e[12] * 100 | 0)}.${(e[13] * 100 | 0)}.${(e[14] * 100 | 0)}.${(e[0] * 1000 | 0)}.${(e[5] * 1000 | 0)}.${(e[10] * 1000 | 0)}.${(e[2] * 1000 | 0)}.${m.castShadow ? 1 : 0}|`; });
-  if (sig === st.sig) return;
-  clear(root, st); st.sig = sig;
+  if (sig === st.sig) { freeze(st, true); return; }
+  stash(root, st);
+  // el mismo contenido ya se fusionó antes (p. ej. volver a la vista general): se reusa, sin volver a armar geometría
+  const hit = st.cache.get(sig);
+  if (hit) { st.cache.delete(sig); for (const m of hit.merged) root.add(m); for (const x of hit.hidden) { x.visible = false; x.userData.batched = true; }
+    st.merged = hit.merged; st.hidden = hit.hidden; st.sig = sig; freeze(st, true); return; }
+  st.sig = sig;
   // Los materiales estándar se agrupan por textura/rugosidad/metal/emisión (no por color): el color pasa a los
   // vértices. Así un camión entero queda en ~5 llamadas de dibujo en lugar de una por color.
   const groups = new Map<string, { mat: THREE.Material; lam: THREE.Material | null; cast: boolean; recv: boolean; order: number; geos: THREE.BufferGeometry[]; src: THREE.Mesh[] }>();
@@ -141,16 +150,26 @@ function rebuild(root: THREE.Group, st: BState) {
     root.add(mesh); st.merged.push(mesh);
     for (const s of g.src) { s.visible = false; s.userData.batched = true; st.hidden.push(s); }
   }
+  freeze(st, true);
+}
+const drop = (ms: THREE.Mesh[]) => { for (const m of ms) { m.geometry.dispose(); live.delete(m); } };
+const unhide = (st: BState) => { for (const s of st.hidden) { s.visible = true; s.userData.batched = false; s.matrixAutoUpdate = true; } };
+/** Saca la fusión actual de la escena y la guarda (las 2 últimas) por si el contenido vuelve a ser el mismo:
+ *  entrar y salir de un depósito cambia el detalle y rearmarlo trababa ~100-250 ms (11 dic 2026). */
+function stash(root: THREE.Group, st: BState) {
+  if (st.sig) { for (const m of st.merged) root.remove(m); unhide(st); st.cache.set(st.sig, { merged: st.merged, hidden: st.hidden });
+    while (st.cache.size > 2) { const k = st.cache.keys().next().value as string; drop(st.cache.get(k)!.merged); st.cache.delete(k); } }
+  st.merged = []; st.hidden = []; st.sig = '';
 }
 function clear(root: THREE.Group, st: BState) {
-  for (const m of st.merged) { root.remove(m); m.geometry.dispose(); live.delete(m); }
-  for (const s of st.hidden) { s.visible = true; s.userData.batched = false; }
+  for (const m of st.merged) root.remove(m); drop(st.merged); unhide(st);
+  for (const c of st.cache.values()) drop(c.merged); st.cache.clear();
   st.merged = []; st.hidden = []; st.sig = '';
 }
 
 /** Fusiona el contenido estático. `deps` no es obligatorio: se compara una firma de todo el contenido en cada render. */
 export function Batch({ children, position, rotation }: { children: ReactNode; position?: [number, number, number]; rotation?: [number, number, number] }) {
-  const ref = useRef<THREE.Group>(null); const st = useRef<BState>({ sig: '', merged: [], hidden: [] });
+  const ref = useRef<THREE.Group>(null); const st = useRef<BState>({ sig: '', merged: [], hidden: [], cache: new Map() });
   useLayoutEffect(() => { if (ref.current) rebuild(ref.current, st.current); });
   useEffect(() => () => { if (ref.current) clear(ref.current, st.current); }, []);
   return <group ref={ref} position={position} rotation={rotation} userData={{ batchRoot: true }}>{children}</group>;
