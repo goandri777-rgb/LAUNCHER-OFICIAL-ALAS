@@ -4,7 +4,6 @@ import {
   CalendarDays,
   ClipboardList,
   FileText,
-  LayoutGrid,
   UserCircle,
   type LucideIcon,
 } from 'lucide-react';
@@ -24,7 +23,6 @@ interface SidebarItem {
 interface SidebarProps {
   user: User;
   sessionSource: SessionSource;
-  onReturnToLauncher: () => void;
 }
 
 const SIDEBAR_ITEMS: SidebarItem[] = [
@@ -48,7 +46,7 @@ function sourceLabel(source: SessionSource): string {
   return source === 'launcher' ? 'Launcher ALAS' : 'Modo demo';
 }
 
-export function Sidebar({ user, sessionSource, onReturnToLauncher }: SidebarProps) {
+export function Sidebar({ user, sessionSource }: SidebarProps) {
   const { pathname } = useLocation();
   // CALENDARIO lleva su propia lista: el Calendario ya no esta en SIDEBAR_ITEMS,
   // asi que filtrarlo por ruta dejaria la barra vacia para ese rol.
@@ -88,10 +86,6 @@ export function Sidebar({ user, sessionSource, onReturnToLauncher }: SidebarProp
           </span>
         </button>
 
-        <button type="button" onClick={onReturnToLauncher} className="sidebar-icon" aria-label="Volver al launcher">
-          <LayoutGrid aria-hidden="true" />
-          <span className="tooltip">Volver a Menu</span>
-        </button>
       </div>
     </nav>
   );

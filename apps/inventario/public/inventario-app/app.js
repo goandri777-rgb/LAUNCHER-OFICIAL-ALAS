@@ -572,8 +572,6 @@
         if(d.action==='nav' && d.view) go(d.view);
       });
     }
-    q('#btnVolver').addEventListener('click',function(e){ if(window.alasGoToLauncher) window.alasGoToLauncher(e); });
-
     // Cargar catálogos y arrancar
     API.listCasos().then(function(cs){
       state.casos=cs||[]; state.mercaderias=[];
