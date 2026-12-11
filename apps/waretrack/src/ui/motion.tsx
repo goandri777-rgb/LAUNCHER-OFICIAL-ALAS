@@ -25,16 +25,49 @@ export const CLEAR = 'opacity,visibility,transform';
 const mq = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 export const reduced = () => !!mq?.matches;
 
+/** Cascada de entrada con Web Animations (12 dic 2026, pedido "60 FPS estables en todos los apartados").
+ *  Corre en el compositor y no lee estilos. Con GSAP cada tween escalonado leía el estilo de su elemento al arrancar y
+ *  forzaba a recalcular la página entera en cada cuadro: 30-90 ms por cuadro con la tabla de Stock (medido con Long
+ *  Animation Frames). Solo opacidad y desplazamiento; el valor final es el propio del elemento (fotograma final implícito). */
+export function cascade(els: ArrayLike<Element>, o: { x?: number; y?: number; from?: number; dur?: number; step?: number; total?: number; delay?: number; max?: number; ease?: string } = {}) {
+  if (reduced() || typeof Element === 'undefined' || !Element.prototype.animate) return;
+  const list = Array.from(els).slice(0, o.max ?? 40); const n = list.length; if (!n) return;
+  const step = o.total != null ? o.total / Math.max(1, n - 1) : (o.step ?? 0.03);
+  const k: Keyframe[] = [{ offset: 0, opacity: o.from ?? 0, transform: `translate(${o.x ?? 0}px, ${o.y ?? 8}px)` }];
+  list.forEach((el, i) => el.animate(k, { duration: (o.dur ?? 0.36) * 1000, delay: ((o.delay ?? 0) + i * step) * 1000, easing: o.ease ?? 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' }));
+}
+
+/** Entrada y salida de las tablas grandes sobre el mapa (Web Animations, 12 dic 2026). Con GSAP la escala cambiaba desde
+ *  el hilo principal y Chrome volvía a rasterizar la tarjeta entera en cada cuadro (cuadros de 50-150 ms sin JavaScript en
+ *  una GT 710). Así la anima el compositor sobre una sola rasterización. Usa las propiedades translate y scale, que se
+ *  suman al transform de la clase (-translate-x-1/2) sin pisarlo. */
+export function sheetIn(veil: HTMLElement, card: HTMLElement) {
+  veil.style.visibility = 'visible'; card.style.visibility = 'visible';
+  if (reduced() || !card.animate) return;
+  veil.animate([{ offset: 0, opacity: 0 }], { duration: 550, easing: 'cubic-bezier(.33,1,.68,1)', fill: 'backwards' });
+  card.style.transformOrigin = '50% 30%';
+  card.animate([{ offset: 0, opacity: 0, translate: '0 46px', scale: '0.93' }], { duration: 700, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
+  cascade(card.querySelectorAll('[data-in]'), { y: 14, dur: 0.5, step: 0.05, delay: 0.12 });
+}
+export function sheetOut(veil: HTMLElement, card: HTMLElement, then: () => void, veilMs = 750) {
+  if (reduced() || !card.animate) { then(); return; }
+  card.animate([{ opacity: 0, translate: '0 22px', scale: '0.94' }], { duration: 260, easing: 'cubic-bezier(.55,0,1,.45)', fill: 'forwards' });
+  veil.animate([{ opacity: 0 }], { duration: veilMs, easing: 'cubic-bezier(.33,1,.68,1)', fill: 'forwards' }).onfinish = then;
+}
+
+/** Barras que crecen desde la izquierda (Web Animations, mismo motivo que cascade). */
+export function grow(els: ArrayLike<Element>, o: { dur?: number; delay?: number; step?: number } = {}) {
+  if (reduced() || typeof Element === 'undefined' || !Element.prototype.animate) return;
+  Array.from(els).forEach((el, i) => { (el as HTMLElement).style.transformOrigin = '0% 50%';
+    el.animate([{ offset: 0, transform: 'scaleX(0)' }], { duration: (o.dur ?? 0.7) * 1000, delay: ((o.delay ?? 0) + i * (o.step ?? 0)) * 1000, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' }); });
+}
+
 /** Entrada escalonada de los bloques marcados con data-anim dentro de `scope` (tarjetas, KPI, encabezados)
  *  y de las primeras filas de las tablas. Se usa al cambiar de sección. */
 export function revealBlocks(scope: Element) {
-  if (reduced()) return;
-  const blocks = gsap.utils.toArray<HTMLElement>(scope.querySelectorAll('[data-anim]')).filter(el => el.offsetParent !== null).slice(0, 40);
-  const tl = gsap.timeline();
-  if (blocks.length) tl.from(blocks, { autoAlpha: 0, y: 18, duration: 0.55, stagger: { amount: Math.min(0.5, blocks.length * 0.05) }, clearProps: CLEAR }, 0);
-  const rows = gsap.utils.toArray<HTMLElement>(scope.querySelectorAll('tbody > tr')).slice(0, 24);
-  if (rows.length) tl.from(rows, { autoAlpha: 0, y: 6, duration: 0.35, stagger: 0.018, ease: EASE.soft, clearProps: CLEAR }, 0.18);
-  return tl;
+  const blocks = scope.querySelectorAll('[data-anim]');
+  cascade(blocks, { y: 18, dur: 0.55, total: Math.min(0.5, Math.min(40, blocks.length) * 0.05), max: 40 });
+  cascade(scope.querySelectorAll('tbody > tr'), { y: 6, dur: 0.35, step: 0.018, delay: 0.18, max: 24 });
 }
 
 /** Micro-interacciones de toda la app, con un solo listener por evento (delegación):
@@ -69,19 +102,18 @@ export function installMicro() {
 /** Al cambiar un filtro (depósito, período, categoría) las filas visibles se refrescan con una ola corta. */
 export function refreshRows(scope: Element) {
   if (reduced()) return;
-  const rows = gsap.utils.toArray<HTMLElement>(scope.querySelectorAll('tbody > tr')).filter(r => r.offsetParent !== null).slice(0, 18);
-  if (rows.length) gsap.fromTo(rows, { autoAlpha: 0.15, x: -8 }, { autoAlpha: 1, x: 0, duration: 0.38, stagger: 0.016, ease: EASE.out, clearProps: CLEAR, overwrite: 'auto' });
+  cascade(scope.querySelectorAll('tbody > tr'), { from: 0.15, x: -8, y: 0, dur: 0.38, step: 0.016, max: 18 });
 }
 
 /** Contenedor que anima su contenido cada vez que cambia `k` (panel del inspector, pestañas). */
 export function Enter({ k, children, className, from = 'up', stagger = true, style }: { k: string | number; children: ReactNode; className?: string; from?: 'up' | 'right' | 'left'; stagger?: boolean; style?: CSSProperties }) {
   const ref = useRef<HTMLDivElement>(null);
-  useGSAP(() => {
-    const el = ref.current; if (!el || reduced()) return;
-    const off = from === 'right' ? { x: 18 } : from === 'left' ? { x: -18 } : { y: 10 };
-    const kids = stagger ? Array.from(el.children).flatMap(c => (c.children.length > 1 ? Array.from(c.children) : [c])).slice(0, 18) : [el];
-    gsap.from(kids, { autoAlpha: 0, ...off, duration: 0.42, stagger: 0.035, clearProps: CLEAR });
-  }, { scope: ref, dependencies: [k] });
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    const off = from === 'right' ? { x: 18, y: 0 } : from === 'left' ? { x: -18, y: 0 } : { y: 10 };
+    const kids = stagger ? Array.from(el.children).flatMap(c => (c.children.length > 1 ? Array.from(c.children) : [c])) : [el];
+    cascade(kids, { ...off, dur: 0.42, step: 0.035, max: 18 });
+  }, [k]); // eslint-disable-line react-hooks/exhaustive-deps
   return <div ref={ref} className={className} style={style}>{children}</div>;
 }
 

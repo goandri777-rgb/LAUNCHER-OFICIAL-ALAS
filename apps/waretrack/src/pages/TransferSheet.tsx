@@ -6,7 +6,8 @@ import { ArrowLeft, ArrowRight, Search, X } from 'lucide-react';
 import { SUG_HORIZONS, transferSuggestions, useRotation } from '../data/rotation';
 import { siteOfCode, type ErpSite } from '../data/erpStock';
 import { gs, n0 } from '../ui/kit';
-import { CLEAR, EASE, gsap, reduced, useSlidePill } from '../ui/motion';
+import { cascade, sheetIn, sheetOut, useSlidePill } from '../ui/motion';
+import { useSceneCover } from '../scene/sim';
 
 const SHORT: Record<ErpSite, string> = { CEN: 'Central', LSB: 'Luque-Sanber', FAB: 'Fábrica' };
 const site = (code: string) => { const s = siteOfCode(code); return s ? SHORT[s] : code; };
@@ -35,20 +36,15 @@ export function TransferSheet({ initial = 30, route: route0 = null, onClose }: {
   const value = list.reduce((a, x) => a + x.value, 0), agot = list.filter(x => x.toRot === 'QUIEBRE').length;
 
   // entrada y salida como la tabla de stock
-  const veil = useRef<HTMLDivElement>(null), card = useRef<HTMLDivElement>(null), body = useRef<HTMLTableSectionElement>(null); const closing = useRef(false);
+  const veil = useRef<HTMLDivElement>(null), card = useRef<HTMLDivElement>(null), body = useRef<HTMLTableSectionElement>(null); const closing = useRef(false); const uncover = useSceneCover();
   useLayoutEffect(() => { const v = veil.current, c = card.current; if (!v || !c) return;
-    if (reduced()) { gsap.set([v, c], { autoAlpha: 1 }); return; }
-    gsap.fromTo(v, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.55, ease: EASE.soft });
-    gsap.fromTo(c, { y: 46, scale: 0.93, autoAlpha: 0, transformOrigin: '50% 30%' }, { y: 0, scale: 1, autoAlpha: 1, duration: 0.7, ease: 'expo.out', clearProps: CLEAR });
-    gsap.fromTo(c.querySelectorAll('[data-in]'), { y: 14, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.5, ease: EASE.out, stagger: 0.05, delay: 0.12, clearProps: CLEAR });
+    sheetIn(v, c);
   }, []);
-  const close = () => { const v = veil.current, c = card.current; if (closing.current) return; closing.current = true;
-    if (!v || !c || reduced()) return onClose();
-    gsap.to(c, { y: 22, scale: 0.94, autoAlpha: 0, duration: 0.26, ease: 'power2.in', overwrite: true });
-    gsap.to(v, { autoAlpha: 0, duration: 0.5, ease: EASE.soft, overwrite: true, onComplete: onClose }); };
+  const close = () => { const v = veil.current, c = card.current; if (closing.current) return; closing.current = true; uncover();
+    if (!v || !c) return onClose();
+    sheetOut(v, c, onClose, 500); };
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { const el = body.current; if (!el || reduced()) return; const tr = el.querySelectorAll('tr');
-    gsap.fromTo(tr, { autoAlpha: 0, y: 8 }, { autoAlpha: 1, y: 0, duration: 0.36, ease: EASE.out, stagger: { amount: 0.4 }, clearProps: CLEAR }); }, [hz, route, q]);
+  useEffect(() => { const el = body.current; if (el) cascade(el.querySelectorAll('tr'), { y: 8, dur: 0.36, total: 0.4, max: 30 }); }, [hz, route, q]);
 
   const kpi = (l: string, v: React.ReactNode, s?: string, tone = 'text-brand-800') => <div className="min-w-[150px] px-5 py-2.5 text-center"><div className="text-[10px] font-bold uppercase tracking-[0.14em] text-brand-700/60">{l}</div><div className={`mt-0.5 text-[24px] font-light leading-tight tabular-nums tracking-tight ${tone}`}>{v}</div>{s && <div className="text-[10.5px] text-ink-400">{s}</div>}</div>;
   const btn = `flex h-9 items-center gap-1.5 rounded-[12px] px-3 text-[12.5px] font-bold text-brand-700 ${SEG} transition hover:ring-brand-300 active:scale-95`;

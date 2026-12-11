@@ -8,7 +8,7 @@ import { ArrowRight, Boxes, ChevronLeft, Factory, Layers, Warehouse, ChevronRigh
 import { gs, n0 } from '../ui/kit';
 import { Select } from '../ui/Select';
 import { RotChip, ROT_COLOR, BAR_ROTS } from '../ui/rotation';
-import { CLEAR, EASE, gsap, reduced, useSlidePill } from '../ui/motion';
+import { cascade, useSlidePill } from '../ui/motion';
 import { normalize, useErpStock, type StockRow } from '../data/erpStock';
 import { ROT_HINT, ROT_LABEL, SUG_HORIZONS, coverageWords, loadStockFiles, transferSuggestions, useRotation, type Rot, type RotRow } from '../data/rotation';
 
@@ -106,8 +106,7 @@ export function StockSourcePage() {
 
   // filas que entran en cascada al cambiar filtro o página
   const body = useRef<HTMLTableSectionElement>(null);
-  useEffect(() => { const b = body.current; if (!b || reduced()) return; const tr = b.querySelectorAll('tr');
-    gsap.fromTo(tr, { autoAlpha: 0, y: 6 }, { autoAlpha: 1, y: 0, duration: 0.3, ease: EASE.out, stagger: { amount: 0.3 }, clearProps: CLEAR }); }, [page, filtered]);
+  useEffect(() => { const b = body.current; if (b) cascade(b.querySelectorAll('tr'), { y: 6, dur: 0.3, total: 0.3, max: 24 }); }, [page, filtered]);
   const gPill = useSlidePill(group); const rPill = useSlidePill(rf); const hPill = useSlidePill(rot ? hz : -1);
 
   const chip = (key: string, on: boolean, label: React.ReactNode, sub: string | undefined, onClick: () => void, title?: string, dot?: string) =>

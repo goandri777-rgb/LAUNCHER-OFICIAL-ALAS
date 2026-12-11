@@ -10,7 +10,8 @@ import { useStore, usePeriod } from '../data/store';
 import { analyze, makeCtx, salesSeries, STATUS_META, iso, addDays, type ProductAnalysis, type StockStatus } from '../domain/calc';
 import type { WarehouseId } from '../domain/types';
 import { StatusBadge, fdate, gs, n0, whName } from '../ui/kit';
-import { CLEAR, Count, EASE, gsap, reduced, useSlidePill } from '../ui/motion';
+import { cascade, CLEAR, Count, EASE, grow, gsap, reduced, sheetIn, sheetOut, useSlidePill } from '../ui/motion';
+import { useSceneCover } from '../scene/sim';
 
 const ORDER: StockStatus[] = ['CRITICO', 'SOBRESTOCK', 'ALTA', 'NORMAL', 'BAJA', 'SIN_MOVIMIENTO', 'SIN_HISTORIAL'];
 const SEV: Record<StockStatus, number> = { CRITICO: 0, SOBRESTOCK: 1, BAJA: 2, SIN_MOVIMIENTO: 3, ALTA: 4, NORMAL: 5, SIN_HISTORIAL: 6 };
@@ -52,28 +53,22 @@ export function StockSheet({ wh, ctl, onBack, onMap }: { wh: WarehouseId; ctl: R
   const closeDetail = () => (det.current ? det.current.close() : setSel(null));
 
   // ── animaciones: entrada sincronizada con el final del zoom, salida al volver al mapa ──
-  const veil = useRef<HTMLDivElement>(null), card = useRef<HTMLDivElement>(null), body = useRef<HTMLTableSectionElement>(null);
+  const veil = useRef<HTMLDivElement>(null), card = useRef<HTMLDivElement>(null), body = useRef<HTMLTableSectionElement>(null); const uncover = useSceneCover();
   useEffect(() => {
     const v = veil.current, c = card.current; if (!v || !c) return;
     const self: SheetCtl = { exiting: false, exit: then => {
-      if (self.exiting) return; self.exiting = true;
-      if (reduced()) { then(); return; }
-      gsap.to(c, { y: 22, scale: 0.94, autoAlpha: 0, filter: 'blur(6px)', duration: 0.26, ease: 'power2.in', overwrite: true }); // se desenfoca la tarjeta (no la escena)
-      gsap.to(v, { autoAlpha: 0, duration: 0.75, ease: EASE.soft, overwrite: true, onComplete: then });
+      if (self.exiting) return; self.exiting = true; uncover();
+      sheetOut(v, c, then);
     } };
     ctl.current = self;
-    if (!reduced()) {
-      gsap.fromTo(v, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.55, ease: EASE.soft });
-      gsap.fromTo(c, { y: 46, scale: 0.93, autoAlpha: 0, transformOrigin: '50% 30%' }, { y: 0, scale: 1, autoAlpha: 1, duration: 0.7, ease: 'expo.out', clearProps: CLEAR });
-      gsap.fromTo(c.querySelectorAll('[data-in]'), { y: 14, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.5, ease: EASE.out, stagger: 0.05, delay: 0.12, clearProps: CLEAR });
-    }
+    sheetIn(v, c);
     return () => { if (ctl.current === self) ctl.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // filas: entran escalonadas al abrir, filtrar o cambiar de página (gsap.set + to: nunca clearProps 'all')
   useEffect(() => {
-    const b = body.current; if (!b || reduced()) return; const tr = b.querySelectorAll('tr');
-    gsap.set(tr, { autoAlpha: 0, y: 8 }); gsap.to(tr, { autoAlpha: 1, y: 0, duration: 0.36, ease: EASE.out, stagger: 0.028, delay: ctl.current && !ctl.current.exiting ? 0 : 0.25, clearProps: CLEAR });
-    b.querySelectorAll<HTMLElement>('[data-bar]').forEach(el => gsap.fromTo(el, { scaleX: 0 }, { scaleX: 1, duration: 0.7, ease: EASE.out, delay: 0.15, transformOrigin: 'left center' }));
+    const b = body.current; if (!b) return;
+    cascade(b.querySelectorAll('tr'), { y: 8, dur: 0.36, step: 0.028, delay: ctl.current && !ctl.current.exiting ? 0 : 0.25, max: 30 });
+    grow(b.querySelectorAll('[data-bar]'), { dur: 0.7, delay: 0.15 });
   }, [f, q, pg, wh]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key !== 'Escape' || useStore.getState().sheet) return; if (det.current) det.current.close(); else onBack(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onBack]);
 
@@ -176,7 +171,7 @@ function Detail({ rows, wh, ctl, onClose }: { rows: Row[]; wh: WarehouseId; ctl:
       gsap.fromTo(d, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.35, ease: EASE.soft });
       gsap.fromTo(p, { xPercent: 104, autoAlpha: 1 }, { xPercent: 0, duration: 0.55, ease: 'expo.out' });
       gsap.fromTo(p.querySelectorAll('[data-d]'), { y: 12, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.45, ease: EASE.out, stagger: 0.05, delay: 0.14, clearProps: CLEAR });
-      p.querySelectorAll<HTMLElement>('[data-bar]').forEach(el => gsap.fromTo(el, { scaleX: 0 }, { scaleX: 1, duration: 0.8, ease: EASE.out, delay: 0.3, transformOrigin: 'left center' }));
+      grow(p.querySelectorAll('[data-bar]'), { dur: 0.8, delay: 0.3 });
       gsap.fromTo(p.querySelectorAll('[data-col]'), { scaleY: 0 }, { scaleY: 1, duration: 0.6, ease: EASE.out, delay: 0.35, stagger: 0.03, transformOrigin: 'bottom center' });
     } else gsap.set([d, p], { autoAlpha: 1 });
     return () => { if (ctl.current === self) ctl.current = null; };

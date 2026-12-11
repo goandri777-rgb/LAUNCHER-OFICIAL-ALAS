@@ -16,8 +16,9 @@ import { gs, n0 } from '../ui/kit';
 import { RotChip, ROT_COLOR } from '../ui/rotation';
 import { CovBar } from './StockSourcePage';
 import { Select } from '../ui/Select';
-import { CLEAR, Count, EASE, gsap, reduced, useSlidePill } from '../ui/motion';
+import { Count, sheetIn, sheetOut, useSlidePill } from '../ui/motion';
 import { pageList, type SheetCtl } from './StockSheet';
+import { useSceneCover } from '../scene/sim';
 import { eqDays, pct, rotShares, salesOf, useOverview } from '../ui/overview';
 
 const PER = 25;
@@ -69,21 +70,15 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
   const showMinMax = sum.withMin > 0;
 
   // ── animaciones: mismas que el panel de stock del depósito ──
-  const veil = useRef<HTMLDivElement>(null), card = useRef<HTMLDivElement>(null), body = useRef<HTMLTableSectionElement>(null);
+  const veil = useRef<HTMLDivElement>(null), card = useRef<HTMLDivElement>(null), body = useRef<HTMLTableSectionElement>(null); const uncover = useSceneCover();
   useEffect(() => {
     const v = veil.current, c = card.current; if (!v || !c) return;
     const self: SheetCtl = { exiting: false, exit: then => {
-      if (self.exiting) return; self.exiting = true;
-      if (reduced()) { then(); return; }
-      gsap.to(c, { y: 22, scale: 0.94, autoAlpha: 0, filter: 'blur(6px)', duration: 0.26, ease: 'power2.in', overwrite: true });
-      gsap.to(v, { autoAlpha: 0, duration: 0.75, ease: EASE.soft, overwrite: true, onComplete: then });
+      if (self.exiting) return; self.exiting = true; uncover();
+      sheetOut(v, c, then);
     } };
     ctl.current = self;
-    if (!reduced()) {
-      gsap.fromTo(v, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.55, ease: EASE.soft });
-      gsap.fromTo(c, { y: 46, scale: 0.93, autoAlpha: 0, transformOrigin: '50% 30%' }, { y: 0, scale: 1, autoAlpha: 1, duration: 0.7, ease: 'expo.out', clearProps: CLEAR });
-      gsap.fromTo(c.querySelectorAll('[data-in]'), { y: 14, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.5, ease: EASE.out, stagger: 0.05, delay: 0.12, clearProps: CLEAR });
-    } else gsap.set([v, c], { autoAlpha: 1 });
+    sheetIn(v, c);
     return () => { if (ctl.current === self) ctl.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // filas en cascada con animación CSS (11 dic 2026): con GSAP cada fila forzaba a recalcular estilos (~150 ms trabados al

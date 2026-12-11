@@ -18,7 +18,7 @@ import type { WarehouseId, Transfer, Truck as TruckT, Dataset } from '../domain/
 import { TRANSFER_STATUS, WORK_STATUS } from '../domain/types';
 import { Btn, StatusBadge, cov, gs, n0, n1, rot, whName, inputCls, Pill } from '../ui/kit';
 import { useUser } from '../data/store';
-import { CLEAR, EASE, revealBlocks, Count, Enter, Meter, gsap, reduced, useGSAP, useSlidePill } from '../ui/motion';
+import { CLEAR, EASE, cascade, grow, revealBlocks, Count, Enter, Meter, gsap, reduced, useGSAP, useSlidePill } from '../ui/motion';
 import { PHASE_LABEL, PHASE_TONE, inWords, opForklifts, truckSim, useSimTick } from '../scene/sim';
 import { SITES, SITE_LABEL, pct, rotPcts, salesOf, useOverview, useSalesHistory } from '../ui/overview';
 
@@ -338,12 +338,12 @@ function LeftRail({ onOpen, minH = 0, onNat, fill = 0 }: { onOpen: (o: { hz: num
   /** ruta elegida en las tarjetas (filtra la lista); null = todas */ const [pick, setPick] = useState<string | null>(null);
   const body = useRef<HTMLDivElement>(null);
   useGSAP(() => { const el = body.current; if (!el || reduced()) return;
-    gsap.from(el.querySelectorAll('[data-in]'), { autoAlpha: 0, y: 8, duration: 0.45, ease: EASE.out, stagger: 0.04, clearProps: CLEAR });
-    gsap.from(el.querySelectorAll('[data-grow]'), { scaleX: 0, transformOrigin: '0% 50%', duration: 0.9, ease: 'expo.out', stagger: 0.08, delay: 0.2, clearProps: CLEAR }); }, { scope: body, dependencies: [hz, !!erp, !!rotSnap] });
+    cascade(el.querySelectorAll('[data-in]'), { y: 8, dur: 0.45, step: 0.04 });
+    grow(el.querySelectorAll('[data-grow]'), { dur: 0.9, step: 0.08, delay: 0.2 }); }, { scope: body, dependencies: [hz, !!erp, !!rotSnap] });
   // al elegir una ruta solo cambia la lista: sus filas entran en cascada
   const first = useRef(true);
   useGSAP(() => { if (first.current) { first.current = false; return; } const el = body.current; if (!el || reduced()) return;
-    gsap.fromTo(el.querySelectorAll('[data-row]'), { autoAlpha: 0, x: -8 }, { autoAlpha: 1, x: 0, duration: 0.35, ease: EASE.out, stagger: 0.035, clearProps: CLEAR }); }, { scope: body, dependencies: [pick] });
+    cascade(el.querySelectorAll('[data-row]'), { x: -8, y: 0, dur: 0.35, step: 0.035 }); }, { scope: body, dependencies: [pick] });
   // alto natural = tarjeta menos el relleno que empuja el botón al pie
   const spacer = useRef<HTMLDivElement>(null);
   useEffect(() => { const el = body.current, sp = spacer.current; if (!el || !sp || !onNat || typeof ResizeObserver === 'undefined') return;

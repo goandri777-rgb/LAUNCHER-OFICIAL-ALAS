@@ -17,7 +17,7 @@
  * El plan se calcula una sola vez (eventos discretos, determinístico): pausar, reanudar y reiniciar
  * siempre muestran exactamente lo mismo en el 3D y en los paneles.
  * En modo REAL no se simula nada: el camión se muestra quieto en el muelle registrado. */
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { TRANSIT } from '../domain/calc';
 import type { Dataset, Transfer, Truck, Warehouse } from '../domain/types';
 import { K, dockRoute, passRoute, planOf, polyHit, poseOn, runAt, siteGeo, toWorld, truckCorners, turnAhead, yardFront, type DockRoute, type PassRoute, type Pose, type Run, type XZ } from './yard';
@@ -64,9 +64,25 @@ export function simPause() { C.auto = false; if (C.playing) { fold(); C.playing 
 export function simRestart() { C.acc = 0; C.anchor = rt(); emit(); }
 export function simSetSpeed(v: Speed) { if (v === C.speed) return; fold(); C.speed = v; ls()?.setItem(SPEED_KEY, String(v)); emit(); }
 /** Pausa automática con la pestaña oculta (no cuenta como pausa del usuario). */
-export function simHidden(hidden: boolean) {
-  if (hidden && C.playing) { fold(); C.playing = false; C.auto = true; emit(); }
-  else if (!hidden && C.auto) { C.auto = false; C.anchor = rt(); C.playing = true; emit(); }
+export function simHidden(hidden: boolean) { simHold('hidden', hidden); }
+/** Pausas automáticas con nombre (pestaña oculta, escena tapada por una tabla): mientras haya alguna el reloj queda quieto
+ *  y al soltar la última sigue donde estaba. No pisan la pausa del usuario. */
+const holds = new Set<string>();
+export function simHold(key: string, on: boolean) {
+  const had = holds.size > 0; if (on) holds.add(key); else holds.delete(key); const has = holds.size > 0;
+  if (has && !had && C.playing) { fold(); C.playing = false; C.auto = true; emit(); }
+  else if (!has && had && C.auto) { C.auto = false; C.anchor = rt(); C.playing = true; emit(); }
+}
+/** Tabla a pantalla casi completa sobre el mapa (12 dic 2026, pedido "60 FPS estables en todos los apartados"): con la
+ *  escena tapada no tiene sentido dibujarla. A los `after` ms de abrirse (ya pasaron la entrada, el vuelo de cámara y el
+ *  cambio de detalle) la simulación se pausa sola: sin animación el lienzo dibuja solo a pedido y el 3D queda como imagen
+ *  fija detrás del velo. La función devuelta la suelta (llamarla apenas empieza la salida); al desmontar se suelta sola.
+ *  Medido en una GT 710: con la tabla de Central abierta, 20-44 FPS → 60. */
+let coverN = 0;
+export function useSceneCover(after = 2000) {
+  const key = useMemo(() => 'cover' + ++coverN, []); const done = useRef(false);
+  useEffect(() => { const t = setTimeout(() => { if (!done.current) simHold(key, true); }, after); return () => { clearTimeout(t); simHold(key, false); }; }, [key, after]);
+  return useCallback(() => { done.current = true; simHold(key, false); }, [key]);
 }
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => simHidden(document.hidden));
 /* ───────── Noche: los depósitos descansan (pedido del usuario, 9 dic 2026) ─────────
