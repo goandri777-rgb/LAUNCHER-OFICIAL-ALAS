@@ -12,9 +12,6 @@ import { erpRowsOf, useErpStock } from '../data/erpStock';
 import { CrispHtml } from './crisp';
 import { BrightnessContrast, EffectComposer, FXAA, HueSaturation, N8AO, SMAA, TiltShift2, ToneMapping } from '@react-three/postprocessing';
 import { MotionBlur } from './motionBlur';
-import { ToonOutline } from './toonOutline';
-import { RouteTrails } from './trails';
-import { TOON } from './softLight';
 import { WheelPool } from './wheels';
 import { SMAAPreset, ToneMappingMode } from 'postprocessing';
 import { useStore } from '../data/store';
@@ -1131,7 +1128,7 @@ function WarehouseSceneImpl(p: SceneProps) {
     return { cx: (Math.min(...xs) + Math.max(...xs)) / 2, cz: (Math.min(...zs) + Math.max(...zs)) / 2 + 10, half: (Math.max(...xs) - Math.min(...xs)) / 2 + 70 };
   }, [single, geo, p.ds.warehouses]);
   const dbg = useMemo(() => (import.meta.env.DEV ? new URLSearchParams(location.search) : new URLSearchParams()), []);
-  const effects = [TOON && !dbg.has('noline') && <ToonOutline key='ol' color={night ? '#0A1224' : '#13284D'} />, T.ao && !TOON && !dbg.has('noao') && <N8AO key="ao" aoRadius={3} distanceFalloff={1.2} intensity={2.2} color="#16213A" halfRes quality="performance" />, T.smaa && !dbg.has('nosmaa') && <SMAA key="aa" preset={SMAAPreset.ULTRA} />, T.fxaa && !TOON && !dbg.has('noaa') && <FXAA key="fx" />, !dbg.has('noblur') && T.name !== 'medio' && !reduced() && <MotionBlur key="mb" />, T.tilt && !dbg.has('notilt') && <TiltShift2 key="ts" ref={tiltFx as never} blur={TILT_BLUR} taper={0.6} start={[0, 0.55]} end={[1, 0.55]} samples={6} />, <ToneMapping key="tm" mode={ToneMappingMode.NEUTRAL} />, <HueSaturation key="hs" saturation={TOY_ON ? 0.2 : 0.2} />, <BrightnessContrast key="bc" contrast={0.06} />].filter(Boolean) as JSX.Element[];
+  const effects = [T.ao && !dbg.has('noao') && <N8AO key="ao" aoRadius={3} distanceFalloff={1.2} intensity={2.2} color="#16213A" halfRes quality="performance" />, T.smaa && !dbg.has('nosmaa') && <SMAA key="aa" preset={SMAAPreset.ULTRA} />, T.fxaa && !dbg.has('noaa') && <FXAA key="fx" />, !dbg.has('noblur') && T.name !== 'medio' && !reduced() && <MotionBlur key="mb" />, T.tilt && !dbg.has('notilt') && <TiltShift2 key="ts" ref={tiltFx as never} blur={TILT_BLUR} taper={0.6} start={[0, 0.55]} end={[1, 0.55]} samples={6} />, <ToneMapping key="tm" mode={ToneMappingMode.NEUTRAL} />, <HueSaturation key="hs" saturation={TOY_ON ? 0.08 : 0.2} />, <BrightnessContrast key="bc" contrast={0.06} />].filter(Boolean) as JSX.Element[];
 
   return (
     <><Canvas shadows={dbg.has('nosh') ? false : 'percentage'} frameloop={p.active === false ? 'never' : animated ? 'always' : 'demand'} dpr={(dbg.has('dpr') ? Number(dbg.get('dpr')) : T.dpr) * (flyLow ? FLY_DPR : 1)} camera={{ fov: FOV, near: 1, far: 4000, position: [300, 240, 310] }}
@@ -1153,7 +1150,6 @@ function WarehouseSceneImpl(p: SceneProps) {
       <StreetLamps plan={plan} geo={geo} warehouses={p.ds.warehouses} />
       <Props plan={plan} pins={!single && pinsOn} mode={p.ds.mode} ds={p.ds} onSelect={p.onSelect} selected={p.selected} />
       <TransitTrucks ds={p.ds} sel={p.selected} onSelect={p.onSelect} />
-      {TOON && <RouteTrails ds={p.ds} />}
       {route && <Route r={route} />}
       <CameraRig onLowRes={setFlyLow} cmd={p.cmd} home={home} onSave={v => saveCamView(p.scope, v)} panel={p.panelRight} left={p.panelLeft} bottom={p.panelBottom} top={p.panelTop} sheet={p.panelSheet} selected={p.selected} routeFrame={routeFrame} />
       {T.post && !dbg.has('nopost') && <ComposerFit target={composerRef} dpr={flyLow ? 1 : 0} />}
