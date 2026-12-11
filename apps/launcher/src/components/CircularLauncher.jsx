@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import gsap from 'gsap'
 import { getModuleIcon } from '../data/icons'
 import { Lock, HardHat } from 'lucide-react'
-import { useAuth } from '../lib/AuthContext'
+import { useRevealReady } from '../lib/reveal'
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 function getState(m) {
@@ -28,8 +28,9 @@ const NODE_W   = 120
 const BTN_SIZE = 88
 
 // ── Motion ────────────────────────────────────────────────────────────────
-const INTRO_EASE = 'power3.out'
-const SETTLE_EASE = 'expo.out'
+// Curvas suaves: arrancan sin tirón y frenan largo, sin rebote.
+const INTRO_EASE = 'power2.out'
+const SETTLE_EASE = 'power2.out'
 // Opacidad de reposo de las conexiones; el hover las lleva a 1.
 const LINE_REST_OPACITY = 0.8
 
@@ -104,7 +105,8 @@ function labelColor(state, hov) {
 // dotStyle removed - replaced by inline pulsing component
 
 export default function CircularLauncher({ modules, onOpen, editMode = false, onOrderChange }) {
-  const { appBooting, transitioning } = useAuth()
+  // Entra con la coreografía de la portada, cuando el loader empieza a irse.
+  const revealReady = useRevealReady()
   const [busyKey,    setBusyKey]    = useState(null)
   const [hubAlert,   setHubAlert]   = useState(null)
   const [editOrder,  setEditOrder]  = useState([])
@@ -146,7 +148,7 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
       gsap.set(systemRef.current, { autoAlpha: 0, scale: 0.975, transformOrigin: '50% 50%', force3D: true })
       gsap.set(hubRef.current, { autoAlpha: 0, scale: 0.94, force3D: true })
       gsap.set(orbitRef.current, { autoAlpha: 0 })
-      gsap.set(nodes, { autoAlpha: 0, y: 10, scale: 0.96, transformOrigin: '50% 50%', force3D: true })
+      gsap.set(nodes, { autoAlpha: 0, y: 12, scale: 0.96, transformOrigin: '50% 50%', force3D: true })
       lineBaseRefs.current.forEach(path => {
         if (!path) return
         const len = path.getTotalLength ? path.getTotalLength() : 200
@@ -154,8 +156,8 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
       })
     }
 
-    // ── Si el loader de inicio o de transición siguen activos, mantener oculto ──
-    if (appBooting || transitioning) {
+    // ── Mientras el loader siga cubriendo la pantalla, mantener oculto ──
+    if (!revealReady) {
       const ctx = gsap.context(hideAll)
       return () => ctx.revert()
     }
@@ -173,16 +175,18 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
         return
       }
 
-      const tl = gsap.timeline({ delay: 0.06, defaults: { ease: SETTLE_EASE } })
-      tl.to(systemRef.current, { autoAlpha: 1, scale: 1, duration: 0.7 }, 0)
-        .to(hubRef.current, { autoAlpha: 1, scale: 1, duration: 0.8 }, 0.04)
-        .to(orbitRef.current, { autoAlpha: 1, duration: 0.9, ease: 'power2.out' }, 0.1)
-        .to(lines, { strokeDashoffset: 0, duration: 0.55, ease: INTRO_EASE, stagger: 0.05 }, 0.18)
-        .to(nodes, { autoAlpha: 1, y: 0, scale: 1, duration: 0.65, stagger: 0.05 }, 0.26)
+      // Arranca después del logo y el saludo; cada capa se superpone con la
+      // anterior para que se lea como un solo movimiento continuo.
+      const tl = gsap.timeline({ delay: 0.25, defaults: { ease: SETTLE_EASE } })
+      tl.to(systemRef.current, { autoAlpha: 1, scale: 1, duration: 1.1 }, 0)
+        .to(hubRef.current, { autoAlpha: 1, scale: 1, duration: 1.1 }, 0.05)
+        .to(orbitRef.current, { autoAlpha: 1, duration: 1.4, ease: 'sine.out' }, 0.15)
+        .to(lines, { strokeDashoffset: 0, duration: 0.9, ease: INTRO_EASE, stagger: 0.08 }, 0.3)
+        .to(nodes, { autoAlpha: 1, y: 0, scale: 1, duration: 0.95, stagger: 0.08 }, 0.4)
     })
 
     return () => ctx.revert()
-  }, [modules.length, appBooting, transitioning]) // eslint-disable-line
+  }, [modules.length, revealReady]) // eslint-disable-line
 
 
 
@@ -194,14 +198,14 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
         if (!el) return
         gsap.to(el, {
           autoAlpha: modules[i]?.key === busyKey ? 1 : 0.35,
-          duration: 0.35, ease: SETTLE_EASE, overwrite: 'auto',
+          duration: 0.5, ease: SETTLE_EASE, overwrite: 'auto',
         })
       })
       lineBaseRefs.current.forEach((el, i) => {
         if (!el) return
         gsap.to(el, {
           opacity: modules[i]?.key === busyKey ? 1 : 0.15,
-          duration: 0.35, ease: SETTLE_EASE, overwrite: 'auto',
+          duration: 0.5, ease: SETTLE_EASE, overwrite: 'auto',
         })
       })
       return
@@ -321,7 +325,7 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
     gsap.to(buttonEl, {
       scale: on ? 1.05 : 1,
       y: on ? -2 : 0,
-      duration: on ? 0.3 : 0.24,
+      duration: on ? 0.42 : 0.36,
       ease: SETTLE_EASE,
       overwrite: 'auto',
       force3D: true,
@@ -330,7 +334,7 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
     // Overlay de hover: solo opacity (compositor), cero paint por cuadro.
     const overlayEl = buttonEl.querySelector('[data-hover-overlay]')
     if (overlayEl) {
-      gsap.to(overlayEl, { opacity: on ? 1 : 0, duration: on ? 0.24 : 0.2, ease: 'power2.out', overwrite: 'auto' })
+      gsap.to(overlayEl, { opacity: on ? 1 : 0, duration: on ? 0.36 : 0.3, ease: 'power2.out', overwrite: 'auto' })
     }
 
     // Colores icon/label: CSS transition, un paint al cambiar.
@@ -341,7 +345,7 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
 
     const lineBaseEl = lineBaseRefs.current[moduleIndex]
     if (lineBaseEl) {
-      gsap.to(lineBaseEl, { opacity: on ? 1 : LINE_REST_OPACITY, duration: 0.24, ease: 'power2.out', overwrite: 'auto' })
+      gsap.to(lineBaseEl, { opacity: on ? 1 : LINE_REST_OPACITY, duration: 0.36, ease: 'power2.out', overwrite: 'auto' })
     }
   }, [])
 
@@ -366,8 +370,8 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
     if (state !== 'active') return
     if (buttonEl) {
       gsap.timeline({ overwrite: 'auto' })
-        .to(buttonEl, { scale: 0.96, duration: 0.09, ease: 'power2.out' })
-        .to(buttonEl, { scale: 1.05, duration: 0.3, ease: SETTLE_EASE })
+        .to(buttonEl, { scale: 0.97, duration: 0.12, ease: 'power1.out' })
+        .to(buttonEl, { scale: 1.05, duration: 0.45, ease: SETTLE_EASE })
     }
     setBusyKey(m.key)
     try {

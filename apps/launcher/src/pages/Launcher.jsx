@@ -10,6 +10,7 @@ import CircularLauncher from '../components/CircularLauncher'
 import CommandPalette from '../components/CommandPalette'
 import MobileHub from '../components/MobileHub'
 import ProjectsSidebar from '../components/ProjectsSidebar'
+import { SOFT_EASE, SOFT_GSAP, useRevealReady } from '../lib/reveal'
 
 const EASE = [0.16, 1, 0.3, 1]
 gsap.registerPlugin(Flip)
@@ -102,8 +103,8 @@ function applyOrder(modules, savedKeys) {
 }
 
 // Resorte del indicador de pestaña activa: amortiguación crítica (llega sin
-// rebotar) en ~0,3 s. Se integra en pasos chicos para que sea igual a 60 o 144 Hz.
-const INDICATOR_STIFFNESS = 560
+// rebotar) en ~0,4 s. Se integra en pasos chicos para que sea igual a 60 o 144 Hz.
+const INDICATOR_STIFFNESS = 300
 const INDICATOR_DAMPING = 2 * Math.sqrt(INDICATOR_STIFFNESS)
 const TAB_GAP = 4
 const SLOW_LOAD_MS = 15000
@@ -132,7 +133,7 @@ function ModuleLoader({ tab, onRetry, reduceMotion }) {
       className={`launcher-module-loader${isError ? ' is-error' : ''}`}
       role="status"
       exit={{ opacity: 0, scale: 1.01 }}
-      transition={{ duration: reduceMotion ? 0 : 0.32, ease: EASE }}
+      transition={{ duration: reduceMotion ? 0 : 0.45, ease: SOFT_EASE }}
     >
       <div className="launcher-module-loader-mark">
         {!isError && (
@@ -163,6 +164,8 @@ export default function Launcher() {
   const { modules, loading: modulesLoading, openModule } = useModules()
   const isMobile = useIsMobile()
   const reduceMotion = useReducedMotion()
+  // Señal única de revelado: la portada entra cuando el loader empieza a irse.
+  const revealReady = useRevealReady()
 
   const [isExiting, setIsExiting] = useState(false)
   const [hubEditMode, setHubEditMode] = useState(false)
@@ -331,12 +334,16 @@ export default function Launcher() {
   useLayoutEffect(() => {
     const nav = workspaceNavRef.current
     if (!nav || reduceMotion) return undefined
-    const tween = gsap.fromTo(nav,
-      { y: -8, autoAlpha: 0 },
-      { y: 0, autoAlpha: 1, duration: 0.34, ease: 'power3.out', clearProps: 'transform,opacity,visibility' },
-    )
-    return () => tween.revert()
-  }, [reduceMotion])
+    if (!revealReady) {
+      gsap.set(nav, { autoAlpha: 0, y: -6 })
+      return undefined
+    }
+    const tween = gsap.to(nav, {
+      y: 0, autoAlpha: 1, duration: 0.8, delay: 0.1, ease: SOFT_GSAP,
+      clearProps: 'transform,opacity,visibility',
+    })
+    return () => tween.kill()
+  }, [revealReady, reduceMotion])
 
   // El indicador se re-sincroniza solo ante cualquier cambio de geometría.
   useEffect(() => {
@@ -395,8 +402,8 @@ export default function Launcher() {
 
     if (flipState) {
       workspaceTabFlipTweenRef.current = Flip.from(flipState, {
-        duration: 0.3,
-        ease: 'power3.out',
+        duration: 0.4,
+        ease: SOFT_GSAP,
         absolute: false,
         scale: false,
         prune: true,
@@ -415,8 +422,8 @@ export default function Launcher() {
           width,
           autoAlpha: 1,
           marginRight: 0,
-          duration: 0.34,
-          ease: 'power3.out',
+          duration: 0.46,
+          ease: SOFT_GSAP,
           onComplete: () => {
             enteringWorkspaceTweens.current.delete(enteringId)
             enteringTab.classList.remove('is-entering')
@@ -461,12 +468,12 @@ export default function Launcher() {
       },
     })
     if (outgoing && outgoing !== incoming) {
-      timeline.to(outgoing, { autoAlpha: 0, y: -5, scale: 0.998, duration: 0.19, ease: 'power2.in' }, 0)
+      timeline.to(outgoing, { autoAlpha: 0, duration: 0.34, ease: 'power1.inOut' }, 0)
     }
     timeline.fromTo(incoming,
-      { autoAlpha: 0, y: 7, scale: 0.998 },
-      { autoAlpha: 1, y: 0, scale: 1, duration: 0.25, ease: 'power3.out' },
-      0,
+      { autoAlpha: 0, y: 6 },
+      { autoAlpha: 1, y: 0, duration: 0.55, ease: SOFT_GSAP },
+      0.05,
     )
     workspacePanelTransitionRef.current = timeline
     return () => {
@@ -547,14 +554,14 @@ export default function Launcher() {
     closingWorkspaceTabs.current.add(id)
     tabElement.classList.remove('is-entering')
     tabElement.classList.add('is-closing')
-    kickIndicator(420)
+    kickIndicator(520)
     const tween = gsap.to(tabElement, {
       width: 0,
       paddingRight: 0,
       marginRight: -TAB_GAP,
       autoAlpha: 0,
-      duration: 0.26,
-      ease: 'power3.inOut',
+      duration: 0.36,
+      ease: 'power2.inOut',
       overwrite: true,
       onComplete: finishClose,
     })
@@ -817,7 +824,7 @@ export default function Launcher() {
     gsap.killTweensOf(newModuleIconRef.current)
     gsap.fromTo(newModuleIconRef.current,
       { rotation: -90, scale: 0.72 },
-      { rotation: 0, scale: 1, duration: 0.34, ease: 'back.out(1.7)', clearProps: 'transform' },
+      { rotation: 0, scale: 1, duration: 0.45, ease: SOFT_GSAP, clearProps: 'transform' },
     )
   }
 
@@ -844,7 +851,7 @@ export default function Launcher() {
   // Sin y:0 el contenedor se quedaba 10 px abajo (el valor de 'initial') y el
   // alto 100% terminaba 10 px fuera de la pantalla.
   const exitState = isExiting
-    ? { opacity: 0, y: 0, scale: 0.965, filter: 'blur(8px)' }
+    ? { opacity: 0, y: 0, scale: 0.98, filter: 'blur(4px)' }
     : { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }
 
   const roleLabel = ROLE_LABEL[profile?.role] || profile?.role || '—'
@@ -961,11 +968,11 @@ export default function Launcher() {
           <motion.div
             className="launcher-home-panel"
             style={{ display: activeWorkspaceTab === 'home' || outgoingWorkspaceTab === 'home' ? 'block' : 'none' }}
-            initial={reduceMotion ? false : { opacity: 0, y: 10, scale: 0.985 }}
+            initial={reduceMotion ? false : { opacity: 0 }}
             animate={exitState}
             transition={{
-              duration: reduceMotion ? 0 : isExiting ? 0.26 : 0.48,
-              ease: isExiting ? [0.4, 0, 1, 1] : EASE,
+              duration: reduceMotion ? 0 : isExiting ? 0.4 : 0.6,
+              ease: isExiting ? [0.4, 0, 0.6, 1] : SOFT_EASE,
             }}
             onAnimationComplete={() => {
               if (isExiting) signOut()
@@ -987,7 +994,7 @@ export default function Launcher() {
                   onAdminNav={stopEntry}
                 />
               ) : (
-                <div className="launcher-desktop-shell">
+                <div className={`launcher-desktop-shell${revealReady ? ' is-revealed' : ''}`}>
                   {/* Aerea del predio como fondo. Es decorativa: aria-hidden y sin
                       pointer-events, para que no se cruce con lectores ni con clicks. */}
                   <div className="launcher-photo" aria-hidden>
@@ -997,8 +1004,8 @@ export default function Launcher() {
                   <motion.header
                     className="launcher-brand"
                     initial={reduceMotion ? false : { opacity: 0, y: -6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: reduceMotion ? 0 : 0.6, ease: EASE, delay: reduceMotion ? 0 : 0.08 }}
+                    animate={revealReady ? { opacity: 1, y: 0 } : { opacity: 0, y: -6 }}
+                    transition={{ duration: reduceMotion ? 0 : 0.95, ease: SOFT_EASE, delay: reduceMotion ? 0 : 0.3 }}
                   >
                     <img src="/alas_logo.png" alt="ALAS" />
                   </motion.header>
@@ -1006,8 +1013,8 @@ export default function Launcher() {
                   <motion.div
                     className="launcher-hello"
                     initial={reduceMotion ? false : { opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: reduceMotion ? 0 : 0.6, ease: EASE, delay: reduceMotion ? 0 : 0.14 }}
+                    animate={revealReady ? { opacity: 1, y: 0 } : { opacity: 0, y: 6 }}
+                    transition={{ duration: reduceMotion ? 0 : 0.95, ease: SOFT_EASE, delay: reduceMotion ? 0 : 0.4 }}
                   >
                     <h1 className="launcher-hello-title">
                       <span>{saludo},</span> <b>{nombreCorto}</b>

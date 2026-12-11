@@ -28,11 +28,14 @@ export default function AlasTransitionLoader({ active, label = 'Abriendo módulo
     const noMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (noMotion) { setRender(false); return undefined }
 
-    const tw = gsap.to(el, {
-      autoAlpha: 0, y: -10, duration: 0.6, ease: 'power2.in',
-      onComplete: () => setRender(false),
-    })
-    return () => tw.kill()
+    // Fundido suave en dos capas: primero se aleja el centro (logo + arco),
+    // después el fondo se disuelve sobre la portada, que ya empezó a entrar.
+    // Sin desplazar la pantalla entera: así no hay "corte".
+    const stage = el.firstElementChild
+    const tl = gsap.timeline({ onComplete: () => setRender(false) })
+    if (stage) tl.to(stage, { autoAlpha: 0, scale: 0.97, duration: 0.5, ease: 'power1.inOut' }, 0)
+    tl.to(el, { autoAlpha: 0, duration: 0.85, ease: 'sine.inOut' }, 0.12)
+    return () => tl.kill()
   }, [active, render])
 
   if (!render) return null

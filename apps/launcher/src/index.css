@@ -305,7 +305,14 @@ body::before {
   pointer-events: none;
   -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0.15) 0%, rgba(0,0,0,0.38) 36%, #000 100%);
           mask-image: linear-gradient(to bottom, rgba(0,0,0,0.15) 0%, rgba(0,0,0,0.38) 36%, #000 100%);
-  animation: launcherPhotoIn 1.6s cubic-bezier(0.16, 1, 0.3, 1) 0.15s backwards;
+  /* Entra con la coreografía de la portada (clase is-revealed), no al montarse:
+     antes terminaba detrás del loader y aparecía de golpe. */
+  opacity: 0;
+  transition: opacity 1.8s cubic-bezier(0.33, 1, 0.68, 1) 0.1s;
+}
+
+.launcher-desktop-shell.is-revealed .launcher-photo {
+  opacity: 1;
 }
 
 .launcher-photo img {
@@ -321,12 +328,6 @@ body::before {
           mask-image: linear-gradient(to right, #000 0%, #000 30%, rgba(0,0,0,0.36) 64%, transparent 94%);
 }
 
-/* El fade de entrada vive en el contenedor para no pelearse con la opacidad
-   de la imagen, que cambia por breakpoint. */
-@keyframes launcherPhotoIn {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
 
 /* Pantallas chicas: el hub ya va justo, la foto pisa menos. */
 @media (max-width: 1280px) {
@@ -339,7 +340,7 @@ body::before {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .launcher-photo { animation: none; }
+  .launcher-photo { transition: none; }
 }
 
 .launcher-hello {
@@ -1336,7 +1337,7 @@ body::before {
   border-radius: 10px 10px 0 0;
   cursor: pointer;
   white-space: nowrap;
-  transition: color 220ms ease, background-color 160ms ease;
+  transition: color 300ms ease, background-color 220ms ease;
 }
 
 .launcher-home-tab,
@@ -1396,7 +1397,7 @@ body::before {
   color: rgba(240, 249, 255, 0.86);
   overflow: hidden;
   border-radius: 10px 10px 0 0;
-  transition: color 220ms ease, background-color 160ms ease;
+  transition: color 300ms ease, background-color 220ms ease;
 }
 
 .launcher-workspace-tab-item .launcher-workspace-tab {

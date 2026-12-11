@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
+import { SOFT_EASE, useRevealReady } from '../lib/reveal'
 
 const EASE = [0.16, 1, 0.3, 1]
 
@@ -39,6 +40,10 @@ export default function ProjectsSidebar({
 }) {
   const { profile } = useAuth()
   const reduceMotion = useReducedMotion()
+  // El panel entra último en la coreografía de la portada; después, abrir y
+  // cerrar usa el deslizamiento normal.
+  const ready = useRevealReady()
+  const introDone = useRef(false)
   const isAdmin = profile?.role === 'admin'
 
   const [projects, setProjects] = useState([])
@@ -144,10 +149,11 @@ export default function ProjectsSidebar({
           <motion.button
             type="button"
             className="launcher-panel-trigger"
-            initial={reduceMotion ? false : { opacity: 0, scale: 0.92, x: 12 }}
-            animate={{ opacity: 1, scale: 1, x: 0 }}
-            exit={{ opacity: 0, scale: 0.94, x: 12 }}
-            transition={{ duration: reduceMotion ? 0 : 0.3, ease: EASE }}
+            initial={reduceMotion ? false : { opacity: 0, scale: 0.94, x: 10 }}
+            animate={ready ? { opacity: 1, scale: 1, x: 0 } : { opacity: 0, scale: 0.94, x: 10 }}
+            exit={{ opacity: 0, scale: 0.96, x: 10 }}
+            transition={{ duration: reduceMotion ? 0 : 0.45, ease: SOFT_EASE, delay: reduceMotion || introDone.current ? 0 : 0.85 }}
+            onAnimationComplete={() => { if (ready) introDone.current = true }}
             onClick={() => setOpen(true)}
             aria-label="Abrir panel de operaciones"
           >
@@ -160,10 +166,15 @@ export default function ProjectsSidebar({
         {open && (
           <motion.aside
             className="launcher-side-panel"
-            initial={reduceMotion ? false : { x: 370, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            exit={{ x: 370, opacity: 0 }}
-            transition={{ duration: reduceMotion ? 0 : 0.44, ease: EASE }}
+            initial={reduceMotion ? false : { x: introDone.current ? 370 : 32, opacity: 0 }}
+            animate={ready ? { x: 0, opacity: 1 } : { x: 32, opacity: 0 }}
+            exit={{ x: 370, opacity: 0, transition: { duration: reduceMotion ? 0 : 0.42, ease: [0.4, 0, 0.6, 1] } }}
+            transition={reduceMotion
+              ? { duration: 0 }
+              : introDone.current
+                ? { duration: 0.55, ease: SOFT_EASE }
+                : { duration: 1.05, ease: SOFT_EASE, delay: 0.85 }}
+            onAnimationComplete={() => { if (ready) introDone.current = true }}
             aria-label="Panel de operaciones"
           >
             <div className="side-panel-profile">
