@@ -1,16 +1,16 @@
 /**
- * ALASMotionBridge — alas-transition.js  v1.4
+ * ALASMotionBridge — alas-transition.js  v1.5
  * Transición estándar del ecosistema ALAS.
  * Estilo "Empuje desde la derecha" — como PowerPoint / iOS navigation.
  *
  * Entrada:  contenido llega DESDE LA DERECHA → se asienta al centro
  * Salida:   contenido vuelve HACIA LA DERECHA → (regresa de donde vino)
  *
- * v1.4 · Usa GSAP cuando está disponible (curvas y encadenado más finos).
- *        Si GSAP no está cargado todavía (p. ej. corre en el <head> antes que
- *        la CDN de GSAP), cae AUTOMÁTICAMENTE a transiciones CSS — mismo look.
- *        El estado inicial (fuera de pantalla) se aplica con estilos inline,
- *        así funciona aunque GSAP aún no exista al momento de init().
+ * v1.5 · 60 fps: anima solo opacity + transform con Web Animations (WAAPI),
+ *        que corre en el compositor aunque el hilo principal esté ocupado
+ *        cargando datos. Se quitó el blur de pantalla completa (costaba una
+ *        pasada de GPU por cuadro sobre 1920×1040). Si el navegador no tiene
+ *        WAAPI, cae a transiciones CSS con el mismo movimiento.
  *
  * Uso:
  *   ALASTransition.init({ root: '.mi-contenedor' })
@@ -23,27 +23,26 @@
 ;(function (global) {
   'use strict'
 
-  var _rootSel = null
+  var _rootSel  = null
+  var _anim     = null
+  var _setupDue = false   // init() pidió ocultar el root en DOMContentLoaded y todavía no corrió
+  var _enterDue = false   // enterProject() llegó antes que ese setup
 
   // ── Valores del movimiento (estándar ecosistema) ───────────────────────────
   var X_OUT  = 80        // px — distancia horizontal
   var SC_OUT = 0.96      // escala sutil
-  var BL_OUT = 5         // px — blur suavizado
+  var OFF    = 'translateX(' + X_OUT + 'px) scale(' + SC_OUT + ')'
+  var ON     = 'translateX(0px) scale(1)'
 
   // Entrada: derecha → centro (rápida al inicio, desaceleración larga)
-  var DUR_IN     = 0.70                          // s (GSAP)
-  var CSS_DUR_IN = 680                           // ms (fallback CSS)
-  var ESE_IN     = 'expo.out'                    // GSAP ≈ --alas-ease
-  var ESE_IN_CSS = 'cubic-bezier(0.16, 1, 0.3, 1)'
+  var DUR_IN = 680                                // ms
+  var ESE_IN = 'cubic-bezier(0.16, 1, 0.3, 1)'    // ≈ expo.out
 
   // Salida: centro → derecha (limpia y decidida)
-  var DUR_OUT     = 0.42                          // s (GSAP)
-  var CSS_DUR_OUT = 420                           // ms (fallback CSS)
-  var ESE_OUT     = 'power3.in'                   // GSAP ≈ --alas-ease-in
-  var ESE_OUT_CSS = 'cubic-bezier(0.3, 0, 0.8, 0.15)'
+  var DUR_OUT = 420                               // ms
+  var ESE_OUT = 'cubic-bezier(0.3, 0, 0.8, 0.15)' // ≈ power3.in
 
   // ── Helpers ────────────────────────────────────────────────────────────────
-  function G () { return (global && global.gsap) || (typeof window !== 'undefined' && window.gsap) || null }
   function reduced () {
     try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches } catch (_) { return false }
   }
@@ -53,21 +52,43 @@
     return _rootSel
   }
 
-  // Estado inicial estático (fuera de pantalla). Se aplica en init(), ANTES de
-  // que exista GSAP → siempre por estilos inline. GSAP luego los lee y anima.
+  // Estado inicial estático (fuera de pantalla), por estilos inline.
   function setOffscreenRight (el) {
     el.style.opacity    = '0'
-    el.style.transform  = 'translateX(' + X_OUT + 'px) scale(' + SC_OUT + ')'
-    el.style.filter     = 'blur(' + BL_OUT + 'px)'
-    el.style.willChange = 'opacity, transform, filter'
+    el.style.transform  = OFF
+    el.style.willChange = 'opacity, transform'
   }
 
-  function clearInline (el) {
+  // Deja opacity:1 en línea (igual que v1.4): algunos módulos tienen en su CSS
+  // opacity:0 como respaldo anti-flash del root (p. ej. CajaVenta .layout).
+  function settleVisible (el) {
     el.style.transition = ''
     el.style.willChange = ''
     el.style.transform  = ''
     el.style.filter     = ''
-    el.style.opacity    = ''
+    el.style.opacity    = '1'
+  }
+
+  function stopCurrent () {
+    if (_anim) { try { _anim.cancel() } catch (_) {} _anim = null }
+  }
+
+  // Anima opacity/transform. Con WAAPI corre en el compositor; si no, CSS.
+  function play (el, from, to, dur, ease, done) {
+    stopCurrent()
+    if (typeof el.animate === 'function') {
+      var a = el.animate([from, to], { duration: dur, easing: ease, fill: 'forwards' })
+      _anim = a
+      a.onfinish = function () { if (_anim === a) _anim = null; if (done) done(a) }
+      return
+    }
+    el.style.opacity   = String(from.opacity)
+    el.style.transform = from.transform
+    void el.offsetHeight
+    el.style.transition = 'opacity ' + dur + 'ms ' + ease + ', transform ' + dur + 'ms ' + ease
+    el.style.opacity   = String(to.opacity)
+    el.style.transform = to.transform
+    setTimeout(function () { if (done) done(null) }, dur + 40)
   }
 
   // ── API pública ────────────────────────────────────────────────────────────
@@ -78,11 +99,15 @@
       _rootSel = opts.root || null
 
       function setup () {
+        _setupDue = false
         var el = getEl()
         if (el && !reduced()) setOffscreenRight(el)
+        // Si la entrada ya se pidió (orden init → enterProject → DOMContentLoaded), correrla ahora.
+        if (_enterDue) { _enterDue = false; ALASTransition.enterProject() }
       }
 
       if (document.readyState === 'loading') {
+        _setupDue = true
         document.addEventListener('DOMContentLoaded', setup, { once: true })
       } else {
         setup()
@@ -91,39 +116,21 @@
     },
 
     enterProject: function () {
+      // Todavía no se ocultó el root: la entrada corre apenas init() lo haga.
+      if (_setupDue) { _enterDue = true; return this }
       var el = getEl()
       if (!el) return this
+      if (reduced()) { stopCurrent(); settleVisible(el); return this }
+      // Ya entró (o está entrando): igual que antes con GSAP, llamarlo de nuevo no hace nada.
+      if (_anim ? _anim.alasEnter : el.style.opacity !== '0') return this
 
-      if (reduced()) { clearInline(el); return this }
-
-      var g = G()
-      if (g) {
-        // ── GSAP: empuje lateral con blur que se despeja un poco antes ──────
-        g.killTweensOf(el)
-        var tl = g.timeline({
-          onComplete: function () { g.set(el, { clearProps: 'transform,filter,willChange' }) }
-        })
-        tl.to(el, { opacity: 1, x: 0, scale: 1, duration: DUR_IN, ease: ESE_IN }, 0)
-          .to(el, { filter: 'blur(0px)', duration: DUR_IN * 0.62, ease: 'power2.out' }, 0)
-        return this
-      }
-
-      // ── Fallback CSS (v1.3) ─────────────────────────────────────────────
-      void el.offsetHeight
-      el.style.transition = [
-        'opacity '   + CSS_DUR_IN + 'ms ' + ESE_IN_CSS,
-        'transform ' + CSS_DUR_IN + 'ms ' + ESE_IN_CSS,
-        'filter '    + Math.round(CSS_DUR_IN * 0.6) + 'ms ' + ESE_IN_CSS
-      ].join(', ')
-      el.style.opacity   = '1'
-      el.style.transform = 'translateX(0) scale(1)'
-      el.style.filter    = 'blur(0px)'
-      setTimeout(function () {
-        el.style.transition = ''
-        el.style.willChange = ''
-        el.style.transform  = ''
-        el.style.filter     = ''
-      }, CSS_DUR_IN + 100)
+      play(el, { opacity: 0, transform: OFF }, { opacity: 1, transform: ON }, DUR_IN, ESE_IN, function (a) {
+        // Primero se fija el estado final en línea y después se suelta la animación:
+        // queda opacity 1 / sin transform → sin parpadeo.
+        settleVisible(el)
+        if (a) a.cancel()
+      })
+      if (_anim) _anim.alasEnter = true
       return this
     },
 
@@ -139,34 +146,10 @@
       var navigated = false
       function go () { if (navigated) return; navigated = true; window.location.href = url }
 
-      var g = G()
-      if (g) {
-        // ── GSAP: sale hacia la derecha, blur entra un poco antes ───────────
-        g.killTweensOf(el)
-        g.set(el, { opacity: 1, x: 0, scale: 1, filter: 'blur(0px)', willChange: 'opacity, transform, filter' })
-        var tl = g.timeline({ onComplete: go })
-        tl.to(el, { opacity: 0, x: X_OUT, scale: SC_OUT, duration: DUR_OUT, ease: ESE_OUT }, 0)
-          .to(el, { filter: 'blur(' + BL_OUT + 'px)', duration: DUR_OUT * 0.6, ease: 'power2.in' }, 0)
-        // Respaldo: si la pestaña está en background y onComplete no dispara.
-        setTimeout(go, DUR_OUT * 1000 + 120)
-        return this
-      }
-
-      // ── Fallback CSS (v1.3) ─────────────────────────────────────────────
-      el.style.opacity    = '1'
-      el.style.transform  = 'translateX(0) scale(1)'
-      el.style.filter     = 'blur(0px)'
-      el.style.willChange = 'opacity, transform, filter'
-      void el.offsetHeight
-      el.style.transition = [
-        'opacity '   + CSS_DUR_OUT + 'ms ' + ESE_OUT_CSS,
-        'transform ' + CSS_DUR_OUT + 'ms ' + ESE_OUT_CSS,
-        'filter '    + Math.round(CSS_DUR_OUT * 0.55) + 'ms ' + ESE_OUT_CSS
-      ].join(', ')
-      el.style.opacity   = '0'
-      el.style.transform = 'translateX(' + X_OUT + 'px)'
-      el.style.filter    = 'blur(' + BL_OUT + 'px)'
-      setTimeout(go, CSS_DUR_OUT + 40)
+      el.style.willChange = 'opacity, transform'
+      play(el, { opacity: 1, transform: ON }, { opacity: 0, transform: OFF }, DUR_OUT, ESE_OUT, go)
+      // Respaldo: si la pestaña está en background y la animación no termina.
+      setTimeout(go, DUR_OUT + 120)
       return this
     }
 
