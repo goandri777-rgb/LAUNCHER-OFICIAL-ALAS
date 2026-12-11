@@ -16,7 +16,7 @@ import { WheelPool } from './wheels';
 import { bootDone, bootFinished, bootStep } from '../ui/boot';
 import { BrightnessContrastEffect, EffectPass, HueSaturationEffect, SMAAEffect, SMAAPreset, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
 import { useStore } from '../data/store';
-import { createRef, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createRef, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { live } from './traffic';
 import { ReceptionOps, receptionAt, receptionFits, receptionFor } from './reception';
@@ -208,6 +208,7 @@ function DockLed({ state }: { state: () => DockState }) {
 /** Rampa de acceso de la Central (piso a nivel de andén): ancho, largo y centro x respecto de la puerta de personal. */
 /** topes de Luque-Sanber: amarillos como antes (la goma del modelo es negra) */
 const BUMP_YELLOW = { '#1F2937': C.yellow, '#2B3445': '#D9A70F' };
+const BuildingM = memo(Building);
 function Building({ W, gs, tower, interior, lo, docksOpen, dockState, onPick, sel }: { dockState: (i: number) => DockState; W: Warehouse; gs: 1 | -1; tower: SiteGeo['tower']; interior: boolean; lo: boolean; docksOpen: (i: number) => boolean; onPick: () => void; onDock: (i: number) => void; sel: string | null }) {
   const { w, d, h } = W.layout.building; const t = 0.4; const low = 1.4; const style = styleOf(W);
   const toy = isToy(W); // estilo juguete: colores planos y relieve real en lugar de texturas
@@ -335,6 +336,7 @@ function Building({ W, gs, tower, interior, lo, docksOpen, dockState, onPick, se
 }
 
 /* ───────── Interior: racks, sectores y mercadería ───────── */
+const RacksM = memo(Racks);
 function Racks({ zones }: { zones: ZoneLayout[] }) {
   const { up, beams, decks } = useMemo(() => {
     const up: IBox[] = [], beams: IBox[] = [], decks: IBox[] = [];
@@ -355,6 +357,7 @@ function Racks({ zones }: { zones: ZoneLayout[] }) {
   return <><Boxes items={up} cast={false} rough={0.4} metal={0.4} /><Boxes items={beams} cast={false} rough={0.4} metal={0.3} /><Boxes items={decks} cast={false} rough={0.6} metal={0.3} /></>;
 }
 
+const ZoneFloorsM = memo(ZoneFloors);
 function ZoneFloors({ zones, works, labels }: { zones: ZoneLayout[]; works: Dataset['works']; labels: boolean }) {
   return <Batch>{zones.map(z => {
     const act = works.filter(w => w.zoneId === z.id && ['pendiente', 'asignado', 'proceso'].includes(w.status));
@@ -382,6 +385,7 @@ function ZoneFloors({ zones, works, labels }: { zones: ZoneLayout[]; works: Data
 /** Pallets de las ubicaciones: base de madera (o plástica azul) armada con tablas y tacos + cajas.
  *  Todo instanciado: 2 llamadas de dibujo para las bases y 2 para las cajas, sin importar la cantidad. */
 interface PSlot { key: string; s: Slot; status: StockStatus | null; blocked: boolean; ghost?: boolean; hl: boolean; qty: number; crate: boolean; label: string }
+const PalletsM = memo(Pallets);
 function Pallets({ slots, intel, visible, selected, onSelect, pick = true }: { slots: PSlot[]; intel: boolean; visible: Set<StockStatus> | null; selected: string | null; onSelect: (k: string) => void; /** false = oculto (precargado): no recibe clics */ pick?: boolean }) {
   const [hover, setHover] = useState<string | null>(null);
   const { wood, plastic, cartons, crates, cIdx, kIdx, sel } = useMemo(() => {
@@ -598,6 +602,11 @@ function SiteImpl({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; 
     if (rec && i === rec.dock && receptionAt(rec, simNow()).door) return true;
     const t = docked.find(x => (x.dock! - 1) % W.layout.docks === i); return !!t && actors && truckSim(t, ds).phase === 'operando'; };
   const sel = p.selected; const S = (k: string) => () => p.onSelect(k);
+  /* funciones estables para el edificio (12 dic 2026): leen lo último por ref, así <Building> memorizado no se redibuja
+     cuando solo cambia si los vehículos se ven (salir de otro depósito) */
+  const live = useRef({ dockOpen, dockState }); live.current = { dockOpen, dockState };
+  const dockOpenS = useCallback((i: number) => live.current.dockOpen(i), []); const dockStateS = useCallback((i: number) => live.current.dockState(i), []);
+  const { onSelect } = p; const pickS = useCallback(() => onSelect('site:' + wh), [onSelect, wh]); const dockS = useCallback((n: number) => onSelect(`dock:${wh}:${n}`), [onSelect, wh]);
 
   // montacargas estacionados (los camiones estacionados ya no se dibujan: pedido del usuario, 9 dic 2026)
   let parkI = 0; const parkX = (i: number) => (FL ? b.w / 2 - 6.5 - i * 2.6 : b.w / 2 - 2 - i * 2.3), parkZ = FL ? -b.d / 2 - 4.2 : b.d / 2 + 3.2;
@@ -610,9 +619,8 @@ function SiteImpl({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; 
     ...(sr ? [{ x: sr.cx, z: sr.cz, w: SHOW.w, d: sr.d, h: showroomH(W) + 1.4 }] : []),
   ], [b.w, b.d, b.h, FL, gx, yf, g.tower, sr?.cx]); // eslint-disable-line
 
-  return (
-    <group position={[g.x, 0, g.z]} rotation={[0, g.rot, 0]} onPointerMissed={() => detail && p.onSelect(null)}>
-      {/* plataforma, patio, demarcación, cordón y entorno (todo fusionado). Sin portería ni barrera: pedido del usuario (6 dic 2026) */}
+  // piso, patio, cordones y equipamiento del predio: solo dependen del depósito y del nivel de detalle
+  const ground = useMemo(() => (
       <Batch>
         {/* terreno del predio = el recuadro punteado del plano: tono propio y cordón en todo el borde, así lo que se apoya
             en él en el plano (una muralla, otro elemento) se ve apoyado también en 3D (6 dic 2026) */}
@@ -643,18 +651,24 @@ function SiteImpl({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; 
           <group position={[FL ? rampX(b.w) + RAMP_W / 2 + 1.0 : -b.w / 2 + 4.2, 0, b.d / 2 + 3.4]}>{[0, 1, 2, 3].map(k => <Box key={k} p={[0, 0.08 + k * 0.15, 0]} s={[1.2, 0.13, 1.0]} color="#0D5B83" rough={0.5} />)}</group>
         </>}
       </Batch>
+  ), [W, g, lo, inEnc, pfScale]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <group position={[g.x, 0, g.z]} rotation={[0, g.rot, 0]} onPointerMissed={() => detail && p.onSelect(null)}>
+      {/* plataforma, patio, demarcación, cordón y entorno (todo fusionado). Sin portería ni barrera: pedido del usuario (6 dic 2026) */}
+      {ground}
       {/* camiones estacionados (disponibles o en mantenimiento): no se dibujan detrás del edificio (pedido del usuario, 9 dic 2026); siguen en los datos */}
 
       {baked && <BakedShadows boxes={interior ? shBoxes.slice(1) : shBoxes} rot={g.rot} />}
-      <StockApron W={W} pop={detail} />
-      {show && <Showroom W={W} side={show} lo={lo} />}
-      <Building W={W} gs={g.gs} tower={g.tower} interior={interior} lo={lo} docksOpen={dockOpen} dockState={dockState} onPick={S('site:' + wh)} onDock={n => p.onSelect(`dock:${wh}:${n}`)} sel={sel} />
+      <StockApronM W={W} pop={detail} />
+      {show && <ShowroomM W={W} side={show} lo={lo} />}
+      <BuildingM W={W} gs={g.gs} tower={g.tower} interior={interior} lo={lo} docksOpen={dockOpenS} dockState={dockStateS} onPick={pickS} onDock={dockS} sel={sel} />
       {sel === 'site:' + wh && detail && <SelectBox size={[b.w + 1.5, FL + b.h + 2.5, b.d + 1.5]} center={[0, (FL + b.h + 2.5) / 2, 0]} label={W.name} />}
       {/* interior siempre montado y oculto fuera del depósito: así <Prewarm> lo compila de antemano y entrar no traba */}
       <group position={[0, FL, 0]} visible={detail} userData={{ prewarm: true }}>
-        <ZoneFloors zones={zones} works={ds.works} labels={interior} />
-        <Racks zones={zones} />
-        <Pallets slots={slots} intel={p.intel && interior} visible={p.visible} selected={sel} onSelect={p.onSelect} pick={false} />
+        <ZoneFloorsM zones={zones} works={ds.works} labels={interior} />
+        <RacksM zones={zones} />
+        <PalletsM slots={slots} intel={p.intel && interior} visible={p.visible} selected={sel} onSelect={p.onSelect} pick={false} />
       </group>
       {/* camiones y montacargas siempre montados; fuera de su vista solo se ocultan (12 dic 2026): volver de un depósito
           los volvía a crear justo al arrancar el vuelo de cámara (tarea de 150-300 ms en una GT 710) */}
@@ -684,6 +698,7 @@ function SiteImpl({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; 
  *  paletizadas DENTRO del patio, en el costado libre del frente (entre el último muelle y la esquina del galpón),
  *  demarcadas en amarillo, como las chapas frente a la fábrica. Ilustrativas: NO representan stock (no se pueden tocar
  *  ni tienen etiqueta). Instanciado: pocas llamadas de dibujo por predio. */
+const StockApronM = memo(StockApron); const ShowroomM = memo(Showroom);
 function StockApron({ W, pop }: { W: Warehouse; /** al entrar al depósito las cajas aparecen con rebote */ pop: boolean }) {
   const toy = isToy(W);
   const { wood, cartons, areas, blobs } = useMemo(() => apronLayout(W, toy), [W, toy]);
@@ -740,6 +755,9 @@ function SitePin({ p, W, y }: { p: SceneProps; W: Warehouse; y: number }) {
 /** Calle principal (2 carriles o avenida de 4 con cantero central) y transversales según el plano, con rotondas en los
  *  cruces que la tengan. Las veredas se cortan donde entra una transversal o una rotonda; el cantero, frente a cada
  *  portón y en cada cruce (por ahí cruzan los camiones). */
+/* Memorizados (12 dic 2026, tirones al entrar/salir): el cambio de vista redibujaba en React estas partes que no dependen
+ * de ella, y cada <Batch> de adentro volvía a revisar (y a veces a refusionar) sus piezas en el mismo cuadro del clic. */
+const StreetsM = memo(Streets); const StreetLampsM = memo(StreetLamps); const TransitTrucksM = memo(TransitTrucks);
 function Streets({ plan, geo }: { plan: SitePlan; geo: Record<string, SiteGeo> }) {
   const roadTex = useMemo(() => asphaltTex(60, 3), []);
   const ringGeo = useMemo(() => new THREE.RingGeometry(0.92, 1, 64), []);
@@ -1195,10 +1213,10 @@ function WarehouseSceneImpl(p: SceneProps) {
       {T.shadow > 0 && T.pcss && !dbg.has('nopcss') && <SoftShadows size={T.name === 'alto' ? 32 : 25} focus={0.45} samples={T.name === 'alto' ? 18 : 12} />}
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow position={[sh.cx, -0.02, sh.cz]} geometry={UNIT_PLANE} scale={[2400, 2400, 1]} material={lamMat('#FFFFFF', studioFloorTex())} />
       {p.ds.warehouses.map(W => <Site key={W.id} p={ps} W={W} detail={lodNow === W.id} actors={lodNow === 'ALL' || lodNow === W.id} g={geo[W.id]} forkMap={forkMap} baked={T.shadow === 0} />)}
-      <Streets plan={plan} geo={geo} />
-      <StreetLamps plan={plan} geo={geo} warehouses={p.ds.warehouses} />
+      <StreetsM plan={plan} geo={geo} />
+      <StreetLampsM plan={plan} geo={geo} warehouses={p.ds.warehouses} />
       <Props plan={plan} pins={!single && pinsOn} mode={p.ds.mode} ds={p.ds} onSelect={p.onSelect} selected={p.selected} />
-      <TransitTrucks ds={p.ds} sel={p.selected} onSelect={p.onSelect} />
+      <TransitTrucksM ds={p.ds} sel={p.selected} onSelect={p.onSelect} />
       {route && <Route r={route} />}
       <CameraRig onLowRes={setFlyLow} cmd={p.cmd} home={home} onSave={v => saveCamView(p.scope, v)} panel={p.panelRight} left={p.panelLeft} bottom={p.panelBottom} top={p.panelTop} sheet={p.panelSheet} selected={p.selected} routeFrame={routeFrame} />
       {T.post && !dbg.has('nopost') && <ComposerFit target={composerRef} dpr={flyLow ? 1 : 0} />}

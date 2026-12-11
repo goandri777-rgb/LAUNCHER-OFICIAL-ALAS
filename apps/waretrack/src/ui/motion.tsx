@@ -198,6 +198,10 @@ export function useSlidePill(active: unknown) {
     const pill = box.querySelector<HTMLElement>('[data-pill]'); const on = box.querySelector<HTMLElement>('[data-active="true"]');
     if (!pill) return;
     if (!on) { gsap.to(pill, { autoAlpha: 0, duration: 0.2 }); return; }
+    /* al montarse no se mide acá (12 dic 2026): leer offsetLeft en este punto obligaba a calcular el diseño de toda la hoja
+       recién creada (~50 ms al abrir la tabla de un depósito). La ubica el ResizeObserver de abajo, que corre con el
+       diseño ya hecho, antes de pintar */
+    if (!placed.current && typeof ResizeObserver !== 'undefined') { placed.current = true; return; }
     const to = { x: on.offsetLeft, y: on.offsetTop, width: on.offsetWidth, height: on.offsetHeight, autoAlpha: 1 };
     // primera vez (o si un desmontaje la dejó oculta): se ubica sin viajar desde la esquina
     if (!placed.current || reduced() || getComputedStyle(pill).visibility === 'hidden') { gsap.set(pill, to); placed.current = true; return; }
