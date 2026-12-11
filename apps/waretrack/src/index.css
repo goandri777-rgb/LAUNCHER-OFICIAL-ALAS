@@ -47,5 +47,5 @@ body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antial
 .wt-tag-on .wt-tag-card:active { translate: 0 0; transition-duration: .08s; }
 .wt-tag-on .wt-icon, .wt-tag-go { transition: background-image .25s, color .25s, box-shadow .25s, translate .25s cubic-bezier(.2,.8,.2,1); }
 .wt-tag-on .wt-tag-card:hover .wt-icon { background-image: linear-gradient(145deg, #17729E 0%, #0D5B83 100%); color: #fff; box-shadow: none; }
-.wt-tag-on .wt-tag-card:hover .wt-tag-go { translate: 2px 0; color: #2257D6; }
+.wt-tag-on .wt-tag-card:hover .wt-tag-go { translate: 2px 0; color: #0D5B83; }
 @media (prefers-reduced-motion: reduce) { .wt-tag-card, .wt-tag-on .wt-icon, .wt-tag-go { transition: none; } }

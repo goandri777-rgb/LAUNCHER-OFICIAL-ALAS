@@ -45,7 +45,7 @@ export function GableRoof({ w, d, h, toy = false }: { w: number; d: number; h: n
     const g = new THREE.ExtrudeGeometry(s, { depth: 0.4, bevelEnabled: false }); g.rotateY(Math.PI / 2); g.translate(-0.2, 0, 0); return g;
   }, [d]);
   useEffect(() => () => gable.dispose(), [gable]);
-  const wallMat = stdMat(toy ? { color: TP.blue, rough: TOY_R } : { color: '#5282EE' }); // hastiales en el azul de los muros
+  const wallMat = stdMat(toy ? { color: TP.blue, rough: TOY_R } : { color: '#3A8DB5' }); // hastiales en el azul de los muros
   const sheet = toy ? { color: TP.roof, rough: TOY_R } : { map: tex };
   const sw = d * 0.3, sy = rise - Math.tan(PITCH) * sw / 2; // escalón: ancho y altura del techo en su borde
   return (
@@ -89,7 +89,7 @@ export function WaterTower({ p }: { p: [number, number, number] }) {
   const cone = useMemo(() => new THREE.CylinderGeometry(1.75, 1.05, 1.4, 28, 1, true), []);
   const roof = useMemo(() => new THREE.CylinderGeometry(0.32, 1.86, 0.95, 28), []);
   useEffect(() => () => { cone.dispose(); roof.dispose(); }, [cone, roof]);
-  const white = stdMat({ color: '#F5F7FA', rough: 0.5 }); const BLUE = '#1F4FA8';
+  const white = stdMat({ color: '#F5F7FA', rough: 0.5 }); const BLUE = '#0D5B83';
   const face = useRef<THREE.Group>(null); const root = useRef<THREE.Group>(null); const v = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ camera }) => {
     const g = face.current, r = root.current; if (!g || !r) return;

@@ -133,7 +133,7 @@ export function receptionAt(P: ReceptionPlan, now: number) {
 /* ───────── Camión con carpa (lona lateral corrediza) ─────────
  * Mismo chasis que el playo; caja con techo, frente y puertas traseras fijos y la lona de cada costado colgada de un
  * riel: al abrir se junta contra la cabina (escala en z desde el frente). Unidades del modelo (se escala TOY). */
-const TARP = '#E9EDF3', TARP_BAND = '#2F62D6', FRAME = '#B9C2CF';
+const TARP = '#E9EDF3', TARP_BAND = '#17729E', FRAME = '#B9C2CF';
 function CurtainTruck({ curtains }: { curtains: React.MutableRefObject<(THREE.Group | null)[]> }) {
   const H0 = 1.3, H1 = 3.95, Z1 = 6.2, h = H1 - H0;
   return <>

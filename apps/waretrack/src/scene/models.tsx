@@ -26,7 +26,7 @@ const CAR_TOP = new RoundedBoxGeometry(1.6, 0.6, 2.2, 2, 0.25);
 const CONE = new THREE.ConeGeometry(1, 1, 20);
 
 /** Paleta maqueta: azul intenso, amarillo, gris pizarra en lugar de negro, vidrio azul mate. */
-export const PAL = { blue: '#2F62D6', blueDark: '#2449A8', yellow: '#F7C21B', tire: '#353D4E', rim: '#D5DBE5', glass: '#3B5283', dark: '#465066', chrome: '#D5DBE5', amber: '#F59E0B', red: '#EF4444' };
+export const PAL = { blue: '#17729E', blueDark: '#0D5B83', yellow: '#F7C21B', tire: '#353D4E', rim: '#D5DBE5', glass: '#3B5283', dark: '#465066', chrome: '#D5DBE5', amber: '#F59E0B', red: '#EF4444' };
 
 type V3 = [number, number, number];
 export { stdMat };
@@ -373,7 +373,7 @@ export function ForkliftModel({ liftRef, loadRef, load, maint, beacon, driver, c
           <mesh geometry={unitSphere(10, 6, true)} material={stdMat({ color: PAL.amber, emissive: PAL.amber })} position={[0, GUARD_Y + 0.08, -0.95]} scale={[0.06, 0.08, 0.06]} />
         </>}
         {/* luz azul de seguridad proyectada al piso (solo trabajando) */}
-        {beacon && <mesh geometry={UNIT_PLANE} material={basicMat('#3B82F6', { opacity: 0.55 })} position={[0, 0.035, 3.1]} rotation={[-Math.PI / 2, 0, 0]} scale={[0.55, 0.55, 1]} renderOrder={2} />}
+        {beacon && <mesh geometry={UNIT_PLANE} material={basicMat('#3A8DB5', { opacity: 0.55 })} position={[0, 0.035, 3.1]} rotation={[-Math.PI / 2, 0, 0]} scale={[0.55, 0.55, 1]} renderOrder={2} />}
         {driver && <group position={[0, -0.04, -0.4]}>
           <mesh geometry={VEST} material={stdMat({ color: '#F97316', rough: 0.6 })} position={[0, 1.5, 0]} castShadow />
           <Box p={[0, 1.25, 0.2]} s={[0.4, 0.14, 0.42]} color="#1E3A8A" cast={false} />
@@ -451,7 +451,7 @@ export function SelectBox({ size, center = [0, size[1] / 2, 0], label }: { size:
     }
     return out;
   }, [w, h, d, L]);
-  const plate = useMemo(() => new THREE.MeshBasicMaterial({ color: '#2563EB', transparent: true, opacity: 0.15, depthWrite: false }), []);
+  const plate = useMemo(() => new THREE.MeshBasicMaterial({ color: '#17729E', transparent: true, opacity: 0.15, depthWrite: false }), []);
   const fade = useRef({ k: reduced() ? 1 : 0 });
   useFrame(({ clock }) => { plate.opacity = (0.12 + (Math.sin(clock.elapsedTime * 3) + 1) * 0.06) * fade.current.k; });
   // "enganche": los corchetes llegan desde afuera y se cierran sobre el objeto con un leve rebote
@@ -464,7 +464,7 @@ export function SelectBox({ size, center = [0, size[1] / 2, 0], label }: { size:
     return () => { tl.kill(); };
   }, [w, h, d, inv]);
   return <group position={center} ref={el => { if (el) REG.set('__sel', el); }} userData={{ noMerge: true }}>
-    <group ref={inner}><Batch>{arms.map((a, i) => <mesh key={i} geometry={UNIT_BOX} material={basicMat('#2563EB')} position={a.p} scale={a.s} />)}</Batch></group>
+    <group ref={inner}><Batch>{arms.map((a, i) => <mesh key={i} geometry={UNIT_BOX} material={basicMat('#17729E')} position={a.p} scale={a.s} />)}</Batch></group>
     <mesh geometry={UNIT_PLANE} material={plate} position={[0, -h / 2 + 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[w + 0.4, d + 0.4, 1]} />
     {label && <CrispHtml position={[0, h / 2 + 0.9, 0]} zIndexRange={[35, 0]}><Pop crisp origin="bottom center" items={false} className="whitespace-nowrap rounded-lg bg-brand-600 px-2.5 py-1 text-[11.5px] font-bold text-white shadow-lg">{label}</Pop></CrispHtml>}
   </group>;

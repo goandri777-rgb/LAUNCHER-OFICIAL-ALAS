@@ -60,8 +60,8 @@ export interface SceneProps {
  * racks quedan a escala real para que entren en los pasillos. */
 /* Paleta maqueta (5 dic 2026): azul intenso para edificios, blanco para fachadas, gris muy claro para el pavimento,
  * amarillo para autoelevadores y demarcación. Sin negros dominantes. */
-const C = { rack: '#2F62D6', beam: '#F59E2E', dim: '#DCE2EA', yellow: '#F7C21B', road: '#A9B0BB', walk: '#F9FAFC', /** vereda dentro de las murallas: gris */ walkIn: '#C3C8CF', ground: '#F2F4F8', lot: '#DCDFE4', yard: '#D3D7DD' }; // terreno y patio grises alrededor de los almacenes (pedido 9 dic 2026)
-const BLUE = '#3A6CE0', WHITE = '#F5F7FB';
+const C = { rack: '#17729E', beam: '#F59E2E', dim: '#DCE2EA', yellow: '#F7C21B', road: '#A9B0BB', walk: '#F9FAFC', /** vereda dentro de las murallas: gris */ walkIn: '#C3C8CF', ground: '#F2F4F8', lot: '#DCDFE4', yard: '#D3D7DD' }; // terreno y patio grises alrededor de los almacenes (pedido 9 dic 2026)
+const BLUE = '#17729E', WHITE = '#F5F7FB';
 const RANK: StockStatus[] = ['CRITICO', 'SOBRESTOCK', 'SIN_MOVIMIENTO', 'BAJA', 'ALTA', 'NORMAL', 'SIN_HISTORIAL'];
 const worst = (a: StockStatus, b: StockStatus) => (RANK.indexOf(a) <= RANK.indexOf(b) ? a : b);
 /** Tanque de agua: esquina delantera izquierda del predio, donde antes estaban los contenedores. */
@@ -378,8 +378,8 @@ function Pallets({ slots, intel, visible, selected, onSelect, pick = true }: { s
       const { x, y, z, w, d } = p.s; const st = p.blocked ? 'CRITICO' : p.status;
       let tint: string | null = null;
       if (intel) tint = st ? (visible && !visible.has(st) ? C.dim : STATUS_META[st].color) : '#F59E0B';
-      if (p.ghost) tint = '#A9C1FF';
-      if (p.hl && intel) tint = '#5B86F5';
+      if (p.ghost) tint = '#A9D0E3';
+      if (p.hl && intel) tint = '#3A8DB5';
       const dark = hover === p.key;
       if (selected === p.key && !sel) sel = p;
       // pallet de tacos (tablas, tacos y entradas de horquilla en relieve) con cajas de cartón: también en las zonas de
@@ -628,7 +628,7 @@ function SiteImpl({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; 
           <group position={[FL ? rampX(b.w) + RAMP_W / 2 + 1.0 : -b.w / 2 + 2.6, 0, b.d / 2 + (FL ? 2.0 : 3.4)]}>{[0, 1, 2, 3, 4, 5].map(k => <Box key={k} p={[0, 0.08 + k * 0.15, 0]} s={[1.2, 0.13, 1.0]} map={woodTex()} rough={0.9} />)}</group>
           {/* balanza de pallets junto a la entrada peatonal de Central (pedido del usuario, 10 dic 2026; Polyfork) */}
           {pfScale && wh === 'CEN' && <PfPiece m={pfScale} p={[rampX(b.w) + RAMP_W / 2 + 3.0, 1.82 / 2 - 0.04, b.d / 2 + 5.2]} s={[2.82, 1.82, 3.7]} />}
-          <group position={[FL ? rampX(b.w) + RAMP_W / 2 + 1.0 : -b.w / 2 + 4.2, 0, b.d / 2 + 3.4]}>{[0, 1, 2, 3].map(k => <Box key={k} p={[0, 0.08 + k * 0.15, 0]} s={[1.2, 0.13, 1.0]} color="#2453C9" rough={0.5} />)}</group>
+          <group position={[FL ? rampX(b.w) + RAMP_W / 2 + 1.0 : -b.w / 2 + 4.2, 0, b.d / 2 + 3.4]}>{[0, 1, 2, 3].map(k => <Box key={k} p={[0, 0.08 + k * 0.15, 0]} s={[1.2, 0.13, 1.0]} color="#0D5B83" rough={0.5} />)}</group>
         </>}
       </Batch>
       {/* camiones estacionados (disponibles o en mantenimiento): no se dibujan detrás del edificio (pedido del usuario, 9 dic 2026); siguen en los datos */}
@@ -814,12 +814,12 @@ function TransitTrucks({ ds, sel, onSelect }: { ds: Dataset; sel: string | null;
 /** Recorrido de un traslado: línea azul por la calle (con sus cruces y rotondas) entre el portón de origen y el de destino. */
 interface RouteT { dashes: { x: number; z: number; a: number }[]; a: THREE.Vector3; b: THREE.Vector3; origin: string; dest: string; /** encuadre */ box: { x0: number; x1: number; z0: number; z1: number } }
 function Route({ r }: { r: RouteT }) {
-  const mat = basicMat('#2563EB', { opacity: 0.9 });
+  const mat = basicMat('#17729E', { opacity: 0.9 });
   const ends: [THREE.Vector3, string, string][] = [[r.a, 'Origen', r.origin], [r.b, 'Destino', r.dest]];
   return <group userData={{ noMerge: true }}>
     <Batch>{r.dashes.map((d, i) => <mesh key={i} geometry={UNIT_PLANE} material={mat} position={[d.x, 0.07, d.z]} rotation={[-Math.PI / 2, d.a, 0, 'YXZ']} scale={[1.2, 0.5, 1]} />)}</Batch>
     {ends.map(([v, k, name], i) => <group key={i}>
-      <Cyl p={[v.x, 0.08, v.z]} r={1.1} h={0.06} color="#2563EB" cast={false} seg={24} />
+      <Cyl p={[v.x, 0.08, v.z]} r={1.1} h={0.06} color="#17729E" cast={false} seg={24} />
       <CrispHtml position={[v.x, 3.5, v.z]} zIndexRange={[38, 0]}>
         <Pop crisp origin="bottom center" className="whitespace-nowrap rounded-xl bg-white px-2.5 py-1.5 text-center shadow-card ring-1 ring-brand-200"><div className="text-[10px] font-bold uppercase tracking-wide text-brand-600">{k}</div><div className="text-[12px] font-bold text-ink-900">{name}</div></Pop>
       </CrispHtml>

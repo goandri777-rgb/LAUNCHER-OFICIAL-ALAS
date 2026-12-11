@@ -20,10 +20,10 @@ export const isToy = (W: Pick<Warehouse, 'id'>) => TOY_SITES.has(W.id);
 export const TOY_R = 0.85;
 
 export const TP = {
-  /** azul ALAS saturado: muros */ blue: '#2F6BF0',
-  /** nervaduras en relieve: un punto más claras para que tomen la luz */ rib: '#4A80F4',
-  /** techo liso */ roof: '#2C66EC',
-  /** escalón de la cumbrera (lucernario corrido) */ roofStep: '#2257D6',
+  /** azul ALAS (12 dic 2026: la misma escala que los filtros, brand-500/600): muros */ blue: '#17729E',
+  /** nervaduras en relieve: un punto más claras para que tomen la luz */ rib: '#3A8DB5',
+  /** techo liso */ roof: '#156A93',
+  /** escalón de la cumbrera (lucernario corrido) */ roofStep: '#0D5B83',
   /** blanco luminoso: fachada de muelles, remates */ white: '#FBFCFF',
   /** piso interior */ floor: '#EEF2F8',
   /** hoja del portón seccional y sus juntas */ door: '#E6ECF5', doorGroove: '#C3CEDF',

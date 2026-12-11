@@ -93,8 +93,8 @@ export function trailerTex(brand: 'alas' | 'third') {
     trailerBase(g, 1024, 256);
     if (brand === 'alas') {
       // banda inferior de color con un corte en diagonal (estilo juego, como la referencia)
-      g.fillStyle = '#2F62D6'; g.beginPath(); g.moveTo(0, 168); g.lineTo(560, 168); g.lineTo(640, 196); g.lineTo(1024, 196); g.lineTo(1024, 256); g.lineTo(0, 256); g.closePath(); g.fill();
-      g.fillStyle = '#5C8CF2'; g.beginPath(); g.moveTo(560, 168); g.lineTo(600, 168); g.lineTo(680, 196); g.lineTo(640, 196); g.closePath(); g.fill();
+      g.fillStyle = '#17729E'; g.beginPath(); g.moveTo(0, 168); g.lineTo(560, 168); g.lineTo(640, 196); g.lineTo(1024, 196); g.lineTo(1024, 256); g.lineTo(0, 256); g.closePath(); g.fill();
+      g.fillStyle = '#3A8DB5'; g.beginPath(); g.moveTo(560, 168); g.lineTo(600, 168); g.lineTo(680, 196); g.lineTo(640, 196); g.closePath(); g.fill();
       if (logoImg?.naturalWidth) { const lw = 560, lh = lw * (logoImg.naturalHeight / logoImg.naturalWidth); g.drawImage(logoImg, 70, 104 - lh / 2, lw, lh); }
       g.fillStyle = '#334155'; g.font = '600 30px Inter, Arial'; g.fillText('Logística · Distribución', 690, 118);
     } else { g.fillStyle = '#16A3A0'; g.fillRect(0, 186, 1024, 70); g.fillStyle = '#475569'; g.font = '700 54px Inter, Arial'; g.fillText('TRANSPORTE TERCERIZADO', 90, 130); }
@@ -110,7 +110,7 @@ export function towerColumnTex() {
   return make('towerCol', 512, 1024, (g, w, h) => {
     g.fillStyle = '#F7F9FB'; g.fillRect(0, 0, w, h);
     g.save(); g.translate(w / 2, h * 0.56); g.rotate(-Math.PI / 2);
-    g.fillStyle = '#1F4FA8'; g.font = '800 150px Inter, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ALAS', 0, 0);
+    g.fillStyle = '#0D5B83'; g.font = '800 150px Inter, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ALAS', 0, 0);
     g.restore();
   });
 }
@@ -139,7 +139,7 @@ export function showroomSignTex() {
     g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, 1024, 128);
     if (logoImg?.naturalWidth) { const lh = 84, lw = lh * (logoImg.naturalWidth / logoImg.naturalHeight); g.drawImage(logoImg, 300 - lw, 64 - lh / 2, lw, lh); }
     g.fillStyle = '#CBD5E1'; g.fillRect(338, 26, 4, 76);
-    g.fillStyle = '#1F4FA8'; g.font = '800 74px Inter, "Segoe UI", Arial, sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left';
+    g.fillStyle = '#0D5B83'; g.font = '800 74px Inter, "Segoe UI", Arial, sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left';
     if ('letterSpacing' in g) (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '6px';
     g.fillText('SHOWROOM', 380, 68);
     t.needsUpdate = true;
@@ -150,7 +150,7 @@ export function showroomSignTex() {
 /* ── v2: estilo "maqueta" limpio ───────────────────────────────────────────── */
 /** Chapa nervada azul intenso para muros laterales y traseros (estilo maqueta). */
 export const blueWallTex = (rx: number) => make(`bwall${rx}`, 256, 128, (g, w, h) => {
-  ribs(g, w, h, 128, '#3D6BE2', '#3564DD', 'rgba(255,255,255,.16)');
+  ribs(g, w, h, 128, '#17729E', '#17729E', 'rgba(255,255,255,.16)');
 }, [rx, 1]);
 /** Fachada blanca con nervios muy suaves. */
 export const whiteWallTex = (rx: number) => make(`wwall${rx}`, 256, 128, (g, w, h) => {
@@ -158,7 +158,7 @@ export const whiteWallTex = (rx: number) => make(`wwall${rx}`, 256, 128, (g, w, 
 }, [rx, 1]);
 /** Cajón plástico azul simple, con dos calados. */
 export const crateTex = () => make('crate', 128, 128, (g, w, h) => {
-  g.fillStyle = '#3567DC'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#17729E'; g.fillRect(0, 0, w, h);
   g.fillStyle = 'rgba(15,35,110,.45)'; for (const x of [22, 72]) g.fillRect(x, 50, 34, 22);
   g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(0, 0, w, 8);
 });
@@ -167,7 +167,7 @@ export const containerTex = (color: string) => make('cont' + color, 128, 64, (g,
 /** Cartel con número de muelle. */
 export const numberTex = (n: number) => make('num' + n, 256, 256, (g, w, h) => {
   g.fillStyle = '#FFFFFF'; g.beginPath(); g.roundRect(0, 0, w, h, 44); g.fill();
-  g.fillStyle = '#1F4FD8'; g.beginPath(); g.roundRect(10, 10, w - 20, h - 20, 36); g.fill();
+  g.fillStyle = '#0D5B83'; g.beginPath(); g.roundRect(10, 10, w - 20, h - 20, 36); g.fill();
   g.fillStyle = '#FFFFFF'; g.font = '800 156px Inter, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), w / 2, h / 2 + 8);
 });
 /** Lateral de furgón de un transportista (nombre tomado del dato). */
@@ -191,7 +191,7 @@ export const arrowTex = () => make('arrow', 256, 512, (g, w, h) => {
 /* ───────── Arquitectura de los depósitos reales (fotos del usuario) ───────── */
 /** Techo de chapa azul intenso, nervios suaves en dos tonos (estilo maqueta). */
 export const metalRoofTex = (rx: number) => make(`mroof${rx}`, 256, 64, (g, w, h) => {
-  ribs(g, w, h, 128, '#5A8AF2', '#4F80EE', 'rgba(255,255,255,.24)');
+  ribs(g, w, h, 128, '#3A8DB5', '#3A8DB5', 'rgba(255,255,255,.24)');
 }, [rx, 1]);
 
 /** Ladrillo visto (muralla): hiladas en traba, tono terracota plano con juntas claras; 1 repetición ≈ 3 de largo. */
