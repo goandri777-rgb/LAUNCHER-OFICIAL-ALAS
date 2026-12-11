@@ -20,7 +20,7 @@ import { Btn, StatusBadge, cov, gs, n0, n1, rot, whName, inputCls, Pill } from '
 import { useUser } from '../data/store';
 import { CLEAR, EASE, revealBlocks, Count, Enter, Meter, gsap, reduced, useGSAP, useSlidePill } from '../ui/motion';
 import { PHASE_LABEL, PHASE_TONE, inWords, opForklifts, truckSim, useSimTick } from '../scene/sim';
-import { SITES, SITE_LABEL, pct, salesOf, useOverview } from '../ui/overview';
+import { PCT_COLOR, SITES, SITE_LABEL, pct, rotPcts, salesOf, useOverview } from '../ui/overview';
 
 const FILTERS: StockStatus[] = ['SOBRESTOCK', 'BAJA', 'SIN_MOVIMIENTO', 'ALTA', 'CRITICO'];
 
@@ -403,13 +403,8 @@ const pctFmt = (n: number) => `${n.toLocaleString('es-PY', { minimumFractionDigi
  *  tres porcentajes con su barra fina. No es interactivo (la tabla completa vive en Stock). Sin animaciones propias:
  *  solo la entrada del panel y el conteo de los números. */
 const PANEL_ORDER: ErpSite[] = ['CEN', 'FAB', 'LSB'];
-const C_ROT = '#0D5B83', C_OUT = '#DC2626', C_EXC = '#D98A0B';
-/** porcentajes de un almacén (o de la suma): rotan y sobrestock sobre los materiales con stock; sin stock sobre los que venden */
-function shares(by: Record<Rot, number> | undefined) {
-  if (!by) return null; const stock = by.ALTA + by.NORMAL + by.BAJA + by['SIN VENTAS']; const sell = by.ALTA + by.NORMAL + by.BAJA + by.QUIEBRE;
-  return { stock, sell, rotN: by.ALTA + by.NORMAL, outN: by.QUIEBRE, excN: by.BAJA,
-    rot: stock ? (by.ALTA + by.NORMAL) / stock : 0, out: sell ? by.QUIEBRE / sell : 0, exc: stock ? by.BAJA / stock : 0 };
-}
+const C_ROT = PCT_COLOR.rot, C_OUT = PCT_COLOR.out, C_EXC = PCT_COLOR.exc;
+const shares = rotPcts;
 function OverviewPanel() {
   const ds = useStore(s => s.ds); const c1 = useWhCtx('CEN'), c2 = useWhCtx('LSB');
   const { erp, rotSnap, info } = useOverview();

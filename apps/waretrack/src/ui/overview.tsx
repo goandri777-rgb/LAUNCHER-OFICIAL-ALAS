@@ -5,7 +5,7 @@
 import { useEffect, useMemo } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { ERP_SITES, erpRowsOf, erpSummary, useErpStock, type ErpSite } from '../data/erpStock';
-import { coverageWords, rotSummary, useRotation, type RotSnapshot } from '../data/rotation';
+import { coverageWords, rotSummary, useRotation, type Rot, type RotSnapshot } from '../data/rotation';
 import { BAR_ROTS } from './rotation';
 import { gs, n0 } from './kit';
 
@@ -36,6 +36,19 @@ export const eqDays = (exc: number, sales: number, days: number) => (days && sal
 export function rotShares(rs: SiteInfo['rs']) {
   if (!rs) return null; const t = BAR_ROTS.reduce((a, k) => a + rs.by[k], 0);
   return { t, rotan: t ? (rs.by.ALTA + rs.by.NORMAL) / t : 0, sinVentas: t ? rs.by['SIN VENTAS'] / t : 0 };
+}
+/** porcentajes gerenciales de un almacén (o de la suma): rotan y sobrestock sobre los materiales con stock; sin stock
+ *  sobre los materiales que venden (vendieron en el período, tengan o no stock) */
+export function rotPcts(by: Record<Rot, number> | undefined) {
+  if (!by) return null; const stock = by.ALTA + by.NORMAL + by.BAJA + by['SIN VENTAS']; const sell = by.ALTA + by.NORMAL + by.BAJA + by.QUIEBRE;
+  return { stock, sell, rotN: by.ALTA + by.NORMAL, outN: by.QUIEBRE, excN: by.BAJA,
+    rot: stock ? (by.ALTA + by.NORMAL) / stock : 0, out: sell ? by.QUIEBRE / sell : 0, exc: stock ? by.BAJA / stock : 0 };
+}
+export const PCT_COLOR = { rot: '#0D5B83', out: '#DC2626', exc: '#D98A0B' } as const;
+/** los tres porcentajes para el cartel del mapa; 'nodata' si el análisis no trae ventas de ese almacén */
+export function useSitePcts(site: ErpSite) {
+  const { info } = useOverview(); const rs = info[site].rs;
+  return useMemo(() => (!rs ? null : rs.sellers === 0 ? 'nodata' as const : rotPcts(rs.by)), [rs]);
 }
 export const salesOf = (info: Record<ErpSite, SiteInfo>) => SITES.reduce((a, s) => a + (info[s].rs?.sales ?? 0), 0);
 

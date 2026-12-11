@@ -9,6 +9,7 @@
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Html, OrbitControls, SoftShadows } from '@react-three/drei';
 import { erpRowsOf, useErpStock } from '../data/erpStock';
+import { useSitePcts } from '../ui/overview';
 import { CrispHtml } from './crisp';
 import { BrightnessContrast, EffectComposer, FXAA, HueSaturation, N8AO, SMAA, TiltShift2, ToneMapping } from '@react-three/postprocessing';
 import { MotionBlur } from './motionBlur';
@@ -714,11 +715,12 @@ function SitePin({ p, W, y }: { p: SceneProps; W: Warehouse; y: number }) {
   const wh = W.id; const snap = useErpStock(s => s.snap);
   const mats = useMemo(() => (snap && (wh === 'CEN' || wh === 'LSB') ? new Set(erpRowsOf(snap, wh).map(r => r.material)).size : 0), [snap, wh]);
   // al entrar a un depósito el cartel se va enseguida (el detalle del predio cambia más tarde, ver LOD_IN)
-  const inside = useStore(s => s.scope) !== 'ALL'; if (inside) return null;
+  const inside = useStore(s => s.scope) !== 'ALL';
+  const pcts = useSitePcts(wh === 'CEN' ? 'CEN' : 'LSB'); if (inside) return null;
   let units = 0; const prods = new Set<string>(); if (!snap) for (const b of p.ds.balances) if (b.warehouseId === wh && b.qty > 0) { units += b.qty; prods.add(b.productId); }
   const name = wh === 'CEN' ? 'Central' : 'Luque-Sanber';
   return <CrispHtml position={[0, y, 0]} zIndexRange={[40, 0]}>
-    <MapTag icon={<WarehouseIcon size={16} />} name={name} demo={!snap} onClick={() => p.onSelect('site:' + wh)} title={`Entrar a ${W.name}`}
+    <MapTag icon={<WarehouseIcon size={16} />} name={name} demo={!snap} pcts={snap ? pcts : null} onClick={() => p.onSelect('site:' + wh)} title={`Entrar a ${W.name}`}
       stats={snap ? <><b className="text-ink-800">{mats.toLocaleString('es-PY')}</b> materiales en stock</> : <><b className="text-ink-800">{units.toLocaleString('es-PY')}</b> unidades · {prods.size.toLocaleString('es-PY')} productos</>} />
   </CrispHtml>;
 }
