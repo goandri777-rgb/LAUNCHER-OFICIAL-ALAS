@@ -433,7 +433,7 @@ function OverviewPanel() {
       <div className="mt-1 text-[10.5px] text-ink-400" title={erp.fileName}>Stock cargado el {new Date(erp.loadedAt).toLocaleString('es-PY', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</div>
       {rotSnap && <div className="mt-2.5 grid grid-cols-2 divide-x divide-ink-100 rounded-xl bg-brand-50/50 py-2 ring-1 ring-brand-100/70">
         <div title={`Ventas netas del ${rotSnap.period} a precio de venta`}><div className="text-[9.5px] font-bold uppercase tracking-[0.12em] text-ink-400">Ventas del período</div><div className="text-[15px] font-light tabular-nums text-brand-800"><Count v={salesTotal} fmt={gs} /></div><div className="text-[10.5px] text-ink-400">{rotSnap.period}</div></div>
-        <div title="Materiales con stock para más de 90 días de venta (rotación baja). El monto está en Stock y en la tabla de cada almacén."><div className="text-[9.5px] font-bold uppercase tracking-[0.12em] text-ink-400">Sobrestock</div><div className="text-[15px] font-light tabular-nums text-amber-700"><Count v={excessMats} fmt={n0} /> <span className="text-[11px] font-semibold text-ink-400">materiales</span></div><div className="text-[10.5px] text-ink-400">stock para más de 90 días</div></div>
+        <div title="Cobertura mayor a 90 días"><div className="text-[9.5px] font-bold uppercase tracking-[0.12em] text-ink-400">Sobrestock</div><div className="text-[15px] font-light tabular-nums text-amber-700"><Count v={excessMats} fmt={n0} /> <span className="text-[11px] font-semibold text-ink-400">materiales</span></div><div className="text-[10.5px] text-ink-400">stock para más de 90 días</div></div>
       </div>}
     </div>
 
@@ -449,15 +449,15 @@ function OverviewPanel() {
             <div className="min-w-0 flex-1"><div className="truncate text-[13.5px] font-semibold text-brand-800">{SITE_LABEL[s]}</div>
               <div className="truncate text-[11px] text-ink-400"><b className="font-semibold tabular-nums text-ink-600">{n0(m)}</b> materiales · {pct(m, matSum)}</div></div>
             {/* chip de carga: qué parte de los materiales con stock rota (Alta + Normal) */}
-            {noData ? <span className="shrink-0 rounded-full bg-white px-2.5 py-1.5 text-[10.5px] font-semibold text-ink-500 ring-1 ring-ink-200" title="El análisis de rotación no trae ventas de este almacén: sin datos no hay rotación que medir">Sin datos de ventas</span>
-            : sh && <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-white py-1.5 pl-2 pr-2 ring-1 ring-brand-100" title={`Rotan ${pctFmt(sh.rotan * 100)} de los materiales con stock (alta y normal rotación)`}>
+            {noData ? <span className="shrink-0 rounded-full bg-white px-2.5 py-1.5 text-[10.5px] font-semibold text-ink-500 ring-1 ring-ink-200" title="Sin ventas registradas en el período">Sin datos de ventas</span>
+            : sh && <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-white py-1.5 pl-2 pr-2 ring-1 ring-brand-100" title="Rotación alta y normal">
               <span className="h-2 w-8 overflow-hidden rounded-full bg-white ring-1 ring-brand-100"><span data-grow className="block h-full rounded-full bg-brand-600" style={{ width: `${Math.max(sh.rotan * 100, sh.rotan ? 4 : 0)}%` }} /></span>
               <span className="whitespace-nowrap text-[12px] font-semibold tabular-nums text-brand-800">{pctFmt(sh.rotan * 100)}</span><span className="text-[10px] font-bold uppercase tracking-[0.06em] text-ink-400">rotan</span></span>}
           </div>
           {rs && !noData && <div className="mt-2.5 grid grid-cols-[1.7fr_1fr_1fr] gap-2 border-t border-brand-100/80 pt-2">
             <div className={cell} title={rs.sales ? `${pct(rs.sales, salesTotal)} de las ventas` : 'Sin ventas en el período'}><div className={lab}>Ventas</div><div className={`${val} ${rs.sales ? 'text-brand-800' : 'text-ink-300'}`}>{rs.sales ? gs(rs.sales) : 'sin ventas'}</div></div>
             <div className={cell} title="Vendieron en el período y hoy no tienen stock"><div className={lab}>Agotados</div><div className={`${val} ${q ? 'text-red-600' : 'text-brand-800'}`}>{n0(q)}</div></div>
-            <div className={cell} title="Materiales con stock para más de 90 días de venta"><div className={lab}>Sobrestock</div><div className={`${val} ${ex ? 'text-amber-700' : 'text-ink-300'}`}>{ex ? <>{n0(ex)} <span className="text-[10px] font-semibold text-ink-400">mat.</span></> : '—'}</div></div>
+            <div className={cell} title="Cobertura mayor a 90 días"><div className={lab}>Sobrestock</div><div className={`${val} ${ex ? 'text-amber-700' : 'text-ink-300'}`}>{ex ? <>{n0(ex)} <span className="text-[10px] font-semibold text-ink-400">mat.</span></> : '—'}</div></div>
           </div>}
         </button>; })}
     </div>

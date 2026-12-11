@@ -31,10 +31,10 @@ const CEN = 'LDAL';
  *  rojo menos de una semana, ámbar por debajo del objetivo, azul cubierto. El tramo claro es cómo queda con el traslado sugerido. */
 function CovBar({ c, after, hz }: { c: RotRow | undefined; after?: number; hz: number }) {
   if (!c) return <span className="text-ink-300" title="El material no está en Central">—</span>;
-  if (!(c.daily > 0)) return <span className="text-[11.5px] text-ink-400" title="Central no lo vendió en el período: no hay cobertura que medir">sin ventas</span>;
+  if (!(c.daily > 0)) return <span className="text-[11.5px] text-ink-400" title="Sin ventas en Central">sin ventas</span>;
   const d = c.coverage ?? c.stock / c.daily; const w = Math.min(1, d / hz); const wa = after ? Math.min(1, after / hz) : 0;
   const tone = d < 7 ? '#dc2626' : d < hz ? '#d97706' : '#0D5B83';
-  return <div className="flex items-center justify-end gap-2.5" title={`Central cubre ${coverageWords(d)} de venta${after ? ` · con el traslado sugerido, ${coverageWords(after)}` : ''}`}>
+  return <div className="flex items-center justify-end gap-2.5" title={after ? `Con reposición: ${coverageWords(after)}` : undefined}>
     <span className="text-[12px] font-semibold tabular-nums" style={{ color: tone }}>{d >= 999 ? 'más de 2 años' : coverageWords(d)}</span>
     <span className="relative h-2 w-[88px] shrink-0 overflow-hidden rounded-full bg-ink-100 ring-1 ring-inset ring-ink-200/60">
       {wa > w && <span className="wt-grow absolute inset-y-0 left-0 rounded-full bg-brand-200" style={{ width: `${wa * 100}%` }} />}
@@ -145,7 +145,7 @@ export function StockSourcePage() {
           {GROUPS.map(g => chip(g, group === g, <><span className={`transition-colors duration-200 ${group === g ? 'text-white' : 'text-brand-600'}`}>{G_ICON[g]}</span>{groupName(g)}</>, g === 'ALL' ? n0(groupMats.ALL?.m ?? 0) : groupMats[g]?.p, () => { setGroup(g); setStorageCode(''); setUnit(''); },
             g === 'ALL' ? 'Materiales distintos en la planilla' : `${n0(groupMats[g]?.m ?? 0)} materiales (${groupMats[g]?.p} del total)`))}
         </div></div>
-        <div title={toCen ? 'Con Para enviar se muestran todos los que conviene enviar, sin filtrar por rotación' : undefined} className={`${rotBy.t > 0 ? 'flex' : 'hidden'} flex-col gap-1 transition-opacity duration-200 ${toCen ? 'pointer-events-none opacity-40' : ''}`}><span className={CAP}>Rotación{rot?.period ? ` · ventas ${rot.period}` : ''}</span>
+        <div title={undefined} className={`${rotBy.t > 0 ? 'flex' : 'hidden'} flex-col gap-1 transition-opacity duration-200 ${toCen ? 'pointer-events-none opacity-40' : ''}`}><span className={CAP}>Rotación{rot?.period ? ` · ventas ${rot.period}` : ''}</span>
         {/* siempre montado (oculto sin análisis): así la píldora se ubica cuando aparece */}
         <div ref={rPill as React.RefObject<HTMLDivElement>} className={`${rotBy.t > 0 ? 'flex' : 'hidden'} relative items-center gap-0.5 rounded-[14px] p-1 bg-white ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)]`}>
           <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-[10px] bg-brand-600 shadow-[0_6px_16px_rgba(13,91,131,.28)]" />
@@ -157,7 +157,7 @@ export function StockSourcePage() {
               <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-[10px] bg-brand-600 shadow-[0_6px_16px_rgba(13,91,131,.28)]" />
               {SUG_HORIZONS.map(h => chip(String(h.id), hz === h.id, h.label, undefined, () => setHz(h.id), `Cobertura objetivo de Central: ${h.id === 7 ? 'una semana' : 'un mes'} de venta`))}
             </div>
-            <button onClick={() => setToCen(v => !v)} aria-pressed={toCen} title="Solo los materiales que conviene enviar a Central desde Luque-Sanber o Fábrica"
+            <button onClick={() => setToCen(v => !v)} aria-pressed={toCen} title="Reposición sugerida a Central"
               className={`flex h-[46px] items-center gap-2 rounded-[14px] px-[18px] text-[13px] font-extrabold ring-1 transition duration-200 active:scale-[.98] ${toCen ? 'bg-brand-600 text-white ring-brand-600 shadow-[0_6px_16px_rgba(13,91,131,.28)]' : 'bg-white text-ink-600 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)] hover:text-brand-700'}`}>
               <ArrowRight size={16} className={toCen ? "text-white" : "text-brand-600"} />Para enviar<span className={`tabular-nums text-[11px] font-semibold ${toCen ? 'text-white/70' : 'text-ink-400'}`}>{n0(toSend)}</span></button>
           </div></div>}
@@ -170,8 +170,8 @@ export function StockSourcePage() {
             <thead className="bg-brand-50 text-left text-[10px] font-bold uppercase tracking-[0.12em] text-brand-700/75">
               <tr><th className="py-3 pl-5 pr-3">Código</th><th className="px-3 py-3">Descripción</th><th className="px-3 py-3">Almacén</th>
                 <th className="px-3 py-3 text-right">Libre utilización</th><th className="px-3 py-3 text-right">Bloqueado</th>
-                {rot && <><th className="px-3 py-3">Rotación</th><th className="px-3 py-3 text-right" title={`Venta diaria del período ${rot.period} × 7, en unidades, en este almacén`}>Venta semana</th><th className="px-3 py-3 text-right" title={`Venta diaria del período ${rot.period} × 30, en unidades, en este almacén`}>Venta mes</th>
-                  <th className="bg-brand-100/60 px-3 py-3 text-right" title="Cuánto tiempo de venta cubre el stock de Central; la barra llena es el objetivo elegido (semana o mes)">Cobertura Central</th><th className="bg-brand-100/60 px-3 py-3 text-right" title="Cantidad sugerida para enviar a Central desde Luque-Sanber o Fábrica, para cubrir el objetivo elegido">Enviar a Central</th>
+                {rot && <><th className="px-3 py-3">Rotación</th><th className="px-3 py-3 text-right" title={`Promedio semanal · ${rot.period}`}>Venta semana</th><th className="px-3 py-3 text-right" title={`Promedio mensual · ${rot.period}`}>Venta mes</th>
+                  <th className="bg-brand-100/60 px-3 py-3 text-right" title="Cobertura de Central frente al objetivo">Cobertura Central</th><th className="bg-brand-100/60 px-3 py-3 text-right" title="Reposición sugerida">Enviar a Central</th>
                   <th className="px-3 py-3 text-right" title="Libre utilización × precio de venta del período">Valor</th><th className="py-3 pl-3 pr-5 text-right" title="Stock de más de 90 días de venta, a precio de venta">Sobrestock</th></>}</tr>
             </thead>
             <tbody ref={body} className="divide-y divide-ink-100">

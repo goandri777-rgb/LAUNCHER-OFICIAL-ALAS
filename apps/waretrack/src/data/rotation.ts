@@ -16,12 +16,12 @@ export type Rot = (typeof ROTS)[number];
 export const ROT_LABEL: Record<Rot, string> = { ALTA: 'Alta', NORMAL: 'Normal', BAJA: 'Baja', 'SIN VENTAS': 'Sin ventas', QUIEBRE: 'Agotado', 'SIN STOCK': 'Sin stock' };
 /** Qué significa cada chip (textos de la hoja Parametros del Excel). */
 export const ROT_HINT: Record<Rot, string> = {
-  ALTA: 'Vende y el stock cubre hasta 30 días: vigilar reposición',
-  NORMAL: 'Cobertura entre 30 y 90 días: saludable',
-  BAJA: 'Vende, pero el stock cubre más de 90 días: sobrestock',
-  'SIN VENTAS': 'Hay stock y no hubo ventas en el período: validar con histórico antes de actuar',
-  QUIEBRE: 'Agotado: hubo ventas y el stock disponible es 0 (en el Excel figura como QUIEBRE)',
-  'SIN STOCK': 'Sin stock y sin ventas en el período',
+  ALTA: 'Cobertura menor a 30 días',
+  NORMAL: 'Cobertura de 30 a 90 días',
+  BAJA: 'Cobertura mayor a 90 días',
+  'SIN VENTAS': 'Sin ventas en el período',
+  QUIEBRE: 'Sin stock con demanda',
+  'SIN STOCK': 'Sin stock ni ventas',
 };
 
 export interface RotRow {
