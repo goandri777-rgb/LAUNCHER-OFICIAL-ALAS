@@ -4,7 +4,7 @@
  *  Diseño (pedido: "menos texto, directo a la tabla, chips y porcentajes"): una barra con los archivos y Actualizar, los
  *  filtros como chips con su porcentaje de materiales y la tabla con lo principal. La ubicación no se muestra. */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, ChevronLeft, ChevronRight, FileSpreadsheet, RefreshCw, RotateCcw, Search, X } from 'lucide-react';
+import { ArrowRight, Boxes, ChevronLeft, Factory, Layers, Warehouse, ChevronRight, FileSpreadsheet, RefreshCw, RotateCcw, Search, X } from 'lucide-react';
 import { gs, n0 } from '../ui/kit';
 import { Select } from '../ui/Select';
 import { RotChip, ROT_COLOR, BAR_ROTS } from '../ui/rotation';
@@ -43,6 +43,7 @@ function CovBar({ c, after, hz }: { c: RotRow | undefined; after?: number; hz: n
 }
 
 /** rótulo de cada grupo de filtros y caja segmentada (mismo estilo que el resto) */
+const G_ICON: Record<Group, React.ReactNode> = { ALL: <Layers size={16} />, CENTRAL: <Warehouse size={16} />, LUQUE: <Warehouse size={16} />, FACTORY: <Factory size={16} />, OTHER: <Boxes size={16} /> };
 const CAP = 'pl-1 text-[10px] font-bold uppercase tracking-[0.14em] text-brand-700/70';
 const SEG = 'relative flex items-center gap-0.5 rounded-[14px] p-1 bg-white ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)]';
 export function StockSourcePage() {
@@ -63,15 +64,15 @@ export function StockSourcePage() {
   const send = useMemo(() => { const m = new Map<string, ToCentral>(); for (const x of transferSuggestions(rot, hz)) if (x.to === CEN) {
     const v = m.get(x.material) ?? { qty: 0, after: 0, from: [] }; v.qty += x.qty; v.after = Math.max(v.after, x.after); const f = groupName(groupOf(x.from)); if (!v.from.includes(f)) v.from.push(f); m.set(x.material, v); } return m; }, [rot, hz]);
   const [group, setGroup] = useState<Group>('ALL');
-  const [rf, setRf] = useState<'ALL' | Rot>('ALL');
+  const [rf, setRf] = useState<'ALL' | Rot>('ALTA'); // arranca en Alta (pedido del usuario); clic de nuevo en la activa = todas
   const [storageCode, setStorageCode] = useState('');
   const [unit, setUnit] = useState('');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
-  const clearAll = () => { setGroup('ALL'); setRf('ALL'); setStorageCode(''); setUnit(''); setQuery(''); setToCen(false); setPage(1); };
+  const clearAll = () => { setGroup('ALL'); setRf('ALTA'); setStorageCode(''); setUnit(''); setQuery(''); setToCen(false); setPage(1); };
   useEffect(clearAll, [snap]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => setPage(1), [group, rf, storageCode, unit, query, toCen, hz]);
-  const anyFilter = group !== 'ALL' || rf !== 'ALL' || !!storageCode || !!unit || !!query || toCen;
+  const anyFilter = group !== 'ALL' || rf !== 'ALTA' || !!storageCode || !!unit || !!query || toCen;
 
   const inGroup = useMemo(() => rows.filter(r => group === 'ALL' || groupOf(r.storageCode) === group), [rows, group]);
   const groupMats = useMemo(() => { const t = mats(rows); return Object.fromEntries(GROUPS.map(g => { const m = g === 'ALL' ? t : mats(rows.filter(r => groupOf(r.storageCode) === g)); return [g, { m, p: pct(m, t) }]; })) as Record<Group, { m: number; p: string }>; }, [rows]);
@@ -83,9 +84,9 @@ export function StockSourcePage() {
 
   const filtered = useMemo(() => { const q = normalize(query);
     return inGroup.filter(r => (!storageCode || r.storageCode === storageCode) && (!unit || r.unit === unit)
-      && (rf === 'ALL' || rIdx.get(`${r.storageCode}|${r.material}`) === rf)
+      && (rf === 'ALL' || toCen || !rot || rIdx.get(`${r.storageCode}|${r.material}`) === rf)
       && (!toCen || send.has(r.material))
-      && (!q || normalize(`${r.material} ${r.description} ${r.ean ?? ''} ${r.lot}`).includes(q))); }, [inGroup, storageCode, unit, rf, rIdx, query, toCen, send]);
+      && (!q || normalize(`${r.material} ${r.description} ${r.ean ?? ''} ${r.lot}`).includes(q))); }, [inGroup, storageCode, unit, rf, rIdx, query, toCen, send, rot]);
   const toSend = useMemo(() => new Set(inGroup.filter(r => send.has(r.material)).map(r => r.material)).size, [inGroup, send]);
   /** con "Para enviar": primero lo más urgente (menor cobertura en Central) */
   const list = useMemo(() => { if (!toCen) return filtered; const cv = (m: string) => { const c = cen.get(m); return c && c.daily > 0 ? (c.coverage ?? c.stock / c.daily) : Infinity; };
@@ -100,9 +101,9 @@ export function StockSourcePage() {
   const gPill = useSlidePill(group); const rPill = useSlidePill(rf); const hPill = useSlidePill(rot ? hz : -1);
 
   const chip = (key: string, on: boolean, label: React.ReactNode, sub: string | undefined, onClick: () => void, title?: string, dot?: string) =>
-    <button key={key} data-active={on} onClick={onClick} title={title} className={`relative flex h-8 shrink-0 items-center gap-1.5 rounded-[10px] px-2.5 text-[12px] font-bold transition-colors duration-200 ${on ? 'text-white' : 'text-ink-600 hover:text-brand-700'}`}>
+    <button key={key} data-active={on} onClick={onClick} title={title} className={`relative z-[1] flex h-[38px] shrink-0 items-center gap-2 whitespace-nowrap rounded-[10px] px-4 text-[13px] font-extrabold transition-colors duration-200 ${on ? 'text-white' : 'text-ink-600 hover:text-brand-700'}`}>
       {dot && <span className={`h-2 w-2 rounded-full ${on ? 'ring-1 ring-white/70' : ''}`} style={{ background: dot }} />}{label}
-      {sub && <span className={`tabular-nums text-[11px] font-semibold ${on ? 'text-white/70' : 'text-ink-400'}`}>{sub}</span>}</button>;
+      {sub && <span className={`tabular-nums text-[11px] font-semibold ${on ? 'text-white/75' : 'text-ink-400'}`}>{sub}</span>}</button>;
   const file = (label: string, name: string | undefined, at: string | undefined) => <span title={name ? `${name} · cargado ${at ? when(at) : ''}` : 'Sin cargar'}
     className={`flex h-8 items-center gap-1.5 rounded-[10px] px-2.5 text-[11.5px] font-semibold ring-1 ${name ? 'bg-white/70 text-brand-700 ring-brand-100' : 'bg-white/70 text-ink-400 ring-ink-200'}`}>
     <span className={`h-1.5 w-1.5 rounded-full ${name ? 'bg-emerald-500' : 'bg-ink-300'}`} />{label}{name && at && <span className="font-semibold text-ink-400">{when(at)}</span>}</span>;
@@ -141,15 +142,14 @@ export function StockSourcePage() {
         <div className="flex flex-col gap-1"><span className={CAP}>Almacén</span>
         <div ref={gPill as React.RefObject<HTMLDivElement>} className="relative flex items-center gap-0.5 rounded-[14px] p-1 bg-white ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)]">
           <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-[10px] bg-brand-600 shadow-[0_6px_16px_rgba(13,91,131,.28)]" />
-          {GROUPS.map(g => chip(g, group === g, groupName(g), g === 'ALL' ? n0(groupMats.ALL?.m ?? 0) : groupMats[g]?.p, () => { setGroup(g); setStorageCode(''); setUnit(''); },
+          {GROUPS.map(g => chip(g, group === g, <><span className={`transition-colors duration-200 ${group === g ? 'text-white' : 'text-brand-600'}`}>{G_ICON[g]}</span>{groupName(g)}</>, g === 'ALL' ? n0(groupMats.ALL?.m ?? 0) : groupMats[g]?.p, () => { setGroup(g); setStorageCode(''); setUnit(''); },
             g === 'ALL' ? 'Materiales distintos en la planilla' : `${n0(groupMats[g]?.m ?? 0)} materiales (${groupMats[g]?.p} del total)`))}
         </div></div>
-        <div className={`${rotBy.t > 0 ? 'flex' : 'hidden'} flex-col gap-1`}><span className={CAP}>Rotación{rot?.period ? ` · ventas ${rot.period}` : ''}</span>
+        <div title={toCen ? 'Con Para enviar se muestran todos los que conviene enviar, sin filtrar por rotación' : undefined} className={`${rotBy.t > 0 ? 'flex' : 'hidden'} flex-col gap-1 transition-opacity duration-200 ${toCen ? 'pointer-events-none opacity-40' : ''}`}><span className={CAP}>Rotación{rot?.period ? ` · ventas ${rot.period}` : ''}</span>
         {/* siempre montado (oculto sin análisis): así la píldora se ubica cuando aparece */}
         <div ref={rPill as React.RefObject<HTMLDivElement>} className={`${rotBy.t > 0 ? 'flex' : 'hidden'} relative items-center gap-0.5 rounded-[14px] p-1 bg-white ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)]`}>
           <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-[10px] bg-brand-600 shadow-[0_6px_16px_rgba(13,91,131,.28)]" />
-          {chip('ALL', rf === 'ALL', 'Todas', undefined, () => setRf('ALL'), 'Todas las rotaciones')}
-          {BAR_ROTS.map(k => chip(k, rf === k, ROT_LABEL[k], pct(rotBy.n[k], rotBy.t), () => setRf(k), `${n0(rotBy.n[k])} materiales · ${ROT_HINT[k]}`, ROT_COLOR[k]))}
+          {BAR_ROTS.map(k => chip(k, rf === k, ROT_LABEL[k], pct(rotBy.n[k], rotBy.t), () => setRf(rf === k ? 'ALL' : k), `${n0(rotBy.n[k])} materiales · ${ROT_HINT[k]}${rf === k ? ' · clic para ver todas' : ''}`, ROT_COLOR[k]))}
         </div></div>
         {rot && <div className="flex flex-col gap-1"><span className={CAP}>Reponer Central para</span>
           <div className="flex items-center gap-2">
@@ -158,10 +158,10 @@ export function StockSourcePage() {
               {SUG_HORIZONS.map(h => chip(String(h.id), hz === h.id, h.label, undefined, () => setHz(h.id), `Cobertura objetivo de Central: ${h.id === 7 ? 'una semana' : 'un mes'} de venta`))}
             </div>
             <button onClick={() => setToCen(v => !v)} aria-pressed={toCen} title="Solo los materiales que conviene enviar a Central desde Luque-Sanber o Fábrica"
-              className={`flex h-10 items-center gap-2 rounded-[14px] px-3.5 text-[12px] font-bold ring-1 transition duration-200 active:scale-[.98] ${toCen ? 'bg-brand-600 text-white ring-brand-600 shadow-[0_6px_16px_rgba(13,91,131,.28)]' : 'bg-white text-brand-700 ring-ink-200 hover:ring-brand-300'}`}>
-              <ArrowRight size={14} />Para enviar<span className={`tabular-nums text-[11px] font-semibold ${toCen ? 'text-white/70' : 'text-ink-400'}`}>{n0(toSend)}</span></button>
+              className={`flex h-[46px] items-center gap-2 rounded-[14px] px-[18px] text-[13px] font-extrabold ring-1 transition duration-200 active:scale-[.98] ${toCen ? 'bg-brand-600 text-white ring-brand-600 shadow-[0_6px_16px_rgba(13,91,131,.28)]' : 'bg-white text-ink-600 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)] hover:text-brand-700'}`}>
+              <ArrowRight size={16} className={toCen ? "text-white" : "text-brand-600"} />Para enviar<span className={`tabular-nums text-[11px] font-semibold ${toCen ? 'text-white/70' : 'text-ink-400'}`}>{n0(toSend)}</span></button>
           </div></div>}
-        {anyFilter && <button onClick={clearAll} className="flex h-10 items-center gap-1.5 rounded-[14px] px-3 text-[12px] font-semibold text-ink-500 transition hover:bg-white hover:text-brand-700"><RotateCcw size={13} />Limpiar</button>}
+        {anyFilter && <button onClick={clearAll} className="flex h-[46px] items-center gap-1.5 rounded-[14px] px-3 text-[13px] font-bold text-ink-500 transition hover:bg-white hover:text-brand-700"><RotateCcw size={13} />Limpiar</button>}
       </div>
 
       <div data-anim className="overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-ink-200/80">
