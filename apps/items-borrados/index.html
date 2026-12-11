@@ -203,6 +203,8 @@
       </nav>
 
       <!-- IDs ocultos que app.js referencia internamente -->
+      <!-- sidebarUserRole: sin él, restaurar la sesión cortaba la cadena de app.js (avatar, botones de admin/importar, renderDashboard y notificaciones) -->
+      <span id="sidebarUserRole" style="display:none;"></span>
       <div id="navAdminTitle" style="display:none;"></div>
       <button id="btnAdminUsers" onclick="renderUsersView()" style="display:none;" type="button"></button>
 
