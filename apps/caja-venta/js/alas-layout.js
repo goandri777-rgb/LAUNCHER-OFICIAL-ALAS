@@ -69,24 +69,6 @@ document.addEventListener("DOMContentLoaded", function() {
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="21" height="21" stroke-width="1.6" style="flex-shrink:0;"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-7 8-7s8 3 8 7"/></svg>
             <span id="sidebarUserName" style="font-size:12px;font-weight:600;letter-spacing:.1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Usuario</span>
           </div>
-          <div style="padding: 4px 8px 6px; border-top: 1px solid rgba(226,232,240,0.55); margin-top: 4px;">
-            <a href="https://launcher-tawny.vercel.app"
-               class="sidebar__item"
-               title="Volver al Launcher ALAS"
-               style="color: #0B5F8D; font-weight: 500;"
-               onclick="alasGoToLauncher(); return false;"
-            >
-              <span class="sidebar__icon">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;">
-                  <rect width="7" height="7" x="3" y="3" rx="1.5"/>
-                  <rect width="7" height="7" x="14" y="3" rx="1.5"/>
-                  <rect width="7" height="7" x="14" y="14" rx="1.5"/>
-                  <rect width="7" height="7" x="3" y="14" rx="1.5"/>
-                </svg>
-              </span>
-              <span class="sidebar__label">Volver al Menú</span>
-            </a>
-          </div>
         </div>
       </aside>
 
