@@ -314,7 +314,7 @@ export default function Launcher() {
     const current = activeTabRef.current
     if (nextId === current) return
     activeTabRef.current = nextId
-    workspacePanelTransitionRef.current?.kill()
+    workspacePanelTransitionRef.current?.cancel()
     workspacePanelTransitionRef.current = null
     setOutgoingWorkspaceTab(reduceMotion ? null : current)
     setActiveWorkspaceTab(nextId)
@@ -331,19 +331,6 @@ export default function Launcher() {
     workspaceTabFlipStateRef.current = Flip.getState(items)
   }, [reduceMotion])
 
-  useLayoutEffect(() => {
-    const nav = workspaceNavRef.current
-    if (!nav || reduceMotion) return undefined
-    if (!revealReady) {
-      gsap.set(nav, { autoAlpha: 0, y: -6 })
-      return undefined
-    }
-    const tween = gsap.to(nav, {
-      y: 0, autoAlpha: 1, duration: 0.8, delay: 0.1, ease: SOFT_GSAP,
-      clearProps: 'transform,opacity,visibility',
-    })
-    return () => tween.kill()
-  }, [revealReady, reduceMotion])
 
   // El indicador se re-sincroniza solo ante cualquier cambio de geometría.
   useEffect(() => {
@@ -436,49 +423,43 @@ export default function Launcher() {
     }
   }, [workspaceTabs, kickIndicator, reduceMotion])
 
+  // ── Cambio de panel, en el compositor ─────────────────────────────────
+  // Inicio nunca se oculta con display:none: queda dibujado debajo de los
+  // módulos. Antes, al volver, Chrome tenía que redibujar foto + hub completos
+  // en un cuadro (70–100 ms en una GT 710). Ahora solo se anima la capa del
+  // módulo (iframe), con Web Animations: corre en el compositor, sin tocar el
+  // hilo principal ni repintar la portada.
   useLayoutEffect(() => {
     if (outgoingWorkspaceTab === null) return undefined
     const stage = workspacePanelRef.current
-    if (!stage) return undefined
-
-    const panels = Array.from(stage.querySelectorAll('[data-workspace-panel-id]'))
-    const outgoing = panels.find((panel) => panel.dataset.workspacePanelId === outgoingWorkspaceTab)
-    const incoming = panels.find((panel) => panel.dataset.workspacePanelId === activeWorkspaceTab)
-    if (!incoming || reduceMotion) {
-      setOutgoingWorkspaceTab(null)
+    const paneFor = (id) => (id === 'home' || !stage
+      ? null
+      : stage.querySelector(`.launcher-module-pane[data-workspace-panel-id="${id}"]`))
+    const incoming = paneFor(activeWorkspaceTab)
+    const outgoing = paneFor(outgoingWorkspaceTab)
+    const finish = () => setOutgoingWorkspaceTab(null)
+    if (reduceMotion || (!incoming && !outgoing) || typeof Element.prototype.animate !== 'function') {
+      finish()
       return undefined
     }
 
-    const animatedPanels = [outgoing, incoming].filter(Boolean)
-    const layerFor = (panel) => panel.dataset.workspacePanelId === 'home'
-      ? panel.closest('.launcher-home-panel')
-      : panel
-    const layers = animatedPanels.map(layerFor).filter(Boolean)
-    gsap.killTweensOf([...animatedPanels, ...layers])
-    gsap.set(animatedPanels, { clearProps: 'opacity,visibility,transform' })
-    gsap.set(layers, { clearProps: 'zIndex,pointerEvents' })
-    gsap.set(layerFor(incoming), { zIndex: 2, pointerEvents: 'auto' })
-    if (outgoing && outgoing !== incoming) gsap.set(layerFor(outgoing), { zIndex: 1, pointerEvents: 'none' })
-
-    const timeline = gsap.timeline({
-      onComplete: () => {
-        gsap.set(animatedPanels, { clearProps: 'opacity,visibility,transform' })
-        gsap.set(layers, { clearProps: 'zIndex,pointerEvents' })
-        setOutgoingWorkspaceTab(null)
-      },
-    })
-    if (outgoing && outgoing !== incoming) {
-      timeline.to(outgoing, { autoAlpha: 0, duration: 0.34, ease: 'power1.inOut' }, 0)
-    }
-    timeline.fromTo(incoming,
-      { autoAlpha: 0, y: 6 },
-      { autoAlpha: 1, y: 0, duration: 0.55, ease: SOFT_GSAP },
-      0.05,
-    )
-    workspacePanelTransitionRef.current = timeline
+    const animation = incoming
+      // Entra un módulo: se funde por encima; lo de abajo queda quieto.
+      ? incoming.animate(
+        [{ opacity: 0, transform: 'translate3d(0, 6px, 0)' }, { opacity: 1, transform: 'translate3d(0, 0, 0)' }],
+        { duration: 480, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' },
+      )
+      // Vuelve a Inicio: el módulo se desvanece y deja ver la portada ya dibujada.
+      : outgoing.animate(
+        [{ opacity: 1 }, { opacity: 0 }],
+        { duration: 360, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'forwards' },
+      )
+    workspacePanelTransitionRef.current = animation
+    animation.onfinish = finish
     return () => {
-      timeline.kill()
-      if (workspacePanelTransitionRef.current === timeline) workspacePanelTransitionRef.current = null
+      animation.onfinish = null
+      animation.cancel()
+      if (workspacePanelTransitionRef.current === animation) workspacePanelTransitionRef.current = null
     }
   }, [activeWorkspaceTab, outgoingWorkspaceTab, reduceMotion])
 
@@ -488,7 +469,7 @@ export default function Launcher() {
     enteringWorkspaceTweens.current.forEach((tween) => tween.kill())
     enteringWorkspaceTweens.current.clear()
     workspaceTabFlipTweenRef.current?.kill()
-    workspacePanelTransitionRef.current?.kill()
+    workspacePanelTransitionRef.current?.cancel()
     document.body.classList.remove('launcher-workspace-reordering')
   }, [])
 
@@ -851,8 +832,10 @@ export default function Launcher() {
   // Sin y:0 el contenedor se quedaba 10 px abajo (el valor de 'initial') y el
   // alto 100% terminaba 10 px fuera de la pantalla.
   const exitState = isExiting
-    ? { opacity: 0, y: 0, scale: 0.98, filter: 'blur(4px)' }
-    : { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }
+    ? { opacity: 0, transform: 'scale(0.98)', filter: 'blur(4px)' }
+    // Sin filter en reposo: hasta blur(0px) obliga a una pasada extra de
+    // pantalla completa en la GPU cada vez que algo de la portada se mueve.
+    : { opacity: 1, transform: 'none', filter: 'none' }
 
   const roleLabel = ROLE_LABEL[profile?.role] || profile?.role || '—'
 
@@ -877,7 +860,7 @@ export default function Launcher() {
         className="launcher-workspace"
         style={{ position: 'relative', zIndex: 1 }}
       >
-        <nav ref={workspaceNavRef} className="launcher-workspace-tabs" aria-label="Pestañas de ALAS">
+        <nav ref={workspaceNavRef} className={`launcher-workspace-tabs launcher-reveal${revealReady ? ' is-revealed' : ''}`} style={{ '--reveal-y': '-6px', '--reveal-delay': '100ms' }} aria-label="Pestañas de ALAS">
           <span ref={indicatorRef} className="launcher-workspace-tab-indicator" aria-hidden="true" />
           <button
             type="button"
@@ -967,7 +950,11 @@ export default function Launcher() {
         <div ref={workspacePanelRef} className="launcher-workspace-panel">
           <motion.div
             className="launcher-home-panel"
-            style={{ display: activeWorkspaceTab === 'home' || outgoingWorkspaceTab === 'home' ? 'block' : 'none' }}
+            // contain: layout mantiene este panel como referencia de los hijos position:fixed
+            // (antes lo hacía filter: blur(0px), que costaba una pasada extra de GPU).
+            style={{ zIndex: 0, contain: 'layout', pointerEvents: activeWorkspaceTab === 'home' ? undefined : 'none' }}
+            aria-hidden={activeWorkspaceTab === 'home' ? undefined : true}
+            {...(activeWorkspaceTab === 'home' ? {} : { inert: '' })}
             initial={reduceMotion ? false : { opacity: 0 }}
             animate={exitState}
             transition={{
@@ -1001,26 +988,16 @@ export default function Launcher() {
                     <img src="/predio-alas.webp" alt="" decoding="async" />
                   </div>
 
-                  <motion.header
-                    className="launcher-brand"
-                    initial={reduceMotion ? false : { opacity: 0, y: -6 }}
-                    animate={revealReady ? { opacity: 1, y: 0 } : { opacity: 0, y: -6 }}
-                    transition={{ duration: reduceMotion ? 0 : 0.95, ease: SOFT_EASE, delay: reduceMotion ? 0 : 0.3 }}
-                  >
+                  <header className="launcher-brand launcher-reveal" style={{ '--reveal-y': '-6px', '--reveal-delay': '300ms' }}>
                     <img src="/alas_logo.png" alt="ALAS" />
-                  </motion.header>
+                  </header>
 
-                  <motion.div
-                    className="launcher-hello"
-                    initial={reduceMotion ? false : { opacity: 0, y: 6 }}
-                    animate={revealReady ? { opacity: 1, y: 0 } : { opacity: 0, y: 6 }}
-                    transition={{ duration: reduceMotion ? 0 : 0.95, ease: SOFT_EASE, delay: reduceMotion ? 0 : 0.4 }}
-                  >
+                  <div className="launcher-hello launcher-reveal" style={{ '--reveal-y': '6px', '--reveal-delay': '400ms' }}>
                     <h1 className="launcher-hello-title">
                       <span>{saludo},</span> <b>{nombreCorto}</b>
                     </h1>
                     <small className="launcher-hello-role"><i aria-hidden />{roleLabel}</small>
-                  </motion.div>
+                  </div>
 
                   <main className="launcher-orbit-stage">
                     {modulesLoading ? null : modules.length === 0 ? (
@@ -1073,7 +1050,10 @@ export default function Launcher() {
               className="launcher-module-pane"
               data-workspace-panel-id={tab.id}
               data-workspace-active={activeWorkspaceTab === tab.id}
-              style={{ display: activeWorkspaceTab === tab.id || outgoingWorkspaceTab === tab.id ? 'block' : 'none' }}
+              style={{
+                display: activeWorkspaceTab === tab.id || outgoingWorkspaceTab === tab.id ? 'block' : 'none',
+                zIndex: activeWorkspaceTab === tab.id ? 2 : 1,
+              }}
             >
               {tab.src && (
                 <iframe

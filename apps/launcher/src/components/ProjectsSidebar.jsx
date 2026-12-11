@@ -149,9 +149,10 @@ export default function ProjectsSidebar({
           <motion.button
             type="button"
             className="launcher-panel-trigger"
-            initial={reduceMotion ? false : { opacity: 0, scale: 0.94, x: 10 }}
-            animate={ready ? { opacity: 1, scale: 1, x: 0 } : { opacity: 0, scale: 0.94, x: 10 }}
-            exit={{ opacity: 0, scale: 0.96, x: 10 }}
+            // transform como texto: Framer lo delega al compositor (WAAPI).
+            initial={reduceMotion ? false : { opacity: 0, transform: 'translate3d(10px, 0, 0) scale(0.94)' }}
+            animate={ready ? { opacity: 1, transform: 'translate3d(0px, 0, 0) scale(1)' } : { opacity: 0, transform: 'translate3d(10px, 0, 0) scale(0.94)' }}
+            exit={{ opacity: 0, transform: 'translate3d(10px, 0, 0) scale(0.96)' }}
             transition={{ duration: reduceMotion ? 0 : 0.45, ease: SOFT_EASE, delay: reduceMotion || introDone.current ? 0 : 0.85 }}
             onAnimationComplete={() => { if (ready) introDone.current = true }}
             onClick={() => setOpen(true)}
@@ -166,9 +167,9 @@ export default function ProjectsSidebar({
         {open && (
           <motion.aside
             className="launcher-side-panel"
-            initial={reduceMotion ? false : { x: introDone.current ? 370 : 32, opacity: 0 }}
-            animate={ready ? { x: 0, opacity: 1 } : { x: 32, opacity: 0 }}
-            exit={{ x: 370, opacity: 0, transition: { duration: reduceMotion ? 0 : 0.42, ease: [0.4, 0, 0.6, 1] } }}
+            initial={reduceMotion ? false : { transform: `translate3d(${introDone.current ? 370 : 32}px, 0, 0)`, opacity: 0 }}
+            animate={ready ? { transform: 'translate3d(0px, 0, 0)', opacity: 1 } : { transform: 'translate3d(32px, 0, 0)', opacity: 0 }}
+            exit={{ transform: 'translate3d(370px, 0, 0)', opacity: 0, transition: { duration: reduceMotion ? 0 : 0.42, ease: [0.4, 0, 0.6, 1] } }}
             transition={reduceMotion
               ? { duration: 0 }
               : introDone.current

@@ -193,7 +193,7 @@ const LoaderStage = forwardRef(function LoaderStage({ label }, ref) {
           {/* Logo */}
           <img
             ref={logoRef}
-            src="/logo-icon.png"
+            src="/logo-icon-256.png"
             alt=""
             draggable="false"
             style={{

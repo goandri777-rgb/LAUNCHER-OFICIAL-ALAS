@@ -315,6 +315,24 @@ body::before {
   opacity: 1;
 }
 
+/* Entrada de la portada en el compositor: transición CSS de opacity +
+   transform, disparada por la señal de revelado. No usa JavaScript por
+   cuadro, así no tironea con la CPU ocupada. Cada pieza fija su desplazamiento
+   (--reveal-y) y su turno (--reveal-delay). */
+.launcher-reveal {
+  opacity: 0;
+  transform: translate3d(0, var(--reveal-y, 6px), 0);
+  transition:
+    opacity 0.95s cubic-bezier(0.33, 1, 0.68, 1) var(--reveal-delay, 0ms),
+    transform 0.95s cubic-bezier(0.33, 1, 0.68, 1) var(--reveal-delay, 0ms);
+}
+
+.launcher-reveal.is-revealed,
+.launcher-desktop-shell.is-revealed .launcher-reveal {
+  opacity: 1;
+  transform: none;
+}
+
 .launcher-photo img {
   width: 100%;
   height: 100%;

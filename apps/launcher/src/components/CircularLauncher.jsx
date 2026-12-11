@@ -29,10 +29,12 @@ const BTN_SIZE = 88
 
 // ── Motion ────────────────────────────────────────────────────────────────
 // Curvas suaves: arrancan sin tirón y frenan largo, sin rebote.
-const INTRO_EASE = 'power2.out'
 const SETTLE_EASE = 'power2.out'
 // Opacidad de reposo de las conexiones; el hover las lleva a 1.
 const LINE_REST_OPACITY = 0.8
+const LINE_W = 1.5
+// Misma curva que la portada (ease-out cúbico), en formato CSS para WAAPI.
+const REVEAL_EASING = 'cubic-bezier(0.33, 1, 0.68, 1)'
 
 // ── Design tokens ─────────────────────────────────────────────────────────
 const C = {
@@ -64,9 +66,9 @@ function nodeStyles(state, hov) {
   }
   if (state === 'inactive') return {
     ...base,
-    background: 'rgba(248, 250, 252, 0.68)',
-    backdropFilter: 'blur(24px)',
-    WebkitBackdropFilter: 'blur(24px)',
+    // Sin backdrop-filter: con fondos casi opacos el desenfoque no se ve y
+    // en GPUs modestas cuesta una pasada extra por botón en cada cuadro.
+    background: 'rgba(248, 250, 252, 0.9)',
     border: '1px solid rgba(13, 82, 119, 0.18)',
     boxShadow: '0 4px 16px rgba(13, 82, 119, 0.05)',
     opacity: 0.88,
@@ -74,9 +76,7 @@ function nodeStyles(state, hov) {
   }
   if (state === 'blocked') return {
     ...base,
-    background: 'rgba(255,255,255,0.82)',
-    backdropFilter: 'blur(24px)',
-    WebkitBackdropFilter: 'blur(24px)',
+    background: 'rgba(255,255,255,0.92)',
     border: '1px solid rgba(13,82,119,0.26)',
     boxShadow: '0 5px 16px rgba(13,82,119,0.08)',
     cursor: 'pointer',
@@ -84,9 +84,7 @@ function nodeStyles(state, hov) {
   }
   return {
     ...base,
-    background: 'rgba(255,255,255,0.94)',
-    backdropFilter: 'blur(18px)',
-    WebkitBackdropFilter: 'blur(18px)',
+    background: 'rgba(255,255,255,0.96)',
     border: '1.5px solid #0D5277',
     boxShadow: '0 9px 25px rgba(13,82,119,0.18), inset 0 2px 8px rgba(13,82,119,0.04)',
     cursor: 'pointer',
@@ -135,57 +133,46 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
   const systemRef   = useRef(null)
 
   // ── 1. Entrada — una sola composición, sin giros ni rebotes ──────────────
-  // El sistema aparece, las conexiones se dibujan desde el centro y los
-  // módulos asientan en cascada. Todo con expo.out: rápido al inicio y quieto
-  // al final. Después de la entrada no queda ninguna animación en bucle.
+  // El sistema aparece, las conexiones crecen desde el centro y los módulos
+  // asientan en cascada. Después de la entrada no queda nada en bucle.
+  // Corre en el compositor (Web Animations sobre opacity/transform): no
+  // depende del hilo principal, así que no tironea aunque React o los datos
+  // estén trabajando al mismo tiempo. Antes era un timeline GSAP que escribía
+  // estilos cuadro a cuadro desde JavaScript.
   // useLayoutEffect: dispara antes del paint — evita flash de launcher
-  // mientras el loader todavía está activo (appBooting / transitioning).
+  // mientras el loader todavía está activo.
   useLayoutEffect(() => {
-    if (!modules.length || !hubRef.current) return
-
-    const hideAll = () => {
-      const nodes = nodeRefs.current.filter(Boolean)
-      gsap.set(systemRef.current, { autoAlpha: 0, scale: 0.975, transformOrigin: '50% 50%', force3D: true })
-      gsap.set(hubRef.current, { autoAlpha: 0, scale: 0.94, force3D: true })
-      gsap.set(orbitRef.current, { autoAlpha: 0 })
-      gsap.set(nodes, { autoAlpha: 0, y: 12, scale: 0.96, transformOrigin: '50% 50%', force3D: true })
-      lineBaseRefs.current.forEach(path => {
-        if (!path) return
-        const len = path.getTotalLength ? path.getTotalLength() : 200
-        gsap.set(path, { strokeDasharray: len, strokeDashoffset: len, opacity: LINE_REST_OPACITY })
-      })
-    }
+    const system = systemRef.current
+    if (!modules.length || !system) return undefined
 
     // ── Mientras el loader siga cubriendo la pantalla, mantener oculto ──
     if (!revealReady) {
-      const ctx = gsap.context(hideAll)
-      return () => ctx.revert()
+      system.style.opacity = '0'
+      return () => { system.style.opacity = '' }
     }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined
+    if (typeof system.animate !== 'function') return undefined
 
-    const ctx = gsap.context(() => {
-      const nodes = nodeRefs.current.filter(Boolean)
-      const lines = lineBaseRefs.current.filter(Boolean)
-      // ctx.revert() del bloque anterior devuelve todo a visible: re-ocultar.
-      hideAll()
-
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        gsap.set([systemRef.current, hubRef.current, orbitRef.current], { autoAlpha: 1, scale: 1 })
-        gsap.set(lines, { strokeDashoffset: 0 })
-        gsap.set(nodes, { autoAlpha: 1, y: 0, scale: 1 })
-        return
-      }
-
-      // Arranca después del logo y el saludo; cada capa se superpone con la
-      // anterior para que se lea como un solo movimiento continuo.
-      const tl = gsap.timeline({ delay: 0.25, defaults: { ease: SETTLE_EASE } })
-      tl.to(systemRef.current, { autoAlpha: 1, scale: 1, duration: 1.1 }, 0)
-        .to(hubRef.current, { autoAlpha: 1, scale: 1, duration: 1.1 }, 0.05)
-        .to(orbitRef.current, { autoAlpha: 1, duration: 1.4, ease: 'sine.out' }, 0.15)
-        .to(lines, { strokeDashoffset: 0, duration: 0.9, ease: INTRO_EASE, stagger: 0.08 }, 0.3)
-        .to(nodes, { autoAlpha: 1, y: 0, scale: 1, duration: 0.95, stagger: 0.08 }, 0.4)
+    // fill 'backwards': cada pieza queda en su estado inicial durante su
+    // demora y, al terminar, vuelve a sus estilos normales (sin dejar nada
+    // pegado que choque con los tweens de hover/ocupado/edición).
+    const animations = []
+    const run = (el, keyframes, delay, duration) => {
+      if (!el) return
+      animations.push(el.animate(keyframes, { delay: delay * 1000, duration: duration * 1000, easing: REVEAL_EASING, fill: 'backwards' }))
+    }
+    run(system, [{ opacity: 0, transform: 'scale(0.975)' }, { opacity: 1, transform: 'none' }], 0.25, 1.1)
+    run(hubRef.current, [{ opacity: 0, transform: 'scale(0.94)' }, { opacity: 1, transform: 'none' }], 0.3, 1.1)
+    run(orbitRef.current, [{ opacity: 0 }, { opacity: 1 }], 0.4, 1.4)
+    lineBaseRefs.current.forEach((line, i) => {
+      if (!line) return
+      const rotate = `rotate(${line.dataset.angle}rad)`
+      run(line, [{ transform: `${rotate} scaleX(0)` }, { transform: `${rotate} scaleX(1)` }], 0.55 + i * 0.08, 0.9)
     })
-
-    return () => ctx.revert()
+    nodeRefs.current.forEach((node, i) => {
+      run(node, [{ opacity: 0, transform: 'translate3d(0, 12px, 0) scale(0.96)' }, { opacity: 1, transform: 'none' }], 0.65 + i * 0.08, 0.95)
+    })
+    return () => animations.forEach((animation) => animation.cancel())
   }, [modules.length, revealReady]) // eslint-disable-line
 
 
@@ -426,67 +413,70 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
         style={{ position: 'absolute', inset: 0, willChange: 'transform, opacity' }}
       >
 
-      {/* ── SVG layer ────────────────────────────────────────────────── */}
+      {/* ── Órbita: su propia capa, así su fundido no repinta nada más ── */}
       <svg
+        ref={orbitRef}
         className="absolute inset-0 pointer-events-none overflow-visible"
         width={SIZE} height={SIZE}
+        style={{ willChange: 'opacity' }}
+        aria-hidden="true"
       >
-        <defs />
-
-        {/* Orbit guide exterior */}
         <circle
-          ref={orbitRef}
           cx={CX} cy={CY} r={ORBIT_R}
           fill="none"
           stroke="rgba(203,213,225,0.5)"
           strokeWidth="1"
           strokeDasharray="3 16"
-          style={{
-            opacity: 0,
-          }}
         />
+      </svg>
 
-        {/* Target slot ring — edit mode drag feedback */}
-        {editMode && dragVisual && dragVisual.targetSlot !== editOrder.findIndex(m => m.key === dragVisual.dragKey) && (() => {
-          const n = displayModules.length
-          const pos = polar(dragVisual.targetSlot, n, ORBIT_R)
-          return (
+      {/* Target slot ring — edit mode drag feedback */}
+      {editMode && dragVisual && dragVisual.targetSlot !== editOrder.findIndex(m => m.key === dragVisual.dragKey) && (() => {
+        const n = displayModules.length
+        const pos = polar(dragVisual.targetSlot, n, ORBIT_R)
+        return (
+          <svg className="absolute inset-0 pointer-events-none overflow-visible" width={SIZE} height={SIZE} aria-hidden="true">
             <circle
-              key="target-slot"
               cx={CX + pos.x} cy={CY + pos.y} r={BTN_SIZE / 2 + 10}
               fill="rgba(11,95,141,0.07)"
               stroke="rgba(11,95,141,0.50)"
               strokeWidth="1.5"
               strokeDasharray="5 4"
             />
-          )
-        })()}
+          </svg>
+        )
+      })()}
 
-        {/* Connector lines */}
-        {displayModules.map((m, i) => {
-          const { angle } = polar(i, displayModules.length, ORBIT_R)
-          const x1 = CX + Math.cos(angle) * L_START
-          const y1 = CY + Math.sin(angle) * L_START
-          const x2 = CX + Math.cos(angle) * L_END
-          const y2 = CY + Math.sin(angle) * L_END
-          const state = getState(m)
-          const isBusy = !editMode && busyKey === m.key
-
-          return (
-            <g key={m.key}>
-              {/* Conexión — GSAP la dibuja en la entrada y la enciende en hover */}
-              <path
-                ref={el => { lineBaseRefs.current[i] = el }}
-                d={`M ${x1} ${y1} L ${x2} ${y2}`}
-                stroke={lineBaseColor(state)}
-                strokeWidth={isBusy ? 2.0 : 1.4}
-                strokeLinecap="round"
-                fill="none"
-              />
-            </g>
-          )
-        })}
-      </svg>
+      {/* ── Conexiones ───────────────────────────────────────────────────
+          Cada una es una capa propia (div girado). Crecer en la entrada
+          (scaleX) y encenderse en hover (opacity) lo resuelve el compositor,
+          sin repintar el SVG entero en cada cuadro como antes. */}
+      {displayModules.map((m, i) => {
+        const { angle } = polar(i, displayModules.length, ORBIT_R)
+        const state = getState(m)
+        return (
+          <div
+            key={`line-${m.key}`}
+            ref={el => { lineBaseRefs.current[i] = el }}
+            data-angle={angle}
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: CX + Math.cos(angle) * L_START,
+              top: CY + Math.sin(angle) * L_START - LINE_W / 2,
+              width: L_END - L_START,
+              height: LINE_W,
+              borderRadius: LINE_W,
+              background: lineBaseColor(state),
+              transform: `rotate(${angle}rad)`,
+              transformOrigin: '0 50%',
+              opacity: LINE_REST_OPACITY,
+              pointerEvents: 'none',
+              willChange: 'transform, opacity',
+            }}
+          />
+        )
+      })}
 
       {/* ── Hub central ──────────────────────────────────────────────── */}
       {/* GSAP maneja solo la entrada; después queda quieto */}
@@ -523,7 +513,7 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
 
         {/* Logo de marca de agua */}
         <img
-          src="/logo-icon.png"
+          src="/logo-icon-256.png"
           alt="" aria-hidden
           style={{
             position: 'absolute', width: '62%', height: 'auto',
