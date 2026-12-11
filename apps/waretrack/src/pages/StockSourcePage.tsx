@@ -4,13 +4,13 @@
  *  Diseño (pedido: "menos texto, directo a la tabla, chips y porcentajes"): una barra con los archivos y Actualizar, los
  *  filtros como chips con su porcentaje de materiales y la tabla con lo principal. La ubicación no se muestra. */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, FileSpreadsheet, RefreshCw, Search, X } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, FileSpreadsheet, RefreshCw, RotateCcw, Search, X } from 'lucide-react';
 import { gs, n0 } from '../ui/kit';
 import { Select } from '../ui/Select';
 import { RotChip, ROT_COLOR, BAR_ROTS } from '../ui/rotation';
 import { CLEAR, EASE, gsap, reduced, useSlidePill } from '../ui/motion';
 import { normalize, useErpStock, type StockRow } from '../data/erpStock';
-import { ROT_HINT, ROT_LABEL, loadStockFiles, useRotation, type Rot, type RotRow } from '../data/rotation';
+import { ROT_HINT, ROT_LABEL, SUG_HORIZONS, coverageWords, loadStockFiles, transferSuggestions, useRotation, type Rot, type RotRow } from '../data/rotation';
 
 type Group = 'ALL' | 'CENTRAL' | 'LUQUE' | 'FACTORY' | 'OTHER';
 const GROUPS: Group[] = ['ALL', 'CENTRAL', 'LUQUE', 'FACTORY', 'OTHER'];
@@ -22,7 +22,29 @@ const qty = (v: number | null | undefined) => v == null ? '—' : v.toLocaleStri
 const pct = (v: number, t: number) => (t ? `${((v / t) * 100).toLocaleString('es-PY', { maximumFractionDigits: 1 })} %` : '0 %');
 const when = (iso: string) => new Date(iso).toLocaleString('es-PY', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const mats = (rs: StockRow[]) => new Set(rs.map(r => r.material)).size;
+/** venta por semana / mes al ritmo del período (venta diaria del Excel × 7 o × 30) */
+const perDays = (daily: number, d: number) => { const v = daily * d; return v >= 10 ? n0(Math.round(v)) : v.toLocaleString('es-PY', { maximumFractionDigits: 1 }); };
+/** traslado sugerido hacia Central de un material: cantidad total, de qué almacenes y cuánto cubre Central después */
+interface ToCentral { qty: number; after: number; from: string[] }
+const CEN = 'LDAL';
+/** Cobertura en Central como barra de carga (pedido del usuario, 11 dic 2026): llena = cubre el objetivo elegido (semana o mes);
+ *  rojo menos de una semana, ámbar por debajo del objetivo, azul cubierto. El tramo claro es cómo queda con el traslado sugerido. */
+function CovBar({ c, after, hz }: { c: RotRow | undefined; after?: number; hz: number }) {
+  if (!c) return <span className="text-ink-300" title="El material no está en Central">—</span>;
+  if (!(c.daily > 0)) return <span className="text-[11.5px] text-ink-400" title="Central no lo vendió en el período: no hay cobertura que medir">sin ventas</span>;
+  const d = c.coverage ?? c.stock / c.daily; const w = Math.min(1, d / hz); const wa = after ? Math.min(1, after / hz) : 0;
+  const tone = d < 7 ? '#dc2626' : d < hz ? '#d97706' : '#0D5B83';
+  return <div className="flex items-center justify-end gap-2.5" title={`Central cubre ${coverageWords(d)} de venta${after ? ` · con el traslado sugerido, ${coverageWords(after)}` : ''}`}>
+    <span className="text-[12px] font-semibold tabular-nums" style={{ color: tone }}>{d >= 999 ? 'más de 2 años' : coverageWords(d)}</span>
+    <span className="relative h-2 w-[88px] shrink-0 overflow-hidden rounded-full bg-ink-100 ring-1 ring-inset ring-ink-200/60">
+      {wa > w && <span className="wt-grow absolute inset-y-0 left-0 rounded-full bg-brand-200" style={{ width: `${wa * 100}%` }} />}
+      <span className="wt-grow absolute inset-y-0 left-0 rounded-full" style={{ width: `${Math.max(w, 0.04) * 100}%`, background: tone }} />
+    </span></div>;
+}
 
+/** rótulo de cada grupo de filtros y caja segmentada (mismo estilo que el resto) */
+const CAP = 'pl-1 text-[10px] font-bold uppercase tracking-[0.14em] text-brand-700/70';
+const SEG = 'relative flex items-center gap-0.5 rounded-[14px] p-1 bg-white ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)]';
 export function StockSourcePage() {
   const snap = useErpStock(s => s.snap); const ready = useErpStock(s => s.ready); const loading = useErpStock(s => s.loading); const error = useErpStock(s => s.error);
   const rot = useRotation(s => s.snap); const rotErr = useRotation(s => s.error);
@@ -33,14 +55,23 @@ export function StockSourcePage() {
   /** fila del análisis por almacén y material: ventas, cobertura, precio y sobrestock de cada material */
   const rRow = useMemo(() => { const m = new Map<string, RotRow>(); if (rot) for (const r of rot.rows) m.set(`${r.code}|${r.material}`, r); return m; }, [rot]);
 
+  /** objetivo de cobertura para reponer Central: semana o mes (mismo criterio que Traslados sugeridos del mapa) */
+  const [hz, setHz] = useState<number>(30);
+  /** solo los materiales con traslado sugerido a Central */
+  const [toCen, setToCen] = useState(false);
+  const cen = useMemo(() => { const m = new Map<string, RotRow>(); if (rot) for (const r of rot.rows) if (r.code === CEN) m.set(r.material, r); return m; }, [rot]);
+  const send = useMemo(() => { const m = new Map<string, ToCentral>(); for (const x of transferSuggestions(rot, hz)) if (x.to === CEN) {
+    const v = m.get(x.material) ?? { qty: 0, after: 0, from: [] }; v.qty += x.qty; v.after = Math.max(v.after, x.after); const f = groupName(groupOf(x.from)); if (!v.from.includes(f)) v.from.push(f); m.set(x.material, v); } return m; }, [rot, hz]);
   const [group, setGroup] = useState<Group>('ALL');
   const [rf, setRf] = useState<'ALL' | Rot>('ALL');
   const [storageCode, setStorageCode] = useState('');
   const [unit, setUnit] = useState('');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
-  useEffect(() => { setGroup('ALL'); setRf('ALL'); setStorageCode(''); setUnit(''); setQuery(''); setPage(1); }, [snap]);
-  useEffect(() => setPage(1), [group, rf, storageCode, unit, query]);
+  const clearAll = () => { setGroup('ALL'); setRf('ALL'); setStorageCode(''); setUnit(''); setQuery(''); setToCen(false); setPage(1); };
+  useEffect(clearAll, [snap]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => setPage(1), [group, rf, storageCode, unit, query, toCen, hz]);
+  const anyFilter = group !== 'ALL' || rf !== 'ALL' || !!storageCode || !!unit || !!query || toCen;
 
   const inGroup = useMemo(() => rows.filter(r => group === 'ALL' || groupOf(r.storageCode) === group), [rows, group]);
   const groupMats = useMemo(() => { const t = mats(rows); return Object.fromEntries(GROUPS.map(g => { const m = g === 'ALL' ? t : mats(rows.filter(r => groupOf(r.storageCode) === g)); return [g, { m, p: pct(m, t) }]; })) as Record<Group, { m: number; p: string }>; }, [rows]);
@@ -53,15 +84,20 @@ export function StockSourcePage() {
   const filtered = useMemo(() => { const q = normalize(query);
     return inGroup.filter(r => (!storageCode || r.storageCode === storageCode) && (!unit || r.unit === unit)
       && (rf === 'ALL' || rIdx.get(`${r.storageCode}|${r.material}`) === rf)
-      && (!q || normalize(`${r.material} ${r.description} ${r.ean ?? ''} ${r.lot}`).includes(q))); }, [inGroup, storageCode, unit, rf, rIdx, query]);
+      && (!toCen || send.has(r.material))
+      && (!q || normalize(`${r.material} ${r.description} ${r.ean ?? ''} ${r.lot}`).includes(q))); }, [inGroup, storageCode, unit, rf, rIdx, query, toCen, send]);
+  const toSend = useMemo(() => new Set(inGroup.filter(r => send.has(r.material)).map(r => r.material)).size, [inGroup, send]);
+  /** con "Para enviar": primero lo más urgente (menor cobertura en Central) */
+  const list = useMemo(() => { if (!toCen) return filtered; const cv = (m: string) => { const c = cen.get(m); return c && c.daily > 0 ? (c.coverage ?? c.stock / c.daily) : Infinity; };
+    return [...filtered].sort((a, b) => cv(a.material) - cv(b.material)); }, [filtered, toCen, cen]);
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const pageRows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const pageRows = list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   // filas que entran en cascada al cambiar filtro o página
   const body = useRef<HTMLTableSectionElement>(null);
   useEffect(() => { const b = body.current; if (!b || reduced()) return; const tr = b.querySelectorAll('tr');
     gsap.fromTo(tr, { autoAlpha: 0, y: 6 }, { autoAlpha: 1, y: 0, duration: 0.3, ease: EASE.out, stagger: { amount: 0.3 }, clearProps: CLEAR }); }, [page, filtered]);
-  const gPill = useSlidePill(group); const rPill = useSlidePill(rf);
+  const gPill = useSlidePill(group); const rPill = useSlidePill(rf); const hPill = useSlidePill(rot ? hz : -1);
 
   const chip = (key: string, on: boolean, label: React.ReactNode, sub: string | undefined, onClick: () => void, title?: string, dot?: string) =>
     <button key={key} data-active={on} onClick={onClick} title={title} className={`relative flex h-8 shrink-0 items-center gap-1.5 rounded-[10px] px-2.5 text-[12px] font-bold transition-colors duration-200 ${on ? 'text-white' : 'text-ink-600 hover:text-brand-700'}`}>
@@ -100,46 +136,61 @@ export function StockSourcePage() {
       </div>
       {(error || rotErr) && <div role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-[12px] font-semibold text-red-700 ring-1 ring-red-200">{error || rotErr}</div>}
 
-      {/* filtros: almacén y rotación como chips con su porcentaje · código · unidad · búsqueda */}
-      <div data-anim className="flex flex-wrap items-center justify-center gap-2">
+      {/* filtros con su rótulo arriba (pedido del usuario: "que se entienda mejor los filtros") */}
+      <div data-anim className="flex flex-wrap items-end justify-center gap-3">
+        <div className="flex flex-col gap-1"><span className={CAP}>Almacén</span>
         <div ref={gPill as React.RefObject<HTMLDivElement>} className="relative flex items-center gap-0.5 rounded-[14px] p-1 bg-white ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)]">
           <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-[10px] bg-brand-600 shadow-[0_6px_16px_rgba(13,91,131,.28)]" />
           {GROUPS.map(g => chip(g, group === g, groupName(g), g === 'ALL' ? n0(groupMats.ALL?.m ?? 0) : groupMats[g]?.p, () => { setGroup(g); setStorageCode(''); setUnit(''); },
             g === 'ALL' ? 'Materiales distintos en la planilla' : `${n0(groupMats[g]?.m ?? 0)} materiales (${groupMats[g]?.p} del total)`))}
-        </div>
+        </div></div>
+        <div className={`${rotBy.t > 0 ? 'flex' : 'hidden'} flex-col gap-1`}><span className={CAP}>Rotación{rot?.period ? ` · ventas ${rot.period}` : ''}</span>
         {/* siempre montado (oculto sin análisis): así la píldora se ubica cuando aparece */}
         <div ref={rPill as React.RefObject<HTMLDivElement>} className={`${rotBy.t > 0 ? 'flex' : 'hidden'} relative items-center gap-0.5 rounded-[14px] p-1 bg-white ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)]`}>
           <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-[10px] bg-brand-600 shadow-[0_6px_16px_rgba(13,91,131,.28)]" />
-          {chip('ALL', rf === 'ALL', 'Rotación', undefined, () => setRf('ALL'), 'Todas las rotaciones')}
+          {chip('ALL', rf === 'ALL', 'Todas', undefined, () => setRf('ALL'), 'Todas las rotaciones')}
           {BAR_ROTS.map(k => chip(k, rf === k, ROT_LABEL[k], pct(rotBy.n[k], rotBy.t), () => setRf(k), `${n0(rotBy.n[k])} materiales · ${ROT_HINT[k]}`, ROT_COLOR[k]))}
-        </div>
+        </div></div>
+        {rot && <div className="flex flex-col gap-1"><span className={CAP}>Reponer Central para</span>
+          <div className="flex items-center gap-2">
+            <div ref={hPill as React.RefObject<HTMLDivElement>} className={SEG}>
+              <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-[10px] bg-brand-600 shadow-[0_6px_16px_rgba(13,91,131,.28)]" />
+              {SUG_HORIZONS.map(h => chip(String(h.id), hz === h.id, h.label, undefined, () => setHz(h.id), `Cobertura objetivo de Central: ${h.id === 7 ? 'una semana' : 'un mes'} de venta`))}
+            </div>
+            <button onClick={() => setToCen(v => !v)} aria-pressed={toCen} title="Solo los materiales que conviene enviar a Central desde Luque-Sanber o Fábrica"
+              className={`flex h-10 items-center gap-2 rounded-[14px] px-3.5 text-[12px] font-bold ring-1 transition duration-200 active:scale-[.98] ${toCen ? 'bg-brand-600 text-white ring-brand-600 shadow-[0_6px_16px_rgba(13,91,131,.28)]' : 'bg-white text-brand-700 ring-ink-200 hover:ring-brand-300'}`}>
+              <ArrowRight size={14} />Para enviar<span className={`tabular-nums text-[11px] font-semibold ${toCen ? 'text-white/70' : 'text-ink-400'}`}>{n0(toSend)}</span></button>
+          </div></div>}
+        {anyFilter && <button onClick={clearAll} className="flex h-10 items-center gap-1.5 rounded-[14px] px-3 text-[12px] font-semibold text-ink-500 transition hover:bg-white hover:text-brand-700"><RotateCcw size={13} />Limpiar</button>}
       </div>
 
       <div data-anim className="overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-ink-200/80">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1080px] text-[12.5px]">
+          <table className="w-full min-w-[1320px] text-[12.5px]">
             <thead className="bg-brand-50 text-left text-[10px] font-bold uppercase tracking-[0.12em] text-brand-700/75">
               <tr><th className="py-3 pl-5 pr-3">Código</th><th className="px-3 py-3">Descripción</th><th className="px-3 py-3">Almacén</th>
-                <th className="px-3 py-3 text-right">Libre utilización</th><th className="px-3 py-3 text-right">Disponible</th><th className="px-3 py-3 text-right">Bloqueado</th>
-                {rot && <><th className="px-3 py-3">Rotación</th><th className="px-3 py-3 text-right" title="Ventas netas del período, en unidades">Ventas</th><th className="px-3 py-3 text-right" title="Días de venta que cubre el stock al ritmo del período">Cobertura</th>
+                <th className="px-3 py-3 text-right">Libre utilización</th><th className="px-3 py-3 text-right">Bloqueado</th>
+                {rot && <><th className="px-3 py-3">Rotación</th><th className="px-3 py-3 text-right" title={`Venta diaria del período ${rot.period} × 7, en unidades, en este almacén`}>Venta semana</th><th className="px-3 py-3 text-right" title={`Venta diaria del período ${rot.period} × 30, en unidades, en este almacén`}>Venta mes</th>
+                  <th className="bg-brand-100/60 px-3 py-3 text-right" title="Cuánto tiempo de venta cubre el stock de Central; la barra llena es el objetivo elegido (semana o mes)">Cobertura Central</th><th className="bg-brand-100/60 px-3 py-3 text-right" title="Cantidad sugerida para enviar a Central desde Luque-Sanber o Fábrica, para cubrir el objetivo elegido">Enviar a Central</th>
                   <th className="px-3 py-3 text-right" title="Libre utilización × precio de venta del período">Valor</th><th className="py-3 pl-3 pr-5 text-right" title="Stock de más de 90 días de venta, a precio de venta">Sobrestock</th></>}</tr>
             </thead>
             <tbody ref={body} className="divide-y divide-ink-100">
-              {pageRows.map(r => { const g = groupOf(r.storageCode); const x = rRow.get(`${r.storageCode}|${r.material}`); const val = x?.price != null ? (r.free ?? 0) * x.price : null;
+              {pageRows.map(r => { const g = groupOf(r.storageCode); const x = rRow.get(`${r.storageCode}|${r.material}`); const val = x?.price != null ? (r.free ?? 0) * x.price : null; const c = cen.get(r.material); const sd = send.get(r.material);
                 return <tr key={r.sourceRow} className="transition-colors hover:bg-brand-50/50">
                   <td className="whitespace-nowrap py-2.5 pl-5 pr-3"><span className="text-[12px] font-semibold tabular-nums text-brand-700">{r.material}</span></td>
-                  <td className="px-3 py-2.5"><div className="max-w-[380px] truncate font-medium text-ink-700" title={r.description}>{r.description || '—'}</div></td>
+                  <td className="px-3 py-2.5"><div className="max-w-[300px] truncate font-medium text-ink-700" title={r.description}>{r.description || '—'}</div></td>
                   <td className="whitespace-nowrap px-3 py-2.5"><span className={`inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11px] font-bold ring-1 ${g === 'OTHER' ? 'bg-ink-50 text-ink-600 ring-ink-200' : 'bg-brand-50 text-brand-700 ring-brand-100'}`}>{g === 'OTHER' ? r.storageCode : groupName(g)}</span></td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-right"><span className="font-semibold tabular-nums text-brand-800">{qty(r.free)}</span> <span className="text-[11px] text-ink-400">{r.unit}</span></td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-ink-500">{qty(r.available)}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-right">{(r.blocked ?? 0) > 0 ? <span className="rounded-md bg-red-50 px-1.5 py-0.5 text-[11.5px] font-bold tabular-nums text-red-700 ring-1 ring-red-200">{qty(r.blocked)}</span> : <span className="text-ink-300">0</span>}</td>
                   {rot && <><td className="whitespace-nowrap px-3 py-2.5"><RotChip rot={x?.rot} /></td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{x?.sold ? <span className="font-semibold text-brand-800">{qty(x.sold)}</span> : <span className="text-ink-300">—</span>}</td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-ink-600">{x?.coverage == null ? <span className="text-ink-300">—</span> : x.coverage >= 999 ? '+999 días' : `${n0(Math.round(x.coverage))} ${Math.round(x.coverage) === 1 ? 'día' : 'días'}`}</td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{x?.daily ? <span className="font-semibold text-brand-800">{perDays(x.daily, 7)}</span> : <span className="text-ink-300">—</span>}</td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{x?.daily ? <span className="font-semibold text-brand-800">{perDays(x.daily, 30)}</span> : <span className="text-ink-300">—</span>}</td>
+                    <td className="whitespace-nowrap bg-brand-50/40 px-3 py-2.5 text-right"><CovBar c={c} after={sd?.after} hz={hz} /></td>
+                    <td className="whitespace-nowrap bg-brand-50/40 px-3 py-2.5 text-right">{sd ? <div className="inline-flex flex-col items-end"><span className="inline-flex items-center gap-1 rounded-full bg-brand-600 px-2.5 py-0.5 text-[12px] font-bold tabular-nums text-white shadow-[0_4px_10px_-4px_rgba(13,91,131,.6)]">{qty(sd.qty)}<span className="text-[10.5px] font-semibold text-white/70">{c?.unit ?? r.unit}</span></span><span className="mt-0.5 text-[10.5px] text-ink-400">desde {sd.from.join(' y ')}</span></div> : <span className="text-ink-300">—</span>}</td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums" title={val === null ? 'Sin precio: no se vendió en el período' : undefined}>{val === null ? <span className="text-ink-300">—</span> : <span className="font-semibold text-brand-800">{gs(val)}</span>}</td>
                     <td className="whitespace-nowrap py-2.5 pl-3 pr-5 text-right tabular-nums">{x?.excessValue ? <span className="font-semibold text-amber-700">{gs(x.excessValue)}</span> : <span className="text-ink-300">—</span>}</td></>}
                 </tr>; })}
-              {!pageRows.length && <tr><td colSpan={rot ? 11 : 6} className="px-4 py-14 text-center text-[13px] text-ink-400">{!ready ? 'Buscando la última planilla…' : rows.length ? 'Sin resultados para esos filtros.' : 'Cargá STOCK.XLSX y Analisis_Stock_Rotacion con el botón de arriba.'}</td></tr>}
+              {!pageRows.length && <tr><td colSpan={rot ? 12 : 5} className="px-4 py-14 text-center text-[13px] text-ink-400">{!ready ? 'Buscando la última planilla…' : rows.length ? 'Sin resultados para esos filtros.' : 'Cargá STOCK.XLSX y Analisis_Stock_Rotacion con el botón de arriba.'}</td></tr>}
             </tbody>
           </table>
         </div>
