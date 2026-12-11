@@ -1369,10 +1369,29 @@ body::before {
   color: #244b63;
 }
 
+.launcher-workspace-tab-item.is-dragging {
+  z-index: 2;
+  opacity: 0.76;
+  outline: 2px solid rgba(157, 228, 255, 0.9);
+  outline-offset: -2px;
+  box-shadow: 0 8px 20px rgba(3, 37, 57, 0.24);
+}
+
+.launcher-workspace-tab-item.is-dragging .launcher-workspace-tab {
+  cursor: grabbing;
+}
+
+body.launcher-workspace-reordering {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 .launcher-workspace-tab-item .launcher-workspace-tab {
   max-width: min(245px, 28vw);
   padding-right: 5px;
   padding-left: 12px;
+  cursor: grab;
+  touch-action: pan-y;
 }
 
 .launcher-workspace-tab-item.is-active .launcher-workspace-tab:hover {

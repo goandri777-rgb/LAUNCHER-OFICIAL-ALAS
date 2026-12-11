@@ -95,8 +95,12 @@ export default function Launcher() {
   const [commandOpen, setCommandOpen] = useState(false)
   const [workspaceTabs, setWorkspaceTabs] = useState([])
   const [activeWorkspaceTab, setActiveWorkspaceTab] = useState('home')
+  const [draggingWorkspaceTab, setDraggingWorkspaceTab] = useState(null)
   const [workspaceNotice, setWorkspaceNotice] = useState(null)
   const tabSequence = useRef(0)
+  const workspaceTabDragRef = useRef(null)
+  const suppressWorkspaceTabClickUntil = useRef(0)
+  const workspaceTabListRef = useRef(null)
   const openingModules = useRef(new Set())
   const closingWorkspaceTabs = useRef(new Set())
   const closingWorkspaceTweens = useRef(new Map())
@@ -278,6 +282,104 @@ export default function Launcher() {
     closingWorkspaceTweens.current.set(id, tween)
   }, [activeWorkspaceTab, reduceMotion, workspaceTabs])
 
+  const moveWorkspaceTab = useCallback((draggedId, targetId, afterTarget) => {
+    if (draggedId === targetId) return
+    setWorkspaceTabs((tabs) => {
+      const fromIndex = tabs.findIndex((tab) => tab.id === draggedId)
+      if (fromIndex < 0) return tabs
+      const next = [...tabs]
+      const [draggedTab] = next.splice(fromIndex, 1)
+      const targetIndex = next.findIndex((tab) => tab.id === targetId)
+      if (targetIndex < 0) return tabs
+      next.splice(targetIndex + (afterTarget ? 1 : 0), 0, draggedTab)
+      if (next.every((tab, index) => tab.id === tabs[index]?.id)) return tabs
+      return next
+    })
+  }, [])
+
+  const handleWorkspaceTabPointerDown = useCallback((event, id) => {
+    if (event.button !== 0 || event.isPrimary === false || closingWorkspaceTabs.current.has(id)) return
+    if (workspaceTabDragRef.current?.timer) clearTimeout(workspaceTabDragRef.current.timer)
+    const drag = {
+      id,
+      pointerId: event.pointerId,
+      pointerType: event.pointerType,
+      startX: event.clientX,
+      startY: event.clientY,
+      ready: event.pointerType !== 'touch',
+      dragging: false,
+      timer: null,
+    }
+    workspaceTabDragRef.current = drag
+    if (!drag.ready) {
+      drag.timer = setTimeout(() => {
+        if (workspaceTabDragRef.current === drag) drag.ready = true
+      }, 240)
+    }
+  }, [])
+
+  useEffect(() => {
+    const onPointerMove = (event) => {
+      const drag = workspaceTabDragRef.current
+      if (!drag || drag.pointerId !== event.pointerId) return
+      const dx = event.clientX - drag.startX
+      const dy = event.clientY - drag.startY
+
+      if (!drag.ready) {
+        if (Math.abs(dx) > 8 || Math.abs(dy) > 8) {
+          clearTimeout(drag.timer)
+          workspaceTabDragRef.current = null
+        }
+        return
+      }
+
+      if (!drag.dragging) {
+        if (Math.abs(dx) < 5 || Math.abs(dx) < Math.abs(dy) * 1.15) return
+        drag.dragging = true
+        setDraggingWorkspaceTab(drag.id)
+        setActiveWorkspaceTab(drag.id)
+        document.body.classList.add('launcher-workspace-reordering')
+      }
+
+      event.preventDefault()
+      const list = workspaceTabListRef.current
+      if (list) {
+        const bounds = list.getBoundingClientRect()
+        if (event.clientX < bounds.left + 22) list.scrollLeft -= 14
+        else if (event.clientX > bounds.right - 22) list.scrollLeft += 14
+      }
+
+      const item = document.elementFromPoint(event.clientX, event.clientY)
+        ?.closest('.launcher-workspace-tab-item[data-workspace-tab-id]')
+      const targetId = item?.dataset.workspaceTabId
+      if (!targetId || targetId === drag.id) return
+      const bounds = item.getBoundingClientRect()
+      moveWorkspaceTab(drag.id, targetId, event.clientX >= bounds.left + bounds.width / 2)
+    }
+
+    const finishPointer = (event) => {
+      const drag = workspaceTabDragRef.current
+      if (!drag || drag.pointerId !== event.pointerId) return
+      clearTimeout(drag.timer)
+      if (drag.dragging) suppressWorkspaceTabClickUntil.current = performance.now() + 350
+      workspaceTabDragRef.current = null
+      setDraggingWorkspaceTab(null)
+      document.body.classList.remove('launcher-workspace-reordering')
+    }
+
+    window.addEventListener('pointermove', onPointerMove, { passive: false })
+    window.addEventListener('pointerup', finishPointer)
+    window.addEventListener('pointercancel', finishPointer)
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove)
+      window.removeEventListener('pointerup', finishPointer)
+      window.removeEventListener('pointercancel', finishPointer)
+      const drag = workspaceTabDragRef.current
+      if (drag?.timer) clearTimeout(drag.timer)
+      document.body.classList.remove('launcher-workspace-reordering')
+    }
+  }, [moveWorkspaceTab])
+
   const handleChooseModule = () => {
     setActiveWorkspaceTab('home')
     if (reduceMotion || !newModuleIconRef.current) return
@@ -341,22 +443,30 @@ export default function Launcher() {
             <span>Inicio</span>
           </button>
 
-          <div className="launcher-workspace-tab-list">
+          <div ref={workspaceTabListRef} className="launcher-workspace-tab-list">
             {workspaceTabs.map((tab) => {
               const ModuleIcon = getModuleIcon(tab.moduleKey)
               const isActive = activeWorkspaceTab === tab.id
               return (
-                <div
+                <motion.div
                   key={tab.id}
                   data-workspace-tab-id={tab.id}
-                  className={`launcher-workspace-tab-item${isActive ? ' is-active' : ''}`}
+                  layout="position"
+                  transition={{ layout: { type: 'spring', stiffness: 520, damping: 38, mass: 0.7 } }}
+                  className={`launcher-workspace-tab-item${isActive ? ' is-active' : ''}${draggingWorkspaceTab === tab.id ? ' is-dragging' : ''}`}
                 >
                   <button
                     type="button"
                     aria-current={isActive ? 'page' : undefined}
                     className={`launcher-workspace-tab${isActive ? ' is-active' : ''}`}
-                    title={tab.title}
-                    onClick={() => {
+                    title={`${tab.title} · Mantén y arrastra para reordenar`}
+                    draggable={false}
+                    onPointerDown={(event) => handleWorkspaceTabPointerDown(event, tab.id)}
+                    onClick={(event) => {
+                      if (performance.now() < suppressWorkspaceTabClickUntil.current) {
+                        event.preventDefault()
+                        return
+                      }
                       if (!closingWorkspaceTabs.current.has(tab.id)) setActiveWorkspaceTab(tab.id)
                     }}
                   >
@@ -368,11 +478,18 @@ export default function Launcher() {
                     className="launcher-workspace-tab-close"
                     aria-label={`Cerrar ${tab.title}`}
                     title={`Cerrar ${tab.title}`}
-                    onClick={() => closeWorkspaceTab(tab.id)}
+                    onClick={(event) => {
+                      if (performance.now() < suppressWorkspaceTabClickUntil.current) {
+                        event.preventDefault()
+                        event.stopPropagation()
+                        return
+                      }
+                      closeWorkspaceTab(tab.id)
+                    }}
                   >
                     <X aria-hidden="true" />
                   </button>
-                </div>
+                </motion.div>
               )
             })}
           </div>
