@@ -38,7 +38,10 @@ export function RotLegend({ className = '' }: { className?: string }) {
 /** Chip de rotación para tablas: punto de color + texto (el color nunca va solo). */
 export function RotChip({ rot }: { rot: Rot | undefined }) {
   if (!rot) return <span className="text-ink-300">—</span>;
-  if (rot === 'QUIEBRE') return <span title={ROT_HINT[rot]} className="inline-flex items-center gap-1 rounded-md bg-red-50 px-1.5 py-0.5 text-[11px] font-bold text-red-700 ring-1 ring-red-200"><AlertTriangle size={11} />Agotado</span>;
-  return <span title={ROT_HINT[rot]} className="inline-flex items-center gap-1.5 whitespace-nowrap text-[12px] font-semibold text-ink-700">
-    <span className={`h-2 w-2 rounded-full ${ringed(rot) ? 'ring-1 ring-inset ring-ink-300' : ''}`} style={{ background: ROT_COLOR[rot] }} />{ROT_LABEL[rot]}</span>;
+  if (rot === 'QUIEBRE') return <span title={ROT_HINT[rot]} className="inline-flex items-center gap-1 rounded-full bg-red-50 py-[3px] pl-2 pr-2.5 text-[11px] font-bold text-red-700 ring-1 ring-red-200"><AlertTriangle size={11} />Agotado</span>;
+  // píldora con un tinte suave del color de la rotación (11 dic 2026, "chips pro"); el texto queda en tinta, el color en el punto
+  const muted = ringed(rot);
+  return <span title={ROT_HINT[rot]} className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full py-[3px] pl-2 pr-2.5 text-[11.5px] font-semibold ring-1 ring-inset ${muted ? 'bg-ink-50 text-ink-500 ring-ink-200' : 'text-brand-800'}`}
+    style={muted ? undefined : { background: ROT_COLOR[rot] + '14', boxShadow: `inset 0 0 0 1px ${ROT_COLOR[rot]}33` }}>
+    <span className={`h-2 w-2 rounded-full ${muted ? 'ring-1 ring-inset ring-ink-300' : ''}`} style={{ background: ROT_COLOR[rot] }} />{ROT_LABEL[rot]}</span>;
 }

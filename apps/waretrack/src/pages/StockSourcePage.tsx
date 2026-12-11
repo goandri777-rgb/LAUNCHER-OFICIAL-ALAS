@@ -5,14 +5,12 @@
  *  filtros como chips con su porcentaje de materiales y la tabla con lo principal. La ubicación no se muestra. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, FileSpreadsheet, RefreshCw, Search, X } from 'lucide-react';
-import { n0 } from '../ui/kit';
+import { gs, n0 } from '../ui/kit';
 import { Select } from '../ui/Select';
 import { RotChip, ROT_COLOR, BAR_ROTS } from '../ui/rotation';
 import { CLEAR, EASE, gsap, reduced, useSlidePill } from '../ui/motion';
-import { normalize, sapStatus, useErpStock, type StockRow } from '../data/erpStock';
-import { ROT_HINT, ROT_LABEL, loadStockFiles, useRotation, type Rot } from '../data/rotation';
-import { SiteScoreboard } from '../ui/overview';
-import type { ErpSite } from '../data/erpStock';
+import { normalize, useErpStock, type StockRow } from '../data/erpStock';
+import { ROT_HINT, ROT_LABEL, loadStockFiles, useRotation, type Rot, type RotRow } from '../data/rotation';
 
 type Group = 'ALL' | 'CENTRAL' | 'LUQUE' | 'FACTORY' | 'OTHER';
 const GROUPS: Group[] = ['ALL', 'CENTRAL', 'LUQUE', 'FACTORY', 'OTHER'];
@@ -32,6 +30,8 @@ export function StockSourcePage() {
   const rows = useMemo(() => snap?.rows ?? [], [snap]);
   /** rotación por almacén|material (solo LDAL, LDLQ y LDFA tienen análisis) */
   const rIdx = useMemo(() => { const m = new Map<string, Rot>(); if (rot) for (const r of rot.rows) m.set(`${r.code}|${r.material}`, r.rot); return m; }, [rot]);
+  /** fila del análisis por almacén y material: ventas, cobertura, precio y sobrestock de cada material */
+  const rRow = useMemo(() => { const m = new Map<string, RotRow>(); if (rot) for (const r of rot.rows) m.set(`${r.code}|${r.material}`, r); return m; }, [rot]);
 
   const [group, setGroup] = useState<Group>('ALL');
   const [rf, setRf] = useState<'ALL' | Rot>('ALL');
@@ -100,10 +100,6 @@ export function StockSourcePage() {
       </div>
       {(error || rotErr) && <div role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-[12px] font-semibold text-red-700 ring-1 ring-red-200">{error || rotErr}</div>}
 
-      {/* tablero comparativo de los tres almacenes (pedido del usuario: el resumen también en Stock); una fila filtra ese almacén */}
-      <SiteScoreboard active={({ CENTRAL: 'CEN', LUQUE: 'LSB', FACTORY: 'FAB' } as Record<string, ErpSite>)[group] ?? null}
-        onPick={x => { const g = ({ CEN: 'CENTRAL', LSB: 'LUQUE', FAB: 'FACTORY' } as const)[x]; setGroup(group === g ? 'ALL' : g); setStorageCode(''); setUnit(''); }} />
-
       {/* filtros: almacén y rotación como chips con su porcentaje · código · unidad · búsqueda */}
       <div data-anim className="flex flex-wrap items-center justify-center gap-2">
         <div ref={gPill as React.RefObject<HTMLDivElement>} className="relative flex items-center gap-0.5 rounded-[14px] p-1 bg-white ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)]">
@@ -123,24 +119,27 @@ export function StockSourcePage() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1080px] text-[12.5px]">
             <thead className="bg-brand-50 text-left text-[10px] font-bold uppercase tracking-[0.12em] text-brand-700/75">
-              <tr><th className="py-3 pl-5 pr-3">Código</th><th className="px-3 py-3">Descripción</th><th className="px-3 py-3">Almacén</th><th className="px-3 py-3">Lote</th>
+              <tr><th className="py-3 pl-5 pr-3">Código</th><th className="px-3 py-3">Descripción</th><th className="px-3 py-3">Almacén</th>
                 <th className="px-3 py-3 text-right">Libre utilización</th><th className="px-3 py-3 text-right">Disponible</th><th className="px-3 py-3 text-right">Bloqueado</th>
-                {rot && <th className="px-3 py-3">Rotación</th>}<th className="py-3 pl-3 pr-5">Estado SAP</th></tr>
+                {rot && <><th className="px-3 py-3">Rotación</th><th className="px-3 py-3 text-right" title="Ventas netas del período, en unidades">Ventas</th><th className="px-3 py-3 text-right" title="Días de venta que cubre el stock al ritmo del período">Cobertura</th>
+                  <th className="px-3 py-3 text-right" title="Libre utilización × precio de venta del período">Valor</th><th className="py-3 pl-3 pr-5 text-right" title="Stock de más de 90 días de venta, a precio de venta">Sobrestock</th></>}</tr>
             </thead>
             <tbody ref={body} className="divide-y divide-ink-100">
-              {pageRows.map(r => { const g = groupOf(r.storageCode); const sap = sapStatus(r.status);
+              {pageRows.map(r => { const g = groupOf(r.storageCode); const x = rRow.get(`${r.storageCode}|${r.material}`); const val = x?.price != null ? (r.free ?? 0) * x.price : null;
                 return <tr key={r.sourceRow} className="transition-colors hover:bg-brand-50/50">
                   <td className="whitespace-nowrap py-2.5 pl-5 pr-3"><span className="text-[12px] font-semibold tabular-nums text-brand-700">{r.material}</span></td>
                   <td className="px-3 py-2.5"><div className="max-w-[380px] truncate font-medium text-ink-700" title={r.description}>{r.description || '—'}</div></td>
                   <td className="whitespace-nowrap px-3 py-2.5"><span className={`inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11px] font-bold ring-1 ${g === 'OTHER' ? 'bg-ink-50 text-ink-600 ring-ink-200' : 'bg-brand-50 text-brand-700 ring-brand-100'}`}>{g === 'OTHER' ? r.storageCode : groupName(g)}</span></td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-[11.5px] text-ink-500">{r.lot || '—'}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-right"><span className="font-semibold tabular-nums text-brand-800">{qty(r.free)}</span> <span className="text-[11px] text-ink-400">{r.unit}</span></td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-ink-500">{qty(r.available)}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-right">{(r.blocked ?? 0) > 0 ? <span className="rounded-md bg-red-50 px-1.5 py-0.5 text-[11.5px] font-bold tabular-nums text-red-700 ring-1 ring-red-200">{qty(r.blocked)}</span> : <span className="text-ink-300">0</span>}</td>
-                  {rot && <td className="whitespace-nowrap px-3 py-2.5"><RotChip rot={rIdx.get(`${r.storageCode}|${r.material}`)} /></td>}
-                  <td className="whitespace-nowrap py-2.5 pl-3 pr-5">{sap ? <span title={`Status SAP: ${r.status}`} className="rounded-md bg-ink-50 px-1.5 py-0.5 text-[11px] font-semibold text-ink-600 ring-1 ring-ink-200">{sap}</span> : <span className="text-ink-300">—</span>}</td>
+                  {rot && <><td className="whitespace-nowrap px-3 py-2.5"><RotChip rot={x?.rot} /></td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{x?.sold ? <span className="font-semibold text-brand-800">{qty(x.sold)}</span> : <span className="text-ink-300">—</span>}</td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums text-ink-600">{x?.coverage == null ? <span className="text-ink-300">—</span> : x.coverage >= 999 ? '+999 días' : `${n0(Math.round(x.coverage))} ${Math.round(x.coverage) === 1 ? 'día' : 'días'}`}</td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums" title={val === null ? 'Sin precio: no se vendió en el período' : undefined}>{val === null ? <span className="text-ink-300">—</span> : <span className="font-semibold text-brand-800">{gs(val)}</span>}</td>
+                    <td className="whitespace-nowrap py-2.5 pl-3 pr-5 text-right tabular-nums">{x?.excessValue ? <span className="font-semibold text-amber-700">{gs(x.excessValue)}</span> : <span className="text-ink-300">—</span>}</td></>}
                 </tr>; })}
-              {!pageRows.length && <tr><td colSpan={9} className="px-4 py-14 text-center text-[13px] text-ink-400">{!ready ? 'Buscando la última planilla…' : rows.length ? 'Sin resultados para esos filtros.' : 'Cargá STOCK.XLSX y Analisis_Stock_Rotacion con el botón de arriba.'}</td></tr>}
+              {!pageRows.length && <tr><td colSpan={rot ? 11 : 6} className="px-4 py-14 text-center text-[13px] text-ink-400">{!ready ? 'Buscando la última planilla…' : rows.length ? 'Sin resultados para esos filtros.' : 'Cargá STOCK.XLSX y Analisis_Stock_Rotacion con el botón de arriba.'}</td></tr>}
             </tbody>
           </table>
         </div>
