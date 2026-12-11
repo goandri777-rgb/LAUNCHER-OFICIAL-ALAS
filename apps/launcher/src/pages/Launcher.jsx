@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import gsap from 'gsap'
-import { AlertCircle, Home, Plus, X } from 'lucide-react'
+import { Flip } from 'gsap/Flip'
+import { AlertCircle, Home, Plus, RotateCw, X } from 'lucide-react'
 import { useAuth } from '../lib/AuthContext'
 import { useModules } from '../hooks/useModules'
 import { getModuleIcon } from '../data/icons'
@@ -11,6 +12,7 @@ import MobileHub from '../components/MobileHub'
 import ProjectsSidebar from '../components/ProjectsSidebar'
 
 const EASE = [0.16, 1, 0.3, 1]
+gsap.registerPlugin(Flip)
 
 // El saludo cambia con la hora del equipo del usuario.
 function saludoDeLaHora(d = new Date()) {
@@ -48,6 +50,25 @@ function useIsMobile(breakpoint = 820) {
 }
 
 const orderKey = (userId) => `alas.hub.order.${userId}`
+const workspaceSessionKey = (userId) => `alas.workspace.tabs.${userId}`
+
+function loadWorkspaceSession(userId) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(workspaceSessionKey(userId)) ?? 'null')
+    if (!Array.isArray(saved?.keys)) return null
+    return { keys: saved.keys.filter((key) => typeof key === 'string'), active: saved.active }
+  } catch {
+    return null
+  }
+}
+
+function saveWorkspaceSession(userId, session) {
+  try {
+    localStorage.setItem(workspaceSessionKey(userId), JSON.stringify(session))
+  } catch {
+    // Sin almacenamiento solo se pierde la restauración, no la navegación.
+  }
+}
 
 function loadOrder(userId) {
   try {
@@ -80,6 +101,63 @@ function applyOrder(modules, savedKeys) {
   return [...ordered, ...remaining]
 }
 
+// Resorte del indicador de pestaña activa: amortiguación crítica (llega sin
+// rebotar) en ~0,3 s. Se integra en pasos chicos para que sea igual a 60 o 144 Hz.
+const INDICATOR_STIFFNESS = 560
+const INDICATOR_DAMPING = 2 * Math.sqrt(INDICATOR_STIFFNESS)
+const TAB_GAP = 4
+const SLOW_LOAD_MS = 15000
+
+const TAB_STATUS_TEXT = {
+  idle: 'Preparando…',
+  preparing: 'Verificando acceso…',
+  loading: 'Cargando módulo…',
+}
+
+function ModuleLoader({ tab, onRetry, reduceMotion }) {
+  const [slow, setSlow] = useState(false)
+  const Icon = getModuleIcon(tab.moduleKey)
+  const isError = tab.status === 'error'
+
+  useEffect(() => {
+    setSlow(false)
+    if (isError) return undefined
+    const timer = setTimeout(() => setSlow(true), SLOW_LOAD_MS)
+    return () => clearTimeout(timer)
+  }, [tab.status, isError])
+
+  const canRetry = isError || (slow && tab.status === 'loading')
+  return (
+    <motion.div
+      className={`launcher-module-loader${isError ? ' is-error' : ''}`}
+      role="status"
+      exit={{ opacity: 0, scale: 1.01 }}
+      transition={{ duration: reduceMotion ? 0 : 0.32, ease: EASE }}
+    >
+      <div className="launcher-module-loader-mark">
+        {!isError && (
+          <svg className="launcher-module-loader-ring" viewBox="0 0 76 76" aria-hidden="true">
+            <circle cx="38" cy="38" r="35" />
+          </svg>
+        )}
+        {isError ? <AlertCircle aria-hidden="true" /> : <Icon aria-hidden="true" />}
+      </div>
+      <strong>{tab.title}</strong>
+      <span>
+        {isError
+          ? (tab.error || 'No se pudo abrir el módulo')
+          : slow ? 'Está tardando más de lo normal' : TAB_STATUS_TEXT[tab.status]}
+      </span>
+      {canRetry && (
+        <button type="button" onClick={onRetry}>
+          <RotateCw aria-hidden="true" />
+          Reintentar
+        </button>
+      )}
+    </motion.div>
+  )
+}
+
 export default function Launcher() {
   const { profile, loading: authLoading, signOut, stopEntry } = useAuth()
   const { modules, loading: modulesLoading, openModule } = useModules()
@@ -87,7 +165,6 @@ export default function Launcher() {
   const reduceMotion = useReducedMotion()
 
   const [isExiting, setIsExiting] = useState(false)
-  const [pendingOpenCount, setPendingOpenCount] = useState(0)
   const [hubEditMode, setHubEditMode] = useState(false)
   const [pendingOrder, setPendingOrder] = useState(null)
   const [hubOrderVersion, setHubOrderVersion] = useState(0)
@@ -95,18 +172,161 @@ export default function Launcher() {
   const [commandOpen, setCommandOpen] = useState(false)
   const [workspaceTabs, setWorkspaceTabs] = useState([])
   const [activeWorkspaceTab, setActiveWorkspaceTab] = useState('home')
+  const [outgoingWorkspaceTab, setOutgoingWorkspaceTab] = useState(null)
   const [draggingWorkspaceTab, setDraggingWorkspaceTab] = useState(null)
   const [workspaceNotice, setWorkspaceNotice] = useState(null)
   const tabSequence = useRef(0)
+  // Las funciones async (abrir, reintentar) leen estas refs: sus closures
+  // quedarían con pestañas viejas después del await.
+  const workspaceTabsRef = useRef(workspaceTabs)
+  const activeTabRef = useRef(activeWorkspaceTab)
+  const reduceMotionRef = useRef(reduceMotion)
+  reduceMotionRef.current = reduceMotion
   const workspaceTabDragRef = useRef(null)
   const suppressWorkspaceTabClickUntil = useRef(0)
   const workspaceTabListRef = useRef(null)
+  const workspaceTabFlipStateRef = useRef(null)
+  const workspaceTabFlipTweenRef = useRef(null)
+  const pendingWorkspaceTabEnterRef = useRef(null)
+  const enteringWorkspaceTweens = useRef(new Map())
+  const workspacePanelTransitionRef = useRef(null)
   const openingModules = useRef(new Set())
   const closingWorkspaceTabs = useRef(new Set())
   const closingWorkspaceTweens = useRef(new Map())
   const workspaceNavRef = useRef(null)
   const workspacePanelRef = useRef(null)
   const newModuleIconRef = useRef(null)
+  const indicatorRef = useRef(null)
+  const indicatorMotion = useRef({ x: 0, w: 0, vx: 0, vw: 0, ready: false, raf: 0, last: 0, awakeUntil: 0 })
+
+  const commitTabs = useCallback((updater) => {
+    const current = workspaceTabsRef.current
+    const next = updater(current)
+    if (next === current) return
+    workspaceTabsRef.current = next
+    setWorkspaceTabs(next)
+  }, [])
+
+  const updateTab = useCallback((id, patch) => {
+    commitTabs((tabs) => {
+      const index = tabs.findIndex((tab) => tab.id === id)
+      if (index < 0) return tabs
+      const tab = tabs[index]
+      if (Object.keys(patch).every((key) => tab[key] === patch[key])) return tabs
+      const next = [...tabs]
+      next[index] = { ...tab, ...patch }
+      return next
+    })
+  }, [commitTabs])
+
+  const isTabAlive = (id) => (
+    workspaceTabsRef.current.some((tab) => tab.id === id) && !closingWorkspaceTabs.current.has(id)
+  )
+
+  // ── Indicador de pestaña activa ────────────────────────────────────────
+  // Una sola superficie clara que viaja entre pestañas. Sigue al destino cada
+  // cuadro mientras está despierto, así acompaña sin código extra al reordenar,
+  // al cerrar (las vecinas se corren), al abrir (la pestaña crece) y al scroll.
+  const measureIndicatorTarget = useCallback(() => {
+    const nav = workspaceNavRef.current
+    if (!nav) return null
+    const navLeft = nav.getBoundingClientRect().left
+    const activeId = activeTabRef.current
+    if (activeId === 'home') {
+      const home = nav.querySelector('.launcher-home-tab')
+      if (!home) return null
+      const rect = home.getBoundingClientRect()
+      return { x: rect.left - navLeft, w: rect.width }
+    }
+    const list = workspaceTabListRef.current
+    const item = list?.querySelector(`[data-workspace-tab-id="${activeId}"]`)
+    if (!item) return null
+    const rect = item.getBoundingClientRect()
+    const listRect = list.getBoundingClientRect()
+    // Recortado a la zona visible de la lista: si la pestaña quedó medio
+    // escondida por el scroll, la superficie no se sale por debajo de Inicio.
+    const left = Math.max(rect.left, listRect.left)
+    const right = Math.min(rect.right, listRect.right)
+    return { x: left - navLeft, w: Math.max(0, right - left) }
+  }, [])
+
+  const stepIndicator = useCallback((now) => {
+    const motionState = indicatorMotion.current
+    motionState.raf = 0
+    const element = indicatorRef.current
+    if (!element) return
+    const target = measureIndicatorTarget()
+    if (target) {
+      if (!motionState.ready || reduceMotionRef.current) {
+        motionState.x = target.x
+        motionState.w = target.w
+        motionState.vx = 0
+        motionState.vw = 0
+        motionState.ready = true
+      } else {
+        let dt = Math.min(0.064, Math.max(0, (now - motionState.last) / 1000))
+        while (dt > 0) {
+          const h = Math.min(dt, 1 / 240)
+          motionState.vx += (-INDICATOR_STIFFNESS * (motionState.x - target.x) - INDICATOR_DAMPING * motionState.vx) * h
+          motionState.vw += (-INDICATOR_STIFFNESS * (motionState.w - target.w) - INDICATOR_DAMPING * motionState.vw) * h
+          motionState.x += motionState.vx * h
+          motionState.w += motionState.vw * h
+          dt -= h
+        }
+      }
+      const settled = Math.abs(motionState.x - target.x) < 0.2
+        && Math.abs(motionState.w - target.w) < 0.2
+        && Math.abs(motionState.vx) < 3
+        && Math.abs(motionState.vw) < 3
+      if (settled) {
+        motionState.x = target.x
+        motionState.w = target.w
+        motionState.vx = 0
+        motionState.vw = 0
+      }
+      element.style.transform = `translate3d(${motionState.x.toFixed(2)}px,0,0)`
+      element.style.width = `${Math.max(0, motionState.w).toFixed(2)}px`
+      element.style.opacity = ''
+      motionState.last = now
+      if (settled && now >= motionState.awakeUntil) return
+    } else {
+      element.style.opacity = '0'
+      motionState.last = now
+      if (now >= motionState.awakeUntil) return
+    }
+    motionState.raf = requestAnimationFrame(stepIndicator)
+  }, [measureIndicatorTarget])
+
+  const kickIndicator = useCallback((awakeMs = 300) => {
+    const motionState = indicatorMotion.current
+    const now = performance.now()
+    motionState.awakeUntil = Math.max(motionState.awakeUntil, now + awakeMs)
+    if (!motionState.raf) {
+      motionState.last = now
+      motionState.raf = requestAnimationFrame(stepIndicator)
+    }
+  }, [stepIndicator])
+
+  const activateWorkspaceTab = useCallback((nextId) => {
+    const current = activeTabRef.current
+    if (nextId === current) return
+    activeTabRef.current = nextId
+    workspacePanelTransitionRef.current?.kill()
+    workspacePanelTransitionRef.current = null
+    setOutgoingWorkspaceTab(reduceMotion ? null : current)
+    setActiveWorkspaceTab(nextId)
+  }, [reduceMotion])
+
+  const captureWorkspaceTabLayout = useCallback(() => {
+    const list = workspaceTabListRef.current
+    const items = list?.querySelectorAll('.launcher-workspace-tab-item[data-workspace-tab-id]')
+    if (!items?.length || reduceMotion) return
+    if (workspaceTabFlipTweenRef.current) {
+      workspaceTabFlipTweenRef.current.progress(1).kill()
+      workspaceTabFlipTweenRef.current = null
+    }
+    workspaceTabFlipStateRef.current = Flip.getState(items)
+  }, [reduceMotion])
 
   useLayoutEffect(() => {
     const nav = workspaceNavRef.current
@@ -118,51 +338,151 @@ export default function Launcher() {
     return () => tween.revert()
   }, [reduceMotion])
 
-  useLayoutEffect(() => {
-    const selectedTab = workspaceNavRef.current?.querySelector('.launcher-workspace-tab.is-active')
-    if (!selectedTab) return undefined
-
-    const tabList = selectedTab.closest('.launcher-workspace-tab-list')
-    const tabItem = selectedTab.closest('.launcher-workspace-tab-item') || selectedTab
-    if (tabList) {
-      const tabRect = tabItem.getBoundingClientRect()
-      const listRect = tabList.getBoundingClientRect()
-      const scrollRight = tabRect.right - listRect.right
-      const scrollLeft = listRect.left - tabRect.left
-      if (scrollRight > 0) {
-        tabList.scrollTo({ left: tabList.scrollLeft + scrollRight + 8, behavior: reduceMotion ? 'auto' : 'smooth' })
-      } else if (scrollLeft > 0) {
-        tabList.scrollTo({ left: Math.max(0, tabList.scrollLeft - scrollLeft - 8), behavior: reduceMotion ? 'auto' : 'smooth' })
-      }
+  // El indicador se re-sincroniza solo ante cualquier cambio de geometría.
+  useEffect(() => {
+    const nav = workspaceNavRef.current
+    const list = workspaceTabListRef.current
+    if (!nav || !list) return undefined
+    const onScroll = () => kickIndicator(120)
+    list.addEventListener('scroll', onScroll, { passive: true })
+    let observer = null
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(() => kickIndicator(160))
+      observer.observe(nav)
+      observer.observe(list)
+      const home = nav.querySelector('.launcher-home-tab')
+      if (home) observer.observe(home)
     }
-
-    if (reduceMotion) return undefined
-    const tween = gsap.fromTo(selectedTab,
-      { y: 3, scale: 0.99 },
-      { y: 0, scale: 1, duration: 0.22, ease: 'power2.out', clearProps: 'transform' },
-    )
-    return () => tween.revert()
-  }, [activeWorkspaceTab, reduceMotion])
+    document.fonts?.ready?.then(() => kickIndicator(160))
+    kickIndicator(0)
+    const motionState = indicatorMotion.current
+    return () => {
+      list.removeEventListener('scroll', onScroll)
+      observer?.disconnect()
+      if (motionState.raf) cancelAnimationFrame(motionState.raf)
+      motionState.raf = 0
+    }
+  }, [kickIndicator])
 
   useLayoutEffect(() => {
-    const activeContent = workspacePanelRef.current?.querySelector('[data-workspace-active="true"]')
-    if (!activeContent || reduceMotion) return undefined
-    const tween = gsap.fromTo(activeContent,
-      { autoAlpha: 0, y: 7 },
-      {
-        autoAlpha: 1,
-        y: 0,
+    kickIndicator(480)
+    const selectedTab = workspaceNavRef.current?.querySelector('.launcher-workspace-tab.is-active')
+    const tabList = selectedTab?.closest('.launcher-workspace-tab-list')
+    if (!tabList) return
+    const tabItem = selectedTab.closest('.launcher-workspace-tab-item') || selectedTab
+    const tabRect = tabItem.getBoundingClientRect()
+    const listRect = tabList.getBoundingClientRect()
+    const scrollRight = tabRect.right - listRect.right
+    const scrollLeft = listRect.left - tabRect.left
+    if (scrollRight > 0) {
+      tabList.scrollTo({ left: tabList.scrollLeft + scrollRight + 8, behavior: reduceMotion ? 'auto' : 'smooth' })
+    } else if (scrollLeft > 0) {
+      tabList.scrollTo({ left: Math.max(0, tabList.scrollLeft - scrollLeft - 8), behavior: reduceMotion ? 'auto' : 'smooth' })
+    }
+  }, [activeWorkspaceTab, kickIndicator, reduceMotion])
+
+  // Reordenar (Flip) y abrir (la pestaña crece desde ancho 0 y empuja al "+").
+  // Sin cleanup a propósito: un cambio de estado (p. ej. "cargando" → "lista")
+  // a mitad de animación no debe cortarla y dejar la pestaña a medio ancho.
+  useLayoutEffect(() => {
+    const list = workspaceTabListRef.current
+    const flipState = workspaceTabFlipStateRef.current
+    const enteringId = pendingWorkspaceTabEnterRef.current
+    workspaceTabFlipStateRef.current = null
+    pendingWorkspaceTabEnterRef.current = null
+    kickIndicator(480)
+    if (reduceMotion) return
+
+    if (flipState) {
+      workspaceTabFlipTweenRef.current = Flip.from(flipState, {
         duration: 0.3,
         ease: 'power3.out',
-        clearProps: 'opacity,visibility,transform',
+        absolute: false,
+        scale: false,
+        prune: true,
+      })
+    }
+
+    const enteringTab = enteringId
+      ? list?.querySelector(`[data-workspace-tab-id="${enteringId}"]`)
+      : null
+    if (enteringTab) {
+      const width = enteringTab.offsetWidth
+      enteringTab.classList.add('is-entering')
+      const tween = gsap.fromTo(enteringTab,
+        { width: 0, autoAlpha: 0, marginRight: -TAB_GAP },
+        {
+          width,
+          autoAlpha: 1,
+          marginRight: 0,
+          duration: 0.34,
+          ease: 'power3.out',
+          onComplete: () => {
+            enteringWorkspaceTweens.current.delete(enteringId)
+            enteringTab.classList.remove('is-entering')
+            gsap.set(enteringTab, { clearProps: 'width,opacity,visibility,marginRight' })
+            kickIndicator(120)
+          },
+        },
+      )
+      enteringWorkspaceTweens.current.set(enteringId, tween)
+    }
+  }, [workspaceTabs, kickIndicator, reduceMotion])
+
+  useLayoutEffect(() => {
+    if (outgoingWorkspaceTab === null) return undefined
+    const stage = workspacePanelRef.current
+    if (!stage) return undefined
+
+    const panels = Array.from(stage.querySelectorAll('[data-workspace-panel-id]'))
+    const outgoing = panels.find((panel) => panel.dataset.workspacePanelId === outgoingWorkspaceTab)
+    const incoming = panels.find((panel) => panel.dataset.workspacePanelId === activeWorkspaceTab)
+    if (!incoming || reduceMotion) {
+      setOutgoingWorkspaceTab(null)
+      return undefined
+    }
+
+    const animatedPanels = [outgoing, incoming].filter(Boolean)
+    const layerFor = (panel) => panel.dataset.workspacePanelId === 'home'
+      ? panel.closest('.launcher-home-panel')
+      : panel
+    const layers = animatedPanels.map(layerFor).filter(Boolean)
+    gsap.killTweensOf([...animatedPanels, ...layers])
+    gsap.set(animatedPanels, { clearProps: 'opacity,visibility,transform' })
+    gsap.set(layers, { clearProps: 'zIndex,pointerEvents' })
+    gsap.set(layerFor(incoming), { zIndex: 2, pointerEvents: 'auto' })
+    if (outgoing && outgoing !== incoming) gsap.set(layerFor(outgoing), { zIndex: 1, pointerEvents: 'none' })
+
+    const timeline = gsap.timeline({
+      onComplete: () => {
+        gsap.set(animatedPanels, { clearProps: 'opacity,visibility,transform' })
+        gsap.set(layers, { clearProps: 'zIndex,pointerEvents' })
+        setOutgoingWorkspaceTab(null)
       },
+    })
+    if (outgoing && outgoing !== incoming) {
+      timeline.to(outgoing, { autoAlpha: 0, y: -5, scale: 0.998, duration: 0.19, ease: 'power2.in' }, 0)
+    }
+    timeline.fromTo(incoming,
+      { autoAlpha: 0, y: 7, scale: 0.998 },
+      { autoAlpha: 1, y: 0, scale: 1, duration: 0.25, ease: 'power3.out' },
+      0,
     )
-    return () => tween.revert()
-  }, [activeWorkspaceTab, reduceMotion])
+    workspacePanelTransitionRef.current = timeline
+    return () => {
+      timeline.kill()
+      if (workspacePanelTransitionRef.current === timeline) workspacePanelTransitionRef.current = null
+    }
+  }, [activeWorkspaceTab, outgoingWorkspaceTab, reduceMotion])
 
   useEffect(() => () => {
     closingWorkspaceTweens.current.forEach((tween) => tween.kill())
     closingWorkspaceTweens.current.clear()
+    enteringWorkspaceTweens.current.forEach((tween) => tween.kill())
+    enteringWorkspaceTweens.current.clear()
+    workspaceTabFlipTweenRef.current?.kill()
+    workspacePanelTransitionRef.current?.kill()
+    document.body.classList.remove('launcher-workspace-reordering')
   }, [])
 
   useEffect(() => {
@@ -196,106 +516,218 @@ export default function Launcher() {
     setPendingOrder(null)
   }
 
+  const closeWorkspaceTab = useCallback((id, preferredNextId) => {
+    const tabs = workspaceTabsRef.current
+    const closingIndex = tabs.findIndex((tab) => tab.id === id)
+    if (closingIndex < 0) return
+    if (activeTabRef.current === id || preferredNextId) {
+      const isOpen = (tab) => tab.id !== id && !closingWorkspaceTabs.current.has(tab.id)
+      const previousTab = tabs.slice(0, closingIndex).reverse().find(isOpen)
+      const nextTab = tabs.slice(closingIndex + 1).find(isOpen)
+      activateWorkspaceTab(preferredNextId || previousTab?.id || nextTab?.id || 'home')
+    }
+    if (closingWorkspaceTabs.current.has(id)) return
+
+    const tabElement = workspaceTabListRef.current?.querySelector(`[data-workspace-tab-id="${id}"]`)
+    const finishClose = () => {
+      closingWorkspaceTweens.current.delete(id)
+      closingWorkspaceTabs.current.delete(id)
+      commitTabs((current) => current.filter((tab) => tab.id !== id))
+    }
+
+    enteringWorkspaceTweens.current.get(id)?.kill()
+    enteringWorkspaceTweens.current.delete(id)
+    if (!tabElement || reduceMotion) {
+      finishClose()
+      return
+    }
+
+    // Un solo movimiento: la pestaña se angosta hasta 0 y las vecinas se
+    // corren en el mismo tiempo (antes era desvanecer y después acomodar).
+    closingWorkspaceTabs.current.add(id)
+    tabElement.classList.remove('is-entering')
+    tabElement.classList.add('is-closing')
+    kickIndicator(420)
+    const tween = gsap.to(tabElement, {
+      width: 0,
+      paddingRight: 0,
+      marginRight: -TAB_GAP,
+      autoAlpha: 0,
+      duration: 0.26,
+      ease: 'power3.inOut',
+      overwrite: true,
+      onComplete: finishClose,
+    })
+    closingWorkspaceTweens.current.set(id, tween)
+  }, [activateWorkspaceTab, commitTabs, kickIndicator, reduceMotion])
+
+  // Pide el token SSO y arma la dirección del módulo. No toca pestañas.
+  const requestModuleSource = useCallback(async (key) => {
+    try {
+      const result = await openModule(key)
+      if (!result?.ok) return { ok: false, reason: result?.reason || 'No se pudo abrir el módulo' }
+      if (!result.url) return { ok: false, reason: 'El módulo no devolvió una dirección válida' }
+      const destination = new URL(result.url)
+      if (result.token) destination.searchParams.set('alas_token', result.token)
+      return { ...result, ok: true, src: destination.toString() }
+    } catch {
+      return { ok: false, reason: 'No se pudo preparar el módulo. Revisá la conexión e intentá de nuevo.' }
+    }
+  }, [openModule])
+
   const handleOpenModule = useCallback(async (key) => {
     setCommandOpen(false)
-    const existingTab = workspaceTabs.find((tab) => tab.moduleKey === key)
+    const existingTab = workspaceTabsRef.current.find((tab) => tab.moduleKey === key)
     if (existingTab) {
       const closingTween = closingWorkspaceTweens.current.get(existingTab.id)
       if (closingTween) {
         closingTween.kill()
         closingWorkspaceTweens.current.delete(existingTab.id)
         closingWorkspaceTabs.current.delete(existingTab.id)
-        const tabElement = workspaceNavRef.current?.querySelector(`[data-workspace-tab-id="${existingTab.id}"]`)
-        if (tabElement) gsap.set(tabElement, { clearProps: 'opacity,visibility,transform' })
+        const tabElement = workspaceTabListRef.current?.querySelector(`[data-workspace-tab-id="${existingTab.id}"]`)
+        if (tabElement) {
+          tabElement.classList.remove('is-closing')
+          gsap.set(tabElement, { clearProps: 'opacity,visibility,transform,width,paddingRight,marginRight' })
+        }
       }
-      setActiveWorkspaceTab(existingTab.id)
+      activateWorkspaceTab(existingTab.id)
       return { ok: true, keepLauncherOpen: true }
     }
     if (openingModules.current.has(key)) return { ok: false, reason: 'Este módulo ya se está preparando' }
 
+    // La pestaña aparece al instante, con spinner, mientras se autoriza el
+    // acceso: el clic tiene respuesta inmediata aunque el SSO tarde.
+    const module = modules.find((item) => item.key === key)
+    const id = `module-${++tabSequence.current}`
+    const openerId = activeTabRef.current
     openingModules.current.add(key)
-    setPendingOpenCount((count) => count + 1)
-    try {
-      const result = await openModule(key)
-      if (!result?.ok) {
-        const reason = result?.reason || 'No se pudo abrir el módulo'
-        setWorkspaceNotice({ message: reason })
-        return result || { ok: false, reason }
-      }
-      if (!result.url) {
-        const reason = 'El módulo no devolvió una dirección válida'
-        setWorkspaceNotice({ message: reason })
-        return { ok: false, reason }
-      }
+    pendingWorkspaceTabEnterRef.current = id
+    commitTabs((tabs) => [...tabs, {
+      id,
+      moduleKey: key,
+      title: module?.name || key,
+      src: null,
+      status: 'preparing',
+      error: null,
+    }])
+    activateWorkspaceTab(id)
 
-      const module = modules.find((item) => item.key === key)
-      const destination = new URL(result.url)
-      if (result.token) destination.searchParams.set('alas_token', result.token)
-      const id = `module-${++tabSequence.current}`
-      setWorkspaceTabs((tabs) => [...tabs, {
-        id,
-        moduleKey: key,
-        title: module?.name || key,
-        src: destination.toString(),
-      }])
-      setActiveWorkspaceTab(id)
+    try {
+      const result = await requestModuleSource(key)
+      if (!isTabAlive(id)) return { ok: true, keepLauncherOpen: true }
+      if (!result.ok) {
+        setWorkspaceNotice({ message: result.reason })
+        const openerExists = openerId === 'home' || isTabAlive(openerId)
+        closeWorkspaceTab(id, activeTabRef.current === id && openerExists ? openerId : undefined)
+        return result
+      }
+      updateTab(id, { src: result.src, status: 'loading', error: null })
       return { ...result, keepLauncherOpen: true }
-    } catch {
-      const reason = 'No se pudo preparar el módulo. Revisá la conexión e intentá de nuevo.'
-      setWorkspaceNotice({ message: reason })
-      return { ok: false, reason }
     } finally {
       openingModules.current.delete(key)
-      setPendingOpenCount((count) => Math.max(0, count - 1))
     }
-  }, [modules, openModule, workspaceTabs])
+  }, [activateWorkspaceTab, closeWorkspaceTab, commitTabs, modules, requestModuleSource, updateTab])
 
-  const closeWorkspaceTab = useCallback((id) => {
-    const closingIndex = workspaceTabs.findIndex((tab) => tab.id === id)
-    if (activeWorkspaceTab === id) {
-      const nextTab = workspaceTabs[closingIndex - 1] || workspaceTabs[closingIndex + 1]
-      setActiveWorkspaceTab(nextTab?.id || 'home')
+  // Pide un token nuevo y (re)carga el módulo en la misma pestaña. Sirve para
+  // "Reintentar" y para despertar una pestaña restaurada al activarla.
+  const loadWorkspaceTab = useCallback(async (id) => {
+    const tab = workspaceTabsRef.current.find((item) => item.id === id)
+    if (!tab || openingModules.current.has(tab.moduleKey)) return
+    openingModules.current.add(tab.moduleKey)
+    updateTab(id, { src: null, status: 'preparing', error: null })
+    try {
+      const result = await requestModuleSource(tab.moduleKey)
+      if (!isTabAlive(id)) return
+      if (result.ok) updateTab(id, { src: result.src, status: 'loading', error: null })
+      else updateTab(id, { status: 'error', error: result.reason })
+    } finally {
+      openingModules.current.delete(tab.moduleKey)
     }
-    if (closingWorkspaceTabs.current.has(id)) return
+  }, [requestModuleSource, updateTab])
 
-    const tabElement = workspaceNavRef.current?.querySelector(`[data-workspace-tab-id="${id}"]`)
-    const finishClose = () => {
-      closingWorkspaceTweens.current.delete(id)
-      closingWorkspaceTabs.current.delete(id)
-      setWorkspaceTabs((tabs) => tabs.filter((tab) => tab.id !== id))
-    }
+  // ── Restaurar pestañas ─────────────────────────────────────────────────
+  // Se guardan solo las claves de los módulos abiertos y cuál estaba activo.
+  // Nunca la dirección ni el token: al volver se pide un token nuevo.
+  const tabsRestoredRef = useRef(false)
+  const [restoredTabsCount, setRestoredTabsCount] = useState(0)
 
-    if (!tabElement || reduceMotion) {
-      finishClose()
-      return
-    }
+  useEffect(() => {
+    if (tabsRestoredRef.current || modulesLoading || authLoading || !profile?.id) return
+    tabsRestoredRef.current = true
+    const saved = loadWorkspaceSession(profile.id)
+    if (!saved?.keys?.length) return
+    const openable = new Map(modules
+      .filter((module) => !module.is_blocked && module.is_active !== false)
+      .map((module) => [module.key, module]))
+    const keys = [...new Set(saved.keys)].filter((key) => openable.has(key))
+    if (!keys.length || workspaceTabsRef.current.length) return
 
-    closingWorkspaceTabs.current.add(id)
-    const tween = gsap.to(tabElement, {
-      autoAlpha: 0,
-      scaleX: 0.92,
-      transformOrigin: 'left center',
-      duration: 0.17,
-      ease: 'power2.in',
-      onComplete: finishClose,
+    // Las pestañas vuelven "dormidas": se ven en la barra, pero el módulo
+    // se autoriza y se carga recién cuando se activa (como Chrome).
+    const restored = keys.map((key) => ({
+      id: `module-${++tabSequence.current}`,
+      moduleKey: key,
+      title: openable.get(key).name || key,
+      src: null,
+      status: 'idle',
+      error: null,
+    }))
+    commitTabs(() => restored)
+    const activeTab = restored.find((tab) => tab.moduleKey === saved.active)
+    if (activeTab) activateWorkspaceTab(activeTab.id)
+    setRestoredTabsCount(restored.length)
+  }, [activateWorkspaceTab, authLoading, commitTabs, modules, modulesLoading, profile?.id])
+
+  // Entrada suave de las pestañas restauradas, en cascada.
+  useLayoutEffect(() => {
+    if (!restoredTabsCount || reduceMotion) return undefined
+    const items = workspaceTabListRef.current?.querySelectorAll('.launcher-workspace-tab-item')
+    if (!items?.length) return undefined
+    const tween = gsap.fromTo(items,
+      { autoAlpha: 0, y: 6 },
+      {
+        autoAlpha: 1,
+        y: 0,
+        duration: 0.32,
+        ease: 'power3.out',
+        stagger: 0.045,
+        delay: 0.12,
+        clearProps: 'opacity,visibility,transform',
+        onComplete: () => kickIndicator(120),
+      },
+    )
+    return () => tween.progress(1).kill()
+  }, [restoredTabsCount, kickIndicator, reduceMotion])
+
+  useEffect(() => {
+    if (!tabsRestoredRef.current || !profile?.id) return
+    const activeTab = workspaceTabs.find((tab) => tab.id === activeWorkspaceTab)
+    saveWorkspaceSession(profile.id, {
+      keys: workspaceTabs.map((tab) => tab.moduleKey),
+      active: activeTab?.moduleKey || 'home',
     })
-    closingWorkspaceTweens.current.set(id, tween)
-  }, [activeWorkspaceTab, reduceMotion, workspaceTabs])
+  }, [workspaceTabs, activeWorkspaceTab, profile?.id])
+
+  // Una pestaña dormida se despierta al activarla.
+  useEffect(() => {
+    const activeTab = workspaceTabs.find((tab) => tab.id === activeWorkspaceTab)
+    if (activeTab?.status === 'idle') loadWorkspaceTab(activeTab.id)
+  }, [activeWorkspaceTab, workspaceTabs, loadWorkspaceTab])
 
   const moveWorkspaceTab = useCallback((draggedId, targetId, afterTarget) => {
     if (draggedId === targetId) return
-    setWorkspaceTabs((tabs) => {
-      const fromIndex = tabs.findIndex((tab) => tab.id === draggedId)
-      if (fromIndex < 0) return tabs
-      const next = [...tabs]
-      const [draggedTab] = next.splice(fromIndex, 1)
-      const targetIndex = next.findIndex((tab) => tab.id === targetId)
-      if (targetIndex < 0) return tabs
-      next.splice(targetIndex + (afterTarget ? 1 : 0), 0, draggedTab)
-      if (next.every((tab, index) => tab.id === tabs[index]?.id)) return tabs
-      return next
-    })
-  }, [])
+    const tabs = workspaceTabsRef.current
+    const fromIndex = tabs.findIndex((tab) => tab.id === draggedId)
+    if (fromIndex < 0) return
+    const next = [...tabs]
+    const [draggedTab] = next.splice(fromIndex, 1)
+    const targetIndex = next.findIndex((tab) => tab.id === targetId)
+    if (targetIndex < 0) return
+    next.splice(targetIndex + (afterTarget ? 1 : 0), 0, draggedTab)
+    if (next.every((tab, index) => tab.id === tabs[index]?.id)) return
+    captureWorkspaceTabLayout()
+    commitTabs(() => next)
+  }, [captureWorkspaceTabLayout, commitTabs])
 
   const handleWorkspaceTabPointerDown = useCallback((event, id) => {
     if (event.button !== 0 || event.isPrimary === false || closingWorkspaceTabs.current.has(id)) return
@@ -337,7 +769,6 @@ export default function Launcher() {
         if (Math.abs(dx) < 5 || Math.abs(dx) < Math.abs(dy) * 1.15) return
         drag.dragging = true
         setDraggingWorkspaceTab(drag.id)
-        setActiveWorkspaceTab(drag.id)
         document.body.classList.add('launcher-workspace-reordering')
       }
 
@@ -381,7 +812,7 @@ export default function Launcher() {
   }, [moveWorkspaceTab])
 
   const handleChooseModule = () => {
-    setActiveWorkspaceTab('home')
+    activateWorkspaceTab('home')
     if (reduceMotion || !newModuleIconRef.current) return
     gsap.killTweensOf(newModuleIconRef.current)
     gsap.fromTo(newModuleIconRef.current,
@@ -391,17 +822,24 @@ export default function Launcher() {
   }
 
   const handleModuleFrameLoad = useCallback((event, id) => {
+    updateTab(id, { status: 'ready', error: null })
     // Los módulos ya envían de vuelta al Launcher al cerrar sesión. Si esa
     // navegación ocurre dentro del iframe, detectamos el retorno same-origin
     // y mostramos Inicio en la ventana principal.
     try {
       if (event.currentTarget.contentWindow.location.origin !== window.location.origin) return
-      setWorkspaceTabs((tabs) => tabs.filter((tab) => tab.id !== id))
-      setActiveWorkspaceTab('home')
+      closeWorkspaceTab(id, 'home')
     } catch {
       // El documento del módulo es cross-origin durante su uso normal.
     }
-  }, [])
+  }, [closeWorkspaceTab, updateTab])
+
+  // Clic con la rueda del mouse cierra la pestaña, como en el navegador.
+  const handleWorkspaceTabAuxClick = (event, id) => {
+    if (event.button !== 1) return
+    event.preventDefault()
+    closeWorkspaceTab(id)
+  }
 
   // Sin y:0 el contenedor se quedaba 10 px abajo (el valor de 'initial') y el
   // alto 100% terminaba 10 px fuera de la pantalla.
@@ -433,11 +871,12 @@ export default function Launcher() {
         style={{ position: 'relative', zIndex: 1 }}
       >
         <nav ref={workspaceNavRef} className="launcher-workspace-tabs" aria-label="Pestañas de ALAS">
+          <span ref={indicatorRef} className="launcher-workspace-tab-indicator" aria-hidden="true" />
           <button
             type="button"
             aria-current={activeWorkspaceTab === 'home' ? 'page' : undefined}
             className={`launcher-workspace-tab launcher-home-tab${activeWorkspaceTab === 'home' ? ' is-active' : ''}`}
-            onClick={() => setActiveWorkspaceTab('home')}
+            onClick={() => activateWorkspaceTab('home')}
           >
             <Home aria-hidden="true" />
             <span>Inicio</span>
@@ -447,19 +886,25 @@ export default function Launcher() {
             {workspaceTabs.map((tab) => {
               const ModuleIcon = getModuleIcon(tab.moduleKey)
               const isActive = activeWorkspaceTab === tab.id
+              const isBusy = tab.status === 'preparing' || tab.status === 'loading'
+              const statusText = tab.status === 'error'
+                ? ' · No se pudo abrir'
+                : tab.status === 'idle' ? ' · Se carga al abrirla'
+                  : isBusy ? ` · ${TAB_STATUS_TEXT[tab.status]}` : ''
               return (
-                <motion.div
+                <div
                   key={tab.id}
                   data-workspace-tab-id={tab.id}
-                  layout="position"
-                  transition={{ layout: { type: 'spring', stiffness: 520, damping: 38, mass: 0.7 } }}
-                  className={`launcher-workspace-tab-item${isActive ? ' is-active' : ''}${draggingWorkspaceTab === tab.id ? ' is-dragging' : ''}`}
+                  className={`launcher-workspace-tab-item${isActive ? ' is-active' : ''}${tab.status === 'idle' ? ' is-idle' : ''}${draggingWorkspaceTab === tab.id ? ' is-dragging' : ''}`}
+                  onMouseDown={(event) => { if (event.button === 1) event.preventDefault() }}
+                  onAuxClick={(event) => handleWorkspaceTabAuxClick(event, tab.id)}
                 >
                   <button
                     type="button"
                     aria-current={isActive ? 'page' : undefined}
+                    aria-busy={isBusy || undefined}
                     className={`launcher-workspace-tab${isActive ? ' is-active' : ''}`}
-                    title={`${tab.title} · Mantén y arrastra para reordenar`}
+                    title={`${tab.title}${statusText} · Arrastrá para reordenar · Clic con la rueda para cerrar`}
                     draggable={false}
                     onPointerDown={(event) => handleWorkspaceTabPointerDown(event, tab.id)}
                     onClick={(event) => {
@@ -467,10 +912,16 @@ export default function Launcher() {
                         event.preventDefault()
                         return
                       }
-                      if (!closingWorkspaceTabs.current.has(tab.id)) setActiveWorkspaceTab(tab.id)
+                      if (!closingWorkspaceTabs.current.has(tab.id)) activateWorkspaceTab(tab.id)
                     }}
                   >
-                    <ModuleIcon aria-hidden="true" />
+                    {isBusy ? (
+                      <i className="launcher-workspace-tab-spinner" aria-hidden="true" />
+                    ) : tab.status === 'error' ? (
+                      <AlertCircle className="launcher-workspace-tab-error" aria-hidden="true" />
+                    ) : (
+                      <ModuleIcon aria-hidden="true" />
+                    )}
                     <span>{tab.title}</span>
                   </button>
                   <button
@@ -489,7 +940,7 @@ export default function Launcher() {
                   >
                     <X aria-hidden="true" />
                   </button>
-                </motion.div>
+                </div>
               )
             })}
           </div>
@@ -509,7 +960,7 @@ export default function Launcher() {
         <div ref={workspacePanelRef} className="launcher-workspace-panel">
           <motion.div
             className="launcher-home-panel"
-            style={{ display: activeWorkspaceTab === 'home' ? 'block' : 'none' }}
+            style={{ display: activeWorkspaceTab === 'home' || outgoingWorkspaceTab === 'home' ? 'block' : 'none' }}
             initial={reduceMotion ? false : { opacity: 0, y: 10, scale: 0.985 }}
             animate={exitState}
             transition={{
@@ -522,6 +973,7 @@ export default function Launcher() {
           >
             <div
               className="launcher-workspace-home-content"
+              data-workspace-panel-id="home"
               data-workspace-active={activeWorkspaceTab === 'home'}
             >
               {isMobile ? (
@@ -609,36 +1061,39 @@ export default function Launcher() {
           </motion.div>
 
           {workspaceTabs.map((tab) => (
-            <iframe
+            <div
               key={tab.id}
-              className="launcher-module-frame"
+              className="launcher-module-pane"
+              data-workspace-panel-id={tab.id}
               data-workspace-active={activeWorkspaceTab === tab.id}
-              title={tab.title}
-              src={tab.src}
-              onLoad={(event) => handleModuleFrameLoad(event, tab.id)}
-              style={{ display: activeWorkspaceTab === tab.id ? 'block' : 'none' }}
-              referrerPolicy="no-referrer"
-              allow="clipboard-read; clipboard-write; fullscreen"
-              allowFullScreen
-            />
+              style={{ display: activeWorkspaceTab === tab.id || outgoingWorkspaceTab === tab.id ? 'block' : 'none' }}
+            >
+              {tab.src && (
+                <iframe
+                  className="launcher-module-frame"
+                  title={tab.title}
+                  src={tab.src}
+                  onLoad={(event) => handleModuleFrameLoad(event, tab.id)}
+                  referrerPolicy="no-referrer"
+                  allow="clipboard-read; clipboard-write; fullscreen"
+                  allowFullScreen
+                />
+              )}
+              <AnimatePresence initial={false}>
+                {tab.status !== 'ready' && (
+                  <ModuleLoader
+                    key="loader"
+                    tab={tab}
+                    reduceMotion={reduceMotion}
+                    onRetry={() => loadWorkspaceTab(tab.id)}
+                  />
+                )}
+              </AnimatePresence>
+            </div>
           ))}
         </div>
       </div>
 
-      <AnimatePresence>
-        {pendingOpenCount > 0 && (
-          <motion.div
-            className="launcher-workspace-loading"
-            role="status"
-            initial={reduceMotion ? false : { opacity: 0, y: 8, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 6, scale: 0.98 }}
-            transition={{ duration: reduceMotion ? 0 : 0.2, ease: EASE }}
-          >
-            Preparando módulo…
-          </motion.div>
-        )}
-      </AnimatePresence>
       <AnimatePresence>
         {workspaceNotice && (
           <motion.div

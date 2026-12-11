@@ -1270,7 +1270,46 @@ body::before {
   padding: 5px 10px 0;
   color: #e9f4fb;
   background: linear-gradient(180deg, #11668f, #0b567e);
-  border-bottom: 1px solid rgba(7, 62, 92, 0.4);
+  isolation: isolate;
+}
+
+/* Línea inferior de la barra. Va debajo del indicador para que la pestaña
+   activa la tape y quede pegada al contenido, como una carpeta. */
+.launcher-workspace-tabs::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 0;
+  height: 1px;
+  background: rgba(7, 62, 92, 0.45);
+  pointer-events: none;
+}
+
+/* Superficie de la pestaña activa: una sola, viaja entre pestañas.
+   Posición y ancho los maneja Launcher.jsx (resorte en requestAnimationFrame). */
+.launcher-workspace-tab-indicator {
+  position: absolute;
+  top: 5px;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  width: 0;
+  background: #f5f8fa;
+  border-radius: 10px 10px 0 0;
+  box-shadow:
+    0 -1px 0 rgba(255, 255, 255, 0.55) inset,
+    0 -2px 10px rgba(0, 32, 53, 0.16);
+  pointer-events: none;
+  will-change: transform, width;
+}
+
+.launcher-workspace-tabs > .launcher-home-tab,
+.launcher-workspace-tab-list,
+.launcher-workspace-new {
+  position: relative;
+  z-index: 2;
 }
 
 .launcher-workspace-tabs button {
@@ -1280,8 +1319,13 @@ body::before {
 
 .launcher-workspace-tabs button:focus-visible {
   z-index: 1;
-  outline: 2px solid #9de4ff;
-  outline-offset: -3px;
+  outline: 2px solid rgba(157, 228, 255, 0.85);
+  outline-offset: -4px;
+}
+
+.launcher-workspace-tab.is-active:focus-visible,
+.launcher-workspace-tab-item.is-active button:focus-visible {
+  outline-color: rgba(17, 102, 143, 0.45);
 }
 
 .launcher-workspace-tab,
@@ -1293,13 +1337,13 @@ body::before {
   justify-content: center;
   gap: 8px;
   padding: 0 14px;
-  color: rgba(240, 249, 255, 0.88);
+  color: rgba(240, 249, 255, 0.86);
   background: transparent;
   border: 0;
-  border-radius: 9px 9px 0 0;
+  border-radius: 10px 10px 0 0;
   cursor: pointer;
   white-space: nowrap;
-  transition: color 180ms ease, background 180ms ease, box-shadow 180ms ease;
+  transition: color 220ms ease, background-color 160ms ease;
 }
 
 .launcher-home-tab,
@@ -1316,8 +1360,6 @@ body::before {
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
-  scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
-  scroll-behavior: smooth;
 }
 
 .launcher-workspace-tab-list::-webkit-scrollbar { display: none; }
@@ -1334,20 +1376,21 @@ body::before {
   overflow: hidden;
   font-size: 12px;
   font-weight: 650;
+  letter-spacing: 0.005em;
   text-overflow: ellipsis;
 }
 
-.launcher-workspace-tab:hover,
-.launcher-workspace-new:hover {
+/* Hover en pestañas inactivas: un velo apenas visible. La activa no cambia
+   (la superficie del indicador ya es su fondo). */
+.launcher-home-tab:not(.is-active):hover,
+.launcher-workspace-tab-item:not(.is-active):hover {
   color: #fff;
-  background: rgba(255, 255, 255, 0.12);
+  background-color: rgba(255, 255, 255, 0.1);
 }
 
 .launcher-workspace-tab.is-active,
-.launcher-workspace-tab-item.is-active .launcher-workspace-tab {
+.launcher-workspace-tab-item.is-active {
   color: #123b52;
-  background: #f5f8fa;
-  box-shadow: 0 -1px 6px rgba(0, 32, 53, 0.13);
 }
 
 .launcher-workspace-tab-item {
@@ -1357,24 +1400,41 @@ body::before {
   height: 38px;
   align-items: center;
   padding-right: 5px;
-  color: rgba(240, 249, 255, 0.9);
+  color: rgba(240, 249, 255, 0.86);
   overflow: hidden;
-  border-radius: 9px 9px 0 0;
-  transform-origin: left center;
-  transition: background 180ms ease, color 180ms ease;
+  border-radius: 10px 10px 0 0;
+  transition: color 220ms ease, background-color 160ms ease;
 }
 
-.launcher-workspace-tab-item.is-active {
-  background: #f5f8fa;
-  color: #244b63;
+.launcher-workspace-tab-item .launcher-workspace-tab {
+  max-width: min(245px, 28vw);
+  padding-right: 5px;
+  padding-left: 12px;
+  color: inherit;
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+/* Al abrir y al cerrar se anima el ancho del contenedor; el contenido mantiene
+   su tamaño y queda recortado, así el texto no se re-acomoda cuadro a cuadro. */
+.launcher-workspace-tab-item.is-entering > *,
+.launcher-workspace-tab-item.is-closing > * {
+  flex-shrink: 0;
+}
+
+.launcher-workspace-tab-item.is-closing {
+  pointer-events: none;
 }
 
 .launcher-workspace-tab-item.is-dragging {
   z-index: 2;
-  opacity: 0.76;
   outline: 2px solid rgba(157, 228, 255, 0.9);
   outline-offset: -2px;
   box-shadow: 0 8px 20px rgba(3, 37, 57, 0.24);
+}
+
+.launcher-workspace-tab-item.is-dragging:not(.is-active) {
+  background-color: rgba(255, 255, 255, 0.16);
 }
 
 .launcher-workspace-tab-item.is-dragging .launcher-workspace-tab {
@@ -1382,26 +1442,15 @@ body::before {
 }
 
 body.launcher-workspace-reordering {
+  cursor: grabbing;
   user-select: none;
   -webkit-user-select: none;
 }
 
-.launcher-workspace-tab-item .launcher-workspace-tab {
-  max-width: min(245px, 28vw);
-  padding-right: 5px;
-  padding-left: 12px;
-  cursor: grab;
-  touch-action: pan-y;
-}
-
-.launcher-workspace-tab-item.is-active .launcher-workspace-tab:hover {
-  background: #f5f8fa;
-}
-
 .launcher-workspace-tab-close {
   display: grid;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   flex: 0 0 auto;
   place-items: center;
   color: currentColor;
@@ -1409,21 +1458,65 @@ body.launcher-workspace-reordering {
   border: 0;
   border-radius: 7px;
   cursor: pointer;
-  opacity: 0.96;
-  transition: color 140ms ease, background 140ms ease, transform 140ms ease;
+  opacity: 0.62;
+  transition: color 140ms ease, background-color 140ms ease, opacity 140ms ease, transform 140ms ease;
+}
+
+.launcher-workspace-tab-item:hover .launcher-workspace-tab-close,
+.launcher-workspace-tab-item.is-active .launcher-workspace-tab-close {
+  opacity: 0.92;
 }
 
 .launcher-workspace-tab-close:hover {
   color: #a32431;
-  background: rgba(216, 71, 78, 0.14);
-  opacity: 1;
-  transform: scale(1.06);
+  background-color: rgba(216, 71, 78, 0.16);
+  opacity: 1 !important;
+}
+
+.launcher-workspace-tab-item:not(.is-active) .launcher-workspace-tab-close:hover {
+  color: #fff;
+  background-color: rgba(255, 255, 255, 0.18);
+}
+
+.launcher-workspace-tab-close:active {
+  transform: scale(0.88);
 }
 
 .launcher-workspace-tab-close svg {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   stroke-width: 2.5;
+}
+
+/* Spinner de la pestaña mientras se autoriza o carga el módulo. */
+.launcher-workspace-tab-spinner {
+  display: block;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  margin: 1px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  opacity: 0.85;
+  animation: launcher-tab-spin 0.7s linear infinite;
+}
+
+/* Pestaña restaurada que todavía no se cargó. */
+.launcher-workspace-tab-item.is-idle:not(.is-active) .launcher-workspace-tab svg {
+  opacity: 0.6;
+}
+
+.launcher-workspace-tab-error {
+  color: #f59aa1;
+}
+
+.launcher-workspace-tab-item.is-active .launcher-workspace-tab-error {
+  color: #c2414c;
+}
+
+@keyframes launcher-tab-spin {
+  to { transform: rotate(360deg); }
 }
 
 .launcher-workspace-new {
@@ -1470,6 +1563,7 @@ body.launcher-workspace-reordering {
 }
 
 .launcher-home-panel,
+.launcher-module-pane,
 .launcher-module-frame {
   position: absolute;
   inset: 0;
@@ -1489,25 +1583,113 @@ body.launcher-workspace-reordering {
   height: 100%;
 }
 
+.launcher-module-pane {
+  overflow: hidden;
+  background: #f4f7fa;
+}
+
 .launcher-module-frame {
   display: block;
   background: #f4f7fa;
 }
 
-.launcher-workspace-loading {
-  position: fixed;
-  right: 18px;
-  bottom: 18px;
-  z-index: 10001;
-  padding: 10px 14px;
-  color: #fff;
-  background: rgba(8, 60, 86, 0.94);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(12, 44, 60, 0.22);
-  font-size: 12px;
+/* Pantalla de carga del módulo: tapa el iframe hasta su evento load. */
+.launcher-module-loader {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #123b52;
+  background:
+    radial-gradient(ellipse 60% 45% at 50% 42%, rgba(17, 102, 143, 0.07), transparent 70%),
+    #f4f7fa;
+  text-align: center;
+}
+
+.launcher-module-loader-mark {
+  position: relative;
+  display: grid;
+  width: 76px;
+  height: 76px;
+  margin-bottom: 12px;
+  place-items: center;
+  color: #11668f;
+  background: #fff;
+  border: 1px solid rgba(17, 102, 143, 0.14);
+  border-radius: 50%;
+  box-shadow: 0 10px 28px rgba(12, 44, 60, 0.1);
+}
+
+.launcher-module-loader-mark > svg:not(.launcher-module-loader-ring) {
+  width: 28px;
+  height: 28px;
+  stroke-width: 1.6;
+}
+
+.launcher-module-loader-ring {
+  position: absolute;
+  inset: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  fill: none;
+  stroke: #11668f;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 60 160;
+  animation: launcher-tab-spin 1.1s cubic-bezier(0.55, 0.15, 0.45, 0.85) infinite;
+}
+
+.launcher-module-loader strong {
+  font-size: 15px;
   font-weight: 650;
-  pointer-events: none;
+}
+
+.launcher-module-loader span {
+  min-height: 18px;
+  color: #5b7688;
+  font-size: 12.5px;
+}
+
+.launcher-module-loader button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 10px;
+  padding: 8px 14px;
+  color: #fff;
+  background: #11668f;
+  border: 0;
+  border-radius: 9px;
+  box-shadow: 0 4px 12px rgba(17, 102, 143, 0.22);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  transition: background 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+}
+
+.launcher-module-loader button:hover {
+  background: #0b567e;
+  box-shadow: 0 6px 16px rgba(17, 102, 143, 0.28);
+  transform: translateY(-1px);
+}
+
+.launcher-module-loader button:active {
+  transform: scale(0.97);
+}
+
+.launcher-module-loader button svg {
+  width: 14px;
+  height: 14px;
+}
+
+.launcher-module-loader.is-error .launcher-module-loader-mark {
+  color: #c2414c;
+  border-color: rgba(194, 65, 76, 0.22);
 }
 
 @media (max-width: 600px) {
@@ -1531,5 +1713,9 @@ body.launcher-workspace-reordering {
   .launcher-workspace-tab-item {
     scroll-behavior: auto !important;
     transition: none !important;
+  }
+  .launcher-workspace-tab-spinner,
+  .launcher-module-loader-ring {
+    animation-duration: 2.4s;
   }
 }
