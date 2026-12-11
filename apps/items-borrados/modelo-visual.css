@@ -316,8 +316,8 @@ body {
 
 /* Loader de carga dentro del main */
 .loader-main {
-  background: rgba(248,250,252,.88) !important;
-  backdrop-filter: blur(4px) !important;
+  background: rgba(248,250,252,.94) !important;
+  backdrop-filter: none !important;
   color: var(--gray-500) !important;
 }
 .loader-main .custom-loader-line {
@@ -326,9 +326,9 @@ body {
 
 /* ── Modales (override tema oscuro) ──────────────────────── */
 .modal-overlay {
-  background: rgba(15,23,42,.42) !important;
-  backdrop-filter: blur(4px) !important;
-  -webkit-backdrop-filter: blur(4px) !important;
+  background: rgba(15,23,42,.5) !important;
+  backdrop-filter: none !important; /* 60 fps: el desenfoque a pantalla completa se recalculaba con cada animación de abajo */
+  -webkit-backdrop-filter: none !important;
 }
 .modal-box {
   background: var(--white) !important;

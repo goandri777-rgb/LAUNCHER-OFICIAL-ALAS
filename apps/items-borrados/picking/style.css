@@ -243,8 +243,6 @@ img {
   align-items: center;
   gap: 8px;
   background: rgba(255, 255, 255, 0.45);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.3);
   padding: 4px 8px;
   border-radius: 12px;
@@ -319,8 +317,6 @@ img {
   gap: 6px;
   padding: 8px 14px;
   background: rgba(255, 255, 255, 0.6);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   border: 1px solid rgba(148, 163, 184, 0.16);
   border-radius: 10px;
   font-family: var(--font-main);
@@ -812,8 +808,6 @@ img {
 
 .adm-card {
   background: rgba(255, 255, 255, 0.45);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.25);
   border-radius: 18px;
   padding: 18px 14px 14px;
@@ -2148,8 +2142,6 @@ body.tv-mode .stage-logo img { height: 76px; filter: drop-shadow(0 4px 12px rgba
   transform-style: preserve-3d;
   transition: transform var(--alas-dur-normal) var(--alas-ease), box-shadow var(--alas-dur-normal) var(--alas-ease), background var(--alas-dur-normal) var(--alas-ease);
   background: rgba(255, 255, 255, 0.45);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.25);
   border-radius: 18px;
   padding: 14px;
@@ -2519,8 +2511,6 @@ body.tv-mode .stage-logo img { height: 76px; filter: drop-shadow(0 4px 12px rgba
   padding: 48px 30px;
   color: var(--text-muted);
   background: rgba(255, 255, 255, 0.45);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border: 2px dashed rgba(11, 95, 141, 0.22);
   border-radius: 20px;
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.02);
@@ -2703,8 +2693,6 @@ body.tv-mode .stage-logo img { height: 76px; filter: drop-shadow(0 4px 12px rgba
 
 .dash-kpi {
   background: rgba(255, 255, 255, 0.45);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   border: 1px solid rgba(255, 255, 255, 0.25);
   border-radius: 14px;
   padding: 16px 14px;
@@ -2739,8 +2727,6 @@ body.tv-mode .stage-logo img { height: 76px; filter: drop-shadow(0 4px 12px rgba
   align-items: center;
   gap: 0;
   background: rgba(255, 255, 255, 0.45);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.3);
   border-radius: 16px;
   padding: 14px 8px;
@@ -3305,8 +3291,6 @@ body.tv-mode .metric-chip.chip-monto .chip-value {
 .adm-cat-col {
   flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 12px;
   background: rgba(255, 255, 255, 0.45);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.25);
   border-top: 3.5px solid var(--cat);
   border-radius: 18px; padding: 14px;
@@ -3346,8 +3330,6 @@ body.tv-mode .metric-chip.chip-monto .chip-value {
 .resumen-cat-col {
   flex: 1 1 260px; min-width: 0;
   background: rgba(255, 255, 255, 0.45);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.25);
   border-top: 3.5px solid var(--cat);
   border-radius: 16px;
@@ -4090,8 +4072,6 @@ body.tv-mode .pillar-row .pillar-dual-columns {
 .caja-win--count svg { width: 14px; height: 14px; }
 .premio-cat {
   background: rgba(255, 255, 255, 0.45);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.25);
   border-top: 3.5px solid var(--cat);
   border-radius: 18px;
@@ -4342,8 +4322,6 @@ body.tv-mode .cat-header--podium .cat-header__title {
 
 .tab-btn {
   background: rgba(255, 255, 255, 0.4);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   border: 1px solid rgba(255, 255, 255, 0.2);
   color: var(--text-muted);
   font-weight: 700;
@@ -4737,6 +4715,12 @@ body.tv-mode .table-bar-track {
   --pct: 0; --gauge: #0B5F8D; --track: rgba(11, 95, 141, 0.10);
   flex-shrink: 0; will-change: transform;
 }
+/* Flotación suave del retrato: 2 subidas y bajadas y queda quieto (antes GSAP repeat:-1
+   en el hilo principal, para siempre). En la GT 710 la flotación infinita de 3 retratos
+   hacía perder cuadros en reposo; quieto, el podio no dibuja nada. */
+.pod-avatar.is-floating { animation: podFloat 2.8s ease-in-out 4 alternate; }
+@keyframes podFloat { from { transform: translateY(0); } to { transform: translateY(-9px); } }
+@media (prefers-reduced-motion: reduce) { .pod-avatar.is-floating { animation: none; } }
 /* El marco (gauge) siempre azul, uniforme para todos los puestos */
 .pod-gauge {
   position: absolute; inset: 0; border-radius: 50%;

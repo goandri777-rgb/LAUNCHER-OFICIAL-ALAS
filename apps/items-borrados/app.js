@@ -11038,7 +11038,7 @@ function buildChartSvg(data, type) {
             x = offX + i * (barW + gap),
             y = padT + chartH - barH,
             color = isMonto ? "var(--status-ok)" : "var(--brand-primary)";
-        bars += '<rect class="chart-bar" x="' + x + '" y="' + y + '" width="' + barW + '" height="' + barH + '" rx="2" fill="' + color + '" opacity="0.85" style="animation-delay:' + (i * 0.025) + 's"/>';
+        bars += '<rect class="chart-bar" x="' + x + '" y="' + y + '" width="' + barW + '" height="' + barH + '" rx="2" fill="' + color + '" opacity="0.85" style="animation-delay:' + (Math.min(i, 16) * 0.025) + 's"/>';
         var parts = d.date.split("-"),
             lbl = parts[2] + "/" + parts[1];
         labels += '<text x="' + (x + barW / 2) + '" y="' + (h - 10) + '" text-anchor="middle" fill="var(--text-muted)" font-size="7" font-weight="600">' + lbl + '</text>'
@@ -11394,7 +11394,7 @@ function buildHoyListHtml(items, estado, scope, totalCount) {
         var fechaCell = showFechaCol ? '<td><span class="hoy-status-dot ' + (w.estado || estado) + '"></span>' + fmtDate(estado === "facturado" ? w.fecha_fact : w.fecha_gestion) + '</td>' : "";
         var gestorCell = showGestorCol ? '<td><strong>' + esc(w.recuperado_por || "-") + '</strong></td>' : "";
         var facturaCell = showFacturaCol ? '<td>' + copyChip(w.factura || "-") + '</td>' : "";
-        return '<tr data-fecha="' + (estado === "facturado" ? (w.fecha_fact||"") : (w.fecha_gestion||"")) + '" data-monto="' + (Number(w.total_importe)||0) + '" data-search="' + esc((w.nombre||"") + " " + (w.material||"") + " " + (w.doc_vtas||"")) + '" data-motivo="' + esc(motivoKey) + '" style="animation-delay:' + (i * 0.04) + 's">' + fechaCell + gestorCell + '<td>' + esc(w.nombre || "") + '</td><td>' + copyChip(w.material || "-") + '</td><td>' + copyChip(w.doc_vtas || "-") + facturaCell + '<td style="text-align:left;max-width:200px">' + (estado === "no_recuperado" ? motivo : buildEstadoBadge(w.estado || estado)) + '</td><td>' + fmtGs(w.total_importe) + '</td></tr>'
+        return '<tr data-fecha="' + (estado === "facturado" ? (w.fecha_fact||"") : (w.fecha_gestion||"")) + '" data-monto="' + (Number(w.total_importe)||0) + '" data-search="' + esc((w.nombre||"") + " " + (w.material||"") + " " + (w.doc_vtas||"")) + '" data-motivo="' + esc(motivoKey) + '" style="' + (i < 15 ? 'animation-delay:' + (i * 0.04) + 's' : 'animation:none') + '">' + fechaCell + gestorCell + '<td>' + esc(w.nombre || "") + '</td><td>' + copyChip(w.material || "-") + '</td><td>' + copyChip(w.doc_vtas || "-") + facturaCell + '<td style="text-align:left;max-width:200px">' + (estado === "no_recuperado" ? motivo : buildEstadoBadge(w.estado || estado)) + '</td><td>' + fmtGs(w.total_importe) + '</td></tr>'
     }).join("");
     // Select de motivos para el modal no_recuperado
     var motivoSelect = "";
@@ -11430,7 +11430,7 @@ function buildRecuperadosFlujoListHtml(items, scope, totalCount) {
     }
     var rows = items.map(function(w, i) {
         var estado = w.estado || "recuperado";
-        return '<tr data-fecha="' + (flujoFecha(w)||"") + '" data-monto="' + (Number(w.total_importe)||0) + '" data-estado="' + estado + '" data-search="' + esc((w.nombre||"") + " " + (w.material||"") + " " + (w.doc_vtas||"")) + '" style="animation-delay:' + (i * 0.04) + 's"><td><span class="hoy-status-dot ' + estado + '"></span>' + fmtDate(flujoFecha(w)) + '</td><td>' + esc(w.nombre || "") + '</td><td>' + copyChip(w.material || "-") + '</td><td>' + copyChip(w.doc_vtas || "-") + '</td><td style="text-align:left">' + buildEstadoBadge(estado) + '</td><td>' + copyChip(w.factura || "-") + '</td><td>' + fmtGs(w.total_importe) + '</td></tr>'
+        return '<tr data-fecha="' + (flujoFecha(w)||"") + '" data-monto="' + (Number(w.total_importe)||0) + '" data-estado="' + estado + '" data-search="' + esc((w.nombre||"") + " " + (w.material||"") + " " + (w.doc_vtas||"")) + '" style="' + (i < 15 ? 'animation-delay:' + (i * 0.04) + 's' : 'animation:none') + '"><td><span class="hoy-status-dot ' + estado + '"></span>' + fmtDate(flujoFecha(w)) + '</td><td>' + esc(w.nombre || "") + '</td><td>' + copyChip(w.material || "-") + '</td><td>' + copyChip(w.doc_vtas || "-") + '</td><td style="text-align:left">' + buildEstadoBadge(estado) + '</td><td>' + copyChip(w.factura || "-") + '</td><td>' + fmtGs(w.total_importe) + '</td></tr>'
     }).join("");
     var headerCells = '<th>Fecha</th><th>Cliente</th><th>Material</th><th>Doc Venta</th><th>Estado</th><th>Factura</th><th style="text-align:right">Monto</th>';
     var emptyHtml = '<div class="hoy-modal-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg><br>Sin pedidos recuperados' + (isHoy ? ' hoy' : '') + '</div>';

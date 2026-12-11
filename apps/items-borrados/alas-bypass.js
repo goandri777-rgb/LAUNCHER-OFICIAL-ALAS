@@ -44,7 +44,7 @@
     var loginOverlay = document.getElementById('loginOverlay');
     var appMain      = document.getElementById('appMain');
 
-    if (loader)       { loader.style.opacity = '0'; loader.style.display = 'none'; }
+    if (loader)       { loader.classList.add('hide'); loader.style.opacity = '0'; loader.style.display = 'none'; }
     if (loginOverlay) loginOverlay.style.display = 'none';
     if (appMain)      appMain.style.display = 'flex';
 

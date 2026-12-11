@@ -114,7 +114,7 @@
   background: rgba(245, 158, 11, 0.35);
   transform: scale(1);
   opacity: 1;
-  animation: pulse-pending-ring 2s var(--alas-ease-inout) infinite;
+  animation: pulse-pending-ring 2s var(--alas-ease-inout) 3; /* 3 pulsos y queda quieto (60 fps) */
   pointer-events: none;
 }
 @keyframes pulse-pending-ring {
@@ -2611,17 +2611,7 @@
   transition-timing-function: ease !important;
 }
 
-.pro-btn-action,
-.copy-chip,
-.hoy-list-btn,
-.top-icon-btn,
-.dash-date-btn,
-.date-btn-trigger {
-  will-change: transform;
-}
-.kpi-card {
-  will-change: box-shadow, border-color;
-}
+/* 60 fps: sin will-change permanente (eran ~200 capas de GPU por página) */
 
 .modal-overlay,
 .hoy-modal-overlay,
@@ -3608,6 +3598,7 @@
 .items-table tbody tr:nth-child(9)    { animation-delay: 133ms; }
 .items-table tbody tr:nth-child(10)   { animation-delay: 140ms; }
 .items-table tbody tr:nth-child(n+11) { animation-delay: 145ms; }
+.items-table tbody tr:nth-child(n+16) { animation: none; } /* solo animan las visibles */
 
 /* Sin animación en filas de encabezado de grupo */
 .items-table tbody tr.group-header-row {

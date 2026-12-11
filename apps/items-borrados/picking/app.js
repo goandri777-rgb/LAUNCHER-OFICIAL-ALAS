@@ -857,7 +857,7 @@ function playPodiumIntro(container, cards, isInitial) {
   // Contenido interno en orden del DOM (cascada por card, no por tipo)
   var content = container.querySelectorAll(".pod-meta-pill, .pod-name, .pod-role, .pod-items");
 
-  // Frenar cualquier float previo para no acumular tweens
+  // Frenar cualquier tween previo de estos avatares (la flotación ya no es GSAP: ver startPodiumFloat).
   gsap.killTweensOf(avatars);
 
   // s = factor de velocidad (1 = entrada al abrir; 0.7 = ágil al cambiar)
@@ -896,9 +896,13 @@ function startPodiumFloat(container) {
   if (!window.gsap) return;
   var avatars = container.querySelectorAll(".pod-avatar");
   if (!avatars.length) return;
-  gsap.to(avatars, {
-    y: -9, duration: 2.8, repeat: -1, yoyo: true, ease: "sine.inOut",
-    stagger: { each: 0.5, from: "center" }
+  // 60 fps: la flotación es una animación CSS (.is-floating) que corre en el compositor.
+  // Antes era un gsap.to(repeat:-1) que escribía transform desde el hilo principal en
+  // cada cuadro, para siempre, y se acumulaba en cada re-render del podio.
+  var mid = (avatars.length - 1) / 2;
+  avatars.forEach(function (a, i) {
+    a.style.animationDelay = (Math.abs(i - mid) * 0.5) + 's';   // como stagger from:center
+    a.classList.add('is-floating');
   });
 }
 
@@ -1960,6 +1964,21 @@ function startRestTicker() {
   var distance = list.scrollHeight - vp.clientHeight;
   if (distance <= 2 || !window.gsap) return;
   var downDur = distance / TVRANK_SPEED; // segundos (lento)
+  // WAAPI: el desplazamiento corre en el compositor (sin trabajo de JS por cuadro).
+  if (typeof list.animate === 'function') {
+    gsap.set(list, { clearProps: 'transform' });
+    var T = 2.2 + downDur + 2.4 + 1.8;
+    var down = 'translate3d(0,' + (-distance) + 'px,0)';
+    var tick = list.animate([
+      { transform: 'translate3d(0,0,0)', offset: 0 },
+      { transform: 'translate3d(0,0,0)', offset: 2.2 / T, easing: 'linear' },
+      { transform: down, offset: (2.2 + downDur) / T },
+      { transform: down, offset: (4.6 + downDur) / T, easing: 'cubic-bezier(0.45, 0, 0.55, 1)' },
+      { transform: 'translate3d(0,0,0)', offset: 1 }
+    ], { duration: T * 1000, iterations: Infinity });
+    window._restTween = { kill: function () { tick.cancel(); } };
+    return;
+  }
   window._restTween = gsap.timeline({ repeat: -1 })
     .set(list, { y: 0 })
     .to({}, { duration: 2.2 })                                   // pausa arriba

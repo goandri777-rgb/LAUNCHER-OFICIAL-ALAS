@@ -59,6 +59,8 @@
     pill.style.transform = 'translateX(' + btn.offsetLeft + 'px)';
   }
 
+  var paneAnim = null;
+
   function setMode(m, opts) {
     opts = opts || {};
     mode = m;
@@ -72,17 +74,21 @@
     if (m === 'picking') {
       if (!frame.getAttribute('src')) frame.setAttribute('src', PICKING_SRC);
       pane.classList.add('is-on');
-      if (!opts.instant && window.gsap) {
-        window.gsap.fromTo(pane, { opacity: 0 }, { opacity: 1, duration: 0.28, ease: 'power2.out' });
-      } else {
-        pane.style.opacity = '1';
+      // WAAPI: el fundido corre en el compositor aunque el iframe esté parseando su JS.
+      if (paneAnim) { paneAnim.cancel(); paneAnim = null; }
+      pane.style.opacity = '1';
+      if (!opts.instant && pane.animate) {
+        paneAnim = pane.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' });
       }
     } else if (pane.classList.contains('is-on')) {
-      if (!opts.instant && window.gsap) {
-        window.gsap.to(pane, {
-          opacity: 0, duration: 0.2, ease: 'power2.in',
-          onComplete: function () { if (mode === 'items') pane.classList.remove('is-on'); }
-        });
+      if (paneAnim) { paneAnim.cancel(); paneAnim = null; }
+      if (!opts.instant && pane.animate) {
+        var out = pane.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'cubic-bezier(0.32, 0, 0.67, 0)', fill: 'forwards' });
+        paneAnim = out;
+        out.onfinish = function () {
+          if (mode === 'items') pane.classList.remove('is-on');
+          out.cancel(); if (paneAnim === out) paneAnim = null;
+        };
       } else {
         pane.classList.remove('is-on');
       }
