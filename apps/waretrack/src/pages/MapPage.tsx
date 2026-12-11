@@ -164,9 +164,9 @@ export function MapPage({ active = true }: { active?: boolean }) {
           {visible && <button onClick={() => setVisible(null)} className="rounded-full bg-ink-900 px-2.5 py-1 text-[11.5px] font-semibold text-white">Mostrar todo</button>}
         </div></Enter>}
       </div>
-      {/* las dos columnas centradas a lo alto del área libre y con el mismo alto (pedido del usuario, 11 dic 2026) */}
-      <div className={`${dim} pointer-events-none absolute bottom-4 left-4 top-[90px] flex flex-col justify-center transition-opacity duration-300 max-xl:hidden`} style={{ width: RAIL_W }}><div ref={rail} className={`max-h-full overflow-y-auto ${hid ? '' : 'pointer-events-auto'}`}><LeftRail onOpen={setTrf} minH={eqH} onNat={setRailNat} /></div></div>
-      <div className={`${dim} pointer-events-none absolute bottom-4 right-4 top-[90px] flex w-[420px] flex-col justify-center transition-opacity duration-300 ${sheetPanel ? 'max-xl:inset-x-3 max-xl:bottom-3 max-xl:top-[58%] max-xl:w-auto max-xl:justify-end' : 'max-xl:hidden'}`}>
+      {/* las dos columnas arriba, del mismo ancho y alto (11 dic 2026: centradas dejaban una franja vacía bajo la cabecera) */}
+      <div className={`${dim} pointer-events-none absolute bottom-4 left-4 top-[90px] flex flex-col justify-start transition-opacity duration-300 max-xl:hidden`} style={{ width: RAIL_W }}><div ref={rail} className={`max-h-full overflow-y-auto ${hid ? '' : 'pointer-events-auto'}`}><LeftRail onOpen={setTrf} minH={eqH} onNat={setRailNat} fill={sideNat} /></div></div>
+      <div className={`${dim} pointer-events-none absolute bottom-4 right-4 top-[90px] flex w-[420px] flex-col justify-start transition-opacity duration-300 ${sheetPanel ? 'max-xl:inset-x-3 max-xl:bottom-3 max-xl:top-[58%] max-xl:w-auto max-xl:justify-end' : 'max-xl:hidden'}`}>
       <aside ref={side} style={{ minHeight: eqH || undefined }} className={`max-h-full overflow-y-auto rounded-2xl bg-white/95 shadow-card ring-1 ring-ink-200 ${hid ? '' : 'pointer-events-auto'}`}>
         <OpenStock.Provider value={openStock}><Enter k={panelKey} from="right">
           {sel ? <Inspector k={sel} onClose={() => set({ mapSel: null })} /> : <OverviewPanel />}
@@ -315,7 +315,7 @@ function Stat({ l, v, s, bar }: { l: string; v: string; s?: string; bar?: number
  *  datos principales"). Sin pestañas: una tarjeta por almacén con materiales, participación, rotación (barra apilada
  *  Alta · Normal · Baja · Sin ventas), ventas, exceso y quiebres, y avisos de SAP. Todo sale de los Excel de la pestaña
  *  Stock; montos a precio de venta (la planilla no trae costo). Sin planilla STOCK quedan las unidades DEMO, marcadas. */
-const RAIL_W = 340;
+const RAIL_W = 420;
 const SHORT: Record<ErpSite, string> = { CEN: 'Central', LSB: 'Luque', FAB: 'Fábrica' };
 /** días enteros: "4 días", "1 día", "menos de 1 día" */
 const days = (d: number | null) => (d === null || !Number.isFinite(d) ? '—' : d < 1 ? 'menos de 1 día' : `${n0(Math.floor(d))} ${Math.floor(d) === 1 ? 'día' : 'días'}`);
@@ -333,7 +333,7 @@ function HorizonToggle({ value, onChange }: { value: number; onChange: (v: numbe
 
 /** Columna izquierda del mapa: traslados sugeridos según ventas (pedido del usuario, 10 dic 2026). Cada fila dice en
  *  palabras qué llevar, de dónde y a dónde; Semana · Mes cambia el horizonte; "Ver reporte" abre la tabla completa. */
-function LeftRail({ onOpen, minH = 0, onNat }: { onOpen: (o: { hz: number; route: string | null }) => void; /** alto a igualar con el panel derecho */ minH?: number; /** alto natural del contenido */ onNat?: (h: number) => void }) {
+function LeftRail({ onOpen, minH = 0, onNat, fill = 0 }: { onOpen: (o: { hz: number; route: string | null }) => void; /** alto a igualar con el panel derecho */ minH?: number; /** alto natural del contenido */ onNat?: (h: number) => void; /** alto del panel derecho: se suman filas hasta llegar */ fill?: number }) {
   const { erp, rotSnap } = useOverview(); const [hz, setHz] = useState<number>(30);
   /** ruta elegida en las tarjetas (filtra la lista); null = todas */ const [pick, setPick] = useState<string | null>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -348,6 +348,11 @@ function LeftRail({ onOpen, minH = 0, onNat }: { onOpen: (o: { hz: number; route
   const spacer = useRef<HTMLDivElement>(null);
   useEffect(() => { const el = body.current, sp = spacer.current; if (!el || !sp || !onNat || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(() => onNat(el.offsetHeight - sp.offsetHeight)); ro.observe(el); return () => { ro.disconnect(); onNat(0); }; }, [!!erp, !!rotSnap]); // eslint-disable-line react-hooks/exhaustive-deps
+  // filas: 6 o las que entren hasta el alto del panel derecho (sin hueco arriba de "Ver todos")
+  const [rows, setRows] = useState(6);
+  useEffect(() => { const el = body.current, sp = spacer.current; if (!el || !sp || !fill) return;
+    const nat = el.offsetHeight - sp.offsetHeight; const rh = (el.querySelector('[data-row]') as HTMLElement | null)?.offsetHeight ?? 0; const total = Number(el.dataset.total ?? 0); onNat?.(nat);
+    if (rh && fill - nat >= rh && rows < total) setRows(rows + 1); else if (nat > fill + 2 && rows > 4) setRows(rows - 1); });
   if (!erp || !rotSnap) return null;
   const sugs = transferSuggestions(rotSnap, hz);
   const totalVal = sugs.reduce((a, x) => a + x.value, 0);
@@ -355,40 +360,40 @@ function LeftRail({ onOpen, minH = 0, onNat }: { onOpen: (o: { hz: number; route
   const routes = [...sugs.reduce((m, x) => { const k = x.from + '>' + x.to; const v = m.get(k) ?? { from: x.from, to: x.to, n: 0, val: 0 }; v.n++; v.val += x.value; return m.set(k, v); }, new Map<string, { from: string; to: string; n: number; val: number }>()).values()].sort((a, b) => b.val - a.val);
   const cur = pick && routes.some(x => x.from + '>' + x.to === pick) ? pick : null;
   const shown = cur ? sugs.filter(x => x.from + '>' + x.to === cur) : sugs;
-  return <section ref={body} style={{ minHeight: minH || undefined }} className="flex flex-col rounded-2xl bg-white/95 p-4 shadow-card ring-1 ring-ink-200">
+  return <section ref={body} data-total={shown.length} style={{ minHeight: minH || undefined }} className="flex flex-col rounded-2xl bg-white/95 p-4 shadow-card ring-1 ring-ink-200">
     {/* cabecera como la de Almacenes ALAS: número grande y fino y una franja con los totales */}
     <div data-in>
       {/* título y número a la izquierda, Semana · Mes a la derecha, alineados al centro */}
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0"><div className="text-[10px] font-bold uppercase tracking-[0.16em] text-brand-700/70">Traslados sugeridos</div>
-          <div className="mt-1 flex items-baseline gap-1.5"><span className="text-[28px] font-light leading-none tabular-nums tracking-tight text-brand-800"><Count v={sugs.length} fmt={n0} /></span><span className="text-[11.5px] font-semibold text-ink-400">según ventas</span></div></div>
+          <div className="mt-1 flex items-baseline gap-1.5"><span className="text-[36px] font-light leading-none tabular-nums tracking-tight text-brand-800"><Count v={sugs.length} fmt={n0} /></span><span className="text-[13px] font-semibold text-ink-400">según ventas</span></div></div>
         <HorizonToggle value={hz} onChange={setHz} />
       </div>
       {routes.length > 0 && <div className="mt-2.5 grid grid-cols-2 gap-2">
         {routes.slice(0, 2).map(x => { const share = totalVal ? x.val / totalVal : 0;
           const k = x.from + '>' + x.to, on = cur === k;
           return <button key={k} onClick={() => setPick(on ? null : k)} aria-pressed={on} title={on ? 'Ver todas las rutas' : `Ver solo ${shortOf(x.from)} → ${shortOf(x.to)}`}
-            className={`rounded-xl px-3 py-2 text-left transition duration-200 active:scale-[.98] ${on ? 'bg-white ring-2 ring-brand-500 shadow-[0_8px_20px_-12px_rgba(13,91,131,.55)]' : 'bg-brand-50/50 ring-1 ring-brand-100/70 hover:ring-brand-300'} ${cur && !on ? 'opacity-55' : ''}`}>
-            <div className="flex items-center gap-1 text-[9.5px] font-bold uppercase tracking-[0.12em] text-brand-700/70">{shortOf(x.from)}<ArrowRight size={10} className="text-brand-500" />{shortOf(x.to)}</div>
-            <div className="mt-0.5 flex items-baseline gap-1"><span className="text-[22px] font-light leading-none tabular-nums text-brand-800"><Count v={x.n} fmt={n0} /></span><span className="text-[10.5px] font-semibold text-ink-400">traslados</span></div>
-            <div className="mt-1 truncate text-[11px] font-semibold tabular-nums text-brand-700">{gs(x.val)}</div>
+            className={`rounded-xl px-3.5 py-2.5 text-left transition duration-200 active:scale-[.98] ${on ? 'bg-white ring-2 ring-brand-500 shadow-[0_8px_20px_-12px_rgba(13,91,131,.55)]' : 'bg-brand-50/50 ring-1 ring-brand-100/70 hover:ring-brand-300'} ${cur && !on ? 'opacity-55' : ''}`}>
+            <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.12em] text-brand-700/70">{shortOf(x.from)}<ArrowRight size={10} className="text-brand-500" />{shortOf(x.to)}</div>
+            <div className="mt-0.5 flex items-baseline gap-1"><span className="text-[26px] font-light leading-none tabular-nums text-brand-800"><Count v={x.n} fmt={n0} /></span><span className="text-[12px] font-semibold text-ink-400">traslados</span></div>
+            <div className="mt-1 truncate text-[13px] font-semibold tabular-nums text-brand-700">{gs(x.val)}</div>
             <div className="mt-1.5 flex items-center gap-1.5"><span className="h-1 flex-1 overflow-hidden rounded-full bg-white ring-1 ring-brand-100"><span data-grow className="block h-full rounded-full bg-brand-600" style={{ width: `${share * 100}%` }} /></span><span className="text-[10px] font-semibold tabular-nums text-ink-400">{pct(x.val, totalVal)}</span></div>
           </button>; })}
       </div>}
     </div>
     {sugs.length ? <>
-      <div data-in className="mt-2.5 divide-y divide-ink-100 rounded-xl bg-white ring-1 ring-ink-200/80">{shown.slice(0, 6).map(x => <div data-row key={x.material + x.from + x.to} className="px-3 py-2">
+      <div data-in className="mt-2.5 divide-y divide-ink-100 rounded-xl bg-white ring-1 ring-ink-200/80">{shown.slice(0, rows).map(x => <div data-row key={x.material + x.from + x.to} className="px-3.5 py-2.5">
         <div className="flex items-baseline gap-3">
-          <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-brand-800" title={`${x.material} · ${x.description}`}>{x.description}</span>
-          <span className="shrink-0 whitespace-nowrap"><span className="text-[15px] font-light tabular-nums text-brand-800">{n0(x.qty)}</span> <span className="text-[10px] font-semibold text-ink-400">{x.unit}</span></span>
+          <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-brand-800" title={`${x.material} · ${x.description}`}>{x.description}</span>
+          <span className="shrink-0 whitespace-nowrap"><span className="text-[17px] font-light tabular-nums text-brand-800">{n0(x.qty)}</span> <span className="text-[11px] font-semibold text-ink-400">{x.unit}</span></span>
         </div>
-        <div className="mt-0.5 flex items-center gap-1 truncate text-[10.5px] text-ink-500"><b className="font-semibold text-ink-700">{shortOf(x.from)}</b><ArrowRight size={11} className="shrink-0 text-brand-500" /><b className="font-semibold text-ink-700">{shortOf(x.to)}</b><span className="text-ink-300">·</span>
+        <div className="mt-0.5 flex items-center gap-1 truncate text-[12px] text-ink-500"><b className="font-semibold text-ink-700">{shortOf(x.from)}</b><ArrowRight size={11} className="shrink-0 text-brand-500" /><b className="font-semibold text-ink-700">{shortOf(x.to)}</b><span className="text-ink-300">·</span>
           {x.toRot === 'QUIEBRE' ? <span className="font-semibold text-red-600">destino agotado</span> : <span title={`Con el stock actual, ${shortOf(x.to)} cubre ${days(x.toCoverage)} de venta`}>cobertura actual {days(x.toCoverage)}</span>}</div>
       </div>)}</div>
       <div ref={spacer} className="flex-1" />
-      <div data-in className="mt-2.5 flex justify-center"><button onClick={() => onOpen({ hz, route: cur })} className="group flex h-8 items-center gap-1.5 rounded-[10px] bg-brand-600 px-3.5 text-[12px] font-bold text-white shadow-[0_6px_16px_rgba(13,91,131,.28)] transition hover:bg-brand-700 active:scale-95">
+      <div data-in className="mt-2.5 flex justify-center"><button onClick={() => onOpen({ hz, route: cur })} className="group flex h-9 items-center gap-1.5 rounded-[10px] bg-brand-600 px-4 text-[13px] font-bold text-white shadow-[0_6px_16px_rgba(13,91,131,.28)] transition hover:bg-brand-700 active:scale-95">
         {cur ? `Ver los ${n0(shown.length)}` : 'Ver todos'}<ArrowRight size={13} className="transition group-hover:translate-x-0.5" /></button></div>
-    </> : <p data-in className="mt-2 text-center text-[11.5px] text-ink-400">No hay traslados para sugerir con las ventas del período.</p>}
+    </> : <p data-in className="mt-2 text-center text-[13px] text-ink-400">No hay traslados para sugerir con las ventas del período.</p>}
   </section>;
 }
 
@@ -425,6 +430,7 @@ function OverviewPanel() {
     <div data-in className="text-center">
       <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-brand-700/70">Almacenes ALAS</div>
       <div className="mt-1 flex items-baseline justify-center gap-2"><span className="text-[36px] font-light leading-none tabular-nums tracking-tight text-brand-800"><Count v={total} fmt={n0} /></span><span className="text-[13px] font-semibold text-ink-400">materiales en stock</span></div>
+      <div className="mt-1 text-[11.5px] text-ink-400" title={erp.fileName}>Stock cargado el {new Date(erp.loadedAt).toLocaleString('es-PY', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</div>
       {rotSnap && <div className="mt-2.5 grid grid-cols-2 divide-x divide-ink-100 rounded-xl bg-brand-50/50 py-2 ring-1 ring-brand-100/70">
         <div title={`Ventas netas del ${rotSnap.period} a precio de venta`}><div className="text-[9.5px] font-bold uppercase tracking-[0.12em] text-ink-400">Ventas del período</div><div className="text-[17px] font-light tabular-nums text-brand-800"><Count v={salesTotal} fmt={gs} /></div><div className="text-[10.5px] text-ink-400">{rotSnap.period}</div></div>
         <div title="Materiales con stock para más de 90 días de venta (rotación baja). El monto está en Stock y en la tabla de cada almacén."><div className="text-[9.5px] font-bold uppercase tracking-[0.12em] text-ink-400">Sobrestock</div><div className="text-[17px] font-light tabular-nums text-amber-700"><Count v={excessMats} fmt={n0} /> <span className="text-[12px] font-semibold text-ink-400">materiales</span></div><div className="text-[10.5px] text-ink-400">stock para más de 90 días</div></div>
@@ -435,7 +441,7 @@ function OverviewPanel() {
         leyenda una vez arriba, y tres cifras: ventas, agotados y sobrestock en días de venta */}
     <div data-in className="mt-3.5 px-1 text-[10.5px] font-bold uppercase tracking-[0.14em] text-brand-700/70">Por almacén</div>
     <div className="mt-2 space-y-2">
-      {PANEL_ORDER.map(s => { const i = info[s]; const m = i.sum?.materials ?? 0; const rs = i.rs; const q = rs?.by.QUIEBRE ?? 0; const sh = rotShares(rs); const ex = rs?.by.BAJA ?? 0;
+      {PANEL_ORDER.map(s => { const i = info[s]; const m = i.sum?.materials ?? 0; const rs = i.rs; const q = rs?.by.QUIEBRE ?? 0; const sh = rotShares(rs); const ex = rs?.by.BAJA ?? 0; const noData = !rs || rs.sellers === 0;
         const cell = 'min-w-0'; const lab = 'text-[10px] font-bold uppercase tracking-[0.12em] text-ink-400'; const val = 'mt-0.5 truncate text-[15px] font-semibold tabular-nums';
         return <button data-in key={s} onClick={() => enter(s)} title={`Ir a ${SITE_LABEL[s]}`} className="group block w-full rounded-xl bg-white px-3.5 py-3 text-left ring-1 ring-ink-200/80 transition hover:ring-brand-300 hover:shadow-[0_8px_20px_-12px_rgba(13,91,131,.45)]">
           <div className="flex items-center gap-2">
@@ -443,11 +449,12 @@ function OverviewPanel() {
             <div className="min-w-0 flex-1"><div className="truncate text-[15px] font-semibold text-brand-800">{SITE_LABEL[s]}</div>
               <div className="truncate text-[12px] text-ink-400"><b className="font-semibold tabular-nums text-ink-600">{n0(m)}</b> materiales · {pct(m, matSum)}</div></div>
             {/* chip de carga: qué parte de los materiales con stock rota (Alta + Normal) */}
-            {sh && <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-brand-50/70 py-1.5 pl-2 pr-2 ring-1 ring-brand-100" title={`Rotan ${pctFmt(sh.rotan * 100)} de los materiales con stock (alta y normal rotación)`}>
+            {noData ? <span className="shrink-0 rounded-full bg-ink-50 px-2.5 py-1.5 text-[11.5px] font-semibold text-ink-500 ring-1 ring-ink-200" title="El análisis de rotación no trae ventas de este almacén: sin datos no hay rotación que medir">Sin datos de ventas</span>
+            : sh && <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-brand-50/70 py-1.5 pl-2 pr-2 ring-1 ring-brand-100" title={`Rotan ${pctFmt(sh.rotan * 100)} de los materiales con stock (alta y normal rotación)`}>
               <span className="h-2 w-8 overflow-hidden rounded-full bg-white ring-1 ring-brand-100"><span data-grow className="block h-full rounded-full bg-brand-600" style={{ width: `${Math.max(sh.rotan * 100, sh.rotan ? 4 : 0)}%` }} /></span>
               <span className="whitespace-nowrap text-[13.5px] font-semibold tabular-nums text-brand-800">{pctFmt(sh.rotan * 100)}</span><span className="text-[10px] font-bold uppercase tracking-[0.06em] text-ink-400">rotan</span></span>}
           </div>
-          {rs && <div className="mt-2.5 grid grid-cols-[1.7fr_1fr_1fr] gap-2 border-t border-ink-100 pt-2">
+          {rs && !noData && <div className="mt-2.5 grid grid-cols-[1.7fr_1fr_1fr] gap-2 border-t border-ink-100 pt-2">
             <div className={cell} title={rs.sales ? `${pct(rs.sales, salesTotal)} de las ventas` : 'Sin ventas en el período'}><div className={lab}>Ventas</div><div className={`${val} ${rs.sales ? 'text-brand-800' : 'text-ink-300'}`}>{rs.sales ? gs(rs.sales) : 'sin ventas'}</div></div>
             <div className={cell} title="Vendieron en el período y hoy no tienen stock"><div className={lab}>Agotados</div><div className={`${val} ${q ? 'text-red-600' : 'text-brand-800'}`}>{n0(q)}</div></div>
             <div className={cell} title="Materiales con stock para más de 90 días de venta"><div className={lab}>Sobrestock</div><div className={`${val} ${ex ? 'text-amber-700' : 'text-ink-300'}`}>{ex ? <>{n0(ex)} <span className="text-[11px] font-semibold text-ink-400">mat.</span></> : '—'}</div></div>
