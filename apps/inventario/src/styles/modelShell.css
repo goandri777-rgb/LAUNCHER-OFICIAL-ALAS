@@ -424,9 +424,7 @@
   align-items: center;
   justify-content: center;
   padding: 18px;
-  background: rgb(15 23 42 / 45%);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  background: rgb(15 23 42 / 52%); /* sin backdrop-filter: se recalculaba en 1920×1040 durante el fundido */
   z-index: 100;
   bottom: auto;
   height: 100dvh;

@@ -270,9 +270,7 @@
     overscroll-behavior: contain;
     scrollbar-width: thin;
     scrollbar-color: rgba(148, 163, 184, 0.5) transparent;
-    will-change: transform;
     -webkit-overflow-scrolling: touch;
-    backface-visibility: hidden;
   }
   #viewDashboard .content-panel .table-wrapper::-webkit-scrollbar { width: 6px; }
   #viewDashboard .content-panel .table-wrapper::-webkit-scrollbar-track { background: transparent; }
@@ -1147,9 +1145,7 @@
     border-radius: 50%;
     background: currentColor;
     opacity: 0.15;
-    animation: statusHaloPulse 2.4s var(--alas-ease-inout) infinite;
-    will-change: transform, opacity;
-    backface-visibility: hidden;
+    transform: scale(1.15); /* halo quieto: animarlo en cientos de filas repintaba sin parar (60 fps) */
   }
   .status-badge__check {
     width: 12px;
@@ -1235,7 +1231,6 @@
     transition: transform var(--alas-dur-fast) var(--alas-ease-spring), background 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, color 0.18s ease;
     position: relative;
     overflow: hidden;
-    will-change: transform;
   }
   .tbl-btn svg { width: 16px; height: 16px; position: relative; z-index: 1; }
 
@@ -2288,7 +2283,6 @@
     width: 5px; height: 5px;
     border-radius: 50%;
     background: var(--purple);
-    animation: dotPulse 2s infinite;
   }
   .cal-day.today .cal-dot { background: rgba(255,255,255,0.8); }
   .cal-dot:nth-child(2) { animation-delay: 0.3s; }

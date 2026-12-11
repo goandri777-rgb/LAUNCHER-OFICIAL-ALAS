@@ -600,7 +600,9 @@
   }
   function wireSearch(){
     var inp=q('#searchInput');
-    inp.addEventListener('input',function(){ state.search=inp.value.trim().toLowerCase(); if(typeof state._reRender==='function') state._reRender(); });
+    // 60 fps: la tabla se rearma recién cuando se deja de tipear (150 ms), no en cada tecla.
+    var tmr=null;
+    inp.addEventListener('input',function(){ state.search=inp.value.trim().toLowerCase(); clearTimeout(tmr); tmr=setTimeout(function(){ if(typeof state._reRender==='function') state._reRender(); },150); });
   }
   function resetSearch(ph){ state.search=''; var inp=q('#searchInput'); if(inp){ inp.value=''; inp.placeholder=ph||'Buscar…'; } state._reRender=null; }
   function toggleSearch(show){ var s=document.querySelector('.stage__search'); if(s) s.style.display=show?'':'none'; }
@@ -645,11 +647,20 @@
 
   /* ── Tooltip compartido de gráficos ──────────────────────── */
   function chartTipEl(){ var t=q('#chartTip'); if(!t){ t=document.createElement('div'); t.id='chartTip'; t.className='chart-tip'; document.body.appendChild(t); } return t; }
+  // Un solo update por cuadro (rAF) y el HTML se reescribe solo cuando cambia el contenido.
+  var _tipNext=null, _tipRaf=0;
+  function chartTipMove(html,cx,cy){
+    _tipNext={html:html,x:cx,y:cy};
+    if(_tipRaf) return;
+    _tipRaf=requestAnimationFrame(function(){ _tipRaf=0; var n=_tipNext, t=chartTipEl(); if(!n) return;
+      if(t._tipHtml!==n.html){ t.innerHTML=n.html; t._tipHtml=n.html; }
+      t.style.opacity='1';
+      var x=n.x+14; if(x+t.offsetWidth+8>window.innerWidth) x=n.x-14-t.offsetWidth; t.style.left=x+'px'; t.style.top=(n.y+14)+'px'; });
+  }
   function wireChartTips(root){
     root.querySelectorAll('[data-tip]').forEach(function(el){
-      el.addEventListener('mousemove',function(e){ var t=chartTipEl(); t.innerHTML=el.getAttribute('data-tip'); t.style.opacity='1';
-        var x=e.clientX+14; if(x+t.offsetWidth+8>window.innerWidth) x=e.clientX-14-t.offsetWidth; t.style.left=x+'px'; t.style.top=(e.clientY+14)+'px'; });
-      el.addEventListener('mouseleave',function(){ chartTipEl().style.opacity='0'; });
+      el.addEventListener('mousemove',function(e){ chartTipMove(el.getAttribute('data-tip'), e.clientX, e.clientY); });
+      el.addEventListener('mouseleave',function(){ if(_tipRaf){ cancelAnimationFrame(_tipRaf); _tipRaf=0; } chartTipEl().style.opacity='0'; });
     });
   }
 

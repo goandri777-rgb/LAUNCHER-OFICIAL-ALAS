@@ -4,6 +4,7 @@ import { AppShell } from '@/layouts/AppShell';
 import { Placeholder } from '@/pages/Placeholder';
 import { IncidentsBoard } from '@/features/incidents/board/IncidentsBoard';
 import { useSession } from '@/store/session';
+import { KeepAliveSlot } from '@/layouts/KeepAliveFrames';
 
 /* Cada apartado se baja cuando se entra, no en el arranque. El tablero queda
    estatico porque es la pantalla de entrada: hacerlo diferido agregaria un
@@ -17,8 +18,6 @@ const Suppliers = lazy(() => import('@/pages/Suppliers').then(m => ({ default: m
 const Products = lazy(() => import('@/pages/Products').then(m => ({ default: m.Products })));
 const IncidentPrint = lazy(() => import('@/pages/IncidentPrint').then(m => ({ default: m.IncidentPrint })));
 const Audit = lazy(() => import('@/pages/Audit').then(m => ({ default: m.Audit })));
-const AcusesView = lazy(() => import('@/features/acuses/AcusesView').then(m => ({ default: m.AcusesView })));
-const InventarioView = lazy(() => import('@/features/inventario/InventarioView').then(m => ({ default: m.InventarioView })));
 const CalendarioView = lazy(() => import('@/features/calendario/CalendarioView').then(m => ({ default: m.CalendarioView })));
 
 function HomeRedirect() {
@@ -82,10 +81,10 @@ export default function App() {
 
           </Route>
           <Route element={<SectionRouteGuard section="acuses" />}>
-            <Route path="/acuses" element={<AcusesView />} />
+            <Route path="/acuses" element={<KeepAliveSlot name="acuses" />} />
           </Route>
           <Route element={<SectionRouteGuard section="inventario" />}>
-            <Route path="/inventario" element={<InventarioView />} />
+            <Route path="/inventario" element={<KeepAliveSlot name="inventario" />} />
           </Route>
           <Route element={<SectionRouteGuard section="calendario" />}>
             <Route path="/calendario" element={<CalendarioView />} />

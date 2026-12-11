@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import gsap from 'gsap';
 import {
@@ -48,6 +48,8 @@ const isWeekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6;
 const DAY_PREFIX = 'day:';
 const CHIP_PREFIX = 'chip:';
 const MIN_LIST_LOADER_MS = 350;
+/** Mismo array para los días sin tareas: no rompe el memo de DayCell. */
+const EMPTY_TAREAS: Tarea[] = [];
 
 export function CalendarioView() {
   const { user, signOut } = useSession();
@@ -204,7 +206,8 @@ export function CalendarioView() {
   useEffect(() => {
     if (!gridRef.current || reduceMotion()) return;
     const ctx = gsap.context(() => {
-      gsap.from('.cal-cell', { opacity: 0, scale: 0.94, y: 6, duration: 0.34, stagger: 0.004, ease: 'power2.out', clearProps: 'all' });
+      // transition:'none' mientras dura: el transition-all de la celda re-interpolaba cada cuadro de GSAP.
+      gsap.from('.cal-cell', { opacity: 0, scale: 0.94, y: 6, transition: 'none', duration: 0.34, stagger: 0.004, ease: 'power2.out', clearProps: 'all' });
     }, gridRef.current);
     return () => ctx.revert();
   }, [cells, deposito]);
@@ -247,9 +250,10 @@ export function CalendarioView() {
   /* ── Acciones ───────────────────────────────────────────────────────────── */
   const goMonth = (delta: number) => setCursor((c) => { const d = new Date(c.y, c.m + delta, 1); return { y: d.getFullYear(), m: d.getMonth() }; });
   const goToday = () => { const d = new Date(); setCursor({ y: d.getFullYear(), m: d.getMonth() }); setSelectedDay(todayISO()); };
-  const openNew = (_fecha: string) => { setEditing(null); setFormFecha(todayISO()); setFormOpen(true); };
-  const openEdit = (t: Tarea) => { setEditing(t); setFormOpen(true); };
-  const toggleDay = (iso: string) => setSelectedDay((cur) => (cur === iso ? null : iso));
+  // useCallback: estables para que el hover (setTip) no re-renderice las 42 celdas.
+  const openNew = useCallback((_fecha: string) => { setEditing(null); setFormFecha(todayISO()); setFormOpen(true); }, []);
+  const openEdit = useCallback((t: Tarea) => { setEditing(t); setFormOpen(true); }, []);
+  const toggleDay = useCallback((iso: string) => setSelectedDay((cur) => (cur === iso ? null : iso)), []);
 
   /** Cambio de estado optimista — y si falla, ahora se avisa. */
   const setEstado = useCallback(async (t: Tarea, next: EstadoKey) => {
@@ -512,7 +516,7 @@ export function CalendarioView() {
                       isSelected={iso === selectedDay}
                       isOver={overDay === iso}
                       weekend={isWeekend(d)}
-                      tasks={byDate.get(iso) ?? []}
+                      tasks={byDate.get(iso) ?? EMPTY_TAREAS}
                       dragging={!!dragging}
                       onToggle={toggleDay}
                       onNew={openNew}
@@ -738,8 +742,9 @@ export function CalendarioView() {
 
 /* ══════════════════════════ Sub-componentes ══════════════════════════ */
 
-/** Celda del mes: zona donde se puede soltar una tarea para reprogramarla. */
-function DayCell({
+/** Celda del mes: zona donde se puede soltar una tarea para reprogramarla.
+ *  memo: el tooltip del hover cambia estado en la vista y antes re-renderizaba todas. */
+const DayCell = memo(function DayCell({
   iso, day, inMonth, isToday, isSelected, isOver, weekend, tasks, dragging, onToggle, onNew, onEdit, onHover,
 }: {
   iso: string; day: number; inMonth: boolean; isToday: boolean; isSelected: boolean; isOver: boolean;
@@ -787,7 +792,7 @@ function DayCell({
       </div>
     </div>
   );
-}
+});
 
 /** Chip dentro de una celda: se puede arrastrar a otro día. */
 function CellChip({ tarea, onEdit }: { tarea: Tarea; onEdit: (t: Tarea) => void }) {

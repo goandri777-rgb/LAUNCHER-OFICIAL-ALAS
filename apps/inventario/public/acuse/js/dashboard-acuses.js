@@ -534,8 +534,10 @@
           inset: 18px;
           border-radius: 50%;
           border: 1px solid rgba(47,111,255,0.07);
-          animation: embedHaloPulse 2s ease-in-out infinite;
         }
+        /* 60 fps: el loader solo anima mientras se ve (antes giraba siempre, oculto) */
+        .embed-overlay.loading .embed-loader__shell::before { animation: embedHaloPulse 2s ease-in-out infinite; }
+        .embed-overlay.loading .embed-loader__spinner { animation: embedSpin 1.2s linear infinite; }
         .embed-loader__base,
         .embed-loader__spinner {
           position: absolute;
@@ -547,7 +549,6 @@
           border: 11px solid rgba(79,140,255,0.10);
         }
         .embed-loader__spinner {
-          animation: embedSpin 1.2s linear infinite;
           filter: drop-shadow(0 10px 18px rgba(47,111,255,0.18));
         }
         .embed-loader__spinner::before {

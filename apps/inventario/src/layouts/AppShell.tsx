@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { LogIn, ShieldAlert } from 'lucide-react';
 import gsap from 'gsap';
@@ -9,12 +9,18 @@ import { Topbar } from '@/components/Topbar';
 import { ToastHost } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { useSession } from '@/store/session';
+import { KeepAliveContext, KeepAliveFrames, type KeepAliveKey } from '@/layouts/KeepAliveFrames';
 
 export function AppShell() {
   const { user, loading, source, error, requireSso, goToLauncher } = useSession();
   const location = useLocation();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
+  // Apps embebidas que ya se abrieron: quedan montadas (ver KeepAliveFrames).
+  const [alive, setAlive] = useState<KeepAliveKey[]>([]);
+  const markAlive = useCallback((key: KeepAliveKey) => {
+    setAlive((cur) => (cur.includes(key) ? cur : [...cur, key]));
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -59,15 +65,18 @@ export function AppShell() {
           <main
             ref={mainRef}
             className={cn(
-              'alas-model-content md:pb-0',
+              'alas-model-content relative md:pb-0',
               user.rol === 'CALENDARIO' || user.rol === 'ACUSES'
                 ? 'pb-[env(safe-area-inset-bottom)]'
                 : 'pb-[calc(4rem+env(safe-area-inset-bottom))]',
             )}
           >
-            <Suspense fallback={<RouteLoading />}>
-              <Outlet />
-            </Suspense>
+            <KeepAliveContext.Provider value={markAlive}>
+              <Suspense fallback={<RouteLoading />}>
+                <Outlet />
+              </Suspense>
+              <KeepAliveFrames alive={alive} fallback={<RouteLoading />} />
+            </KeepAliveContext.Provider>
           </main>
         </section>
         <MobileNav />

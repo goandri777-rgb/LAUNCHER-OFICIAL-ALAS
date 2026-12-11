@@ -22,7 +22,7 @@
 }
 .ci-root *{box-sizing:border-box}
 /* GPU hints para animaciones más fluidas */
-.ci-modal,.ci-ov,.ci-tip,.ci-cell,.ci-row,.ci-ev,.ci-res,.ci-cnt{will-change:transform,opacity}
+/* 60 fps: sin will-change permanente (creaba una capa de GPU por celda/fila/tarjeta); GSAP promueve solo mientras anima */
 .ci-list,.ci-cnt-list,.ci-items__results,.ci-resp__menu,.ci-sel__menu{scroll-behavior:smooth}
 @media (prefers-reduced-motion: reduce){ .ci-root *,.ci-ov *,.ci-tip{animation:none!important;transition-duration:.01ms!important} }
 
@@ -221,8 +221,9 @@
 .ci-row:hover .ci-badge-st{transform:translateY(-1px)}
 .ci-badge-st.st-programado{background:linear-gradient(180deg,#f4f9ff,#e6f1fb);color:#0b5f8d;border-color:#bcd9f0;box-shadow:0 3px 10px rgba(11,95,141,.15),inset 0 1px 0 #fff}
 .ci-badge-st.st-en_proceso{background:linear-gradient(180deg,#fff8e8,#fceecc);color:#a9740c;border-color:#eed697;box-shadow:0 3px 10px rgba(169,116,12,.16),inset 0 1px 0 #fff}
-.ci-badge-st.st-en_proceso::after{content:'';position:absolute;inset:-1px;border-radius:99px;pointer-events:none;animation:ciContPulse 1.8s ease-in-out infinite}
-@keyframes ciContPulse{0%,100%{box-shadow:0 0 0 0 rgba(234,179,8,.42)}50%{box-shadow:0 0 0 5px rgba(234,179,8,0)}}
+.ci-badge-st.st-en_proceso::after{content:'';position:absolute;inset:-1px;border-radius:99px;pointer-events:none;box-shadow:0 0 0 3px rgba(234,179,8,.32);animation:ciContPulse 1.8s ease-in-out infinite}
+/* Pulso con opacity/transform (compositor) en vez de animar box-shadow (repintado por cuadro) */
+@keyframes ciContPulse{0%,100%{opacity:.9;transform:scale(1)}50%{opacity:0;transform:scale(1.06)}}
 /* Puntos animados "Contando…" */
 .ci-cnt-dots{display:inline-flex;align-items:center;gap:2.5px;margin-right:1px}
 .ci-cnt-dots i{width:4px;height:4px;border-radius:50%;background:currentColor;display:inline-block;animation:ciDot 1s ease-in-out infinite}
@@ -256,7 +257,7 @@
 .ci-tip__st.st-realizado{background:#e9f7ef;color:#127a4b} .ci-tip__st.st-pendiente{background:#fdeded;color:#c0392b}
 
 /* ── Flash de éxito (check azul PRO) ── */
-.ci-flash{position:fixed;inset:0;z-index:2147483100;display:grid;place-items:center;pointer-events:none;background:rgba(15,36,64,.14);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.ci-flash{position:fixed;inset:0;z-index:2147483100;display:grid;place-items:center;pointer-events:none;background:rgba(15,36,64,.18)}
 .ci-flash__card{display:flex;flex-direction:column;align-items:center;gap:14px;padding:32px 48px;background:#fff;border-radius:24px;box-shadow:0 24px 64px rgba(8,72,106,.34)}
 .ci-flash__badge{width:84px;height:84px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%, #eaf3fb, #fff)}
 .ci-flash__badge svg{width:84px;height:84px}
@@ -271,7 +272,7 @@
 
 /* ── Modal ── */
 .ci-ov{position:fixed;inset:0;z-index:2147482000;display:grid;place-items:center;padding:20px;
-  background:rgba(15,36,64,.34);backdrop-filter:blur(2px)}
+  background:rgba(15,36,64,.38)}
 .ci-ov--confirm{background:rgba(15,36,64,.42)}
 /* Diálogo de confirmación PRO (eliminar) */
 .ci-confirm{width:min(420px,100%);background:#fff;border-radius:20px;padding:26px 24px 20px;text-align:center;box-shadow:0 30px 80px rgba(8,72,106,.35)}

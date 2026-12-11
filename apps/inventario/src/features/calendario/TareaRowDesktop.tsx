@@ -100,7 +100,7 @@ export function TareaRowDesktop({ tarea, index, reorderable, onOpen, onEstado }:
           e.stopPropagation();
           onEstado(tarea, NEXT_ESTADO[k]);
           if (reduceMotion()) return;
-          gsap.fromTo(e.currentTarget, { scale: 0.72 }, { scale: 1, duration: 0.42, ease: 'back.out(3.5)' });
+          gsap.fromTo(e.currentTarget, { scale: 0.72, transition: 'none' }, { scale: 1, duration: 0.42, ease: 'back.out(3.5)', clearProps: 'transform,transition' });
           const ic = e.currentTarget.querySelector('svg');
           if (ic) gsap.fromTo(ic, { rotate: -45, scale: 0.5 }, { rotate: 0, scale: 1, duration: 0.42, ease: 'back.out(4)' });
         }}

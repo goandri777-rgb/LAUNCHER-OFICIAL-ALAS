@@ -121,8 +121,11 @@ export function IncidentsBoard() {
           ease: 'back.out(1.4)', clearProps: 'all',
         });
       }
-      gsap.from('.board-card', {
-        opacity: 0, y: 14, scale: 0.97, duration: 0.36, stagger: 0.025,
+      // 60 fps: solo las primeras tarjetas (las visibles) entran escalonadas; con 300
+      // tarjetas el escalonado duraba ~7 s. transition:'none' evita pelear con el hover CSS.
+      const tarjetas = Array.from(raiz.current!.querySelectorAll('.board-card')).slice(0, 24);
+      if (tarjetas.length) gsap.from(tarjetas, {
+        opacity: 0, y: 14, scale: 0.97, transition: 'none', duration: 0.36, stagger: 0.025,
         ease: 'power2.out', clearProps: 'all',
       });
     }, raiz);
