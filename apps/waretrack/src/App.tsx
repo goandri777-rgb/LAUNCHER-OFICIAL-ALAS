@@ -15,6 +15,7 @@ import { SettingsPage } from './pages/SettingsPage';
 import { ProductSheet } from './pages/ProductSheet';
 import { StockSourcePage } from './pages/StockSourcePage';
 import { Tooltips } from './ui/Tooltips';
+import { bootDone, bootStep } from './ui/boot';
 
 const PAGES = { control: ControlCenter, stock: StockSourcePage, inventario: InventoryPage, inteligencia: IntelligencePage, ventas: SalesPage, sobrestock: OverstockPage, traslados: TransfersPage, trabajos: WorksPage, recursos: ResourcesPage, reportes: ReportsPage, config: SettingsPage };
 
@@ -22,6 +23,9 @@ export default function App() {
   const ready = useStore(s => s.ready); const init = useStore(s => s.init); const route = useStore(s => s.route); const toast = useStore(s => s.toast); const mode = useStore(s => s.mode);
   useEffect(() => { init(); }, [init]);
   useEffect(() => installMicro(), []);
+  // pantalla de carga: con los datos listos sigue el mapa 3D (él avisa cuándo termina); si se abre en otra sección, termina ahí
+  useEffect(() => { if (!ready) return; bootStep(55, 'Armando el mapa 3D');
+    if (useStore.getState().route !== 'mapa') { const id = requestAnimationFrame(() => requestAnimationFrame(bootDone)); return () => cancelAnimationFrame(id); } }, [ready]);
   const main = useRef<HTMLElement>(null); const toastRef = useRef<HTMLDivElement>(null); const mapLayer = useRef<HTMLDivElement>(null);
   const onMap = route === 'mapa'; const wasMap = useRef<boolean | null>(null);
   // el mapa nunca se desmonta: al salir, la sección aparece encima con un fundido y recién ahí el mapa se oculta;
@@ -44,7 +48,7 @@ export default function App() {
     if (!toastRef.current || reduced()) return;
     gsap.from(toastRef.current, { autoAlpha: 0, y: 24, scale: 0.96, duration: 0.45, ease: EASE.pop, clearProps: CLEAR });
   }, { dependencies: [toast?.text] });
-  if (!ready) return <div className="grid h-screen place-items-center text-sm font-semibold text-ink-500">Cargando WARETRACK ALAS…</div>;
+  if (!ready) return null; // la pantalla de carga de index.html sigue encima
   const Page = onMap ? null : PAGES[route];
   return (
     // una sola vista a todo el ancho: la cabecera flota arriba; el mapa ocupa toda la pantalla debajo de ella

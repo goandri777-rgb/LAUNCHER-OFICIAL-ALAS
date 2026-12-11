@@ -3,6 +3,7 @@ import { ClipboardList, FileDown, LayoutGrid, Map as MapIcon, Settings, Warehous
 import { useStore, type Route } from '../data/store';
 import type { Scope } from '../domain/types';
 import { CLEAR, EASE, gsap, reduced, useGSAP } from './motion';
+import { afterBoot } from './boot';
 import { useIsNight } from '../scene/night';
 
 /** Secciones visibles (9 dic 2026, pedido del usuario: quedan solo estas). Las demás páginas siguen en el código pero no
@@ -73,13 +74,13 @@ function NavTabs() {
  *  10 dic 2026): el modo guardado queda como está. */
 export function Topbar() {
   const ref = useRef<HTMLElement>(null);
-  useGSAP(() => {
+  useGSAP(() => afterBoot(() => { // la entrada se ve al irse la pantalla de carga
     if (reduced()) return;
     gsap.timeline({ defaults: { ease: EASE.out } })
-      .from('[data-row] > *', { autoAlpha: 0, y: -14, duration: 0.5, stagger: 0.06, clearProps: CLEAR })
-      .from('[data-logo] img', { x: -10, scale: 0.6, transformOrigin: '0% 50%', duration: 0.7, ease: 'back.out(2)', clearProps: CLEAR }, 0)
-      .from('[data-seg]', { autoAlpha: 0, y: -10, scale: 0.96, duration: 0.45, ease: 'back.out(1.6)', clearProps: CLEAR }, 0.05);
-  }, { scope: ref });
+      .from(ref.current?.querySelectorAll('[data-row] > *') ?? [], { autoAlpha: 0, y: -14, duration: 0.5, stagger: 0.06, clearProps: CLEAR })
+      .from(ref.current?.querySelectorAll('[data-logo] img') ?? [], { x: -10, scale: 0.6, transformOrigin: '0% 50%', duration: 0.7, ease: 'back.out(2)', clearProps: CLEAR }, 0)
+      .from(ref.current?.querySelectorAll('[data-seg]') ?? [], { autoAlpha: 0, y: -10, scale: 0.96, duration: 0.45, ease: 'back.out(1.6)', clearProps: CLEAR }, 0.05);
+  }), { scope: ref });
   return (
     <header ref={ref} className="pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col gap-2.5 px-4 pt-3 max-sm:px-2 [&>*]:pointer-events-auto">
       <div data-row className="pointer-events-none grid h-[62px] grid-cols-[1fr_auto_1fr] items-center gap-2.5 px-2.5 max-sm:grid-cols-[auto_minmax(0,1fr)_auto] max-sm:gap-1.5 max-sm:px-1.5 [&>*]:pointer-events-auto">

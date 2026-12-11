@@ -13,6 +13,7 @@ import { useSitePcts } from '../ui/overview';
 import { CrispHtml } from './crisp';
 import { BrightnessContrast, EffectComposer, FXAA, HueSaturation, N8AO, SMAA, TiltShift2, ToneMapping } from '@react-three/postprocessing';
 import { WheelPool } from './wheels';
+import { bootDone, bootFinished, bootStep } from '../ui/boot';
 import { BrightnessContrastEffect, EffectPass, HueSaturationEffect, SMAAEffect, SMAAPreset, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
 import { useStore } from '../data/store';
 import { createRef, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -729,7 +730,7 @@ function SitePin({ p, W, y }: { p: SceneProps; W: Warehouse; y: number }) {
   const pcts = useSitePcts(wh === 'CEN' ? 'CEN' : 'LSB'); if (inside) return null;
   let units = 0; const prods = new Set<string>(); if (!snap) for (const b of p.ds.balances) if (b.warehouseId === wh && b.qty > 0) { units += b.qty; prods.add(b.productId); }
   const name = wh === 'CEN' ? 'Central' : 'Luque-Sanber';
-  return <CrispHtml position={[0, y, 0]} zIndexRange={[40, 0]}>
+  return <CrispHtml avoid position={[0, y, 0]} zIndexRange={[40, 0]}>
     <MapTag icon={<WarehouseIcon size={16} />} name={name} demo={!snap} pcts={snap ? pcts : null} onClick={() => p.onSelect('site:' + wh)} title={`Entrar a ${W.name}`}
       stats={snap ? <><b className="text-ink-800">{mats.toLocaleString('es-PY')}</b> materiales en stock</> : <><b className="text-ink-800">{units.toLocaleString('es-PY')}</b> unidades · {prods.size.toLocaleString('es-PY')} productos</>} />
   </CrispHtml>;
@@ -1037,21 +1038,41 @@ function CameraRig({ cmd, home, onSave, panel = 0, left = 0, bottom = 0, top = 0
 /** Precalentamiento (10 dic 2026): la primera vez que se entraba a un depósito la escena se trababa ~1-2 s compilando
  *  shaders y subiendo geometría a la GPU (la segunda vez, no). En un momento libre después de cargar se dibuja una vez
  *  todo lo oculto marcado con userData.prewarm en un destino de 1×1 píxel (no se ve) y se vuelve a ocultar. */
+/** Al iniciar (con la pantalla de carga encima) el precompilado corre enseguida, no a los 2,5 s: así entrar después a un
+ *  depósito no traba y la pantalla de carga se va recién con todo compilado (BootSignal). */
+let prewarmed = false;
 function Prewarm() {
   const { gl, scene, camera } = useThree();
   useEffect(() => {
+    const booting = !bootFinished();
     let done = false; const run = () => {
       if (done) return; done = true;
       const hidden: THREE.Object3D[] = []; scene.traverse(o => { if (o.userData.prewarm && !o.visible) hidden.push(o); });
-      if (!hidden.length) return;
+      if (!hidden.length) { prewarmed = true; return; }
       const rt = new THREE.WebGLRenderTarget(1, 1); const prev = gl.getRenderTarget();
       hidden.forEach(o => { o.visible = true; });
       // compile: todos los materiales sin importar el encuadre; el dibujo con el mapa de sombras sube geometría y compila las variantes de sombra
-      try { gl.compile(scene, camera); gl.shadowMap.needsUpdate = true; gl.setRenderTarget(rt); gl.render(scene, camera); } finally { hidden.forEach(o => { o.visible = false; }); gl.setRenderTarget(prev); rt.dispose(); }
+      try { gl.compile(scene, camera); gl.shadowMap.needsUpdate = true; gl.setRenderTarget(rt); gl.render(scene, camera); } finally { hidden.forEach(o => { o.visible = false; }); gl.setRenderTarget(prev); rt.dispose(); prewarmed = true; }
     };
     const idle = (cb: () => void) => ('requestIdleCallback' in window ? window.requestIdleCallback(cb, { timeout: 4000 }) : setTimeout(cb, 0));
-    const t = setTimeout(() => idle(run), 2500); return () => { done = true; clearTimeout(t); };
+    if (booting) bootStep(72, 'Preparando materiales');
+    const t = setTimeout(booting ? run : () => idle(run), booting ? 400 : 2500); return () => { done = true; clearTimeout(t); };
   }, [gl, scene, camera]);
+  return null;
+}
+
+/** Fin de la pantalla de carga: materiales precompilados y 12 cuadros seguidos fluidos (< 34 ms). Si la escena no anima
+ *  (simulación en pausa), a los 1,5 s del precompilado. */
+function BootSignal() {
+  const st = useRef({ good: 0, last: 0, since: 0 });
+  useFrame(() => {
+    if (bootFinished()) return; const s = st.current; const now = performance.now();
+    if (!prewarmed) { s.last = now; return; }
+    if (!s.since) { s.since = now; bootStep(88, 'Últimos detalles'); }
+    s.good = s.last && now - s.last < 34 ? s.good + 1 : 0; s.last = now;
+    if (s.good >= 12) bootDone();
+  });
+  useEffect(() => { const t = setInterval(() => { const s = st.current; if (prewarmed && !s.since) s.since = performance.now(); if (prewarmed && !bootFinished() && performance.now() - s.since > 1500) bootDone(); }, 250); return () => clearInterval(t); }, []);
   return null;
 }
 /** El posproceso no se redimensiona solo al cambiar la resolución (solo con el tamaño): sin esto, bajar la resolución en
@@ -1159,9 +1180,10 @@ function WarehouseSceneImpl(p: SceneProps) {
 
   return (
     <><Canvas shadows={dbg.has('nosh') ? false : 'percentage'} frameloop={p.active === false ? 'never' : animated ? 'always' : 'demand'} dpr={(dbg.has('dpr') ? Number(dbg.get('dpr')) : T.dpr) * (flyLow ? FLY_DPR : 1)} camera={{ fov: FOV, near: 1, far: 4000, position: [300, 240, 310] }}
-      gl={{ antialias: false, alpha: false, depth: dbg.has('nopost'), stencil: false, powerPreference: 'high-performance' }} onCreated={({ gl }) => { gl.toneMapping = THREE.NeutralToneMapping; }}>
+      gl={{ antialias: false, alpha: false, depth: dbg.has('nopost'), stencil: false, powerPreference: 'high-performance' }} onCreated={({ gl }) => { gl.toneMapping = THREE.NeutralToneMapping; bootStep(64, 'Armando el mapa 3D'); }}>
       <Wake on={p.active !== false} />
       <Prewarm />
+      <BootSignal />
       {forced === null && animated && p.active !== false && <QualityGovernor tier={tier} setTier={setTier} />}
       {/* estudio (9 dic 2026): fondo y niebla del mismo celeste suave que el borde del piso; de noche, azul noche (DayNight) */}
       <fog attach="fog" args={[STUDIO_EDGE, 400, 1400]} />

@@ -48,7 +48,7 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
   const { info: ov } = useOverview(); const allSales = salesOf(ov); const sh = rotShares(rs); const eqd = rs ? eqDays(rs.excessValue, rs.sales, rotSnap?.days ?? 0) : null;
 
   const [u, setU] = useState('ALL'); const [q, setQ] = useState(''); const [page, setPage] = useState(0);
-  /** rotación elegida ('ALL' = todas) */ const [rf, setRf] = useState<'ALL' | Rot>('ALL');
+  /** rotación elegida ('ALL' = todas). Arranca en Alta (pedido del usuario, 11 dic 2026) */ const [rf, setRf] = useState<'ALL' | Rot>(() => (rotSnap && !other ? 'ALTA' : 'ALL')); const rfTouched = useRef(false);
   /** estado: todos, bajo mínimo, sobre máximo, con bloqueo o con entrega a cliente */ const [st, setSt] = useState('ALL');
   useEffect(() => { setU('ALL'); setSt('ALL'); }, [wc]);
   const stOk = (r: StockRow) => st === 'ALL' || (st === 'BAJO' || st === 'SOBRE' ? lv.get(levelKey(r))?.level === st : st === 'BLOQ' ? (r.blocked ?? 0) > 0 : (r.customerDelivery ?? 0) > 0);
@@ -66,6 +66,7 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
   const rotOpts = rs ? SEG_ROTS.filter(k => k !== 'QUIEBRE' || rs.by.QUIEBRE).map(k => ({ id: k, label: ROT_LABEL[k], dot: ROT_COLOR[k], sep: k === 'QUIEBRE',
     sub: k === 'QUIEBRE' ? n0(rs.by[k]) : pct(rs.by[k], sh?.t ?? 0), tip: `${ROT_LABEL[k]} · ${n0(rs.by[k])} materiales${rf === k ? '\nClic de nuevo para ver todos' : ''}` })) : null;
   const hasRot = !!rotSnap && !other;
+  useEffect(() => { if (hasRot && !rfTouched.current) setRf('ALTA'); }, [hasRot]); // el análisis puede llegar después de abrir la tabla
   const unitTotal = u === 'ALL' ? null : sum.units.find(x => x.unit === u);
   const showMinMax = sum.withMin > 0;
 
@@ -143,11 +144,11 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
         {/* filtros en una sola barra: búsqueda · rotación (o estado) · estado · unidad · almacén */}
         <div data-in className="flex justify-center px-4 pb-3 pt-3">
           <div className="flex w-[min(1340px,100%)] items-center gap-1 rounded-[14px] p-1 bg-white ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)] max-md:flex-wrap">
-            <label className="flex h-9 w-[210px] shrink-0 items-center gap-2 rounded-[10px] bg-ink-50/70 px-3 ring-1 ring-ink-200/70 focus-within:ring-2 focus-within:ring-brand-400 max-md:w-full">
-              <Search size={15} className="text-brand-500" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar material, EAN o lote" className="w-full bg-transparent text-[12.5px] text-ink-900 outline-none placeholder:text-ink-400" />
+            <label className="flex h-9 w-[300px] shrink-0 items-center gap-2 rounded-[10px] bg-brand-50/70 px-3 ring-[1.5px] ring-brand-300 shadow-[0_0_0_3px_rgba(23,114,158,.08)] transition focus-within:bg-white focus-within:ring-2 focus-within:ring-brand-500 focus-within:shadow-[0_0_0_4px_rgba(23,114,158,.14)] max-md:w-full">
+              <Search size={16} strokeWidth={2.4} className="shrink-0 text-brand-600" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar material, EAN o lote" className="w-full bg-transparent text-[13px] font-medium text-ink-900 outline-none placeholder:font-normal placeholder:text-brand-700/60" />
               {q && <button onClick={() => setQ('')} aria-label="Borrar búsqueda" className="text-ink-400 hover:text-ink-700"><X size={14} /></button>}
             </label>
-            {rotOpts ? <Segment key={'r' + rotOpts.length} opts={rotOpts} v={rf} set={v => setRf(rf === v ? 'ALL' : v as Rot)} />
+            {rotOpts ? <Segment key={'r' + rotOpts.length} opts={rotOpts} v={rf} set={v => { rfTouched.current = true; setRf(rf === v ? 'ALL' : v as Rot); }} />
               : <Segment key={wc + states.length} opts={states} v={st} set={setSt} />}
             {rotOpts && <Select label="Estado" placeholder="Estado" value={st} onChange={setSt} width="w-[150px]" align="right"
               options={states.map(x => ({ id: x.id, label: x.id === 'ALL' ? 'Todos los estados' : x.label, n: x.n }))} />}

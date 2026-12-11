@@ -686,7 +686,7 @@ function FactoryOps({ w, d, lv, access, ds, place }: { w: number; d: number; lv:
 function FactoryPin({ p, name, mode, onClick }: { p: PlanProp; name: string; mode: 'demo' | 'real'; onClick?: () => void }) {
   const { bz, h, bd, HL, PH } = factoryLayout(p.w, p.d, propLevel(p));
   const snap = useErpStock(s => s.snap); const mats = useMemo(() => new Set(erpRowsOf(snap, 'FAB').map(r => r.material)).size, [snap]); const st = mats ? null : factoryStock(mode); const pcts = useSitePcts('FAB');
-  return <CrispHtml position={[0, HL + PH + h + bd * 0.06 + 6, bz]} zIndexRange={[40, 0]}>
+  return <CrispHtml avoid position={[0, HL + PH + h + bd * 0.06 + 6, bz]} zIndexRange={[40, 0]}>
     <MapTag icon={<FactoryIcon size={16} />} name={name} demo={!!st} pcts={mats ? pcts : null} onClick={onClick} title={`Ver ${name}`}
       stats={mats ? <><b className="text-ink-800">{mats.toLocaleString('es-PY')}</b> materiales en stock</> : st ? <><b className="text-ink-800">{st.units.toLocaleString('es-PY')}</b> unidades</> : 'Sin datos de stock'} />
   </CrispHtml>;

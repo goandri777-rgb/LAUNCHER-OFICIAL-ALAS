@@ -1,18 +1,19 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { StockSheet, type SheetCtl } from './StockSheet';
 import { ErpStockSheet } from './ErpStockSheet';
+import { afterBoot } from '../ui/boot';
 import { TransferSheet } from './TransferSheet';
 import { ERP_SITES, erpCodes, erpRowsOf, erpSummary, siteOfCode, useErpStock, type ErpSite, type ErpView } from '../data/erpStock';
 import { ROTS, SUG_HORIZONS, transferSuggestions, type Rot } from '../data/rotation';
 import { Factory } from 'lucide-react';
 import { planOf, propName } from '../scene/yard';
-import { Eye, EyeOff, Home, Layers3, Minus, Plus, RotateCcw, RotateCw, Truck, Forklift as ForkliftIcon, ArrowRight, ArrowLeft, Check, MapPin, DoorOpen, User as UserIcon, Sun, Moon, Clock3, Camera, Undo2, Table2 } from 'lucide-react';
+import { Home, Minus, Plus, RotateCcw, RotateCw, Truck, Forklift as ForkliftIcon, ArrowRight, ArrowLeft, Check, MapPin, DoorOpen, User as UserIcon, Sun, Moon, Clock3, Camera, Undo2, Table2 } from 'lucide-react';
 import { forgetCamView, useCamViews } from '../scene/camView';
 import { NIGHT_FROM, NIGHT_TO, useIsNight, useNightMode, type NightMode } from '../scene/night';
 import { WarehouseScene, type CamCmd } from '../scene/Scene';
 import { useStore, usePeriod } from '../data/store';
 import { useStatusMaps } from '../data/hooks';
-import { analyze, makeCtx, STATUS_META, TRANSIT, COMMITTED, can, type StockStatus } from '../domain/calc';
+import { analyze, makeCtx, TRANSIT, COMMITTED, can, type StockStatus } from '../domain/calc';
 import { relocate, FLOW } from '../domain/ops';
 import type { WarehouseId, Transfer, Truck as TruckT, Dataset } from '../domain/types';
 import { TRANSFER_STATUS, WORK_STATUS } from '../domain/types';
@@ -22,7 +23,7 @@ import { CLEAR, EASE, cascade, grow, revealBlocks, Count, Enter, Meter, gsap, re
 import { PHASE_LABEL, PHASE_TONE, inWords, opForklifts, truckSim, useSimTick } from '../scene/sim';
 import { SITES, SITE_LABEL, pct, rotPcts, salesOf, useOverview, useSalesHistory } from '../ui/overview';
 
-const FILTERS: StockStatus[] = ['SOBRESTOCK', 'BAJA', 'SIN_MOVIMIENTO', 'ALTA', 'CRITICO'];
+
 
 /** Controles de cámara. Con scope: "Guardar vista" deja la cámara actual como inicio de esa vista (general o depósito)
  *  y, si hay una guardada, "Volver al inicio original" la borra (pedido del usuario: botón repuesto el 9 dic 2026). */
@@ -79,8 +80,8 @@ const BACK_AT = 1700;
 export function MapPage({ active = true }: { active?: boolean }) {
   const ds = useStore(s => s.ds); const scope = useStore(s => s.scope); const set = useStore(s => s.set); const sel = useStore(s => s.mapSel);
   const status = useStatusMaps();
-  const [intel, setIntel] = useState(false); const [interior, setInterior] = useState(false);
-  const [visible, setVisible] = useState<Set<StockStatus> | null>(null);
+  /** mapa de inteligencia y vista interior: quitados de la barra (pedido del usuario, 11 dic 2026) */ const intel = false, interior = false;
+  const visible: Set<StockStatus> | null = null;
   const [cmd, setCmd] = useState<CamCmd>({ n: 0, kind: 'reset' });
   const highlight = useMemo(() => new Set(ds.transfers.filter(t => COMMITTED.includes(t.status)).flatMap(t => t.items.map(i => `${t.origin}|${i.productId}`))), [ds.transfers]);
   // estable: la escena 3D está en memo y no debe volver a dibujarse por cada render de la página
@@ -98,13 +99,13 @@ export function MapPage({ active = true }: { active?: boolean }) {
   useEffect(() => () => set({ mapSel: null }), [set]);
   const single = scope !== 'ALL';
   const side = useRef<HTMLElement>(null); const root = useRef<HTMLDivElement>(null); const rail = useRef<HTMLDivElement>(null);
-  useGSAP(() => {
+  useGSAP(() => afterBoot(() => { // al iniciar, la entrada se ve cuando se va la pantalla de carga
     const el = side.current; if (!active || !el || !root.current || reduced()) return;
     revealBlocks(root.current);
     gsap.from(el, { x: 380, autoAlpha: 0, duration: 0.8, delay: 0.1, ease: EASE.out, clearProps: CLEAR });
     if (rail.current) gsap.from(rail.current, { x: -340, autoAlpha: 0, duration: 0.8, delay: 0.15, ease: EASE.out, clearProps: CLEAR });
-  }, { dependencies: [active] });
-  const toggle = (s: StockStatus) => setVisible(v => { const n = new Set(v ?? []); n.has(s) ? n.delete(s) : n.add(s); return n.size ? n : null; });
+  }), { dependencies: [active] });
+
   const panelKey = sel ?? 'all';
   useEffect(() => { side.current?.scrollTo({ top: 0 }); }, [panelKey]); // cada panel empieza arriba (no hereda el scroll del anterior)
   // panel de stock: lo abre "Ver stock" (stock ERP del almacén; sin planilla, el del sistema si lo pide). Cerrarlo deja la
@@ -152,17 +153,7 @@ export function MapPage({ active = true }: { active?: boolean }) {
     <div ref={root} className="relative h-full min-h-[640px] overflow-hidden">
       <div className="absolute inset-0 isolate"><WarehouseScene active={active} ds={ds} scope={scope} intel={intel} interior={interior} visible={visible} status={status} selected={sel} onSelect={onSelect} cmd={cmd} highlight={highlight} panelRight={428} panelLeft={RAIL_W + 16} panelBottom={16} panelTop={90} panelSheet={sheetPanel ? sheetH + 12 : 0} /></div>
       {/* capa de inteligencia */}
-      <div className={`pointer-events-none absolute bottom-5 left-0 right-[428px] transition-opacity duration-300 flex flex-col-reverse items-center gap-2 px-4 max-xl:right-0 2xl:right-0 ${sheetPanel ? 'max-xl:bottom-[calc(42%+20px)]' : ''} ${sheet || zooming || trf ? 'opacity-0 [&_*]:!pointer-events-none' : '[&>*]:pointer-events-auto'}`}><div className="flex flex-wrap items-center justify-center gap-2"><SceneControls scope={scope} onCmd={k => setCmd(c => ({ n: c.n + 1, kind: k }))} /><NightControls />{single && 
-        <div data-anim className="flex items-center gap-1 rounded-2xl bg-white/95 p-1 shadow-card ring-1 ring-ink-200">
-          <button onClick={() => { const on = !intel; setIntel(on); if (on) setInterior(true); }} className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[12.5px] font-bold transition ${intel ? 'bg-brand-600 text-white' : 'text-ink-700 hover:bg-ink-100'}`}><Layers3 size={15} />Mapa de inteligencia</button>
-          <button onClick={() => setInterior(!interior)} className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[12.5px] font-bold text-ink-700 hover:bg-ink-100">{interior ? <EyeOff size={15} /> : <Eye size={15} />}{interior ? 'Ver techo' : 'Ver interior'}</button>
-        </div>}</div>
-        {single && intel && interior && <Enter k="chips" stagger={false} className="flex flex-wrap justify-center gap-1.5"><div className="contents">
-          {FILTERS.map(s => { const m = STATUS_META[s]; const on = !visible || visible.has(s);
-            return <button key={s} onClick={() => toggle(s)} className={`flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[11.5px] font-semibold shadow-sm ring-1 transition ${visible?.has(s) ? 'ring-2' : 'ring-ink-200'} ${on ? '' : 'opacity-45'}`} style={visible?.has(s) ? { boxShadow: `0 0 0 2px ${m.color}` } : undefined}><i className="h-2.5 w-2.5 rounded-full" style={{ background: m.color }} />{m.label}</button>; })}
-          <span className="flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[11.5px] font-semibold text-ink-500 shadow-sm ring-1 ring-ink-200"><i className="h-2.5 w-2.5 rounded-full bg-[#5B86F5]" />En traslado</span>
-          {visible && <button onClick={() => setVisible(null)} className="rounded-full bg-ink-900 px-2.5 py-1 text-[11.5px] font-semibold text-white">Mostrar todo</button>}
-        </div></Enter>}
+      <div className={`pointer-events-none absolute bottom-5 left-0 right-[428px] transition-opacity duration-300 flex flex-col-reverse items-center gap-2 px-4 max-xl:right-0 2xl:right-0 ${sheetPanel ? 'max-xl:bottom-[calc(42%+20px)]' : ''} ${sheet || zooming || trf ? 'opacity-0 [&_*]:!pointer-events-none' : '[&>*]:pointer-events-auto'}`}><div className="flex flex-wrap items-center justify-center gap-2"><SceneControls scope={scope} onCmd={k => setCmd(c => ({ n: c.n + 1, kind: k }))} /><NightControls /></div>
       </div>
       {/* las dos columnas centradas a lo alto, del mismo ancho y alto, letra un escalón más chica (pedido del usuario, 11 dic 2026) */}
       <div className={`${dim} pointer-events-none absolute bottom-4 left-4 top-[90px] flex flex-col justify-center transition-opacity duration-300 max-xl:hidden`} style={{ width: RAIL_W }}><div ref={rail} className={`max-h-full overflow-y-auto ${hid ? '' : 'pointer-events-auto'}`}><LeftRail onOpen={setTrf} minH={eqH} onNat={setRailNat} fill={sideNat} /></div></div>
