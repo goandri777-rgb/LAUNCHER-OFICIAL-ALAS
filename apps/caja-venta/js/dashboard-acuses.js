@@ -325,7 +325,11 @@
       // Entrada en cascada de las tarjetas KPI (solo primera carga)
       if (window.gsap) {
         const kpiCards = document.querySelectorAll('.kpi-card');
-        if (kpiCards.length) gsap.from(kpiCards, { opacity: 0, y: 16, duration: 0.42, stagger: 0.05, ease: 'power3.out', clearProps: 'all' });
+        // transition:none mientras GSAP anima: la transición CSS de transform re-interpolaba cada cuadro.
+        if (kpiCards.length) gsap.from(kpiCards, { opacity: 0, y: 16, duration: 0.42, stagger: 0.05, ease: 'power3.out',
+          onStart() { kpiCards.forEach(c => { c.style.transition = 'none'; }); },
+          onComplete() { kpiCards.forEach(c => { c.style.transition = ''; }); },
+          clearProps: 'opacity,transform' });
       }
       // Alinear mes antes que loadPanel (panelMonth debe estar seteado)
       await alignInitialPeriodsToData();
@@ -611,8 +615,10 @@
           inset: 18px;
           border-radius: 50%;
           border: 1px solid rgba(47,111,255,0.07);
-          animation: embedHaloPulse 2s ease-in-out infinite;
         }
+        /* 60 fps: el loader solo anima mientras se ve (antes giraba siempre, oculto) */
+        .embed-overlay.loading .embed-loader__shell::before { animation: embedHaloPulse 2s ease-in-out infinite; }
+        .embed-overlay.loading .embed-loader__spinner { animation: embedSpin 1.2s linear infinite; }
         .embed-loader__base,
         .embed-loader__spinner {
           position: absolute;
@@ -624,7 +630,6 @@
           border: 11px solid rgba(79,140,255,0.10);
         }
         .embed-loader__spinner {
-          animation: embedSpin 1.2s linear infinite;
           filter: drop-shadow(0 10px 18px rgba(47,111,255,0.18));
         }
         .embed-loader__spinner::before {
@@ -1081,7 +1086,11 @@
     if (from === target) return;
     if (kpiKey) {
       const card = document.querySelector(`.kpi-card[data-kpi="${kpiKey}"]`);
-      if (card) gsap.fromTo(card, { scale: 1 }, { scale: 1.018, duration: 0.13, ease: 'power2.out', yoyo: true, repeat: 1 });
+      if (card) {
+        card.style.transition = 'none';
+        gsap.fromTo(card, { scale: 1 }, { scale: 1.018, duration: 0.13, ease: 'power2.out', yoyo: true, repeat: 1,
+          onComplete() { gsap.set(card, { clearProps: 'transform' }); card.style.transition = ''; } });
+      }
     }
     const obj = { n: from };
     gsap.to(obj, { n: target, duration: 0.65, ease: 'power2.out',
@@ -1112,14 +1121,20 @@
       gsap.to(shell, { opacity: 1, y: 0, scale: 1, duration: 0.38, ease: 'power3.out', clearProps: 'opacity,transform' });
     }
     // CSS stagger — cada fila baja desde -6px (mismo patrón que itemsborrados)
+    // 60 fps: solo las primeras filas (las visibles) bajan escalonadas; el resto aparece
+    // quieto. Al terminar se apaga la animación para que showView (display:none → block)
+    // no la repita en cada vuelta a la vista.
     const rows = shell.querySelectorAll('tbody tr');
     if (rows.length) {
+      const STAGGER_ROWS = 14;
       rows.forEach(r => { r.style.animation = 'none'; });
       void shell.offsetHeight; // un único reflow para todas las filas
-      rows.forEach((r, i) => {
+      for (let i = 0; i < Math.min(rows.length, STAGGER_ROWS); i++) {
+        const r = rows[i];
         r.style.animation = '';
         r.style.animationDelay = (i * 0.04) + 's';
-      });
+        r.addEventListener('animationend', () => { r.style.animation = 'none'; }, { once: true });
+      }
     }
   }
   // ─────────────────────────────────────────────────────────────────────────
@@ -2205,14 +2220,17 @@
     const filtered = q ? items.filter((it) => panelItemMatchesQuery(it, q)) : items;
     const colCount = kpi === 'entregados' ? 9 : 10;
     const rowsHtml = renderPanelRows(kpi, filtered);
+    tbody.classList.add('no-row-anim'); // al filtrar, las filas cambian sin animación
     tbody.innerHTML = rowsHtml || `<tr><td colspan="${colCount}" style="text-align:center;padding:32px;color:var(--gray-400);font-weight:600;">${q ? 'Sin coincidencias para “' + escapeHtml(state.panelSearchQuery) + '”' : 'Sin resultados para este filtro'}</td></tr>`;
     const wrap = document.querySelector('#contentPanel .panel-search');
     if (wrap) wrap.classList.toggle('has-val', Boolean(q));
   }
 
+  // 60 fps: la tabla se rearma recién cuando se deja de tipear (150 ms), no en cada tecla.
+  const applyPanelSearchSoon = debounce(applyPanelSearch, 150);
   window.cvPanelSearch = function (value) {
     state.panelSearchQuery = value || '';
-    applyPanelSearch();
+    applyPanelSearchSoon();
   };
 
   window.cvPanelSearchClear = function () {

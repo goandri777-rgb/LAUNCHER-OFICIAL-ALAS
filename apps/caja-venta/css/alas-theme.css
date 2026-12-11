@@ -621,9 +621,7 @@ body {
   top: var(--spacing-sm);
   margin: var(--spacing-sm) var(--spacing-lg) var(--spacing-md) var(--spacing-lg);
   z-index: var(--z-sticky);
-  background-color: rgba(255, 255, 255, 0.75);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background-color: rgba(255, 255, 255, 0.96); /* sin backdrop-filter: barra sticky sobre contenido que scrollea */
   border: 1px solid rgba(255, 255, 255, 0.5);
   border-radius: var(--border-radius-xl);
   box-shadow: 0 8px 32px rgba(0, 102, 204, 0.08);
@@ -1166,17 +1164,14 @@ body {
   padding: 18px;
   z-index: var(--z-modal-backdrop);
   /* estado cerrado */
-  background: rgba(15, 23, 42, 0);
-  backdrop-filter: blur(0);
-  -webkit-backdrop-filter: blur(0);
+  /* 60 fps: solo se anima la opacidad; el fondo y el desenfoque quedan fijos */
+  background: rgba(15, 23, 42, 0.5);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
   transition:
     opacity          320ms cubic-bezier(0.4, 0, 0.2, 1),
-    visibility       0s linear 320ms,
-    background-color 320ms cubic-bezier(0.4, 0, 0.2, 1),
-    backdrop-filter  320ms cubic-bezier(0.4, 0, 0.2, 1);
+    visibility       0s linear 320ms;
 }
 
 .modal-backdrop.modal-backdrop--open {
@@ -1184,9 +1179,7 @@ body {
   visibility: visible;
   pointer-events: auto;
   transition-delay: 0s;
-  background: rgba(15, 23, 42, 0.45);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  background: rgba(15, 23, 42, 0.5);
 }
 
 .modal {
@@ -5460,7 +5453,7 @@ thead .table__row:hover > .table__cell,
   border-radius: 50%;
   background: currentColor;
   opacity: 0.15;
-  animation: statusSoftHalo 2.4s ease-in-out infinite;
+  transform: scale(1.15); /* halo quieto (60 fps) */
 }
 
 .acuses-table-card .chip-pendiente .chip-dot::after {
@@ -5788,7 +5781,7 @@ thead .table__row:hover > .table__cell,
   border-radius: 50%;
   background: currentColor;
   opacity: 0.15;
-  animation: statusSoftHalo 2.4s ease-in-out infinite;
+  transform: scale(1.15); /* halo quieto (60 fps) */
 }
 
 .status__check {

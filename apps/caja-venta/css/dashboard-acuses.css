@@ -273,9 +273,7 @@
     overscroll-behavior: contain;
     scrollbar-width: thin;
     scrollbar-color: rgba(148, 163, 184, 0.5) transparent;
-    will-change: transform;
     -webkit-overflow-scrolling: touch;
-    backface-visibility: hidden;
   }
   #viewDashboard .content-panel .table-wrapper::-webkit-scrollbar { width: 6px; }
   #viewDashboard .content-panel .table-wrapper::-webkit-scrollbar-track { background: transparent; }
@@ -460,7 +458,6 @@
     color: var(--primary);
     line-height: 1;
     margin-bottom: 3px;
-    will-change: contents;
   }
   .kpi-label {
     font-size: 11px;
@@ -972,6 +969,7 @@
   #contentPanel tbody tr.group-header-row {
     animation: tblRowIn 0.3s ease both;
   }
+  #contentPanel tbody.no-row-anim tr { animation: none; }
 
   .panel-header {
     padding: 16px 24px;
@@ -1601,9 +1599,7 @@
     border-radius: 50%;
     background: currentColor;
     opacity: 0.15;
-    animation: statusHaloPulse 2.4s var(--alas-ease-inout) infinite;
-    will-change: transform, opacity;
-    backface-visibility: hidden;
+    transform: scale(1.15); /* halo quieto: animarlo en cientos de filas repintaba sin parar */
   }
   .status-badge__check {
     width: 12px;
@@ -1689,7 +1685,6 @@
                 color        var(--alas-dur-fast) var(--alas-ease);
     position: relative;
     overflow: visible;
-    will-change: transform;
   }
   .tbl-btn::after {
     content: '';
@@ -3022,7 +3017,6 @@
     width: 5px; height: 5px;
     border-radius: 50%;
     background: var(--purple);
-    animation: dotPulse 2s infinite;
   }
   .cal-day.today .cal-dot { background: rgba(255,255,255,0.8); }
   .cal-dot:nth-child(2) { animation-delay: 0.3s; }
@@ -4978,9 +4972,8 @@ tr.tbl-row--checked > td:first-child {
 .bulk-bar {
   position: fixed; bottom: 32px; left: 50%; transform: translateX(-50%);
   display: flex; align-items: center; gap: 16px;
-  background: rgba(255,255,255,0.82);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  /* 60 fps: sin backdrop-filter (re-desenfocaba la tabla en cada cuadro de scroll) */
+  background: rgba(255,255,255,0.97);
   border: 1px solid rgba(15,23,42,0.07);
   border-radius: 22px;
   padding: 14px 22px;
@@ -5300,11 +5293,12 @@ tr.tbl-row--checked > td:first-child {
   background: rgba(0,0,0,0.72); backdrop-filter: blur(8px) saturate(1.2);
   display: flex; align-items: center; justify-content: center;
   padding: 20px;
-  opacity: 0; pointer-events: none;
-  transition: opacity 0.24s ease;
+  opacity: 0; pointer-events: none; visibility: hidden;
+  transition: opacity 0.24s ease, visibility 0s linear 0.24s;
 }
 .del-modal-overlay.is-open {
-  opacity: 1; pointer-events: all;
+  opacity: 1; pointer-events: all; visibility: visible;
+  transition-delay: 0s;
 }
 .del-modal-card {
   background: linear-gradient(160deg, #1a0a0a 0%, #0f172a 60%);
@@ -5328,8 +5322,8 @@ tr.tbl-row--checked > td:first-child {
   display: flex; align-items: center; justify-content: center;
   color: #f87171;
   box-shadow: 0 0 32px rgba(239,68,68,0.2), inset 0 1px 0 rgba(255,255,255,0.06);
-  animation: delIconPulse 2.4s ease-in-out infinite;
 }
+.del-modal-overlay.is-open .del-modal-icon { animation: delIconPulse 2.4s ease-in-out infinite; }
 @keyframes delIconPulse {
   0%,100% { box-shadow: 0 0 18px rgba(239,68,68,0.18), inset 0 1px 0 rgba(255,255,255,0.06); }
   50%      { box-shadow: 0 0 36px rgba(239,68,68,0.36), inset 0 1px 0 rgba(255,255,255,0.06); }
