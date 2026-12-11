@@ -137,19 +137,6 @@ document.addEventListener("DOMContentLoaded", function () {
   // La ENTRADA la dispara el script inline de index.html (init + enterProject juntos,
   // igual que CajaVenta) para garantizar el orden: ocultar → animar.
 
-  // Botón "Volver al Menú" — salida con la misma transición que el resto
-  var btnBack = document.getElementById('btnBack');
-  if (btnBack) btnBack.addEventListener('click', function (e) {
-    e.preventDefault();
-    // Embebido en Items Borrados: la salida la hace la ventana padre (con su transición)
-    if (window.__pickingEmbedded) {
-      try { if (window.parent.alasGoToLauncher) { window.parent.alasGoToLauncher(); return; } } catch (err) {}
-    }
-    var url = (window.ALAS_SSO_CONFIG || {}).launcherUrl || 'https://launcher-tawny.vercel.app';
-    if (window.ALASTransition) window.ALASTransition.exitToLauncher(url);
-    else window.location.replace(url);
-  });
-
   window.addEventListener("hashchange", handleRouting);
 
   // El resto (SSO + datos + render) corre en paralelo a la animación de entrada

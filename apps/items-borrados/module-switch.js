@@ -161,7 +161,7 @@
     sw.style.visibility = document.fullscreenElement ? 'hidden' : '';
   });
 
-  // Picking (dentro del iframe) llama a esto para volver al Launcher desde su botón
+  // Permite que el contenedor sincronice el selector interno cuando Picking está embebido.
   window.ibModuleSwitch = { setMode: function (m) { if (sw) setMode(m); } };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
