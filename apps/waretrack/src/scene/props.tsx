@@ -30,7 +30,7 @@ import { TOY_FAB, TOY_ON, TOY_R, TP } from './toyTheme';
 const blueP = (len: number) => (TOY_FAB ? { color: TP.blue, rough: TOY_R } : { map: blueWallTex(Math.max(1, Math.round(len / 5))), rough: 0.45 });
 const whiteP = (len: number) => (TOY_FAB ? { color: TP.white, rough: TOY_R } : { map: whiteWallTex(Math.max(2, Math.round(len / 3))), rough: 0.5 });
 
-const GLASS = '#73B1CF', SLAB = '#F6F8FC';
+const GLASS = '#B4BCC6', SLAB = '#F6F8FC';
 
 /** pins: cartel de cada almacén de fábrica (solo en la vista general, como los de los depósitos). Tocarlo selecciona
  *  'fab:<id>' (pedido del usuario, 10 dic 2026): la cámara se acerca a la fábrica y el panel muestra su tablero. */
@@ -261,8 +261,8 @@ function Casita({ p }: { p: [number, number, number] }) {
     <mesh position={[0, 0.2 + H, 0]} geometry={CASITA_ROOF} material={stdMat({ color: '#F4F6FA', rough: 0.6 })} castShadow receiveShadow />
     {[-1, 1].map(s => <Box key={'t' + s} p={[s * (W / 4 + 0.09), 0.2 + H + R / 2 + 0.05, 0]} s={[Ls, 0.14, D + 0.6]} r={[0, 0, -s * T]} color="#5B6B84" />)}
     <Box p={[W / 2 + 0.01, 1.25, D / 2 - 1.0]} s={[0.04, 2.0, 0.9]} color={PAL.blueDark} cast={false} />
-    <Box p={[W / 2 + 0.01, 1.75, -0.7]} s={[0.04, 0.8, 1.1]} color="#A9D0E3" cast={false} />
-    <Box p={[0, 1.75, D / 2 + 0.01]} s={[1.3, 0.8, 0.04]} color="#A9D0E3" cast={false} />
+    <Box p={[W / 2 + 0.01, 1.75, -0.7]} s={[0.04, 0.8, 1.1]} color="#C3C9D1" cast={false} />
+    <Box p={[0, 1.75, D / 2 + 0.01]} s={[1.3, 0.8, 0.04]} color="#C3C9D1" cast={false} />
     <Box p={[0, 1.3, D / 2 + 0.02]} s={[1.45, 0.08, 0.06]} color={SLAB} cast={false} />
   </group>;
 }
@@ -324,7 +324,7 @@ function Factory({ w, d, lv = 0, live = false, open = false }: { w: number; d: n
           {[-1, 1].map(s => <Box key={'zs' + s} p={[s * (hw / 2 + 0.2), 0.45, 0]} s={[0.12, 0.9, bd + 0.3]} color={SLAB} cast={false} />)}
           {/* ventanales altos a los costados (luz natural del galpón) */}
           {!flush && <>
-            {[-1, 1].map(s => <Box key={'cl' + s} p={[s * (hw / 2 + 0.17), h - 2.2, 0]} s={[0.06, 1.1, Math.max(2, bd - 5)]} color="#A9D0E3" cast={false} />)}
+            {[-1, 1].map(s => <Box key={'cl' + s} p={[s * (hw / 2 + 0.17), h - 2.2, 0]} s={[0.06, 1.1, Math.max(2, bd - 5)]} color="#C3C9D1" cast={false} />)}
             <group visible={!open} userData={{ noMerge: true }}><Batch><GableRoof w={hw} d={bd} h={h} toy={TOY_FAB} /></Batch></group>
           </>}
           {flush && (() => { // fábrica 2: un solo galpón hasta la calle (pedido del usuario: que se vea unido), con un solo techo
@@ -336,9 +336,9 @@ function Factory({ w, d, lv = 0, live = false, open = false }: { w: number; d: n
               <Box p={[xa, h / 2, za]} s={[0.3, h, ad]} {...whiteP(ad)} />
               <Box p={[xa + aw / 2, h / 2, zf]} s={[aw, h, 0.3]} {...whiteP(aw)} />
               <Box p={[xa + aw / 2, h - 0.4, zf + 0.22]} s={[aw + 0.4, 0.8, 0.16]} color="#17729E" cast={false} />
-              <Box p={[hw / 2 + 0.17, h - 2.2, zc]} s={[0.06, 1.1, D2 - 5]} color="#A9D0E3" cast={false} />
-              <Box p={[-hw / 2 - 0.17, h - 2.2, 0]} s={[0.06, 1.1, Math.max(2, bd - 5)]} color="#A9D0E3" cast={false} />
-              <Box p={[xa + aw / 2, h - 2.2, zf + 0.17]} s={[Math.max(2, aw - 6), 1.1, 0.06]} color="#A9D0E3" cast={false} />
+              <Box p={[hw / 2 + 0.17, h - 2.2, zc]} s={[0.06, 1.1, D2 - 5]} color="#C3C9D1" cast={false} />
+              <Box p={[-hw / 2 - 0.17, h - 2.2, 0]} s={[0.06, 1.1, Math.max(2, bd - 5)]} color="#C3C9D1" cast={false} />
+              <Box p={[xa + aw / 2, h - 2.2, zf + 0.17]} s={[Math.max(2, aw - 6), 1.1, 0.06]} color="#C3C9D1" cast={false} />
               <group position={[0, 0, zc]} visible={!open} userData={{ noMerge: true }}><Batch><SplitRoof w={hw} d={D2} h={h} xa={xa} zt={bd / 2 - zc} /></Batch></group>
             </>; })()}
           {ds.length > 0 && (() => { const a = Math.min(ds[0] - 2.6, lg && ds.includes(doors[lg.i]) ? lg.x - lg.HO - 0.2 : Infinity), b = ds[ds.length - 1] + 2.6;

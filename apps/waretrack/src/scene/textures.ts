@@ -191,7 +191,7 @@ export const arrowTex = () => make('arrow', 256, 512, (g, w, h) => {
 /* ───────── Arquitectura de los depósitos reales (fotos del usuario) ───────── */
 /** Techo de chapa azul intenso, nervios suaves en dos tonos (estilo maqueta). */
 export const metalRoofTex = (rx: number) => make(`mroof${rx}`, 256, 64, (g, w, h) => {
-  ribs(g, w, h, 128, '#3A8DB5', '#3A8DB5', 'rgba(255,255,255,.24)');
+  ribs(g, w, h, 128, '#9AA3AE', '#9AA3AE', 'rgba(255,255,255,.18)');
 }, [rx, 1]);
 
 /** Ladrillo visto (muralla): hiladas en traba, tono terracota plano con juntas claras; 1 repetición ≈ 3 de largo. */

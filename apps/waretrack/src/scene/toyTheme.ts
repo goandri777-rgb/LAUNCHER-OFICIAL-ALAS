@@ -21,7 +21,7 @@ export const TOY_R = 0.85;
 
 export const TP = {
   /** azul ALAS (12 dic 2026: la misma escala que los filtros, brand-500/600): muros */ blue: '#17729E',
-  /** nervaduras en relieve: un punto más claras para que tomen la luz */ rib: '#3A8DB5',
+  /** nervaduras en relieve: gris (12 dic 2026, el celeste se veía como neón) */ rib: '#9AA3AE',
   /** techo liso */ roof: '#156A93',
   /** escalón de la cumbrera (lucernario corrido) */ roofStep: '#0D5B83',
   /** blanco luminoso: fachada de muelles, remates */ white: '#FBFCFF',
