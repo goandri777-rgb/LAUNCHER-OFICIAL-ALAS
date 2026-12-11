@@ -106,8 +106,10 @@ function collect(o: THREE.Object3D, root: THREE.Object3D, out: THREE.Mesh[]) {
 
 /** Las piezas ocultas (ya fusionadas) no se mueven respecto de su grupo: se congela su matriz local para que three no la
  *  recalcule en cada cuadro (~8.000 por cuadro, ~6 ms; 11 dic 2026). Su matriz de mundo sigue al padre si este se mueve,
- *  así el clic sobre ellas sigue funcionando. Al revisar el contenido se descongelan un momento. */
-const freeze = (st: BState, on: boolean) => { for (const s of st.hidden) s.matrixAutoUpdate = !on; };
+ *  así el clic sobre ellas sigue funcionando. Al revisar el contenido se descongelan un momento.
+ *  12 dic 2026: además three ya no las recorre en cada cuadro (matrixWorldAutoUpdate en false): eran ~7.300 de los ~8.800
+ *  objetos de la escena y el recorrido costaba ~2 ms por cuadro. Si un padre se mueve, three las fuerza igual. */
+const freeze = (st: BState, on: boolean) => { for (const s of st.hidden) { s.matrixAutoUpdate = !on; if (!s.children.length) s.matrixWorldAutoUpdate = !on; } };
 function rebuild(root: THREE.Group, st: BState) {
   freeze(st, false); root.updateWorldMatrix(true, true); inv.copy(root.matrixWorld).invert();
   const meshes: THREE.Mesh[] = []; collect(root, root, meshes);
@@ -132,7 +134,9 @@ function rebuild(root: THREE.Group, st: BState) {
     const mk = std ? vcKey(std, tex) : src.uuid; const k = `${mk}|${m.renderOrder}`;
     let g = groups.get(k); if (!g) { g = { mat: std ? vcMat(std, mk, tex) : src, lam: std ? vcLam(std, mk, tex) : null, cast: false, recv: true, order: m.renderOrder, geos: [], src: [] }; groups.set(k, g); }
     if (m.castShadow) g.cast = true; if (!m.receiveShadow && !std) g.recv = false;
-    const geo = m.geometry.clone();
+    // copia directa: clone() de three hace new this.constructor() y vuelve a generar la caja (o la caja redondeada) entera
+    // antes de copiarla; era la mayor parte del tirón al cambiar de vista (12 dic 2026)
+    const geo = new THREE.BufferGeometry().copy(m.geometry);
     for (const name of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(name)) geo.deleteAttribute(name);
     if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
     if (tex) { const uv = geo.attributes.uv as THREE.BufferAttribute, rp = std!.map!.repeat, of = std!.map!.offset; for (let j = 0; j < uv.count; j++) uv.setXY(j, uv.getX(j) * rp.x + of.x, uv.getY(j) * rp.y + of.y); }
@@ -153,7 +157,7 @@ function rebuild(root: THREE.Group, st: BState) {
   freeze(st, true);
 }
 const drop = (ms: THREE.Mesh[]) => { for (const m of ms) { m.geometry.dispose(); live.delete(m); } };
-const unhide = (st: BState) => { for (const s of st.hidden) { s.visible = true; s.userData.batched = false; s.matrixAutoUpdate = true; } };
+const unhide = (st: BState) => { for (const s of st.hidden) { s.visible = true; s.userData.batched = false; s.matrixAutoUpdate = true; s.matrixWorldAutoUpdate = true; } };
 /** Saca la fusión actual de la escena y la guarda (las 2 últimas) por si el contenido vuelve a ser el mismo:
  *  entrar y salir de un depósito cambia el detalle y rearmarlo trababa ~100-250 ms (11 dic 2026). */
 function stash(root: THREE.Group, st: BState) {

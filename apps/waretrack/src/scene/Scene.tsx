@@ -13,7 +13,7 @@ import { useSitePcts } from '../ui/overview';
 import { CrispHtml } from './crisp';
 import { BrightnessContrast, EffectComposer, FXAA, HueSaturation, N8AO, SMAA, TiltShift2, ToneMapping } from '@react-three/postprocessing';
 import { WheelPool } from './wheels';
-import { SMAAPreset, ToneMappingMode } from 'postprocessing';
+import { BrightnessContrastEffect, EffectPass, HueSaturationEffect, SMAAEffect, SMAAPreset, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
 import { useStore } from '../data/store';
 import { createRef, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -655,20 +655,24 @@ function SiteImpl({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; 
         <Racks zones={zones} />
         <Pallets slots={slots} intel={p.intel && interior} visible={p.visible} selected={sel} onSelect={p.onSelect} pick={false} />
       </group>
-      {actors && docked.map(t => { const c: DockCtx = { W, dx: g.gs * dockX(W.layout, (t.dock! - 1) % W.layout.docks), demo, ds };
+      {/* camiones y montacargas siempre montados; fuera de su vista solo se ocultan (12 dic 2026): volver de un depósito
+          los volvía a crear justo al arrancar el vuelo de cámara (tarea de 150-300 ms en una GT 710) */}
+      <group visible={actors}>
+      {docked.map(t => { const c: DockCtx = { W, dx: g.gs * dockX(W.layout, (t.dock! - 1) % W.layout.docks), demo, ds };
         const fid = forkMap.get(t.id); const f = fid ? ds.forklifts.find(x => x.id === fid) : undefined;
         return <group key={t.id}>
           <SimTruck t={t} c={c} sel={sel === 'truck:' + t.id} onSel={S('truck:' + t.id)} />
           {f && <group position={[0, FL, 0]}><DockForklift t={t} f={f} c={c} sel={sel === 'fork:' + f.id} onSel={S('fork:' + f.id)} /></group>}
         </group>; })}
-      {actors && others.map((f, k) => {
+      {others.map((f, k) => {
         const z = zones.find(x => x.id === f.zoneId);
         if (f.status === 'en_uso' && z && z.kind !== 'muelle') return detail ? <group key={f.id} position={[0, FL, 0]}><ZoneForklift f={f} z={z} demo={demo} idx={k} sel={sel === 'fork:' + f.id} onSel={S('fork:' + f.id)} /></group> : null;
         const i = parkI++; return <StaticForklift key={f.id} f={f} pos={[parkX(i), 0, parkZ]} rot={FL ? Math.PI * 0.08 : Math.PI * 0.92} sel={sel === 'fork:' + f.id} onSel={S('fork:' + f.id)} />;
       })}
+      </group>
       {!detail && <SitePin p={p} W={W} y={FL + b.h + 7} />}
       {/* recepción: en DEMO, ciclo del camión con carpa + montacargas (si el patio lo permite); si no, la playa con los datos */}
-      {actors && demo && FL > 0 && receptionFits(W, g) ? <ReceptionOps W={W} g={g} ds={ds} /> : <>
+      {demo && FL > 0 && receptionFits(W, g) ? <group visible={actors}><ReceptionOps W={W} g={g} ds={ds} /></group> : <>
         {detail && <YardReception p={p} W={W} />}
       </>}
     </group>
@@ -1052,6 +1056,17 @@ function Prewarm() {
 }
 /** El posproceso no se redimensiona solo al cambiar la resolución (solo con el tamaño): sin esto, bajar la resolución en
  *  los vuelos no aliviaba nada porque la escena se seguía dibujando a tamaño completo. */
+/** Posproceso en UN solo pase (12 dic 2026, pedido "60 FPS estables"): el EffectComposer de react-postprocessing pone el
+ *  SMAA (efecto de convolución) en un pase propio y el color (tono, saturación, contraste) en otro: dos pasadas de pantalla
+ *  completa sobre un búfer de 16 bits. postprocessing admite juntar un efecto de convolución con los de color en el mismo
+ *  pase, así que se arma a mano. Se usa en bajo y medio (sin AO ni tilt-shift); alto sigue con la lista de efectos. */
+function OnePass({ preset, sat }: { preset: SMAAPreset; sat: number }) {
+  const camera = useThree(s => s.camera);
+  const pass = useMemo(() => new EffectPass(camera, new SMAAEffect({ preset }), new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }), new HueSaturationEffect({ saturation: sat }), new BrightnessContrastEffect({ contrast: 0.06 })), [camera, preset, sat]);
+  useEffect(() => () => pass.dispose(), [pass]);
+  return <primitive object={pass} dispose={null} />;
+}
+
 function ComposerFit({ target, dpr }: { target: React.MutableRefObject<{ setSize: (w: number, h: number) => void } | null>; dpr: number }) {
   const size = useThree(s => s.size); const inv = useThree(s => s.invalidate);
   useEffect(() => { target.current?.setSize(size.width, size.height); inv(); }, [dpr, size, target, inv]);
@@ -1165,7 +1180,7 @@ function WarehouseSceneImpl(p: SceneProps) {
       {route && <Route r={route} />}
       <CameraRig onLowRes={setFlyLow} cmd={p.cmd} home={home} onSave={v => saveCamView(p.scope, v)} panel={p.panelRight} left={p.panelLeft} bottom={p.panelBottom} top={p.panelTop} sheet={p.panelSheet} selected={p.selected} routeFrame={routeFrame} />
       {T.post && !dbg.has('nopost') && <ComposerFit target={composerRef} dpr={flyLow ? 1 : 0} />}
-      {T.post && !dbg.has('nopost') && <EffectComposer ref={composerRef as never} multisampling={dbg.has('msaa') ? Number(dbg.get('msaa')) : T.msaa} enableNormalPass={false}>{effects}</EffectComposer>}
+      {T.post && !dbg.has('nopost') && <EffectComposer ref={composerRef as never} multisampling={dbg.has('msaa') ? Number(dbg.get('msaa')) : T.msaa} enableNormalPass={false}>{T.smaa && !T.ao && !T.tilt && !T.fxaa && !dbg.has('nosmaa') ? <OnePass preset={SMAAPreset.HIGH} sat={TOY_ON ? 0.08 : 0.2} /> : effects}</EffectComposer>}
       <WheelPool />
       {(import.meta.env.DEV || DEBUG_HUD) && <PerfProbe tier={T.name} />}
     </Canvas>{DEBUG_HUD && <DebugHud />}</>
