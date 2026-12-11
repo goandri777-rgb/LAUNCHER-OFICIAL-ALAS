@@ -29,10 +29,10 @@ interface ToCentral { qty: number; after: number; from: string[] }
 const CEN = 'LDAL';
 /** Cobertura en Central como barra de carga (pedido del usuario, 11 dic 2026): llena = cubre el objetivo elegido (semana o mes);
  *  rojo menos de una semana, ámbar por debajo del objetivo, azul cubierto. El tramo claro es cómo queda con el traslado sugerido. */
-function CovBar({ c, after, hz }: { c: RotRow | undefined; after?: number; hz: number }) {
+export function CovBar({ c, after, hz }: { c: RotRow | undefined; after?: number; hz: number }) {
   if (!c) return <span className="text-ink-300" title="El material no está en Central">—</span>;
   if (c.stock <= 0) return <span className="text-[12px] font-semibold text-red-600" title={'Sin stock en Central'}>sin stock</span>;
-  if (!(c.daily > 0)) return <span className="text-[11.5px] text-ink-400" title="Sin ventas en Central">sin ventas</span>;
+  if (!(c.daily > 0)) return <span className="text-ink-300" title={'Sin cobertura\nSin ventas en el período'}>—</span>;
   const d = c.coverage ?? c.stock / c.daily; const w = Math.min(1, d / hz); const wa = after ? Math.min(1, after / hz) : 0;
   const tone = d < 7 ? '#dc2626' : d < hz ? '#d97706' : '#0D5B83';
   return <div className="flex items-center justify-end gap-2.5" title={after ? `Con reposición: ${coverageWords(after)}` : undefined}>

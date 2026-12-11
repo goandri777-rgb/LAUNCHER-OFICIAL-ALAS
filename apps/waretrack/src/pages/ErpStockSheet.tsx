@@ -10,10 +10,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, FileSpreadsheet, Search, X } from 'lucide-react';
 import { ERP_SITES, erpCodes, erpLevels, erpRowsOf, erpSummary, levelKey, normalize, sapStatus, useErpStock, type ErpView, type StockRow } from '../data/erpStock';
-import { ROT_LABEL, coverageWords, rotIndex, rotSummary, useRotation, type Rot } from '../data/rotation';
+import { ROT_LABEL, rotIndex, rotSummary, useRotation, type Rot } from '../data/rotation';
 import { useStore } from '../data/store';
 import { gs, n0 } from '../ui/kit';
-import { RotChip } from '../ui/rotation';
+import { RotChip, ROT_COLOR } from '../ui/rotation';
+import { CovBar } from './StockSourcePage';
 import { Select } from '../ui/Select';
 import { CLEAR, Count, EASE, gsap, reduced, useSlidePill } from '../ui/motion';
 import { pageList, type SheetCtl } from './StockSheet';
@@ -22,6 +23,11 @@ import { eqDays, pct, rotShares, salesOf, useOverview } from '../ui/overview';
 const PER = 25;
 const qty = (v: number | null) => (v === null ? '—' : v.toLocaleString('es-PY', { maximumFractionDigits: 3 }));
 const SEG_ROTS: Rot[] = ['ALTA', 'NORMAL', 'BAJA', 'SIN VENTAS', 'QUIEBRE'];
+/** venta por semana / mes al ritmo del período (mismo criterio que la pestaña Stock) */
+const perDays = (daily: number, d: number) => { const v = Math.round(daily * d); return v < 1 ? '< 1' : n0(v); };
+/** encabezado en dos niveles, igual que la pestaña Stock */
+const GRP = 'px-3 pb-0 pt-3 text-center';
+const SUB = 'px-3 pb-3 pt-1.5';
 
 export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
   site: ErpView; name: string; ctl: React.MutableRefObject<SheetCtl | null>; onClose: () => void; onMap: () => void;
@@ -56,7 +62,9 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
   const pages = Math.max(1, Math.ceil(list.length / PER)); const pg = Math.min(page, pages - 1); const view = list.slice(pg * PER, pg * PER + PER);
   useEffect(() => setPage(0), [u, q, snap, wc, st, rf]);
   const states = [{ id: 'ALL', label: 'Todos' }, ...(sum.withMin ? [{ id: 'BAJO', label: 'Bajo mínimo', n: sum.below }, { id: 'SOBRE', label: 'Sobre máximo', n: sum.over }] : []), { id: 'BLOQ', label: 'Con bloqueo', n: sum.blocked }, ...(sum.delivery ? [{ id: 'ENT', label: 'Entrega a cliente', n: sum.delivery }] : [])];
-  const rotOpts = rs ? [{ id: 'ALL', label: 'Todos' }, ...SEG_ROTS.filter(k => k !== 'QUIEBRE' || rs.by.QUIEBRE).map(k => ({ id: k, label: ROT_LABEL[k], n: rs.by[k] }))] : null;
+  const rotOpts = rs ? SEG_ROTS.filter(k => k !== 'QUIEBRE' || rs.by.QUIEBRE).map(k => ({ id: k, label: ROT_LABEL[k], dot: ROT_COLOR[k], sep: k === 'QUIEBRE',
+    sub: k === 'QUIEBRE' ? n0(rs.by[k]) : pct(rs.by[k], sh?.t ?? 0), tip: `${ROT_LABEL[k]} · ${n0(rs.by[k])} materiales${rf === k ? '\nClic de nuevo para ver todos' : ''}` })) : null;
+  const hasRot = !!rotSnap && !other;
   const unitTotal = u === 'ALL' ? null : sum.units.find(x => x.unit === u);
   const showMinMax = sum.withMin > 0;
 
@@ -88,11 +96,11 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
   /** indicador de la franja: rótulo arriba, número grande (los separadores los pone la franja) */
   const kpi = (l: string, v: React.ReactNode, s?: React.ReactNode, tone = 'text-brand-800') => <div className="min-w-[140px] px-5 py-2.5 text-center max-sm:min-w-[116px] max-sm:px-3"><div className="text-[10px] font-bold uppercase tracking-[0.14em] text-brand-700/60">{l}</div><div className={`mt-0.5 text-[24px] font-light leading-tight tabular-nums tracking-tight ${tone}`}>{v}</div>{s && <div className="truncate text-[10.5px] text-ink-400">{s}</div>}</div>;
   const ghost = 'flex h-9 items-center gap-1.5 rounded-[12px] px-3 text-[12.5px] font-bold text-brand-700 bg-white ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)] transition hover:text-brand-800 hover:ring-brand-300 active:scale-95 disabled:opacity-40';
-  const cols = 7 + (other ? 1 : 0) + (showMinMax ? 1 : 0) + (ri ? 1 : 0);
+  const cols = 4 + (other ? 1 : 0) + (showMinMax ? 1 : 0) + (hasRot ? 6 : 1);
 
   return <>
     <div ref={veil} onClick={onClose} className="absolute inset-0 z-30 bg-[radial-gradient(120%_90%_at_50%_45%,rgba(6,47,68,.14),rgba(6,47,68,.42))]" style={{ visibility: 'hidden' }} />
-    <div ref={card} role="dialog" aria-modal="true" aria-label={other ? 'Stock de otros almacenes' : `Stock en ${name}`} className="absolute left-1/2 top-[90px] bottom-5 z-40 flex w-[min(1180px,calc(100%-40px))] -translate-x-1/2 flex-col overflow-hidden rounded-[22px] bg-white shadow-[0_40px_90px_-30px_rgba(6,47,68,.55)] ring-1 ring-ink-200 max-sm:w-[calc(100%-16px)] max-sm:top-[86px] max-sm:bottom-2" style={{ visibility: 'hidden' }}>
+    <div ref={card} role="dialog" aria-modal="true" aria-label={other ? 'Stock de otros almacenes' : `Stock en ${name}`} className="absolute left-1/2 top-[90px] bottom-5 z-40 flex w-[min(1400px,calc(100%-40px))] -translate-x-1/2 flex-col overflow-hidden rounded-[22px] bg-white shadow-[0_40px_90px_-30px_rgba(6,47,68,.55)] ring-1 ring-ink-200 max-sm:w-[calc(100%-16px)] max-sm:top-[86px] max-sm:bottom-2" style={{ visibility: 'hidden' }}>
       {/* cabecera blanca con la letra de la marca (pedido del usuario, 10 dic 2026): sin franja azul ni línea del archivo */}
       <div className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-3 border-b border-ink-100 bg-gradient-to-b from-[#F6F9FC] to-white px-5 py-3.5 max-md:grid-cols-[auto_1fr_auto]">
         <div data-in className="justify-self-start"><button onClick={onMap} title="Volver al mapa" className={`group ${ghost}`}><ArrowLeft size={16} className="transition group-hover:-translate-x-0.5" />Mapa</button></div>
@@ -139,12 +147,12 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
         </div>
         {/* filtros en una sola barra: búsqueda · rotación (o estado) · estado · unidad · almacén */}
         <div data-in className="flex justify-center px-4 pb-3 pt-3">
-          <div className="flex w-[min(1120px,100%)] items-center gap-1 rounded-[14px] p-1 bg-white ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)] max-md:flex-wrap">
+          <div className="flex w-[min(1340px,100%)] items-center gap-1 rounded-[14px] p-1 bg-white ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)] max-md:flex-wrap">
             <label className="flex h-9 w-[210px] shrink-0 items-center gap-2 rounded-[10px] bg-ink-50/70 px-3 ring-1 ring-ink-200/70 focus-within:ring-2 focus-within:ring-brand-400 max-md:w-full">
               <Search size={15} className="text-brand-500" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar material, EAN o lote" className="w-full bg-transparent text-[12.5px] text-ink-900 outline-none placeholder:text-ink-400" />
               {q && <button onClick={() => setQ('')} aria-label="Borrar búsqueda" className="text-ink-400 hover:text-ink-700"><X size={14} /></button>}
             </label>
-            {rotOpts ? <Segment key={'r' + rotOpts.length} opts={rotOpts} v={rf} set={v => setRf(v as 'ALL' | Rot)} />
+            {rotOpts ? <Segment key={'r' + rotOpts.length} opts={rotOpts} v={rf} set={v => setRf(rf === v ? 'ALL' : v as Rot)} />
               : <Segment key={wc + states.length} opts={states} v={st} set={setSt} />}
             {rotOpts && <Select label="Estado" placeholder="Estado" value={st} onChange={setSt} width="w-[150px]" align="right"
               options={states.map(x => ({ id: x.id, label: x.id === 'ALL' ? 'Todos los estados' : x.label, n: x.n }))} />}
@@ -157,23 +165,39 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
         {/* tabla */}
         <div className="min-h-0 flex-1 overflow-auto border-t border-ink-100">
           <table className="w-full text-[12.5px]">
+            {/* mismo formato que la pestaña Stock (pedido del usuario, 12 dic 2026): grupo arriba y columna abajo */}
             <thead className="sticky top-0 z-10 bg-brand-50 text-left text-[10px] font-bold uppercase tracking-[0.12em] text-brand-700/75 shadow-[inset_0_-1px_0_#D4E8F1]">
-              <tr><th className="py-3 pl-6 pr-3">Código</th><th className="px-3 py-3">Descripción</th>{other && <th className="px-3 py-3">Almacén</th>}<th className="px-3 py-3">Lote</th><th className="px-3 py-3 text-right">Libre utilización</th><th className="px-3 py-3 text-right">Disponible</th><th className="px-3 py-3 text-right">Bloqueado</th>
-                <th className="px-3 py-3">{ri ? 'Rotación' : 'Estado SAP'}</th>{ri && <th className="px-3 py-3 text-right">Cobertura</th>}{showMinMax && <th className="px-6 py-3 text-right">Mín · Máx</th>}</tr>
+              <tr className="text-[10.5px] text-brand-800"><th colSpan={other ? 3 : 2} className="pb-0 pl-6 pt-3" />
+                <th colSpan={2} className={`${GRP} border-l border-brand-100`}>Stock</th>
+                {hasRot ? <><th colSpan={3} className={`${GRP} border-l border-brand-100`}>Ventas <span className="font-semibold normal-case tracking-normal text-brand-700/60">· promedio {rotSnap!.period}</span></th>
+                  <th className={`${GRP} border-l border-brand-100 bg-brand-100/60`}>{name} <span className="font-semibold normal-case tracking-normal text-brand-700/60">· objetivo 1 mes</span></th>
+                  <th colSpan={2} className={`${GRP} border-l border-brand-100`}>Valor</th></> : <th className={`${GRP} border-l border-brand-100`} />}
+                {showMinMax && <th className={`${GRP} border-l border-brand-100 pr-6`}>SAP</th>}</tr>
+              <tr><th className="pb-3 pl-6 pr-3 pt-1.5">Código</th><th className={SUB}>Descripción</th>{other && <th className={SUB}>Almacén</th>}
+                <th className={`${SUB} border-l border-brand-100 text-right`}>Libre</th><th className={`${SUB} text-right`}>Bloqueado</th>
+                {hasRot ? <><th className={`${SUB} border-l border-brand-100`}>Rotación</th><th className={`${SUB} text-right`}>Semana</th><th className={`${SUB} text-right`}>Mes</th>
+                  <th className={`${SUB} border-l border-brand-100 bg-brand-100/60 text-right`}>Cobertura</th>
+                  <th className={`${SUB} border-l border-brand-100 text-right`} title={'Stock\nLibre × precio de venta'}>Stock</th><th className={`${SUB} text-right`} title={'Sobrestock\nCobertura mayor a 90 días, a precio de venta'}>Sobrestock</th></>
+                  : <th className={`${SUB} border-l border-brand-100`}>Estado SAP</th>}
+                {showMinMax && <th className={`${SUB} border-l border-brand-100 pr-6 text-right`}>Mín · Máx</th>}</tr>
             </thead>
             <tbody ref={body} key={rowsKey} className="wt-rows divide-y divide-ink-100">
               {view.map((r, i) => { const x = ri?.get(r.material); const sap = sapStatus(r.status);
                 return <tr key={r.sourceRow} style={{ animationDelay: `${rowBase + i * 18}ms` }} className="transition-colors hover:bg-brand-50/60">
-                  <td className="whitespace-nowrap py-2.5 pl-6 pr-3"><span className="text-[12px] font-semibold tabular-nums text-brand-700">{r.material}</span>{r.ean ? <div className="text-[10px] tabular-nums text-ink-400">EAN {r.ean}</div> : null}</td>
-                  <td className="px-3 py-2.5"><div className="max-w-[340px] truncate font-medium text-ink-700" title={r.description}>{r.description || '—'}</div></td>
+                  <td className="whitespace-nowrap py-2.5 pl-6 pr-3"><span className="text-[12px] font-semibold tabular-nums text-brand-700" title={[r.ean && `EAN ${r.ean}`, r.lot && `Lote ${r.lot}`].filter(Boolean).join('\n') || undefined}>{r.material}</span></td>
+                  <td className="px-3 py-2.5"><div className="max-w-[300px] truncate font-medium text-ink-700" title={r.description}>{r.description || '—'}</div></td>
                   {other && <td className="px-3 py-2.5"><span className="text-[11.5px] font-semibold text-ink-700">{r.storageCode}</span><div className="text-[10.5px] text-ink-400">{r.center || '—'}</div></td>}
-                  <td className="px-3 py-2.5 text-[11.5px] text-ink-500">{r.lot || '—'}</td>
-                  <td className="px-3 py-2.5 text-right"><span className="font-semibold tabular-nums text-brand-800">{qty(r.free)}</span> <span className="text-[11px] text-ink-400">{r.unit}</span></td>
-                  <td className="px-3 py-2.5 text-right tabular-nums text-ink-500">{qty(r.available)}</td>
-                  <td className={`px-3 py-2.5 text-right tabular-nums ${(r.blocked ?? 0) > 0 ? 'font-bold text-red-600' : 'text-ink-300'}`}>{qty(r.blocked)}</td>
-                  <td className="px-3 py-2.5">{ri ? <><RotChip rot={x?.rot} />{sap && <div className="mt-0.5 whitespace-nowrap text-[10.5px] text-ink-400" title="Status del material en SAP">SAP · {sap}</div>}</> : <span className="text-[12px] text-ink-600">{sap || '—'}</span>}</td>
-                  {ri && <td className="px-3 py-2.5 text-right text-[12px] text-ink-600" title={x?.coverage != null ? `${n0(x.coverage)} días al ritmo de ${qty(x.daily)} ${r.unit || 'u.'} por día` : undefined}>{x?.rot === 'QUIEBRE' ? <span className="font-semibold text-red-600">Sin stock</span> : coverageWords(x?.coverage ?? null)}</td>}
-                  {showMinMax && <td className="px-6 py-2.5 text-right"><Level r={r} l={lv.get(levelKey(r))} /></td>}
+                  <td className="whitespace-nowrap border-l border-ink-100 px-3 py-2.5 text-right"><span className="font-semibold tabular-nums text-brand-800">{qty(r.free)}</span> <span className="text-[11px] text-ink-400">{r.unit}</span></td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right">{(r.blocked ?? 0) > 0 ? <span className="rounded-md bg-red-50 px-1.5 py-0.5 text-[11.5px] font-bold tabular-nums text-red-700 ring-1 ring-red-200">{qty(r.blocked)}</span> : <span className="text-ink-300">—</span>}</td>
+                  {hasRot ? <>
+                    <td className="whitespace-nowrap border-l border-ink-100 px-3 py-2.5" title={sap ? `Status SAP\n${sap}` : undefined}><RotChip rot={x?.rot} /></td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{x?.daily ? <span className="font-semibold text-brand-800">{perDays(x.daily, 7)}</span> : <span className="text-ink-300">—</span>}</td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{x?.daily ? <span className="font-semibold text-brand-800">{perDays(x.daily, 30)}</span> : <span className="text-ink-300">—</span>}</td>
+                    <td className="whitespace-nowrap border-l border-ink-100 bg-brand-50/40 px-3 py-2.5 text-right"><CovBar c={x} hz={30} /></td>
+                    <td className="whitespace-nowrap border-l border-ink-100 px-3 py-2.5 text-right tabular-nums">{x?.price != null && (r.free ?? 0) > 0 ? <span className="font-semibold text-brand-800">{gs((r.free ?? 0) * x.price)}</span> : <span className="text-ink-300">—</span>}</td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{x?.excessValue ? <span className="font-semibold text-amber-700">{gs(x.excessValue)}</span> : <span className="text-ink-300">—</span>}</td>
+                  </> : <td className="border-l border-ink-100 px-3 py-2.5"><span className="text-[12px] text-ink-600">{sap || '—'}</span></td>}
+                  {showMinMax && <td className="border-l border-ink-100 px-6 py-2.5 text-right"><Level r={r} l={lv.get(levelKey(r))} /></td>}
                 </tr>; })}
               {!view.length && <tr><td colSpan={cols} className="px-6 py-14 text-center text-[13px] text-ink-400">Sin resultados{q && <> para “{q}”</>}.</td></tr>}
             </tbody>
@@ -193,13 +217,15 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
 }
 
 /** Segmento con píldora azul deslizante (se monta cuando hay filas, así la píldora se ubica). */
-function Segment({ opts, v, set }: { opts: { id: string; label: string; n?: number }[]; v: string; set: (v: string) => void }) {
+function Segment({ opts, v, set }: { opts: { id: string; label: string; n?: number; sub?: string; dot?: string; sep?: boolean; tip?: string }[]; v: string; set: (v: string) => void }) {
   const ref = useSlidePill(v);
   return <div ref={ref as React.RefObject<HTMLDivElement>} className="relative flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-0.5 [scrollbar-width:none] max-md:basis-full">
     <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-[10px] bg-brand-600 shadow-[0_6px_16px_rgba(13,91,131,.28)]" />
     {opts.map(x => { const on = v === x.id;
-      return <button key={x.id} data-active={on} onClick={() => set(x.id)} className={`relative flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] px-2.5 text-[12px] font-bold transition-colors ${on ? 'text-white' : 'text-ink-600 hover:text-brand-700'}`}>
-        {x.label}{x.n !== undefined && <span className={`tabular-nums ${on ? 'text-white/70' : 'text-ink-400'}`}>{n0(x.n)}</span>}</button>; })}
+      return <span key={x.id} className="contents">{x.sep && <span className="mx-1 h-5 w-px shrink-0 bg-ink-200" />}
+        <button data-active={on} onClick={() => set(x.id)} title={x.tip} className={`relative flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] px-3 text-[12.5px] font-extrabold transition-colors ${on ? 'text-white' : 'text-ink-600 hover:text-brand-700'}`}>
+        {x.dot && <span className={`h-2 w-2 rounded-full ${on ? 'ring-1 ring-white/70' : ''}`} style={{ background: x.dot }} />}{x.label}
+        {(x.sub ?? (x.n !== undefined ? n0(x.n) : undefined)) && <span className={`text-[11px] font-semibold tabular-nums ${on ? 'text-white/75' : 'text-ink-400'}`}>{x.sub ?? n0(x.n!)}</span>}</button></span>; })}
   </div>;
 }
 
