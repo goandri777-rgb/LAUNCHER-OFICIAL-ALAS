@@ -11,6 +11,8 @@ import { RotChip, ROT_COLOR, BAR_ROTS } from '../ui/rotation';
 import { CLEAR, EASE, gsap, reduced, useSlidePill } from '../ui/motion';
 import { normalize, sapStatus, useErpStock, type StockRow } from '../data/erpStock';
 import { ROT_HINT, ROT_LABEL, loadStockFiles, useRotation, type Rot } from '../data/rotation';
+import { SiteScoreboard } from '../ui/overview';
+import type { ErpSite } from '../data/erpStock';
 
 type Group = 'ALL' | 'CENTRAL' | 'LUQUE' | 'FACTORY' | 'OTHER';
 const GROUPS: Group[] = ['ALL', 'CENTRAL', 'LUQUE', 'FACTORY', 'OTHER'];
@@ -97,6 +99,10 @@ export function StockSourcePage() {
         </div>
       </div>
       {(error || rotErr) && <div role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-[12px] font-semibold text-red-700 ring-1 ring-red-200">{error || rotErr}</div>}
+
+      {/* tablero comparativo de los tres almacenes (pedido del usuario: el resumen también en Stock); una fila filtra ese almacén */}
+      <SiteScoreboard active={({ CENTRAL: 'CEN', LUQUE: 'LSB', FACTORY: 'FAB' } as Record<string, ErpSite>)[group] ?? null}
+        onPick={x => { const g = ({ CEN: 'CENTRAL', LSB: 'LUQUE', FAB: 'FACTORY' } as const)[x]; setGroup(group === g ? 'ALL' : g); setStorageCode(''); setUnit(''); }} />
 
       {/* filtros: almacén y rotación como chips con su porcentaje · código · unidad · búsqueda */}
       <div data-anim className="flex flex-wrap items-center justify-center gap-2">

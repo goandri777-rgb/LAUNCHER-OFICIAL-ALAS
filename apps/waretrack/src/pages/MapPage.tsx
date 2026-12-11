@@ -3,7 +3,7 @@ import { StockSheet, type SheetCtl } from './StockSheet';
 import { ErpStockSheet } from './ErpStockSheet';
 import { TransferSheet } from './TransferSheet';
 import { ERP_SITES, erpCodes, erpRowsOf, erpSummary, siteOfCode, useErpStock, type ErpSite, type ErpView } from '../data/erpStock';
-import { ROT_HINT, ROT_LABEL, SUG_HORIZONS, rotSummary, transferSuggestions, useRotation, type Rot } from '../data/rotation';
+import { ROT_HINT, ROT_LABEL, SUG_HORIZONS, transferSuggestions, type Rot } from '../data/rotation';
 import { BAR_ROTS, ROT_COLOR } from '../ui/rotation';
 import { Boxes, Factory, Warehouse } from 'lucide-react';
 import { planOf, propName } from '../scene/yard';
@@ -21,6 +21,7 @@ import { Btn, StatusBadge, cov, gs, n0, n1, rot, whName, inputCls, Pill } from '
 import { useUser } from '../data/store';
 import { CLEAR, EASE, revealBlocks, Count, Enter, Meter, gsap, reduced, useGSAP, useSlidePill } from '../ui/motion';
 import { PHASE_LABEL, PHASE_TONE, inWords, opForklifts, truckSim, useSimTick } from '../scene/sim';
+import { SITES, SITE_LABEL, eqDays, pct, salesOf, useOverview } from '../ui/overview';
 
 const FILTERS: StockStatus[] = ['SOBRESTOCK', 'BAJA', 'SIN_MOVIMIENTO', 'ALTA', 'CRITICO'];
 
@@ -70,6 +71,9 @@ const OpenStock = createContext<(site: ErpSite) => void>(() => {});
 /** Momento del vuelo de la cámara (1,6 s) en que vuelve el panel lateral del depósito: cuando ya casi llegó y está frenando.
  *  El stock ya no se abre solo (pedido del usuario, 10 dic 2026): primero la vista cercana del depósito y "Ver stock" lo abre. */
 const SHEET_AT = 1050;
+/** Al volver a la vista general (vuelo de 1,6 s) los paneles reaparecen cuando la cámara aterrizó: encima del 3D en vuelo
+ *  la GT 710 no llega a 60 FPS. */
+const BACK_AT = 1700;
 
 /** El mapa queda montado siempre (armar la escena 3D cuesta 1-2 s de pantalla trabada): con active=false está oculto
  *  y sin dibujar; al volver, la cabecera de datos y el panel entran de nuevo con GSAP. */
@@ -80,14 +84,15 @@ export function MapPage({ active = true }: { active?: boolean }) {
   const [visible, setVisible] = useState<Set<StockStatus> | null>(null);
   const [cmd, setCmd] = useState<CamCmd>({ n: 0, kind: 'reset' });
   const highlight = useMemo(() => new Set(ds.transfers.filter(t => COMMITTED.includes(t.status)).flatMap(t => t.items.map(i => `${t.origin}|${i.productId}`))), [ds.transfers]);
-  const onSelect = (k: string | null) => {
+  // estable: la escena 3D está en memo y no debe volver a dibujarse por cada render de la página
+  const onSelect = useCallback((k: string | null) => {
     if (!k) return set({ mapSel: null });
-    if (k.startsWith('site:')) { const wh = k.slice(5) as WarehouseId; if (scope !== wh) return set({ scope: wh, mapSel: null }); }
+    if (k.startsWith('site:')) { const wh = k.slice(5) as WarehouseId; if (useStore.getState().scope !== wh) return set({ scope: wh, mapSel: null }); }
     set({ mapSel: k });
-  };
+  }, [set]);
   useEffect(() => { if (!active) set({ mapSel: null }); }, [active, set]);
   const prevSel = useRef(sel);
-  useEffect(() => { const was = prevSel.current; prevSel.current = sel; if (was?.startsWith('fab:') && !sel && scope === 'ALL') setCmd(c => ({ n: c.n + 1, kind: 'reset' }));
+  useEffect(() => { const was = prevSel.current; prevSel.current = sel; if (was?.startsWith('fab:') && !sel && scope === 'ALL') { setCmd(c => ({ n: c.n + 1, kind: 'reset' })); if (!reduced()) { setZooming(true); const t = setTimeout(() => setZooming(false), BACK_AT - 400); return () => { clearTimeout(t); setZooming(false); }; } }
     if (!sel?.startsWith('fab:') || was === sel || !active) return;
     setZooming(true); const t = setTimeout(() => { setZooming(false); setSheet({ site: 'FAB' }); }, reduced() ? 0 : SHEET_AT); return () => { clearTimeout(t); setZooming(false); };
   }, [sel, scope]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -106,7 +111,7 @@ export function MapPage({ active = true }: { active?: boolean }) {
   // panel de stock: lo abre "Ver stock" (stock ERP del almacén; sin planilla, el del sistema si lo pide). Cerrarlo deja la
   // vista del depósito; "Mapa" vuelve a la vista general mientras la cámara se aleja
   const [sheet, setSheet] = useState<{ site: ErpView; legacy?: boolean } | null>(null);
-  /** tabla de traslados sugeridos abierta (con el horizonte elegido) */ const [trf, setTrf] = useState<number | null>(null);
+  /** tabla de traslados sugeridos abierta (horizonte y ruta elegidos) */ const [trf, setTrf] = useState<{ hz: number; route: string | null } | null>(null);
   useEffect(() => useErpStock.getState().init(), []);
   // "Otros almacenes" se pide desde la barra de arriba (Shell): el mapa lo abre cuando está activo
   const req = useErpStock(s => s.request);
@@ -117,14 +122,19 @@ export function MapPage({ active = true }: { active?: boolean }) {
   useEffect(() => {
     const was = prevScope.current; prevScope.current = scope;
     if (!active) { setSheet(null); setZooming(false); return; }
-    if (scope === 'ALL') { setZooming(false); if (was !== 'ALL') closeSheet(); return; } // al volver de un depósito; no cierra lo que se abrió en la general
+    // al volver de un depósito; no cierra lo que se abrió en la general. Dos cuadros después: primero la escena cambia de
+    // detalle (con la tabla tapando) y recién entonces la tabla sale, fluida
+    if (scope === 'ALL') { if (was === 'ALL' || reduced()) { setZooming(false); if (was !== 'ALL') closeSheet(); return; }
+      // los paneles vuelven cuando la cámara aterriza (como al entrar): encima del 3D en movimiento bajaban a ~25 FPS
+      setZooming(true); requestAnimationFrame(() => requestAnimationFrame(closeSheet)); const t = setTimeout(() => setZooming(false), BACK_AT); return () => { clearTimeout(t); setZooming(false); }; }
     if (scope === was) return;
     setZooming(true);
     const t = setTimeout(() => { set({ mapSel: null }); setZooming(false); setSheet({ site: scope as ErpSite }); }, reduced() ? 0 : SHEET_AT); return () => clearTimeout(t);
   }, [scope, active]); // eslint-disable-line react-hooks/exhaustive-deps
-  const backToMap = useCallback(() => { closeSheet(); set({ scope: 'ALL', mapSel: null }); }, [closeSheet, set]);
+  // desde un depósito la tabla la cierra el efecto de arriba (después del cambio de detalle); desde la general, enseguida
+  const backToMap = useCallback(() => { const was = useStore.getState().scope; set({ scope: 'ALL', mapSel: null }); if (was === 'ALL') closeSheet(); }, [closeSheet, set]);
   const openStock = useCallback((site: ErpSite) => setSheet({ site }), []);
-  const dim = sheet || zooming || trf ? 'pointer-events-none opacity-0' : 'opacity-100';
+  const hid = !!(sheet || zooming || trf); const dim = hid ? 'opacity-0' : 'opacity-100';
   // la tabla abierta al entrar a un depósito: cerrarla (X, Esc, velo o Mapa) vuelve al mapa general (ya no hay vista de depósito)
   const closeFab = useCallback(() => { closeSheet(); set({ mapSel: null }); }, [closeSheet, set]);
   const closeAny = sheet && single && sheet.site === scope ? backToMap : sheet?.site === 'FAB' && sel?.startsWith('fab:') ? closeFab : closeSheet;
@@ -132,6 +142,11 @@ export function MapPage({ active = true }: { active?: boolean }) {
   const sheetPanel = !!sel && !sel.startsWith('site:');
   // alto de esa hoja (en saltos de 16 px para no re-encuadrar por cada píxel): la cámara encuadra el área libre de arriba
   const [sheetH, setSheetH] = useState(0);
+  // mismo alto para las dos columnas del mapa: el de la más alta (se mide el contenido real de cada una)
+  const [railNat, setRailNat] = useState(0); const [sideNat, setSideNat] = useState(0);
+  useEffect(() => { const c = side.current?.firstElementChild as HTMLElement | null; if (!c || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setSideNat(c.offsetHeight)); ro.observe(c); return () => ro.disconnect(); }, [panelKey]);
+  const eqH = !sel && railNat && sideNat ? Math.max(railNat, sideNat) : 0;
   useEffect(() => { const el = side.current; if (!el || typeof ResizeObserver === 'undefined') return; const ro = new ResizeObserver(() => setSheetH(Math.ceil(el.offsetHeight / 16) * 16)); ro.observe(el); return () => ro.disconnect(); }, []);
 
   return (
@@ -150,14 +165,15 @@ export function MapPage({ active = true }: { active?: boolean }) {
           {visible && <button onClick={() => setVisible(null)} className="rounded-full bg-ink-900 px-2.5 py-1 text-[11.5px] font-semibold text-white">Mostrar todo</button>}
         </div></Enter>}
       </div>
-      {/* columna izquierda centrada a lo alto del área libre (pedido del usuario) */}
-      <div ref={rail} className={`${dim} pointer-events-none absolute bottom-4 left-4 top-[90px] flex flex-col justify-center transition-opacity duration-300 max-xl:hidden`} style={{ width: RAIL_W }}><div className={`max-h-full overflow-y-auto ${sheet || zooming || trf ? '' : 'pointer-events-auto'}`}><LeftRail onOpen={setTrf} /></div></div>
-      <aside ref={side} className={`${dim} absolute right-4 top-[90px] max-h-[calc(100%-106px)] w-[392px] overflow-y-auto rounded-2xl bg-white/95 shadow-card ring-1 ring-ink-200 transition-opacity duration-300 ${sheetPanel ? 'max-xl:inset-x-3 max-xl:bottom-3 max-xl:top-auto max-xl:max-h-[42%] max-xl:w-auto' : 'max-xl:hidden'}`}>
+      {/* las dos columnas centradas a lo alto del área libre y con el mismo alto (pedido del usuario, 11 dic 2026) */}
+      <div className={`${dim} pointer-events-none absolute bottom-4 left-4 top-[90px] flex flex-col justify-center transition-opacity duration-300 max-xl:hidden`} style={{ width: RAIL_W }}><div ref={rail} className={`max-h-full overflow-y-auto ${hid ? '' : 'pointer-events-auto'}`}><LeftRail onOpen={setTrf} minH={eqH} onNat={setRailNat} /></div></div>
+      <div className={`${dim} pointer-events-none absolute bottom-4 right-4 top-[90px] flex w-[392px] flex-col justify-center transition-opacity duration-300 ${sheetPanel ? 'max-xl:inset-x-3 max-xl:bottom-3 max-xl:top-[58%] max-xl:w-auto max-xl:justify-end' : 'max-xl:hidden'}`}>
+      <aside ref={side} style={{ minHeight: eqH || undefined }} className={`max-h-full overflow-y-auto rounded-2xl bg-white/95 shadow-card ring-1 ring-ink-200 ${hid ? '' : 'pointer-events-auto'}`}>
         <OpenStock.Provider value={openStock}><Enter k={panelKey} from="right">
           {sel ? <Inspector k={sel} onClose={() => set({ mapSel: null })} /> : <OverviewPanel />}
         </Enter></OpenStock.Provider>
-      </aside>
-      {trf && <TransferSheet initial={trf} onClose={() => setTrf(null)} />}
+      </aside></div>
+      {trf && <TransferSheet initial={trf.hz} route={trf.route} onClose={() => setTrf(null)} />}
       {sheet && (sheet.legacy && (sheet.site === 'CEN' || sheet.site === 'LSB')
         ? <StockSheet key={'old' + sheet.site} wh={sheet.site} ctl={sheetCtl} onBack={closeAny} onMap={backToMap} />
         : <ErpStockSheet key={sheet.site} site={sheet.site} name={sheet.site === 'OTROS' ? 'Otros almacenes' : sheet.site === 'FAB' ? ERP_SITES.FAB.name : whName(sheet.site)} ctl={sheetCtl} onClose={closeAny} onMap={backToMap}
@@ -300,26 +316,7 @@ function Stat({ l, v, s, bar }: { l: string; v: string; s?: string; bar?: number
  *  datos principales"). Sin pestañas: una tarjeta por almacén con materiales, participación, rotación (barra apilada
  *  Alta · Normal · Baja · Sin ventas), ventas, exceso y quiebres, y avisos de SAP. Todo sale de los Excel de la pestaña
  *  Stock; montos a precio de venta (la planilla no trae costo). Sin planilla STOCK quedan las unidades DEMO, marcadas. */
-const pct = (v: number, t: number) => (t ? `${((v / t) * 100).toLocaleString('es-PY', { maximumFractionDigits: 1 })} %` : '—');
-const pctFmt = (n: number) => `${n.toLocaleString('es-PY', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
 const RAIL_W = 340;
-const SITES: ErpSite[] = ['CEN', 'LSB', 'FAB'];
-type SiteInfo = { sum: ReturnType<typeof erpSummary> | null; rs: ReturnType<typeof rotSummary>; mats: Set<string> };
-let ovCache: { erp: unknown; rot: unknown; v: Record<ErpSite, SiteInfo> } | null = null;
-/** Lo que muestran la columna izquierda y el panel, calculado una vez por planilla. */
-function useOverview() {
-  const erp = useErpStock(s => s.snap); const rotSnap = useRotation(s => s.snap);
-  useEffect(() => { useErpStock.getState().init(); useRotation.getState().init(); }, []);
-  const info = useMemo(() => {
-    if (ovCache && ovCache.erp === erp && ovCache.rot === rotSnap) return ovCache.v;
-    const v = Object.fromEntries(SITES.map(s => {
-      const rows = erpRowsOf(erp, s); const code = ERP_SITES[s].code; const rs = rotSummary(rotSnap, code);
-      return [s, { sum: rows.length ? erpSummary(rows) : null, rs, mats: new Set(rows.map(x => x.material)) }];
-    })) as Record<ErpSite, SiteInfo>;
-    ovCache = { erp, rot: rotSnap, v }; return v;
-  }, [erp, rotSnap]);
-  return { erp, rotSnap, info };
-}
 const SHORT: Record<ErpSite, string> = { CEN: 'Central', LSB: 'Luque', FAB: 'Fábrica' };
 /** días enteros: "4 días", "1 día", "menos de 1 día" */
 const days = (d: number | null) => (d === null || !Number.isFinite(d) ? '—' : d < 1 ? 'menos de 1 día' : `${n0(Math.floor(d))} ${Math.floor(d) === 1 ? 'día' : 'días'}`);
@@ -337,18 +334,29 @@ function HorizonToggle({ value, onChange }: { value: number; onChange: (v: numbe
 
 /** Columna izquierda del mapa: traslados sugeridos según ventas (pedido del usuario, 10 dic 2026). Cada fila dice en
  *  palabras qué llevar, de dónde y a dónde; Semana · Mes cambia el horizonte; "Ver reporte" abre la tabla completa. */
-function LeftRail({ onOpen }: { onOpen: (hz: number) => void }) {
+function LeftRail({ onOpen, minH = 0, onNat }: { onOpen: (o: { hz: number; route: string | null }) => void; /** alto a igualar con el panel derecho */ minH?: number; /** alto natural del contenido */ onNat?: (h: number) => void }) {
   const { erp, rotSnap } = useOverview(); const [hz, setHz] = useState<number>(30);
+  /** ruta elegida en las tarjetas (filtra la lista); null = todas */ const [pick, setPick] = useState<string | null>(null);
   const body = useRef<HTMLDivElement>(null);
   useGSAP(() => { const el = body.current; if (!el || reduced()) return;
     gsap.from(el.querySelectorAll('[data-in]'), { autoAlpha: 0, y: 8, duration: 0.45, ease: EASE.out, stagger: 0.04, clearProps: CLEAR });
     gsap.from(el.querySelectorAll('[data-grow]'), { scaleX: 0, transformOrigin: '0% 50%', duration: 0.9, ease: 'expo.out', stagger: 0.08, delay: 0.2, clearProps: CLEAR }); }, { scope: body, dependencies: [hz, !!erp, !!rotSnap] });
+  // al elegir una ruta solo cambia la lista: sus filas entran en cascada
+  const first = useRef(true);
+  useGSAP(() => { if (first.current) { first.current = false; return; } const el = body.current; if (!el || reduced()) return;
+    gsap.fromTo(el.querySelectorAll('[data-row]'), { autoAlpha: 0, x: -8 }, { autoAlpha: 1, x: 0, duration: 0.35, ease: EASE.out, stagger: 0.035, clearProps: CLEAR }); }, { scope: body, dependencies: [pick] });
+  // alto natural = tarjeta menos el relleno que empuja el botón al pie
+  const spacer = useRef<HTMLDivElement>(null);
+  useEffect(() => { const el = body.current, sp = spacer.current; if (!el || !sp || !onNat || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => onNat(el.offsetHeight - sp.offsetHeight)); ro.observe(el); return () => { ro.disconnect(); onNat(0); }; }, [!!erp, !!rotSnap]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!erp || !rotSnap) return null;
   const sugs = transferSuggestions(rotSnap, hz);
   const totalVal = sugs.reduce((a, x) => a + x.value, 0);
   /** por ruta de almacén: cuántos traslados y cuánto valen (pedido del usuario: "por almacén") */
   const routes = [...sugs.reduce((m, x) => { const k = x.from + '>' + x.to; const v = m.get(k) ?? { from: x.from, to: x.to, n: 0, val: 0 }; v.n++; v.val += x.value; return m.set(k, v); }, new Map<string, { from: string; to: string; n: number; val: number }>()).values()].sort((a, b) => b.val - a.val);
-  return <section ref={body} className="rounded-2xl bg-white/95 p-4 shadow-card ring-1 ring-ink-200">
+  const cur = pick && routes.some(x => x.from + '>' + x.to === pick) ? pick : null;
+  const shown = cur ? sugs.filter(x => x.from + '>' + x.to === cur) : sugs;
+  return <section ref={body} style={{ minHeight: minH || undefined }} className="flex flex-col rounded-2xl bg-white/95 p-4 shadow-card ring-1 ring-ink-200">
     {/* cabecera como la de Almacenes ALAS: número grande y fino y una franja con los totales */}
     <div data-in>
       {/* título y número a la izquierda, Semana · Mes a la derecha, alineados al centro */}
@@ -359,16 +367,18 @@ function LeftRail({ onOpen }: { onOpen: (hz: number) => void }) {
       </div>
       {routes.length > 0 && <div className="mt-2.5 grid grid-cols-2 gap-2">
         {routes.slice(0, 2).map(x => { const share = totalVal ? x.val / totalVal : 0;
-          return <div key={x.from + x.to} className="rounded-xl bg-brand-50/50 px-3 py-2 ring-1 ring-brand-100/70" title={`${x.n} traslados de ${shortOf(x.from)} a ${shortOf(x.to)} · ${gs(x.val)} a precio de venta`}>
+          const k = x.from + '>' + x.to, on = cur === k;
+          return <button key={k} onClick={() => setPick(on ? null : k)} aria-pressed={on} title={on ? 'Ver todas las rutas' : `Ver solo ${shortOf(x.from)} → ${shortOf(x.to)}`}
+            className={`rounded-xl px-3 py-2 text-left transition duration-200 active:scale-[.98] ${on ? 'bg-white ring-2 ring-brand-500 shadow-[0_8px_20px_-12px_rgba(13,91,131,.55)]' : 'bg-brand-50/50 ring-1 ring-brand-100/70 hover:ring-brand-300'} ${cur && !on ? 'opacity-55' : ''}`}>
             <div className="flex items-center gap-1 text-[9.5px] font-bold uppercase tracking-[0.12em] text-brand-700/70">{shortOf(x.from)}<ArrowRight size={10} className="text-brand-500" />{shortOf(x.to)}</div>
             <div className="mt-0.5 flex items-baseline gap-1"><span className="text-[22px] font-light leading-none tabular-nums text-brand-800"><Count v={x.n} fmt={n0} /></span><span className="text-[10.5px] font-semibold text-ink-400">traslados</span></div>
             <div className="mt-1 truncate text-[11px] font-semibold tabular-nums text-brand-700">{gs(x.val)}</div>
             <div className="mt-1.5 flex items-center gap-1.5"><span className="h-1 flex-1 overflow-hidden rounded-full bg-white ring-1 ring-brand-100"><span data-grow className="block h-full rounded-full bg-brand-600" style={{ width: `${share * 100}%` }} /></span><span className="text-[10px] font-semibold tabular-nums text-ink-400">{pct(x.val, totalVal)}</span></div>
-          </div>; })}
+          </button>; })}
       </div>}
     </div>
     {sugs.length ? <>
-      <div data-in className="mt-2.5 divide-y divide-ink-100 rounded-xl bg-white ring-1 ring-ink-200/80">{sugs.slice(0, 4).map(x => <div key={x.material + x.from + x.to} className="px-3 py-2">
+      <div data-in className="mt-2.5 divide-y divide-ink-100 rounded-xl bg-white ring-1 ring-ink-200/80">{shown.slice(0, 8).map(x => <div data-row key={x.material + x.from + x.to} className="px-3 py-2">
         <div className="flex items-baseline gap-3">
           <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-brand-800" title={`${x.material} · ${x.description}`}>{x.description}</span>
           <span className="shrink-0 whitespace-nowrap"><span className="text-[15px] font-light tabular-nums text-brand-800">{n0(x.qty)}</span> <span className="text-[10px] font-semibold text-ink-400">{x.unit}</span></span>
@@ -376,15 +386,16 @@ function LeftRail({ onOpen }: { onOpen: (hz: number) => void }) {
         <div className="mt-0.5 flex items-center gap-1 truncate text-[10.5px] text-ink-500"><b className="font-semibold text-ink-700">{shortOf(x.from)}</b><ArrowRight size={11} className="shrink-0 text-brand-500" /><b className="font-semibold text-ink-700">{shortOf(x.to)}</b><span className="text-ink-300">·</span>
           {x.toRot === 'QUIEBRE' ? <span className="font-semibold text-red-600">destino agotado</span> : <span title={`Con el stock actual, ${shortOf(x.to)} cubre ${days(x.toCoverage)} de venta`}>cobertura actual {days(x.toCoverage)}</span>}</div>
       </div>)}</div>
-      <div data-in className="mt-2.5 flex justify-center"><button onClick={() => onOpen(hz)} className="group flex h-8 items-center gap-1.5 rounded-[10px] bg-brand-600 px-3.5 text-[12px] font-bold text-white shadow-[0_6px_16px_rgba(13,91,131,.28)] transition hover:bg-brand-700 active:scale-95">
-        Ver todos<ArrowRight size={13} className="transition group-hover:translate-x-0.5" /></button></div>
+      <div ref={spacer} className="flex-1" />
+      <div data-in className="mt-2.5 flex justify-center"><button onClick={() => onOpen({ hz, route: cur })} className="group flex h-8 items-center gap-1.5 rounded-[10px] bg-brand-600 px-3.5 text-[12px] font-bold text-white shadow-[0_6px_16px_rgba(13,91,131,.28)] transition hover:bg-brand-700 active:scale-95">
+        {cur ? `Ver los ${n0(shown.length)}` : 'Ver todos'}<ArrowRight size={13} className="transition group-hover:translate-x-0.5" /></button></div>
     </> : <p data-in className="mt-2 text-center text-[11.5px] text-ink-400">No hay traslados para sugerir con las ventas del período.</p>}
   </section>;
 }
 
+const pctFmt = (n: number) => `${n.toLocaleString('es-PY', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
 const rotFill = (k: Rot) => (k === 'SIN VENTAS' ? '#C3CFDC' : ROT_COLOR[k]);
-/** Líneas de carga por rotación (pedido del usuario, 10 dic 2026): una barra por Alta · Normal · Baja · Sin ventas con su
- *  porcentaje de los materiales con stock; crecen y cuentan con GSAP al entrar. */
+/** líneas de carga por rotación (Alta · Normal · Baja · Sin ventas) en porcentaje de materiales */
 function RotLines({ by }: { by: Record<Rot, number> }) {
   const t = BAR_ROTS.reduce((a, k) => a + (by[k] ?? 0), 0); if (!t) return null;
   return <div className="space-y-1">{BAR_ROTS.map(k => { const v = by[k] ?? 0, f = v / t;
@@ -395,15 +406,17 @@ function RotLines({ by }: { by: Record<Rot, number> }) {
     </div>; })}</div>;
 }
 
-/** Resumen de almacenes (10 dic 2026, pedido del usuario: "a una vista los 3 almacenes, lo necesario nomás"): total,
- *  ventas y exceso arriba; por almacén materiales, rotación en una barra, ventas y agotados. */
+/** Resumen de almacenes (11 dic 2026, pedido del usuario: "me gustaba el diseño de antes, un almacén abajo de otro"):
+ *  total, ventas y sobrestock arriba; una tarjeta por almacén (Central, Fábrica, Luque-Sanber) con materiales, líneas de
+ *  rotación, ventas y agotados; abajo Otros almacenes. La tabla completa vive en Stock y en la tabla de cada almacén. */
+const PANEL_ORDER: ErpSite[] = ['CEN', 'FAB', 'LSB'];
 function OverviewPanel() {
   const ds = useStore(s => s.ds); const set = useStore(s => s.set); const c1 = useWhCtx('CEN'), c2 = useWhCtx('LSB');
   const { erp, rotSnap, info } = useOverview();
   const props = useMemo(() => planOf(ds).props ?? [], [ds]); const fab = props.find(p => p.kind === 'fabrica');
   const total = useMemo(() => new Set(SITES.flatMap(s => [...info[s].mats])).size, [info]);
   const matSum = SITES.reduce((a, s) => a + (info[s].sum?.materials ?? 0), 0);
-  const salesTotal = SITES.reduce((a, s) => a + (info[s].rs?.sales ?? 0), 0);
+  const salesTotal = salesOf(info);
   const excessTotal = SITES.reduce((a, s) => a + (info[s].rs?.excessValue ?? 0), 0);
   const others = useMemo(() => erpCodes(erpRowsOf(erp, 'OTROS')).length, [erp]);
   const demo = useMemo(() => Object.fromEntries(([['CEN', c1], ['LSB', c2]] as const).map(([wh, c]) => [wh, ds.products.map(p => analyze(c, p)).reduce((a, x) => a + Math.max(0, x.stock.onHand), 0)])) as Record<'CEN' | 'LSB', number>, [ds.products, c1, c2]);
@@ -411,9 +424,8 @@ function OverviewPanel() {
   const body = useRef<HTMLDivElement>(null);
   useGSAP(() => { const el = body.current; if (!el || reduced()) return;
     gsap.from(el.querySelectorAll('[data-in]'), { autoAlpha: 0, y: 10, duration: 0.45, ease: EASE.out, stagger: 0.05, clearProps: CLEAR });
-    gsap.from(el.querySelectorAll('[data-grow]'), { scaleX: 0, transformOrigin: '0% 50%', duration: 0.9, ease: 'expo.out', stagger: 0.08, delay: 0.2, clearProps: CLEAR }); }, { scope: body, dependencies: [!!erp, !!rotSnap] });
+    gsap.from(el.querySelectorAll('[data-grow]'), { scaleX: 0, transformOrigin: '0% 50%', duration: 0.9, ease: 'expo.out', stagger: 0.04, delay: 0.2, clearProps: CLEAR }); }, { scope: body, dependencies: [!!erp, !!rotSnap] });
   const enter = (s: ErpSite) => (s === 'FAB' ? fab && set({ mapSel: 'fab:' + fab.id }) : set({ scope: s }));
-  const name = (s: ErpSite) => (s === 'FAB' ? 'Fábrica' : whName(s));
 
   if (!erp) return <div className="p-4">
     <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-400">Almacenes ALAS</div>
@@ -421,22 +433,23 @@ function OverviewPanel() {
     <p className="mt-3 rounded-xl bg-brand-50/70 px-3 py-2.5 text-[12px] text-brand-800 ring-1 ring-brand-100">Datos de ejemplo. Cargá los Excel de la carpeta STOCK en la pestaña <b>Stock</b>.</p>
   </div>;
 
+  const pd = rotSnap?.days ?? 0; const tot = eqDays(excessTotal, salesTotal, pd);
   return <div ref={body} className="p-4">
     <div data-in className="text-center">
       <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-brand-700/70">Almacenes ALAS</div>
       <div className="mt-1 flex items-baseline justify-center gap-2"><span className="text-[32px] font-light leading-none tabular-nums tracking-tight text-brand-800"><Count v={total} fmt={n0} /></span><span className="text-[12px] font-semibold text-ink-400">materiales en stock</span></div>
       {rotSnap && <div className="mt-2 grid grid-cols-2 divide-x divide-ink-100 rounded-xl bg-brand-50/50 py-1.5 ring-1 ring-brand-100/70">
-        <div title={`Ventas netas del ${rotSnap.period} a precio de venta`}><div className="text-[9.5px] font-bold uppercase tracking-[0.12em] text-ink-400">Ventas del período</div><div className="text-[15px] font-light tabular-nums text-brand-800"><Count v={salesTotal} fmt={gs} /></div></div>
-        <div title="Stock que cubre más de 90 días (rotación baja), a precio de venta"><div className="text-[9.5px] font-bold uppercase tracking-[0.12em] text-ink-400">Exceso de stock</div><div className="text-[15px] font-light tabular-nums text-brand-800"><Count v={excessTotal} fmt={gs} /></div></div>
+        <div title={`Ventas netas del ${rotSnap.period} a precio de venta`}><div className="text-[9.5px] font-bold uppercase tracking-[0.12em] text-ink-400">Ventas del período</div><div className="text-[15px] font-light tabular-nums text-brand-800"><Count v={salesTotal} fmt={gs} /></div><div className="text-[10px] text-ink-400">{rotSnap.period}</div></div>
+        <div title="Stock que cubre más de 90 días (rotación baja), a precio de venta"><div className="text-[9.5px] font-bold uppercase tracking-[0.12em] text-ink-400">Sobrestock</div><div className="text-[15px] font-light tabular-nums text-amber-700"><Count v={excessTotal} fmt={gs} /></div><div className="text-[10px] text-ink-400">{tot !== null ? `equivale a ${n0(tot)} días de venta` : 'a precio de venta'}</div></div>
       </div>}
     </div>
 
     <div className="mt-2.5 space-y-2">
-      {SITES.map(s => { const i = info[s]; const m = i.sum?.materials ?? 0; const rs = i.rs; const q = rs?.by.QUIEBRE ?? 0;
-        return <button data-in key={s} onClick={() => enter(s)} title={`Ir a ${name(s)}`} className="group block w-full rounded-xl bg-white px-3 py-2.5 text-left ring-1 ring-ink-200/80 transition hover:ring-brand-300 hover:shadow-[0_8px_20px_-12px_rgba(13,91,131,.45)]">
+      {PANEL_ORDER.map(s => { const i = info[s]; const m = i.sum?.materials ?? 0; const rs = i.rs; const q = rs?.by.QUIEBRE ?? 0;
+        return <button data-in key={s} onClick={() => enter(s)} title={`Ir a ${SITE_LABEL[s]}`} className="group block w-full rounded-xl bg-white px-3 py-2.5 text-left ring-1 ring-ink-200/80 transition hover:ring-brand-300 hover:shadow-[0_8px_20px_-12px_rgba(13,91,131,.45)]">
           <div className="flex items-center gap-2">
             <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-600 ring-1 ring-brand-100">{s === 'FAB' ? <Factory size={14} /> : <Warehouse size={14} />}</span>
-            <div className="min-w-0 flex-1"><div className="truncate text-[13px] font-semibold text-brand-800">{name(s)}</div>
+            <div className="min-w-0 flex-1"><div className="truncate text-[13px] font-semibold text-brand-800">{SITE_LABEL[s]}</div>
               <div className="truncate text-[10.5px] text-ink-400"><b className="font-semibold tabular-nums text-ink-600">{n0(m)}</b> materiales · {pct(m, matSum)}</div></div>
             <ArrowRight size={15} className="shrink-0 text-brand-600/30 transition group-hover:translate-x-0.5 group-hover:text-brand-600" />
           </div>
@@ -448,11 +461,11 @@ function OverviewPanel() {
         </button>; })}
     </div>
 
-    {others > 0 && <button onClick={() => useErpStock.getState().open('OTROS')} className="group mt-2 flex w-full items-center gap-2.5 border-t border-ink-100 px-1 pt-2 text-left">
+    {others > 0 && <button data-in onClick={() => useErpStock.getState().open('OTROS')} className="group mt-2 flex w-full items-center gap-2.5 rounded-xl bg-white px-3 py-2.5 text-left ring-1 ring-ink-200/80 transition hover:ring-brand-300 hover:shadow-[0_8px_20px_-12px_rgba(13,91,131,.45)]">
       <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-600 ring-1 ring-brand-100 transition group-hover:bg-brand-600 group-hover:text-white"><Boxes size={14} /></span>
-      <span className="min-w-0 flex-1 text-[12px] font-semibold text-brand-800">Otros almacenes</span>
+      <span className="min-w-0 flex-1 text-[13px] font-semibold text-brand-800">Otros almacenes</span>
       <span className="text-[11.5px] font-bold tabular-nums text-brand-800">{n0(others)} <span className="font-semibold text-ink-400">códigos</span></span>
-      <ArrowRight size={14} className="text-brand-600/40 transition group-hover:translate-x-0.5 group-hover:text-brand-600" />
+      <ArrowRight size={15} className="text-brand-600/30 transition group-hover:translate-x-0.5 group-hover:text-brand-600" />
     </button>}
   </div>;
 }

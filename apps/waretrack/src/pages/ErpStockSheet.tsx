@@ -17,6 +17,7 @@ import { RotChip } from '../ui/rotation';
 import { Select } from '../ui/Select';
 import { CLEAR, Count, EASE, gsap, reduced, useSlidePill } from '../ui/motion';
 import { pageList, type SheetCtl } from './StockSheet';
+import { eqDays, pct, rotShares, salesOf, useOverview } from '../ui/overview';
 
 const PER = 25;
 const qty = (v: number | null) => (v === null ? '—' : v.toLocaleString('es-PY', { maximumFractionDigits: 3 }));
@@ -37,6 +38,7 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
   const sum = useMemo(() => erpSummary(rows), [rows]); const lv = useMemo(() => erpLevels(rows), [rows]);
   const ri = useMemo(() => (other ? null : rotIndex(rotSnap, code)), [rotSnap, code, other]);
   const rs = useMemo(() => (other ? null : rotSummary(rotSnap, code)), [rotSnap, code, other]);
+  const { info: ov } = useOverview(); const allSales = salesOf(ov); const sh = rotShares(rs); const eqd = rs ? eqDays(rs.excessValue, rs.sales, rotSnap?.days ?? 0) : null;
 
   const [u, setU] = useState('ALL'); const [q, setQ] = useState(''); const [page, setPage] = useState(0);
   /** rotación elegida ('ALL' = todas) */ const [rf, setRf] = useState<'ALL' | Rot>('ALL');
@@ -76,10 +78,11 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
     } else gsap.set([v, c], { autoAlpha: 1 });
     return () => { if (ctl.current === self) ctl.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    const b = body.current; if (!b || reduced()) return; const tr = b.querySelectorAll('tr');
-    gsap.set(tr, { autoAlpha: 0, y: 8 }); gsap.to(tr, { autoAlpha: 1, y: 0, duration: 0.36, ease: EASE.out, stagger: { amount: 0.45 }, delay: ctl.current && !ctl.current.exiting ? 0 : 0.25, clearProps: CLEAR });
-  }, [u, q, pg, snap, wc, st, rf, rotSnap]); // eslint-disable-line react-hooks/exhaustive-deps
+  // filas en cascada con animación CSS (11 dic 2026): con GSAP cada fila forzaba a recalcular estilos (~150 ms trabados al
+  // abrir la tabla). La clave del cuerpo cambia con página y filtros, así la cascada se repite; la primera espera a la tarjeta.
+  const rowsKey = [u, q, pg, snap?.loadedAt, wc, st, rf, !!rotSnap].join('|'); const firstRows = useRef(true);
+  useEffect(() => { firstRows.current = false; }, [rowsKey]);
+  const rowBase = firstRows.current ? 220 : 0;
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
 
   /** indicador de la franja: rótulo arriba, número grande (los separadores los pone la franja) */
@@ -120,10 +123,12 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
             {other && kpi('Almacenes', wc ? wc : n0(codes.length), wc ? codes.find(c => c.code === wc)?.center : 'fuera del mapa')}
             {kpi('Materiales', <Count v={sum.materials} fmt={n0} />, sum.rows !== sum.materials ? `${n0(sum.rows)} filas (por lote)` : undefined)}
             {rs ? <>
-              {kpi('Rotación baja', n0(rs.by.BAJA), 'cubren más de 90 días')}
-              {kpi('Sin ventas', n0(rs.by['SIN VENTAS']), rotSnap?.period ? `del ${rotSnap.period}` : 'en el período')}
+              {/* mismo resumen que el tablero del mapa y de la pestaña Stock */}
+              {kpi('Ventas', rs.sales ? gs(rs.sales) : 'Sin ventas', rs.sales ? `${pct(rs.sales, allSales)} de ALAS` : rotSnap?.period ? `del ${rotSnap.period}` : undefined, rs.sales ? 'text-brand-800' : 'text-ink-400')}
+              {sh && kpi('Rotan', pct(rs.by.ALTA + rs.by.NORMAL, sh.t), 'alta y normal')}
+              {sh && kpi('Sin ventas', pct(rs.by['SIN VENTAS'], sh.t), `${n0(rs.by['SIN VENTAS'])} materiales`)}
               {kpi('Agotados', n0(rs.by.QUIEBRE), 'vendieron y no tienen stock', rs.by.QUIEBRE ? 'text-red-600' : 'text-brand-800')}
-              {rs.excessValue > 0 && kpi('Exceso a precio de venta', gs(rs.excessValue), 'rotación baja')}
+              {rs.excessValue > 0 && kpi('Sobrestock', gs(rs.excessValue), eqd !== null ? `${n0(rs.by.BAJA)} mat. · equivale a ${n0(eqd)} días de venta` : `${n0(rs.by.BAJA)} materiales`, 'text-amber-700')}
             </> : <>
               {sum.withMin > 0 && kpi('Bajo mínimo', n0(sum.below), `de ${n0(sum.withMin)} con mínimo`, sum.below ? 'text-red-600' : 'text-brand-800')}
               {sum.withMin > 0 && kpi('Sobre máximo', n0(sum.over), 'materiales', sum.over ? 'text-amber-600' : 'text-brand-800')}
@@ -156,9 +161,9 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
               <tr><th className="py-3 pl-6 pr-3">Código</th><th className="px-3 py-3">Descripción</th>{other && <th className="px-3 py-3">Almacén</th>}<th className="px-3 py-3">Lote</th><th className="px-3 py-3 text-right">Libre utilización</th><th className="px-3 py-3 text-right">Disponible</th><th className="px-3 py-3 text-right">Bloqueado</th>
                 <th className="px-3 py-3">{ri ? 'Rotación' : 'Estado SAP'}</th>{ri && <th className="px-3 py-3 text-right">Cobertura</th>}{showMinMax && <th className="px-6 py-3 text-right">Mín · Máx</th>}</tr>
             </thead>
-            <tbody ref={body} className="divide-y divide-ink-100">
-              {view.map(r => { const x = ri?.get(r.material); const sap = sapStatus(r.status);
-                return <tr key={r.sourceRow} className="transition-colors hover:bg-brand-50/60">
+            <tbody ref={body} key={rowsKey} className="wt-rows divide-y divide-ink-100">
+              {view.map((r, i) => { const x = ri?.get(r.material); const sap = sapStatus(r.status);
+                return <tr key={r.sourceRow} style={{ animationDelay: `${rowBase + i * 18}ms` }} className="transition-colors hover:bg-brand-50/60">
                   <td className="whitespace-nowrap py-2.5 pl-6 pr-3"><span className="text-[12px] font-semibold tabular-nums text-brand-700">{r.material}</span>{r.ean ? <div className="text-[10px] tabular-nums text-ink-400">EAN {r.ean}</div> : null}</td>
                   <td className="px-3 py-2.5"><div className="max-w-[340px] truncate font-medium text-ink-700" title={r.description}>{r.description || '—'}</div></td>
                   {other && <td className="px-3 py-2.5"><span className="text-[11.5px] font-semibold text-ink-700">{r.storageCode}</span><div className="text-[10.5px] text-ink-400">{r.center || '—'}</div></td>}

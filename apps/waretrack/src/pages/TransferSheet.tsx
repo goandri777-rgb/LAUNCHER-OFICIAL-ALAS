@@ -24,9 +24,9 @@ function Pills<T extends string | number>({ value, opts, onChange }: { value: T;
   </div>;
 }
 
-export function TransferSheet({ initial = 30, onClose }: { initial?: number; onClose: () => void }) {
+export function TransferSheet({ initial = 30, route: route0 = null, onClose }: { initial?: number; /** ruta elegida en el mapa (desde>hacia) */ route?: string | null; onClose: () => void }) {
   const rot = useRotation(s => s.snap);
-  const [hz, setHz] = useState(initial); const [route, setRoute] = useState('ALL'); const [q, setQ] = useState('');
+  const [hz, setHz] = useState(initial); const [route, setRoute] = useState(route0 ?? 'ALL'); const [q, setQ] = useState('');
   const all = useMemo(() => transferSuggestions(rot, hz), [rot, hz]);
   const routes = useMemo(() => { const m = new Map<string, number>(); for (const x of all) m.set(`${x.from}>${x.to}`, (m.get(`${x.from}>${x.to}`) ?? 0) + 1); return [...m].sort((a, b) => b[1] - a[1]); }, [all]);
   useEffect(() => { if (route !== 'ALL' && !routes.some(([k]) => k === route)) setRoute('ALL'); }, [routes, route]);
