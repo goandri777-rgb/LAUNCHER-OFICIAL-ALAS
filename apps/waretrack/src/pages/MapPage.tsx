@@ -433,13 +433,15 @@ function OverviewPanel() {
   /* Mismo lenguaje que Traslados sugeridos (12 dic 2026, pedido: "que combine con los otros paneles, sin tanto texto"):
      rótulo en mayúscula, números livianos, fichas celestes con barra fina y una lista blanca. Solo información. */
   const capS = 'text-[10px] font-bold uppercase tracking-[0.12em] text-brand-700/70';
-  const tile = (label: string, value: React.ReactNode, bar: number | null, color: string, tip: string, tone = 'text-brand-800', size = 'text-[22px]') =>
-    <div title={tip} className="rounded-xl bg-brand-50/50 px-3.5 py-2.5 ring-1 ring-brand-100/70">
+  /** ficha: rótulo, valor (con unidad), barra fina opcional y una nota corta que dice qué mide (el % va en la nota, una sola vez) */
+  const tile = (label: string, value: React.ReactNode, unit: string, bar: number | null, color: string, note: string, tip: string, tone = 'text-brand-800', size = 'text-[22px]') =>
+    <div title={tip} className="flex flex-col rounded-xl bg-brand-50/50 px-3.5 py-2.5 ring-1 ring-brand-100/70">
       <div className={capS}>{label}</div>
-      <div className={`mt-0.5 truncate ${size} font-light leading-tight tabular-nums ${tone}`}>{value}</div>
-      {bar === null && color && <div className="mt-1.5 text-[10px] tabular-nums text-ink-400">{color}</div>}
-      {bar !== null && <div className="mt-1.5 flex items-center gap-1.5"><span className="h-1 flex-1 overflow-hidden rounded-full bg-white ring-1 ring-brand-100"><span className="block h-full rounded-full" style={{ width: `${Math.max(bar * 100, bar ? 2 : 0)}%`, background: color }} /></span>
-        <span className="text-[10px] font-semibold tabular-nums text-ink-400">{pctFmt(bar * 100)}</span></div>}
+      <div className="mt-0.5 flex items-baseline gap-1 truncate"><span className={`${size} font-light leading-tight tabular-nums ${tone}`}>{value}</span>{unit && <span className="text-[10.5px] font-semibold text-ink-400">{unit}</span>}</div>
+      <div className="mt-auto pt-1.5">
+        {bar !== null && <span className="block h-1 overflow-hidden rounded-full bg-white ring-1 ring-brand-100"><span className="block h-full rounded-full" style={{ width: `${Math.max(bar * 100, bar ? 2 : 0)}%`, background: color }} /></span>}
+        <div className={`${bar !== null ? 'mt-1' : ''} truncate text-[10.5px] tabular-nums text-ink-500`}>{note}</div>
+      </div>
     </div>;
   const withSales = PANEL_ORDER.filter(s => info[s].rs?.sellers && info[s].st);
   const trend = withSales.map(s => ({ s, pts: hist.filter(h => h.v[s] != null).map(h => h.v[s]!) })).filter(x => x.pts.length > 1);
@@ -451,19 +453,20 @@ function OverviewPanel() {
     <div className="mt-1 flex items-baseline gap-1.5"><span className="text-[30px] font-light leading-none tabular-nums tracking-tight text-brand-800"><Count v={total} fmt={n0} /></span><span className="text-[11.5px] font-semibold text-ink-400">materiales en stock</span></div>
 
     <div className="mt-2.5 grid grid-cols-2 gap-2">
-      {tile('Ventas', rotSnap ? <Count v={salesTotal} fmt={gs} /> : '—', null, rotSnap?.period ?? '', `Ventas del período\n${rotSnap?.period ?? ''}\nA precio de venta`, 'text-brand-800', 'text-[17px]')}
-      {tile('Rotan', all ? pctFmt(all.rot * 100) : '—', all ? all.rot : null, '#0D5B83', all ? `Rotan · ${pctFmt(all.rot * 100)}\n${n0(all.rotN)} de ${n0(all.stock)} materiales con stock\nRotación alta o normal` : 'Rotan')}
-      {tile('Sin stock', all ? <Count v={all.outN} fmt={n0} /> : '—', all ? all.out : null, '#DC2626', all ? `Sin stock · ${pctFmt(all.out * 100)}\n${n0(all.outN)} de ${n0(all.sell)} materiales con ventas\nno tienen stock disponible` : 'Sin stock', all?.outN ? 'text-red-600' : 'text-brand-800')}
-      {tile('Sobrestock', all ? <Count v={all.excN} fmt={n0} /> : '—', all ? all.exc : null, '#D98A0B', all ? `Sobrestock · ${pctFmt(all.exc * 100)}\n${n0(all.excN)} de ${n0(all.stock)} materiales con stock\ncubren más de 90 días de venta` : 'Sobrestock', all?.excN ? 'text-amber-700' : 'text-brand-800')}
+      {tile('Ventas', rotSnap ? <Count v={salesTotal} fmt={gs} /> : '—', '', null, '', rotSnap ? `período ${rotSnap.period}` : 'sin análisis de ventas', `Ventas del período\n${rotSnap?.period ?? ''}\nA precio de venta`, 'text-brand-800', 'text-[17px]')}
+      {tile('Rotan', all ? pctFmt(all.rot * 100) : '—', '', all ? all.rot : null, '#0D5B83', 'rotación alta o normal', all ? `Rotan · ${pctFmt(all.rot * 100)}\n${n0(all.rotN)} de ${n0(all.stock)} materiales con stock\nRotación alta o normal` : 'Rotan')}
+      {tile('Sin stock', all ? <Count v={all.outN} fmt={n0} /> : '—', 'materiales', all ? all.out : null, '#DC2626', all ? `${pctFmt(all.out * 100)} de los que venden` : '', all ? `Sin stock · ${pctFmt(all.out * 100)}\n${n0(all.outN)} de ${n0(all.sell)} materiales con ventas\nno tienen stock disponible` : 'Sin stock', all?.outN ? 'text-red-600' : 'text-brand-800')}
+      {tile('Sobrestock', all ? <Count v={all.excN} fmt={n0} /> : '—', 'materiales', all ? all.exc : null, '#D98A0B', all ? `${pctFmt(all.exc * 100)} · más de 90 días` : '', all ? `Sobrestock · ${pctFmt(all.exc * 100)}\n${n0(all.excN)} de ${n0(all.stock)} materiales con stock\ncubren más de 90 días de venta` : 'Sobrestock', all?.excN ? 'text-amber-700' : 'text-brand-800')}
     </div>
 
-    <div className="mt-2.5 divide-y divide-ink-100 rounded-xl bg-white ring-1 ring-ink-200/80">
+    <div className="mt-3.5 flex items-baseline justify-between px-0.5"><span className={capS}>Ventas por almacén</span><span className="text-[10px] font-semibold text-ink-400">% del total</span></div>
+    <div className="mt-1.5 divide-y divide-ink-100 rounded-xl bg-white ring-1 ring-ink-200/80">
       {PANEL_ORDER.map(s => { const i = info[s]; const st = i.st; const ok = withSales.includes(s); const name = SITE_LABEL[s]; const sales = i.rs?.sales ?? 0;
         return <div key={s} className="px-3.5 py-2.5"
           title={ok && st ? `${name}\nVentas ${gs(sales)} · ${pct(sales, salesTotal)} del total\nSobrestock ${gs(st.exc)} · ${pctFmt(st.excShare * 100)} del valor del stock${st.lostV ? `\nVenta perdida ${gs(st.lostV)}` : ''}` : `${name}\nEl análisis de rotación no trae ventas de este almacén`}>
           <div className="flex items-baseline gap-3">
             <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-brand-800">{name}</span>
-            {ok ? <span className="shrink-0 text-[15px] font-light tabular-nums text-brand-800">{gs(sales)}</span> : <span className="shrink-0 text-[11px] text-ink-400">Sin ventas</span>}
+            {ok ? <span className="shrink-0 text-[15px] font-light tabular-nums text-brand-800">{gs(sales)}</span> : <span className="shrink-0 text-[11px] text-ink-400">sin ventas en el período</span>}
           </div>
           <div className="mt-0.5 flex items-center gap-2 text-[11px] text-ink-500">
             <span className="tabular-nums">{n0(i.sum?.materials ?? 0)} materiales</span>
@@ -471,9 +474,9 @@ function OverviewPanel() {
               <span className="w-10 text-right text-[10px] font-semibold tabular-nums text-ink-400">{pct(sales, salesTotal)}</span></>}
           </div>
         </div>; })}
-      {others > 0 && <div className="flex items-baseline gap-3 px-3.5 py-2.5" title={'Otros almacenes\nStock fuera de Central, Fábrica y Luque-Sanber'}>
+      {others > 0 && <div className="flex items-baseline gap-3 px-3.5 py-2.5" title={`Otros almacenes · ${n0(others)}\nCódigos de almacén fuera de Central, Fábrica y Luque-Sanber`}>
         <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-brand-800">Otros almacenes</span>
-        <span className="shrink-0"><span className="text-[15px] font-light tabular-nums text-brand-800">{n0(others)}</span> <span className="text-[10px] font-semibold text-ink-400">códigos</span></span>
+        <span className="shrink-0"><span className="text-[15px] font-light tabular-nums text-brand-800">{n0(others)}</span></span>
       </div>}
     </div>
     {trend.length > 0 && <div className="mt-2.5 space-y-1.5 rounded-xl bg-brand-50/50 px-3.5 py-2.5 ring-1 ring-brand-100/70">
