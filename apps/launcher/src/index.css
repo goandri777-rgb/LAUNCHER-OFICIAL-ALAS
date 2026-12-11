@@ -1277,11 +1277,12 @@ body::before {
   height: 44px;
   min-height: 44px;
   align-items: stretch;
-  gap: 5px;
+  gap: 4px;
   overflow: hidden;
   padding: 5px 10px 0;
   color: #e9f4fb;
-  background: linear-gradient(180deg, #11668f, #0b567e);
+  background: linear-gradient(180deg, #0f628b 0%, #0b5580 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
   isolation: isolate;
 }
 
@@ -1295,7 +1296,7 @@ body::before {
   left: 0;
   z-index: 0;
   height: 1px;
-  background: rgba(7, 62, 92, 0.45);
+  background: rgba(3, 38, 58, 0.55);
   pointer-events: none;
 }
 
@@ -1308,13 +1309,32 @@ body::before {
   left: 0;
   z-index: 1;
   width: 0;
-  background: #f5f8fa;
-  border-radius: 10px 10px 0 0;
-  box-shadow:
-    0 -1px 0 rgba(255, 255, 255, 0.55) inset,
-    0 -2px 10px rgba(0, 32, 53, 0.16);
+  background: #f6f9fb;
+  border-radius: 9px 9px 0 0;
+  box-shadow: 0 -1px 8px rgba(0, 30, 50, 0.14);
   pointer-events: none;
   will-change: transform, width;
+}
+
+/* Curvas invertidas en la base: la pestaña activa "fluye" hacia el contenido. */
+.launcher-workspace-tab-indicator::before,
+.launcher-workspace-tab-indicator::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: 9px;
+  height: 9px;
+  pointer-events: none;
+}
+
+.launcher-workspace-tab-indicator::before {
+  left: -9px;
+  background: radial-gradient(circle at 0 0, transparent 8.5px, #f6f9fb 9px);
+}
+
+.launcher-workspace-tab-indicator::after {
+  right: -9px;
+  background: radial-gradient(circle at 100% 0, transparent 8.5px, #f6f9fb 9px);
 }
 
 .launcher-workspace-tabs > .launcher-home-tab,
@@ -1331,8 +1351,8 @@ body::before {
 
 .launcher-workspace-tabs button:focus-visible {
   z-index: 1;
-  outline: 2px solid rgba(157, 228, 255, 0.85);
-  outline-offset: -4px;
+  outline: 2px solid rgba(157, 228, 255, 0.8);
+  outline-offset: -5px;
 }
 
 .launcher-workspace-tab.is-active:focus-visible,
@@ -1349,13 +1369,13 @@ body::before {
   justify-content: center;
   gap: 8px;
   padding: 0 14px;
-  color: rgba(240, 249, 255, 0.86);
+  color: rgba(226, 240, 250, 0.76);
   background: transparent;
   border: 0;
-  border-radius: 10px 10px 0 0;
+  border-radius: 9px 9px 0 0;
   cursor: pointer;
   white-space: nowrap;
-  transition: color 300ms ease, background-color 220ms ease;
+  transition: color 220ms ease;
 }
 
 .launcher-home-tab,
@@ -1387,35 +1407,96 @@ body::before {
   max-width: 190px;
   overflow: hidden;
   font-size: 12px;
-  font-weight: 650;
-  letter-spacing: 0.005em;
+  font-weight: 600;
+  letter-spacing: 0;
   text-overflow: ellipsis;
 }
 
-/* Hover en pestañas inactivas: un velo apenas visible. La activa no cambia
-   (la superficie del indicador ya es su fondo). */
+.launcher-workspace-tab svg {
+  opacity: 0.85;
+  transition: opacity 220ms ease, color 220ms ease;
+}
+
+/* Hover en pestañas inactivas: una píldora tenue que aparece por opacidad
+   (compositor). La activa no la usa: su fondo es el indicador. */
+.launcher-home-tab::before,
+.launcher-workspace-tab-item::before {
+  content: '';
+  position: absolute;
+  inset: 4px 2px 5px;
+  z-index: -1;
+  background: rgba(255, 255, 255, 0.09);
+  border-radius: 8px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease;
+}
+
+.launcher-home-tab:not(.is-active):hover::before,
+.launcher-workspace-tab-item:not(.is-active):hover::before {
+  opacity: 1;
+}
+
 .launcher-home-tab:not(.is-active):hover,
 .launcher-workspace-tab-item:not(.is-active):hover {
   color: #fff;
-  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.launcher-workspace-tab:hover svg,
+.launcher-workspace-tab.is-active svg,
+.launcher-workspace-tab-item.is-active .launcher-workspace-tab svg {
+  opacity: 1;
+}
+
+/* Separadores finos entre pestañas inactivas; se apagan junto a la activa
+   y junto a la que tiene el mouse encima. */
+.launcher-home-tab::after,
+.launcher-workspace-tab-item::after {
+  content: '';
+  position: absolute;
+  top: 12px;
+  right: 0;
+  bottom: 11px;
+  width: 1px;
+  background: rgba(214, 236, 249, 0.2);
+  pointer-events: none;
+  transition: opacity 160ms ease;
+}
+
+.launcher-home-tab.is-active::after,
+.launcher-home-tab:hover::after,
+.launcher-workspace-tabs:not(:has(.launcher-workspace-tab-item)) .launcher-home-tab::after,
+.launcher-workspace-tabs:has(.launcher-workspace-tab-item:first-child:is(.is-active, :hover)) .launcher-home-tab::after,
+.launcher-workspace-tab-item.is-active::after,
+.launcher-workspace-tab-item:hover::after,
+.launcher-workspace-tab-item:last-child::after,
+.launcher-workspace-tab-item:has(+ .launcher-workspace-tab-item:is(.is-active, :hover))::after {
+  opacity: 0;
 }
 
 .launcher-workspace-tab.is-active,
 .launcher-workspace-tab-item.is-active {
-  color: #123b52;
+  color: #0d3a52;
+}
+
+.launcher-workspace-tab.is-active svg:not(.launcher-workspace-tab-error),
+.launcher-workspace-tab-item.is-active .launcher-workspace-tab svg:not(.launcher-workspace-tab-error) {
+  color: #0b5f8d;
 }
 
 .launcher-workspace-tab-item {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex: 0 0 auto;
   min-width: 0;
   height: 38px;
   align-items: center;
-  padding-right: 5px;
-  color: rgba(240, 249, 255, 0.86);
+  padding-right: 6px;
+  color: rgba(226, 240, 250, 0.76);
   overflow: hidden;
-  border-radius: 10px 10px 0 0;
-  transition: color 300ms ease, background-color 220ms ease;
+  border-radius: 9px 9px 0 0;
+  transition: color 220ms ease;
 }
 
 .launcher-workspace-tab-item .launcher-workspace-tab {
@@ -1440,13 +1521,17 @@ body::before {
 
 .launcher-workspace-tab-item.is-dragging {
   z-index: 2;
-  outline: 2px solid rgba(157, 228, 255, 0.9);
-  outline-offset: -2px;
-  box-shadow: 0 8px 20px rgba(3, 37, 57, 0.24);
+  box-shadow: 0 10px 24px rgba(3, 30, 48, 0.3), 0 0 0 1px rgba(190, 232, 252, 0.35) inset;
 }
 
 .launcher-workspace-tab-item.is-dragging:not(.is-active) {
-  background-color: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  background-color: rgba(18, 112, 156, 0.96);
+}
+
+.launcher-workspace-tab-item.is-dragging::before,
+.launcher-workspace-tab-item.is-dragging::after {
+  opacity: 0;
 }
 
 .launcher-workspace-tab-item.is-dragging .launcher-workspace-tab {
@@ -1459,45 +1544,55 @@ body.launcher-workspace-reordering {
   -webkit-user-select: none;
 }
 
+/* Cerrar: discreto. En inactivas aparece con el hover; el espacio queda
+   reservado para que la pestaña no cambie de ancho. */
 .launcher-workspace-tab-close {
   display: grid;
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
   flex: 0 0 auto;
   place-items: center;
   color: currentColor;
   background: transparent;
   border: 0;
-  border-radius: 7px;
+  border-radius: 6px;
   cursor: pointer;
-  opacity: 0.62;
-  transition: color 140ms ease, background-color 140ms ease, opacity 140ms ease, transform 140ms ease;
+  opacity: 0;
+  transition: color 140ms ease, background-color 140ms ease, opacity 160ms ease, transform 140ms ease;
 }
 
 .launcher-workspace-tab-item:hover .launcher-workspace-tab-close,
+.launcher-workspace-tab-close:focus-visible {
+  opacity: 0.75;
+}
+
 .launcher-workspace-tab-item.is-active .launcher-workspace-tab-close {
-  opacity: 0.92;
+  opacity: 0.55;
+}
+
+.launcher-workspace-tab-item.is-active:hover .launcher-workspace-tab-close {
+  opacity: 0.8;
 }
 
 .launcher-workspace-tab-close:hover {
-  color: #a32431;
-  background-color: rgba(216, 71, 78, 0.16);
+  color: #0d3a52;
+  background-color: rgba(13, 58, 82, 0.09);
   opacity: 1 !important;
 }
 
 .launcher-workspace-tab-item:not(.is-active) .launcher-workspace-tab-close:hover {
   color: #fff;
-  background-color: rgba(255, 255, 255, 0.18);
+  background-color: rgba(255, 255, 255, 0.16);
 }
 
 .launcher-workspace-tab-close:active {
-  transform: scale(0.88);
+  transform: scale(0.86);
 }
 
 .launcher-workspace-tab-close svg {
-  width: 15px;
-  height: 15px;
-  stroke-width: 2.5;
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.4;
 }
 
 /* Spinner de la pestaña mientras se autoriza o carga el módulo. */
@@ -1532,36 +1627,33 @@ body.launcher-workspace-reordering {
 }
 
 .launcher-workspace-new {
-  width: 35px;
-  min-width: 35px;
-  height: 32px;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
   flex: 0 0 auto;
   align-self: center;
-  margin-left: 2px;
+  margin-top: -1px;
+  margin-left: 4px;
   padding: 0;
-  color: rgba(240, 249, 255, 0.96);
-  background: rgba(255, 255, 255, 0.09);
-  border: 1px solid rgba(218, 240, 251, 0.25);
+  color: rgba(226, 240, 250, 0.8);
+  background: transparent;
+  border: 0;
   border-radius: 8px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  transition: color 180ms ease, background 180ms ease, border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+  transition: color 160ms ease, background-color 160ms ease, transform 160ms ease;
 }
 
 .launcher-workspace-new:hover {
-  color: #0b567e;
-  background: #f3fbff;
-  border-color: #f3fbff;
-  box-shadow: 0 4px 12px rgba(0, 35, 58, 0.18);
-  transform: translateY(-1px);
+  color: #fff;
+  background-color: rgba(255, 255, 255, 0.12);
 }
 
 .launcher-workspace-new:active {
-  transform: scale(0.94);
+  transform: scale(0.92);
 }
 
 .launcher-workspace-new svg {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
   stroke-width: 2.2;
 }
 
@@ -1706,7 +1798,7 @@ body.launcher-workspace-reordering {
 
 @media (max-width: 600px) {
   .launcher-workspace-tabs { gap: 3px; padding-right: 6px; padding-left: 6px; }
-  .launcher-workspace-new { width: 34px; padding: 0; }
+  .launcher-workspace-new { width: 30px; padding: 0; }
   .launcher-workspace-tab { gap: 6px; padding-right: 10px; padding-left: 10px; }
   .launcher-workspace-tab span { max-width: 115px; font-size: 11px; }
   .launcher-workspace-tab-item .launcher-workspace-tab { max-width: 165px; }
@@ -1730,4 +1822,50 @@ body.launcher-workspace-reordering {
   .launcher-module-loader-ring {
     animation-duration: 2.4s;
   }
+}
+
+/* ── Tooltip único (TooltipLayer.jsx) ─────────────────────────────────────
+   El contenedor solo se posiciona (transform); la caja anima opacidad y
+   transform por WAAPI. Oculto no ocupa nada ni corre animaciones. */
+.alas-tip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 2147483000;
+  max-width: min(280px, calc(100vw - 16px));
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.alas-tip__box {
+  padding: 6px 10px 7px;
+  color: #eef6fb;
+  background: #0e2a3b;
+  border-radius: 8px;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.07),
+    0 10px 28px -8px rgba(3, 22, 35, 0.5),
+    0 2px 6px rgba(3, 22, 35, 0.18);
+  font-family: 'Inter', system-ui, sans-serif;
+  opacity: 0;
+}
+
+.alas-tip__title {
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: 0.005em;
+  overflow-wrap: anywhere;
+}
+
+.alas-tip__sub {
+  margin-top: 2px;
+  color: rgba(204, 225, 238, 0.6);
+  font-size: 10.5px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.alas-tip__sub:empty {
+  display: none;
 }

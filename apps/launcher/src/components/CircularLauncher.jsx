@@ -634,13 +634,13 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
             onPointerEnter={() => !editMode && isActive && !isBusy && animateModuleHover(i, m, true)}
             onPointerLeave={() => !editMode && animateModuleHover(i, m, false)}
             onPointerDown={editMode ? (e => handleEditDragStart(e, m.key)) : undefined}
+            data-tip={editMode || isBusy ? undefined : isActive ? 'Abrir en una pestaña' : state === 'blocked' ? 'Sin permiso de acceso' : 'En desarrollo'}
           >
             {/* Button surface: GSAP animates hover zoom without moving the hitbox */}
             <button
               ref={el => { buttonRefs.current[i] = el }}
               onClick={() => !editMode && handleClick(m)}
               aria-label={isActive ? `Abrir ${m.name} en una pestaña de ALAS` : `${m.name}: ${state === 'blocked' ? 'sin permiso' : 'en desarrollo'}`}
-              title={isActive ? 'Abrir en una pestaña de ALAS' : undefined}
               disabled={!editMode && (state === 'inactive' || isBusy)}
               className="relative grid place-items-center flex-shrink-0"
               style={{

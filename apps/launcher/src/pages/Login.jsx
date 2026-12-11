@@ -322,7 +322,7 @@ export default function Login() {
                   {/* Botón para olvidar usuario */}
                   <button
                     onClick={(e) => handleRemoveUser(e, u.username)}
-                    title="Olvidar cuenta"
+                    data-tip="Olvidar cuenta" aria-label="Olvidar cuenta"
                     style={{
                       position: 'absolute', top: -4, right: -4,
                       background: '#ffffff', border: '1px solid rgba(239, 68, 68, 0.15)',
@@ -442,7 +442,7 @@ export default function Login() {
             <div style={{ display: 'flex', width: '100%', alignItems: 'center', position: 'relative' }}>
               <button
                 onClick={() => setSelectedUser(null)}
-                title="Volver al selector"
+                data-tip="Volver al selector" aria-label="Volver al selector"
                 style={{
                   background: 'none', border: 'none', cursor: 'pointer',
                   color: T.text3, display: 'grid', placeItems: 'center',
@@ -547,7 +547,7 @@ export default function Login() {
                   setIsAddingNew(false)
                   setError('')
                 }}
-                title="Volver"
+                data-tip="Volver" aria-label="Volver"
                 style={{
                   background: 'none', border: 'none', cursor: 'pointer',
                   color: T.text3, display: 'grid', placeItems: 'center',

@@ -157,6 +157,8 @@ export default function ProjectsSidebar({
             onAnimationComplete={() => { if (ready) introDone.current = true }}
             onClick={() => setOpen(true)}
             aria-label="Abrir panel de operaciones"
+            data-tip="Panel de operaciones"
+            data-tip-placement="left"
           >
             <ChevronLeft aria-hidden />
           </motion.button>
@@ -184,6 +186,8 @@ export default function ProjectsSidebar({
                 className="side-panel-close"
                 onClick={() => setOpen(false)}
                 aria-label="Cerrar panel"
+                data-tip="Ocultar panel"
+                data-tip-placement="left"
               >
                 <ChevronRight aria-hidden />
               </button>
@@ -273,6 +277,7 @@ export default function ProjectsSidebar({
                                   handleDelete(project.id)
                                 }}
                                 aria-label={`Eliminar ${project.name}`}
+                                data-tip="Eliminar proyecto"
                               >
                                 <X aria-hidden />
                               </button>
@@ -333,7 +338,7 @@ export default function ProjectsSidebar({
                         <button type="button" className="primary" disabled={!newName.trim()} onClick={handleAdd}>
                           <Check aria-hidden /> Añadir
                         </button>
-                        <button type="button" onClick={() => setAdding(false)} aria-label="Cancelar">
+                        <button type="button" onClick={() => setAdding(false)} aria-label="Cancelar" data-tip="Cancelar">
                           <X aria-hidden />
                         </button>
                       </div>

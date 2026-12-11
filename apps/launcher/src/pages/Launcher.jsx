@@ -894,7 +894,9 @@ export default function Launcher() {
                     aria-current={isActive ? 'page' : undefined}
                     aria-busy={isBusy || undefined}
                     className={`launcher-workspace-tab${isActive ? ' is-active' : ''}`}
-                    title={`${tab.title}${statusText} · Arrastrá para reordenar · Clic con la rueda para cerrar`}
+                    data-tip={`${tab.title}${statusText}`}
+                    data-tip-sub="Arrastrá para mover · Rueda del mouse para cerrar"
+                    data-tip-placement="bottom"
                     draggable={false}
                     onPointerDown={(event) => handleWorkspaceTabPointerDown(event, tab.id)}
                     onClick={(event) => {
@@ -918,7 +920,8 @@ export default function Launcher() {
                     type="button"
                     className="launcher-workspace-tab-close"
                     aria-label={`Cerrar ${tab.title}`}
-                    title={`Cerrar ${tab.title}`}
+                    data-tip="Cerrar pestaña"
+                    data-tip-placement="bottom"
                     onClick={(event) => {
                       if (performance.now() < suppressWorkspaceTabClickUntil.current) {
                         event.preventDefault()
@@ -938,7 +941,8 @@ export default function Launcher() {
           <button
             type="button"
             className="launcher-workspace-new"
-            title="Elegir otro módulo"
+            data-tip="Abrir otro módulo"
+            data-tip-placement="bottom"
             aria-label="Elegir otro módulo"
             onClick={handleChooseModule}
           >

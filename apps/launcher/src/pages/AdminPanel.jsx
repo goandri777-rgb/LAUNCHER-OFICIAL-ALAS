@@ -148,7 +148,7 @@ function IconBtn({ title, onClick, icon: Icon, variant = 'default' }) {
   }
   const s = styles[variant] || styles.default
   return (
-    <motion.button title={title} onClick={onClick}
+    <motion.button data-tip={title} aria-label={title} onClick={onClick}
       onMouseEnter={()=>setHov(true)} onMouseLeave={()=>setHov(false)}
       whileHover={{scale:1.1}} whileTap={{scale:0.9}} transition={SPRING}
       style={{
@@ -772,7 +772,7 @@ export default function AdminPanel() {
                     onFocus={e=>{e.currentTarget.style.borderColor=C.brand;e.currentTarget.style.background=C.surface}}
                     onBlur={e=>{e.currentTarget.style.borderColor=C.border;e.currentTarget.style.background=C.surfaceHov}}/>
                   {q && (
-                    <button onClick={()=>setQ('')} title="Limpiar"
+                    <button onClick={()=>setQ('')} data-tip="Limpiar búsqueda" aria-label="Limpiar búsqueda"
                       style={{position:'absolute',right:7,top:'50%',transform:'translateY(-50%)',width:19,height:19,borderRadius:99,border:'none',background:C.border,color:C.text3,cursor:'pointer',display:'grid',placeItems:'center',padding:0}}>
                       <X style={{width:11,height:11}}/>
                     </button>
@@ -839,7 +839,7 @@ export default function AdminPanel() {
                                 {(u.full_name||u.username||u.email||'U').charAt(0).toUpperCase()}
                               </div>
                               <div style={{minWidth:0}}>
-                                <div title={u.full_name||u.username||u.email} style={{fontWeight:600,color:C.text1,fontSize:12.5,letterSpacing:'-0.01em',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}><Hl text={u.full_name||'—'} terms={terms}/></div>
+                                <div data-tip={u.full_name||u.username||u.email} style={{fontWeight:600,color:C.text1,fontSize:12.5,letterSpacing:'-0.01em',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}><Hl text={u.full_name||'—'} terms={terms}/></div>
                                 <div style={{fontSize:10,color:C.text4,marginTop:1,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>
                                   <Hl text={u.username||u.email||''} terms={terms}/>
                                   {(u.username||u.email) ? ' · ' : ''}
