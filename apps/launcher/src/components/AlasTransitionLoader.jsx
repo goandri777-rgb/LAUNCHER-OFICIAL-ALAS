@@ -57,7 +57,7 @@ const LoaderStage = forwardRef(function LoaderStage({ label }, ref) {
 
       // ── Estados iniciales — se aplican antes del primer paint ────────────
       gsap.set(stageRef.current,    { y: 20 })
-      gsap.set(coreRef.current,     { autoAlpha: 0, scale: 0.72, transformOrigin: '50% 50%', force3D: true })
+      gsap.set(coreRef.current,     { autoAlpha: 0, scale: 0.92, transformOrigin: '50% 50%', force3D: true })
       gsap.set(logoRef.current,     { autoAlpha: 0, transformOrigin: '50% 50%', force3D: true })
       gsap.set(arcGroupRef.current, { autoAlpha: 0 })
       gsap.set(trackRef.current,    { autoAlpha: 0 })
@@ -80,16 +80,9 @@ const LoaderStage = forwardRef(function LoaderStage({ label }, ref) {
 
       introTl
         .to(stageRef.current,    { y: 0, duration: 0.62, ease: 'expo.out' }, 0)
-        .to(coreRef.current,     { autoAlpha: 1, scale: 1.04, duration: 0.40, ease: 'back.out(1.4)' }, 0.04)
-        .to(coreRef.current,     { scale: 1.0, duration: 0.18, ease: 'power2.out' })
+        .to(coreRef.current,     { autoAlpha: 1, scale: 1, duration: 0.55 }, 0.04)
         .to([trackRef.current, logoRef.current], { autoAlpha: 1, duration: 0.36 }, '-=0.28')
         .to(arcGroupRef.current, { autoAlpha: 1, duration: 0.38 }, '-=0.20')
-
-      // ── Idle: hub flota ──────────────────────────────────────────────────
-      gsap.to(coreRef.current, {
-        y: -5, scale: 1.022, duration: 2.6,
-        repeat: -1, yoyo: true, ease: 'sine.inOut',
-      })
 
       // ── Arco: giro continuo + respiración del dash ───────────────────────
       gsap.to(arcGroupRef.current, {
@@ -178,20 +171,11 @@ const LoaderStage = forwardRef(function LoaderStage({ label }, ref) {
             opacity: 0, // oculto por CSS: respaldo ante cualquier race
           }}
         >
-          {/* Anillo pulsante */}
-          <div style={{
-            position: 'absolute', inset: -8, borderRadius: '50%',
-            border: '1px solid rgba(11,95,141,0.14)',
-            animation: 'hub-ring 4s ease-in-out infinite',
-            willChange: 'transform, opacity',
-          }} />
-
           {/* Superficie */}
           <div style={{
             position: 'absolute', inset: 0, borderRadius: '50%',
             background: 'linear-gradient(145deg, #ffffff 0%, #f4f8ff 100%)',
             border: '1px solid rgba(203,213,225,0.75)',
-            animation: 'hub-glow-pulse 4s ease-in-out infinite',
           }} />
 
           {/* Especular */}

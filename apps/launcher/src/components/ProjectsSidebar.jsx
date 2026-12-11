@@ -144,9 +144,9 @@ export default function ProjectsSidebar({
           <motion.button
             type="button"
             className="launcher-panel-trigger"
-            initial={reduceMotion ? false : { opacity: 0, scale: 0.7, x: 18 }}
+            initial={reduceMotion ? false : { opacity: 0, scale: 0.92, x: 12 }}
             animate={{ opacity: 1, scale: 1, x: 0 }}
-            exit={{ opacity: 0, scale: 0.85, x: 18 }}
+            exit={{ opacity: 0, scale: 0.94, x: 12 }}
             transition={{ duration: reduceMotion ? 0 : 0.3, ease: EASE }}
             onClick={() => setOpen(true)}
             aria-label="Abrir panel de operaciones"
@@ -160,10 +160,10 @@ export default function ProjectsSidebar({
         {open && (
           <motion.aside
             className="launcher-side-panel"
-            initial={reduceMotion ? false : { x: 370, opacity: 0.6 }}
+            initial={reduceMotion ? false : { x: 370, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: 370, opacity: 0 }}
-            transition={{ duration: reduceMotion ? 0 : 0.52, ease: EASE }}
+            transition={{ duration: reduceMotion ? 0 : 0.44, ease: EASE }}
             aria-label="Panel de operaciones"
           >
             <div className="side-panel-profile">

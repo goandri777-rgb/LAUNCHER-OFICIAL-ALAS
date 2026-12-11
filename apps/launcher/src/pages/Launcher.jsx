@@ -996,18 +996,18 @@ export default function Launcher() {
 
                   <motion.header
                     className="launcher-brand"
-                    initial={reduceMotion ? false : { opacity: 0, y: -18 }}
+                    initial={reduceMotion ? false : { opacity: 0, y: -6 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: reduceMotion ? 0 : 0.7, ease: EASE, delay: reduceMotion ? 0 : 0.08 }}
+                    transition={{ duration: reduceMotion ? 0 : 0.6, ease: EASE, delay: reduceMotion ? 0 : 0.08 }}
                   >
                     <img src="/alas_logo.png" alt="ALAS" />
                   </motion.header>
 
                   <motion.div
                     className="launcher-hello"
-                    initial={reduceMotion ? false : { opacity: 0, x: -20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: reduceMotion ? 0 : 0.7, ease: EASE, delay: reduceMotion ? 0 : 0.16 }}
+                    initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: reduceMotion ? 0 : 0.6, ease: EASE, delay: reduceMotion ? 0 : 0.14 }}
                   >
                     <h1 className="launcher-hello-title">
                       <span>{saludo},</span> <b>{nombreCorto}</b>

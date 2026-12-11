@@ -30,7 +30,8 @@ const BTN_SIZE = 88
 // ── Motion ────────────────────────────────────────────────────────────────
 const INTRO_EASE = 'power3.out'
 const SETTLE_EASE = 'expo.out'
-const FLOAT_EASE = 'sine.inOut'
+// Opacidad de reposo de las conexiones; el hover las lleva a 1.
+const LINE_REST_OPACITY = 0.8
 
 // ── Design tokens ─────────────────────────────────────────────────────────
 const C = {
@@ -49,7 +50,7 @@ const C = {
 function lineBaseColor(state) {
   if (state === 'blocked')  return 'rgba(239, 68, 68, 0.35)'
   if (state === 'inactive') return 'rgba(37, 99, 235, 0.22)'
-  return 'rgba(11, 95, 141, 0.28)'
+  return 'rgba(11, 95, 141, 0.4)'
 }
 
 function nodeStyles(state, hov) {
@@ -125,287 +126,114 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
 
   // ── Refs for GSAP ────────────────────────────────────────────────────────
   const hubRef      = useRef(null)
-  const hubRingRef  = useRef(null)
   const orbitRef    = useRef(null)
   const lineBaseRefs = useRef([])   // solid base lines
-  const lineDashRefs = useRef([])   // marching dash overlays
-  const pulseRefs   = useRef([])    // click pulse circles
   const nodeRefs    = useRef([])    // module node wrappers
   const buttonRefs  = useRef([])    // module button surfaces
-  const floatTween  = useRef(null)  // hub float tween (kept for pause/resume)
   const systemRef   = useRef(null)
 
-  // ── 1. GSAP entrance — System Online (runs on every mount) ─────────────
+  // ── 1. Entrada — una sola composición, sin giros ni rebotes ──────────────
+  // El sistema aparece, las conexiones se dibujan desde el centro y los
+  // módulos asientan en cascada. Todo con expo.out: rápido al inicio y quieto
+  // al final. Después de la entrada no queda ninguna animación en bucle.
   // useLayoutEffect: dispara antes del paint — evita flash de launcher
   // mientras el loader todavía está activo (appBooting / transitioning).
   useLayoutEffect(() => {
     if (!modules.length || !hubRef.current) return
 
-    // ── Si el loader de inicio o de transición siguen activos, mantener oculto ──
-    if (appBooting || transitioning) {
-      const ctx = gsap.context(() => {
-        // transformPerspective propio en el sistema: crea un punto de fuga real
-        // z: -1400 lo pone "detrás de la pantalla" — combinado con scale:0.05 es casi invisible
-        gsap.set(systemRef.current, {
-          autoAlpha: 0,
-          transformPerspective: 1100,
-          rotationX: 32,
-          scale: 0.92,
-          transformOrigin: '50% 50%',
-          force3D: true,
-        })
-        gsap.set(hubRef.current, {
-          scale: 0,
-          autoAlpha: 0,
-          force3D: true,
-        })
-        nodeRefs.current.filter(Boolean).forEach(node => {
-          gsap.set(node, {
-            autoAlpha: 0,
-            scale: 0,
-            transformOrigin: '50% 50%',
-            force3D: true,
-          })
-        })
-        lineBaseRefs.current.forEach(path => {
-          if (!path) return
-          const len = path.getTotalLength ? path.getTotalLength() : 200
-          gsap.set(path, { strokeDasharray: len, strokeDashoffset: len, opacity: 0.92 })
-        })
-        gsap.set(lineDashRefs.current.filter(Boolean), { opacity: 0 })
-      })
-      return () => ctx.revert()
-    }
-
-    // ── Cuando los loaders se apagan, lanzar la animación de entrada ──
-    const ctx = gsap.context(() => {
-      const nodes     = nodeRefs.current.filter(Boolean)
-      const dashLines = lineDashRefs.current.filter(Boolean)
-
-      floatTween.current?.kill()
-      floatTween.current = null
-
-      // Siempre partir del estado oculto — ctx.revert() del bloque anterior
-      // restaura los elementos a su estado CSS visible, así que hay que
-      // volver a ocultarlos antes de animar.
-      gsap.set(systemRef.current, { autoAlpha: 0, transformPerspective: 1100, rotationX: 32, scale: 0.92, transformOrigin: '50% 50%', force3D: true })
-      gsap.set(hubRef.current,    { scale: 0, autoAlpha: 0, force3D: true })
-      nodes.forEach(node => gsap.set(node, { autoAlpha: 0, scale: 0, transformOrigin: '50% 50%', force3D: true }))
+    const hideAll = () => {
+      const nodes = nodeRefs.current.filter(Boolean)
+      gsap.set(systemRef.current, { autoAlpha: 0, scale: 0.975, transformOrigin: '50% 50%', force3D: true })
+      gsap.set(hubRef.current, { autoAlpha: 0, scale: 0.94, force3D: true })
+      gsap.set(orbitRef.current, { autoAlpha: 0 })
+      gsap.set(nodes, { autoAlpha: 0, y: 10, scale: 0.96, transformOrigin: '50% 50%', force3D: true })
       lineBaseRefs.current.forEach(path => {
         if (!path) return
         const len = path.getTotalLength ? path.getTotalLength() : 200
-        gsap.set(path, { strokeDasharray: len, strokeDashoffset: len, opacity: 0.92 })
+        gsap.set(path, { strokeDasharray: len, strokeDashoffset: len, opacity: LINE_REST_OPACITY })
       })
-      gsap.set(dashLines, { opacity: 0 })
-      gsap.set(orbitRef.current, { autoAlpha: 0 })
+    }
 
-      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      if (reduceMotion) {
-        gsap.set(systemRef.current, { autoAlpha: 1, scale: 1, rotationX: 0 })
-        gsap.set(hubRef.current,    { scale: 1, autoAlpha: 1 })
-        lineBaseRefs.current.forEach(p => p && gsap.set(p, { strokeDashoffset: 0 }))
-        gsap.set(dashLines, { opacity: 1 })
-        gsap.set(nodes, { scale: 1, autoAlpha: 1 })
+    // ── Si el loader de inicio o de transición siguen activos, mantener oculto ──
+    if (appBooting || transitioning) {
+      const ctx = gsap.context(hideAll)
+      return () => ctx.revert()
+    }
+
+    const ctx = gsap.context(() => {
+      const nodes = nodeRefs.current.filter(Boolean)
+      const lines = lineBaseRefs.current.filter(Boolean)
+      // ctx.revert() del bloque anterior devuelve todo a visible: re-ocultar.
+      hideAll()
+
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        gsap.set([systemRef.current, hubRef.current, orbitRef.current], { autoAlpha: 1, scale: 1 })
+        gsap.set(lines, { strokeDashoffset: 0 })
+        gsap.set(nodes, { autoAlpha: 1, y: 0, scale: 1 })
         return
       }
 
-      const tl = gsap.timeline({ delay: 0.08 })
-
-      // Fase 1: el sistema aparece con perspectiva.
-      tl.to(systemRef.current, {
-        autoAlpha: 1,
-        rotationX: 0,
-        scale: 1,
-        duration: 0.58,
-        ease: 'expo.out',
-        force3D: true,
-      }, 0)
-
-      // Fase 2: barrido conjunto del hub y la órbita.
-      gsap.set(hubRef.current, { rotation: -180 })
-      gsap.set(orbitRef.current, { rotation: -180, transformOrigin: '50% 50%' })
-
-      tl.to(hubRef.current, {
-        autoAlpha: 1,
-        scale: 1,
-        rotation: 0,
-        duration: 1.18,
-        ease: 'power3.out',
-        force3D: true,
-      }, 0)
-
-      tl.set(orbitRef.current, { autoAlpha: 1 }, 0)
-      tl.to(orbitRef.current, {
-        rotation: 0,
-        duration: 1.42,
-        ease: 'power3.out',
-      }, 0)
-
-      // Fase 3: las conexiones y los módulos se encienden secuencialmente.
-      const sweepDuration = 0.98
-      nodes.forEach((node, i) => {
-        if (!node) return
-        const t = 0.18 + (i / Math.max(1, nodes.length - 1)) * sweepDuration
-        const line = lineBaseRefs.current[i]
-        if (line) {
-          tl.to(line, {
-            strokeDashoffset: 0,
-            duration: 0.34,
-            ease: 'power3.out',
-          }, t)
-        }
-        tl.call(() => firePulse(i), [], t)
-        tl.to(node, {
-          autoAlpha: 1,
-          scale: 1,
-          duration: 0.42,
-          ease: 'back.out(1.9)',
-          force3D: true,
-        }, t + 0.08)
-      })
-
-      // Fase 4: la energía punteada queda circulando al cerrar el barrido.
-      tl.to(dashLines, {
-        opacity: 1,
-        duration: 0.54,
-        stagger: 0.06,
-        ease: 'power2.out',
-      }, 0.54)
-
-      const lastNodeT = 0.18 + sweepDuration + 0.08
-      tl.call(() => {
-        floatTween.current?.kill()
-        floatTween.current = gsap.to(hubRef.current, {
-          y: -5, duration: 2.8, ease: 'sine.inOut', yoyo: true, repeat: -1,
-        })
-      }, [], lastNodeT + 0.24)
+      const tl = gsap.timeline({ delay: 0.06, defaults: { ease: SETTLE_EASE } })
+      tl.to(systemRef.current, { autoAlpha: 1, scale: 1, duration: 0.7 }, 0)
+        .to(hubRef.current, { autoAlpha: 1, scale: 1, duration: 0.8 }, 0.04)
+        .to(orbitRef.current, { autoAlpha: 1, duration: 0.9, ease: 'power2.out' }, 0.1)
+        .to(lines, { strokeDashoffset: 0, duration: 0.55, ease: INTRO_EASE, stagger: 0.05 }, 0.18)
+        .to(nodes, { autoAlpha: 1, y: 0, scale: 1, duration: 0.65, stagger: 0.05 }, 0.26)
     })
 
-    return () => {
-      ctx.revert()
-      floatTween.current?.kill()
-      floatTween.current = null
-    }
+    return () => ctx.revert()
   }, [modules.length, appBooting, transitioning]) // eslint-disable-line
 
 
 
-  // ── 2. Perspective 3D — habilita tilt magnético en hover ─────────────────
+  // ── 2. Ocupado — el módulo elegido queda al frente, el resto se aquieta ──
   useEffect(() => {
-    buttonRefs.current.filter(Boolean).forEach(btn => {
-      gsap.set(btn, { transformPerspective: 700 })
-    })
-  }, [modules.length])
-
-  // ── 3. Hub reacts to module hover ────────────────────────────────────────
-  // Hover is handled imperatively in animateModuleHover to avoid SVG re-renders.
-
-  // ── 4. Busy state — dim everything except the active module ──────────────
-  useEffect(() => {
-    const ease = 'expo.out'
     if (busyKey) {
       wasBusy.current = true
       nodeRefs.current.forEach((el, i) => {
         if (!el) return
-        const isBusyNode = modules[i]?.key === busyKey
         gsap.to(el, {
-          autoAlpha: isBusyNode ? 1 : 0.15,
-          scale:     isBusyNode ? 1.04 : 0.94,
-          duration: 0.45, ease, overwrite: 'auto',
+          autoAlpha: modules[i]?.key === busyKey ? 1 : 0.35,
+          duration: 0.35, ease: SETTLE_EASE, overwrite: 'auto',
         })
       })
       lineBaseRefs.current.forEach((el, i) => {
         if (!el) return
         gsap.to(el, {
-          opacity: modules[i]?.key === busyKey ? 0.9 : 0.04,
-          duration: 0.4, ease, overwrite: 'auto',
+          opacity: modules[i]?.key === busyKey ? 1 : 0.15,
+          duration: 0.35, ease: SETTLE_EASE, overwrite: 'auto',
         })
       })
-      lineDashRefs.current.forEach((el, i) => {
-        if (!el) return
-        gsap.to(el, {
-          opacity: modules[i]?.key === busyKey ? 0.9 : 0.04,
-          duration: 0.4, ease, overwrite: 'auto',
-        })
-      })
-      if (orbitRef.current) {
-        gsap.to(orbitRef.current, {
-          opacity: 0.15,
-          duration: 0.4,
-          ease,
-        })
-      }
-    } else {
-      // Solo resetear si realmente hubo un estado busy previo.
-      // En el mount inicial (nunca hubo busy) no tocar los tweens de la
-      // entrance animation.
-      if (!wasBusy.current) return
-      wasBusy.current = false
-      gsap.to(nodeRefs.current.filter(Boolean), {
-        autoAlpha: 1, scale: 1,
-        duration: 0.5, ease, overwrite: 'auto',
-      })
-      lineBaseRefs.current.forEach((el, i) => {
-        if (!el) return
-        gsap.to(el, {
-          opacity: 1, duration: 0.45, ease, overwrite: 'auto',
-        })
-      })
-      lineDashRefs.current.forEach((el, i) => {
-        if (!el) return
-        gsap.to(el, {
-          opacity: 1, duration: 0.45, ease, overwrite: 'auto',
-        })
-      })
-      if (orbitRef.current) {
-        gsap.to(orbitRef.current, {
-          opacity: 1,
-          duration: 0.5,
-          ease,
-        })
-      }
+      return
     }
+    // Solo resetear si realmente hubo un estado busy previo: en el mount
+    // inicial no hay que tocar los tweens de la entrada.
+    if (!wasBusy.current) return
+    wasBusy.current = false
+    gsap.to(nodeRefs.current.filter(Boolean), {
+      autoAlpha: 1, duration: 0.4, ease: SETTLE_EASE, overwrite: 'auto',
+    })
+    gsap.to(lineBaseRefs.current.filter(Boolean), {
+      opacity: LINE_REST_OPACITY, duration: 0.4, ease: SETTLE_EASE, overwrite: 'auto',
+    })
   }, [busyKey, modules])
 
-  // ── 5b. Page Visibility — pausa float cuando la pestaña está en background ──
-  useEffect(() => {
-    const onVisibility = () => {
-      if (!floatTween.current) return
-      if (document.hidden) floatTween.current.pause()
-      else                  floatTween.current.resume()
-    }
-    document.addEventListener('visibilitychange', onVisibility)
-    return () => document.removeEventListener('visibilitychange', onVisibility)
-  }, [])
-
-  // ── Edit mode — wiggle, drag-to-swap ─────────────────────────────────────
+  // ── Modo edición — arrastrar para intercambiar ───────────────────────────
+  // Sin bamboleo: el borde ámbar ya indica que se puede mover.
   useEffect(() => {
     // Saltear el mount inicial: editMode=false en mount mataría los tweens
-    // de la entrance animation con gsap.killTweensOf, dejando los nodos invisible.
+    // de la entrada con gsap.killTweensOf, dejando los nodos invisibles.
     if (!editModeDidMount.current) {
       editModeDidMount.current = true
       return
     }
-    if (editMode) {
-      setEditOrder([...modules])
-      setDragVisual(null)
-      dragRef.current = null
-      nodeRefs.current.filter(Boolean).forEach((el, i) => {
-        gsap.killTweensOf(el)
-        gsap.set(el, { clearProps: 'x,y,scale,rotation' })
-        gsap.to(el, {
-          rotation: 2, duration: 0.7 + i * 0.08,
-          ease: 'sine.inOut', yoyo: true, repeat: -1, delay: i * 0.09,
-        })
-      })
-    } else {
-      nodeRefs.current.filter(Boolean).forEach(el => {
-        gsap.killTweensOf(el)
-        gsap.to(el, { rotation: 0, x: 0, y: 0, scale: 1, duration: 0.22, ease: 'power2.out' })
-      })
-      dragRef.current = null
-      setDragVisual(null)
-    }
+    if (editMode) setEditOrder([...modules])
+    dragRef.current = null
+    setDragVisual(null)
+    nodeRefs.current.filter(Boolean).forEach(el => {
+      gsap.killTweensOf(el)
+      gsap.to(el, { x: 0, y: 0, scale: 1, autoAlpha: 1, duration: 0.25, ease: SETTLE_EASE })
+    })
   }, [editMode]) // eslint-disable-line
 
   useEffect(() => {
@@ -418,8 +246,7 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
     const el = nodeByKey.current[key]
     if (!el || slotIdx < 0) return
     dragRef.current = { key, startSlot: slotIdx, targetSlot: slotIdx, pStartX: e.clientX, pStartY: e.clientY, el }
-    gsap.killTweensOf(el, 'rotation')
-    gsap.to(el, { scale: 1.12, rotation: 0, duration: 0.16, ease: 'power2.out' })
+    gsap.to(el, { scale: 1.06, duration: 0.18, ease: SETTLE_EASE, overwrite: 'auto' })
   }, [editOrder])
 
   const handleEditDragMove = useCallback((e) => {
@@ -459,7 +286,6 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
       const posS = polar(dr.startSlot, n, ORBIT_R)
       const posT = polar(dr.targetSlot, n, ORBIT_R)
       const dispEl = nodeByKey.current[displaced.key]
-      if (dispEl) gsap.killTweensOf(dispEl, 'rotation')
 
       let done = 0
       const onDone = () => {
@@ -469,70 +295,20 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
         setEditOrder(newOrder)
         dragRef.current = null
         setDragVisual(null)
-        // Restart wiggles after re-render
-        setTimeout(() => {
-          const e1 = nodeByKey.current[dragged.key]
-          const e2 = nodeByKey.current[displaced.key]
-          if (e1) gsap.to(e1, { rotation: 2, duration: 0.72, ease: 'sine.inOut', yoyo: true, repeat: -1 })
-          if (e2) gsap.to(e2, { rotation: 2, duration: 0.80, ease: 'sine.inOut', yoyo: true, repeat: -1 })
-        }, 60)
       }
 
-      gsap.to(dr.el, { x: posT.x - posS.x, y: posT.y - posS.y, scale: 1, duration: 0.42, ease: 'back.out(1.3)', onComplete: onDone })
+      gsap.to(dr.el, { x: posT.x - posS.x, y: posT.y - posS.y, scale: 1, duration: 0.4, ease: SETTLE_EASE, onComplete: onDone })
       if (dispEl) {
-        gsap.to(dispEl, { x: posS.x - posT.x, y: posS.y - posT.y, duration: 0.42, ease: 'back.out(1.3)', onComplete: onDone })
+        gsap.to(dispEl, { x: posS.x - posT.x, y: posS.y - posT.y, duration: 0.4, ease: SETTLE_EASE, onComplete: onDone })
       } else { onDone() }
     } else {
-      gsap.to(dr.el, { x: 0, y: 0, scale: 1, rotation: 2, duration: 0.28, ease: 'back.out(1.5)' })
-      gsap.to(dr.el, { rotation: 2, duration: 0.72, ease: 'sine.inOut', yoyo: true, repeat: -1, delay: 0.28 })
+      gsap.to(dr.el, { x: 0, y: 0, scale: 1, duration: 0.32, ease: SETTLE_EASE })
       dragRef.current = null
       setDragVisual(null)
     }
   }, [editOrder])
 
-  // ── 5. Click pulse — dot travels hub → node ───────────────────────────────
-  const firePulse = useCallback((moduleIndex) => {
-    const pulseEl = pulseRefs.current[moduleIndex]
-    if (!pulseEl) return
-
-    const { angle } = polar(moduleIndex, modules.length, ORBIT_R)
-    const x1 = CX + Math.cos(angle) * L_START
-    const y1 = CY + Math.sin(angle) * L_START
-    const x2 = CX + Math.cos(angle) * L_END
-    const y2 = CY + Math.sin(angle) * L_END
-
-    gsap.killTweensOf(pulseEl)
-    gsap.set(pulseEl, { attr: { cx: x1, cy: y1, r: 6 }, opacity: 1, fill: '#3B82F6' })
-    
-    const tl = gsap.timeline()
-    tl.to(pulseEl, {
-      attr: { cx: x2, cy: y2, r: 3 },
-      duration: 0.48,
-      ease: 'power3.out',
-    })
-    tl.to(pulseEl, {
-      opacity: 0,
-      duration: 0.35,
-      ease: 'power2.in',
-    }, '-=0.35')
-  }, [modules.length])
-
-  const handlePointerMove = useCallback((e, moduleIndex, module) => {
-    if (getState(module) !== 'active') return
-    const buttonEl = buttonRefs.current[moduleIndex]
-    if (!buttonEl) return
-    const rect = buttonEl.getBoundingClientRect()
-    const dx = (e.clientX - (rect.left + rect.width  / 2)) / (rect.width  / 2)
-    const dy = (e.clientY - (rect.top  + rect.height / 2)) / (rect.height / 2)
-    gsap.to(buttonEl, {
-      rotateX: -dy * 10,
-      rotateY:  dx * 10,
-      duration: 0.28,
-      ease: 'power2.out',
-      overwrite: 'auto',
-    })
-  }, [])
-
+  // ── Hover — leve elevación, anillo de marca y la conexión se enciende ────
   const animateModuleHover = useCallback((moduleIndex, module, on) => {
     if (getState(module) !== 'active') return
 
@@ -541,83 +317,58 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
     if (nodeEl) gsap.set(nodeEl, { zIndex: on ? 32 : 20 })
     if (!buttonEl) return
 
-    // Pausa el float del hub en hover para no luchar con el tilt magnético
-    if (on) floatTween.current?.pause()
-    else    floatTween.current?.resume()
-
-    // ── Transform del botón: composited, sin paint ─────────────────────────
+    // Transform del botón: composited, sin paint.
     gsap.to(buttonEl, {
-      scale:   on ? 1.10 : 1,
-      y:       on ? -4   : 0,
-      rotateX: on ? undefined : 0,
-      rotateY: on ? undefined : 0,
-      duration: on ? 0.30 : 0.26,
-      ease:     on ? 'back.out(1.8)' : 'power3.out',
+      scale: on ? 1.05 : 1,
+      y: on ? -2 : 0,
+      duration: on ? 0.3 : 0.24,
+      ease: SETTLE_EASE,
       overwrite: 'auto',
       force3D: true,
     })
 
-    // ── Hover overlay: opacity composited, cero paint por frame ───────────
+    // Overlay de hover: solo opacity (compositor), cero paint por cuadro.
     const overlayEl = buttonEl.querySelector('[data-hover-overlay]')
     if (overlayEl) {
-      gsap.to(overlayEl, {
-        opacity:  on ? 1 : 0,
-        duration: on ? 0.28 : 0.20,
-        ease: 'power2.out',
-        overwrite: 'auto',
-      })
+      gsap.to(overlayEl, { opacity: on ? 1 : 0, duration: on ? 0.24 : 0.2, ease: 'power2.out', overwrite: 'auto' })
     }
 
-    // ── Colores icon/label: CSS transition, 1 paint al cambiar, no por frame
+    // Colores icon/label: CSS transition, un paint al cambiar.
     const iconEl  = nodeEl?.querySelector('[data-module-icon]')
     const labelEl = nodeEl?.querySelector('[data-module-label]')
     if (iconEl)  iconEl.style.color  = on ? C.brand : '#475569'
     if (labelEl) labelEl.style.color = on ? C.brand : C.text2
 
-    // ── Líneas: solo opacity (composited), sin stroke color ni strokeWidth ─
     const lineBaseEl = lineBaseRefs.current[moduleIndex]
-    const lineDashEl = lineDashRefs.current[moduleIndex]
     if (lineBaseEl) {
-      gsap.to(lineBaseEl, {
-        opacity:  on ? 1 : 0.55,
-        duration: on ? 0.32 : 0.24,
-        ease: 'power2.out',
-        overwrite: 'auto',
-      })
-    }
-    if (lineDashEl) {
-      gsap.to(lineDashEl, {
-        opacity:  on ? 1 : 0.6,
-        duration: on ? 0.28 : 0.20,
-        ease: 'power2.out',
-        overwrite: 'auto',
-      })
+      gsap.to(lineBaseEl, { opacity: on ? 1 : LINE_REST_OPACITY, duration: 0.24, ease: 'power2.out', overwrite: 'auto' })
     }
   }, [])
 
   const handleClick = async (m) => {
     const state = getState(m)
+    const idx = modules.findIndex(mod => mod.key === m.key)
+    const buttonEl = buttonRefs.current[idx]
     if (state === 'blocked') {
-      const idx = modules.findIndex(mod => mod.key === m.key)
-      const buttonEl = buttonRefs.current[idx]
       if (buttonEl) {
-        gsap.killTweensOf(buttonEl)
-        gsap.fromTo(buttonEl,
-          { x: -6 },
-          { x: 0, duration: 0.42, ease: 'elastic.out(1, 0.25)', clearProps: 'x' }
-        )
+        // Negación corta y amortiguada, sin rebote elástico.
+        gsap.killTweensOf(buttonEl, 'x')
+        gsap.to(buttonEl, {
+          keyframes: { x: [0, -5, 4, -2, 0], easeEach: 'power1.inOut' },
+          duration: 0.34,
+          ease: 'none',
+          clearProps: 'x',
+        })
       }
-      triggerHubAlert("SIN PERMISO")
+      triggerHubAlert('Sin permiso')
       return
     }
     if (state !== 'active') return
-    const idx = modules.findIndex(mod => mod.key === m.key)
-    const pressEl = buttonRefs.current[idx]
-    if (pressEl) {
-      gsap.to(pressEl, { scale: 0.91, duration: 0.08, ease: 'power2.in', overwrite: 'auto' })
-      gsap.to(pressEl, { scale: 1, duration: 0.40, ease: 'elastic.out(1, 0.4)', delay: 0.08 })
+    if (buttonEl) {
+      gsap.timeline({ overwrite: 'auto' })
+        .to(buttonEl, { scale: 0.96, duration: 0.09, ease: 'power2.out' })
+        .to(buttonEl, { scale: 1.05, duration: 0.3, ease: SETTLE_EASE })
     }
-    firePulse(idx)
     setBusyKey(m.key)
     try {
       const result = await onOpen(m.key)
@@ -668,7 +419,7 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
       <div
         ref={systemRef}
         className="grid place-items-center"
-        style={{ position: 'absolute', inset: 0, transformStyle: 'preserve-3d', willChange: 'transform' }}
+        style={{ position: 'absolute', inset: 0, willChange: 'transform, opacity' }}
       >
 
       {/* ── SVG layer ────────────────────────────────────────────────── */}
@@ -688,22 +439,6 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
           strokeDasharray="3 16"
           style={{
             opacity: 0,
-            animation: 'orbit-spin 30s linear infinite',
-            transformBox: 'fill-box',
-            transformOrigin: 'center center',
-          }}
-        />
-        {/* Anillo interior contra-rotante decorativo */}
-        <circle
-          cx={CX} cy={CY} r={ORBIT_R - 44}
-          fill="none"
-          stroke="rgba(120,140,175,0.18)"
-          strokeWidth="1"
-          strokeDasharray="1 9"
-          style={{
-            animation: 'spin-ccw 120s linear infinite',
-            transformBox: 'fill-box',
-            transformOrigin: 'center center',
           }}
         />
 
@@ -719,7 +454,6 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
               stroke="rgba(11,95,141,0.50)"
               strokeWidth="1.5"
               strokeDasharray="5 4"
-              style={{ animation: 'orbit-spin 3s linear infinite', transformBox: 'fill-box', transformOrigin: 'center' }}
             />
           )
         })()}
@@ -736,7 +470,7 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
 
           return (
             <g key={m.key}>
-              {/* Base line — GSAP draws it in and controls focus */}
+              {/* Conexión — GSAP la dibuja en la entrada y la enciende en hover */}
               <path
                 ref={el => { lineBaseRefs.current[i] = el }}
                 d={`M ${x1} ${y1} L ${x2} ${y2}`}
@@ -745,60 +479,21 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
                 strokeLinecap="round"
                 fill="none"
               />
-              {/* Marching dashes — CSS infinite, GSAP fades in after entrance */}
-              {state === 'active' && (
-                <path
-                  ref={el => { lineDashRefs.current[i] = el }}
-                  d={`M ${x1} ${y1} L ${x2} ${y2}`}
-                  stroke={isBusy ? '#0B5F8D' : 'rgba(11,95,141,0.38)'}
-                  strokeWidth={isBusy ? 2.5 : 1.5}
-                  strokeLinecap="round"
-                  fill="none"
-                  strokeDasharray="3 9"
-                  style={{
-                    animation: `dash-march ${isBusy ? 0.45 : 1.8}s linear infinite`,
-                    animationDelay: `${i * 0.22}s`,
-                    transition: 'stroke 200ms ease, stroke-width 200ms ease',
-                    opacity: 0, // GSAP fades in after entrance
-                  }}
-                />
-              )}
-              {/* Click pulse dot — starts at hub, travels to node */}
-              <circle
-                ref={el => { pulseRefs.current[i] = el }}
-                cx={x1} cy={y1} r={4}
-                fill={C.brand}
-                opacity={0}
-                style={{ pointerEvents: 'none' }}
-              />
             </g>
           )
         })}
       </svg>
 
       {/* ── Hub central ──────────────────────────────────────────────── */}
-      {/* Regular div — GSAP owns entrance + float + hover reaction */}
+      {/* GSAP maneja solo la entrada; después queda quieto */}
       <div
         ref={hubRef}
         className="absolute z-10 rounded-full grid place-items-center cursor-default"
         style={{
           width: HUB_R * 2, height: HUB_R * 2,
           willChange: 'transform, opacity',
-          // hub-float removed — GSAP handles it after entrance completes
         }}
       >
-        {/* Pulse ring */}
-        <div
-          ref={hubRingRef}
-          className="absolute rounded-full"
-          style={{
-            inset: -8,
-            border: '1px solid rgba(11,95,141,0.14)',
-            animation: 'hub-ring 5.5s ease-out infinite',
-            willChange: 'transform, opacity',
-          }}
-        />
-
         {/* Hub surface */}
         <div className="absolute inset-0 rounded-full" style={{
           background: 'linear-gradient(160deg, #ffffff, #eef4fb)',
@@ -806,21 +501,11 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
           boxShadow: '0 18px 48px -16px rgba(30,42,71,0.34), 0 4px 20px rgba(11,95,141,0.07), inset 0 2px 0 #fff',
         }} />
 
-        {/* Sweep — gradiente cónico giratorio que da vida al hub */}
-        <div className="absolute rounded-full pointer-events-none" style={{
-          inset: 6,
-          background: 'conic-gradient(from 0deg, transparent 0 70%, rgba(79,138,214,0.20) 86%, transparent 100%)',
-          animation: 'spin 8s linear infinite',
-          maskImage: 'radial-gradient(circle, transparent 58%, #000 60%)',
-          WebkitMaskImage: 'radial-gradient(circle, transparent 58%, #000 60%)',
-        }} />
-
-        {/* Glow overlay — solo opacity pulsa */}
+        {/* Halo suave y quieto */}
         <div className="absolute rounded-full pointer-events-none" style={{
           inset: -2,
           boxShadow: '0 6px 28px rgba(11,95,141,0.13), 0 2px 8px rgba(15,23,42,0.06), 0 0 0 5px rgba(11,95,141,0.035)',
-          willChange: 'opacity',
-          animation: 'hub-glow-pulse 4s ease-in-out infinite',
+          opacity: 0.7,
         }} />
 
         {/* Specular */}
@@ -832,7 +517,7 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
           }} />
         </div>
 
-        {/* Logo watermark con bob */}
+        {/* Logo de marca de agua */}
         <img
           src="/logo-icon.png"
           alt="" aria-hidden
@@ -840,7 +525,6 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
             position: 'absolute', width: '62%', height: 'auto',
             opacity: 0.07, filter: 'grayscale(1) brightness(0)',
             pointerEvents: 'none', userSelect: 'none',
-            animation: 'bob 5s ease-in-out infinite',
           }}
         />
 
@@ -898,15 +582,9 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
                   fontFamily: '"Sora", system-ui, sans-serif',
                   fontWeight: 700, fontSize: '10px',
                   letterSpacing: '0.08em', textTransform: 'uppercase',
-                  color: '#ef4444',
-                  textShadow: '0 0 8px rgba(239, 68, 68, 0.25)',
+                  color: '#dc2626',
                   margin: 0,
                 }}>{hubAlert}</p>
-                <p style={{
-                  fontSize: '14px',
-                  margin: '2px 0 0',
-                  lineHeight: 1,
-                }}>😢</p>
               </motion.div>
             ) : (
               <motion.div
@@ -961,7 +639,6 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
             }}
             onPointerEnter={() => !editMode && isActive && !isBusy && animateModuleHover(i, m, true)}
             onPointerLeave={() => !editMode && animateModuleHover(i, m, false)}
-            onPointerMove={(e) => !editMode && !isBusy && handlePointerMove(e, i, m)}
             onPointerDown={editMode ? (e => handleEditDragStart(e, m.key)) : undefined}
           >
             {/* Button surface: GSAP animates hover zoom without moving the hitbox */}
@@ -1005,21 +682,12 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
                   }}
                 />
               )}
-              {/* Status dot with subtle pulse */}
+              {/* Punto de estado */}
               <div style={{
                 position: 'absolute', top: 8, right: 8,
                 width: 6, height: 6,
                 pointerEvents: 'none',
               }}>
-                <span style={{
-                  position: 'absolute', inset: -1,
-                  borderRadius: '50%',
-                  background: state === 'active' ? '#10b981' : state === 'inactive' ? '#2563EB' : '#ef4444',
-                  animation: 'status-dot-pulse 2s var(--alas-ease) infinite',
-                  transformBox: 'fill-box',
-                  transformOrigin: 'center',
-                  pointerEvents: 'none',
-                }} />
                 <span style={{
                   position: 'absolute', inset: 0,
                   borderRadius: '50%',
@@ -1033,12 +701,9 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
                 }} />
               </div>
 
-              {/* Icon con float animation por módulo (CSS, no interfiere con GSAP) */}
+              {/* Ícono */}
               <div style={{
                 position: 'relative',
-                animation: state === 'active'
-                  ? `floaty ${5 + i * 0.45}s ease-in-out ${i * 0.5}s infinite`
-                  : 'none',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
@@ -1050,7 +715,6 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
                       width: 24, height: 24,
                       color: '#2563EB',
                       flexShrink: 0,
-                      animation: 'hardhat-bob 2.4s ease-in-out infinite',
                     }} />
                     <span style={{
                       fontSize: '8.5px',

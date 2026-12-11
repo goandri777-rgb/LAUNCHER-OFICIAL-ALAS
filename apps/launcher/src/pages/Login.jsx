@@ -121,7 +121,7 @@ export default function Login() {
 
     const shake = () => {
       gsap.killTweensOf(cardRef.current)
-      gsap.fromTo(cardRef.current, { x: -10 }, { x: 0, duration: 0.48, ease: 'elastic.out(1, 0.28)', clearProps: 'x' })
+      gsap.to(cardRef.current, { keyframes: { x: [0, -6, 5, -3, 0], easeEach: 'power1.inOut' }, duration: 0.36, ease: 'none', clearProps: 'x' })
     }
 
     const registerFailure = () => {
@@ -165,7 +165,7 @@ export default function Login() {
 
     const shake = () => {
       gsap.killTweensOf(cardRef.current)
-      gsap.fromTo(cardRef.current, { x: -10 }, { x: 0, duration: 0.48, ease: 'elastic.out(1, 0.28)', clearProps: 'x' })
+      gsap.to(cardRef.current, { keyframes: { x: [0, -6, 5, -3, 0], easeEach: 'power1.inOut' }, duration: 0.36, ease: 'none', clearProps: 'x' })
     }
 
     const registerFailure = () => {
@@ -518,7 +518,7 @@ export default function Login() {
                 disabled={isLocked}
                 whileHover={isLocked ? {} : { scale: 1.02, y: -1 }}
                 whileTap={isLocked ? {} : { scale: 0.97 }}
-                transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+                transition={{ type: 'spring', stiffness: 380, damping: 36 }}
                 style={{
                   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
                   padding: '11px 0', borderRadius: 11, border: 'none', width: '100%',
@@ -595,7 +595,7 @@ export default function Login() {
                 onClick={handleDemo}
                 whileHover={{ scale: 1.02, y: -1 }}
                 whileTap={{ scale: 0.97 }}
-                transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+                transition={{ type: 'spring', stiffness: 380, damping: 36 }}
                 style={{
                   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
                   padding: '12px 0', borderRadius: 12, border: 'none',
@@ -643,7 +643,7 @@ export default function Login() {
                 disabled={isLocked}
                 whileHover={isLocked ? {} : { scale: 1.02, y: -1 }}
                 whileTap={isLocked ? {} : { scale: 0.97 }}
-                transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+                transition={{ type: 'spring', stiffness: 380, damping: 36 }}
                 style={{
                   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
                   padding: '11px 0', borderRadius: 11, border: 'none', width: '100%',
