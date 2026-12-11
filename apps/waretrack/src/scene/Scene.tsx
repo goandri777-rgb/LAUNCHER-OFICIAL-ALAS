@@ -201,7 +201,7 @@ function DockLed({ state }: { state: () => DockState }) {
 /** Rampa de acceso de la Central (piso a nivel de andén): ancho, largo y centro x respecto de la puerta de personal. */
 /** topes de Luque-Sanber: amarillos como antes (la goma del modelo es negra) */
 const BUMP_YELLOW = { '#1F2937': C.yellow, '#2B3445': '#D9A70F' };
-function Building({ W, gs, tower, interior, lo, docksOpen, dockState, onPick, onDock, sel }: { dockState: (i: number) => DockState; W: Warehouse; gs: 1 | -1; tower: SiteGeo['tower']; interior: boolean; lo: boolean; docksOpen: (i: number) => boolean; onPick: () => void; onDock: (i: number) => void; sel: string | null }) {
+function Building({ W, gs, tower, interior, lo, docksOpen, dockState, onPick, sel }: { dockState: (i: number) => DockState; W: Warehouse; gs: 1 | -1; tower: SiteGeo['tower']; interior: boolean; lo: boolean; docksOpen: (i: number) => boolean; onPick: () => void; onDock: (i: number) => void; sel: string | null }) {
   const { w, d, h } = W.layout.building; const t = 0.4; const low = 1.4; const style = styleOf(W);
   const toy = isToy(W); // estilo juguete: colores planos y relieve real en lugar de texturas
   const pfShelter = usePf('dock-shelter'), pfLev = usePf('dock-leveller'), pfBump = usePf('dock-bumper'); // piezas de muelle Polyfork (piloto)
@@ -293,7 +293,7 @@ function Building({ W, gs, tower, interior, lo, docksOpen, dockState, onPick, on
         {interior && <><Box p={[0, h - 0.4, -d / 2 + 0.3]} s={[w, 0.5, 0.25]} color={PAL.blue} /><Box p={[-w / 2 + 0.3, h - 0.4, 0]} s={[0.25, 0.5, d]} color={PAL.blue} /></>}
         {/* muelles: marco azul, sello, nivelador, topes, alero, luz de muelle y número */}
         {docks.map((x, i) => (
-          <group key={i} position={[x, 0, d / 2]} scale={K} onClick={e => { e.stopPropagation(); onDock(i + 1); }}>
+          <group key={i} position={[x, 0, d / 2]} scale={K}>
             <Box p={[0, 4.35, 0.32]} s={[4.5, 0.55, 0.5]} color={BLUE} />
             {[-1, 1].map(s => <Box key={s} p={[s * 2.05, 2.2, 0.32]} s={[0.42, 4.4, 0.5]} color={BLUE} />)}
             {pfShelter ? <PfPiece m={pfShelter} p={[0, 2.1, 0.72]} s={[3.74, 4.2, 0.44]} /> : <>
@@ -422,7 +422,7 @@ const cargoOf = (s: ReturnType<typeof truckSim>, demo: boolean) => {
   return s.phase === 'operando' ? n - done : full || s.phase === 'fuera' ? 0 : n;
 };
 const BLINK = (t: number) => Math.floor(t * 2.6) % 2 === 0; // ~1,3 destellos por segundo, como un camión real
-function SimTruck({ t, c, sel, onSel }: { t: TruckT; c: DockCtx; sel: boolean; onSel: () => void }) {
+function SimTruck({ t, c, sel }: { t: TruckT; c: DockCtx; sel: boolean; onSel: () => void }) {
   const g = useRef<THREE.Group>(null); const lights = useRef<THREE.Group>(null);
   const s0 = truckSim(t, c.ds);
   const [open, setOpen] = useState(s0.phase === 'operando'); const [label, setLabel] = useState(''); const [cargo, setCargo] = useState(cargoOf(s0, c.demo));
@@ -450,7 +450,7 @@ function SimTruck({ t, c, sel, onSel }: { t: TruckT; c: DockCtx; sel: boolean; o
     if (m.blL) m.blL.visible = d.turn < 0 && blink;
   });
   const own = /propio|alas/i.test(t.carrier);
-  return <group ref={g} position={[c.dx, 0, c.W.layout.building.d / 2 + DOCK_GAP]} scale={TOY} onClick={e => { e.stopPropagation(); onSel(); }} {...hov}>
+  return <group ref={g} position={[c.dx, 0, c.W.layout.building.d / 2 + DOCK_GAP]} scale={TOY}>
     <TruckModel brand={own ? 'alas' : 'third'} carrier={t.carrier} doorsOpen={open} cargo={cargo} lightsRef={lights} rig />
     {sel && <SelectBox size={[3.2, 4.4, 10.4]} center={[0, 2.2, 4.75]} />}
   </group>;
@@ -461,7 +461,7 @@ function SimTruck({ t, c, sel, onSel }: { t: TruckT; c: DockCtx; sel: boolean; o
 
 /** Autoelevador que carga/descarga el camión pallet a pallet (DEMO). Sigue el mismo reloj que el camión.
  *  Todo se mueve por refs: ningún setState por cuadro. */
-function DockForklift({ t, c, sel, onSel }: { t: TruckT; f: ForkliftT; c: DockCtx; sel: boolean; onSel: () => void }) {
+function DockForklift({ t, c, sel }: { t: TruckT; f: ForkliftT; c: DockCtx; sel: boolean; onSel: () => void }) {
   const b = c.W.layout.building; const S = b.d / 2 - 3.2 * K, T = b.d / 2 + 0.55 * K, row = S - 1.8 * K;
   const g = useRef<THREE.Group>(null); const lift = useRef<THREE.Group>(null); const load = useRef<THREE.Group>(null);
   const stage = useRef<(THREE.Group | null)[]>([]); const n = SIM.pallets;
@@ -501,7 +501,7 @@ function DockForklift({ t, c, sel, onSel }: { t: TruckT; f: ForkliftT; c: DockCt
   const xs = Array.from({ length: n }, (_, k) => c.dx + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 1.75 * K);
   return <>
     {xs.map((x, k) => <group key={k} ref={el => (stage.current[k] = el)} position={[x, 0.24, row]} scale={TOY} visible={false}><PalletModel layers={2} seed={k} /></group>)}
-    <group ref={g} position={[c.dx, 0.24, S]} scale={TOY} onClick={e => { e.stopPropagation(); onSel(); }} {...hov}>
+    <group ref={g} position={[c.dx, 0.24, S]} scale={TOY}>
       <ForkliftModel liftRef={lift} loadRef={load} beacon={c.demo} driver rig />
       {sel && <SelectBox size={[1.8, 2.7, 3.4]} center={[0, 1.35, 0.45]} />}
     </group>
@@ -510,7 +510,7 @@ function DockForklift({ t, c, sel, onSel }: { t: TruckT; f: ForkliftT; c: DockCt
 
 /** Autoelevador con tarea en un sector (p. ej. reposición). En DEMO hace el ciclo de la tarea por el pasillo:
  *  toma un pallet, lo lleva hasta el frente del sector, lo eleva y lo deja, y vuelve. En REAL queda quieto. */
-function ZoneForklift({ z, demo, sel, onSel, idx }: { f: ForkliftT; z: ZoneLayout; demo: boolean; sel: boolean; onSel: () => void; idx: number }) {
+function ZoneForklift({ z, demo, sel, idx }: { f: ForkliftT; z: ZoneLayout; demo: boolean; sel: boolean; onSel: () => void; idx: number }) {
   const g = useRef<THREE.Group>(null); const lift = useRef<THREE.Group>(null); const load = useRef<THREE.Group>(null);
   const aisle = z.z + z.d / 2 + 1.5; const x0 = z.x + z.w / 2 + 1.7; const x1 = z.x - z.w / 4 + (idx % 2) * z.w / 3;
   const lvl = z.kind === 'rack' ? LEVEL_H + 0.25 : 0.2; const T = 22;
@@ -533,14 +533,14 @@ function ZoneForklift({ z, demo, sel, onSel, idx }: { f: ForkliftT; z: ZoneLayou
     if (w > 0) { px = L(px, x0, w); pz = L(pz, aisle, w); ry += Math.atan2(Math.sin(Math.PI - ry), Math.cos(Math.PI - ry)) * w; ly = L(ly, 0.05, w); cr = cr && w < 0.5; }
     G.position.set(px, 0.24, pz); G.rotation.y = ry; rigForklift(G, px, pz, ry, 1); if (lift.current) lift.current.position.y = ly; if (load.current) load.current.visible = cr;
   });
-  return <group ref={g} position={[x0, 0.24, aisle]} rotation={[0, Math.PI, 0]} onClick={e => { e.stopPropagation(); onSel(); }} {...hov}>
+  return <group ref={g} position={[x0, 0.24, aisle]} rotation={[0, Math.PI, 0]}>
     <ForkliftModel liftRef={lift} loadRef={load} beacon={demo} driver rig />
     {sel && <SelectBox size={[1.8, 2.7, 3.4]} center={[0, 1.35, 0.45]} />}
   </group>;
 }
 
-function StaticForklift({ f, pos, rot, sel, onSel }: { f: ForkliftT; pos: [number, number, number]; rot: number; sel: boolean; onSel: () => void }) {
-  return <group position={pos} rotation={[0, rot, 0]} scale={TOY} onClick={e => { e.stopPropagation(); onSel(); }} {...hov}>
+function StaticForklift({ f, pos, rot, sel }: { f: ForkliftT; pos: [number, number, number]; rot: number; sel: boolean; onSel: () => void }) {
+  return <group position={pos} rotation={[0, rot, 0]} scale={TOY}>
     <ForkliftModel maint={f.status === 'mantenimiento'} driver={f.status === 'en_uso'} />
     {f.status === 'mantenimiento' && <Pin p={[0, 3.3, 0.4]} scale={0.7} color={PAL.amber} />}
     {sel && <SelectBox size={[1.8, 2.7, 3.4]} center={[0, 1.35, 0.45]} />}
@@ -647,7 +647,7 @@ function SiteImpl({ p, W, detail, actors, g, forkMap, baked }: { p: SceneProps; 
       <group position={[0, FL, 0]} visible={detail} userData={{ prewarm: true }}>
         <ZoneFloors zones={zones} works={ds.works} labels={interior} />
         <Racks zones={zones} />
-        <Pallets slots={slots} intel={p.intel && interior} visible={p.visible} selected={sel} onSelect={p.onSelect} pick={detail} />
+        <Pallets slots={slots} intel={p.intel && interior} visible={p.visible} selected={sel} onSelect={p.onSelect} pick={false} />
       </group>
       {actors && docked.map(t => { const c: DockCtx = { W, dx: g.gs * dockX(W.layout, (t.dock! - 1) % W.layout.docks), demo, ds };
         const fid = forkMap.get(t.id); const f = fid ? ds.forklifts.find(x => x.id === fid) : undefined;
@@ -700,7 +700,7 @@ function YardReception({ p, W }: { p: SceneProps; W: Warehouse }) {
   const shown = Math.min(n, 10); const avg = qty / n; const x0 = -W.layout.yard.w / 2 + 1.6, z0 = b.d / 2 + (floorLift(W.layout) ? 15.5 : 7.6 * K), ST = 1.9 * K; const k = 'pend:' + wh;
   const cells = Array.from({ length: shown }, (_, i) => [x0 + (i % 2) * ST, z0 + Math.floor(i / 2) * ST] as const);
   const rows = Math.ceil(shown / 2); const cx = x0 + ST / 2, cz = z0 + (rows - 1) * ST / 2, dz = rows * ST + 0.5;
-  return <group onClick={e => { e.stopPropagation(); p.onSelect(k); }} {...hov}>
+  return <group>
     <Batch>
       <Plane p={[cx, 0.047, cz]} s={[3.8, dz]} color="#FDE68A" opacity={0.55} />
       {[-1, 1].map(sx => <Box key={sx} p={[cx + sx * 1.9, 0.05, cz]} s={[0.12, 0.02, dz]} color={C.yellow} cast={false} recv={false} />)}
@@ -787,7 +787,7 @@ function Streets({ plan, geo }: { plan: SitePlan; geo: Record<string, SiteGeo> }
       </group>; })}
   </Batch>;
 }
-function TransitTrucks({ ds, sel, onSelect }: { ds: Dataset; sel: string | null; onSelect: (k: string) => void }) {
+function TransitTrucks({ ds, sel }: { ds: Dataset; sel: string | null; onSelect: (k: string) => void }) {
   const list = useMemo(() => transitsOf(ds), [ds]);
   const refs = useRef<(THREE.Group | null)[]>([]); const lamps = useMemo(() => list.map(() => createRef<THREE.Group>()), [list]);
   // sin simulación: quieto a mitad del recorrido por la calle (posición ilustrativa)
@@ -811,7 +811,7 @@ function TransitTrucks({ ds, sel, onSelect }: { ds: Dataset; sel: string | null;
   });
   return <>{list.map((t, i) => {
     const k = t.truckId ? 'truck:' + t.truckId : 'trf:' + t.id; const tr = ds.trucks.find(x => x.id === t.truckId);
-    return <group key={t.id} ref={el => (refs.current[i] = el)} scale={TOY} onClick={e => { e.stopPropagation(); onSelect(k); }} {...hov}>
+    return <group key={t.id} ref={el => (refs.current[i] = el)} scale={TOY}>
       <TruckModel brand={!tr || /propio|alas/i.test(tr.carrier) ? 'alas' : 'third'} carrier={tr?.carrier ?? ''} lightsRef={lamps[i]} rig />
       {sel === k && <SelectBox size={[3.2, 4.4, 10.4]} center={[0, 2.2, 4.75]} />}
     </group>;
