@@ -3,8 +3,7 @@ import { StockSheet, type SheetCtl } from './StockSheet';
 import { ErpStockSheet } from './ErpStockSheet';
 import { TransferSheet } from './TransferSheet';
 import { ERP_SITES, erpCodes, erpRowsOf, erpSummary, siteOfCode, useErpStock, type ErpSite, type ErpView } from '../data/erpStock';
-import { ROT_HINT, ROT_LABEL, SUG_HORIZONS, transferSuggestions } from '../data/rotation';
-import { BAR_ROTS, ROT_COLOR, RotBar } from '../ui/rotation';
+import { SUG_HORIZONS, transferSuggestions } from '../data/rotation';
 import { Boxes, Factory, Warehouse } from 'lucide-react';
 import { planOf, propName } from '../scene/yard';
 import { Eye, EyeOff, Home, Layers3, Minus, Plus, RotateCcw, RotateCw, Truck, Forklift as ForkliftIcon, ArrowRight, ArrowLeft, Check, MapPin, DoorOpen, User as UserIcon, Sun, Moon, Clock3, Camera, Undo2, Table2 } from 'lucide-react';
@@ -21,7 +20,7 @@ import { Btn, StatusBadge, cov, gs, n0, n1, rot, whName, inputCls, Pill } from '
 import { useUser } from '../data/store';
 import { CLEAR, EASE, revealBlocks, Count, Enter, Meter, gsap, reduced, useGSAP, useSlidePill } from '../ui/motion';
 import { PHASE_LABEL, PHASE_TONE, inWords, opForklifts, truckSim, useSimTick } from '../scene/sim';
-import { SITES, SITE_LABEL, eqDays, pct, rotShares, salesOf, useOverview } from '../ui/overview';
+import { SITES, SITE_LABEL, pct, rotShares, salesOf, useOverview } from '../ui/overview';
 
 const FILTERS: StockStatus[] = ['SOBRESTOCK', 'BAJA', 'SIN_MOVIMIENTO', 'ALTA', 'CRITICO'];
 
@@ -151,9 +150,9 @@ export function MapPage({ active = true }: { active?: boolean }) {
 
   return (
     <div ref={root} className="relative h-full min-h-[640px] overflow-hidden">
-      <div className="absolute inset-0 isolate"><WarehouseScene active={active} ds={ds} scope={scope} intel={intel} interior={interior} visible={visible} status={status} selected={sel} onSelect={onSelect} cmd={cmd} highlight={highlight} panelRight={420} panelLeft={RAIL_W + 16} panelBottom={16} panelTop={90} panelSheet={sheetPanel ? sheetH + 12 : 0} /></div>
+      <div className="absolute inset-0 isolate"><WarehouseScene active={active} ds={ds} scope={scope} intel={intel} interior={interior} visible={visible} status={status} selected={sel} onSelect={onSelect} cmd={cmd} highlight={highlight} panelRight={448} panelLeft={RAIL_W + 16} panelBottom={16} panelTop={90} panelSheet={sheetPanel ? sheetH + 12 : 0} /></div>
       {/* capa de inteligencia */}
-      <div className={`pointer-events-none absolute bottom-5 left-0 right-[420px] transition-opacity duration-300 flex flex-col-reverse items-center gap-2 px-4 max-xl:right-0 2xl:right-0 ${sheetPanel ? 'max-xl:bottom-[calc(42%+20px)]' : ''} ${sheet || zooming || trf ? 'opacity-0 [&_*]:!pointer-events-none' : '[&>*]:pointer-events-auto'}`}><div className="flex flex-wrap items-center justify-center gap-2"><SceneControls scope={scope} onCmd={k => setCmd(c => ({ n: c.n + 1, kind: k }))} /><NightControls />{single && 
+      <div className={`pointer-events-none absolute bottom-5 left-0 right-[448px] transition-opacity duration-300 flex flex-col-reverse items-center gap-2 px-4 max-xl:right-0 2xl:right-0 ${sheetPanel ? 'max-xl:bottom-[calc(42%+20px)]' : ''} ${sheet || zooming || trf ? 'opacity-0 [&_*]:!pointer-events-none' : '[&>*]:pointer-events-auto'}`}><div className="flex flex-wrap items-center justify-center gap-2"><SceneControls scope={scope} onCmd={k => setCmd(c => ({ n: c.n + 1, kind: k }))} /><NightControls />{single && 
         <div data-anim className="flex items-center gap-1 rounded-2xl bg-white/95 p-1 shadow-card ring-1 ring-ink-200">
           <button onClick={() => { const on = !intel; setIntel(on); if (on) setInterior(true); }} className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[12.5px] font-bold transition ${intel ? 'bg-brand-600 text-white' : 'text-ink-700 hover:bg-ink-100'}`}><Layers3 size={15} />Mapa de inteligencia</button>
           <button onClick={() => setInterior(!interior)} className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[12.5px] font-bold text-ink-700 hover:bg-ink-100">{interior ? <EyeOff size={15} /> : <Eye size={15} />}{interior ? 'Ver techo' : 'Ver interior'}</button>
@@ -167,7 +166,7 @@ export function MapPage({ active = true }: { active?: boolean }) {
       </div>
       {/* las dos columnas centradas a lo alto del área libre y con el mismo alto (pedido del usuario, 11 dic 2026) */}
       <div className={`${dim} pointer-events-none absolute bottom-4 left-4 top-[90px] flex flex-col justify-center transition-opacity duration-300 max-xl:hidden`} style={{ width: RAIL_W }}><div ref={rail} className={`max-h-full overflow-y-auto ${hid ? '' : 'pointer-events-auto'}`}><LeftRail onOpen={setTrf} minH={eqH} onNat={setRailNat} /></div></div>
-      <div className={`${dim} pointer-events-none absolute bottom-4 right-4 top-[90px] flex w-[392px] flex-col justify-center transition-opacity duration-300 ${sheetPanel ? 'max-xl:inset-x-3 max-xl:bottom-3 max-xl:top-[58%] max-xl:w-auto max-xl:justify-end' : 'max-xl:hidden'}`}>
+      <div className={`${dim} pointer-events-none absolute bottom-4 right-4 top-[90px] flex w-[420px] flex-col justify-center transition-opacity duration-300 ${sheetPanel ? 'max-xl:inset-x-3 max-xl:bottom-3 max-xl:top-[58%] max-xl:w-auto max-xl:justify-end' : 'max-xl:hidden'}`}>
       <aside ref={side} style={{ minHeight: eqH || undefined }} className={`max-h-full overflow-y-auto rounded-2xl bg-white/95 shadow-card ring-1 ring-ink-200 ${hid ? '' : 'pointer-events-auto'}`}>
         <OpenStock.Provider value={openStock}><Enter k={panelKey} from="right">
           {sel ? <Inspector k={sel} onClose={() => set({ mapSel: null })} /> : <OverviewPanel />}
@@ -405,7 +404,8 @@ function OverviewPanel() {
   const total = useMemo(() => new Set(SITES.flatMap(s => [...info[s].mats])).size, [info]);
   const matSum = SITES.reduce((a, s) => a + (info[s].sum?.materials ?? 0), 0);
   const salesTotal = salesOf(info);
-  const excessTotal = SITES.reduce((a, s) => a + (info[s].rs?.excessValue ?? 0), 0);
+  /** materiales en sobrestock (rotación baja): en el mapa solo la cantidad; el monto va en Stock y en cada tabla */
+  const excessMats = SITES.reduce((a, s) => a + (info[s].rs?.by.BAJA ?? 0), 0);
   const others = useMemo(() => erpCodes(erpRowsOf(erp, 'OTROS')).length, [erp]);
   const demo = useMemo(() => Object.fromEntries(([['CEN', c1], ['LSB', c2]] as const).map(([wh, c]) => [wh, ds.products.map(p => analyze(c, p)).reduce((a, x) => a + Math.max(0, x.stock.onHand), 0)])) as Record<'CEN' | 'LSB', number>, [ds.products, c1, c2]);
 
@@ -421,46 +421,43 @@ function OverviewPanel() {
     <p className="mt-3 rounded-xl bg-brand-50/70 px-3 py-2.5 text-[12px] text-brand-800 ring-1 ring-brand-100">Datos de ejemplo. Cargá los Excel de la carpeta STOCK en la pestaña <b>Stock</b>.</p>
   </div>;
 
-  const pd = rotSnap?.days ?? 0; const tot = eqDays(excessTotal, salesTotal, pd);
   return <div ref={body} className="p-4">
     <div data-in className="text-center">
       <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-brand-700/70">Almacenes ALAS</div>
-      <div className="mt-1 flex items-baseline justify-center gap-2"><span className="text-[32px] font-light leading-none tabular-nums tracking-tight text-brand-800"><Count v={total} fmt={n0} /></span><span className="text-[12px] font-semibold text-ink-400">materiales en stock</span></div>
-      {rotSnap && <div className="mt-2 grid grid-cols-2 divide-x divide-ink-100 rounded-xl bg-brand-50/50 py-1.5 ring-1 ring-brand-100/70">
-        <div title={`Ventas netas del ${rotSnap.period} a precio de venta`}><div className="text-[9.5px] font-bold uppercase tracking-[0.12em] text-ink-400">Ventas del período</div><div className="text-[15px] font-light tabular-nums text-brand-800"><Count v={salesTotal} fmt={gs} /></div><div className="text-[10px] text-ink-400">{rotSnap.period}</div></div>
-        <div title="Stock que cubre más de 90 días (rotación baja), a precio de venta"><div className="text-[9.5px] font-bold uppercase tracking-[0.12em] text-ink-400">Sobrestock</div><div className="text-[15px] font-light tabular-nums text-amber-700"><Count v={excessTotal} fmt={gs} /></div><div className="text-[10px] text-ink-400">{tot !== null ? `equivale a ${n0(tot)} días de venta` : 'a precio de venta'}</div></div>
+      <div className="mt-1 flex items-baseline justify-center gap-2"><span className="text-[36px] font-light leading-none tabular-nums tracking-tight text-brand-800"><Count v={total} fmt={n0} /></span><span className="text-[13px] font-semibold text-ink-400">materiales en stock</span></div>
+      {rotSnap && <div className="mt-2.5 grid grid-cols-2 divide-x divide-ink-100 rounded-xl bg-brand-50/50 py-2 ring-1 ring-brand-100/70">
+        <div title={`Ventas netas del ${rotSnap.period} a precio de venta`}><div className="text-[9.5px] font-bold uppercase tracking-[0.12em] text-ink-400">Ventas del período</div><div className="text-[17px] font-light tabular-nums text-brand-800"><Count v={salesTotal} fmt={gs} /></div><div className="text-[10.5px] text-ink-400">{rotSnap.period}</div></div>
+        <div title="Materiales con stock para más de 90 días de venta (rotación baja). El monto está en Stock y en la tabla de cada almacén."><div className="text-[9.5px] font-bold uppercase tracking-[0.12em] text-ink-400">Sobrestock</div><div className="text-[17px] font-light tabular-nums text-amber-700"><Count v={excessMats} fmt={n0} /> <span className="text-[12px] font-semibold text-ink-400">materiales</span></div><div className="text-[10.5px] text-ink-400">stock para más de 90 días</div></div>
       </div>}
     </div>
 
     {/* una tarjeta baja por almacén (11 dic 2026, pedido: "más resumido y pro"): una sola barra de rotación con la
         leyenda una vez arriba, y tres cifras: ventas, agotados y sobrestock en días de venta */}
-    <div data-in className="mt-3 flex items-center justify-between px-1">
-      <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-brand-700/70">Por almacén</span>
-      <span className="flex items-center gap-2.5">{BAR_ROTS.map(k => <span key={k} title={ROT_HINT[k]} className="flex items-center gap-1 text-[10px] font-medium text-ink-500"><i className={`h-1.5 w-1.5 rounded-full ${k === 'SIN VENTAS' ? 'ring-1 ring-inset ring-ink-300' : ''}`} style={{ background: ROT_COLOR[k] }} />{ROT_LABEL[k]}</span>)}</span>
-    </div>
-    <div className="mt-1.5 space-y-1.5">
-      {PANEL_ORDER.map(s => { const i = info[s]; const m = i.sum?.materials ?? 0; const rs = i.rs; const q = rs?.by.QUIEBRE ?? 0; const sh = rotShares(rs); const d = eqDays(rs?.excessValue ?? 0, rs?.sales ?? 0, pd);
-        const cell = 'min-w-0'; const lab = 'text-[9px] font-bold uppercase tracking-[0.12em] text-ink-400'; const val = 'truncate text-[12.5px] font-semibold tabular-nums';
-        return <button data-in key={s} onClick={() => enter(s)} title={`Ir a ${SITE_LABEL[s]}`} className="group block w-full rounded-xl bg-white px-3 py-2 text-left ring-1 ring-ink-200/80 transition hover:ring-brand-300 hover:shadow-[0_8px_20px_-12px_rgba(13,91,131,.45)]">
+    <div data-in className="mt-3.5 px-1 text-[10.5px] font-bold uppercase tracking-[0.14em] text-brand-700/70">Por almacén</div>
+    <div className="mt-2 space-y-2">
+      {PANEL_ORDER.map(s => { const i = info[s]; const m = i.sum?.materials ?? 0; const rs = i.rs; const q = rs?.by.QUIEBRE ?? 0; const sh = rotShares(rs); const ex = rs?.by.BAJA ?? 0;
+        const cell = 'min-w-0'; const lab = 'text-[10px] font-bold uppercase tracking-[0.12em] text-ink-400'; const val = 'mt-0.5 truncate text-[15px] font-semibold tabular-nums';
+        return <button data-in key={s} onClick={() => enter(s)} title={`Ir a ${SITE_LABEL[s]}`} className="group block w-full rounded-xl bg-white px-3.5 py-3 text-left ring-1 ring-ink-200/80 transition hover:ring-brand-300 hover:shadow-[0_8px_20px_-12px_rgba(13,91,131,.45)]">
           <div className="flex items-center gap-2">
-            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-600 ring-1 ring-brand-100">{s === 'FAB' ? <Factory size={14} /> : <Warehouse size={14} />}</span>
-            <div className="min-w-0 flex-1"><div className="truncate text-[13px] font-semibold text-brand-800">{SITE_LABEL[s]}</div>
-              <div className="truncate text-[10.5px] text-ink-400"><b className="font-semibold tabular-nums text-ink-600">{n0(m)}</b> materiales · {pct(m, matSum)}</div></div>
-            {sh && <span className="shrink-0 whitespace-nowrap" title="Materiales con stock que rotan (Alta + Normal)"><span className="text-[15px] font-light tabular-nums text-brand-800">{pctFmt(sh.rotan * 100)}</span> <span className="text-[9px] font-bold uppercase tracking-[0.12em] text-ink-400">rotan</span></span>}
-            <ArrowRight size={15} className="shrink-0 text-brand-600/30 transition group-hover:translate-x-0.5 group-hover:text-brand-600" />
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600 ring-1 ring-brand-100">{s === 'FAB' ? <Factory size={17} /> : <Warehouse size={17} />}</span>
+            <div className="min-w-0 flex-1"><div className="truncate text-[15px] font-semibold text-brand-800">{SITE_LABEL[s]}</div>
+              <div className="truncate text-[12px] text-ink-400"><b className="font-semibold tabular-nums text-ink-600">{n0(m)}</b> materiales · {pct(m, matSum)}</div></div>
+            {/* chip de carga: qué parte de los materiales con stock rota (Alta + Normal) */}
+            {sh && <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-brand-50/70 py-1.5 pl-2 pr-2 ring-1 ring-brand-100" title={`Rotan ${pctFmt(sh.rotan * 100)} de los materiales con stock (alta y normal rotación)`}>
+              <span className="h-2 w-8 overflow-hidden rounded-full bg-white ring-1 ring-brand-100"><span data-grow className="block h-full rounded-full bg-brand-600" style={{ width: `${Math.max(sh.rotan * 100, sh.rotan ? 4 : 0)}%` }} /></span>
+              <span className="whitespace-nowrap text-[13.5px] font-semibold tabular-nums text-brand-800">{pctFmt(sh.rotan * 100)}</span><span className="text-[10px] font-bold uppercase tracking-[0.06em] text-ink-400">rotan</span></span>}
           </div>
-          {rs && <RotBar by={rs.by} legend={false} className="mt-1.5" />}
-          {rs && <div className="mt-1.5 grid grid-cols-[1.7fr_1fr_1fr] gap-2">
+          {rs && <div className="mt-2.5 grid grid-cols-[1.7fr_1fr_1fr] gap-2 border-t border-ink-100 pt-2">
             <div className={cell} title={rs.sales ? `${pct(rs.sales, salesTotal)} de las ventas` : 'Sin ventas en el período'}><div className={lab}>Ventas</div><div className={`${val} ${rs.sales ? 'text-brand-800' : 'text-ink-300'}`}>{rs.sales ? gs(rs.sales) : 'sin ventas'}</div></div>
             <div className={cell} title="Vendieron en el período y hoy no tienen stock"><div className={lab}>Agotados</div><div className={`${val} ${q ? 'text-red-600' : 'text-brand-800'}`}>{n0(q)}</div></div>
-            <div className={cell} title={rs.excessValue ? `${gs(rs.excessValue)} en stock que cubre más de 90 días` : undefined}><div className={lab}>Sobrestock</div><div className={`${val} ${d === null ? 'text-ink-300' : 'text-amber-700'}`}>{d === null ? '—' : `${n0(d)} días`}</div></div>
+            <div className={cell} title="Materiales con stock para más de 90 días de venta"><div className={lab}>Sobrestock</div><div className={`${val} ${ex ? 'text-amber-700' : 'text-ink-300'}`}>{ex ? <>{n0(ex)} <span className="text-[11px] font-semibold text-ink-400">mat.</span></> : '—'}</div></div>
           </div>}
         </button>; })}
     </div>
 
-    {others > 0 && <button data-in onClick={() => useErpStock.getState().open('OTROS')} className="group mt-1.5 flex w-full items-center gap-2.5 rounded-xl bg-white px-3 py-2 text-left ring-1 ring-ink-200/80 transition hover:ring-brand-300 hover:shadow-[0_8px_20px_-12px_rgba(13,91,131,.45)]">
-      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-600 ring-1 ring-brand-100 transition group-hover:bg-brand-600 group-hover:text-white"><Boxes size={14} /></span>
-      <span className="min-w-0 flex-1 text-[13px] font-semibold text-brand-800">Otros almacenes</span>
+    {others > 0 && <button data-in onClick={() => useErpStock.getState().open('OTROS')} className="group mt-2 flex w-full items-center gap-2.5 rounded-xl bg-white px-3.5 py-2.5 text-left ring-1 ring-ink-200/80 transition hover:ring-brand-300 hover:shadow-[0_8px_20px_-12px_rgba(13,91,131,.45)]">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600 ring-1 ring-brand-100 transition group-hover:bg-brand-600 group-hover:text-white"><Boxes size={17} /></span>
+      <span className="min-w-0 flex-1 text-[15px] font-semibold text-brand-800">Otros almacenes</span>
       <span className="text-[11.5px] font-bold tabular-nums text-brand-800">{n0(others)} <span className="font-semibold text-ink-400">códigos</span></span>
       <ArrowRight size={15} className="text-brand-600/30 transition group-hover:translate-x-0.5 group-hover:text-brand-600" />
     </button>}
