@@ -1,11 +1,12 @@
-/* Rotación en la interfaz (10 dic 2026). Escala de un solo tono del azul ALAS (#0D5B83): la rotación es ordinal, de
- * cobertura corta (oscuro) a larga (claro); "Sin ventas" en gris neutro con borde fino para que se vea sobre blanco.
- * Paleta validada (vecinos distinguibles: ΔE ≥ 15 normal, ≥ 12 daltonismo). Quiebre es un estado: rojo, con ícono y texto. */
+/* Rotación en la interfaz. Colores (11 dic 2026): verde alta, azul normal, ámbar baja (sobrestock), gris sin ventas;
+ * siempre con su texto. Quiebre es un estado: rojo, con ícono y texto. */
 import { AlertTriangle } from 'lucide-react';
 import { ROT_HINT, ROT_LABEL, type Rot } from '../data/rotation';
 import { n0 } from './kit';
 
-export const ROT_COLOR: Record<Rot, string> = { ALTA: '#083B55', NORMAL: '#1F78A6', BAJA: '#7DB8D6', 'SIN VENTAS': '#D5DDE6', QUIEBRE: '#DC2626', 'SIN STOCK': '#E2E8F0' };
+/* 11 dic 2026 (pedido: colores más pro y minimalistas): verde rota rápido, azul normal, ámbar sobrestock, gris sin ventas.
+ * Validada con el script de dataviz (CVD ΔE ≥ 17 entre vecinos); siempre va con su texto, nunca el color solo. */
+export const ROT_COLOR: Record<Rot, string> = { ALTA: '#0F9F6E', NORMAL: '#2F7CC4', BAJA: '#D98A0B', 'SIN VENTAS': '#B4C0CC', QUIEBRE: '#DC2626', 'SIN STOCK': '#E2E8F0' };
 /** Lo que entra en la barra: materiales con stock (quiebre y sin stock no tienen stock que repartir). */
 export const BAR_ROTS: Rot[] = ['ALTA', 'NORMAL', 'BAJA', 'SIN VENTAS'];
 const ringed = (k: Rot) => k === 'SIN VENTAS' || k === 'SIN STOCK';
@@ -38,10 +39,8 @@ export function RotLegend({ className = '' }: { className?: string }) {
 /** Chip de rotación para tablas: punto de color + texto (el color nunca va solo). */
 export function RotChip({ rot }: { rot: Rot | undefined }) {
   if (!rot) return <span className="text-ink-300">—</span>;
-  if (rot === 'QUIEBRE') return <span title={ROT_HINT[rot]} className="inline-flex items-center gap-1 rounded-full bg-red-50 py-[3px] pl-2 pr-2.5 text-[11px] font-bold text-red-700 ring-1 ring-red-200"><AlertTriangle size={11} />Agotado</span>;
-  // píldora con un tinte suave del color de la rotación (11 dic 2026, "chips pro"); el texto queda en tinta, el color en el punto
-  const muted = ringed(rot);
-  return <span title={ROT_HINT[rot]} className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full py-[3px] pl-2 pr-2.5 text-[11.5px] font-semibold ring-1 ring-inset ${muted ? 'bg-ink-50 text-ink-500 ring-ink-200' : 'text-brand-800'}`}
-    style={muted ? undefined : { background: ROT_COLOR[rot] + '14', boxShadow: `inset 0 0 0 1px ${ROT_COLOR[rot]}33` }}>
-    <span className={`h-2 w-2 rounded-full ${muted ? 'ring-1 ring-inset ring-ink-300' : ''}`} style={{ background: ROT_COLOR[rot] }} />{ROT_LABEL[rot]}</span>;
+  if (rot === 'QUIEBRE') return <span title={ROT_HINT[rot]} className="inline-flex items-center gap-1.5 whitespace-nowrap text-[12px] font-semibold text-red-600"><AlertTriangle size={12} />Agotado</span>;
+  // minimalista: punto de color + texto en tinta, sin caja (11 dic 2026)
+  return <span title={ROT_HINT[rot]} className={`inline-flex items-center gap-2 whitespace-nowrap text-[12px] font-semibold ${ringed(rot) ? 'text-ink-400' : 'text-ink-700'}`}>
+    <span className="h-[7px] w-[7px] shrink-0 rounded-full" style={{ background: ROT_COLOR[rot] }} />{ROT_LABEL[rot]}</span>;
 }

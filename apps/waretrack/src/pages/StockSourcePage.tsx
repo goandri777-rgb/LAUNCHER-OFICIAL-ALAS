@@ -23,7 +23,7 @@ const pct = (v: number, t: number) => (t ? `${((v / t) * 100).toLocaleString('es
 const when = (iso: string) => new Date(iso).toLocaleString('es-PY', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const mats = (rs: StockRow[]) => new Set(rs.map(r => r.material)).size;
 /** venta por semana / mes al ritmo del período (venta diaria del Excel × 7 o × 30) */
-const perDays = (daily: number, d: number) => { const v = daily * d; return v >= 10 ? n0(Math.round(v)) : v.toLocaleString('es-PY', { maximumFractionDigits: 1 }); };
+const perDays = (daily: number, d: number) => { const v = Math.round(daily * d); return v < 1 ? '< 1' : n0(v); };
 /** traslado sugerido hacia Central de un material: cantidad total, de qué almacenes y cuánto cubre Central después */
 interface ToCentral { qty: number; after: number; from: string[] }
 const CEN = 'LDAL';
@@ -44,6 +44,8 @@ function CovBar({ c, after, hz }: { c: RotRow | undefined; after?: number; hz: n
 
 /** rótulo de cada grupo de filtros y caja segmentada (mismo estilo que el resto) */
 const G_ICON: Record<Group, React.ReactNode> = { ALL: <Layers size={16} />, CENTRAL: <Warehouse size={16} />, LUQUE: <Warehouse size={16} />, FACTORY: <Factory size={16} />, OTHER: <Boxes size={16} /> };
+const GRP = 'px-3 pb-0 pt-3 text-center';
+const SUB = 'px-3 pb-3 pt-1.5';
 const CAP = 'pl-1 text-[10px] font-bold uppercase tracking-[0.14em] text-brand-700/70';
 const SEG = 'relative flex items-center gap-0.5 rounded-[14px] p-1 bg-white ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)]';
 export function StockSourcePage() {
@@ -167,12 +169,18 @@ export function StockSourcePage() {
       <div data-anim className="overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-ink-200/80">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1320px] text-[12.5px]">
+            {/* dos niveles: grupo arriba (Stock · Ventas · Central · Valor) y la columna abajo, con un separador fino entre grupos */}
             <thead className="bg-brand-50 text-left text-[10px] font-bold uppercase tracking-[0.12em] text-brand-700/75">
-              <tr><th className="py-3 pl-5 pr-3">Código</th><th className="px-3 py-3">Descripción</th><th className="px-3 py-3">Almacén</th>
-                <th className="px-3 py-3 text-right">Libre utilización</th><th className="px-3 py-3 text-right">Bloqueado</th>
-                {rot && <><th className="px-3 py-3">Rotación</th><th className="px-3 py-3 text-right" title={`Promedio semanal · ${rot.period}`}>Venta semana</th><th className="px-3 py-3 text-right" title={`Promedio mensual · ${rot.period}`}>Venta mes</th>
-                  <th className="bg-brand-100/60 px-3 py-3 text-right" title="Cobertura de Central frente al objetivo">Cobertura Central</th><th className="bg-brand-100/60 px-3 py-3 text-right" title="Reposición sugerida">Enviar a Central</th>
-                  <th className="px-3 py-3 text-right" title="Libre utilización × precio de venta del período">Valor</th><th className="py-3 pl-3 pr-5 text-right" title="Stock de más de 90 días de venta, a precio de venta">Sobrestock</th></>}</tr>
+              <tr className="text-[10.5px] text-brand-800"><th colSpan={3} className="pb-0 pl-5 pt-3" />
+                <th colSpan={2} className={`${GRP} border-l border-brand-100`}>Stock</th>
+                {rot && <><th colSpan={3} className={`${GRP} border-l border-brand-100`}>Ventas <span className="font-semibold normal-case tracking-normal text-brand-700/60">· promedio {rot.period}</span></th>
+                  <th colSpan={2} className={`${GRP} border-l border-brand-100 bg-brand-100/60`}>Central <span className="font-semibold normal-case tracking-normal text-brand-700/60">· objetivo {hz === 7 ? '1 semana' : '1 mes'}</span></th>
+                  <th colSpan={2} className={`${GRP} border-l border-brand-100 pr-5`}>Valor</th></>}</tr>
+              <tr><th className="pb-3 pl-5 pr-3 pt-1.5">Código</th><th className={SUB}>Descripción</th><th className={SUB}>Almacén</th>
+                <th className={`${SUB} border-l border-brand-100 text-right`}>Libre</th><th className={`${SUB} text-right`}>Bloqueado</th>
+                {rot && <><th className={`${SUB} border-l border-brand-100`}>Rotación</th><th className={`${SUB} text-right`}>Semana</th><th className={`${SUB} text-right`}>Mes</th>
+                  <th className={`${SUB} border-l border-brand-100 bg-brand-100/60 text-right`}>Cobertura</th><th className={`${SUB} bg-brand-100/60 text-right`}>Enviar</th>
+                  <th className={`${SUB} border-l border-brand-100 text-right`} title="Libre × precio de venta">Stock</th><th className="pb-3 pl-3 pr-5 pt-1.5 text-right" title="Cobertura mayor a 90 días, a precio de venta">Sobrestock</th></>}</tr>
             </thead>
             <tbody ref={body} className="divide-y divide-ink-100">
               {pageRows.map(r => { const g = groupOf(r.storageCode); const x = rRow.get(`${r.storageCode}|${r.material}`); const val = x?.price != null ? (r.free ?? 0) * x.price : null; const c = cen.get(r.material); const sd = send.get(r.material);
@@ -180,14 +188,14 @@ export function StockSourcePage() {
                   <td className="whitespace-nowrap py-2.5 pl-5 pr-3"><span className="text-[12px] font-semibold tabular-nums text-brand-700">{r.material}</span></td>
                   <td className="px-3 py-2.5"><div className="max-w-[300px] truncate font-medium text-ink-700" title={r.description}>{r.description || '—'}</div></td>
                   <td className="whitespace-nowrap px-3 py-2.5"><span className={`inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11px] font-bold ring-1 ${g === 'OTHER' ? 'bg-ink-50 text-ink-600 ring-ink-200' : 'bg-brand-50 text-brand-700 ring-brand-100'}`}>{g === 'OTHER' ? r.storageCode : groupName(g)}</span></td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-right"><span className="font-semibold tabular-nums text-brand-800">{qty(r.free)}</span> <span className="text-[11px] text-ink-400">{r.unit}</span></td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-right">{(r.blocked ?? 0) > 0 ? <span className="rounded-md bg-red-50 px-1.5 py-0.5 text-[11.5px] font-bold tabular-nums text-red-700 ring-1 ring-red-200">{qty(r.blocked)}</span> : <span className="text-ink-300">0</span>}</td>
-                  {rot && <><td className="whitespace-nowrap px-3 py-2.5"><RotChip rot={x?.rot} /></td>
+                  <td className="whitespace-nowrap border-l border-ink-100 px-3 py-2.5 text-right"><span className="font-semibold tabular-nums text-brand-800">{qty(r.free)}</span> <span className="text-[11px] text-ink-400">{r.unit}</span></td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right">{(r.blocked ?? 0) > 0 ? <span className="rounded-md bg-red-50 px-1.5 py-0.5 text-[11.5px] font-bold tabular-nums text-red-700 ring-1 ring-red-200">{qty(r.blocked)}</span> : <span className="text-ink-300">—</span>}</td>
+                  {rot && <><td className="whitespace-nowrap border-l border-ink-100 px-3 py-2.5"><RotChip rot={x?.rot} /></td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{x?.daily ? <span className="font-semibold text-brand-800">{perDays(x.daily, 7)}</span> : <span className="text-ink-300">—</span>}</td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{x?.daily ? <span className="font-semibold text-brand-800">{perDays(x.daily, 30)}</span> : <span className="text-ink-300">—</span>}</td>
-                    <td className="whitespace-nowrap bg-brand-50/40 px-3 py-2.5 text-right"><CovBar c={c} after={sd?.after} hz={hz} /></td>
+                    <td className="whitespace-nowrap border-l border-ink-100 bg-brand-50/40 px-3 py-2.5 text-right"><CovBar c={c} after={sd?.after} hz={hz} /></td>
                     <td className="whitespace-nowrap bg-brand-50/40 px-3 py-2.5 text-right">{sd ? <div className="inline-flex flex-col items-end"><span className="inline-flex items-center gap-1 rounded-full bg-brand-600 px-2.5 py-0.5 text-[12px] font-bold tabular-nums text-white shadow-[0_4px_10px_-4px_rgba(13,91,131,.6)]">{qty(sd.qty)}<span className="text-[10.5px] font-semibold text-white/70">{c?.unit ?? r.unit}</span></span><span className="mt-0.5 text-[10.5px] text-ink-400">desde {sd.from.join(' y ')}</span></div> : <span className="text-ink-300">—</span>}</td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums" title={val === null ? 'Sin precio: no se vendió en el período' : undefined}>{val === null ? <span className="text-ink-300">—</span> : <span className="font-semibold text-brand-800">{gs(val)}</span>}</td>
+                    <td className="whitespace-nowrap border-l border-ink-100 px-3 py-2.5 text-right tabular-nums" title={val === null ? 'Sin precio: no se vendió en el período' : undefined}>{val === null ? <span className="text-ink-300">—</span> : <span className="font-semibold text-brand-800">{gs(val)}</span>}</td>
                     <td className="whitespace-nowrap py-2.5 pl-3 pr-5 text-right tabular-nums">{x?.excessValue ? <span className="font-semibold text-amber-700">{gs(x.excessValue)}</span> : <span className="text-ink-300">—</span>}</td></>}
                 </tr>; })}
               {!pageRows.length && <tr><td colSpan={rot ? 12 : 5} className="px-4 py-14 text-center text-[13px] text-ink-400">{!ready ? 'Buscando la última planilla…' : rows.length ? 'Sin resultados para esos filtros.' : 'Cargá STOCK.XLSX y Analisis_Stock_Rotacion con el botón de arriba.'}</td></tr>}
