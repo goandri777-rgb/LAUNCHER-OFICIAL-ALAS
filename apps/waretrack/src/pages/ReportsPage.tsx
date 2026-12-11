@@ -60,7 +60,7 @@ export function ReportsPage() {
     const mt = sum.reduce((a, x) => a + x.e.materials, 0), st = sum.reduce((a, x) => a + (x.r?.sales ?? 0), 0);
     return sum.map(({ s, e, r }) => ({ Almacén: SITE_NAME[s], 'Código SAP': ERP_SITES[s].code, Materiales: e.materials, Filas: e.rows, 'Participación materiales (%)': pctNum(e.materials, mt),
       ...(rot ? { 'Ventas del período (Gs)': r?.sales ?? 0, 'Participación ventas (%)': pctNum(r?.sales ?? 0, st), 'Materiales que vendieron': r?.sellers ?? 0,
-        'Rotación alta': r?.by.ALTA ?? 0, 'Rotación normal': r?.by.NORMAL ?? 0, 'Rotación baja': r?.by.BAJA ?? 0, 'Sin ventas': r?.by['SIN VENTAS'] ?? 0, Agotados: r?.by.QUIEBRE ?? 0,
+        'Rotación alta': r?.by.ALTA ?? 0, 'Rotación normal': r?.by.NORMAL ?? 0, 'Rotación baja': r?.by.BAJA ?? 0, 'Sin ventas': r?.by['SIN VENTAS'] ?? 0, 'Sin stock': r?.by.QUIEBRE ?? 0,
         'Exceso a precio de venta (Gs)': r?.excessValue ?? 0 } : {}), 'Filas con bloqueo': e.blocked })); };
   const E = (id: string | null) => ds.employees.find(e => e.id === id)?.name ?? '';
   const needStock = snap ? undefined : 'Cargá la planilla STOCK en la pestaña Stock';
@@ -69,7 +69,7 @@ export function ReportsPage() {
 
   const groups: { g: string; items: Report[] }[] = [
     { g: 'Stock', items: [
-      { id: 'resumen', title: 'Resumen por almacén', desc: 'Materiales, participación, ventas, rotación, agotados y exceso de cada almacén', count: snap ? SITES.length : 0, unit: 'almacenes', need: needStock,
+      { id: 'resumen', title: 'Resumen por almacén', desc: 'Materiales, participación, ventas, rotación, sin stock y exceso de cada almacén', count: snap ? SITES.length : 0, unit: 'almacenes', need: needStock,
         run: () => exportXlsx(`resumen_almacenes_${today()}.xlsx`, [{ name: 'Resumen', rows: sumRows() }]) },
       { id: 'stock', title: 'Stock completo', desc: 'Todas las filas de la planilla STOCK con estado SAP y rotación', count: rows.length, unit: 'filas', need: needStock,
         run: () => exportXlsx(`stock_${tag}.xlsx`, [{ name: 'Stock', rows: rows.map(stockRow) }]) },
@@ -83,8 +83,8 @@ export function ReportsPage() {
         run: () => exportXlsx(`sobrestock_${tag}.xlsx`, [{ name: 'Sobrestock', rows: baja.map(rotRow) }]) },
       { id: 'sinv', title: 'Sin ventas en el período', desc: `Con stock y sin ventas${rot?.period ? ` del ${rot.period}` : ''}`, count: sinv.length, unit: 'materiales', need: needRot,
         run: () => exportXlsx(`sin_ventas_${tag}.xlsx`, [{ name: 'Sin ventas', rows: sinv.map(rotRow) }]) },
-      { id: 'quiebre', title: 'Agotados', desc: 'Vendieron y no tienen stock disponible, con demanda perdida', count: quiebre.length, unit: 'materiales', need: needRot,
-        run: () => exportXlsx(`agotados_${tag}.xlsx`, [{ name: 'Agotados', rows: quiebre.map(rotRow) }]) },
+      { id: 'quiebre', title: 'Sin stock', desc: 'Vendieron y no tienen stock disponible, con demanda perdida', count: quiebre.length, unit: 'materiales', need: needRot,
+        run: () => exportXlsx(`sin_stock_${tag}.xlsx`, [{ name: 'Sin stock', rows: quiebre.map(rotRow) }]) },
       { id: 'sug', title: 'Traslados sugeridos', desc: `De donde no vendió o sobra hacia donde vende, para cubrir una semana y un mes de venta`, count: sugs.length, unit: 'traslados', need: needRot,
         run: () => exportXlsx(`traslados_sugeridos_${tag}.xlsx`, SUG_HORIZONS.map(H => ({ name: `Para ${H.label.toLowerCase()} (${H.id} días)`, rows: sugOf(H.id).map(x => ({ Material: x.material, Descripción: x.description, Desde: nameOf(x.from), 'Rotación en origen': ROT_LABEL[x.fromRot], Hacia: nameOf(x.to), 'Rotación en destino': ROT_LABEL[x.toRot], 'Cobertura destino (días)': x.toCoverage, Cantidad: x.qty, 'U.M.': x.unit, 'Cubre con el traslado (días)': Math.floor(x.after), 'Valor a precio de venta (Gs)': x.value })) }))) },
       { id: 'top', title: 'Más vendidos', desc: 'Los 100 materiales con más ventas del período a precio de venta', count: top.length, unit: 'materiales', need: needRot,

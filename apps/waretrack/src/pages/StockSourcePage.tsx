@@ -31,6 +31,7 @@ const CEN = 'LDAL';
  *  rojo menos de una semana, ámbar por debajo del objetivo, azul cubierto. El tramo claro es cómo queda con el traslado sugerido. */
 function CovBar({ c, after, hz }: { c: RotRow | undefined; after?: number; hz: number }) {
   if (!c) return <span className="text-ink-300" title="El material no está en Central">—</span>;
+  if (c.stock <= 0) return <span className="text-[12px] font-semibold text-red-600" title={'Sin stock en Central'}>sin stock</span>;
   if (!(c.daily > 0)) return <span className="text-[11.5px] text-ink-400" title="Sin ventas en Central">sin ventas</span>;
   const d = c.coverage ?? c.stock / c.daily; const w = Math.min(1, d / hz); const wa = after ? Math.min(1, after / hz) : 0;
   const tone = d < 7 ? '#dc2626' : d < hz ? '#d97706' : '#0D5B83';
@@ -65,6 +66,9 @@ export function StockSourcePage() {
   const cen = useMemo(() => { const m = new Map<string, RotRow>(); if (rot) for (const r of rot.rows) if (r.code === CEN) m.set(r.material, r); return m; }, [rot]);
   const send = useMemo(() => { const m = new Map<string, ToCentral>(); for (const x of transferSuggestions(rot, hz)) if (x.to === CEN) {
     const v = m.get(x.material) ?? { qty: 0, after: 0, from: [] }; v.qty += x.qty; v.after = Math.max(v.after, x.after); const f = groupName(groupOf(x.from)); if (!v.from.includes(f)) v.from.push(f); m.set(x.material, v); } return m; }, [rot, hz]);
+  /** "Sin stock" (antes Agotados): materiales con ventas en el período y sin stock. No están en STOCK.XLSX, salen del análisis */
+  const outRows = useMemo<StockRow[]>(() => (rot?.rows ?? []).filter(r => r.rot === 'QUIEBRE').map((r, i) => ({ sourceRow: -1 - i, material: r.material, description: r.description,
+    storageCode: r.code, center: '', location: '', lot: '', unit: r.unit, free: Math.max(0, r.stock), available: null, blocked: r.blocked || null, customerDelivery: null, transit: null })), [rot]);
   const [group, setGroup] = useState<Group>('ALL');
   const [rf, setRf] = useState<'ALL' | Rot>('ALTA'); // arranca en Alta (pedido del usuario); clic de nuevo en la activa = todas
   const [storageCode, setStorageCode] = useState('');
@@ -76,23 +80,27 @@ export function StockSourcePage() {
   useEffect(() => setPage(1), [group, rf, storageCode, unit, query, toCen, hz]);
   const anyFilter = group !== 'ALL' || rf !== 'ALTA' || !!storageCode || !!unit || !!query || toCen;
 
-  const inGroup = useMemo(() => rows.filter(r => group === 'ALL' || groupOf(r.storageCode) === group), [rows, group]);
+  const out = rf === 'QUIEBRE' && !toCen;
+  const stockInGroup = useMemo(() => rows.filter(r => group === 'ALL' || groupOf(r.storageCode) === group), [rows, group]);
+  const outInGroup = useMemo(() => outRows.filter(r => group === 'ALL' || groupOf(r.storageCode) === group), [outRows, group]);
+  const inGroup = out ? outInGroup : stockInGroup;
   const groupMats = useMemo(() => { const t = mats(rows); return Object.fromEntries(GROUPS.map(g => { const m = g === 'ALL' ? t : mats(rows.filter(r => groupOf(r.storageCode) === g)); return [g, { m, p: pct(m, t) }]; })) as Record<Group, { m: number; p: string }>; }, [rows]);
   /** rotación del grupo elegido, en materiales (sobre los que tienen análisis) */
-  const rotBy = useMemo(() => { const by = new Map<Rot, Set<string>>(); for (const r of inGroup) { const k = rIdx.get(`${r.storageCode}|${r.material}`); if (k) { if (!by.has(k)) by.set(k, new Set()); by.get(k)!.add(r.storageCode + '|' + r.material); } }
-    const n = Object.fromEntries(BAR_ROTS.map(k => [k, by.get(k)?.size ?? 0])) as Record<Rot, number>; return { n, t: BAR_ROTS.reduce((a, k) => a + n[k], 0) }; }, [inGroup, rIdx]);
+  const rotBy = useMemo(() => { const by = new Map<Rot, Set<string>>(); for (const r of stockInGroup) { const k = rIdx.get(`${r.storageCode}|${r.material}`); if (k) { if (!by.has(k)) by.set(k, new Set()); by.get(k)!.add(r.storageCode + '|' + r.material); } }
+    const n = Object.fromEntries(BAR_ROTS.map(k => [k, by.get(k)?.size ?? 0])) as Record<Rot, number>; n.QUIEBRE = outInGroup.length; return { n, t: BAR_ROTS.reduce((a, k) => a + n[k], 0) }; }, [stockInGroup, outInGroup, rIdx]);
   const storageOptions = useMemo(() => { const by = new Map<string, number>(); for (const r of inGroup) by.set(r.storageCode, (by.get(r.storageCode) ?? 0) + 1); return [...by].sort((a, b) => b[1] - a[1]); }, [inGroup]);
   const unitOptions = useMemo(() => { const by = new Map<string, number>(); for (const r of inGroup) if (r.unit && (!storageCode || r.storageCode === storageCode)) by.set(r.unit, (by.get(r.unit) ?? 0) + 1); return [...by].sort((a, b) => b[1] - a[1]); }, [inGroup, storageCode]);
 
   const filtered = useMemo(() => { const q = normalize(query);
     return inGroup.filter(r => (!storageCode || r.storageCode === storageCode) && (!unit || r.unit === unit)
-      && (rf === 'ALL' || toCen || !rot || rIdx.get(`${r.storageCode}|${r.material}`) === rf)
+      && (rf === 'ALL' || toCen || !rot || out || rIdx.get(`${r.storageCode}|${r.material}`) === rf)
       && (!toCen || send.has(r.material))
       && (!q || normalize(`${r.material} ${r.description} ${r.ean ?? ''} ${r.lot}`).includes(q))); }, [inGroup, storageCode, unit, rf, rIdx, query, toCen, send, rot]);
-  const toSend = useMemo(() => new Set(inGroup.filter(r => send.has(r.material)).map(r => r.material)).size, [inGroup, send]);
+  const toSend = useMemo(() => new Set(stockInGroup.filter(r => send.has(r.material)).map(r => r.material)).size, [stockInGroup, send]);
   /** con "Para enviar": primero lo más urgente (menor cobertura en Central) */
-  const list = useMemo(() => { if (!toCen) return filtered; const cv = (m: string) => { const c = cen.get(m); return c && c.daily > 0 ? (c.coverage ?? c.stock / c.daily) : Infinity; };
-    return [...filtered].sort((a, b) => cv(a.material) - cv(b.material)); }, [filtered, toCen, cen]);
+  const list = useMemo(() => { if (out) return [...filtered].sort((a, b) => (rRow.get(`${b.storageCode}|${b.material}`)?.daily ?? 0) - (rRow.get(`${a.storageCode}|${a.material}`)?.daily ?? 0));
+    if (!toCen) return filtered; const cv = (m: string) => { const c = cen.get(m); return c && c.daily > 0 ? (c.coverage ?? c.stock / c.daily) : Infinity; };
+    return [...filtered].sort((a, b) => cv(a.material) - cv(b.material)); }, [filtered, toCen, cen, out, rRow]);
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const pageRows = list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
@@ -139,31 +147,38 @@ export function StockSourcePage() {
       </div>
       {(error || rotErr) && <div role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-[12px] font-semibold text-red-700 ring-1 ring-red-200">{error || rotErr}</div>}
 
-      {/* filtros con su rótulo arriba (pedido del usuario: "que se entienda mejor los filtros") */}
-      <div data-anim className="flex flex-wrap items-end justify-center gap-3">
-        <div className="flex flex-col gap-1"><span className={CAP}>Almacén</span>
-        <div ref={gPill as React.RefObject<HTMLDivElement>} className="relative flex items-center gap-0.5 rounded-[14px] p-1 bg-white ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)]">
+      {/* filtros en dos filas alineadas con la tabla (pedido del usuario, 12 dic 2026: "ordenar los filtros, más pro"):
+          rótulo a la izquierda, chips al medio y, a la derecha, la reposición de Central y Limpiar */}
+      <div data-anim className="grid grid-cols-[100px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 max-xl:grid-cols-[100px_minmax(0,1fr)]">
+        <span className={CAP}>Almacén</span>
+        <div className="flex"><div ref={gPill as React.RefObject<HTMLDivElement>} className={SEG}>
           <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-[10px] bg-brand-600 shadow-[0_6px_16px_rgba(13,91,131,.28)]" />
           {GROUPS.map(g => chip(g, group === g, <><span className={`transition-colors duration-200 ${group === g ? 'text-white' : 'text-brand-600'}`}>{G_ICON[g]}</span>{groupName(g)}</>, g === 'ALL' ? n0(groupMats.ALL?.m ?? 0) : groupMats[g]?.p, () => { setGroup(g); setStorageCode(''); setUnit(''); },
-            g === 'ALL' ? 'Materiales distintos en la planilla' : `${n0(groupMats[g]?.m ?? 0)} materiales (${groupMats[g]?.p} del total)`))}
+            g === 'ALL' ? 'Todos los almacenes\nMateriales distintos en la planilla' : `${groupName(g)}\n${n0(groupMats[g]?.m ?? 0)} materiales · ${groupMats[g]?.p} del total`))}
         </div></div>
-        <div title={undefined} className={`${rotBy.t > 0 ? 'flex' : 'hidden'} flex-col gap-1 transition-opacity duration-200 ${toCen ? 'pointer-events-none opacity-40' : ''}`}><span className={CAP}>Rotación{rot?.period ? ` · ventas ${rot.period}` : ''}</span>
-        {/* siempre montado (oculto sin análisis): así la píldora se ubica cuando aparece */}
-        <div ref={rPill as React.RefObject<HTMLDivElement>} className={`${rotBy.t > 0 ? 'flex' : 'hidden'} relative items-center gap-0.5 rounded-[14px] p-1 bg-white ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)]`}>
-          <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-[10px] bg-brand-600 shadow-[0_6px_16px_rgba(13,91,131,.28)]" />
-          {BAR_ROTS.map(k => chip(k, rf === k, ROT_LABEL[k], pct(rotBy.n[k], rotBy.t), () => setRf(rf === k ? 'ALL' : k), `${n0(rotBy.n[k])} materiales · ${ROT_HINT[k]}${rf === k ? ' · clic para ver todas' : ''}`, ROT_COLOR[k]))}
-        </div></div>
-        {rot && <div className="flex flex-col gap-1"><span className={CAP}>Reponer Central para</span>
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-end gap-2 max-xl:col-span-2 max-xl:justify-start">
+          {rot && <><span className={`${CAP} mr-1`}>Reponer Central</span>
             <div ref={hPill as React.RefObject<HTMLDivElement>} className={SEG}>
               <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-[10px] bg-brand-600 shadow-[0_6px_16px_rgba(13,91,131,.28)]" />
-              {SUG_HORIZONS.map(h => chip(String(h.id), hz === h.id, h.label, undefined, () => setHz(h.id), `Cobertura objetivo de Central: ${h.id === 7 ? 'una semana' : 'un mes'} de venta`))}
+              {SUG_HORIZONS.map(h => chip(String(h.id), hz === h.id, h.label, undefined, () => setHz(h.id), `Objetivo ${h.id === 7 ? 'semanal' : 'mensual'}\nCentral cubre ${h.id === 7 ? 'una semana' : 'un mes'} de venta`))}
             </div>
-            <button onClick={() => setToCen(v => !v)} aria-pressed={toCen} title="Reposición sugerida a Central"
+            <button onClick={() => setToCen(v => !v)} aria-pressed={toCen} title={'Para enviar\nMateriales con reposición sugerida a Central'}
               className={`flex h-[46px] items-center gap-2 rounded-[14px] px-[18px] text-[13px] font-extrabold ring-1 transition duration-200 active:scale-[.98] ${toCen ? 'bg-brand-600 text-white ring-brand-600 shadow-[0_6px_16px_rgba(13,91,131,.28)]' : 'bg-white text-ink-600 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)] hover:text-brand-700'}`}>
-              <ArrowRight size={16} className={toCen ? "text-white" : "text-brand-600"} />Para enviar<span className={`tabular-nums text-[11px] font-semibold ${toCen ? 'text-white/70' : 'text-ink-400'}`}>{n0(toSend)}</span></button>
-          </div></div>}
-        {anyFilter && <button onClick={clearAll} className="flex h-[46px] items-center gap-1.5 rounded-[14px] px-3 text-[13px] font-bold text-ink-500 transition hover:bg-white hover:text-brand-700"><RotateCcw size={13} />Limpiar</button>}
+              <ArrowRight size={16} className={toCen ? 'text-white' : 'text-brand-600'} />Para enviar<span className={`tabular-nums text-[11px] font-semibold ${toCen ? 'text-white/70' : 'text-ink-400'}`}>{n0(toSend)}</span></button></>}
+        </div>
+        {/* siempre montado (oculto sin análisis): así la píldora se ubica cuando aparece */}
+        <span className={`${rotBy.t > 0 ? '' : 'hidden'} ${CAP} leading-tight`}>Rotación{rot?.period && <span className="mt-0.5 block whitespace-nowrap text-[9.5px] font-semibold normal-case tracking-normal text-ink-400" title={`Período de ventas\n${rot.period}`}>{rot.period}</span>}</span>
+        <div className={`${rotBy.t > 0 ? 'flex' : 'hidden'} transition-opacity duration-200 ${toCen ? 'pointer-events-none opacity-40' : ''}`}>
+          <div ref={rPill as React.RefObject<HTMLDivElement>} className={SEG}>
+            <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-[10px] bg-brand-600 shadow-[0_6px_16px_rgba(13,91,131,.28)]" />
+            {BAR_ROTS.map(k => chip(k, rf === k, ROT_LABEL[k], pct(rotBy.n[k], rotBy.t), () => setRf(rf === k ? 'ALL' : k), `${ROT_LABEL[k]} · ${n0(rotBy.n[k])} materiales\n${ROT_HINT[k]}`, ROT_COLOR[k]))}
+            <span className="mx-1 h-5 w-px bg-ink-200" />
+            {chip('QUIEBRE', rf === 'QUIEBRE', ROT_LABEL.QUIEBRE, n0(rotBy.n.QUIEBRE ?? 0), () => setRf(rf === 'QUIEBRE' ? 'ALL' : 'QUIEBRE'), `${ROT_LABEL.QUIEBRE} · ${n0(rotBy.n.QUIEBRE ?? 0)} materiales\n${ROT_HINT.QUIEBRE}`, ROT_COLOR.QUIEBRE)}
+          </div>
+        </div>
+        <div className={`${rotBy.t > 0 ? 'flex' : 'hidden'} justify-end max-xl:col-span-2 max-xl:justify-start`}>
+          {anyFilter && <button onClick={clearAll} title={'Limpiar\nVolver a los filtros iniciales'} className="flex h-[46px] items-center gap-1.5 rounded-[14px] px-3 text-[13px] font-bold text-ink-500 transition hover:bg-white hover:text-brand-700"><RotateCcw size={13} />Limpiar</button>}
+        </div>
       </div>
 
       <div data-anim className="overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-ink-200/80">
@@ -183,7 +198,7 @@ export function StockSourcePage() {
                   <th className={`${SUB} border-l border-brand-100 text-right`} title="Libre × precio de venta">Stock</th><th className="pb-3 pl-3 pr-5 pt-1.5 text-right" title="Cobertura mayor a 90 días, a precio de venta">Sobrestock</th></>}</tr>
             </thead>
             <tbody ref={body} className="divide-y divide-ink-100">
-              {pageRows.map(r => { const g = groupOf(r.storageCode); const x = rRow.get(`${r.storageCode}|${r.material}`); const val = x?.price != null ? (r.free ?? 0) * x.price : null; const c = cen.get(r.material); const sd = send.get(r.material);
+              {pageRows.map(r => { const g = groupOf(r.storageCode); const x = rRow.get(`${r.storageCode}|${r.material}`); const val = x?.price != null && (r.free ?? 0) > 0 ? (r.free ?? 0) * x.price : null; const c = cen.get(r.material); const sd = send.get(r.material);
                 return <tr key={r.sourceRow} className="transition-colors hover:bg-brand-50/50">
                   <td className="whitespace-nowrap py-2.5 pl-5 pr-3"><span className="text-[12px] font-semibold tabular-nums text-brand-700">{r.material}</span></td>
                   <td className="px-3 py-2.5"><div className="max-w-[300px] truncate font-medium text-ink-700" title={r.description}>{r.description || '—'}</div></td>
@@ -195,7 +210,7 @@ export function StockSourcePage() {
                     <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{x?.daily ? <span className="font-semibold text-brand-800">{perDays(x.daily, 30)}</span> : <span className="text-ink-300">—</span>}</td>
                     <td className="whitespace-nowrap border-l border-ink-100 bg-brand-50/40 px-3 py-2.5 text-right"><CovBar c={c} after={sd?.after} hz={hz} /></td>
                     <td className="whitespace-nowrap bg-brand-50/40 px-3 py-2.5 text-right">{sd ? <div className="inline-flex flex-col items-end"><span className="inline-flex items-center gap-1 rounded-full bg-brand-600 px-2.5 py-0.5 text-[12px] font-bold tabular-nums text-white shadow-[0_4px_10px_-4px_rgba(13,91,131,.6)]">{qty(sd.qty)}<span className="text-[10.5px] font-semibold text-white/70">{c?.unit ?? r.unit}</span></span><span className="mt-0.5 text-[10.5px] text-ink-400">desde {sd.from.join(' y ')}</span></div> : <span className="text-ink-300">—</span>}</td>
-                    <td className="whitespace-nowrap border-l border-ink-100 px-3 py-2.5 text-right tabular-nums" title={val === null ? 'Sin precio: no se vendió en el período' : undefined}>{val === null ? <span className="text-ink-300">—</span> : <span className="font-semibold text-brand-800">{gs(val)}</span>}</td>
+                    <td className="whitespace-nowrap border-l border-ink-100 px-3 py-2.5 text-right tabular-nums" title={val === null && x?.price == null ? 'Sin precio\nNo se vendió en el período' : undefined}>{val === null ? <span className="text-ink-300">—</span> : <span className="font-semibold text-brand-800">{gs(val)}</span>}</td>
                     <td className="whitespace-nowrap py-2.5 pl-3 pr-5 text-right tabular-nums">{x?.excessValue ? <span className="font-semibold text-amber-700">{gs(x.excessValue)}</span> : <span className="text-ink-300">—</span>}</td></>}
                 </tr>; })}
               {!pageRows.length && <tr><td colSpan={rot ? 12 : 5} className="px-4 py-14 text-center text-[13px] text-ink-400">{!ready ? 'Buscando la última planilla…' : rows.length ? 'Sin resultados para esos filtros.' : 'Cargá STOCK.XLSX y Analisis_Stock_Rotacion con el botón de arriba.'}</td></tr>}

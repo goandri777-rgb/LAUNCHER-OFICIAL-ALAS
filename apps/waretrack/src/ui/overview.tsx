@@ -73,7 +73,7 @@ export function SiteScoreboard({ onPick, active }: { onPick?: (s: ErpSite) => vo
           <th className={th} title={`Ventas netas del ${rotSnap.period} a precio de venta (Gs)`}>Ventas Gs</th>
           <th className={th} title="Materiales con stock en rotación Alta o Normal">Rotan</th>
           <th className={th} title="Materiales con stock que no vendieron en el período">Sin ventas</th>
-          <th className={th} title="Vendieron y hoy no tienen stock">Agotados</th>
+          <th className={th} title="Vendieron y hoy no tienen stock">Sin stock</th>
           <th className={`${th} !text-amber-800`} title="Exceso sobre 90 días a precio de venta (Gs)">Sobrestock Gs</th>
           <th className={`${th} !text-amber-800`} title="Días de venta que representa el sobrestock">Equivale a</th>
         </>}

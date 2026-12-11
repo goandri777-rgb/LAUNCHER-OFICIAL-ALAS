@@ -127,7 +127,7 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
               {kpi('Ventas', rs.sales ? gs(rs.sales) : 'Sin ventas', rs.sales ? `${pct(rs.sales, allSales)} de ALAS` : rotSnap?.period ? `del ${rotSnap.period}` : undefined, rs.sales ? 'text-brand-800' : 'text-ink-400')}
               {sh && kpi('Rotan', pct(rs.by.ALTA + rs.by.NORMAL, sh.t), 'alta y normal')}
               {sh && kpi('Sin ventas', pct(rs.by['SIN VENTAS'], sh.t), `${n0(rs.by['SIN VENTAS'])} materiales`)}
-              {kpi('Agotados', n0(rs.by.QUIEBRE), 'vendieron y no tienen stock', rs.by.QUIEBRE ? 'text-red-600' : 'text-brand-800')}
+              {kpi('Sin stock', n0(rs.by.QUIEBRE), 'vendieron y no tienen stock', rs.by.QUIEBRE ? 'text-red-600' : 'text-brand-800')}
               {rs.excessValue > 0 && kpi('Sobrestock', gs(rs.excessValue), eqd !== null ? `${n0(rs.by.BAJA)} mat. · equivale a ${n0(eqd)} días de venta` : `${n0(rs.by.BAJA)} materiales`, 'text-amber-700')}
             </> : <>
               {sum.withMin > 0 && kpi('Bajo mínimo', n0(sum.below), `de ${n0(sum.withMin)} con mínimo`, sum.below ? 'text-red-600' : 'text-brand-800')}
@@ -185,7 +185,7 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
             {pageList(pg, pages).map((p, i) => p < 0 ? <span key={'e' + i} className="px-1 text-ink-300">…</span>
               : <button key={p} onClick={() => setPage(p)} className={`grid h-8 min-w-8 place-items-center rounded-lg px-2 text-[12px] font-bold transition active:scale-95 ${p === pg ? 'bg-brand-600 text-white shadow-pill' : 'text-ink-600 hover:bg-brand-50 hover:text-brand-700'}`}>{p + 1}</button>)}
           </div>
-          <span>Mostrando <b className="text-ink-800">{list.length ? pg * PER + 1 : 0}–{Math.min(list.length, pg * PER + PER)}</b> de <b className="text-ink-800">{n0(list.length)}</b> {rf === 'QUIEBRE' ? 'materiales agotados' : 'filas'}{unitTotal && <> · libre utilización en {unitTotal.unit}: <b className="text-ink-800">{qty(unitTotal.free)}</b></>}</span>
+          <span>Mostrando <b className="text-ink-800">{list.length ? pg * PER + 1 : 0}–{Math.min(list.length, pg * PER + PER)}</b> de <b className="text-ink-800">{n0(list.length)}</b> {rf === 'QUIEBRE' ? 'materiales sin stock' : 'filas'}{unitTotal && <> · libre utilización en {unitTotal.unit}: <b className="text-ink-800">{qty(unitTotal.free)}</b></>}</span>
         </div>
       </>}
     </div>

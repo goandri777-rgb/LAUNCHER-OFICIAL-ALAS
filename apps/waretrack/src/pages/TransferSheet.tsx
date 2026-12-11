@@ -67,7 +67,7 @@ export function TransferSheet({ initial = 30, route: route0 = null, onClose }: {
       <div data-in className="flex justify-center px-6 pt-4">
         <div className="flex divide-x divide-ink-100 rounded-2xl ring-1 ring-ink-200/80">
           {kpi('Traslados', n0(list.length), `para cubrir ${hz === 7 ? 'una semana' : 'un mes'} de venta`)}
-          {kpi('Agotados que se reponen', n0(agot), 'hoy sin stock en destino', agot ? 'text-red-600' : 'text-brand-800')}
+          {kpi('Sin stock que se reponen', n0(agot), 'hoy sin stock en destino', agot ? 'text-red-600' : 'text-brand-800')}
           {kpi('Valor', gs(value), 'a precio de venta')}
         </div>
       </div>
@@ -93,7 +93,7 @@ export function TransferSheet({ initial = 30, route: route0 = null, onClose }: {
                 <span className="ml-1.5 text-[10.5px] text-ink-400">{x.fromRot === 'SIN VENTAS' ? 'no vendió' : 'le sobra'}</span></td>
               <td className="whitespace-nowrap px-3 py-2.5"><span className="inline-flex items-center gap-1 rounded-md bg-brand-50 px-1.5 py-0.5 text-[11px] font-semibold text-brand-700 ring-1 ring-brand-100"><ArrowRight size={11} />{site(x.to)}</span></td>
               <td className="whitespace-nowrap px-3 py-2.5 text-right"><span className="font-semibold tabular-nums text-brand-800">{n0(x.qty)}</span> <span className="text-[11px] text-ink-400">{x.unit}</span></td>
-              <td className="whitespace-nowrap px-3 py-2.5">{x.toRot === 'QUIEBRE' ? <span className="rounded-md bg-red-50 px-1.5 py-0.5 text-[11px] font-bold text-red-700 ring-1 ring-red-200">Agotado</span> : <span className="text-amber-700">{days(x.toCoverage)}</span>}</td>
+              <td className="whitespace-nowrap px-3 py-2.5">{x.toRot === 'QUIEBRE' ? <span className="rounded-md bg-red-50 px-1.5 py-0.5 text-[11px] font-bold text-red-700 ring-1 ring-red-200">Sin stock</span> : <span className="text-amber-700">{days(x.toCoverage)}</span>}</td>
               <td className="whitespace-nowrap px-3 py-2.5"><span className="font-semibold text-emerald-700">{days(x.after)}</span></td>
               <td className="whitespace-nowrap py-2.5 pl-3 pr-6 text-right tabular-nums text-ink-600">{gs(x.value)}</td>
             </tr>)}

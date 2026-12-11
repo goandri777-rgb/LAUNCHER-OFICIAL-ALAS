@@ -3,8 +3,8 @@ import { StockSheet, type SheetCtl } from './StockSheet';
 import { ErpStockSheet } from './ErpStockSheet';
 import { TransferSheet } from './TransferSheet';
 import { ERP_SITES, erpCodes, erpRowsOf, erpSummary, siteOfCode, useErpStock, type ErpSite, type ErpView } from '../data/erpStock';
-import { SUG_HORIZONS, transferSuggestions } from '../data/rotation';
-import { Boxes, Factory, Warehouse } from 'lucide-react';
+import { ROTS, SUG_HORIZONS, transferSuggestions, type Rot } from '../data/rotation';
+import { Factory } from 'lucide-react';
 import { planOf, propName } from '../scene/yard';
 import { Eye, EyeOff, Home, Layers3, Minus, Plus, RotateCcw, RotateCw, Truck, Forklift as ForkliftIcon, ArrowRight, ArrowLeft, Check, MapPin, DoorOpen, User as UserIcon, Sun, Moon, Clock3, Camera, Undo2, Table2 } from 'lucide-react';
 import { forgetCamView, useCamViews } from '../scene/camView';
@@ -20,7 +20,7 @@ import { Btn, StatusBadge, cov, gs, n0, n1, rot, whName, inputCls, Pill } from '
 import { useUser } from '../data/store';
 import { CLEAR, EASE, revealBlocks, Count, Enter, Meter, gsap, reduced, useGSAP, useSlidePill } from '../ui/motion';
 import { PHASE_LABEL, PHASE_TONE, inWords, opForklifts, truckSim, useSimTick } from '../scene/sim';
-import { SITES, SITE_LABEL, pct, rotShares, salesOf, useOverview } from '../ui/overview';
+import { SITES, SITE_LABEL, pct, salesOf, useOverview } from '../ui/overview';
 
 const FILTERS: StockStatus[] = ['SOBRESTOCK', 'BAJA', 'SIN_MOVIMIENTO', 'ALTA', 'CRITICO'];
 
@@ -167,7 +167,7 @@ export function MapPage({ active = true }: { active?: boolean }) {
       {/* las dos columnas centradas a lo alto, del mismo ancho y alto, letra un escalón más chica (pedido del usuario, 11 dic 2026) */}
       <div className={`${dim} pointer-events-none absolute bottom-4 left-4 top-[90px] flex flex-col justify-center transition-opacity duration-300 max-xl:hidden`} style={{ width: RAIL_W }}><div ref={rail} className={`max-h-full overflow-y-auto ${hid ? '' : 'pointer-events-auto'}`}><LeftRail onOpen={setTrf} minH={eqH} onNat={setRailNat} fill={sideNat} /></div></div>
       <div className={`${dim} pointer-events-none absolute bottom-4 right-4 top-[90px] flex w-[400px] flex-col justify-center transition-opacity duration-300 ${sheetPanel ? 'max-xl:inset-x-3 max-xl:bottom-3 max-xl:top-[58%] max-xl:w-auto max-xl:justify-end' : 'max-xl:hidden'}`}>
-      <aside ref={side} style={{ minHeight: eqH || undefined }} className={`max-h-full overflow-y-auto rounded-2xl bg-white/95 shadow-card ring-1 ring-ink-200 ${hid ? '' : 'pointer-events-auto'}`}>
+      <aside ref={side} style={{ minHeight: eqH || undefined }} className={`flex max-h-full flex-col overflow-y-auto rounded-2xl ${sel ? "" : "justify-center"} bg-white/95 shadow-card ring-1 ring-ink-200 ${hid ? '' : 'pointer-events-auto'}`}>
         <OpenStock.Provider value={openStock}><Enter k={panelKey} from="right">
           {sel ? <Inspector k={sel} onClose={() => set({ mapSel: null })} /> : <OverviewPanel />}
         </Enter></OpenStock.Provider>
@@ -388,7 +388,7 @@ function LeftRail({ onOpen, minH = 0, onNat, fill = 0 }: { onOpen: (o: { hz: num
           <span className="shrink-0 whitespace-nowrap"><span className="text-[15px] font-light tabular-nums text-brand-800">{n0(x.qty)}</span> <span className="text-[10px] font-semibold text-ink-400">{x.unit}</span></span>
         </div>
         <div className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-ink-500"><b className="font-semibold text-ink-700">{shortOf(x.from)}</b><ArrowRight size={11} className="shrink-0 text-brand-500" /><b className="font-semibold text-ink-700">{shortOf(x.to)}</b><span className="text-ink-300">·</span>
-          {x.toRot === 'QUIEBRE' ? <span className="font-semibold text-red-600">destino agotado</span> : <span title={`Con el stock actual, ${shortOf(x.to)} cubre ${days(x.toCoverage)} de venta`}>cobertura actual {days(x.toCoverage)}</span>}</div>
+          {x.toRot === 'QUIEBRE' ? <span className="font-semibold text-red-600">destino sin stock</span> : <span title={`Con el stock actual, ${shortOf(x.to)} cubre ${days(x.toCoverage)} de venta`}>cobertura actual {days(x.toCoverage)}</span>}</div>
       </div>)}</div>
       <div ref={spacer} className="flex-1" />
       <div data-in className="mt-2.5 flex justify-center"><button onClick={() => onOpen({ hz, route: cur })} className="group flex h-9 items-center gap-1.5 rounded-[10px] bg-brand-600 px-4 text-[11.5px] font-bold text-white shadow-[0_6px_16px_rgba(13,91,131,.28)] transition hover:bg-brand-700 active:scale-95">
@@ -398,27 +398,27 @@ function LeftRail({ onOpen, minH = 0, onNat, fill = 0 }: { onOpen: (o: { hz: num
 }
 
 const pctFmt = (n: number) => `${n.toLocaleString('es-PY', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
-/** Resumen de almacenes (11 dic 2026, pedido del usuario: "me gustaba el diseño de antes, un almacén abajo de otro"):
- *  total, ventas y sobrestock arriba; una tarjeta por almacén (Central, Fábrica, Luque-Sanber) con materiales, líneas de
- *  rotación, ventas y agotados; abajo Otros almacenes. La tabla completa vive en Stock y en la tabla de cada almacén. */
+/** Resumen gerencial de almacenes (12 dic 2026, pedido del usuario: "solo información, más gerencial, porcentaje de
+ *  rotación, sin stock y sobrestock, animaciones livianas"): 4 indicadores arriba y una ficha por almacén con ventas y
+ *  tres porcentajes con su barra fina. No es interactivo (la tabla completa vive en Stock). Sin animaciones propias:
+ *  solo la entrada del panel y el conteo de los números. */
 const PANEL_ORDER: ErpSite[] = ['CEN', 'FAB', 'LSB'];
+const C_ROT = '#0D5B83', C_OUT = '#DC2626', C_EXC = '#D98A0B';
+/** porcentajes de un almacén (o de la suma): rotan y sobrestock sobre los materiales con stock; sin stock sobre los que venden */
+function shares(by: Record<Rot, number> | undefined) {
+  if (!by) return null; const stock = by.ALTA + by.NORMAL + by.BAJA + by['SIN VENTAS']; const sell = by.ALTA + by.NORMAL + by.BAJA + by.QUIEBRE;
+  return { stock, sell, rotN: by.ALTA + by.NORMAL, outN: by.QUIEBRE, excN: by.BAJA,
+    rot: stock ? (by.ALTA + by.NORMAL) / stock : 0, out: sell ? by.QUIEBRE / sell : 0, exc: stock ? by.BAJA / stock : 0 };
+}
 function OverviewPanel() {
-  const ds = useStore(s => s.ds); const set = useStore(s => s.set); const c1 = useWhCtx('CEN'), c2 = useWhCtx('LSB');
+  const ds = useStore(s => s.ds); const c1 = useWhCtx('CEN'), c2 = useWhCtx('LSB');
   const { erp, rotSnap, info } = useOverview();
-  const props = useMemo(() => planOf(ds).props ?? [], [ds]); const fab = props.find(p => p.kind === 'fabrica');
   const total = useMemo(() => new Set(SITES.flatMap(s => [...info[s].mats])).size, [info]);
   const matSum = SITES.reduce((a, s) => a + (info[s].sum?.materials ?? 0), 0);
   const salesTotal = salesOf(info);
-  /** materiales en sobrestock (rotación baja): en el mapa solo la cantidad; el monto va en Stock y en cada tabla */
-  const excessMats = SITES.reduce((a, s) => a + (info[s].rs?.by.BAJA ?? 0), 0);
   const others = useMemo(() => erpCodes(erpRowsOf(erp, 'OTROS')).length, [erp]);
   const demo = useMemo(() => Object.fromEntries(([['CEN', c1], ['LSB', c2]] as const).map(([wh, c]) => [wh, ds.products.map(p => analyze(c, p)).reduce((a, x) => a + Math.max(0, x.stock.onHand), 0)])) as Record<'CEN' | 'LSB', number>, [ds.products, c1, c2]);
-
-  const body = useRef<HTMLDivElement>(null);
-  useGSAP(() => { const el = body.current; if (!el || reduced()) return;
-    gsap.from(el.querySelectorAll('[data-in]'), { autoAlpha: 0, y: 10, duration: 0.45, ease: EASE.out, stagger: 0.05, clearProps: CLEAR });
-    gsap.from(el.querySelectorAll('[data-grow]'), { scaleX: 0, transformOrigin: '0% 50%', duration: 0.9, ease: 'expo.out', stagger: 0.04, delay: 0.2, clearProps: CLEAR }); }, { scope: body, dependencies: [!!erp, !!rotSnap] });
-  const enter = (s: ErpSite) => (s === 'FAB' ? fab && set({ mapSel: 'fab:' + fab.id }) : set({ scope: s }));
+  const all = useMemo(() => { const by = Object.fromEntries(ROTS.map(k => [k, SITES.reduce((a, s) => a + (info[s].rs?.by[k] ?? 0), 0)])) as Record<Rot, number>; return shares(by); }, [info]);
 
   if (!erp) return <div className="p-4">
     <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-400">Almacenes ALAS</div>
@@ -426,48 +426,57 @@ function OverviewPanel() {
     <p className="mt-3 rounded-xl bg-brand-50/70 px-3 py-2.5 text-[11px] text-brand-800 ring-1 ring-brand-100">Datos de ejemplo. Cargá los Excel de la carpeta STOCK en la pestaña <b>Stock</b>.</p>
   </div>;
 
-  return <div ref={body} className="p-4">
-    <div data-in className="text-center">
+  const cut = new Date(erp.loadedAt).toLocaleString('es-PY', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const cap = 'text-[9.5px] font-bold uppercase tracking-[0.12em] text-ink-400';
+  const kpi = (label: string, value: React.ReactNode, sub: string, tip: string, tone = 'text-brand-800') =>
+    <div title={tip} className="rounded-xl bg-brand-50/50 px-3 py-2.5 ring-1 ring-brand-100/70">
+      <div className={cap}>{label}</div>
+      <div className={`mt-1 truncate text-[17px] font-light leading-none tabular-nums ${tone}`}>{value}</div>
+      <div className="mt-1 truncate text-[10px] text-ink-400">{sub}</div></div>;
+  const metric = (label: string, v: number, color: string, tip: string) =>
+    <div title={tip} className="min-w-0">
+      <div className="text-[9px] font-bold uppercase tracking-[0.1em] text-ink-400">{label}</div>
+      <div className="mt-0.5 text-[13px] font-semibold leading-tight tabular-nums" style={{ color }}>{pctFmt(v * 100)}</div>
+      <div className="mt-1 h-[3px] overflow-hidden rounded-full bg-ink-100"><div className="h-full rounded-full" style={{ width: `${Math.max(v * 100, v ? 3 : 0)}%`, background: color }} /></div>
+    </div>;
+  return <div className="p-4">
+    <div className="flex items-baseline justify-between gap-2 px-0.5">
       <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-brand-700/70">Almacenes ALAS</div>
-      <div className="mt-1 flex items-baseline justify-center gap-2"><span className="text-[30px] font-light leading-none tabular-nums tracking-tight text-brand-800"><Count v={total} fmt={n0} /></span><span className="text-[11.5px] font-semibold text-ink-400">materiales en stock</span></div>
-      <div className="mt-1 text-[10.5px] text-ink-400" title={erp.fileName}>Stock cargado el {new Date(erp.loadedAt).toLocaleString('es-PY', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</div>
-      {rotSnap && <div className="mt-2.5 grid grid-cols-2 divide-x divide-ink-100 rounded-xl bg-brand-50/50 py-2 ring-1 ring-brand-100/70">
-        <div title={`Ventas netas del ${rotSnap.period} a precio de venta`}><div className="text-[9.5px] font-bold uppercase tracking-[0.12em] text-ink-400">Ventas del período</div><div className="text-[15px] font-light tabular-nums text-brand-800"><Count v={salesTotal} fmt={gs} /></div><div className="text-[10.5px] text-ink-400">{rotSnap.period}</div></div>
-        <div title="Cobertura mayor a 90 días"><div className="text-[9.5px] font-bold uppercase tracking-[0.12em] text-ink-400">Sobrestock</div><div className="text-[15px] font-light tabular-nums text-amber-700"><Count v={excessMats} fmt={n0} /> <span className="text-[11px] font-semibold text-ink-400">materiales</span></div><div className="text-[10.5px] text-ink-400">stock para más de 90 días</div></div>
+      <div className="text-[10px] tabular-nums text-ink-400" title={`Corte del stock\n${erp.fileName}`}>Corte {cut}</div>
+    </div>
+    <div className="mt-2.5 grid grid-cols-2 gap-2">
+      {kpi('Materiales en stock', <Count v={total} fmt={n0} />, all ? `Rotan ${pctFmt(all.rot * 100)}` : 'Central, Fábrica y Luque-Sanber',
+        `Materiales en stock\nCódigos distintos en Central, Fábrica y Luque-Sanber${all ? `\nRotan ${pctFmt(all.rot * 100)}: ${n0(all.rotN)} de ${n0(all.stock)} con rotación alta o normal` : ''}`)}
+      {kpi('Ventas del período', rotSnap ? <Count v={salesTotal} fmt={gs} /> : '—', rotSnap?.period ?? 'sin análisis de rotación', `Ventas del período\n${rotSnap?.period ?? ''}\nA precio de venta`)}
+      {kpi('Sin stock', all ? <Count v={all.outN} fmt={n0} /> : '—', all ? `${pctFmt(all.out * 100)} de los que venden` : '—',
+        all ? `Sin stock · ${pctFmt(all.out * 100)}\n${n0(all.outN)} de ${n0(all.sell)} materiales con ventas\nno tienen stock disponible` : 'Sin stock', all?.outN ? 'text-red-600' : 'text-brand-800')}
+      {kpi('Sobrestock', all ? <Count v={all.excN} fmt={n0} /> : '—', all ? `${pctFmt(all.exc * 100)} del stock` : '—',
+        all ? `Sobrestock · ${pctFmt(all.exc * 100)}\n${n0(all.excN)} de ${n0(all.stock)} materiales con stock\ncubren más de 90 días de venta` : 'Sobrestock', all?.excN ? 'text-amber-700' : 'text-brand-800')}
+    </div>
+
+    <div className={`${cap} mt-4 px-0.5`}>Por almacén</div>
+    <div className="mt-1.5 divide-y divide-brand-100/70 overflow-hidden rounded-xl bg-white ring-1 ring-brand-100/70">
+      {PANEL_ORDER.map(s => { const i = info[s]; const m = i.sum?.materials ?? 0; const rs = i.rs; const sh = shares(rs?.by); const noData = !rs || rs.sellers === 0 || !sh; const name = SITE_LABEL[s];
+        return <div key={s} className="px-3 py-2.5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0"><div className="truncate text-[12.5px] font-semibold text-brand-800">{name}</div>
+              <div className="text-[10px] tabular-nums text-ink-400" title={`${name}\n${n0(m)} materiales · ${pct(m, matSum)} del total`}>{n0(m)} materiales</div></div>
+            {noData ? <span className="pt-0.5 text-[11px] text-ink-400" title={'Sin datos de ventas\nEl análisis de rotación no trae ventas de este almacén'}>Sin datos de ventas</span>
+              : <div className="text-right" title={`Ventas · ${name}\n${pct(rs.sales, salesTotal)} del total del período`}>
+                <div className="text-[12.5px] font-semibold tabular-nums text-brand-800">{gs(rs.sales)}</div>
+                <div className="text-[10px] tabular-nums text-ink-400">{pct(rs.sales, salesTotal)} de las ventas</div></div>}
+          </div>
+          {!noData && sh && <div className="mt-2 grid grid-cols-3 gap-3">
+            {metric('Rotan', sh.rot, C_ROT, `Rotan · ${pctFmt(sh.rot * 100)}\n${n0(sh.rotN)} de ${n0(sh.stock)} materiales con stock\nRotación alta o normal`)}
+            {metric('Sin stock', sh.out, C_OUT, `Sin stock · ${pctFmt(sh.out * 100)}\n${n0(sh.outN)} de ${n0(sh.sell)} materiales con ventas\nsin stock disponible`)}
+            {metric('Sobrestock', sh.exc, C_EXC, `Sobrestock · ${pctFmt(sh.exc * 100)}\n${n0(sh.excN)} de ${n0(sh.stock)} materiales con stock\nmás de 90 días de cobertura`)}
+          </div>}
+        </div>; })}
+      {others > 0 && <div className="flex items-center justify-between gap-2 px-3 py-2.5" title={'Otros almacenes\nStock fuera de Central, Fábrica y Luque-Sanber'}>
+        <span className="text-[12px] font-semibold text-brand-800">Otros almacenes</span>
+        <span className="text-[11px] font-semibold tabular-nums text-brand-800">{n0(others)} <span className="font-normal text-ink-400">códigos</span></span>
       </div>}
     </div>
-
-    {/* una tarjeta baja por almacén (11 dic 2026, pedido: "más resumido y pro"): una sola barra de rotación con la
-        leyenda una vez arriba, y tres cifras: ventas, agotados y sobrestock en días de venta */}
-    <div data-in className="mt-3.5 px-1 text-[10.5px] font-bold uppercase tracking-[0.14em] text-brand-700/70">Por almacén</div>
-    <div className="mt-2 space-y-2">
-      {PANEL_ORDER.map(s => { const i = info[s]; const m = i.sum?.materials ?? 0; const rs = i.rs; const q = rs?.by.QUIEBRE ?? 0; const sh = rotShares(rs); const ex = rs?.by.BAJA ?? 0; const noData = !rs || rs.sellers === 0;
-        const cell = 'min-w-0'; const lab = 'text-[10px] font-bold uppercase tracking-[0.12em] text-ink-400'; const val = 'mt-0.5 truncate text-[13.5px] font-semibold tabular-nums';
-        return <button data-in key={s} onClick={() => enter(s)} title={`Ir a ${SITE_LABEL[s]}`} className="group block w-full rounded-xl bg-brand-50/50 px-3.5 py-3 text-left ring-1 ring-brand-100/70 transition hover:ring-brand-300 hover:shadow-[0_8px_20px_-12px_rgba(13,91,131,.45)]">
-          <div className="flex items-center gap-2">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white text-brand-600 ring-1 ring-brand-100">{s === 'FAB' ? <Factory size={17} /> : <Warehouse size={17} />}</span>
-            <div className="min-w-0 flex-1"><div className="truncate text-[13.5px] font-semibold text-brand-800">{SITE_LABEL[s]}</div>
-              <div className="truncate text-[11px] text-ink-400"><b className="font-semibold tabular-nums text-ink-600">{n0(m)}</b> materiales · {pct(m, matSum)}</div></div>
-            {/* chip de carga: qué parte de los materiales con stock rota (Alta + Normal) */}
-            {noData ? <span className="shrink-0 rounded-full bg-white px-2.5 py-1.5 text-[10.5px] font-semibold text-ink-500 ring-1 ring-ink-200" title="Sin ventas registradas en el período">Sin datos de ventas</span>
-            : sh && <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-white py-1.5 pl-2 pr-2 ring-1 ring-brand-100" title="Rotación alta y normal">
-              <span className="h-2 w-8 overflow-hidden rounded-full bg-white ring-1 ring-brand-100"><span data-grow className="block h-full rounded-full bg-brand-600" style={{ width: `${Math.max(sh.rotan * 100, sh.rotan ? 4 : 0)}%` }} /></span>
-              <span className="whitespace-nowrap text-[12px] font-semibold tabular-nums text-brand-800">{pctFmt(sh.rotan * 100)}</span><span className="text-[10px] font-bold uppercase tracking-[0.06em] text-ink-400">rotan</span></span>}
-          </div>
-          {rs && !noData && <div className="mt-2.5 grid grid-cols-[1.7fr_1fr_1fr] gap-2 border-t border-brand-100/80 pt-2">
-            <div className={cell} title={rs.sales ? `${pct(rs.sales, salesTotal)} de las ventas` : 'Sin ventas en el período'}><div className={lab}>Ventas</div><div className={`${val} ${rs.sales ? 'text-brand-800' : 'text-ink-300'}`}>{rs.sales ? gs(rs.sales) : 'sin ventas'}</div></div>
-            <div className={cell} title="Vendieron en el período y hoy no tienen stock"><div className={lab}>Agotados</div><div className={`${val} ${q ? 'text-red-600' : 'text-brand-800'}`}>{n0(q)}</div></div>
-            <div className={cell} title="Cobertura mayor a 90 días"><div className={lab}>Sobrestock</div><div className={`${val} ${ex ? 'text-amber-700' : 'text-ink-300'}`}>{ex ? <>{n0(ex)} <span className="text-[10px] font-semibold text-ink-400">mat.</span></> : '—'}</div></div>
-          </div>}
-        </button>; })}
-    </div>
-
-    {others > 0 && <button data-in onClick={() => useErpStock.getState().open('OTROS')} className="group mt-2 flex w-full items-center gap-2.5 rounded-xl bg-brand-50/50 px-3.5 py-2.5 text-left ring-1 ring-brand-100/70 transition hover:ring-brand-300 hover:shadow-[0_8px_20px_-12px_rgba(13,91,131,.45)]">
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white text-brand-600 ring-1 ring-brand-100 transition group-hover:bg-brand-600 group-hover:text-white"><Boxes size={17} /></span>
-      <span className="min-w-0 flex-1 text-[13.5px] font-semibold text-brand-800">Otros almacenes</span>
-      <span className="text-[10.5px] font-bold tabular-nums text-brand-800">{n0(others)} <span className="font-semibold text-ink-400">códigos</span></span>
-      <ArrowRight size={15} className="text-brand-600/30 transition group-hover:translate-x-0.5 group-hover:text-brand-600" />
-    </button>}
   </div>;
 }
 

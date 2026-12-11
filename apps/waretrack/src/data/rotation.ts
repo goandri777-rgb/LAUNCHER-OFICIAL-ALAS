@@ -13,14 +13,14 @@ import { erpNumber, normalize, useErpStock } from './erpStock';
 export const ROTS = ['ALTA', 'NORMAL', 'BAJA', 'SIN VENTAS', 'QUIEBRE', 'SIN STOCK'] as const;
 export type Rot = (typeof ROTS)[number];
 /** Rótulo corto para la interfaz. */
-export const ROT_LABEL: Record<Rot, string> = { ALTA: 'Alta', NORMAL: 'Normal', BAJA: 'Baja', 'SIN VENTAS': 'Sin ventas', QUIEBRE: 'Agotado', 'SIN STOCK': 'Sin stock' };
+export const ROT_LABEL: Record<Rot, string> = { ALTA: 'Alta', NORMAL: 'Normal', BAJA: 'Baja', 'SIN VENTAS': 'Sin ventas', QUIEBRE: 'Sin stock', 'SIN STOCK': 'Sin movimiento' };
 /** Qué significa cada chip (textos de la hoja Parametros del Excel). */
 export const ROT_HINT: Record<Rot, string> = {
   ALTA: 'Cobertura menor a 30 días',
   NORMAL: 'Cobertura de 30 a 90 días',
   BAJA: 'Cobertura mayor a 90 días',
   'SIN VENTAS': 'Sin ventas en el período',
-  QUIEBRE: 'Sin stock con demanda',
+  QUIEBRE: 'Con ventas en el período y sin stock',
   'SIN STOCK': 'Sin stock ni ventas',
 };
 

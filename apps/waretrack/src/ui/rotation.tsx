@@ -39,7 +39,7 @@ export function RotLegend({ className = '' }: { className?: string }) {
 /** Chip de rotación para tablas: punto de color + texto (el color nunca va solo). */
 export function RotChip({ rot }: { rot: Rot | undefined }) {
   if (!rot) return <span className="text-ink-300">—</span>;
-  if (rot === 'QUIEBRE') return <span title={ROT_HINT[rot]} className="inline-flex items-center gap-1.5 whitespace-nowrap text-[12px] font-semibold text-red-600"><AlertTriangle size={12} />Agotado</span>;
+  if (rot === 'QUIEBRE') return <span title={ROT_HINT[rot]} className="inline-flex items-center gap-1.5 whitespace-nowrap text-[12px] font-semibold text-red-600"><AlertTriangle size={12} />Sin stock</span>;
   // minimalista: punto de color + texto en tinta, sin caja (11 dic 2026)
   return <span title={ROT_HINT[rot]} className={`inline-flex items-center gap-2 whitespace-nowrap text-[12px] font-semibold ${ringed(rot) ? 'text-ink-400' : 'text-ink-700'}`}>
     <span className="h-[7px] w-[7px] shrink-0 rounded-full" style={{ background: ROT_COLOR[rot] }} />{ROT_LABEL[rot]}</span>;
