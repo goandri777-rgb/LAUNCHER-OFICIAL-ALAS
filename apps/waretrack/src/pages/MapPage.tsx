@@ -3,8 +3,8 @@ import { StockSheet, type SheetCtl } from './StockSheet';
 import { ErpStockSheet } from './ErpStockSheet';
 import { TransferSheet } from './TransferSheet';
 import { ERP_SITES, erpCodes, erpRowsOf, erpSummary, siteOfCode, useErpStock, type ErpSite, type ErpView } from '../data/erpStock';
-import { ROT_HINT, ROT_LABEL, SUG_HORIZONS, transferSuggestions, type Rot } from '../data/rotation';
-import { BAR_ROTS, ROT_COLOR } from '../ui/rotation';
+import { ROT_HINT, ROT_LABEL, SUG_HORIZONS, transferSuggestions } from '../data/rotation';
+import { BAR_ROTS, ROT_COLOR, RotBar } from '../ui/rotation';
 import { Boxes, Factory, Warehouse } from 'lucide-react';
 import { planOf, propName } from '../scene/yard';
 import { Eye, EyeOff, Home, Layers3, Minus, Plus, RotateCcw, RotateCw, Truck, Forklift as ForkliftIcon, ArrowRight, ArrowLeft, Check, MapPin, DoorOpen, User as UserIcon, Sun, Moon, Clock3, Camera, Undo2, Table2 } from 'lucide-react';
@@ -21,7 +21,7 @@ import { Btn, StatusBadge, cov, gs, n0, n1, rot, whName, inputCls, Pill } from '
 import { useUser } from '../data/store';
 import { CLEAR, EASE, revealBlocks, Count, Enter, Meter, gsap, reduced, useGSAP, useSlidePill } from '../ui/motion';
 import { PHASE_LABEL, PHASE_TONE, inWords, opForklifts, truckSim, useSimTick } from '../scene/sim';
-import { SITES, SITE_LABEL, eqDays, pct, salesOf, useOverview } from '../ui/overview';
+import { SITES, SITE_LABEL, eqDays, pct, rotShares, salesOf, useOverview } from '../ui/overview';
 
 const FILTERS: StockStatus[] = ['SOBRESTOCK', 'BAJA', 'SIN_MOVIMIENTO', 'ALTA', 'CRITICO'];
 
@@ -378,7 +378,7 @@ function LeftRail({ onOpen, minH = 0, onNat }: { onOpen: (o: { hz: number; route
       </div>}
     </div>
     {sugs.length ? <>
-      <div data-in className="mt-2.5 divide-y divide-ink-100 rounded-xl bg-white ring-1 ring-ink-200/80">{shown.slice(0, 8).map(x => <div data-row key={x.material + x.from + x.to} className="px-3 py-2">
+      <div data-in className="mt-2.5 divide-y divide-ink-100 rounded-xl bg-white ring-1 ring-ink-200/80">{shown.slice(0, 6).map(x => <div data-row key={x.material + x.from + x.to} className="px-3 py-2">
         <div className="flex items-baseline gap-3">
           <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-brand-800" title={`${x.material} · ${x.description}`}>{x.description}</span>
           <span className="shrink-0 whitespace-nowrap"><span className="text-[15px] font-light tabular-nums text-brand-800">{n0(x.qty)}</span> <span className="text-[10px] font-semibold text-ink-400">{x.unit}</span></span>
@@ -394,18 +394,6 @@ function LeftRail({ onOpen, minH = 0, onNat }: { onOpen: (o: { hz: number; route
 }
 
 const pctFmt = (n: number) => `${n.toLocaleString('es-PY', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
-const rotFill = (k: Rot) => (k === 'SIN VENTAS' ? '#C3CFDC' : ROT_COLOR[k]);
-/** líneas de carga por rotación (Alta · Normal · Baja · Sin ventas) en porcentaje de materiales */
-function RotLines({ by }: { by: Record<Rot, number> }) {
-  const t = BAR_ROTS.reduce((a, k) => a + (by[k] ?? 0), 0); if (!t) return null;
-  return <div className="space-y-1">{BAR_ROTS.map(k => { const v = by[k] ?? 0, f = v / t;
-    return <div key={k} title={`${n0(v)} materiales · ${ROT_HINT[k]}`} className="grid grid-cols-[70px_1fr_44px] items-center gap-2 text-[10.5px]">
-      <span className="flex items-center gap-1.5 whitespace-nowrap font-medium text-ink-500"><span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: rotFill(k) }} />{ROT_LABEL[k]}</span>
-      <span className="h-1.5 overflow-hidden rounded-full bg-ink-100"><span data-grow className="block h-full rounded-full" style={{ width: `${Math.max(f * 100, v ? 1.5 : 0)}%`, background: rotFill(k) }} /></span>
-      <b className="text-right font-semibold tabular-nums text-brand-800"><Count v={f * 100} fmt={pctFmt} /></b>
-    </div>; })}</div>;
-}
-
 /** Resumen de almacenes (11 dic 2026, pedido del usuario: "me gustaba el diseño de antes, un almacén abajo de otro"):
  *  total, ventas y sobrestock arriba; una tarjeta por almacén (Central, Fábrica, Luque-Sanber) con materiales, líneas de
  *  rotación, ventas y agotados; abajo Otros almacenes. La tabla completa vive en Stock y en la tabla de cada almacén. */
@@ -444,24 +432,33 @@ function OverviewPanel() {
       </div>}
     </div>
 
-    <div className="mt-2.5 space-y-2">
-      {PANEL_ORDER.map(s => { const i = info[s]; const m = i.sum?.materials ?? 0; const rs = i.rs; const q = rs?.by.QUIEBRE ?? 0;
-        return <button data-in key={s} onClick={() => enter(s)} title={`Ir a ${SITE_LABEL[s]}`} className="group block w-full rounded-xl bg-white px-3 py-2.5 text-left ring-1 ring-ink-200/80 transition hover:ring-brand-300 hover:shadow-[0_8px_20px_-12px_rgba(13,91,131,.45)]">
+    {/* una tarjeta baja por almacén (11 dic 2026, pedido: "más resumido y pro"): una sola barra de rotación con la
+        leyenda una vez arriba, y tres cifras: ventas, agotados y sobrestock en días de venta */}
+    <div data-in className="mt-3 flex items-center justify-between px-1">
+      <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-brand-700/70">Por almacén</span>
+      <span className="flex items-center gap-2.5">{BAR_ROTS.map(k => <span key={k} title={ROT_HINT[k]} className="flex items-center gap-1 text-[10px] font-medium text-ink-500"><i className={`h-1.5 w-1.5 rounded-full ${k === 'SIN VENTAS' ? 'ring-1 ring-inset ring-ink-300' : ''}`} style={{ background: ROT_COLOR[k] }} />{ROT_LABEL[k]}</span>)}</span>
+    </div>
+    <div className="mt-1.5 space-y-1.5">
+      {PANEL_ORDER.map(s => { const i = info[s]; const m = i.sum?.materials ?? 0; const rs = i.rs; const q = rs?.by.QUIEBRE ?? 0; const sh = rotShares(rs); const d = eqDays(rs?.excessValue ?? 0, rs?.sales ?? 0, pd);
+        const cell = 'min-w-0'; const lab = 'text-[9px] font-bold uppercase tracking-[0.12em] text-ink-400'; const val = 'truncate text-[12.5px] font-semibold tabular-nums';
+        return <button data-in key={s} onClick={() => enter(s)} title={`Ir a ${SITE_LABEL[s]}`} className="group block w-full rounded-xl bg-white px-3 py-2 text-left ring-1 ring-ink-200/80 transition hover:ring-brand-300 hover:shadow-[0_8px_20px_-12px_rgba(13,91,131,.45)]">
           <div className="flex items-center gap-2">
             <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-600 ring-1 ring-brand-100">{s === 'FAB' ? <Factory size={14} /> : <Warehouse size={14} />}</span>
             <div className="min-w-0 flex-1"><div className="truncate text-[13px] font-semibold text-brand-800">{SITE_LABEL[s]}</div>
               <div className="truncate text-[10.5px] text-ink-400"><b className="font-semibold tabular-nums text-ink-600">{n0(m)}</b> materiales · {pct(m, matSum)}</div></div>
+            {sh && <span className="shrink-0 whitespace-nowrap" title="Materiales con stock que rotan (Alta + Normal)"><span className="text-[15px] font-light tabular-nums text-brand-800">{pctFmt(sh.rotan * 100)}</span> <span className="text-[9px] font-bold uppercase tracking-[0.12em] text-ink-400">rotan</span></span>}
             <ArrowRight size={15} className="shrink-0 text-brand-600/30 transition group-hover:translate-x-0.5 group-hover:text-brand-600" />
           </div>
-          {rs && <div className="mt-2"><RotLines by={rs.by} /></div>}
-          {rs && <div className="mt-2 flex items-baseline justify-between gap-3 border-t border-ink-100 pt-1.5 text-[11px] text-ink-400">
-            <span className="truncate">Ventas <b className={`text-[12.5px] font-semibold tabular-nums ${rs.sales ? 'text-brand-800' : 'text-ink-400'}`}>{rs.sales ? gs(rs.sales) : 'sin ventas'}</b>{rs.sales ? <span> · {pct(rs.sales, salesTotal)}</span> : null}</span>
-            <span className="shrink-0" title="Vendieron en el período y hoy no tienen stock">Agotados <b className={`text-[12.5px] font-semibold tabular-nums ${q ? 'text-red-600' : 'text-brand-800'}`}>{n0(q)}</b></span>
+          {rs && <RotBar by={rs.by} legend={false} className="mt-1.5" />}
+          {rs && <div className="mt-1.5 grid grid-cols-[1.7fr_1fr_1fr] gap-2">
+            <div className={cell} title={rs.sales ? `${pct(rs.sales, salesTotal)} de las ventas` : 'Sin ventas en el período'}><div className={lab}>Ventas</div><div className={`${val} ${rs.sales ? 'text-brand-800' : 'text-ink-300'}`}>{rs.sales ? gs(rs.sales) : 'sin ventas'}</div></div>
+            <div className={cell} title="Vendieron en el período y hoy no tienen stock"><div className={lab}>Agotados</div><div className={`${val} ${q ? 'text-red-600' : 'text-brand-800'}`}>{n0(q)}</div></div>
+            <div className={cell} title={rs.excessValue ? `${gs(rs.excessValue)} en stock que cubre más de 90 días` : undefined}><div className={lab}>Sobrestock</div><div className={`${val} ${d === null ? 'text-ink-300' : 'text-amber-700'}`}>{d === null ? '—' : `${n0(d)} días`}</div></div>
           </div>}
         </button>; })}
     </div>
 
-    {others > 0 && <button data-in onClick={() => useErpStock.getState().open('OTROS')} className="group mt-2 flex w-full items-center gap-2.5 rounded-xl bg-white px-3 py-2.5 text-left ring-1 ring-ink-200/80 transition hover:ring-brand-300 hover:shadow-[0_8px_20px_-12px_rgba(13,91,131,.45)]">
+    {others > 0 && <button data-in onClick={() => useErpStock.getState().open('OTROS')} className="group mt-1.5 flex w-full items-center gap-2.5 rounded-xl bg-white px-3 py-2 text-left ring-1 ring-ink-200/80 transition hover:ring-brand-300 hover:shadow-[0_8px_20px_-12px_rgba(13,91,131,.45)]">
       <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-600 ring-1 ring-brand-100 transition group-hover:bg-brand-600 group-hover:text-white"><Boxes size={14} /></span>
       <span className="min-w-0 flex-1 text-[13px] font-semibold text-brand-800">Otros almacenes</span>
       <span className="text-[11.5px] font-bold tabular-nums text-brand-800">{n0(others)} <span className="font-semibold text-ink-400">códigos</span></span>
