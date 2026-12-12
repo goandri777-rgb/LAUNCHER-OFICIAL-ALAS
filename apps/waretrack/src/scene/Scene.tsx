@@ -1001,17 +1001,17 @@ function CameraRig({ cmd, home, onSave, panel = 0, left = 0, bottom = 0, top = 0
   };
   const place = (c: OC, tgt: THREE.Vector3, dir: THREE.Vector3, z: number) => { const d = distOf(z); c.target.copy(tgt); cam.position.copy(tgt).addScaledVector(dir, d); fit(d); c.update(); };
   /** dirTo: ángulo final de la cámara (el botón de inicio vuelve siempre al ángulo estándar, aunque el usuario la haya girado o inclinado) */
-  const go = (to: () => THREE.Vector3, z1: number, dur = 1.3, rot = 0, dirTo?: THREE.Vector3, done?: () => void) => {
+  const go = (to: () => THREE.Vector3, z1: number, dur = 1.3, rot = 0, dirTo?: THREE.Vector3, done?: () => void, ease?: string, noLow = false) => {
     const c = ctl.current; if (!c) return;
     tw.current?.kill(); follow.current = null; markBusy((reduced() ? 0 : dur * 1000) + 3000); if (dur >= 1) flyUntil = performance.now() + (reduced() ? 0 : dur * 1000);
-    lowRes(dur >= 1 && !reduced());
+    lowRes(dur >= 1 && !reduced() && !noLow);
     const from = c.target.clone(); const z0 = zoomNow(); const dir0 = cam.position.clone().sub(c.target).normalize(); const st = { k: 0 };
     // giro por el camino más corto: se interpolan acimut e inclinación por separado
     const s0 = new THREE.Spherical().setFromVector3(dir0), s1 = dirTo ? new THREE.Spherical().setFromVector3(dirTo) : null;
     if (s1) { let d = s1.theta - s0.theta; d = Math.atan2(Math.sin(d), Math.cos(d)); s1.theta = s0.theta + d; }
     const sk = new THREE.Spherical(1);
     tw.current = gsap.to(st, {
-      k: 1, duration: reduced() ? 0.01 : dur, ease: rot ? 'power2.inOut' : 'power3.inOut',
+      k: 1, duration: reduced() ? 0.01 : dur, ease: ease ?? (rot ? 'power2.inOut' : 'power3.inOut'),
       onUpdate: () => {
         const k = st.k; const dir = s1 ? new THREE.Vector3().setFromSpherical(sk.set(1, s0.phi + (s1.phi - s0.phi) * k, s0.theta + (s1.theta - s0.theta) * k)) : rot ? dir0.clone().applyAxisAngle(Y_AXIS, rot * k) : dir0;
         place(c, from.clone().lerp(to(), k), dir, z0 * Math.pow(z1 / z0, k)); invalidate(); // zoom en escala logarítmica
@@ -1025,7 +1025,11 @@ function CameraRig({ cmd, home, onSave, panel = 0, left = 0, bottom = 0, top = 0
   useEffect(() => {
     const c = ctl.current; if (!c) return;
     if (first.current) { first.current = false; place(c, H.target.clone(), H.dir ?? ISO, H.zoom); invalidate(); return; }
-    const T = H.target.clone(); go(() => T, H.zoom, 1.6, 0, H.dir ?? ISO);
+    // seleccionar un almacén / volver a la vista general (12 dic 2026: "más fluido y suave, el zoom es pesado"):
+    // vuelo más corto con ease ágil (power2 en vez de power3, que se arrastraba). Se mantiene el modo liviano durante el
+    // vuelo (sin él, o a más resolución, la GT 710 baja a ~48 FPS al arrancar sobre la escena completa = se siente más pesado)
+    const zin = H.zoom > zoomNow() * 1.1;
+    const T = H.target.clone(); go(() => T, H.zoom, zin ? 1.05 : 1.2, 0, H.dir ?? ISO, undefined, 'power2.inOut');
   }, [H.target.x, H.target.z, H.zoom, H.dir]); // eslint-disable-line
   useEffect(() => {
     const c = ctl.current; if (!c || !cmd.n) return; const here = c.target.clone(); const z = zoomNow();
@@ -1129,7 +1133,7 @@ function Wake({ on }: { on: boolean }) { const { invalidate } = useThree(); useE
  *  completo a la vista general bajaba a ~25 FPS. */
 const LOD_IN = 2400;
 /** resolución relativa durante los vuelos largos de cámara */
-const FLY_DPR = 0.7;
+const FLY_DPR = 0.7; // resolución del vuelo: la GT 710 sostiene 60 FPS; subirlo (probado 0.82) tironeaba al arrancar sobre la escena completa
 /** memo: la escena no se vuelve a dibujar por cambios de la página que no le tocan (tabla, paneles, medidas) */
 export const WarehouseScene = memo(WarehouseSceneImpl);
 function WarehouseSceneImpl(p: SceneProps) {
