@@ -203,11 +203,12 @@ export const brickTex = (rx: number) => make(`brick${rx}`, 256, 128, (g, w, h) =
     g.fillRect(Math.round(x + ox + 2), Math.round(r * rh + 2), bw - 4, Math.round(rh - 4));
   }
 }, [rx, 1]);
-/** Piso de estudio (9 dic 2026, estilo diorama): degradé radial cálido en el centro que se funde en un celeste muy
- *  suave en los bordes, del mismo color que el fondo y la niebla. Reemplaza el piso plano grisáceo. */
+/** Piso de estudio (9 dic 2026, estilo diorama). 12 dic: el degradé tenía un centro brillante que, sobre el piso gris
+ *  vacío, se leía como un círculo raro al girar la cámara. Ahora el interior es PLANO (un solo tono) y solo se difumina
+ *  cerca del borde para fundirse con el fondo/niebla, sin mancha central. */
 export const studioFloorTex = () => make('studioFloor', 512, 512, (g, w, h) => {
   const r = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
-  r.addColorStop(0, '#F8FAFD'); r.addColorStop(0.16, '#F4F6FA'); r.addColorStop(0.42, '#EEF1F7'); r.addColorStop(1, STUDIO_EDGE);
+  r.addColorStop(0, '#EFF2F7'); r.addColorStop(0.68, '#EFF2F7'); r.addColorStop(1, STUDIO_EDGE);
   g.fillStyle = r; g.fillRect(0, 0, w, h);
 });
 export const STUDIO_EDGE = '#E7ECF5';
