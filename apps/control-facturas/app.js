@@ -568,6 +568,57 @@
       .catch(function (e) { console.error(e); if (spin) spin.kill(); if (btn) btn.classList.remove('is-busy'); toast('No se pudo refrescar', true); });
   }
 
+  /* ── Auto-mantenimiento ──
+     El tablero es un panel de monitoreo que puede quedar abierto todo el día (pantalla, pestaña).
+     boot() y renderShell() corren una sola vez, así que al cambiar la fecha (p. ej. de viernes a
+     sábado) seguía mostrando el render del día anterior. Esto re-evalúa "hoy" y baja datos frescos
+     en silencio: al cambiar el día, al volver a la pestaña y cada pocos minutos. No molesta a quien
+     está mirando un mes histórico, simulando una fecha de referencia, cargando o editando. */
+  var AUTO_REFRESH_MS = 5 * 60 * 1000;
+  var _viewingHistorical = false, _lastDayKey = null, _autoReloadAt = 0, _autoStarted = false, _autoBusy = false;
+  function autoReload() {
+    if (_autoBusy) return;
+    if (!(window.TableroDB && TableroDB.ready)) { if (D) renderShell(); return; }   // offline: al menos re-evaluar "hoy"
+    _autoBusy = true;
+    Promise.all([TableroDB.pullFeriados(), TableroDB.pullSnapshot(), TableroDB.listMonths(), cargarMT()])
+      .then(function (res) {
+        holidays = (res[0] || []).map(function (r) { return { date: r.fecha, name: r.descripcion || '' }; });
+        availableMonths = res[2] || [];
+        var snap = res[1];
+        if (snap && snap.snapshot) {
+          D = snap.snapshot; dataOrigin = 'nube'; updatedInfo = { updated_at: snap.updated_at, updated_by: snap.updated_by };
+          virtualCurrent = false; virtualCurrentBase = null; virtualCurrentInfo = null;
+          activateCurrentMonthView();   // si el mes en curso aún no tiene snapshot, lo deja en "sin datos de hoy"
+        }
+        renderShell();
+      })
+      .catch(function (e) { console.error('[Tablero] autoReload', e); if (D) renderShell(); })
+      .then(function () { _autoBusy = false; });
+  }
+  function autoMaintain() {
+    if (!D) return;
+    if (document.hidden) return;
+    if (hoyOverride) return;                    // no interrumpir una simulación de fecha
+    if (_viewingHistorical) return;             // no sacar al usuario de un mes histórico que eligió
+    if (currentView !== 'principal') return;    // solo el tablero principal
+    if (document.querySelector('.login-gate') || document.querySelector('.modal-bd')) return;
+    var dayNow = fmtHoy(new Date());
+    var dayChanged = _lastDayKey !== null && dayNow !== _lastDayKey;
+    var now = Date.now();
+    if (dayChanged || (now - _autoReloadAt >= AUTO_REFRESH_MS)) {
+      _autoReloadAt = now; _lastDayKey = dayNow;
+      autoReload();
+    }
+  }
+  function startAutoMaintain() {
+    if (_autoStarted) return; _autoStarted = true;
+    _lastDayKey = fmtHoy(new Date());
+    _autoReloadAt = Date.now();
+    setInterval(autoMaintain, 60 * 1000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) autoMaintain(); });
+    window.addEventListener('focus', autoMaintain);
+  }
+
   /* ── Chip de última actualización (última carga del Excel) ── */
   function updChipHtml() {
     if (!updatedInfo || !updatedInfo.updated_at) return '';
@@ -588,6 +639,7 @@
     if (!(window.TableroDB && TableroDB.ready)) { toast('Sin conexión para cambiar de mes', true); return; }
     TableroDB.pullSnapshotFor(m.anio, m.mes).then(function (row) {
       var dir = (m.anio * 12 + m.mes) > (D.cur_year * 12 + D.cur_month) ? 1 : -1;
+      var _rn = new Date(); _viewingHistorical = !(m.anio === _rn.getFullYear() && m.mes === _rn.getMonth() + 1);
       if (!row || !row.snapshot) {
         var now = new Date(), isVirtualMonth = virtualCurrentBase && m.anio === now.getFullYear() && m.mes === now.getMonth() + 1;
         var virtualView = isVirtualMonth ? makeVirtualCurrentSnapshot(virtualCurrentBase) : null;
@@ -1710,7 +1762,7 @@
       virtualCurrent = false; virtualCurrentBase = null; virtualCurrentInfo = null;
     }).catch(function (e) { console.error('[Tablero] boot', e); var c = cacheLoad(); if (c) { D = c; dataOrigin = 'guardado'; } })
       .then(cargarMT)
-      .then(function () { if (D) { activateCurrentMonthView(); renderShell(); } else renderEmpty(); });
+      .then(function () { if (D) { activateCurrentMonthView(); renderShell(); startAutoMaintain(); } else renderEmpty(); });
   }
 
   window.__initTablero = boot;
