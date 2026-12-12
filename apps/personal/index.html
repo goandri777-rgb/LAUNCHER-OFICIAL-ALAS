@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Vacaciones · Control de Estibadores FOX — ALAS</title>
+<title>Módulo Personal — ALAS</title>
 <link rel="icon" type="image/png" href="logo-icon.png">
 <style>
 :root{--brand:#0B5F8D;--brand-2:#0e6fa8;--ink:#0f172a;--ink-2:#475569;--line:#e2e8f0;--bg:#eef2f7;--ok:#0f766e;--warn:#b45309;--err:#b91c1c;--ease:cubic-bezier(.22,1,.36,1)}
@@ -42,13 +42,18 @@ body{font-family:Inter,"Segoe UI",system-ui,sans-serif;background:var(--bg);colo
 var API='https://fdcumrdbnrjpbfbrxqiw.supabase.co/functions/v1/modulos-datos';
 var LAUNCHER='https://launcher-tawny.vercel.app';
 var SKEY='alas.modulos.session';
+/* Orden = orden de la barra lateral. key = JSON en localStorage (apps "blob");
+   las apps con api:true (Estibadores BG) no usan localStorage: piden cada dato al servidor. */
 var APPS={
-  fox:{key:'fox-horas-v2',src:'fox/index.html',title:'Control de Estibadores FOX'},
   vacaciones:{key:'alas-vacaciones-v1',src:'vacaciones/index.html',title:'Vacaciones'},
+  fox:{key:'fox-horas-v2',src:'fox/index.html',title:'Control de Estibadores FOX'},
+  bg:{api:true,src:'bg/index.html',title:'Control de Estibadores BG'},
   horarios:{key:'alas-horarios-v1',src:'horarios/index.html',title:'Horarios Fábrica',admin:true}
 };
+var ALL_KEYS=Object.keys(APPS).map(function(a){return APPS[a].key;}).filter(Boolean);
 var isAdmin=function(u){return !!u&&/^(admin|administrador)$/i.test(String(u.role||''));};
-var st={session:null,user:null,ver:{},pending:{},timer:{},busy:0,err:false,active:'vacaciones'};
+var blob=function(a){return !!APPS[a]&&!APPS[a].api;};
+var st={session:null,user:null,ver:{},pending:{},timer:{},busy:0,err:false,active:null};
 var $=function(s){return document.querySelector(s);};
 
 function call(body,keep){
@@ -63,7 +68,7 @@ function gate(title,msg,btn){
 /* Estado de guardado: lo muestra cada app en su botón "Launcher" (barra lateral). */
 function state(a){
   var busy=st.busy>0||Object.keys(st.pending).some(function(k){return st.pending[k];});
-  var empty=!busy&&!st.err&&a&&!st.ver[a];
+  var empty=!busy&&!st.err&&a&&blob(a)&&!st.ver[a];
   return{cls:st.err?'err':busy?'busy':empty?'empty':'ok',text:(st.err?'Sin guardar · reintentando':busy?'Guardando…':empty?'Sin datos en la nube todavía':'Guardado en la nube'),user:st.user?st.user.name:''};
 }
 function sync(){
@@ -73,6 +78,19 @@ window.__alasModState=state;
 window.__alasModOpen=function(a){if(APPS[a])open(a);};
 window.__alasModApps=function(){return Object.keys(APPS);};
 window.__alasModBack=function(){flushAll();window.location.href=LAUNCHER;};
+/* Usuario y parte (alas | bg) para las apps; la autorización real la hace el servidor. */
+window.__alasModUser=function(){return st.user?{name:st.user.name,role:st.user.role,parte:st.user.parte||'alas'}:null;};
+/* Pedido a una app "api" (hoy Estibadores BG): resuelve con el dato o rechaza con {status,error}. */
+window.__alasModApi=function(op,args){
+  if(!st.session)return Promise.reject({status:401,error:'Sin sesión'});
+  st.busy++;sync();
+  return call({action:'bg',session:st.session,op:op,args:args||{}}).then(function(r){
+    st.busy--;sync();
+    if(r._status===200&&r.ok)return r.data;
+    if(r._status===401){sessionStorage.removeItem(SKEY);banner('La sesión venció. Volvé a entrar desde el launcher.','Ir al launcher',function(){location.href=LAUNCHER;});}
+    throw{status:r._status,error:r.error||'No se pudo completar la operación'};
+  },function(){st.busy--;sync();throw{status:0,error:'Sin conexión con el servidor. Revisá la red e intentá de nuevo.'};});
+};
 function banner(txt,btn,fn){$('#bannerTxt').textContent=txt;$('#bannerBtn').textContent=btn;$('#bannerBtn').onclick=fn;$('#banner').hidden=false;}
 
 /* ── 1. Sesión: token del launcher → sesión propia de 10 h ── */
@@ -86,12 +104,16 @@ function start(){
       return saved;})
     :Promise.resolve(saved);
   p.then(function(s){
-    if(!s){Object.keys(APPS).forEach(function(a){localStorage.removeItem(APPS[a].key);localStorage.removeItem(APPS[a].key+'-anterior');});
-      if(!$('#gateBtn'))gate('Entrá desde el launcher','Para abrir Vacaciones y Control de Estibadores FOX, ingresá desde el launcher ALAS con tu usuario.','Ir al launcher');return;}
+    if(!s){ALL_KEYS.forEach(function(k){localStorage.removeItem(k);localStorage.removeItem(k+'-anterior');});
+      if(!$('#gateBtn'))gate('Entrá desde el launcher','Para abrir el Módulo Personal, ingresá desde el launcher ALAS con tu usuario.','Ir al launcher');return;}
     st.session=s.session;st.user=s.user;
-    /* Horarios: solo rol admin (la Edge Function también lo rechaza). */
-    Object.keys(APPS).forEach(function(a){if(APPS[a].admin&&!isAdmin(st.user))delete APPS[a];});
-    if(!APPS.horarios)localStorage.removeItem('alas-horarios-v1');
+    /* Apps habilitadas: las decide el servidor al entrar (rol + permisos del launcher) y las vuelve
+       a exigir en cada pedido. Sesiones viejas sin lista: lo que habilitaban antes (sin BG). */
+    var ok=Array.isArray(st.user.apps)?st.user.apps:['vacaciones','fox'].concat(isAdmin(st.user)?['horarios']:[]);
+    Object.keys(APPS).forEach(function(a){if(ok.indexOf(a)<0||(APPS[a].admin&&!isAdmin(st.user)))delete APPS[a];});
+    /* En este navegador no queda nada de las apps que este usuario no puede ver (PC compartida). */
+    ALL_KEYS.forEach(function(k){if(!Object.keys(APPS).some(function(a){return APPS[a].key===k;})){localStorage.removeItem(k);localStorage.removeItem(k+'-anterior');}});
+    if(!Object.keys(APPS).length){gate('Sin permiso','Tu usuario no tiene habilitado ningún apartado de este módulo.','Volver al launcher');return;}
     return loadAll();
   }).catch(function(){gate('Sin conexión','No se pudo conectar con el servidor. Revisá la conexión e intentá de nuevo.','Reintentar');$('#gateBtn').onclick=function(){location.reload();};});
 }
@@ -99,7 +121,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return
 
 /* ── 2. Bajar los datos ANTES de abrir las apps (leen localStorage al arrancar) ── */
 function loadAll(){
-  return Promise.all(Object.keys(APPS).map(function(a){
+  return Promise.all(Object.keys(APPS).filter(blob).map(function(a){
     return call({action:'load',session:st.session,app:a}).then(function(r){
       if(r._status===401)throw{auth:true};
       /* Horarios es opcional: si el servidor todavía no lo tiene habilitado, se oculta sin trabar lo demás. */
@@ -112,7 +134,7 @@ function loadAll(){
     });
   })).then(function(){
     $('#gate').hidden=true;
-    var h=location.hash.slice(1);open(APPS[h]?h:'vacaciones');sync();
+    var h=location.hash.slice(1);open(APPS[h]?h:Object.keys(APPS)[0]);sync();
   }).catch(function(e){
     if(e&&e.auth){sessionStorage.removeItem(SKEY);gate('Sesión vencida','Volvé a entrar desde el launcher.','Ir al launcher');return;}
     gate('No se pudieron cargar los datos','Puede que la base todavía no esté configurada. Avisá a IT.','Reintentar');$('#gateBtn').onclick=function(){location.reload();};
@@ -134,7 +156,7 @@ function open(a){
    también los cambios de la otra. */
 window.__alasModSync=function(k,v){
   if(!st.session||typeof v!=='string')return;
-  Object.keys(APPS).forEach(function(a){if(k===APPS[a].key)queue(a,v);});
+  Object.keys(APPS).forEach(function(a){if(blob(a)&&k===APPS[a].key)queue(a,v);});
 };
 function queue(a,raw,delay){
   st.pending[a]=raw;sync();clearTimeout(st.timer[a]);
