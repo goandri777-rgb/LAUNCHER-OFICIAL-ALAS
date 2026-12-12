@@ -608,6 +608,8 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--alas-bg);color:va
 .tbd .p2-t__v{font-family:'Sora',sans-serif;font-size:19px;font-weight:800;color:var(--alas-text-1);letter-spacing:-.4px;white-space:nowrap;margin-top:2px}
 .tbd .p2-t__s{font-size:12px;font-weight:600;color:var(--gris);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tbd .p2-t small{font-size:11px;font-weight:600;color:var(--gris);line-height:1.35}
+.tbd .p2-t small.dual{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbd .p2-t small.dual .alt{color:var(--azul-2);font-weight:800}
 .tbd .p2-c{flex:none;display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font-style:normal;font-size:11px;font-weight:800;white-space:nowrap;background:#F1F5F9;color:#475569}
 .tbd .p2-c.ok{background:#DCFCE7;color:#15803D}.tbd .p2-c.warn{background:#FEF3C7;color:#B45309}.tbd .p2-c.bad{background:#FEE2E2;color:#B91C1C}
 .tbd .p2-tbar{position:relative;height:6px;border-radius:99px;background:#EEF2F7;margin:4px 0 2px}
