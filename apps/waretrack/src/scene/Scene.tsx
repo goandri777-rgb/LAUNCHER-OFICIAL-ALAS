@@ -1063,7 +1063,7 @@ function CameraRig({ cmd, home, onSave, panel = 0, left = 0, bottom = 0, top = 0
     }
   });
   return <OrbitControls ref={ctl as never} onStart={() => { tw.current?.kill(); tw.current = null; flyUntil = 0; lowRes(false); follow.current = null; markBusy(3000); }} onEnd={() => markBusy(2000)} onChange={() => { const c = ctl.current; if (c && !tw.current) fit(cam.position.distanceTo(c.target)); }}
-    makeDefault enableDamping dampingFactor={0.09} minPolarAngle={0.4} maxPolarAngle={1.12} minDistance={distOf(H.zoom * 7)} maxDistance={distOf(H.zoom * 0.35)} screenSpacePanning />;
+    makeDefault enableDamping dampingFactor={0.06} rotateSpeed={0.82} zoomSpeed={0.8} panSpeed={0.85} minPolarAngle={0.4} maxPolarAngle={1.12} minDistance={distOf(H.zoom * 7)} maxDistance={distOf(H.zoom * 0.35)} screenSpacePanning />;
 }
 
 /** Al volver a la sección del mapa: un cuadro nuevo enseguida (en modo "demand" no se dibuja solo). */
