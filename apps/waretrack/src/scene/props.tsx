@@ -23,8 +23,7 @@ import { factoryStock } from '../domain/factory';
 import { erpRowsOf, useErpStock } from '../data/erpStock';
 import { useSitePcts } from '../ui/overview';
 import { blueWallTex, brickTex, metalRoofTex, whiteWallTex } from './textures';
-import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { create } from 'zustand';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import { CROSS, DOCK_GAP, END_IN, K, ROAD_Z, TOY, enclosure, factoryApron, mainProf, propLevel, propName, propRot, rounded, siteGeo, toLocal, toWorld, wallGaps } from './yard';
 import { DockCanopy, GableRoof, PITCH, Ribs, WaterTower } from './architecture';
 import { TOY_FAB, TOY_ON, TOY_R, TP } from './toyTheme';
@@ -44,7 +43,6 @@ export function Props({ plan, pins = false, mode = 'real', ds, onSelect, selecte
     {enc && <mesh position={[(enc.x0 + enc.x1) / 2, 0.006, (enc.z0 + enc.z1) / 2]} rotation={[-Math.PI / 2, 0, 0]} scale={[enc.x1 - enc.x0, enc.z1 - enc.z0, 1]} receiveShadow userData={{ noMerge: true }}>
       <planeGeometry args={[1, 1]} /><meshLambertMaterial color="#DCDFE4" />
     </mesh>}
-    <OpenFab id={selected?.startsWith('fab:') ? selected.slice(4) : null} />
     <PropsBatch ps={ps} plan={plan} live={mode === 'demo' && !!ds} />
     {ps.filter(p => p.kind === 'fabrica').map(p => <group key={'v' + p.id} position={[p.x, 0, p.z]} rotation={[0, propRot(p, plan), 0]}><FleetOf p={p} plan={plan} mode={mode} ds={ds} />
       {pins && <FactoryPin p={p} mode={mode} name={propName(p, ps).replace('Almacén de fábrica', 'Fábrica')} onClick={onSelect ? () => onSelect('fab:' + p.id) : undefined} />}</group>)}
@@ -58,17 +56,14 @@ export function Props({ plan, pins = false, mode = 'real', ds, onSelect, selecte
 const PropsBatch = memo(function PropsBatch({ ps, plan, live }: { ps: PlanProp[]; plan: SitePlan; live: boolean }) {
   return <Batch>{[...ps].sort((a, b) => Number(b.kind === 'pasto') - Number(a.kind === 'pasto')).map(p => (
       <group key={p.id} position={[p.x, 0, p.z]} rotation={[0, propRot(p, plan), 0]}>
-        {p.kind === 'corporativo' ? <Corporate w={p.w} d={p.d} /> : p.kind === 'fabrica' ? <Factory w={p.w} d={p.d} lv={propLevel(p)} live={live} fid={p.id} /> : p.kind === 'pasto' ? <Grass w={p.w} d={p.d} /> : p.kind === 'tanque' ? <WaterTower p={[0, 0, 0]} /> : p.kind === 'bobinas' ? <Coils w={p.w} d={p.d} /> : p.kind === 'camiones' ? <ParkedTrucks w={p.w} d={p.d} /> : <Wall p={p} plan={plan} />}
+        {p.kind === 'corporativo' ? <Corporate w={p.w} d={p.d} /> : p.kind === 'fabrica' ? <Factory w={p.w} d={p.d} lv={propLevel(p)} live={live} /> : p.kind === 'pasto' ? <Grass w={p.w} d={p.d} /> : p.kind === 'tanque' ? <WaterTower p={[0, 0, 0]} /> : p.kind === 'bobinas' ? <Coils w={p.w} d={p.d} /> : p.kind === 'camiones' ? <ParkedTrucks w={p.w} d={p.d} /> : <Wall p={p} plan={plan} />}
       </group>))}
     </Batch>;
 });
-/** fábrica abierta (sin techo, se ve adentro). Va aparte del bloque fusionado (12 dic 2026): pasarlo como prop redibujaba
- *  todo el predio al entrar a la fábrica (~60 ms en el clic); ahora solo cambia la visibilidad del techo */
-const useOpenFab = create<{ id: string | null }>(() => ({ id: null }));
-function OpenFab({ id }: { id: string | null }) { useLayoutEffect(() => { useOpenFab.setState({ id }); }, [id]); return null; }
-function Roof({ fid, position, children }: { fid?: string; position?: [number, number, number]; children: React.ReactNode }) {
-  const open = useOpenFab(s => fid != null && s.id === fid);
-  return <group position={position} visible={!open} userData={{ noMerge: true }}>{children}</group>;
+/** Techo del galpón de fábrica. El usuario pidió (12 dic 2026) que el techo ya no se abra al seleccionar la fábrica:
+ *  queda siempre puesto, como Central y Luque. noMerge: va suelto para no refusionar el predio al entrar/salir. */
+function Roof({ position, children }: { position?: [number, number, number]; children: React.ReactNode }) {
+  return <group position={position} userData={{ noMerge: true }}>{children}</group>;
 }
 /** Camiones y montacargas de una fábrica (memorizado por el mismo motivo). */
 const FleetOf = memo(function FleetOf({ p, plan, mode, ds }: { p: PlanProp; plan: SitePlan; mode: 'demo' | 'real'; ds?: Dataset }) {
@@ -289,7 +284,7 @@ function Casita({ p }: { p: [number, number, number] }) {
     <Box p={[0, 1.3, D / 2 + 0.02]} s={[1.45, 0.08, 0.06]} color={SLAB} cast={false} />
   </group>;
 }
-function Factory({ w, d, lv = 0, live = false, fid }: { w: number; d: number; lv?: number; /** el portón de largos lo anima FactoryOps */ live?: boolean; /** id de la fábrica: si está seleccionada se quita el techo (ver <Roof>) */ fid?: string }) {
+function Factory({ w, d, lv = 0, live = false }: { w: number; d: number; lv?: number; /** el portón de largos lo anima FactoryOps */ live?: boolean }) {
   const L = factoryLayout(w, d, lv); const { A, bd, fz, bz, h, zw, cx0, cx1, doors, G, H1, halls, hallDoors, two, PH, HL, yOf, rx0, rx1, rz0, box, flat, lg, GW, GH, gateX, ax0, az1 } = L;
   const pfCant = usePf('cantilever-rack');
   const yardZ = fz + A / 2, x0 = -w / 2 + 1.5;
@@ -348,7 +343,7 @@ function Factory({ w, d, lv = 0, live = false, fid }: { w: number; d: number; lv
           {/* ventanales altos a los costados (luz natural del galpón) */}
           {!flush && <>
             {[-1, 1].map(s => <Box key={'cl' + s} p={[s * (hw / 2 + 0.17), h - 2.2, 0]} s={[0.06, 1.1, Math.max(2, bd - 5)]} color="#C3C9D1" cast={false} />)}
-            <Roof fid={fid}><Batch><GableRoof w={hw} d={bd} h={h} toy={TOY_FAB} /></Batch></Roof>
+            <Roof><Batch><GableRoof w={hw} d={bd} h={h} toy={TOY_FAB} /></Batch></Roof>
           </>}
           {flush && (() => { // fábrica 2: un solo galpón hasta la calle (pedido del usuario: que se vea unido), con un solo techo
             // que cubre también la entrada: la rampa sube bajo techo hasta el portón, como una bahía de carga cubierta
@@ -362,7 +357,7 @@ function Factory({ w, d, lv = 0, live = false, fid }: { w: number; d: number; lv
               <Box p={[hw / 2 + 0.17, h - 2.2, zc]} s={[0.06, 1.1, D2 - 5]} color="#C3C9D1" cast={false} />
               <Box p={[-hw / 2 - 0.17, h - 2.2, 0]} s={[0.06, 1.1, Math.max(2, bd - 5)]} color="#C3C9D1" cast={false} />
               <Box p={[xa + aw / 2, h - 2.2, zf + 0.17]} s={[Math.max(2, aw - 6), 1.1, 0.06]} color="#C3C9D1" cast={false} />
-              <Roof fid={fid} position={[0, 0, zc]}><Batch><SplitRoof w={hw} d={D2} h={h} xa={xa} zt={bd / 2 - zc} /></Batch></Roof>
+              <Roof position={[0, 0, zc]}><Batch><SplitRoof w={hw} d={D2} h={h} xa={xa} zt={bd / 2 - zc} /></Batch></Roof>
             </>; })()}
           {ds.length > 0 && (() => { const a = Math.min(ds[0] - 2.6, lg && ds.includes(doors[lg.i]) ? lg.x - lg.HO - 0.2 : Infinity), b = ds[ds.length - 1] + 2.6;
             return <group position={[(a + b) / 2 - hx, 0, 0]}><DockCanopy w={b - a} d={bd} h={h} toy={TOY_FAB} /></group>; })()}
