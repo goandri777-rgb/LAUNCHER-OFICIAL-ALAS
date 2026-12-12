@@ -42,6 +42,7 @@ import { apronLayout, type IBox } from './apron';
 import { CARTON_GEO, PALLET, PALLET_GEO } from './pallet';
 import { SHOW, Showroom, showroomBox, showroomH } from './showroom';
 import { DayNight, StreetLamps, envIntensity, useIsNight } from './night';
+import { MotionBlurPass } from './motionBlur';
 import { Props, RAMP_MAT, rampGeo } from './props';
 import { saveCamView, useCamViews, type CamView } from './camView';
 import { gsap, Pop, reduced } from '../ui/motion';
@@ -1233,7 +1234,7 @@ function WarehouseSceneImpl(p: SceneProps) {
       {route && <Route r={route} />}
       <CameraRig onLowRes={setFlyLow} cmd={p.cmd} home={home} onSave={v => saveCamView(p.scope, v)} panel={p.panelRight} left={p.panelLeft} bottom={p.panelBottom} top={p.panelTop} sheet={p.panelSheet} selected={p.selected} routeFrame={routeFrame} />
       {T.post && !dbg.has('nopost') && <ComposerFit target={composerRef} dpr={flyLow ? 1 : 0} />}
-      {T.post && !dbg.has('nopost') && <EffectComposer ref={composerRef as never} multisampling={dbg.has('msaa') ? Number(dbg.get('msaa')) : T.msaa} enableNormalPass={false}>{T.smaa && !T.ao && !T.tilt && !T.fxaa && !dbg.has('nosmaa') ? <OnePass preset={SMAAPreset.HIGH} sat={TOY_ON ? 0.08 : 0.2} /> : effects}</EffectComposer>}
+      {T.post && !dbg.has('nopost') && <EffectComposer ref={composerRef as never} multisampling={dbg.has('msaa') ? Number(dbg.get('msaa')) : T.msaa} enableNormalPass={false}>{T.smaa && !T.ao && !T.tilt && !T.fxaa && !dbg.has('nosmaa') ? [<OnePass key="op" preset={SMAAPreset.HIGH} sat={TOY_ON ? 0.08 : 0.2} />, (!dbg.has('nomb') && !reduced() && <MotionBlurPass key="mb" strength={dbg.has('mb') ? Number(dbg.get('mb')) : undefined} />)].filter(Boolean) as JSX.Element[] : effects}</EffectComposer>}
       <WheelPool />
       {(import.meta.env.DEV || DEBUG_HUD) && <PerfProbe tier={T.name} />}
     </Canvas>{DEBUG_HUD && <DebugHud />}</>
