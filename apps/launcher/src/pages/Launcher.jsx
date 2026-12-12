@@ -30,6 +30,7 @@ const ROLE_LABEL = {
   registro: 'Registro',
   calendario: 'Calendario',
   acuses: 'Acuses',
+  'proveedor-bg': 'Proveedor BG',
   invitado: 'Invitado',
 }
 

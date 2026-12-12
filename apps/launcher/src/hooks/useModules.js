@@ -14,6 +14,7 @@ const RPC_TIMEOUT_MS = 8000
 const EXCLUSIVE_ROLE_MODULE = {
   calendario: 'calendario',
   acuses: 'calendario',
+  'proveedor-bg': 'estibadores-bg',
 }
 /* Vacio a proposito. Forzar la ruta de entrada hacia un apartado concreto le
    quitaba la decision a la app: el modulo calendario abria siempre en

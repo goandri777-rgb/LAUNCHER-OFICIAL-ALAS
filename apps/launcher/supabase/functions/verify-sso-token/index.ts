@@ -51,6 +51,11 @@ async function currentAccess(userId: string, adminClient: ReturnType<typeof crea
     permissions = usableModules
       .filter((module: { key: string }) => module.key === 'calendario')
       .map((module: { key: string }) => module.key)
+  } else if (profile.role === 'proveedor-bg') {
+    // Personal de la empresa BG: solo Control de Estibadores BG.
+    permissions = usableModules
+      .filter((module: { key: string }) => module.key === 'estibadores-bg')
+      .map((module: { key: string }) => module.key)
   } else {
     const { data: grants, error: grantsError } = await adminClient
       .from('permissions')

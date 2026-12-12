@@ -10,7 +10,7 @@ import { adminApi } from '../lib/adminApi'
 import { getModuleIcon } from '../data/icons'
 import { useAuth } from '../lib/AuthContext'
 
-const ROLES  = ['admin', 'supervisor', 'operador', 'registro', 'calendario', 'acuses', 'invitado']
+const ROLES  = ['admin', 'supervisor', 'operador', 'registro', 'calendario', 'acuses', 'proveedor-bg', 'invitado']
 const EASE   = [0.16, 1, 0.3, 1]
 const SPRING = { type: 'spring', stiffness: 400, damping: 30, mass: 0.5 }
 
@@ -47,7 +47,8 @@ const roleMap = {
   registro:   { bg:'rgba(13, 148, 136, 0.08)', fg:'#0d9488',   border:'rgba(13, 148, 136, 0.22)'  },
   calendario: { bg:'rgba(20, 120, 184, 0.08)', fg:'#1478b8',   border:'rgba(20, 120, 184, 0.22)'  },
   acuses:     { bg:'rgba(37, 99, 235, 0.08)',  fg:'#2563eb',   border:'rgba(37, 99, 235, 0.22)'   },
-  invitado:   { bg:'rgba(100, 116, 139, 0.06)', fg:'#64748b',   border:'rgba(100, 116, 139, 0.18)'  },
+  'proveedor-bg': { bg:'rgba(234, 88, 12, 0.08)', fg:'#c2410c', border:'rgba(234, 88, 12, 0.22)' },
+  invitado:  { bg:'rgba(100, 116, 139, 0.06)', fg:'#64748b',   border:'rgba(100, 116, 139, 0.18)'  },
 }
 
 function normalizeUsernameInput(value) {
@@ -258,7 +259,7 @@ function PermissionsModal({ user, modules, onClose, notify }) {
   const [granted, setGranted] = useState(new Set())
   const [loading, setLoading] = useState(true)
   const [saving,  setSaving]  = useState(null)
-  const exclusiveModuleKey = { calendario: 'calendario', acuses: 'calendario' }[user.role] || null
+  const exclusiveModuleKey = { calendario: 'calendario', acuses: 'calendario', 'proveedor-bg': 'estibadores-bg' }[user.role] || null
   const visibleModules = exclusiveModuleKey
     ? modules.filter(m => m.key === exclusiveModuleKey)
     : modules
@@ -439,7 +440,7 @@ function CreateUserModal({ onClose, onCreated }) {
               onFocus={e=>e.target.style.borderColor=C.borderFocus}
               onBlur={e=>e.target.style.borderColor=C.border}
             >
-              {ROLES.map(r=><option key={r} value={r} style={{textTransform:'capitalize'}}>{r}</option>)}
+              {ROLES.map(r=><option key={r} value={r} style={{textTransform:'capitalize'}}>{r === 'proveedor-bg' ? 'Proveedor BG' : r}</option>)}
             </select>
           </Field>
           {err && <p style={{color:C.red,fontSize:12,margin:0,padding:'8px 12px',background:'#fff1f2',borderRadius:8,border:'1px solid rgba(239,68,68,0.2)'}}>{err}</p>}
@@ -548,7 +549,7 @@ function EditUserModal({ user, onClose, onSaved, notify }) {
               onFocus={e=>e.target.style.borderColor=C.borderFocus}
               onBlur={e=>e.target.style.borderColor=C.border}
             >
-              {ROLES.map(r=><option key={r} value={r} style={{textTransform:'capitalize'}}>{r}</option>)}
+              {ROLES.map(r=><option key={r} value={r} style={{textTransform:'capitalize'}}>{r === 'proveedor-bg' ? 'Proveedor BG' : r}</option>)}
             </select>
           </Field>
           {err && <p style={{color:C.red,fontSize:12,margin:0,padding:'8px 12px',background:'#fff1f2',borderRadius:8,border:'1px solid rgba(239,68,68,0.2)'}}>{err}</p>}

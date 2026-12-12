@@ -48,6 +48,7 @@ const roleLabelMap = {
   registro:   'Registro',
   calendario: 'Calendario',
   acuses:     'Acuses',
+  'proveedor-bg': 'Proveedor BG',
   invitado:   'Invitado',
 }
 
