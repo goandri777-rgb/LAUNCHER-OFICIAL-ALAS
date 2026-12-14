@@ -6,6 +6,7 @@
 <title>Control de Estibadores BG · ALAS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 <style>
 :root{
   --primary:#0B5F8D;--primary-dark:#08486A;--accent:#2F6FFF;--sky:#7FB3D5;
@@ -64,7 +65,7 @@ body{min-height:100vh;overflow:hidden;font-family:Inter,system-ui,-apple-system,
 .btn:focus-visible,.chip:focus-visible,.seg2>button:focus-visible,.ctl button:focus-visible,.lnk:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 .view{display:none}.view.on{display:block;animation:vIn .35s var(--ease)}
-@keyframes vIn{from{opacity:0;transform:translateY(6px)}}
+@keyframes vIn{from{opacity:0}}
 
 /* Barra de contexto (día / período) */
 .fbar{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0 18px}
@@ -409,12 +410,33 @@ const EST={enviado:['e','Sin controlar'],completo:['c','Completó'],parcial:['p'
 const ME=PAR&&PAR.__alasModUser?PAR.__alasModUser():null;
 const ALAS=!ME||ME.parte!=='bg', BG=!ALAS;
 const S={turnos:[],personas:[],params:{parcial_pct:50},periodos:[],fecha:hoy(),dia:null,pend:null,liq:null,snap:null,desde:'',hasta:'',nf:'act',nq:'',ev:null};
-const U={view:'dia',busy:false};
+const U={view:'dia',busy:false,anim:false};
 const api=(op,args)=>PAR.__alasModApi(op,args||{});
 const turno=k=>S.turnos.find(t=>t.key===k)||{key:k,nombre:k,tarifa:0};
 const persona=id=>S.personas.find(p=>p.id===id);
 const pct=()=>+S.params.parcial_pct||0;
 const horario=t=>t.ingreso&&t.salida?hm(t.ingreso)+' a '+hm(t.salida):'';
+
+/* ── Capa de animación (GSAP) ──────────────────────────────────────────────
+   Entra SOLO al navegar entre secciones o abrir una vista; los refrescos de
+   cada minuto y las ediciones puntuales no re-animan (marearía). Respeta
+   prefers-reduced-motion y funciona igual si GSAP no cargó (no-op). */
+const RMOT=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function countUp(node){
+  const g=window.gsap,raw=node.textContent,m=raw.match(/\d[\d.]*/);if(!g||!m)return;
+  const target=+m[0].replace(/\./g,'');if(!(target>0))return;
+  const pre=raw.slice(0,m.index),suf=raw.slice(m.index+m[0].length),o={v:0};
+  g.to(o,{v:target,duration:.7,ease:'power2.out',onUpdate(){node.textContent=pre+Math.round(o.v).toLocaleString('es-PY')+suf;},onComplete(){node.textContent=raw;}});
+}
+function playIn(sel){
+  const g=window.gsap,root=$(sel);
+  if(!U.anim||RMOT||!g||!root)return;U.anim=false;
+  const blocks=root.querySelectorAll('.alert,.kpi,.hcard,.card,.panel');
+  if(blocks.length){g.killTweensOf(blocks);g.fromTo(blocks,{opacity:0,y:14},{opacity:1,y:0,duration:.5,stagger:.05,ease:'power3.out',clearProps:'opacity,transform'});}
+  const rows=root.querySelectorAll('tbody tr, .rows .jr, .plist .prow');
+  if(rows.length){g.killTweensOf(rows);g.fromTo(rows,{opacity:0,y:8},{opacity:1,y:0,duration:.4,stagger:.015,ease:'power2.out',delay:.06,clearProps:'opacity,transform'});}
+  root.querySelectorAll('.kpi b,.hcard b').forEach(countUp);
+}
 
 /* ── Utilidades de interfaz ── */
 let tt;function toast(m,err){const t=$('#toast');t.textContent=m;t.classList.toggle('err',!!err);t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),err?5200:2600);}
@@ -433,6 +455,7 @@ function openM(o){
   $$('#mBox [data-close]').forEach(b=>b.onclick=closeM);
   if(o.ok)$('#mOk').onclick=()=>run($('#mOk'),async()=>{const r=await o.onOk();if(r!==false)closeM();});
   if(o.onOpen)o.onOpen();
+  if(window.gsap&&!RMOT)window.gsap.fromTo('#mBox .m-head, #mBox .m-body > *, #mBox .m-foot',{opacity:0,y:8},{opacity:1,y:0,duration:.34,stagger:.028,ease:'power2.out',delay:.04,clearProps:'opacity,transform'});
   setTimeout(()=>{const f=$('#mBox .m-body input:not([type=checkbox]):not(:disabled),#mBox .m-body textarea,#mBox .m-body select');if(f)f.focus();},60);
 }
 function closeM(){$('#mdl').classList.remove('is-open');$('#mdl').setAttribute('aria-hidden','true');M=null;}
@@ -443,7 +466,7 @@ const val=id=>{const el=document.getElementById(id);return el?el.value.trim():''
 
 /* ── Navegación entre secciones ── */
 function go(v){
-  U.view=v;
+  U.view=v;U.anim=true;
   $$('.sidebar-icon[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===v));
   $$('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
   $('#stage').scrollTop=0;
@@ -548,6 +571,7 @@ function renderDia(){
   if(!ts.length)h+='<div class="empty"><h3>No hay turnos activos</h3><p>ALAS los configura en Configuración.</p></div>';
   if(d.eventos&&d.eventos.length)h+=`<details class="card"><summary>${ICO.chev}Historial del día (${d.eventos.length})</summary><div class="hist">${d.eventos.map(evHtml).join('')}</div></details>`;
   $('#dia').innerHTML=h;
+  playIn('#dia');
 }
 function evTxt(e){
   const x=e.detalle||{},T=x.turno?esc(turno(x.turno).nombre||x.turno):'';
@@ -669,6 +693,7 @@ function renderPend(){
     :box('Para dar conformidad','ALAS ya controló estas jornadas: confirmá o observá.',P.sin_conformidad,'warn',['jornada sin conformidad','jornadas sin conformidad'])
      +box('Respuestas de ALAS','ALAS respondió una observación tuya: confirmá o volvé a observar.',P.respondidas,'info',['respuesta','respuestas']))+'</div>';
   $$('#pend [data-f]').forEach(b=>b.onclick=()=>{S.fecha=b.dataset.f;go('dia');});
+  playIn('#pend');
 }
 
 /* ══════════════ LIQUIDACIÓN ══════════════ */
@@ -733,6 +758,7 @@ function renderLiq(){
   $$('#liq [data-ver]').forEach(b=>b.onclick=()=>run(b,async()=>{S.snap=await api('periodo',{id:+b.dataset.ver});S.desde=S.snap.desde;S.hasta=S.snap.hasta;$('#lDesde').value=S.desde;$('#lHasta').value=S.hasta;renderActs();S.liq=S.snap.liquidacion;renderLiq();$('#stage').scrollTop=0;}));
   $$('#liq [data-acep]').forEach(b=>b.onclick=()=>aceptarModal(ps.find(p=>p.id==b.dataset.acep)));
   $$('#liq [data-anu]').forEach(b=>b.onclick=()=>anularModal(ps.find(p=>p.id==b.dataset.anu)));
+  playIn('#liq');
 }
 function cerrarModal(){
   const L=S.liq;if(!L)return;const T=L.total;
@@ -771,6 +797,7 @@ function renderNom(){
     :`<div class="empty">${P.length?'<p>Nadie coincide con el filtro.</p>':'<h3>Todavía no hay personal</h3><p>Cargá a los estibadores de BG para poder enviarlos a los turnos.</p><button class="btn btn--primary" type="button" id="nAdd">'+ICO.plus+'Agregar persona</button>'}</div>`;
   $$('#nom [data-p]').forEach(b=>b.onclick=()=>personaModal(persona(b.dataset.p)));
   if($('#nAdd'))$('#nAdd').onclick=()=>personaModal(null);
+  playIn('#nom');
 }
 function personaModal(p,after,tk){
   openM({title:p?'Editar persona':'Agregar persona',sub:p?esc(p.nombre):'Personal de BG',
@@ -806,6 +833,7 @@ function renderCfg(){
   $$('#cfg [data-tk]').forEach(b=>b.onclick=()=>turnoModal(turno(b.dataset.tk)));
   if($('#tAdd'))$('#tAdd').onclick=()=>turnoModal(null);
   if($('#pctEd'))$('#pctEd').onclick=pctModal;
+  playIn('#cfg');
 }
 function turnoModal(t){
   openM({title:t?'Editar turno':'Agregar turno',sub:t?esc(t.nombre):'',
