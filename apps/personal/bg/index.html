@@ -325,10 +325,13 @@ td.neg{color:var(--bad);font-weight:700}
 .ktable{width:100%;min-width:1040px;table-layout:fixed;border-collapse:separate;border-spacing:0;font-size:12px}
 .col-ar{width:122px}.col-or{width:176px}.col-ct{width:270px}.col-cf{width:200px}.col-ac{width:46px}
 .ktable thead th{position:sticky;top:0;z-index:4;background:#fff;text-align:left;padding:9px 11px;font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--gray-400);border-bottom:1px solid var(--gray-200);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.trow td{padding:6px 11px;border-bottom:1px solid var(--gray-100);vertical-align:middle;background:#fff}
+.trow td{padding:8px 12px;border-bottom:1px solid var(--gray-100);vertical-align:middle;background:#fff}
 .trow:hover td{background:#FAFCFE}
+.trow.done .c-name{box-shadow:inset 3px 0 0 var(--accent)}
 .c-nm{display:flex;align-items:center;gap:9px;min-width:0}
-.c-name .av{width:30px;height:30px;font-size:11px}
+.c-name .av{position:relative;width:30px;height:30px;font-size:11px}
+.av-chk{position:absolute;right:-3px;bottom:-3px;width:15px;height:15px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 1px 3px rgba(15,36,64,.25)}
+.av-chk svg{width:9px;height:9px;stroke-width:3.5}
 .pc-id b{line-height:1.2}
 .c-ori{color:var(--gray-500)}.c-ori .sub{margin-top:0;font-size:10px;white-space:normal}
 .c-act{text-align:right;white-space:nowrap}
@@ -359,6 +362,28 @@ td.neg{color:var(--bad);font-weight:700}
 .bulk-names{display:flex;flex-wrap:wrap;gap:6px;margin:2px 2px 6px;max-height:168px;overflow:auto}
 .bulk-names .bn{display:inline-flex;align-items:center;gap:6px;background:var(--gray-50);border:1px solid var(--gray-200);color:var(--gray-700);font-size:11.5px;font-weight:700;padding:3px 10px 3px 3px;border-radius:999px}
 .bulk-names .bn-av{width:21px;height:21px;border-radius:50%;display:grid;place-items:center;font-size:9px;font-weight:800;color:var(--primary);background:linear-gradient(135deg,#EAF3FA,#D6E8F5)}
+/* ── Selector visual del control ── */
+.rsel{display:flex;flex-direction:column;gap:8px}
+.ropt{display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:10px 12px;border:1.5px solid var(--gray-200);border-radius:12px;background:#fff;cursor:pointer;transition:border-color .16s,background .16s,box-shadow .16s,transform .12s}
+.ropt:hover{border-color:var(--gray-300);background:var(--gray-50)}
+.ro-ic{width:34px;height:34px;border-radius:10px;flex:none;display:grid;place-items:center;background:var(--gray-100);color:var(--gray-500);transition:background .16s,color .16s}
+.ro-ic svg{width:18px;height:18px}
+.ro-t{flex:1;min-width:0}
+.ro-t b{display:block;font-size:13.5px;font-weight:700;color:var(--gray-900);line-height:1.2}
+.ro-t small{font-size:11.5px;color:var(--gray-500)}
+.ro-rb{width:22px;height:22px;border-radius:50%;flex:none;border:2px solid var(--gray-300);display:grid;place-items:center;color:#fff;transition:border-color .16s,background .16s}
+.ro-rb svg{width:12px;height:12px;stroke-width:3;opacity:0;transform:scale(.4);transition:opacity .16s,transform .16s}
+.ropt.on .ro-rb svg{opacity:1;transform:scale(1)}
+.ropt.c.on{border-color:var(--ok);background:var(--ok-bg);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 15%,transparent)}
+.ropt.c.on .ro-ic,.ropt.c.on .ro-rb{background:var(--ok);border-color:var(--ok);color:#fff}
+.ropt.p.on{border-color:#D97706;background:var(--warn-bg);box-shadow:0 0 0 3px color-mix(in srgb,#D97706 15%,transparent)}
+.ropt.p.on .ro-ic,.ropt.p.on .ro-rb{background:#D97706;border-color:#D97706;color:#fff}
+.ropt.a.on{border-color:var(--bad);background:var(--bad-bg);box-shadow:0 0 0 3px color-mix(in srgb,var(--bad) 15%,transparent)}
+.ropt.a.on .ro-ic,.ropt.a.on .ro-rb{background:var(--bad);border-color:var(--bad);color:#fff}
+.frow{display:flex;gap:12px}.frow .f{flex:1;min-width:0}
+.f.need label{color:var(--bad)}.f.need #cSh{color:var(--bad);font-weight:700}.f.need input{border-color:var(--bad)}
+small.warnline{color:var(--warn);font-weight:600}
+@media (max-width:520px){.frow{flex-direction:column}}
 
 /* ── Pendientes (pro) ── */
 .pend-head,.pend-clear{display:flex;align-items:center;gap:13px;padding:15px 17px;border-radius:16px;margin-bottom:14px;border:1px solid var(--gray-200);background:#fff;box-shadow:0 12px 30px -26px rgba(15,23,42,.4)}
@@ -784,9 +809,9 @@ function personRow(j,lock,col){
   const canEd=ALAS&&!lock&&j.estado!=='enviado';
   const corner=canDel?`<button class="ed del" type="button" data-act="del" data-id="${j.id}" title="Quitar" aria-label="Quitar a ${esc(j.nombre)}">${ICO.x}</button>`
     :canEd?`<button class="ed" type="button" data-act="edit" data-id="${j.id}" title="Editar control" aria-label="Editar control de ${esc(j.nombre)}">${ICO.edit}</button>`:'';
-  const t=turno(j.turno),ctl=ctlCell(j,lock),conf=confCell(j,lock);
-  return `<tr class="trow" data-pid="${j.persona_id}" data-tk="${esc(j.turno)}">
-    <td class="c-name"><div class="c-nm"><span class="av">${esc(ini(j.nombre))}</span><div class="pc-id"><b title="${esc(j.nombre)}">${esc(j.nombre)}</b><small>C.I. ${esc(ciF(j.cedula))}</small></div></div></td>
+  const t=turno(j.turno),ctl=ctlCell(j,lock),conf=confCell(j,lock),done=j.estado!=='enviado';
+  return `<tr class="trow${done?' done':''}" data-pid="${j.persona_id}" data-tk="${esc(j.turno)}">
+    <td class="c-name"><div class="c-nm"><span class="av">${esc(ini(j.nombre))}${done?`<span class="av-chk" aria-label="Controlado">${ICO.check}</span>`:''}</span><div class="pc-id"><b title="${esc(j.nombre)}">${esc(j.nombre)}</b><small>C.I. ${esc(ciF(j.cedula))}</small></div></div></td>
     <td class="c-area"><span class="achip" style="--cf:${col.fg};--cb:${col.bg}"><i></i>${esc(t.nombre)}</span></td>
     <td class="c-ori">${pcOrigin(j)}</td>
     <td class="c-ctl">${ctl}</td>
@@ -909,14 +934,30 @@ function envioModal(tk,marcar){
 }
 function controlModal(j,est){
   const t=turno(j.turno);
+  const opt=(v,ic,title,sub)=>`<button type="button" class="ropt ${v==='completo'?'c':v==='parcial'?'p':'a'}" data-v="${v}" role="radio" aria-checked="false"><span class="ro-ic">${ic}</span><span class="ro-t"><b>${title}</b><small>${sub}</small></span><span class="ro-rb">${ICO.check}</span></button>`;
   openM({title:'Control · '+esc(j.nombre),sub:esc(t.nombre)+' '+esc(horario(t))+' · '+esc(fLarga(j.fecha)),
-    body:`<div class="f w"><label for="cE">Resultado</label><select id="cE"><option value="completo">Completó el turno</option><option value="parcial">Se retiró antes (paga ${pct()} %)</option><option value="ausente">No vino</option></select></div>
-      <div class="f"><label for="cI">Hora de entrada</label><input id="cI" type="time" value="${hm(j.ingreso)}"><small>Opcional</small></div>
-      <div class="f"><label for="cS">Hora de salida</label><input id="cS" type="time" value="${hm(j.salida)}"><small id="cSh">Obligatoria si se retiró antes</small></div>
+    body:`<div class="f w"><label>Resultado</label>
+        <div class="rsel" role="radiogroup" aria-label="Resultado del turno">
+          ${opt('completo',ICO.check,'Completó el turno','Paga 100 %')}
+          ${opt('parcial',ICO.clock,'Se retiró antes','Paga '+pct()+' %')}
+          ${opt('ausente',ICO.x,'No vino','No se paga')}
+        </div><input type="hidden" id="cE" value="${esc(est)}"></div>
+      <div class="frow">
+        <div class="f"><label for="cI">Hora de entrada</label><input id="cI" type="time" value="${hm(j.ingreso)}"><small>Opcional</small></div>
+        <div class="f" id="cSf"><label for="cS">Hora de salida</label><input id="cS" type="time" value="${hm(j.salida)}"><small id="cSh">Obligatoria si se retiró antes</small></div>
+      </div>
       <div class="f w"><label for="cO">Observación</label><textarea id="cO" maxlength="300" placeholder="Ej.: se retiró por indisposición, avisó al supervisor">${esc(j.obs||'')}</textarea></div>
-      ${j.conformidad&&j.conformidad!=='observado'?'<div class="f w"><small>Si cambiás el resultado o los horarios, BG tiene que volver a dar conformidad.</small></div>':''}`,
+      ${j.conformidad&&j.conformidad!=='observado'?'<div class="f w"><small class="warnline">Si cambiás el resultado o los horarios, BG tiene que volver a dar conformidad.</small></div>':''}`,
     ok:'Guardar',
-    onOpen(){$('#cE').value=est;const sy=()=>{const a=$('#cE').value==='ausente';$('#cI').disabled=a;$('#cS').disabled=a;};$('#cE').onchange=sy;sy();},
+    onOpen(){
+      const H=$('#cE');
+      const paint=()=>{const v=H.value;$$('.rsel .ropt').forEach(b=>{const on=b.dataset.v===v;b.classList.toggle('on',on);b.setAttribute('aria-checked',on);});
+        const a=v==='ausente';$('#cI').disabled=a;$('#cS').disabled=a;$('#cSf').classList.toggle('need',v==='parcial');};
+      $$('.rsel .ropt').forEach(b=>b.onclick=()=>{H.value=b.dataset.v;paint();
+        if(window.gsap&&!RMOT)window.gsap.fromTo(b,{scale:.96},{scale:1,duration:.3,ease:'back.out(2.6)',clearProps:'transform'});
+        if(b.dataset.v==='parcial')setTimeout(()=>$('#cS').focus(),10);});
+      H.value=est;paint();
+    },
     async onOk(){
       const e=$('#cE').value,s=val('cS');
       if(e==='parcial'&&!s){toast('Indicá a qué hora se retiró',true);$('#cS').focus();return false;}
