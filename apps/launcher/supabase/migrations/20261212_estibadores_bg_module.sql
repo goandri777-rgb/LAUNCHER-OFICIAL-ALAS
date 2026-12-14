@@ -5,7 +5,11 @@
 -- · Un usuario con rol `proveedor-bg` (gente de BG) ve y abre SOLO este módulo,
 --   igual que los roles `calendario` y `acuses` con el suyo. Además el Módulo
 --   Personal le muestra únicamente Estibadores BG y lo trata como "parte BG".
--- · Los usuarios de ALAS lo ven si se les da el permiso del módulo en el panel admin.
+-- · El personal de ALAS NO ve este módulo como círculo aparte en el launcher: el
+--   apartado Estibadores BG ya vive dentro de "Vacaciones-Control de estibadores"
+--   (módulo `calendario`). El círculo `estibadores-bg` es exclusivo del rol
+--   `proveedor-bg` (la empresa BG). Por eso el catálogo y la apertura lo esconden
+--   de todo rol que no sea proveedor-bg (14 dic 2026).
 --
 -- Requiere 20261212_add_proveedor_bg_role.sql corrido antes.
 
@@ -32,7 +36,8 @@ as $$
       (pr.role::text = 'calendario' and m.key = 'calendario')
       or (pr.role::text = 'acuses' and m.key = 'calendario')
       or (pr.role::text = 'proveedor-bg' and m.key = 'estibadores-bg')
-      or (pr.role::text not in ('calendario', 'acuses', 'proveedor-bg') and p.user_id is not null)
+      -- estibadores-bg es exclusivo de proveedor-bg: ALAS lo usa dentro de calendario, no como módulo suelto
+      or (pr.role::text not in ('calendario', 'acuses', 'proveedor-bg') and m.key <> 'estibadores-bg' and p.user_id is not null)
     )
   order by m.sort_order;
 $$;
@@ -46,7 +51,8 @@ as $$
   join public.profiles pr on pr.id = auth.uid()
   where m.key not in ('acuses', 'recepcion')
     and (
-      pr.role::text not in ('calendario', 'acuses', 'proveedor-bg')
+      -- ALAS ve todo el catálogo MENOS estibadores-bg (ese se abre dentro de calendario, no como círculo aparte)
+      (pr.role::text not in ('calendario', 'acuses', 'proveedor-bg') and m.key <> 'estibadores-bg')
       or (pr.role::text = 'calendario' and m.key = 'calendario')
       or (pr.role::text = 'acuses' and m.key = 'calendario')
       or (pr.role::text = 'proveedor-bg' and m.key = 'estibadores-bg')
@@ -85,6 +91,11 @@ begin
   if v_prof.role::text = 'proveedor-bg' and p_module_key <> 'estibadores-bg' then
     insert into public.access_logs(user_id, action) values (auth.uid(), 'denied');
     return json_build_object('url', null, 'reason', 'rol proveedor BG limitado a Control de Estibadores BG');
+  end if;
+  -- estibadores-bg es solo para la empresa BG; ALAS entra al apartado desde dentro de calendario.
+  if v_prof.role::text <> 'proveedor-bg' and p_module_key = 'estibadores-bg' then
+    insert into public.access_logs(user_id, action) values (auth.uid(), 'denied');
+    return json_build_object('url', null, 'reason', 'Estibadores BG se abre dentro de Vacaciones-Control de estibadores');
   end if;
 
   select * into v_mod from public.modules where key = p_module_key;
