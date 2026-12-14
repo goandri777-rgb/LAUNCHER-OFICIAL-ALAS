@@ -250,11 +250,18 @@ td.neg{color:var(--bad);font-weight:700}
 .loading{padding:60px 20px;text-align:center;color:var(--gray-400);font-weight:600}
 .printhead,.firmas{display:none}
 
-/* ── Resumen compacto del día (reemplaza KPIs) ── */
-.dchips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:7px}
-.dchip{font-size:11px;font-weight:700;color:var(--gray-600);background:var(--gray-100);border-radius:999px;padding:3px 10px}
+/* ── Cabecera del día: lineal y compacta ── */
+.dayhead{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:6px 0 12px}
+.dayhead .seg2{flex:none}
+.dhinfo{min-width:0;flex:1;display:flex;align-items:baseline;gap:6px 12px;flex-wrap:wrap}
+.dhinfo h2{font-size:18px;color:var(--gray-900);letter-spacing:-.3px;font-weight:800;line-height:1.1;white-space:nowrap}
+.dhinfo h2::first-letter{text-transform:uppercase}
+.dhinfo p{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:12.5px;color:var(--gray-500)}
+.dmoney{color:var(--gray-600);font-weight:600;margin-right:2px}
+.dchip{font-size:11px;font-weight:700;color:var(--gray-600);background:var(--gray-100);border-radius:999px;padding:3px 10px;white-space:nowrap}
 .dchip.ok{background:var(--ok-bg);color:var(--ok)}.dchip.warn{background:var(--warn-bg);color:var(--warn)}.dchip.bad{background:var(--bad-bg);color:var(--bad)}
 .bell{position:relative}.bell .bdg{position:static;margin-left:2px}
+@media (max-width:620px){.dayhead{justify-content:center}.dhinfo{justify-content:center;text-align:center}}
 
 /* ── Tablero del día (kanban) · compacto ── */
 .ktools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:9px}
@@ -262,15 +269,16 @@ td.neg{color:var(--bad);font-weight:700}
 .khint{width:100%;display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--gray-500);margin-top:1px}
 .khint svg{width:14px;height:14px;color:var(--primary);flex:none}
 .khint b{color:var(--gray-700);font-weight:700}
-.kboard{margin:0 -4px}
-.kcols{display:flex;gap:11px;align-items:flex-start;overflow-x:auto;padding:4px 4px 10px;scrollbar-width:thin}
-.kcols::-webkit-scrollbar{height:9px}.kcols::-webkit-scrollbar-thumb{background:var(--gray-200);border-radius:99px}
-.kol{flex:0 0 268px;max-width:268px;border:1px solid var(--gray-200);border-radius:16px;background:var(--gray-50);display:flex;flex-direction:column;
-  box-shadow:0 12px 30px -28px rgba(15,23,42,.55);transition:border-color .16s,background .16s,box-shadow .16s}
-.kol.pool{flex-basis:230px;max-width:230px;background:#fff;position:sticky;left:0;z-index:3;
-  box-shadow:10px 0 20px -18px rgba(15,23,42,.45),0 12px 30px -28px rgba(15,23,42,.55)}
-.kol.filled{background:#F7FBFF;border-color:#CFE4F3}
-.kol.drag-over{border-color:var(--accent);background:#EEF4FF;box-shadow:0 0 0 3px rgba(47,111,255,.16)}
+.kboard{margin:0}
+.kgrid{display:flex;gap:11px;align-items:flex-start}
+.kcols{flex:1;min-width:0;display:flex;gap:11px;align-items:flex-start;overflow-x:auto;padding-bottom:4px}
+.kcols::-webkit-scrollbar{height:8px}.kcols::-webkit-scrollbar-thumb{background:var(--gray-200);border-radius:99px}
+.kol{flex:1 0 0;min-width:158px;border:1px solid var(--gray-200);border-radius:15px;background:#fff;display:flex;flex-direction:column;
+  transition:border-color .16s,background .16s,box-shadow .16s}
+.kol.pool{flex:0 0 208px;background:var(--gray-50)}
+.kol.filled{border-color:#CFE4F3}
+.kol.filled .kol-h{background:#F6FBFF}
+.kol.drag-over{border-color:var(--accent);background:#F6F9FF;box-shadow:0 0 0 3px rgba(47,111,255,.14)}
 .kol-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px 8px}
 .kol-h b{font-size:13.5px;color:var(--gray-900);font-weight:800;letter-spacing:-.2px;display:block}
 .kol-h small{display:block;font-size:10.5px;color:var(--gray-500);font-weight:600;margin-top:1px}
@@ -282,10 +290,11 @@ td.neg{color:var(--bad);font-weight:700}
 .cbadge{min-width:23px;height:22px;padding:0 8px;border-radius:999px;background:#fff;border:1px solid var(--gray-200);display:inline-grid;place-items:center;
   font-size:12px;font-weight:800;color:var(--gray-500);transition:background .16s,color .16s,border-color .16s;flex:none}
 .kol.filled .cbadge{background:var(--primary);color:#fff;border-color:var(--primary)}
-.pcard{background:#fff;border:1px solid var(--gray-200);border-radius:13px;padding:8px 9px;display:flex;flex-direction:column;gap:6px;
-  box-shadow:0 5px 14px -12px rgba(15,23,42,.45);transition:box-shadow .15s,border-color .15s,transform .12s,opacity .14s}
-.pcard.pcc{flex-direction:row;align-items:center;gap:9px;cursor:grab;user-select:none;padding:6px 8px}
-.pcard.pcc:hover{border-color:#B9D4E8;box-shadow:0 8px 18px -10px rgba(11,95,141,.5)}
+.pcard{background:#fff;border:1px solid var(--gray-200);border-radius:12px;padding:8px 9px;display:flex;flex-direction:column;gap:6px;
+  box-shadow:none;transition:box-shadow .15s,border-color .15s,transform .12s,opacity .14s}
+.kol.filled .kol-body>.pcard{background:#fff}
+.pcard.pcc{flex-direction:row;align-items:center;gap:9px;cursor:grab;user-select:none;padding:6px 8px;background:var(--gray-50)}
+.pcard.pcc:hover{border-color:#B9D4E8;background:#fff;box-shadow:0 6px 16px -10px rgba(11,95,141,.45)}
 .pcard.pcc:active{cursor:grabbing;transform:scale(.99)}
 .pcard.pcc.sel{border-color:var(--accent);box-shadow:0 0 0 3px rgba(47,111,255,.16)}
 .pcard.dragging{opacity:.4}
@@ -299,12 +308,23 @@ td.neg{color:var(--bad);font-weight:700}
 .pcc:hover .grip{color:var(--gray-400)}
 .pc-origin .sub{margin-top:0;font-size:11px}
 .pc-ctl .ctl{display:flex;width:100%;border-radius:9px}
-.pc-ctl .ctl button{flex:1;padding:0 3px;height:29px;font-size:10.5px}
+.pc-ctl .ctl-ic button{flex:1 1 0;min-width:0;height:30px;display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:0 4px;transition:flex-grow .2s var(--ease),background .15s,color .15s}
+.pc-ctl .ctl-ic button svg{width:15px;height:15px;flex:none}
+.pc-ctl .ctl-ic button span{display:none;font-size:10.5px;font-weight:700;white-space:nowrap}
+.pc-ctl .ctl-ic:has(.on) button:not(.on){flex:0 0 32px}
+.pc-ctl .ctl-ic button.on{flex:1 1 auto;padding:0 8px}
+.pc-ctl .ctl-ic button.on span{display:inline}
 .pc-ctl .sub,.pc-conf .sub{display:block;margin-top:4px}
 .pc-conf .cf{gap:6px;flex-wrap:wrap}
 .pc-conf .cf .btn--xs{flex:1}
-@media (max-width:860px){.kol{flex:0 0 84vw;max-width:84vw}.kol.pool{flex-basis:84vw;max-width:84vw;position:static}.kol-body{max-height:56vh}}
+@media (max-width:760px){.kgrid{flex-wrap:wrap}.kol.pool{flex:1 1 100%}.kcols{flex:1 1 100%}.kol{flex:1 1 150px}.kol-body{max-height:50vh}}
 .mhist{max-height:min(56vh,440px);overflow:auto}
+.confirm-ask{grid-column:1/-1;display:flex;align-items:flex-start;gap:13px;padding:4px 2px 8px}
+.confirm-ask .ca-ic{width:42px;height:42px;border-radius:13px;flex:none;display:grid;place-items:center;background:var(--bad-bg);color:var(--bad)}
+.confirm-ask .ca-ic svg{width:21px;height:21px}
+.confirm-ask p{font-size:13.5px;color:var(--gray-700);line-height:1.5}
+.confirm-ask p b{color:var(--gray-900)}
+.confirm-ask small{color:var(--gray-500);font-size:12px}
 
 /* ── Pendientes (pro) ── */
 .pend-head,.pend-clear{display:flex;align-items:center;gap:13px;padding:15px 17px;border-radius:16px;margin-bottom:14px;border:1px solid var(--gray-200);background:#fff;box-shadow:0 12px 30px -26px rgba(15,23,42,.4)}
@@ -388,15 +408,15 @@ td.neg{color:var(--bad);font-weight:700}
       <div class="wrap">
         <!-- Planilla del día -->
         <section class="view on" id="v-dia">
-          <div class="fbar">
+          <div class="dayhead">
             <div class="seg2" role="group" aria-label="Día">
               <button type="button" id="dPrev" aria-label="Día anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg></button>
               <label><input type="date" id="dFecha" aria-label="Fecha"></label>
               <button type="button" id="dNext" aria-label="Día siguiente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 18l6-6-6-6"/></svg></button>
               <button type="button" id="dHoy">Hoy</button>
             </div>
+            <div class="dhinfo"><h2 id="dTit"></h2><p id="dSub"></p></div>
           </div>
-          <div class="dtitle"><h2 id="dTit"></h2><p id="dSub"></p></div>
           <div id="dia"><div class="loading">Cargando…</div></div>
         </section>
 
@@ -572,6 +592,13 @@ function histModal(){
   openM({title:'Historial del día',sub:fLarga(S.fecha)+' · '+plural(ev.length,'movimiento'),one:true,
     body:ev.length?`<div class="hist mhist">${ev.map(e=>evHtml(e)).join('')}</div>`:`<div class="empty" style="padding:30px 16px"><p>Sin movimientos todavía en este día.</p></div>`});
 }
+function quitarModal(j){
+  const t=turno(j.turno);
+  openM({title:(BG?'Quitar del envío':'Quitar del turno'),sub:esc(j.nombre)+' · '+esc(t.nombre),one:true,
+    body:`<div class="confirm-ask"><span class="ca-ic">${ICO.warn}</span><p>¿Seguro que querés quitar a <b>${esc(j.nombre)}</b> de <b>${esc(t.nombre)}</b>?<br><small>Lo podés volver a ${BG?'enviar':'agregar'} cuando quieras.</small></p></div>`,
+    ok:'Sí, quitar',okCls:'btn--danger',
+    async onOk(){await api('quitar',{id:j.id});toast('Quitado de '+t.nombre);await loadDia(true);refreshBadge();}});
+}
 function setBadge(n){
   const t=$('.alas-seg button[data-v="pend"]')||$('.sidebar-icon[data-view="pend"]');
   if(!t)return;let b=t.querySelector('.bdg');
@@ -598,10 +625,10 @@ function ctlCell(j,lock){
   const [k,txt]=EST[j.estado];
   const extra=[j.estado==='parcial'&&j.salida?'Salió '+hm(j.salida):'',j.estado!=='ausente'&&j.ingreso?'Entró '+hm(j.ingreso):'',j.obs?'<i>'+esc(j.obs)+'</i>':''].filter(Boolean).join(' · ');
   const by=j.controlado_por?`<span class="sub">${esc(j.controlado_por)} · ${cuando(j.controlado_at)}${extra?' · '+extra:''}</span>`:(extra?`<span class="sub">${extra}</span>`:'');
-  if(ALAS&&!lock)return `<div class="ctl" role="group" aria-label="Control de ${esc(j.nombre)}">
-      <button type="button" class="c ${j.estado==='completo'?'on':''}" data-act="ok" data-id="${j.id}" aria-pressed="${j.estado==='completo'}" title="Completó el turno">Completó</button>
-      <button type="button" class="p ${j.estado==='parcial'?'on':''}" data-act="par" data-id="${j.id}" aria-pressed="${j.estado==='parcial'}" title="Se retiró antes">Se retiró</button>
-      <button type="button" class="a ${j.estado==='ausente'?'on':''}" data-act="aus" data-id="${j.id}" aria-pressed="${j.estado==='ausente'}" title="No vino">No vino</button></div>${by}`;
+  if(ALAS&&!lock)return `<div class="ctl ctl-ic" role="group" aria-label="Control de ${esc(j.nombre)}">
+      <button type="button" class="c ${j.estado==='completo'?'on':''}" data-act="ok" data-id="${j.id}" aria-pressed="${j.estado==='completo'}" title="Completó el turno" aria-label="Completó">${ICO.check}<span>Completó</span></button>
+      <button type="button" class="p ${j.estado==='parcial'?'on':''}" data-act="par" data-id="${j.id}" aria-pressed="${j.estado==='parcial'}" title="Se retiró antes" aria-label="Se retiró antes">${ICO.clock}<span>Se retiró</span></button>
+      <button type="button" class="a ${j.estado==='ausente'?'on':''}" data-act="aus" data-id="${j.id}" aria-pressed="${j.estado==='ausente'}" title="No vino" aria-label="No vino">${ICO.x}<span>No vino</span></button></div>${by}`;
   return `<span class="pill ${k}"><i></i>${txt}${j.estado==='parcial'&&j.salida?' '+hm(j.salida):''}</span>${by}`;
 }
 function confCell(j,lock){
@@ -623,8 +650,8 @@ function renderDia(){
   const d=S.dia,lock=d.bloqueada,J=d.jornadas;
   const c={env:J.length,com:0,par:0,aus:0,sin:0,gs:0,max:0};
   J.forEach(j=>{const t=turno(j.turno);c.max+=t.tarifa;if(j.estado==='completo'){c.com++;c.gs+=t.tarifa;}else if(j.estado==='parcial'){c.par++;c.gs+=Math.round(t.tarifa*pct()/100);}else if(j.estado==='ausente')c.aus++;else c.sin++;});
-  $('#dSub').innerHTML=J.length?`<span class="tn">Corresponde <b>${gs(c.gs)}</b> de ${gs(c.max)}</span>`+
-    `<span class="dchips tn"><span class="dchip">${num(c.env)} enviados</span>${c.com?`<span class="dchip ok">${num(c.com)} completaron</span>`:''}${c.par?`<span class="dchip warn">${num(c.par)} se retiraron</span>`:''}${c.aus?`<span class="dchip bad">${num(c.aus)} no vinieron</span>`:''}${c.sin?`<span class="dchip">${num(c.sin)} sin controlar</span>`:''}</span>`:'';
+  $('#dSub').innerHTML=J.length?`<span class="dmoney tn">${gs(c.gs)} de ${gs(c.max)}</span>`+
+    `<span class="dchip tn">${num(c.env)} enviados</span>${c.com?`<span class="dchip ok tn">${num(c.com)} completaron</span>`:''}${c.par?`<span class="dchip warn tn">${num(c.par)} se retiraron</span>`:''}${c.aus?`<span class="dchip bad tn">${num(c.aus)} no vinieron</span>`:''}${c.sin?`<span class="dchip tn">${num(c.sin)} sin controlar</span>`:''}`:'';
   let h='';
   if(lock)h+=`<div class="alert info">${ICO.lock}Este día pertenece a un período cerrado: queda solo para consulta.</div>`;
   const ts=S.turnos.filter(t=>t.activo||J.some(j=>j.turno===t.key));
@@ -635,12 +662,13 @@ function renderDia(){
     <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="kQ" type="search" placeholder="Buscar disponible…"></label>
     <button class="btn btn--secondary btn--sm" type="button" id="kAuto">${ICO.ok}Colocar por turno habitual</button>
     <p class="khint">${ICO.warn}<span>${BG?'Arrastrá cada estibador a su turno —o tocá el nombre y después el turno—.':'Arrastrá a quien vino sin estar en la lista al turno que le toca.'}</span></p></div>`;
-  h+='<div class="kboard"><div class="kcols">';
+  h+=`<div class="kboard"><div class="kgrid${lock?' nopool':''}">`;
   if(!lock){
     const emptyMsg=avail.length?'Arrastrá cada uno a su turno':(J.length?'Todos enviados a sus turnos':'Cargá personal en Personal');
     h+=`<div class="kol pool"><div class="kol-h"><div><b>Disponibles</b><small>${BG?'Personal de BG sin enviar':'Fuera de la lista de BG'}</small></div><span class="cbadge" data-cnt>${avail.length}</span></div>
       <div class="kol-body" data-pool>${avail.length?avail.map(poolCard).join(''):`<div class="kol-empty">${emptyMsg}</div>`}</div></div>`;
   }
+  h+='<div class="kcols">';
   ts.forEach(t=>{
     const js=J.filter(j=>j.turno===t.key);
     const sinCtl=js.filter(j=>j.estado==='enviado'),sinConf=js.filter(j=>j.estado!=='enviado'&&(j.conformidad==null||j.conformidad==='respondido'));
@@ -652,7 +680,7 @@ function renderDia(){
       ${qa?`<div class="kol-qa">${qa}</div>`:''}
       <div class="kol-body" data-drop="${t.key}">${js.length?js.map(j=>personCard(j,lock)).join(''):`<div class="kol-empty" data-ph>${ph}</div>`}</div></div>`;
   });
-  h+='</div></div>';
+  h+='</div></div></div>';
   $('#dia').innerHTML=h;
   renderActs();
   wireDayBoard(lock);
@@ -755,7 +783,7 @@ $('#dia').addEventListener('click',e=>{
     case 'okall':{const ids=J.filter(x=>x.turno===t&&x.estado==='enviado').map(x=>x.id);
       run(b,async()=>{await api('controlar',{ids,estado:'completo'});await after(plural(ids.length,'persona')+' marcadas: completaron');});break;}
     case 'env':envioModal(t);break;
-    case 'del':if(confirm(`¿Quitar a ${j.nombre} de ${turno(j.turno).nombre}?`))run(b,async()=>{await api('quitar',{id:j.id});await after('Quitado');});break;
+    case 'del':quitarModal(j);break;
     case 'conf':run(b,async()=>{await api('conformidad',{ids:[j.id],valor:'conforme'});await after('Conformidad registrada');});break;
     case 'confall':{const ids=J.filter(x=>x.turno===t&&x.estado!=='enviado'&&(x.conformidad==null||x.conformidad==='respondido')).map(x=>x.id);
       run(b,async()=>{await api('conformidad',{ids,valor:'conforme'});await after('Conformidad registrada: '+plural(ids.length,'persona'));});break;}
