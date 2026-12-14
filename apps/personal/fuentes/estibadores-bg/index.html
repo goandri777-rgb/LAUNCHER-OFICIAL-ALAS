@@ -249,6 +249,56 @@ td.neg{color:var(--bad);font-weight:700}
 .loading{padding:60px 20px;text-align:center;color:var(--gray-400);font-weight:600}
 .printhead,.firmas{display:none}
 
+/* ── Tablero de envío (kanban) ── */
+.day-cta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;padding:11px 14px;border:1px solid #DCEAF5;border-radius:14px;
+  background:linear-gradient(135deg,#F1F8FD 0%,#FFFFFF 70%);box-shadow:0 8px 22px -18px rgba(11,95,141,.5)}
+.day-cta .av svg{width:20px;height:20px}
+.day-cta .ct{flex:1;min-width:180px}
+.day-cta .ct b{display:block;font-size:13.5px;color:var(--gray-900);font-weight:800;letter-spacing:-.1px}
+.day-cta .ct span{font-size:12px;color:var(--gray-500)}
+.board{animation:vIn .3s var(--ease)}
+.board-tools{position:sticky;top:0;z-index:8;display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:12px 0 13px;margin-bottom:4px;
+  background:rgba(255,255,255,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--gray-100)}
+.board-tools .search{min-width:190px;height:38px}
+.board-tools .spacer{flex:1}
+.board-hint{width:100%;font-size:12px;color:var(--gray-500);margin-top:2px;display:flex;align-items:center;gap:7px}
+.board-hint svg{width:15px;height:15px;color:var(--primary);flex:none}
+.board-hint b{color:var(--gray-700);font-weight:700}
+.board-grid{display:grid;grid-template-columns:248px 1fr;gap:14px;align-items:start;margin-top:12px}
+.cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:12px}
+.bcol{border:1px solid var(--gray-200);border-radius:16px;background:var(--gray-50);display:flex;flex-direction:column;min-height:132px;
+  transition:border-color .16s,background .16s,box-shadow .16s}
+.bcol.pool{background:#fff;position:sticky;top:70px;box-shadow:0 14px 34px -28px rgba(15,23,42,.5)}
+.bcol.drag-over{border-color:var(--accent);background:#EFF5FF;box-shadow:0 0 0 3px rgba(47,111,255,.14)}
+.bcol.filled{background:#F6FBFF;border-color:#CFE4F3}
+.bcol-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid var(--gray-200)}
+.bcol-h b{font-size:13px;color:var(--gray-900);font-weight:800;letter-spacing:-.1px;display:block}
+.bcol-h small{display:block;font-size:10.5px;color:var(--gray-500);font-weight:600;margin-top:1px;white-space:nowrap}
+.cbadge{min-width:23px;height:22px;padding:0 7px;border-radius:999px;background:#fff;border:1px solid var(--gray-200);display:inline-grid;place-items:center;
+  font-size:12px;font-weight:800;color:var(--gray-500);transition:background .16s,color .16s,border-color .16s;flex:none}
+.bcol.filled .cbadge{background:var(--primary);color:#fff;border-color:var(--primary)}
+.bcol-body{flex:1;padding:8px;display:flex;flex-direction:column;gap:6px;overflow:auto;max-height:50vh;scrollbar-width:thin}
+.bcol.pool .bcol-body{max-height:60vh}
+.bcol-empty{margin:auto;padding:16px 10px;text-align:center;color:var(--gray-400);font-size:11.5px;font-weight:600;border:1.5px dashed var(--gray-200);border-radius:11px;width:100%}
+.chipp{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:11px;background:#fff;border:1px solid var(--gray-200);cursor:grab;user-select:none;
+  transition:box-shadow .14s,border-color .14s,transform .12s,opacity .14s}
+.chipp:hover{border-color:#B9D4E8;box-shadow:0 5px 14px -8px rgba(11,95,141,.5)}
+.chipp:active{cursor:grabbing;transform:scale(.99)}
+.chipp.dragging{opacity:.4}
+.chipp.sel{border-color:var(--accent);box-shadow:0 0 0 3px rgba(47,111,255,.16)}
+.chipp .av{width:29px;height:29px;font-size:10.5px}
+.chipp .pp{min-width:0;flex:1}
+.chipp .pp b{display:block;font-size:12.5px;color:var(--gray-900);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.25}
+.chipp .pp small{display:block;font-size:10px;color:var(--gray-500);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chipp.sent{background:var(--ok-bg);border-color:#C7EAD4;cursor:default}
+.chipp.sent .av{background:linear-gradient(135deg,#DCF2E4,#C7EAD4);color:var(--ok);box-shadow:none}
+.chipp .xr{width:25px;height:25px;border-radius:8px;display:grid;place-items:center;color:var(--gray-300);flex:none;transition:background .14s,color .14s}
+.chipp:hover .xr{color:var(--gray-400)}
+.chipp .xr:hover{background:var(--bad-bg);color:var(--bad)}
+.chipp .xr svg{width:13px;height:13px;stroke-width:2.2}
+.chipp .sentpill{font-size:9.5px;font-weight:800;color:var(--ok);letter-spacing:.02em;flex:none;padding-right:2px}
+@media (max-width:860px){.board-grid{grid-template-columns:1fr}.bcol.pool{position:static}.bcol-body{max-height:40vh}}
+
 @media (max-width:1180px){.jr{grid-template-columns:1fr 1fr;position:relative}.jr .who{grid-column:1/-1;padding-right:40px}.jr>div:last-child{position:absolute;top:10px;right:12px}.kpis{grid-template-columns:repeat(3,1fr)}}
 @media (max-width:900px){.hero{grid-template-columns:1fr}.pgrid{grid-template-columns:1fr}}
 @media (max-width:768px){
@@ -410,7 +460,7 @@ const EST={enviado:['e','Sin controlar'],completo:['c','Completó'],parcial:['p'
 const ME=PAR&&PAR.__alasModUser?PAR.__alasModUser():null;
 const ALAS=!ME||ME.parte!=='bg', BG=!ALAS;
 const S={turnos:[],personas:[],params:{parcial_pct:50},periodos:[],fecha:hoy(),dia:null,pend:null,liq:null,snap:null,desde:'',hasta:'',nf:'act',nq:'',ev:null};
-const U={view:'dia',busy:false,anim:false};
+const U={view:'dia',busy:false,anim:false,board:false};
 const api=(op,args)=>PAR.__alasModApi(op,args||{});
 const turno=k=>S.turnos.find(t=>t.key===k)||{key:k,nombre:k,tarifa:0};
 const persona=id=>S.personas.find(p=>p.id===id);
@@ -466,7 +516,7 @@ const val=id=>{const el=document.getElementById(id);return el?el.value.trim():''
 
 /* ── Navegación entre secciones ── */
 function go(v){
-  U.view=v;U.anim=true;
+  U.view=v;U.anim=true;U.board=false;
   $$('.sidebar-icon[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===v));
   $$('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
   $('#stage').scrollTop=0;
@@ -490,12 +540,13 @@ function setBadge(n){
 }
 
 /* ══════════════ PLANILLA DEL DÍA ══════════════ */
-function setFecha(f){S.fecha=f;$('#dFecha').value=f;loadDia();}
+function setFecha(f){S.fecha=f;U.board=false;$('#dFecha').value=f;loadDia();}
 $('#dPrev').onclick=()=>setFecha(addD(S.fecha,-1));
 $('#dNext').onclick=()=>setFecha(addD(S.fecha,1));
 $('#dHoy').onclick=()=>setFecha(hoy());
 $('#dFecha').onchange=e=>{if(e.target.value)setFecha(e.target.value);};
 async function loadDia(quiet){
+  if(U.board)return;
   const f=S.fecha;$('#dFecha').value=f;
   $('#dTit').textContent=fLarga(f);
   if(!quiet&&(!S.dia||S.dia.fecha!==f))$('#dia').innerHTML='<div class="loading">Cargando…</div>';
@@ -534,6 +585,9 @@ function renderDia(){
   $('#dSub').innerHTML=J.length?`Corresponde <b>${gs(c.gs)}</b> de ${gs(c.max)} enviados`:'';
   let h='';
   if(lock)h+=`<div class="alert info">${ICO.lock}Este día pertenece a un período cerrado: queda solo para consulta.</div>`;
+  if(!lock)h+=`<div class="day-cta"><span class="av" style="width:40px;height:40px;border-radius:12px">${ICO.send}</span>
+    <div class="ct"><b>${BG?'Armar el envío del día':'Agregar al tablero'}</b><span>${BG?'Arrastrá cada estibador a su turno y registrá todo de una vez.':'Sumá rápido a quienes vinieron sin estar en la lista de BG.'}</span></div>
+    <button class="btn btn--primary btn--sm" type="button" id="goBoard">${ICO.plus}Abrir tablero</button></div>`;
   if(J.length)h+=`<div class="kpis tn">
     <div class="kpi"><span>Enviados</span><b>${num(c.env)}</b></div>
     <div class="kpi ok"><span>Completaron</span><b>${num(c.com)}</b></div>
@@ -571,7 +625,81 @@ function renderDia(){
   if(!ts.length)h+='<div class="empty"><h3>No hay turnos activos</h3><p>ALAS los configura en Configuración.</p></div>';
   if(d.eventos&&d.eventos.length)h+=`<details class="card"><summary>${ICO.chev}Historial del día (${d.eventos.length})</summary><div class="hist">${d.eventos.map(evHtml).join('')}</div></details>`;
   $('#dia').innerHTML=h;
+  if($('#goBoard'))$('#goBoard').onclick=openBoard;
   playIn('#dia');
+}
+
+/* ── Tablero de envío (kanban) ──────────────────────────────────────────────
+   BG arma la planilla del día arrastrando cada estibador a su turno. Lo ya
+   enviado queda fijo (chip verde). Al Registrar, se mandan todas las columnas
+   de una (una llamada 'enviar' por turno). Soporta drag&drop y toque. */
+function openBoard(){
+  if(S.dia&&S.dia.bloqueada){toast('Día cerrado',true);return;}
+  U.board=true;$('#stage').scrollTop=0;
+  const sent=S.dia?S.dia.jornadas:[],sentIds=new Set(sent.map(j=>j.persona_id));
+  const ts=S.turnos.filter(t=>t.activo);
+  const pool=S.personas.filter(p=>p.activo&&!sentIds.has(p.id)).sort((a,b)=>((b.turno?1:0)-(a.turno?1:0))||a.nombre.localeCompare(b.nombre));
+  const chip=(p,snt)=>`<div class="chipp${snt?' sent':''}" draggable="${snt?'false':'true'}" data-id="${p.id}" data-th="${esc(p.turno||'')}" data-q="${esc((p.nombre+' '+(p.cedula||'')).toLowerCase())}">
+      <span class="av">${esc(ini(p.nombre))}</span>
+      <div class="pp"><b>${esc(p.nombre)}</b><small>${p.turno?esc(turno(p.turno).nombre):(snt?'&nbsp;':'Sin turno habitual')}</small></div>
+      ${snt?'<span class="sentpill">✓ Enviado</span>':`<button class="xr" type="button" data-back aria-label="Volver a disponibles">${ICO.x}</button>`}</div>`;
+  const colBody=tk=>{const sj=sent.filter(j=>j.turno===tk);return sj.length?sj.map(j=>chip({id:j.persona_id,nombre:j.nombre,cedula:j.cedula,turno:j.turno},true)).join(''):'<div class="bcol-empty" data-ph>Arrastrá acá</div>';};
+  $('#dia').innerHTML=`<div class="board">
+    <div class="board-tools">
+      <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="bQ" type="search" placeholder="Buscar disponible…"></label>
+      <button class="btn btn--secondary btn--sm" type="button" id="bAuto">${ICO.ok}Colocar por turno habitual</button>
+      <span class="spacer"></span>
+      <button class="btn btn--secondary btn--sm" type="button" id="bBack">Volver a la lista</button>
+      <button class="btn btn--primary btn--sm" type="button" id="bReg" disabled>${ICO.send}Registrar envío</button>
+      <p class="board-hint">${ICO.warn}<span>Arrastrá cada estibador al turno que le toca —o tocá un nombre y después el turno—. Lo ya enviado queda <b>fijo</b>. Al terminar, <b>Registrar envío</b>.</span></p>
+    </div>
+    <div class="board-grid">
+      <div class="bcol pool"><div class="bcol-h"><div><b>Disponibles</b><small>Personal de BG</small></div><span class="cbadge" data-cnt>${pool.length}</span></div>
+        <div class="bcol-body" data-drop="pool">${pool.length?pool.map(p=>chip(p,false)).join(''):'<div class="bcol-empty" data-ph>Nadie disponible</div>'}</div></div>
+      <div class="cols">${ts.length?ts.map(t=>`<div class="bcol" data-tk="${t.key}"><div class="bcol-h"><div><b>${esc(t.nombre)}</b><small>${esc([horario(t),gs(t.tarifa)].filter(Boolean).join(' · '))||'—'}</small></div><span class="cbadge" data-cnt>0</span></div><div class="bcol-body" data-drop="${t.key}">${colBody(t.key)}</div></div>`).join(''):'<div class="empty"><h3>No hay turnos activos</h3><p>ALAS los configura en Configuración.</p></div>'}</div>
+    </div></div>`;
+  wireBoard();
+  if(window.gsap&&!RMOT)window.gsap.fromTo('.board .bcol',{opacity:0,y:12},{opacity:1,y:0,duration:.4,stagger:.04,ease:'power3.out',clearProps:'opacity,transform'});
+}
+function wireBoard(){
+  const board=$('.board');let picked=null;
+  const bodyOf=el=>el&&el.closest('[data-drop]');
+  const clearSel=()=>{const c=board.querySelector('.chipp.sel');if(c)c.classList.remove('sel');picked=null;};
+  function place(c,body){if(!c||!body||c.classList.contains('sent'))return;const ph=body.querySelector('[data-ph]');if(ph)ph.remove();body.appendChild(c);recount();}
+  function recount(){
+    $$('.board [data-drop]').forEach(body=>{
+      const col=body.closest('.bcol'),cnt=col.querySelector('[data-cnt]'),isPool=body.dataset.drop==='pool';
+      const n=isPool?body.querySelectorAll('.chipp').length:body.querySelectorAll('.chipp:not(.sent)').length;
+      cnt.textContent=n;if(!isPool)col.classList.toggle('filled',n>0);
+      if(!body.querySelector('.chipp')&&!body.querySelector('[data-ph]')){const d=document.createElement('div');d.className='bcol-empty';d.setAttribute('data-ph','');d.textContent=isPool?'Nadie disponible':'Arrastrá acá';body.appendChild(d);}
+    });
+    const tot=$$('.cols .chipp:not(.sent)').length,reg=$('#bReg');
+    reg.disabled=!tot;reg.innerHTML=ICO.send+'Registrar envío'+(tot?' ('+tot+')':'');
+  }
+  board.addEventListener('dragstart',e=>{const c=e.target.closest('.chipp');if(!c||c.classList.contains('sent')){e.preventDefault();return;}c.classList.add('dragging');e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',c.dataset.id);}catch(_){}});
+  board.addEventListener('dragend',e=>{const c=e.target.closest('.chipp');if(c)c.classList.remove('dragging');$$('.board .drag-over').forEach(x=>x.classList.remove('drag-over'));});
+  board.addEventListener('dragover',e=>{const body=bodyOf(e.target);if(!body)return;e.preventDefault();e.dataTransfer.dropEffect='move';body.closest('.bcol').classList.add('drag-over');});
+  board.addEventListener('dragleave',e=>{const body=bodyOf(e.target);if(body&&!body.contains(e.relatedTarget))body.closest('.bcol').classList.remove('drag-over');});
+  board.addEventListener('drop',e=>{const body=bodyOf(e.target);if(!body)return;e.preventDefault();body.closest('.bcol').classList.remove('drag-over');place(board.querySelector('.chipp.dragging'),body);});
+  board.addEventListener('click',e=>{
+    const back=e.target.closest('[data-back]');if(back){place(back.closest('.chipp'),board.querySelector('[data-drop="pool"]'));clearSel();return;}
+    const chip=e.target.closest('.chipp');
+    if(chip&&!chip.classList.contains('sent')){if(picked===chip)clearSel();else{clearSel();picked=chip;chip.classList.add('sel');}return;}
+    const col=e.target.closest('.bcol'),body=col&&col.querySelector('[data-drop]');
+    if(body&&picked){place(picked,body);clearSel();}
+  });
+  $('#bQ').oninput=e=>{const q=e.target.value.toLowerCase().trim().replace(/\./g,'');$$('[data-drop="pool"] .chipp').forEach(c=>c.hidden=!!q&&!c.dataset.q.includes(q));};
+  $('#bAuto').onclick=()=>{$$('[data-drop="pool"] .chipp').forEach(c=>{const tk=c.dataset.th;if(tk){const b=document.querySelector('[data-drop="'+CSS.escape(tk)+'"]');if(b)place(c,b);}});clearSel();};
+  $('#bBack').onclick=()=>{U.board=false;renderDia();};
+  $('#bReg').onclick=()=>run($('#bReg'),async()=>{
+    const groups={};
+    $$('.cols .chipp:not(.sent)').forEach(c=>{const tk=c.closest('.bcol').dataset.tk;(groups[tk]=groups[tk]||[]).push(c.dataset.id);});
+    const tks=Object.keys(groups);if(!tks.length)return;
+    let tot=0;for(const tk of tks){const r=await api('enviar',{fecha:S.fecha,turno:tk,personas:groups[tk]});tot+=(+r.agregadas||0);}
+    toast((BG?'Enviadas ':'Agregadas ')+plural(tot,'persona')+' al día');
+    U.board=false;await loadDia(true);refreshBadge();
+  });
+  recount();
 }
 function evTxt(e){
   const x=e.detalle||{},T=x.turno?esc(turno(x.turno).nombre||x.turno):'';
