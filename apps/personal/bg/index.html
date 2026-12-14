@@ -250,55 +250,53 @@ td.neg{color:var(--bad);font-weight:700}
 .loading{padding:60px 20px;text-align:center;color:var(--gray-400);font-weight:600}
 .printhead,.firmas{display:none}
 
-/* ── Tablero de envío (kanban) ── */
-.day-cta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;padding:11px 14px;border:1px solid #DCEAF5;border-radius:14px;
-  background:linear-gradient(135deg,#F1F8FD 0%,#FFFFFF 70%);box-shadow:0 8px 22px -18px rgba(11,95,141,.5)}
-.day-cta .av svg{width:20px;height:20px}
-.day-cta .ct{flex:1;min-width:180px}
-.day-cta .ct b{display:block;font-size:13.5px;color:var(--gray-900);font-weight:800;letter-spacing:-.1px}
-.day-cta .ct span{font-size:12px;color:var(--gray-500)}
-.board{animation:vIn .3s var(--ease)}
-.board-tools{position:sticky;top:0;z-index:8;display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:12px 0 13px;margin-bottom:4px;
-  background:rgba(255,255,255,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--gray-100)}
-.board-tools .search{min-width:190px;height:38px}
-.board-tools .spacer{flex:1}
-.board-hint{width:100%;font-size:12px;color:var(--gray-500);margin-top:2px;display:flex;align-items:center;gap:7px}
-.board-hint svg{width:15px;height:15px;color:var(--primary);flex:none}
-.board-hint b{color:var(--gray-700);font-weight:700}
-.board-grid{display:grid;grid-template-columns:248px 1fr;gap:14px;align-items:start;margin-top:12px}
-.cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:12px}
-.bcol{border:1px solid var(--gray-200);border-radius:16px;background:var(--gray-50);display:flex;flex-direction:column;min-height:132px;
-  transition:border-color .16s,background .16s,box-shadow .16s}
-.bcol.pool{background:#fff;position:sticky;top:70px;box-shadow:0 14px 34px -28px rgba(15,23,42,.5)}
-.bcol.drag-over{border-color:var(--accent);background:#EFF5FF;box-shadow:0 0 0 3px rgba(47,111,255,.14)}
-.bcol.filled{background:#F6FBFF;border-color:#CFE4F3}
-.bcol-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid var(--gray-200)}
-.bcol-h b{font-size:13px;color:var(--gray-900);font-weight:800;letter-spacing:-.1px;display:block}
-.bcol-h small{display:block;font-size:10.5px;color:var(--gray-500);font-weight:600;margin-top:1px;white-space:nowrap}
-.cbadge{min-width:23px;height:22px;padding:0 7px;border-radius:999px;background:#fff;border:1px solid var(--gray-200);display:inline-grid;place-items:center;
-  font-size:12px;font-weight:800;color:var(--gray-500);transition:background .16s,color .16s,border-color .16s;flex:none}
-.bcol.filled .cbadge{background:var(--primary);color:#fff;border-color:var(--primary)}
-.bcol-body{flex:1;padding:8px;display:flex;flex-direction:column;gap:6px;overflow:auto;max-height:50vh;scrollbar-width:thin}
-.bcol.pool .bcol-body{max-height:60vh}
-.bcol-empty{margin:auto;padding:16px 10px;text-align:center;color:var(--gray-400);font-size:11.5px;font-weight:600;border:1.5px dashed var(--gray-200);border-radius:11px;width:100%}
-.chipp{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:11px;background:#fff;border:1px solid var(--gray-200);cursor:grab;user-select:none;
-  transition:box-shadow .14s,border-color .14s,transform .12s,opacity .14s}
-.chipp:hover{border-color:#B9D4E8;box-shadow:0 5px 14px -8px rgba(11,95,141,.5)}
-.chipp:active{cursor:grabbing;transform:scale(.99)}
-.chipp.dragging{opacity:.4}
-.chipp.sel{border-color:var(--accent);box-shadow:0 0 0 3px rgba(47,111,255,.16)}
-.chipp .av{width:29px;height:29px;font-size:10.5px}
-.chipp .pp{min-width:0;flex:1}
-.chipp .pp b{display:block;font-size:12.5px;color:var(--gray-900);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.25}
-.chipp .pp small{display:block;font-size:10px;color:var(--gray-500);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.chipp.sent{background:var(--ok-bg);border-color:#C7EAD4;cursor:default}
-.chipp.sent .av{background:linear-gradient(135deg,#DCF2E4,#C7EAD4);color:var(--ok);box-shadow:none}
-.chipp .xr{width:25px;height:25px;border-radius:8px;display:grid;place-items:center;color:var(--gray-300);flex:none;transition:background .14s,color .14s}
-.chipp:hover .xr{color:var(--gray-400)}
-.chipp .xr:hover{background:var(--bad-bg);color:var(--bad)}
-.chipp .xr svg{width:13px;height:13px;stroke-width:2.2}
-.chipp .sentpill{font-size:9.5px;font-weight:800;color:var(--ok);letter-spacing:.02em;flex:none;padding-right:2px}
-@media (max-width:860px){.board-grid{grid-template-columns:1fr}.bcol.pool{position:static}.bcol-body{max-height:40vh}}
+/* ── Tablero del día (kanban) ── */
+.ktools{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:12px}
+.ktools .search{min-width:190px;height:38px}
+.khint{width:100%;display:flex;align-items:center;gap:7px;font-size:12px;color:var(--gray-500);margin-top:2px}
+.khint svg{width:15px;height:15px;color:var(--primary);flex:none}
+.khint b{color:var(--gray-700);font-weight:700}
+.kboard{margin:0 -4px}
+.kcols{display:flex;gap:12px;align-items:flex-start;overflow-x:auto;padding:4px 4px 12px;scrollbar-width:thin}
+.kcols::-webkit-scrollbar{height:9px}.kcols::-webkit-scrollbar-thumb{background:var(--gray-200);border-radius:99px}
+.kol{flex:0 0 300px;max-width:300px;border:1px solid var(--gray-200);border-radius:18px;background:var(--gray-50);display:flex;flex-direction:column;
+  box-shadow:0 14px 34px -30px rgba(15,23,42,.55);transition:border-color .16s,background .16s,box-shadow .16s}
+.kol.pool{flex-basis:256px;max-width:256px;background:#fff;position:sticky;left:0;z-index:3;
+  box-shadow:10px 0 20px -18px rgba(15,23,42,.45),0 14px 34px -30px rgba(15,23,42,.55)}
+.kol.filled{background:#F7FBFF;border-color:#CFE4F3}
+.kol.drag-over{border-color:var(--accent);background:#EEF4FF;box-shadow:0 0 0 3px rgba(47,111,255,.16)}
+.kol-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px 11px}
+.kol-h b{font-size:14px;color:var(--gray-900);font-weight:800;letter-spacing:-.2px;display:block}
+.kol-h small{display:block;font-size:11px;color:var(--gray-500);font-weight:600;margin-top:1px}
+.kol-qa{padding:0 12px 10px;display:flex;gap:7px;flex-wrap:wrap}
+.kol-qa .btn{flex:1}
+.kol-body{flex:1;padding:4px 10px 12px;display:flex;flex-direction:column;gap:9px;overflow:auto;max-height:64vh;scrollbar-width:thin}
+.kol-empty{margin:6px 2px;padding:20px 12px;text-align:center;color:var(--gray-400);font-size:12px;font-weight:600;border:1.5px dashed var(--gray-200);border-radius:13px}
+.cbadge{min-width:24px;height:23px;padding:0 8px;border-radius:999px;background:#fff;border:1px solid var(--gray-200);display:inline-grid;place-items:center;
+  font-size:12.5px;font-weight:800;color:var(--gray-500);transition:background .16s,color .16s,border-color .16s;flex:none}
+.kol.filled .cbadge{background:var(--primary);color:#fff;border-color:var(--primary)}
+.pcard{background:#fff;border:1px solid var(--gray-200);border-radius:14px;padding:10px 11px;display:flex;flex-direction:column;gap:7px;
+  box-shadow:0 6px 16px -12px rgba(15,23,42,.45);transition:box-shadow .15s,border-color .15s,transform .12s,opacity .14s}
+.pcard.pcc{flex-direction:row;align-items:center;gap:9px;cursor:grab;user-select:none;padding:8px 9px}
+.pcard.pcc:hover{border-color:#B9D4E8;box-shadow:0 8px 20px -10px rgba(11,95,141,.5)}
+.pcard.pcc:active{cursor:grabbing;transform:scale(.99)}
+.pcard.pcc.sel{border-color:var(--accent);box-shadow:0 0 0 3px rgba(47,111,255,.16)}
+.pcard.dragging{opacity:.4}
+.pc-top{display:flex;align-items:center;gap:9px}
+.pc-top .ed{margin-left:auto}
+.pc-id{min-width:0;flex:1}
+.pc-id b{display:block;font-size:13px;color:var(--gray-900);font-weight:700;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc-id small{display:block;font-size:11px;color:var(--gray-500);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcc .av{width:30px;height:30px;font-size:11px}
+.pcc .grip{color:var(--gray-300);flex:none}.pcc .grip svg{width:17px;height:17px}
+.pcc:hover .grip{color:var(--gray-400)}
+.pc-origin .sub{margin-top:0}
+.pc-ctl .ctl{display:flex;width:100%;border-radius:10px}
+.pc-ctl .ctl button{flex:1;padding:0 4px;height:33px;font-size:11px}
+.pc-ctl .sub,.pc-conf .sub{display:block;margin-top:5px}
+.pc-conf .cf{gap:6px;flex-wrap:wrap}
+.pc-conf .cf .btn--xs{flex:1}
+@media (max-width:860px){.kol{flex:0 0 84vw;max-width:84vw}.kol.pool{flex-basis:84vw;max-width:84vw;position:static}.kol-body{max-height:56vh}}
 
 @media (max-width:1180px){.jr{grid-template-columns:1fr 1fr;position:relative}.jr .who{grid-column:1/-1;padding-right:40px}.jr>div:last-child{position:absolute;top:10px;right:12px}.kpis{grid-template-columns:repeat(3,1fr)}}
 @media (max-width:900px){.hero{grid-template-columns:1fr}.pgrid{grid-template-columns:1fr}}
@@ -453,7 +451,8 @@ const ICO={
   lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>',
   print:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>',
   chev:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 18l6-6-6-6"/></svg>',
-  ok:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 12l3 3 5-6"/></svg>'
+  ok:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 12l3 3 5-6"/></svg>',
+  grip:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>'
 };
 const EST={enviado:['e','Sin controlar'],completo:['c','Completó'],parcial:['p','Se retiró antes'],ausente:['a','No vino']};
 
@@ -461,7 +460,7 @@ const EST={enviado:['e','Sin controlar'],completo:['c','Completó'],parcial:['p'
 const ME=PAR&&PAR.__alasModUser?PAR.__alasModUser():null;
 const ALAS=!ME||ME.parte!=='bg', BG=!ALAS;
 const S={turnos:[],personas:[],params:{parcial_pct:50},periodos:[],fecha:hoy(),dia:null,pend:null,liq:null,snap:null,desde:'',hasta:'',nf:'act',nq:'',ev:null};
-const U={view:'dia',busy:false,anim:false,board:false};
+const U={view:'dia',busy:false,anim:false,flash:null,dragging:false};
 const api=(op,args)=>PAR.__alasModApi(op,args||{});
 const turno=k=>S.turnos.find(t=>t.key===k)||{key:k,nombre:k,tarifa:0};
 const persona=id=>S.personas.find(p=>p.id===id);
@@ -517,7 +516,7 @@ const val=id=>{const el=document.getElementById(id);return el?el.value.trim():''
 
 /* ── Navegación entre secciones ── */
 function go(v){
-  U.view=v;U.anim=true;U.board=false;
+  U.view=v;U.anim=true;
   $$('.sidebar-icon[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===v));
   $$('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
   $('#stage').scrollTop=0;
@@ -541,13 +540,13 @@ function setBadge(n){
 }
 
 /* ══════════════ PLANILLA DEL DÍA ══════════════ */
-function setFecha(f){S.fecha=f;U.board=false;$('#dFecha').value=f;loadDia();}
+function setFecha(f){S.fecha=f;U.anim=true;$('#dFecha').value=f;loadDia();}
 $('#dPrev').onclick=()=>setFecha(addD(S.fecha,-1));
 $('#dNext').onclick=()=>setFecha(addD(S.fecha,1));
 $('#dHoy').onclick=()=>setFecha(hoy());
 $('#dFecha').onchange=e=>{if(e.target.value)setFecha(e.target.value);};
 async function loadDia(quiet){
-  if(U.board)return;
+  if(U.dragging)return;
   const f=S.fecha;$('#dFecha').value=f;
   $('#dTit').textContent=fLarga(f);
   if(!quiet&&(!S.dia||S.dia.fecha!==f))$('#dia').innerHTML='<div class="loading">Cargando…</div>';
@@ -559,9 +558,9 @@ function ctlCell(j,lock){
   const extra=[j.estado==='parcial'&&j.salida?'Salió '+hm(j.salida):'',j.estado!=='ausente'&&j.ingreso?'Entró '+hm(j.ingreso):'',j.obs?'<i>'+esc(j.obs)+'</i>':''].filter(Boolean).join(' · ');
   const by=j.controlado_por?`<span class="sub">${esc(j.controlado_por)} · ${cuando(j.controlado_at)}${extra?' · '+extra:''}</span>`:(extra?`<span class="sub">${extra}</span>`:'');
   if(ALAS&&!lock)return `<div class="ctl" role="group" aria-label="Control de ${esc(j.nombre)}">
-      <button type="button" class="c ${j.estado==='completo'?'on':''}" data-act="ok" data-id="${j.id}" aria-pressed="${j.estado==='completo'}">Completó</button>
-      <button type="button" class="p ${j.estado==='parcial'?'on':''}" data-act="par" data-id="${j.id}" aria-pressed="${j.estado==='parcial'}">Se retiró antes</button>
-      <button type="button" class="a ${j.estado==='ausente'?'on':''}" data-act="aus" data-id="${j.id}" aria-pressed="${j.estado==='ausente'}">No vino</button></div>${by}`;
+      <button type="button" class="c ${j.estado==='completo'?'on':''}" data-act="ok" data-id="${j.id}" aria-pressed="${j.estado==='completo'}" title="Completó el turno">Completó</button>
+      <button type="button" class="p ${j.estado==='parcial'?'on':''}" data-act="par" data-id="${j.id}" aria-pressed="${j.estado==='parcial'}" title="Se retiró antes">Se retiró</button>
+      <button type="button" class="a ${j.estado==='ausente'?'on':''}" data-act="aus" data-id="${j.id}" aria-pressed="${j.estado==='ausente'}" title="No vino">No vino</button></div>${by}`;
   return `<span class="pill ${k}"><i></i>${txt}${j.estado==='parcial'&&j.salida?' '+hm(j.salida):''}</span>${by}`;
 }
 function confCell(j,lock){
@@ -586,9 +585,6 @@ function renderDia(){
   $('#dSub').innerHTML=J.length?`Corresponde <b>${gs(c.gs)}</b> de ${gs(c.max)} enviados`:'';
   let h='';
   if(lock)h+=`<div class="alert info">${ICO.lock}Este día pertenece a un período cerrado: queda solo para consulta.</div>`;
-  if(!lock)h+=`<div class="day-cta"><span class="av" style="width:40px;height:40px;border-radius:12px">${ICO.send}</span>
-    <div class="ct"><b>${BG?'Armar el envío del día':'Agregar al tablero'}</b><span>${BG?'Arrastrá cada estibador a su turno y registrá todo de una vez.':'Sumá rápido a quienes vinieron sin estar en la lista de BG.'}</span></div>
-    <button class="btn btn--primary btn--sm" type="button" id="goBoard">${ICO.plus}Abrir tablero</button></div>`;
   if(J.length)h+=`<div class="kpis tn">
     <div class="kpi"><span>Enviados</span><b>${num(c.env)}</b></div>
     <div class="kpi ok"><span>Completaron</span><b>${num(c.com)}</b></div>
@@ -596,111 +592,99 @@ function renderDia(){
     <div class="kpi ${c.aus?'bad':'mut'}"><span>No vinieron</span><b>${num(c.aus)}</b></div>
     <div class="kpi ${c.sin?'':'mut'}"><span>Sin controlar</span><b>${num(c.sin)}</b></div></div>`;
   const ts=S.turnos.filter(t=>t.activo||J.some(j=>j.turno===t.key));
+  if(!ts.length){$('#dia').innerHTML=h+'<div class="empty"><h3>No hay turnos activos</h3><p>ALAS los configura en Configuración.</p></div>';return;}
+  const sentIds=new Set(J.map(j=>j.persona_id));
+  const avail=lock?[]:S.personas.filter(p=>p.activo&&!sentIds.has(p.id)).sort((a,b)=>((b.turno?1:0)-(a.turno?1:0))||a.nombre.localeCompare(b.nombre));
+  if(avail.length)h+=`<div class="ktools">
+    <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="kQ" type="search" placeholder="Buscar disponible…"></label>
+    <button class="btn btn--secondary btn--sm" type="button" id="kAuto">${ICO.ok}Colocar por turno habitual</button>
+    <p class="khint">${ICO.warn}<span>${BG?'Arrastrá cada estibador a su turno —o tocá el nombre y después el turno—.':'Arrastrá a quien vino sin estar en la lista al turno que le toca.'}</span></p></div>`;
+  h+='<div class="kboard"><div class="kcols">';
+  if(!lock){
+    const emptyMsg=avail.length?'Arrastrá cada uno a su turno':(J.length?'Todos enviados a sus turnos':'Cargá personal en Personal');
+    h+=`<div class="kol pool"><div class="kol-h"><div><b>Disponibles</b><small>${BG?'Personal de BG sin enviar':'Fuera de la lista de BG'}</small></div><span class="cbadge" data-cnt>${avail.length}</span></div>
+      <div class="kol-body" data-pool>${avail.length?avail.map(poolCard).join(''):`<div class="kol-empty">${emptyMsg}</div>`}</div></div>`;
+  }
   ts.forEach(t=>{
     const js=J.filter(j=>j.turno===t.key);
     const sinCtl=js.filter(j=>j.estado==='enviado'),sinConf=js.filter(j=>j.estado!=='enviado'&&(j.conformidad==null||j.conformidad==='respondido'));
-    const acts=lock?'':(BG?(t.activo?`<button class="btn btn--primary btn--sm" type="button" data-act="env" data-t="${t.key}">${ICO.send}Enviar personal</button>`:'')+(sinConf.length?`<button class="btn btn--ok btn--sm" type="button" data-act="confall" data-t="${t.key}">${ICO.check}Conforme con todo (${sinConf.length})</button>`:'')
-      :(sinCtl.length?`<button class="btn btn--ok btn--sm" type="button" data-act="okall" data-t="${t.key}">${ICO.check}Todos completaron (${sinCtl.length})</button>`:'')+(t.activo?`<button class="btn btn--secondary btn--sm" type="button" data-act="env" data-t="${t.key}" title="Alguien que vino sin estar en la lista de BG">${ICO.plus}Agregar</button>`:''));
+    const qa=lock?'':(BG?(sinConf.length?`<button class="btn btn--ok btn--xs" type="button" data-act="confall" data-t="${t.key}">${ICO.check}Conforme con todo (${sinConf.length})</button>`:'')
+      :(sinCtl.length?`<button class="btn btn--ok btn--xs" type="button" data-act="okall" data-t="${t.key}">${ICO.check}Todos completaron (${sinCtl.length})</button>`:''));
     const meta=[horario(t),gs(t.tarifa)].filter(Boolean).join(' · ');
-    if(!js.length)return; // los turnos sin personal van juntos en una sola tarjeta (abajo)
-    const res=[plural(js.length,'enviado'),js.filter(j=>j.estado==='completo').length+' completaron',js.filter(j=>j.estado==='parcial').length+' se retiraron',js.filter(j=>j.estado==='ausente').length+' no vinieron'].join(' · ');
-    h+=`<div class="card"><div class="card-h"><div><h3>${esc(t.nombre)} <span class="tag">${meta}</span></h3><p>${res}</p></div><div class="acts">${acts}</div></div><div class="rows">`+
-      js.map(j=>{
-        const tarde=j.enviado_at&&ymd(new Date(j.enviado_at))>j.fecha;
-        const origen=`<span class="sub">${j.enviado_parte==='alas'?'<span class="pill k" style="height:18px">Agregado por ALAS</span> ':''}${esc(j.enviado_por||'')} · ${cuando(j.enviado_at)}${tarde?' · <b style="color:var(--warn)">cargado tarde</b>':''}</span>`;
-        const canDel=!lock&&j.estado==='enviado'&&j.enviado_parte===(BG?'bg':'alas');
-        const canEd=ALAS&&!lock&&j.estado!=='enviado';
-        return `<div class="jr"><div class="who"><span class="av">${esc(ini(j.nombre))}</span><div style="min-width:0"><b>${esc(j.nombre)}</b><small>C.I. ${esc(ciF(j.cedula))}</small>${origen}</div></div>
-          <div>${ctlCell(j,lock)}</div><div>${confCell(j,lock)}</div>
-          <div>${canDel?`<button class="ed del" type="button" data-act="del" data-id="${j.id}" aria-label="Quitar a ${esc(j.nombre)}" title="Quitar">${ICO.x}</button>`:canEd?`<button class="ed" type="button" data-act="edit" data-id="${j.id}" aria-label="Editar control de ${esc(j.nombre)}" title="Editar control">${ICO.edit}</button>`:''}</div></div>`;
-      }).join('')+'</div></div>';
+    const ph=lock?'Sin personal':(BG?'Arrastrá acá a los de este turno':'Arrastrá acá a quien vino');
+    h+=`<div class="kol${js.length?' filled':''}" data-tk="${t.key}"><div class="kol-h"><div><b>${esc(t.nombre)}</b><small>${esc(meta)||'—'}</small></div><span class="cbadge" data-cnt>${js.length}</span></div>
+      ${qa?`<div class="kol-qa">${qa}</div>`:''}
+      <div class="kol-body" data-drop="${t.key}">${js.length?js.map(j=>personCard(j,lock)).join(''):`<div class="kol-empty" data-ph>${ph}</div>`}</div></div>`;
   });
-  const vacios=ts.filter(t=>t.activo&&!J.some(j=>j.turno===t.key));
-  if(vacios.length&&!lock){
-    const tit=J.length?'Otros turnos':(BG?'Todavía no enviaste personal para este día':'BG todavía no cargó el personal de este día');
-    const txt=BG?'Elegí el turno para enviar personal.':(J.length?'Sin personal de BG. Si vino alguien que no estaba en la lista, agregalo en su turno.':'Si vino alguien que no estaba en la lista, agregalo en su turno.');
-    h+=`<div class="card empty-t"><div class="card-h"><div><h3>${tit}</h3><p>${txt}</p></div><div class="acts">`+
-      vacios.map(t=>`<button class="btn ${BG&&!J.length?'btn--primary':'btn--secondary'} btn--sm" type="button" data-act="env" data-t="${t.key}" title="${esc([horario(t),gs(t.tarifa)].filter(Boolean).join(' · '))}">${BG?ICO.send:ICO.plus}${esc(t.nombre)}</button>`).join('')+'</div></div></div>';
-  }
-  if(!J.length&&lock)h+='<div class="empty"><p>Sin personal en este día.</p></div>';
-  if(!ts.length)h+='<div class="empty"><h3>No hay turnos activos</h3><p>ALAS los configura en Configuración.</p></div>';
-  if(d.eventos&&d.eventos.length)h+=`<details class="card"><summary>${ICO.chev}Historial del día (${d.eventos.length})</summary><div class="hist">${d.eventos.map(evHtml).join('')}</div></details>`;
+  h+='</div></div>';
+  if(d.eventos&&d.eventos.length)h+=`<details class="card" style="margin-top:14px"><summary>${ICO.chev}Historial del día (${d.eventos.length})</summary><div class="hist">${d.eventos.map(evHtml).join('')}</div></details>`;
   $('#dia').innerHTML=h;
-  if($('#goBoard'))$('#goBoard').onclick=openBoard;
-  playIn('#dia');
+  wireDayBoard(lock);
+  if(U.anim){U.anim=false;U.flash=null;animBoardIn();}
+  else if(U.flash){flashCard(U.flash);U.flash=null;}
 }
 
-/* ── Tablero de envío (kanban) ──────────────────────────────────────────────
-   BG arma la planilla del día arrastrando cada estibador a su turno. Lo ya
-   enviado queda fijo (chip verde). Al Registrar, se mandan todas las columnas
-   de una (una llamada 'enviar' por turno). Soporta drag&drop y toque. */
-function openBoard(){
-  if(S.dia&&S.dia.bloqueada){toast('Día cerrado',true);return;}
-  U.board=true;$('#stage').scrollTop=0;
-  const sent=S.dia?S.dia.jornadas:[],sentIds=new Set(sent.map(j=>j.persona_id));
-  const ts=S.turnos.filter(t=>t.activo);
-  const pool=S.personas.filter(p=>p.activo&&!sentIds.has(p.id)).sort((a,b)=>((b.turno?1:0)-(a.turno?1:0))||a.nombre.localeCompare(b.nombre));
-  const chip=(p,snt)=>`<div class="chipp${snt?' sent':''}" draggable="${snt?'false':'true'}" data-id="${p.id}" data-th="${esc(p.turno||'')}" data-q="${esc((p.nombre+' '+(p.cedula||'')).toLowerCase())}">
-      <span class="av">${esc(ini(p.nombre))}</span>
-      <div class="pp"><b>${esc(p.nombre)}</b><small>${p.turno?esc(turno(p.turno).nombre):(snt?'&nbsp;':'Sin turno habitual')}</small></div>
-      ${snt?'<span class="sentpill">✓ Enviado</span>':`<button class="xr" type="button" data-back aria-label="Volver a disponibles">${ICO.x}</button>`}</div>`;
-  const colBody=tk=>{const sj=sent.filter(j=>j.turno===tk);return sj.length?sj.map(j=>chip({id:j.persona_id,nombre:j.nombre,cedula:j.cedula,turno:j.turno},true)).join(''):'<div class="bcol-empty" data-ph>Arrastrá acá</div>';};
-  $('#dia').innerHTML=`<div class="board">
-    <div class="board-tools">
-      <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="bQ" type="search" placeholder="Buscar disponible…"></label>
-      <button class="btn btn--secondary btn--sm" type="button" id="bAuto">${ICO.ok}Colocar por turno habitual</button>
-      <span class="spacer"></span>
-      <button class="btn btn--secondary btn--sm" type="button" id="bBack">Volver a la lista</button>
-      <button class="btn btn--primary btn--sm" type="button" id="bReg" disabled>${ICO.send}Registrar envío</button>
-      <p class="board-hint">${ICO.warn}<span>Arrastrá cada estibador al turno que le toca —o tocá un nombre y después el turno—. Lo ya enviado queda <b>fijo</b>. Al terminar, <b>Registrar envío</b>.</span></p>
-    </div>
-    <div class="board-grid">
-      <div class="bcol pool"><div class="bcol-h"><div><b>Disponibles</b><small>Personal de BG</small></div><span class="cbadge" data-cnt>${pool.length}</span></div>
-        <div class="bcol-body" data-drop="pool">${pool.length?pool.map(p=>chip(p,false)).join(''):'<div class="bcol-empty" data-ph>Nadie disponible</div>'}</div></div>
-      <div class="cols">${ts.length?ts.map(t=>`<div class="bcol" data-tk="${t.key}"><div class="bcol-h"><div><b>${esc(t.nombre)}</b><small>${esc([horario(t),gs(t.tarifa)].filter(Boolean).join(' · '))||'—'}</small></div><span class="cbadge" data-cnt>0</span></div><div class="bcol-body" data-drop="${t.key}">${colBody(t.key)}</div></div>`).join(''):'<div class="empty"><h3>No hay turnos activos</h3><p>ALAS los configura en Configuración.</p></div>'}</div>
-    </div></div>`;
-  wireBoard();
-  if(window.gsap&&!RMOT)window.gsap.fromTo('.board .bcol',{opacity:0,y:12},{opacity:1,y:0,duration:.4,stagger:.04,ease:'power3.out',clearProps:'opacity,transform'});
+/* ── Tarjetas del tablero ── */
+function pcOrigin(j){
+  const tarde=j.enviado_at&&ymd(new Date(j.enviado_at))>j.fecha;
+  return `<span class="sub">${j.enviado_parte==='alas'?'<span class="pill k" style="height:17px">ALAS</span> ':''}${esc(j.enviado_por||'')} · ${cuando(j.enviado_at)}${tarde?' · <b style="color:var(--warn)">tarde</b>':''}</span>`;
 }
-function wireBoard(){
-  const board=$('.board');let picked=null;
-  const bodyOf=el=>el&&el.closest('[data-drop]');
-  const clearSel=()=>{const c=board.querySelector('.chipp.sel');if(c)c.classList.remove('sel');picked=null;};
-  function place(c,body){if(!c||!body||c.classList.contains('sent'))return;const ph=body.querySelector('[data-ph]');if(ph)ph.remove();body.appendChild(c);recount();}
-  function recount(){
-    $$('.board [data-drop]').forEach(body=>{
-      const col=body.closest('.bcol'),cnt=col.querySelector('[data-cnt]'),isPool=body.dataset.drop==='pool';
-      const n=isPool?body.querySelectorAll('.chipp').length:body.querySelectorAll('.chipp:not(.sent)').length;
-      cnt.textContent=n;if(!isPool)col.classList.toggle('filled',n>0);
-      if(!body.querySelector('.chipp')&&!body.querySelector('[data-ph]')){const d=document.createElement('div');d.className='bcol-empty';d.setAttribute('data-ph','');d.textContent=isPool?'Nadie disponible':'Arrastrá acá';body.appendChild(d);}
-    });
-    const tot=$$('.cols .chipp:not(.sent)').length,reg=$('#bReg');
-    reg.disabled=!tot;reg.innerHTML=ICO.send+'Registrar envío'+(tot?' ('+tot+')':'');
+function personCard(j,lock){
+  const canDel=!lock&&j.estado==='enviado'&&j.enviado_parte===(BG?'bg':'alas');
+  const canEd=ALAS&&!lock&&j.estado!=='enviado';
+  const corner=canDel?`<button class="ed del" type="button" data-act="del" data-id="${j.id}" title="Quitar" aria-label="Quitar a ${esc(j.nombre)}">${ICO.x}</button>`
+    :canEd?`<button class="ed" type="button" data-act="edit" data-id="${j.id}" title="Editar control" aria-label="Editar control de ${esc(j.nombre)}">${ICO.edit}</button>`:'';
+  const ctl=ctlCell(j,lock),conf=confCell(j,lock);
+  return `<div class="pcard" data-pid="${j.persona_id}"><div class="pc-top"><span class="av">${esc(ini(j.nombre))}</span><div class="pc-id"><b>${esc(j.nombre)}</b><small>C.I. ${esc(ciF(j.cedula))}</small></div>${corner}</div>
+    <div class="pc-origin">${pcOrigin(j)}</div>
+    ${ctl?`<div class="pc-ctl">${ctl}</div>`:''}${conf?`<div class="pc-conf">${conf}</div>`:''}</div>`;
+}
+function poolCard(p){
+  return `<div class="pcard pcc" draggable="true" data-pid="${p.id}" data-th="${esc(p.turno||'')}" data-q="${esc((p.nombre+' '+(p.cedula||'')).toLowerCase())}">
+    <span class="av">${esc(ini(p.nombre))}</span><div class="pc-id"><b>${esc(p.nombre)}</b><small>${p.turno?esc(turno(p.turno).nombre):'Sin turno habitual'}</small></div>
+    <span class="grip" aria-hidden="true">${ICO.grip}</span></div>`;
+}
+
+/* ── Tablero del día: arrastrar / tocar un disponible → su turno (envía al toque) ── */
+function wireDayBoard(lock){
+  if(lock)return;
+  const board=$('.kboard');if(!board)return;let picked=null;
+  const clearSel=()=>{const s=board.querySelector('.pcc.sel');if(s)s.classList.remove('sel');picked=null;};
+  async function send(tk,pid,fromEl){
+    U.flash=pid;
+    if(window.gsap&&!RMOT&&fromEl)window.gsap.to(fromEl,{scale:.82,opacity:0,duration:.18,ease:'power1.in'});
+    await run(null,async()=>{await api('enviar',{fecha:S.fecha,turno:tk,personas:[pid]});toast((BG?'Enviado a ':'Agregado a ')+turno(tk).nombre);await loadDia(true);refreshBadge();});
   }
-  board.addEventListener('dragstart',e=>{const c=e.target.closest('.chipp');if(!c||c.classList.contains('sent')){e.preventDefault();return;}c.classList.add('dragging');e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',c.dataset.id);}catch(_){}});
-  board.addEventListener('dragend',e=>{const c=e.target.closest('.chipp');if(c)c.classList.remove('dragging');$$('.board .drag-over').forEach(x=>x.classList.remove('drag-over'));});
-  board.addEventListener('dragover',e=>{const body=bodyOf(e.target);if(!body)return;e.preventDefault();e.dataTransfer.dropEffect='move';body.closest('.bcol').classList.add('drag-over');});
-  board.addEventListener('dragleave',e=>{const body=bodyOf(e.target);if(body&&!body.contains(e.relatedTarget))body.closest('.bcol').classList.remove('drag-over');});
-  board.addEventListener('drop',e=>{const body=bodyOf(e.target);if(!body)return;e.preventDefault();body.closest('.bcol').classList.remove('drag-over');place(board.querySelector('.chipp.dragging'),body);});
+  board.addEventListener('dragstart',e=>{const c=e.target.closest('.pcc');if(!c){e.preventDefault();return;}U.dragging=true;c.classList.add('dragging');e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',c.dataset.pid);}catch(_){}});
+  board.addEventListener('dragend',e=>{U.dragging=false;const c=e.target.closest('.pcc');if(c)c.classList.remove('dragging');$$('.kol.drag-over').forEach(x=>x.classList.remove('drag-over'));});
+  board.addEventListener('dragover',e=>{const col=e.target.closest('.kol[data-tk]');if(!col)return;e.preventDefault();e.dataTransfer.dropEffect='move';col.classList.add('drag-over');});
+  board.addEventListener('dragleave',e=>{const col=e.target.closest('.kol[data-tk]');if(col&&!col.contains(e.relatedTarget))col.classList.remove('drag-over');});
+  board.addEventListener('drop',e=>{const col=e.target.closest('.kol[data-tk]');if(!col)return;e.preventDefault();col.classList.remove('drag-over');const c=board.querySelector('.pcc.dragging');if(c)send(col.dataset.tk,c.dataset.pid,c);});
   board.addEventListener('click',e=>{
-    const back=e.target.closest('[data-back]');if(back){place(back.closest('.chipp'),board.querySelector('[data-drop="pool"]'));clearSel();return;}
-    const chip=e.target.closest('.chipp');
-    if(chip&&!chip.classList.contains('sent')){if(picked===chip)clearSel();else{clearSel();picked=chip;chip.classList.add('sel');}return;}
-    const col=e.target.closest('.bcol'),body=col&&col.querySelector('[data-drop]');
-    if(body&&picked){place(picked,body);clearSel();}
+    if(e.target.closest('[data-act]'))return; // botones de control/conformidad → su propio manejador
+    const pc=e.target.closest('.pcc');
+    if(pc){if(picked===pc)clearSel();else{clearSel();picked=pc;pc.classList.add('sel');}return;}
+    const col=e.target.closest('.kol[data-tk]');
+    if(col&&picked){const pid=picked.dataset.pid,el=picked;clearSel();send(col.dataset.tk,pid,el);}
   });
-  $('#bQ').oninput=e=>{const q=e.target.value.toLowerCase().trim().replace(/\./g,'');$$('[data-drop="pool"] .chipp').forEach(c=>c.hidden=!!q&&!c.dataset.q.includes(q));};
-  $('#bAuto').onclick=()=>{$$('[data-drop="pool"] .chipp').forEach(c=>{const tk=c.dataset.th;if(tk){const b=document.querySelector('[data-drop="'+CSS.escape(tk)+'"]');if(b)place(c,b);}});clearSel();};
-  $('#bBack').onclick=()=>{U.board=false;renderDia();};
-  $('#bReg').onclick=()=>run($('#bReg'),async()=>{
-    const groups={};
-    $$('.cols .chipp:not(.sent)').forEach(c=>{const tk=c.closest('.bcol').dataset.tk;(groups[tk]=groups[tk]||[]).push(c.dataset.id);});
-    const tks=Object.keys(groups);if(!tks.length)return;
-    let tot=0;for(const tk of tks){const r=await api('enviar',{fecha:S.fecha,turno:tk,personas:groups[tk]});tot+=(+r.agregadas||0);}
-    toast((BG?'Enviadas ':'Agregadas ')+plural(tot,'persona')+' al día');
-    U.board=false;await loadDia(true);refreshBadge();
-  });
-  recount();
+  if($('#kQ'))$('#kQ').oninput=e=>{const q=e.target.value.toLowerCase().trim().replace(/\./g,'');$$('[data-pool] .pcc').forEach(c=>c.hidden=!!q&&!c.dataset.q.includes(q));};
+  if($('#kAuto'))$('#kAuto').onclick=()=>{
+    const groups={};$$('[data-pool] .pcc').forEach(c=>{const tk=c.dataset.th;if(tk&&S.turnos.some(t=>t.key===tk&&t.activo))(groups[tk]=groups[tk]||[]).push(c.dataset.pid);});
+    const tks=Object.keys(groups);if(!tks.length){toast('Nadie tiene turno habitual activo',true);return;}
+    run($('#kAuto'),async()=>{let tot=0;for(const tk of tks){const r=await api('enviar',{fecha:S.fecha,turno:tk,personas:groups[tk]});tot+=(+r.agregadas||0);}toast((BG?'Enviadas ':'Agregadas ')+plural(tot,'persona'));await loadDia(true);refreshBadge();});
+  };
+}
+function animBoardIn(){
+  const g=window.gsap;if(!g||RMOT)return;
+  const cols=$$('.kol');if(cols.length){g.killTweensOf(cols);g.fromTo(cols,{opacity:0,y:16},{opacity:1,y:0,duration:.45,stagger:.05,ease:'power3.out',clearProps:'opacity,transform'});}
+  const cards=$$('.pcard');if(cards.length){g.killTweensOf(cards);g.fromTo(cards,{opacity:0,y:10},{opacity:1,y:0,duration:.4,stagger:.015,ease:'power2.out',delay:.1,clearProps:'opacity,transform'});}
+  $$('.kpi b').forEach(countUp);
+}
+function flashCard(pid){
+  const g=window.gsap,el=document.querySelector('.pcard[data-pid="'+pid+'"]');if(!el)return;
+  if(g&&!RMOT){g.fromTo(el,{scale:.9,opacity:.2},{scale:1,opacity:1,duration:.5,ease:'back.out(1.7)',clearProps:'transform,opacity'});
+    const bdg=el.closest('.kol')&&el.closest('.kol').querySelector('.cbadge');if(bdg)g.fromTo(bdg,{scale:.5},{scale:1,duration:.45,ease:'back.out(2.4)',clearProps:'transform'});}
+  el.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'});
 }
 function evTxt(e){
   const x=e.detalle||{},T=x.turno?esc(turno(x.turno).nombre||x.turno):'';
