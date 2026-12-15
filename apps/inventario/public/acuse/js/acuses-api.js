@@ -3046,7 +3046,7 @@
     const wrapper = document.getElementById('printPreviewModalWrapper');
     if (!wrapper) return;
     const frame = document.getElementById('printPreviewFrame');
-    if (frame) frame.src = '/acuse/views/acuse-imprimir.html?preview=1';
+    if (frame) frame.src = '/acuse/views/acuse-imprimir.html?preview=1&v=20261215-1';
     openModalBackdrop(wrapper);
   };
 
