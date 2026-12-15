@@ -11,7 +11,6 @@
     --paper-width: 216mm;
     --paper-height: 279mm;
     --print-margin: 6mm;
-    --print-safe-height: 261mm;
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -299,24 +298,27 @@
       background: white;
       padding: 0;
       margin: 0;
-      overflow: hidden !important;
+      overflow: visible !important;
     }
+
+    body { display: block; }
 
     .hoja-a4 {
       width: calc(var(--paper-width) - (var(--print-margin) * 2));
-      height: var(--print-safe-height);
-      min-height: var(--print-safe-height);
-      max-height: var(--print-safe-height);
+      height: auto;
+      min-height: 0;
+      max-height: none;
+      display: block;
       margin: 0 auto;
       box-shadow: none;
-      overflow: hidden;
-      break-inside: avoid;
-      break-after: avoid-page;
-      page-break-after: avoid;
-      page-break-inside: avoid;
+      overflow: visible;
+      break-inside: auto;
+      break-after: auto;
+      page-break-after: auto;
+      page-break-inside: auto;
     }
 
-    .cuerpo { padding: 11px 22px; min-height: 0; }
+    .cuerpo { display: block; padding: 11px 22px; min-height: 0; }
     .header-minimal { padding: 14px 22px; }
     .header-logo img { height: 42px; }
     .acuse-num { font-size: 22px; }
@@ -326,12 +328,19 @@
     .card-datos-body { padding: 9px 11px; gap: 6px; }
     .productos-section { margin-bottom: 10px; }
     .productos-header { margin-bottom: 6px; }
+    .tabla-productos {
+      overflow: visible;
+      border-radius: 0;
+    }
+    .tabla-productos thead { display: table-header-group; }
+    .tabla-productos tr { break-inside: avoid; page-break-inside: avoid; }
     .tabla-productos thead th,
     .tabla-productos tbody td,
     .tabla-productos tr.total-row td { padding-top: 7px; padding-bottom: 7px; }
     .firmas-section {
       gap: 16px;
       padding-top: 10px;
+      margin-top: 10px;
       margin-bottom: 4px;
       break-inside: avoid;
       page-break-inside: avoid;
