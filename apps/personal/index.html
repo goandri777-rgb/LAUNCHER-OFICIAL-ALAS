@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Módulo Personal — ALAS</title>
+<link rel="icon" type="image/png" href="logo-icon.png">
+<style>
+:root{--brand:#0B5F8D;--brand-2:#0e6fa8;--ink:#0f172a;--ink-2:#475569;--line:#e2e8f0;--bg:#eef2f7;--ok:#0f766e;--warn:#b45309;--err:#b91c1c;--ease:cubic-bezier(.22,1,.36,1)}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{font-family:Inter,"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+.btn:focus-visible{outline:2px solid #2f6fff;outline-offset:2px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 12px;font:700 12.5px/1 inherit;font-family:inherit;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:#cbd5e1}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+.stage{position:absolute;inset:0}
+.stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s var(--ease)}
+.stage iframe.on{opacity:1;pointer-events:auto}
+.center{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:5}
+.card{background:#fff;border-radius:20px;box-shadow:0 10px 40px rgba(15,23,42,.12);padding:32px;max-width:380px;text-align:center}
+.card img{height:28px}.card h1{font-size:18px;margin:18px 0 6px}.card p{color:var(--ink-2);font-size:13.5px;line-height:1.5;margin:0 0 18px}
+.spin{width:34px;height:34px;border-radius:50%;border:3px solid #dbe4ef;border-top-color:var(--brand);animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.banner{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1e293b;color:#fff;border-radius:14px;padding:12px 14px 12px 18px;display:flex;align-items:center;gap:14px;font-size:13px;font-weight:600;box-shadow:0 14px 34px rgba(0,0,0,.25);z-index:6;max-width:calc(100% - 24px)}
+.banner .btn{background:#fff}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main class="stage" id="stage"></main>
+
+<div class="center" id="gate">
+  <div class="card" id="gateCard"><div class="spin" style="margin:0 auto"></div></div>
+</div>
+<div class="banner" id="banner" hidden><span id="bannerTxt"></span><button class="btn" type="button" id="bannerBtn">Recargar</button></div>
+
+<script>
+(function(){
+'use strict';
+var API='https://fdcumrdbnrjpbfbrxqiw.supabase.co/functions/v1/modulos-datos';
+var LAUNCHER='https://launcher-tawny.vercel.app';
+var SKEY='alas.modulos.session';
+/* Orden = orden de la barra lateral. key = JSON en localStorage (apps "blob");
+   las apps con api:true (Estibadores BG) no usan localStorage: piden cada dato al servidor. */
+var APPS={
+  vacaciones:{key:'alas-vacaciones-v1',src:'vacaciones/index.html',title:'Vacaciones'},
+  fox:{key:'fox-horas-v2',src:'fox/index.html',title:'Control de Estibadores FOX'},
+  bg:{api:true,src:'bg/index.html',title:'Control de Estibadores BG'},
+  horarios:{key:'alas-horarios-v1',src:'horarios/index.html',title:'Horarios Fábrica',admin:true}
+};
+var ALL_KEYS=Object.keys(APPS).map(function(a){return APPS[a].key;}).filter(Boolean);
+var isAdmin=function(u){return !!u&&/^(admin|administrador)$/i.test(String(u.role||''));};
+var blob=function(a){return !!APPS[a]&&!APPS[a].api;};
+var st={session:null,user:null,ver:{},pending:{},timer:{},busy:0,err:false,active:null};
+var $=function(s){return document.querySelector(s);};
+
+function call(body,keep){
+  return fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),keepalive:!!keep})
+    .then(function(r){return r.json().catch(function(){return{};}).then(function(j){j._status=r.status;return j;});});
+}
+function gate(title,msg,btn){
+  $('#gate').hidden=false;
+  $('#gateCard').innerHTML='<img src="logo-alas-s.a.png" alt="ALAS"><h1>'+title+'</h1><p>'+msg+'</p>'+(btn?'<button class="btn pri" type="button" id="gateBtn">'+btn+'</button>':'');
+  var b=$('#gateBtn');if(b)b.onclick=function(){window.location.href=LAUNCHER;};
+}
+/* Estado de guardado: lo muestra cada app en su botón "Launcher" (barra lateral). */
+function state(a){
+  var busy=st.busy>0||Object.keys(st.pending).some(function(k){return st.pending[k];});
+  var empty=!busy&&!st.err&&a&&blob(a)&&!st.ver[a];
+  return{cls:st.err?'err':busy?'busy':empty?'empty':'ok',text:(st.err?'Sin guardar · reintentando':busy?'Guardando…':empty?'Sin datos en la nube todavía':'Guardado en la nube'),user:st.user?st.user.name:''};
+}
+function sync(){
+  Array.prototype.forEach.call(document.querySelectorAll('.stage iframe'),function(f){try{if(f.contentWindow.__alasModPaint)f.contentWindow.__alasModPaint(state(f.id.slice(2)));}catch(e){}});
+}
+window.__alasModState=state;
+window.__alasModOpen=function(a){if(APPS[a])open(a);};
+window.__alasModApps=function(){return Object.keys(APPS);};
+window.__alasModBack=function(){flushAll();window.location.href=LAUNCHER;};
+/* Usuario y parte (alas | bg) para las apps; la autorización real la hace el servidor. */
+window.__alasModUser=function(){return st.user?{name:st.user.name,role:st.user.role,parte:st.user.parte||'alas'}:null;};
+/* Pedido a una app "api" (hoy Estibadores BG): resuelve con el dato o rechaza con {status,error}. */
+window.__alasModApi=function(op,args){
+  if(!st.session)return Promise.reject({status:401,error:'Sin sesión'});
+  st.busy++;sync();
+  return call({action:'bg',session:st.session,op:op,args:args||{}}).then(function(r){
+    st.busy--;sync();
+    if(r._status===200&&r.ok)return r.data;
+    if(r._status===401){sessionStorage.removeItem(SKEY);banner('La sesión venció. Volvé a entrar desde el launcher.','Ir al launcher',function(){location.href=LAUNCHER;});}
+    throw{status:r._status,error:r.error||'No se pudo completar la operación'};
+  },function(){st.busy--;sync();throw{status:0,error:'Sin conexión con el servidor. Revisá la red e intentá de nuevo.'};});
+};
+function banner(txt,btn,fn){$('#bannerTxt').textContent=txt;$('#bannerBtn').textContent=btn;$('#bannerBtn').onclick=fn;$('#banner').hidden=false;}
+
+/* ── 1. Sesión: token del launcher → sesión propia de 10 h ── */
+function start(){
+  var q=new URLSearchParams(location.search),sso=q.get('alas_token');
+  if(sso){q.delete('alas_token');history.replaceState({},'',location.pathname+(q.toString()?'?'+q:'')+location.hash);}
+  var saved=null;try{saved=JSON.parse(sessionStorage.getItem(SKEY)||'null');}catch(e){}
+  var p=sso?call({action:'login',sso:decodeURIComponent(sso)}).then(function(r){
+      if(r.session){var s={session:r.session,user:r.user};sessionStorage.setItem(SKEY,JSON.stringify(s));return s;}
+      if(r._status===403){gate('Sin permiso','Tu usuario no tiene habilitado este módulo en el launcher.','Volver al launcher');return null;}
+      return saved;})
+    :Promise.resolve(saved);
+  p.then(function(s){
+    if(!s){ALL_KEYS.forEach(function(k){localStorage.removeItem(k);localStorage.removeItem(k+'-anterior');});
+      if(!$('#gateBtn'))gate('Entrá desde el launcher','Para abrir el Módulo Personal, ingresá desde el launcher ALAS con tu usuario.','Ir al launcher');return;}
+    st.session=s.session;st.user=s.user;
+    /* Apps habilitadas: las decide el servidor al entrar (rol + permisos del launcher) y las vuelve
+       a exigir en cada pedido. Sesiones viejas sin lista: lo que habilitaban antes (sin BG). */
+    var ok=Array.isArray(st.user.apps)?st.user.apps:['vacaciones','fox'].concat(isAdmin(st.user)?['horarios']:[]);
+    Object.keys(APPS).forEach(function(a){if(ok.indexOf(a)<0||(APPS[a].admin&&!isAdmin(st.user)))delete APPS[a];});
+    /* En este navegador no queda nada de las apps que este usuario no puede ver (PC compartida). */
+    ALL_KEYS.forEach(function(k){if(!Object.keys(APPS).some(function(a){return APPS[a].key===k;})){localStorage.removeItem(k);localStorage.removeItem(k+'-anterior');}});
+    if(!Object.keys(APPS).length){gate('Sin permiso','Tu usuario no tiene habilitado ningún apartado de este módulo.','Volver al launcher');return;}
+    return loadAll();
+  }).catch(function(){gate('Sin conexión','No se pudo conectar con el servidor. Revisá la conexión e intentá de nuevo.','Reintentar');$('#gateBtn').onclick=function(){location.reload();};});
+}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+
+/* ── 2. Bajar los datos ANTES de abrir las apps (leen localStorage al arrancar) ── */
+function loadAll(){
+  return Promise.all(Object.keys(APPS).filter(blob).map(function(a){
+    return call({action:'load',session:st.session,app:a}).then(function(r){
+      if(r._status===401)throw{auth:true};
+      /* Horarios es opcional: si el servidor todavía no lo tiene habilitado, se oculta sin trabar lo demás. */
+      if(r._status!==200&&APPS[a].admin){delete APPS[a];localStorage.removeItem('alas-horarios-v1');return;}
+      if(r._status!==200)throw new Error(r.error||'load');
+      var k=APPS[a].key;
+      st.ver[a]=r.version||0;
+      if(r.data){localStorage.setItem(k,JSON.stringify(r.data));}
+      else{localStorage.removeItem(k);} // Nube vacía: la app arranca vacía (se carga con "Restaurar copia").
+    });
+  })).then(function(){
+    $('#gate').hidden=true;
+    var h=location.hash.slice(1);open(APPS[h]?h:Object.keys(APPS)[0]);sync();
+  }).catch(function(e){
+    if(e&&e.auth){sessionStorage.removeItem(SKEY);gate('Sesión vencida','Volvé a entrar desde el launcher.','Ir al launcher');return;}
+    gate('No se pudieron cargar los datos','Puede que la base todavía no esté configurada. Avisá a IT.','Reintentar');$('#gateBtn').onclick=function(){location.reload();};
+  });
+}
+
+/* ── 3. Pestañas: cada app en su iframe (mismo origen = mismo localStorage) ── */
+function open(a){
+  st.active=a;history.replaceState({},'',location.pathname+location.search+'#'+a);
+  document.title=APPS[a].title+' — ALAS';
+  var f=document.getElementById('f-'+a);
+  if(!f){f=document.createElement('iframe');f.id='f-'+a;f.title=APPS[a].title;f.src=APPS[a].src;$('#stage').appendChild(f);}
+  Array.prototype.forEach.call(document.querySelectorAll('.stage iframe'),function(x){x.classList.toggle('on',x===f);});
+}
+
+/* ── 4. Subir cambios: cada vez que una app de ESTA página guarda en localStorage ──
+   Las copias publicadas avisan acá desde su setItem (ver tools/publicar.mjs).
+   No se usa el evento "storage": con dos pestañas abiertas cada una subiría
+   también los cambios de la otra. */
+window.__alasModSync=function(k,v){
+  if(!st.session||typeof v!=='string')return;
+  Object.keys(APPS).forEach(function(a){if(blob(a)&&k===APPS[a].key)queue(a,v);});
+};
+function queue(a,raw,delay){
+  st.pending[a]=raw;sync();clearTimeout(st.timer[a]);
+  st.timer[a]=setTimeout(function(){push(a);},delay==null?1200:delay);
+}
+function push(a,keep){
+  var raw=st.pending[a];if(!raw)return Promise.resolve();
+  var data;try{data=JSON.parse(raw);}catch(e){st.pending[a]=null;return Promise.resolve();}
+  st.pending[a]=null;st.busy++;sync();
+  return call({action:'save',session:st.session,app:a,data:data,version:st.ver[a]||0},keep).then(function(r){
+    st.busy--;
+    if(r.ok){st.ver[a]=r.version;st.err=false;}
+    else if(r._status===409){
+      st.ver[a]=r.version;
+      banner((r.updated_by||'Otra persona')+' guardó cambios en '+APPS[a].title+'. Recargá para ver la última versión (tus cambios sin guardar se pierden).','Recargar',function(){reloadApp(a);});
+    }
+    else if(r._status===401){sessionStorage.removeItem(SKEY);banner('La sesión venció. Volvé a entrar desde el launcher para seguir guardando.','Ir al launcher',function(){location.href=LAUNCHER;});}
+    else{st.err=true;if(!st.pending[a])st.pending[a]=raw;st.timer[a]=setTimeout(function(){push(a);},8000);}
+    sync();
+  }).catch(function(){st.busy--;st.err=true;if(!st.pending[a])st.pending[a]=raw;st.timer[a]=setTimeout(function(){push(a);},8000);sync();});
+}
+function reloadApp(a){
+  $('#banner').hidden=true;
+  call({action:'load',session:st.session,app:a}).then(function(r){
+    if(r.data){localStorage.setItem(APPS[a].key,JSON.stringify(r.data));st.ver[a]=r.version;}
+    var f=document.getElementById('f-'+a);if(f)f.contentWindow.location.reload();
+  });
+}
+function flushAll(){Object.keys(APPS).forEach(function(a){if(st.pending[a]){clearTimeout(st.timer[a]);push(a,true);}});}
+window.addEventListener('pagehide',flushAll);
+window.addEventListener('beforeunload',function(e){if(Object.keys(st.pending).some(function(k){return st.pending[k];})||st.busy){flushAll();e.preventDefault();e.returnValue='';}});
+
+start();
+})();
+</script>
+</body>
+</html>

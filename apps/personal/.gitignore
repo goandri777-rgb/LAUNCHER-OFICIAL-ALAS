@@ -1,0 +1,13 @@
+# Datos del negocio y copias de seguridad — NO subir
+*.xlsx
+*.xls
+*.xlsm
+*.json.bak
+backup*.json
+*-backup*.json
+node_modules/
+.env*
+.DS_Store
+Thumbs.db
+
+supabase/.temp/

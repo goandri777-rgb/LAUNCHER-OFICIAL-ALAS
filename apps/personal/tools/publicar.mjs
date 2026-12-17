@@ -1,0 +1,116 @@
+// Copia las apps del Módulo Personal a este repo SIN datos personales.
+// Los datos viven en Supabase (tabla modulo_estado y tablas bg_*) y la página
+// contenedora los carga al abrir; las copias publicadas arrancan vacías.
+//
+// Uso:  node tools/publicar.mjs "<carpeta Horas FOX>" "<calendario-vacaciones.html>" "<carpeta Horarios>"
+//       node tools/publicar.mjs bg      → solo Estibadores BG (fuente: fuentes/estibadores-bg/index.html)
+import { readFileSync, writeFileSync, copyFileSync, mkdirSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+const soloBG = args.length === 1 && args[0] === 'bg';
+const [foxDir, vacFile, horDir] = soloBG ? [] : args;
+if (!soloBG && (!foxDir || !vacFile || !horDir)) { console.error('Uso: node tools/publicar.mjs "<carpeta Horas FOX>" "<calendario-vacaciones.html>" "<carpeta Horarios>"\n     node tools/publicar.mjs bg'); process.exit(1); }
+
+const once = (s, a, b, what) => { const n = s.split(a).length - 1; if (n !== 1) throw new Error(`${what}: se esperaba 1 coincidencia y hay ${n}`); return s.replace(a, () => b); };
+
+// Aviso a la página contenedora cada vez que la app guarda (no cambia la lógica de la app):
+// envuelve setItem del localStorage de ESTE documento y le pasa la clave y el valor al padre.
+const SYNC = '<script>/* ALAS · sincronización con Supabase (la agrega tools/publicar.mjs) */' +
+  '(function(){try{var P=window.parent;if(P===window||!P.__alasModSync)return;var pr=Storage.prototype,s=pr.setItem;' +
+  'pr.setItem=function(k,v){s.call(this,k,v);if(this===window.localStorage){try{P.__alasModSync(String(k),String(v));}catch(e){}}};}catch(e){}})();</script>';
+// Navegación del módulo dentro de cada app; el cambio entre proyectos queda en las pestañas del Launcher.
+const NAV = `<style>/* ALAS · navegación del módulo (la agrega tools/publicar.mjs) */
+.alas-mod.on{background:#fff!important;color:#0B5F8D!important;box-shadow:0 2px 8px rgba(0,0,0,.14)}
+.alas-mod.on:hover{background:#fff!important}
+.alas-div{height:1px;margin:2px 8px;background:rgba(255,255,255,.18);flex:none}
+/* La barra lateral queda solo con los módulos; las secciones pasan a filtros centrados arriba. */
+.sidebar-icon[data-view],.sidebar-icon[data-sb],#sbInd{display:none!important}
+.alas-seg{display:flex;width:max-content;max-width:100%;border:1px solid #d6e3ef;border-radius:12px;background:#fff;box-shadow:0 2px 10px rgba(15,36,64,.06);overflow:hidden}
+.alas-seg button{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 20px;font:700 13px/1 inherit;font-family:inherit;color:#475569;background:none;border:0;border-left:1px solid #e4ecf3;cursor:pointer;transition:background .2s,color .2s}
+.alas-seg button:first-child{border-left:0}
+.alas-seg button svg{width:17px;height:17px;stroke-width:2}
+.alas-seg button:hover{background:#f1f6fb;color:#0B5F8D}
+.alas-seg button.on{background:linear-gradient(135deg,#1478b8,#0B5F8D);color:#fff}
+.top-in.alas-has-seg{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px}
+.top-in.alas-has-seg>.top-actions{justify-self:end}
+.alas-segw{display:flex;justify-content:center}
+@media (max-width:1439px){.top-in.alas-has-seg{display:flex;flex-wrap:wrap;justify-content:space-between}.alas-segw{order:3;flex-basis:100%;margin-top:4px}}
+.alas-cfg.on{border-color:#9cc3df!important;color:#0B5F8D!important;background:#eef5fb!important}
+.alas-cfg:focus:not(:focus-visible){outline:none;box-shadow:none}
+/* Botones del encabezado: misma altura y tamaño de letra */
+.top-actions>.btn{height:40px;min-height:40px;padding:0 16px;font-size:13px;border-radius:12px;display:inline-flex;align-items:center;gap:8px}
+.top-actions>.btn svg{width:16px;height:16px}
+.top-actions>.btn{transform:none!important;opacity:1!important}
+@media (max-width:760px){.alas-seg{overflow-x:auto}.alas-seg button{padding:0 12px;white-space:nowrap}}
+</style>
+<script>/* ALAS · navegación del módulo (la agrega tools/publicar.mjs) */
+(function(){try{var P=window.parent;if(P===window||!P.__alasModOpen)return;
+var me=/\\/fox\\//.test(location.pathname)?'fox':/\\/horarios\\//.test(location.pathname)?'horarios':/\\/bg\\//.test(location.pathname)?'bg':'vacaciones';
+var apps=P.__alasModApps?P.__alasModApps():['vacaciones','fox'];
+var box=document.querySelector('.sidebar-icons');if(!box)return;
+var I={vacaciones:'<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+fox:'<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+bg:'<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M2 18h20M4 18v-2a8 8 0 0116 0v2M10 8V5a2 2 0 014 0v3M12 8v4"/></svg>',
+horarios:'<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v3l2 1"/></svg>',
+back:'<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M11 15l-3-3m0 0l3-3m-3 3h8M3 12a9 9 0 1118 0 9 9 0 01-18 0z"/></svg>'};
+function btn(cls,ico,txt,fn){var b=document.createElement('button');b.type='button';b.className='sidebar-icon '+cls;b.setAttribute('aria-label',txt);b.innerHTML=ico+'<span class="tooltip">'+txt+'</span>';b.onclick=fn;return b;}
+var first=box.querySelector('.sidebar-icon');
+[['vacaciones','Vacaciones'],['fox','Estibadores FOX'],['bg','Estibadores BG'],['horarios','Horarios Fábrica']].filter(function(m){return apps.indexOf(m[0])>=0;}).forEach(function(m){
+  var b=btn('alas-mod'+(m[0]===me?' on':''),I[m[0]],m[1],function(){if(m[0]!==me)P.__alasModOpen(m[0]);});
+  if(m[0]===me)b.setAttribute('aria-current','page');box.insertBefore(b,first);});
+/* Secciones de la app: los botones originales quedan ocultos y los nuevos los "presionan" (la lógica de la app no cambia). */
+var cfgO=document.querySelector('.sidebar-icon[data-view="config"]'),acts=document.querySelector('.top-actions');
+var cfg=null;
+if(me==='vacaciones'&&cfgO&&acts){cfg=document.createElement('button');cfg.type='button';cfg.className='btn btn--secondary btn--sm alas-cfg';
+  cfg.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg><span>Configuración</span>';
+  cfg.onclick=function(){cfgO.click();};acts.insertBefore(cfg,acts.firstChild);}
+var seg=null,secs=[].slice.call(document.querySelectorAll('.sidebar-icon[data-view]')).filter(function(o){return me!=='vacaciones'||o!==cfgO;});
+if(me!=='vacaciones'&&secs.length){var top=document.querySelector('.top-in');seg=document.createElement('nav');seg.className='alas-seg';seg.setAttribute('aria-label','Secciones');
+  secs.forEach(function(o){var b=document.createElement('button');b.type='button';b.dataset.v=o.dataset.view;b.innerHTML=o.querySelector('svg').outerHTML+(o.querySelector('.tooltip')||o).textContent.trim();b.onclick=function(){o.click();};seg.appendChild(b);});
+  var w=document.createElement('div');w.className='alas-segw';w.appendChild(seg);top.classList.add('alas-has-seg');top.insertBefore(w,top.children[1]||null);}
+function mark(){var inCfg=cfgO&&cfgO.classList.contains('active');if(cfg)cfg.classList.toggle('on',!!inCfg);
+  if(seg)[].forEach.call(seg.children,function(b){var o=secs.filter(function(x){return x.dataset.view===b.dataset.v;})[0];b.classList.toggle('on',!!o&&o.classList.contains('active'));});}
+new MutationObserver(mark).observe(box,{subtree:true,attributes:true,attributeFilter:['class']});mark();
+}catch(e){}})();</script>`;
+const inject = (html, what) => once(once(html, '<head>', '<head>\n' + SYNC, what), '</body>', NAV + '\n</body>', what + ' (body)');
+
+// ── Estibadores BG: no trae datos embebidos (todo viene de las tablas bg_* vía la Edge Function) ──
+let bg = readFileSync(join(ROOT, 'fuentes', 'estibadores-bg', 'index.html'), 'utf8');
+if (/C\.I\.?\s*\d{6,}|cedula:\s*["']\d{5,}/.test(bg)) throw new Error('Estibadores BG: hay C.I. en el archivo');
+bg = inject(bg, 'Estibadores BG');
+mkdirSync(join(ROOT, 'bg'), { recursive: true });
+writeFileSync(join(ROOT, 'bg', 'index.html'), bg);
+copyFileSync(join(ROOT, 'logo-alas-s.a.png'), join(ROOT, 'bg', 'logo-alas-s.a.png'));
+console.log('bg/index.html', (bg.length / 1024).toFixed(0) + ' KB');
+if (soloBG) process.exit(0);
+
+// ── Horas FOX: sin la lista de operarios de ejemplo (nombres y C.I.) ──
+let fox = readFileSync(join(foxDir, 'index.html'), 'utf8');
+fox = fox.replace(/const PEOPLE=\[[\s\S]*?\n\];/, m => { if (!/name:/.test(m)) throw new Error('FOX: PEOPLE no reconocido'); return 'const PEOPLE=[]; /* publicado: los operarios vienen de Supabase */'; });
+if (/C\.I\.?\s*\d{6,}|ci:"\d{5,}"/.test(fox)) throw new Error('FOX: todavía hay C.I. en el archivo');
+fox = inject(fox, 'FOX');
+mkdirSync(join(ROOT, 'fox'), { recursive: true });
+writeFileSync(join(ROOT, 'fox', 'index.html'), fox);
+copyFileSync(join(foxDir, 'logo-alas-s.a.png'), join(ROOT, 'fox', 'logo-alas-s.a.png'));
+
+// ── Vacaciones: sin los datos de RRHH embebidos ──
+let vac = readFileSync(vacFile, 'utf8');
+vac = vac.replace(/(<script type="application\/json" id="base">)[\s\S]*?(<\/script>)/, (m, a, b) => a + '{"generado":"","people":[],"events":[]}' + b);
+if (!vac.includes('id="base">{"generado":"","people":[],"events":[]}')) throw new Error('Vacaciones: no se encontró el bloque de datos');
+vac = inject(vac, 'Vacaciones');
+mkdirSync(join(ROOT, 'vacaciones'), { recursive: true });
+writeFileSync(join(ROOT, 'vacaciones', 'index.html'), vac);
+
+// ── Horarios (solo admin): la app no trae datos embebidos; vienen de Supabase ──
+let hor = readFileSync(join(horDir, 'index.html'), 'utf8');
+if (/C\.I\.?\s*\d{6,}|ci:"\d{5,}"/.test(hor)) throw new Error('Horarios: hay C.I. en el archivo');
+hor = inject(hor, 'Horarios');
+mkdirSync(join(ROOT, 'horarios'), { recursive: true });
+writeFileSync(join(ROOT, 'horarios', 'index.html'), hor);
+copyFileSync(join(horDir, 'logo-alas-s.a.png'), join(ROOT, 'horarios', 'logo-alas-s.a.png'));
+
+console.log('horarios/index.html', (hor.length / 1024).toFixed(0) + ' KB');
+console.log('fox/index.html', (fox.length / 1024).toFixed(0) + ' KB · vacaciones/index.html', (vac.length / 1024).toFixed(0) + ' KB · sin datos personales');
