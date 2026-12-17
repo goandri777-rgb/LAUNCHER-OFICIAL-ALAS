@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Search, CornerDownLeft } from 'lucide-react';
 import { useSession } from '@/store/session';
 import { cn } from '@/lib/utils';
+import { soloCalendario } from '@/lib/vista';
 
 interface Command {
   label: string;
@@ -18,7 +19,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const inputRef = useRef<HTMLInputElement>(null);
 
   const commands = useMemo<Command[]>(
-    () => user.rol === 'CALENDARIO'
+    () => soloCalendario(user)
       ? [
         { label: 'Ir a Calendario tareas', hint: 'Navegar', action: () => navigate('/calendario') },
       ]

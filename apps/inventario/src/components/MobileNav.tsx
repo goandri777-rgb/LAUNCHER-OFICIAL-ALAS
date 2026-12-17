@@ -2,6 +2,7 @@ import { NavLink } from 'react-router-dom';
 import { FileText, ClipboardList, Boxes, CalendarDays } from 'lucide-react';
 import { useSession } from '@/store/session';
 import { cn } from '@/lib/utils';
+import { soloCalendario } from '@/lib/vista';
 
 // Los mismos apartados que el sidebar de escritorio.
 const ITEMS = [
@@ -16,7 +17,7 @@ export function MobileNav() {
   const { user } = useSession();
   // Para los roles exclusivos, una barra con un único enlace a la pantalla
   // actual no aporta navegación y ocupa 64px valiosos del teléfono.
-  if (user.rol === 'CALENDARIO' || user.rol === 'ACUSES') return null;
+  if (soloCalendario(user) || user.rol === 'ACUSES') return null;
   const items = ITEMS;
   const itemCls = ({ isActive }: { isActive: boolean }) =>
     cn(

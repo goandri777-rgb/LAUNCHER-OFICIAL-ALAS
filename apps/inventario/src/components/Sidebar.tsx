@@ -11,6 +11,7 @@ import { ROLE_LABELS } from '@/config/constants';
 import type { SessionSource } from '@/lib/alasSso';
 import { cn } from '@/lib/utils';
 import type { User } from '@/types';
+import { soloCalendario } from '@/lib/vista';
 
 interface SidebarItem {
   label: string;
@@ -44,7 +45,7 @@ function sourceLabel(source: SessionSource): string {
 export function Sidebar({ user, sessionSource }: SidebarProps) {
   const { pathname } = useLocation();
   // Roles de un solo apartado: CALENDARIO solo ve el calendario y ACUSES solo acuses.
-  const visibleItems = user.rol === 'CALENDARIO'
+  const visibleItems = soloCalendario(user)
     ? SIDEBAR_ITEMS.filter((item) => item.to === '/calendario')
     : user.rol === 'ACUSES'
       ? SIDEBAR_ITEMS.filter((item) => item.to === '/acuses')

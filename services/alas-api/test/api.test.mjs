@@ -211,3 +211,26 @@ test('cambio de contraseña por el propio usuario', async () => {
   assert.equal(reset.data.profile.must_change_password, true)
   await api('DELETE', `/admin/users/${created.data.id}`, { token: admin })
 })
+
+test('calendario abre la app de inventario en modo solo calendario', async () => {
+  // Con la dirección vacía se usa la entrada por defecto (MODULES_BASE_URL/modulos/...).
+  const mods = (await api('GET', '/admin/modules', { token: admin })).data.data
+  const prev = {}
+  for (const key of ['calendario', 'inventario']) {
+    const m = mods.find(x => x.key === key)
+    prev[key] = m
+    await api('PATCH', `/admin/modules/${m.id}`, { token: admin, body: { url: '', is_active: true } })
+  }
+  try {
+    const cal = await api('POST', '/modules/open', { token: admin, body: { moduleKey: 'calendario' } })
+    assert.equal(cal.status, 200, JSON.stringify(cal.data))
+    assert.match(cal.data.url, /\/modulos\/inventario\/calendario\?vista=calendario$/)
+    const inv = await api('POST', '/modules/open', { token: admin, body: { moduleKey: 'inventario' } })
+    assert.equal(inv.status, 200, JSON.stringify(inv.data))
+    assert.match(inv.data.url, /\/modulos\/inventario\/$/)
+  } finally {
+    for (const m of Object.values(prev)) {
+      await api('PATCH', `/admin/modules/${m.id}`, { token: admin, body: { url: m.url || '', is_active: m.is_active } })
+    }
+  }
+})

@@ -4,6 +4,7 @@ import { AppShell } from '@/layouts/AppShell';
 import { Placeholder } from '@/pages/Placeholder';
 import { IncidentsBoard } from '@/features/incidents/board/IncidentsBoard';
 import { useSession } from '@/store/session';
+import { soloCalendario } from '@/lib/vista';
 import { KeepAliveSlot } from '@/layouts/KeepAliveFrames';
 import { ROUTER_BASENAME } from '@/lib/basePath';
 
@@ -26,7 +27,7 @@ function HomeRedirect() {
   /* La entrada es Acuses para todos. La única excepción es el rol CALENDARIO,
      que no tiene permiso para ningún otro apartado: mandarlo a /acuses lo haría
      rebotar en SectionRouteGuard y volver igual a /calendario. */
-  const target = user.rol === 'CALENDARIO' ? '/calendario' : '/acuses';
+  const target = soloCalendario(user) ? '/calendario' : '/acuses';
   return <Navigate to={target} replace />;
 }
 
@@ -35,7 +36,7 @@ type AppSection = 'recepcion' | 'calendario' | 'acuses' | 'inventario';
 function SectionRouteGuard({ section }: { section: AppSection }) {
   const { user, loading } = useSession();
   if (loading) return null;
-  if (user.rol === 'CALENDARIO' && section !== 'calendario') {
+  if (soloCalendario(user) && section !== 'calendario') {
     return <Navigate to="/calendario" replace />;
   }
   if (user.rol === 'ACUSES' && section !== 'acuses') {

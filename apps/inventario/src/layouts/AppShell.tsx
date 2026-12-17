@@ -9,6 +9,7 @@ import { Topbar } from '@/components/Topbar';
 import { ToastHost } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { useSession } from '@/store/session';
+import { soloCalendario } from '@/lib/vista';
 import { KeepAliveContext, KeepAliveFrames, type KeepAliveKey } from '@/layouts/KeepAliveFrames';
 import { publicUrl } from '@/lib/basePath';
 
@@ -66,7 +67,7 @@ export function AppShell() {
             ref={mainRef}
             className={cn(
               'alas-model-content relative md:pb-0',
-              user.rol === 'CALENDARIO' || user.rol === 'ACUSES'
+              soloCalendario(user) || user.rol === 'ACUSES'
                 ? 'pb-[env(safe-area-inset-bottom)]'
                 : 'pb-[calc(4rem+env(safe-area-inset-bottom))]',
             )}

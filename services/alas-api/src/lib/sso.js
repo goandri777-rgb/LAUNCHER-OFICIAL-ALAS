@@ -16,7 +16,9 @@ export const MODULE_GROUPS = [
 export const moduleScope = (key) => MODULE_GROUPS.find(g => g.includes(key)) || [key]
 
 // Carpeta publicada de cada módulo en el dominio de módulos (apps/launcher/scripts/bundle-modules.mjs).
-const MODULE_FOLDER = { calendario: 'inventario', 'estibadores-bg': 'personal' }
+// Entrada de cada módulo dentro de /modulos/. Calendario es la misma app que
+// Inventario pero en modo "solo calendario" (ver apps/inventario/src/lib/vista.ts).
+const MODULE_ENTRY = { calendario: 'inventario/calendario?vista=calendario', 'estibadores-bg': 'personal/' }
 
 // Dirección del módulo: la cargada en el panel admin o, si está vacía,
 // MODULES_BASE_URL/modulos/<carpeta>/ (todos los módulos en un solo proyecto).
@@ -24,7 +26,7 @@ export function moduleUrl(env, mod) {
   if (mod?.url) return mod.url
   const base = String(env.MODULES_BASE_URL || '').replace(/\/+$/, '')
   if (!base || !mod?.key) return ''
-  return `${base}/modulos/${MODULE_FOLDER[mod.key] || mod.key}/`
+  return `${base}/modulos/${MODULE_ENTRY[mod.key] || mod.key + '/'}`
 }
 
 // El token queda atado al módulo abierto (campo mod): no sirve para otros módulos

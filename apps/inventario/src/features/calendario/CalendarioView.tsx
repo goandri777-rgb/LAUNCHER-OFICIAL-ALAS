@@ -26,6 +26,7 @@ import { TareaRowDesktop } from './TareaRowDesktop';
 import { TareaActionSheet } from './TareaActionSheet';
 import { CalendarLoader } from './CalendarLoader';
 import { estadoKey, DEPOSITOS, type Tarea } from './types';
+import { soloCalendario } from '@/lib/vista';
 import {
   BAR, CHIP, DEP_CORTO, DEP_ICON, ESTADO_LABEL, DIAS, DIAS_CORTO, MESES,
   fmtDay, isoOf, norm, reduceMotion, todayISO, type EstadoKey,
@@ -707,7 +708,7 @@ export function CalendarioView() {
         onClick={() => openNew(selectedDay ?? tISO)}
         className={cn(
           'fixed right-4 z-40 inline-flex h-14 items-center gap-2 rounded-full bg-gradient-to-br from-[#1478b8] to-brand px-5 text-sm font-extrabold text-white shadow-[0_12px_30px_rgba(20,120,184,0.45)] ring-1 ring-white/20 transition-transform active:scale-95 md:hidden',
-          user.rol === 'CALENDARIO'
+          soloCalendario(user)
             ? 'bottom-[calc(1rem+env(safe-area-inset-bottom))]'
             : 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))]',
         )}
