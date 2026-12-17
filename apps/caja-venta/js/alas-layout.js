@@ -10,11 +10,12 @@ document.addEventListener("DOMContentLoaded", function() {
   const page = path.split("/").pop() || "dashboard-Cajaventa.html";
   const estado = new URLSearchParams(window.location.search).get("estado") || "";
 
+  // Links relativos a views/ (el módulo puede servirse desde una subcarpeta).
   const menuItems = [
-    { href: "/views/dashboard-Cajaventa.html", icon: "fa-chart-pie", label: "Dashboard resumen", group: "Principal" },
-    { href: "/views/pedidos.html", icon: "fa-file-signature", label: "Pedidos", group: "Operativa", badgeTarget: "total", badgeVariant: "count" },
-    { href: "/views/pedidos.html?estado=pendiente", icon: "fa-clock", label: "Pendientes", group: "Operativa", badgeTarget: "pendientes", badgeVariant: "badge", isActive: page === "pedidos.html" && estado === "pendiente" },
-    { href: "/views/dashboard-Cajaventa.html", icon: "fa-history", label: "Historial y calendario", group: "Operativa" }
+    { href: "dashboard-Cajaventa.html", icon: "fa-chart-pie", label: "Dashboard resumen", group: "Principal" },
+    { href: "pedidos.html", icon: "fa-file-signature", label: "Pedidos", group: "Operativa", badgeTarget: "total", badgeVariant: "count" },
+    { href: "pedidos.html?estado=pendiente", icon: "fa-clock", label: "Pendientes", group: "Operativa", badgeTarget: "pendientes", badgeVariant: "badge", isActive: page === "pedidos.html" && estado === "pendiente" },
+    { href: "dashboard-Cajaventa.html", icon: "fa-history", label: "Historial y calendario", group: "Operativa" }
   ];
 
   const groupedItems = new Map();
@@ -26,7 +27,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
   const menuHTML = Array.from(groupedItems.entries()).map(function([groupName, items]) {
     const itemsHTML = items.map(function(item) {
-      const itemUrl = new URL(item.href, window.location.origin);
+      const itemUrl = new URL(item.href, window.location.href);
       const itemPage = itemUrl.pathname.split("/").pop() || "";
       const itemEstado = itemUrl.searchParams.get("estado") || "";
       const activeClass = item.isActive || (page === itemPage && itemEstado === estado) ? "sidebar__item--active" : "";
@@ -55,8 +56,8 @@ document.addEventListener("DOMContentLoaded", function() {
     <div class="app-shell">
       <aside class="sidebar" role="complementary">
         <div class="sidebar__header">
-          <a href="/views/dashboard-Cajaventa.html" class="sidebar__brand" aria-label="ALAS">
-            <img src="/assets/img/alas_logo.png" alt="ALAS Logo" class="sidebar__brand-logo">
+          <a href="dashboard-Cajaventa.html" class="sidebar__brand" aria-label="ALAS">
+            <img src="../assets/img/alas_logo.png" alt="ALAS Logo" class="sidebar__brand-logo">
           </a>
         </div>
 

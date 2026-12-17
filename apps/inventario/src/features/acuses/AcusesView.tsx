@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BarChart3, ClipboardCheck, Clock, type LucideIcon } from 'lucide-react';
 import { useSession } from '@/store/session';
 import { SegStrip } from '@/components/SegStrip';
+import { publicUrl } from '@/lib/basePath';
 
 // Las vistas de Acuses (iframe del mismo origen) cargan su propio alas-client.js
 // y comparten el token del módulo por localStorage: no se les pasa ninguna clave.
@@ -54,7 +55,7 @@ export function AcusesView() {
     const p = new URLSearchParams();
     p.set('embed', '1');
     p.set('user', user?.nombre ?? 'Operador General');
-    return `/acuse/views/dashboard-Acuses.html?${p.toString()}`;
+    return `${publicUrl('acuse/views/dashboard-Acuses.html')}?${p.toString()}`;
   }, [user]);
 
   function go(v: string) {

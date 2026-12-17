@@ -7,7 +7,7 @@ import * as sidebar from './routes/sidebar.js'
 import * as data from './routes/data.js'
 import CLIENT_JS from './client/alas-client.js'
 import * as files from './routes/files.js'
-import { checkModuleToken, moduleScope } from './lib/sso.js'
+import { checkModuleToken, moduleScope, moduleUrl } from './lib/sso.js'
 import * as monitoreoPedidos from './modules/monitoreo-pedidos.js'
 import * as personal from './modules/personal.js'
 
@@ -94,8 +94,8 @@ async function moduleOrigin(env, moduleKey, requestOrigin) {
   if (!moduleKey) return null
   const keys = moduleScope(moduleKey)
   try {
-    const { results } = await env.DB.prepare(`SELECT url FROM modules WHERE key IN (${keys.map(() => '?').join(', ')})`).bind(...keys).all()
-    const origins = results.map(r => { try { return new URL(r.url).origin } catch { return null } }).filter(Boolean)
+    const { results } = await env.DB.prepare(`SELECT key, url FROM modules WHERE key IN (${keys.map(() => '?').join(', ')})`).bind(...keys).all()
+    const origins = results.map(r => { try { return new URL(moduleUrl(env, r)).origin } catch { return null } }).filter(Boolean)
     return origins.find(o => o === requestOrigin) || origins[0] || null
   } catch {
     return null

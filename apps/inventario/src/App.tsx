@@ -5,6 +5,7 @@ import { Placeholder } from '@/pages/Placeholder';
 import { IncidentsBoard } from '@/features/incidents/board/IncidentsBoard';
 import { useSession } from '@/store/session';
 import { KeepAliveSlot } from '@/layouts/KeepAliveFrames';
+import { ROUTER_BASENAME } from '@/lib/basePath';
 
 /* Cada apartado se baja cuando se entra, no en el arranque. El tablero queda
    estatico porque es la pantalla de entrada: hacerlo diferido agregaria un
@@ -45,7 +46,8 @@ function SectionRouteGuard({ section }: { section: AppSection }) {
 
 export default function App() {
   return (
-    <BrowserRouter>
+    // basename: la app puede vivir en una subcarpeta (/modulos/inventario).
+    <BrowserRouter basename={ROUTER_BASENAME || undefined}>
       <Routes>
         {/* Documentos imprimibles A4 — fuera del AppShell (sin sidebar/topbar) */}
         <Route element={<SectionRouteGuard section="recepcion" />}>

@@ -27,7 +27,9 @@
     // Las rutas de módulo aceptan además el dominio cargado como URL del módulo en el panel admin.
     "ALLOWED_ORIGINS": "https://launcher-oficial-alas.vercel.app,https://launcher-oficial-alas-*-goandri777-9571s-projects.vercel.app,http://localhost:5173",
     // true solo para pruebas locales: permite módulos en http://localhost
-    "ALLOW_LOCAL_MODULES": "false"
+    "ALLOW_LOCAL_MODULES": "false",
+    // Dominio donde Vercel publica los módulos (un solo proyecto, ver apps/launcher/vercel.json)
+    "MODULES_BASE_URL": "https://alas-modulos.vercel.app"
   }
   // Secretos (NO van acá): wrangler secret put AUTH_SECRET / wrangler secret put SSO_SECRET
 }

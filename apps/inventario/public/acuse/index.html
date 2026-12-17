@@ -3,9 +3,18 @@
 <head>
   <meta charset="utf-8">
   <title>Redirigiendo...</title>
-  <script src="/acuse/js/ui-protection.js" defer></script>
-  <meta http-equiv="refresh" content="0; url=/views/dashboard-Acuses.html" />
-  <script>window.location.replace("/views/dashboard-Acuses.html");</script>
+  <!-- Sin ui-protection.js acá: esta página solo redirige, y con ruta relativa
+       se rompería si entran sin barra final. La cargan las vistas. -->
+  <meta http-equiv="refresh" content="0; url=views/dashboard-Acuses.html" />
+  <script>
+    // Rutas relativas: sirve en la raíz o adentro de /modulos/inventario/.
+    // Sin barra final (.../acuse) le agregamos la carpeta para no escaparnos.
+    (function () {
+      var p = window.location.pathname;
+      var base = /\/$|\.html?$/i.test(p) ? '' : p.split('/').pop() + '/';
+      window.location.replace(base + 'views/dashboard-Acuses.html' + window.location.search);
+    })();
+  </script>
 </head>
 <body>
 </body>

@@ -639,8 +639,8 @@
   };
   // Imágenes de fondo por sector (colocá estos archivos en la carpeta Inventario/).
   var SECTOR_IMG = {
-    'ALMACENAMIENTO-DEPOSITO':'/sec-deposito.jpg', 'ALMACENAMIENTO-FABRICA':'/sec-fabrica.jpg',
-    'PRODUCCION':'/sec-produccion.jpg', 'ADMINISTRACION':'/sec-administracion.jpg'
+    'ALMACENAMIENTO-DEPOSITO':'sec-deposito.jpg', 'ALMACENAMIENTO-FABRICA':'sec-fabrica.jpg',
+    'PRODUCCION':'sec-produccion.jpg', 'ADMINISTRACION':'sec-administracion.jpg'
   };
 
   /* ── Tooltip compartido de gráficos ──────────────────────── */

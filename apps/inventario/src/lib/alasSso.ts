@@ -1,4 +1,5 @@
 import type { Role } from '@/types';
+import { appPathname } from '@/lib/basePath';
 
 /**
  * Sesión del launcher ALAS.
@@ -29,9 +30,11 @@ export const LAUNCHER_URL = import.meta.env.VITE_LAUNCHER_URL ?? DEFAULT_LAUNCHE
 
 function currentModuleKey(): string {
   if (typeof window === 'undefined') return MODULE_KEY;
-  if (window.location.pathname.startsWith('/acuses')) return 'acuses';
-  if (window.location.pathname.startsWith('/calendario')) return 'calendario';
-  if (window.location.pathname.startsWith('/inventario')) return 'inventario';
+  // Sin la subcarpeta: en /modulos/inventario/acuses lo que cuenta es /acuses.
+  const ruta = appPathname();
+  if (ruta.startsWith('/acuses')) return 'acuses';
+  if (ruta.startsWith('/calendario')) return 'calendario';
+  if (ruta.startsWith('/inventario')) return 'inventario';
   return MODULE_KEY;
 }
 

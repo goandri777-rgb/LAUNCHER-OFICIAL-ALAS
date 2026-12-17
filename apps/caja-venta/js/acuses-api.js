@@ -3031,6 +3031,7 @@
     const cliente = acuse.Nom_Cliente || acuse.Cod_Cliente || 'Sin cliente';
     const nro = acuse.Nro_Acuse || acuse.ID_Acuse || '';
 
+    // El logo va con URL absoluta armada desde la página: el iframe escrito a mano no siempre hereda la base.
     return `<!doctype html>
 <html lang="es">
 <head>
@@ -3065,7 +3066,7 @@
 <body>
   <main class="sheet">
     <section class="head">
-      <div class="brand"><img src="/assets/img/alas_logo.png" alt="ALAS"><div><h1>Acuse de entrega</h1><p>Caja Ventas</p></div></div>
+      <div class="brand"><img src="${escapeHtml(new URL('../assets/img/alas_logo.png', window.location.href).href)}" alt="ALAS"><div><h1>Acuse de entrega</h1><p>Caja Ventas</p></div></div>
       <div class="meta"><strong>${escapeHtml(nro || '--')}</strong><p>${escapeHtml(formatPreviewDate(acuse.Fecha_Emision) || '--')}</p></div>
     </section>
     <section class="grid">

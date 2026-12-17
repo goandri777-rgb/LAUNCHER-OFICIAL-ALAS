@@ -1,6 +1,6 @@
 import { HttpError, json, readJson, clientIp, bool } from '../lib/http.js'
 import { requireUser, loadModuleAccess, moduleMeta, logAction } from '../lib/auth.js'
-import { issueModuleToken, checkModuleToken, SSO_ISSUER, SSO_AUDIENCE } from '../lib/sso.js'
+import { issueModuleToken, checkModuleToken, moduleUrl, SSO_ISSUER, SSO_AUDIENCE } from '../lib/sso.js'
 
 // Catálogo para el launcher: todos los módulos visibles para el rol (sin URL)
 // y cuáles puede abrir el usuario.
@@ -38,11 +38,12 @@ export async function open(request, env) {
   if (!mod) await deny(403, 'No tenés acceso a este módulo')
   if (!bool(mod.is_active) || bool(mod.is_blocked)) await deny(403, 'Módulo no disponible')
   if (!allowed.some(m => m.key === moduleKey)) await deny(403, 'No tenés permiso para abrir este módulo')
-  if (!mod.url || !urlIsSafe(mod.url, env)) await deny(503, 'El módulo no tiene una dirección HTTPS configurada')
+  const url = moduleUrl(env, mod)
+  if (!url || !urlIsSafe(url, env)) await deny(503, 'El módulo no tiene una dirección HTTPS configurada')
 
   const token = await issueModuleToken(env, user, usable, moduleKey)
   await logAction(env, user.id, 'open_module', mod.id, ip)
-  return json(200, { ok: true, url: mod.url, token })
+  return json(200, { ok: true, url, token })
 }
 
 const publicPayload = (access) => ({

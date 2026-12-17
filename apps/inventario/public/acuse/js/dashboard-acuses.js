@@ -1296,7 +1296,7 @@
         window.__chartJsFailed = true;
         reject(new Error('No se pudieron cargar las graficas.'));
       }
-      script.src = '/acuse/vendor/chart.umd.js';
+      script.src = '../vendor/chart.umd.js'; // relativo a views/ (sirve en subcarpeta)
       script.onload = () => {
         if (!window.Chart) return fail();
         clearTimeout(timeout);
@@ -2376,7 +2376,7 @@
     window.requestAnimationFrame(() => {
       overlay.classList.add('open');
     });
-    frame.src = `/acuse/views/acuses.html?${params.toString()}`;
+    frame.src = `acuses.html?${params.toString()}`;
   }
 
   function closeAcuseEmbed() {

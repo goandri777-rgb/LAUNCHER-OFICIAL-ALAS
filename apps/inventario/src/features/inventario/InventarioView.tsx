@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, Package, ShieldCheck, Boxes, type LucideIcon } from 'lucide-react';
 import { SegStrip } from '@/components/SegStrip';
+import { publicUrl } from '@/lib/basePath';
 
 interface Tab { v: string; label: string; icon: LucideIcon }
 /* Las mismas tres vistas que tenía la barra lateral del Inventario. */
@@ -64,7 +65,7 @@ export function InventarioView() {
       </div>
       <iframe
         ref={iframeRef}
-        src="/inventario-app/index.html?embed=1"
+        src={publicUrl('inventario-app/index.html?embed=1')}
         title="Inventario"
         className="flex-1 min-h-0 w-full border-0 block bg-white"
         allow="clipboard-write"

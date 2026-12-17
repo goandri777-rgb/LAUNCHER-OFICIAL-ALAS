@@ -6,7 +6,7 @@
   "description": "ALAS — Launcher web seguro para programas de gestión logística",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/bundle-modules.mjs",
     "preview": "vite preview",
     "lint": "eslint ."
   },

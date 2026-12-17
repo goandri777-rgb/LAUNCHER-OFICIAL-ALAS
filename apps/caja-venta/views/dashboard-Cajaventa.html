@@ -4,18 +4,18 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Caja Ventas - Dashboard</title>
-<link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../assets/icon-192.png">
 <!-- Sesión y datos: alas-api (Cloudflare). Va antes que todo el código de la app. -->
 <script src="https://alas-api.alas-api.workers.dev/client/alas-client.js" data-module="pedidos" data-launcher="https://launcher-oficial-alas.vercel.app"></script>
-<script src="/js/ui-protection.js?v=20260428-1" defer></script>
+<script src="../js/ui-protection.js?v=20260428-1" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
-<link href="/css/date-picker-pro.css?v=20260428-1" rel="stylesheet">
-<link href="/vendor/fontawesome-free/css/all.min.css" rel="stylesheet">
-<link href="/css/alas-motion.css" rel="stylesheet">
-<link href="/css/dashboard-acuses.css?v=20261211-1" rel="stylesheet">
-<link href="/css/table-motion.css?v=20260512-1" rel="stylesheet">
+<link href="../css/date-picker-pro.css?v=20260428-1" rel="stylesheet">
+<link href="../vendor/fontawesome-free/css/all.min.css" rel="stylesheet">
+<link href="../css/alas-motion.css" rel="stylesheet">
+<link href="../css/dashboard-acuses.css?v=20261211-1" rel="stylesheet">
+<link href="../css/table-motion.css?v=20260512-1" rel="stylesheet">
 </head>
 <body>
 
@@ -594,7 +594,7 @@
 <!-- Chart.js primero: los scripts siguientes dependen de window.Chart -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"
   onerror="window.__chartJsFailed=true"></script>
-<script src="/js/alas-transition.js?v=20261211-1"></script>
+<script src="../js/alas-transition.js?v=20261211-1"></script>
 <script>
   // Sincrónico — corre antes del primer paint, oculta .layout sin flash
   // Igual que Calendario usa .app-container (hijo directo de body, sin overflow:hidden)
@@ -612,15 +612,15 @@
     }
   }
 </script>
-<script src="/js/api.js?v=20260430-2"></script>
-<script src="/js/shared/alas-shared.js?v=20260512-1"></script>
-<script src="/js/storage-utils.js?v=20260511-1"></script>
-<script src="/js/date-picker-pro.js?v=20260428-1"></script>
+<script src="../js/api.js?v=20260430-2"></script>
+<script src="../js/shared/alas-shared.js?v=20260512-1"></script>
+<script src="../js/storage-utils.js?v=20260511-1"></script>
+<script src="../js/date-picker-pro.js?v=20260428-1"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="/js/supabase.js?v=20261217-1"></script>
-<script src="/js/pedidos-data.js?v=20260618-1"></script>
-<script src="/js/pedidos-ui.js?v=20260529-2"></script>
-<script src="/js/dashboard-acuses.js?v=20261217-1"></script>
+<script src="../js/supabase.js?v=20261217-1"></script>
+<script src="../js/pedidos-data.js?v=20260618-1"></script>
+<script src="../js/pedidos-ui.js?v=20260529-2"></script>
+<script src="../js/dashboard-acuses.js?v=20261217-1"></script>
 
 <!-- TOOLTIP GLOBAL animado -->
 <style>
@@ -702,7 +702,7 @@
     <button class="pc-modal-close" onclick="cerrarPedidoContado()" aria-label="Cerrar">&times;</button>
     <div class="pc-card" id="pedidoContadoCard">
       <div class="pc-logo-wrap">
-        <img src="/assets/img/alas_logo.png" alt="Logo" class="pc-logo">
+        <img src="../assets/img/alas_logo.png" alt="Logo" class="pc-logo">
       </div>
       <h2 class="pc-title">Pedido Contado</h2>
       <div class="pc-info">

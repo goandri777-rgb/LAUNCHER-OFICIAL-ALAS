@@ -16,13 +16,22 @@ export default defineConfig(({ command, mode }) => {
      se saca el <script> de alas-client.js para que la app corra con datos de
      ejemplo en vez de redirigir al launcher. En build nunca se toca. */
   const sinPlataforma = command === 'serve' && env.VITE_REQUIRE_ALAS_SSO === 'false';
+  /* Carpeta pública: '/' en local; en el proyecto único se publica en
+     /modulos/inventario/. Se toma de VITE_BASE o del flag --base del CLI
+     (el flag le gana a este valor). Siempre con barra al final. */
+  const base = (env.VITE_BASE || '/').replace(/\/?$/, '/');
 
   return {
+    base,
     plugins: [react(), {
       name: 'acuse-local-vendor',
       configureServer(server) {
+        // Este middleware corre antes que el de Vite que saca la base: la sacamos acá.
+        const devBase = server.config.base.replace(/\/$/, '');
         server.middlewares.use((req, res, next) => {
-          const asset = acuseAssets[(req.url || '').split('?')[0] as keyof typeof acuseAssets];
+          let reqPath = (req.url || '').split('?')[0];
+          if (devBase && reqPath.startsWith(devBase + '/')) reqPath = reqPath.slice(devBase.length);
+          const asset = acuseAssets[reqPath as keyof typeof acuseAssets];
           if (!asset) return next();
           res.setHeader('Content-Type', asset.endsWith('.js') ? 'application/javascript' : 'text/plain');
           res.end(readFileSync(path.resolve(__dirname, asset)));

@@ -2593,7 +2593,7 @@
       const rowCls = KPI_ROW_CLS[kpi] || '';
 
       const clienteJs = escapeInlineJs(cliente);
-      const waIcon = `<img src="/assets/img/whatsapp.png" alt="WhatsApp" style="width:26px;height:26px;display:block;object-fit:contain">`;
+      const waIcon = `<img src="../assets/img/whatsapp.png" alt="WhatsApp" style="width:26px;height:26px;display:block;object-fit:contain">`;
       const waBtnHtml = kpi !== 'acuses'
         ? `<button class="tbl-group-wa-btn act-wa" onclick="event.stopPropagation();abrirPedidoContado('${clienteJs}')"><span class="tip">Enviar Pedido</span>${waIcon}</button>`
         : '';
@@ -3077,7 +3077,7 @@
     window.requestAnimationFrame(() => {
       overlay.classList.add('open');
     });
-    frame.src = `/views/pedidos.html?${params.toString()}`;
+    frame.src = `pedidos.html?${params.toString()}`;
   }
 
   function closeAcuseEmbed() {

@@ -356,7 +356,7 @@
     content: '';
     width: 108px;
     height: 36px;
-    background: url('/assets/img/alas_logo.png') left center / contain no-repeat;
+    background: url('../assets/img/alas_logo.png') left center / contain no-repeat;
     flex-shrink: 0;
   }
   .header h1 span,

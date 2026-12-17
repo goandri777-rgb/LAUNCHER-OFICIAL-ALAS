@@ -10,6 +10,7 @@ import { ToastHost } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { useSession } from '@/store/session';
 import { KeepAliveContext, KeepAliveFrames, type KeepAliveKey } from '@/layouts/KeepAliveFrames';
+import { publicUrl } from '@/lib/basePath';
 
 export function AppShell() {
   const { user, loading, source, error, requireSso, goToLauncher } = useSession();
@@ -120,7 +121,7 @@ function SessionRequired({ error, onLogin }: { error: string; onLogin: () => voi
           <div className="mx-auto grid h-14 w-14 place-items-center rounded-xl bg-brand-soft text-brand">
             {isPermissionError ? <ShieldAlert className="h-7 w-7" /> : <LogIn className="h-7 w-7" />}
           </div>
-          <img src="/logo-alas.png" alt="ALAS" className="mx-auto mt-5 h-8 w-auto" />
+          <img src={publicUrl('logo-alas.png')} alt="ALAS" className="mx-auto mt-5 h-8 w-auto" />
           <h1 className="mt-5 text-xl font-extrabold text-ink">
             {isPermissionError ? 'Sin permiso para este módulo' : 'Iniciar sesion desde el launcher'}
           </h1>
