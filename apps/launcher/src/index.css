@@ -191,6 +191,33 @@ body::before {
   to   { opacity: 1; transform: translateY(0); }
 }
 
+/* ── Admin Panel — layout responsivo de las dos vistas ───────────────────── */
+.admin-board-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 18px;
+  align-items: start;
+}
+.admin-directory-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+@media (max-width: 1180px) {
+  .admin-board-grid { grid-template-columns: 1fr 1fr; }
+  .admin-board-grid > :first-child { grid-column: 1 / -1; }
+  .admin-directory-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .admin-board-grid { grid-template-columns: 1fr; }
+  .admin-header { padding: 10px 14px !important; gap: 10px !important; }
+  .admin-content { padding: 16px 14px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .alas-tr { animation: none; opacity: 1; }
+}
+
 /* ── Scrollbar discreta ──────────────────────────────────────────────────── */
 ::-webkit-scrollbar       { width: 5px; height: 5px; }
 ::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.4); border-radius: 99px; }
