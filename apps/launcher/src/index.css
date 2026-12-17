@@ -191,10 +191,96 @@ body::before {
   to   { opacity: 1; transform: translateY(0); }
 }
 
+/* Pulso de opacidad: se anima solo en el compositor (sin repintar). */
 @keyframes alas-skel {
-  0%   { background-position: 100% 0; }
-  100% { background-position: 0 0; }
+  0%, 100% { opacity: 0.5; }
+  50%      { opacity: 1; }
 }
+
+/* ── Admin Panel — interacciones fluidas (solo transform/opacity/color) ──── */
+.admin-card-in {
+  animation: admin-card-in 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 35ms);
+}
+@keyframes admin-card-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.admin-log-item {
+  animation: admin-log-item-in 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 30ms);
+}
+@keyframes admin-log-item-in {
+  from { opacity: 0; transform: translateX(-8px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+.admin-user-card {
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 220ms ease;
+}
+.admin-avatar {
+  transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  will-change: transform;
+}
+@media (hover: hover) {
+  .admin-user-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 16px 38px 0 rgba(11, 95, 141, 0.1), 0 4px 12px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255,255,255,0.9) !important;
+  }
+  .admin-user-card:hover .admin-avatar { transform: rotate(-6deg) scale(1.08); }
+  .admin-module-card:hover { transform: translateY(-2px); }
+}
+
+.admin-icon-btn {
+  --ib-bg: rgba(59, 130, 246, 0.18);
+  --ib-color: #0B5F8D;
+  --ib-border: rgba(59, 130, 246, 0.3);
+  --ib-border-rest: rgba(59, 130, 246, 0.18);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: transparent;
+  border: 1px solid var(--ib-border-rest);
+  color: #94a3b8;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 150ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 150ms ease, border-color 150ms ease, color 150ms ease, opacity 150ms ease;
+}
+.admin-icon-btn[data-variant="danger"] {
+  --ib-bg: rgba(239, 68, 68, 0.18);
+  --ib-color: #ef4444;
+  --ib-border: rgba(239, 68, 68, 0.3);
+  --ib-border-rest: rgba(239, 68, 68, 0.18);
+}
+.admin-icon-btn[data-variant="success"] {
+  --ib-bg: rgba(16, 185, 129, 0.18);
+  --ib-color: #10b981;
+  --ib-border: rgba(16, 185, 129, 0.3);
+  --ib-border-rest: rgba(16, 185, 129, 0.18);
+}
+.admin-icon-btn[data-variant="ghost"] {
+  --ib-bg: rgba(11, 95, 141, 0.04);
+  --ib-color: #64748b;
+  --ib-border: rgba(11, 95, 141, 0.32);
+  --ib-border-rest: rgba(11, 95, 141, 0.12);
+}
+.admin-icon-btn:disabled {
+  color: rgba(148, 163, 184, 0.5);
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+@media (hover: hover) {
+  .admin-icon-btn:not(:disabled):hover {
+    background: var(--ib-bg);
+    border-color: var(--ib-border);
+    color: var(--ib-color);
+    transform: scale(1.1);
+  }
+}
+.admin-icon-btn:not(:disabled):active { transform: scale(0.9); }
 
 /* ── Admin Panel — layout responsivo de las dos vistas ───────────────────── */
 .admin-board-grid {
@@ -221,6 +307,9 @@ body::before {
 }
 @media (prefers-reduced-motion: reduce) {
   .alas-tr { animation: none; opacity: 1; }
+  .admin-card-in, .admin-log-item { animation: none; }
+  .admin-user-card, .admin-avatar, .admin-icon-btn, .admin-module-card { transition: none; }
+  .admin-user-card:hover, .admin-user-card:hover .admin-avatar, .admin-module-card:hover, .admin-icon-btn:not(:disabled):hover, .admin-icon-btn:not(:disabled):active { transform: none; }
 }
 
 /* ── Scrollbar discreta ──────────────────────────────────────────────────── */

@@ -35,12 +35,10 @@ export function ActionPill({ action }) {
 export function Card({ children, style, className }) {
   return (
     <div className={className} style={{
-      background: C.surface,
+      background: 'rgba(255, 255, 255, 0.9)',
       border: `1px solid ${C.border}`,
       borderRadius: 16,
       boxShadow: '0 12px 32px 0 rgba(11, 95, 141, 0.04), 0 2px 8px rgba(0, 0, 0, 0.02), inset 0 1px 0 rgba(255,255,255,0.9)',
-      backdropFilter: 'blur(8px)',
-      WebkitBackdropFilter: 'blur(8px)',
       overflow: 'hidden',
       ...style,
     }}>
@@ -75,29 +73,12 @@ export function Th({ children, right }) {
 }
 
 export function IconBtn({ title, onClick, icon: Icon, variant = 'default', disabled = false }) {
-  const [hov, setHov] = useState(false)
-  const styles = {
-    default: { bg: 'rgba(59, 130, 246, 0.18)', color: C.brand, border: 'rgba(59, 130, 246, 0.3)', borderRest: 'rgba(59, 130, 246, 0.18)' },
-    danger: { bg: 'rgba(239, 68, 68, 0.18)', color: C.red, border: 'rgba(239, 68, 68, 0.3)', borderRest: 'rgba(239, 68, 68, 0.18)' },
-    success: { bg: 'rgba(16, 185, 129, 0.18)', color: C.green, border: 'rgba(16, 185, 129, 0.3)', borderRest: 'rgba(16, 185, 129, 0.18)' },
-    ghost: { bg: C.surfaceHov, color: C.text3, border: C.borderHov, borderRest: C.border },
-  }
-  const s = styles[variant] || styles.default
   return (
-    <motion.button type="button" data-tip={title} aria-label={title} onClick={onClick} disabled={disabled}
-      onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
-      whileHover={disabled ? {} : { scale: 1.1 }} whileTap={disabled ? {} : { scale: 0.9 }} transition={SPRING}
-      style={{
-        display: 'grid', placeItems: 'center', width: 36, height: 36, borderRadius: 10,
-        background: hov && !disabled ? s.bg : 'transparent',
-        border: `1px solid ${hov && !disabled ? s.border : s.borderRest}`,
-        color: disabled ? 'rgba(148,163,184,0.5)' : hov ? s.color : C.text4,
-        cursor: disabled ? 'not-allowed' : 'pointer',
-        transition: 'all 150ms ease', flexShrink: 0, opacity: disabled ? 0.5 : 1,
-      }}
+    <button type="button" className="admin-icon-btn" data-variant={variant}
+      data-tip={title} aria-label={title} onClick={onClick} disabled={disabled}
     >
       <Icon style={{ width: 16, height: 16 }} />
-    </motion.button>
+    </button>
   )
 }
 
@@ -108,7 +89,7 @@ export function Overlay({ children }) {
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
       transition={{ duration: 0.2, ease: EASE }}
-      style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'grid', placeItems: 'center', background: 'rgba(15, 23, 42, 0.42)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', padding: 16, overflowY: 'auto' }}
+      style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'grid', placeItems: 'center', background: 'rgba(15, 23, 42, 0.46)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)', padding: 16, overflowY: 'auto', willChange: 'opacity' }}
     >
       <motion.div
         role="dialog" aria-modal="true"

@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion'
 import { AlertTriangle, Ban, CheckCircle2, KeyRound, Pencil, RefreshCw, ShieldCheck, ShieldX, Trash2, PauseCircle, PlayCircle, Search, X } from 'lucide-react'
 import { getModuleIcon } from '../../data/icons'
-import { C, EASE, SPRING, ROLES, roleMap, formatDate } from '../AdminPanel.styles'
+import { C, EASE, ROLES, roleMap, formatDate } from '../AdminPanel.styles'
 import { Card, CardHeader, StatusPill, RolePill, Avatar, IconBtn } from './AdminUi'
 
 // Vista de directorio: filtros + tarjetas por rol + columna lateral de módulos y actividad.
@@ -132,12 +132,7 @@ export default function AdminDirectoryView({
                   .filter(u => u.role === role)
                   .sort((a, b) => (a.full_name || a.username || a.email || '').localeCompare(b.full_name || b.username || b.email || ''))
                 return (
-                  <motion.section key={role}
-                    layout
-                    initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.3, ease: EASE }}
-                    aria-label={`Usuarios con rol ${rm.label}`}
-                  >
+                  <section key={role} aria-label={`Usuarios con rol ${rm.label}`}>
                     {/* Encabezado de sección por rol */}
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, padding: '0 2px' }}>
                       <span style={{ width: 8, height: 8, borderRadius: 99, background: rm.fg, flexShrink: 0 }} />
@@ -155,19 +150,14 @@ export default function AdminDirectoryView({
                         const busy = busyIds.has(u.id)
                         const isSelf = u.id === currentUserId
                         return (
-                          <motion.div key={u.id}
-                            layout
-                            initial={{ opacity: 0, y: 18, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }}
-                            transition={{ duration: 0.36, delay: Math.min(i, 8) * 0.045, ease: EASE }}
-                            whileHover={{ y: -4 }}
-                          >
-                            <Card style={{ position: 'relative', overflow: 'hidden', opacity: busy ? 0.55 : 1, height: '100%', display: 'flex', flexDirection: 'column' }}>
+                          <div key={u.id} className="admin-card-in" style={{ '--i': Math.min(i, 6), height: '100%' }}>
+                            <Card className="admin-user-card" style={{ position: 'relative', overflow: 'hidden', opacity: busy ? 0.55 : 1, height: '100%', display: 'flex', flexDirection: 'column' }}>
                               {/* barra de color por rol */}
                               <span style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 4, background: rm.fg }} />
                               <div style={{ padding: '16px 16px 12px 20px', display: 'flex', alignItems: 'center', gap: 12 }}>
-                                <motion.div whileHover={{ rotate: -6, scale: 1.08 }} transition={SPRING}>
+                                <div className="admin-avatar">
                                   <Avatar user={u} size={42} radius={12} />
-                                </motion.div>
+                                </div>
                                 <div style={{ flex: 1, minWidth: 0 }}>
                                   <div style={{ fontSize: 13.5, fontWeight: 700, color: C.text1, fontFamily: '"Sora",system-ui', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                     {u.full_name || '—'}{isSelf && <span style={{ fontWeight: 500, color: C.brand, fontSize: 10.5 }}> (vos)</span>}
@@ -201,11 +191,11 @@ export default function AdminDirectoryView({
                                 )}
                               </div>
                             </Card>
-                          </motion.div>
+                          </div>
                         )
                       })}
                     </div>
-                  </motion.section>
+                  </section>
                 )
               })}
             </div>
@@ -226,15 +216,12 @@ export default function AdminDirectoryView({
                   const Icon = getModuleIcon(m.key)
                   const busy = busyIds.has(m.id)
                   return (
-                    <motion.div key={m.id}
-                      initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }}
-                      transition={{ duration: 0.28, delay: 0.2 + i * 0.03, ease: EASE }}
-                      whileHover={{ y: -2 }}
-                      style={{
+                    <div key={m.id} className="admin-card-in" style={{ '--i': Math.min(i, 6) }}>
+                      <div className="admin-module-card" style={{
                         border: `1px solid ${m.is_active ? 'rgba(11,95,141,0.2)' : C.border}`,
                         borderRadius: 12, padding: 12, background: m.is_active ? 'rgba(11,95,141,0.04)' : '#fafafa',
                         display: 'flex', flexDirection: 'column', gap: 8, opacity: busy ? 0.55 : (m.is_active ? 1 : 0.78),
-                        transition: 'border-color .18s, background .18s, opacity .18s',
+                        transition: 'transform .18s ease, border-color .18s, background-color .18s, opacity .18s',
                       }}>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
                         <div style={{ width: 30, height: 30, borderRadius: 9, background: m.is_active ? C.brandLight : '#f1f5f9', border: `1px solid ${m.is_active ? 'rgba(11,95,141,0.15)' : C.border}`, display: 'grid', placeItems: 'center' }}>
@@ -252,7 +239,8 @@ export default function AdminDirectoryView({
                         <div style={{ fontSize: 12, fontWeight: 600, color: m.is_active ? C.text1 : C.text4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.name}</div>
                         <div style={{ fontSize: 10, color: C.text4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.is_active ? 'Activo' : 'Desactivado'}</div>
                       </div>
-                    </motion.div>
+                      </div>
+                    </div>
                   )
                 })}
               </div>
@@ -268,10 +256,8 @@ export default function AdminDirectoryView({
                   {/* línea vertical de la línea de tiempo */}
                   {logs.length > 1 && <span style={{ position: 'absolute', left: 5, top: 6, bottom: 6, width: 2, background: C.border, borderRadius: 2 }} />}
                   {logs.map((l, i) => (
-                    <motion.div key={l.id ?? i}
-                      initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }}
-                      transition={{ duration: 0.3, delay: 0.28 + i * 0.04, ease: EASE }}
-                      style={{ position: 'relative', paddingBottom: i < logs.length - 1 ? 14 : 0 }}
+                    <div key={l.id ?? i} className="admin-log-item"
+                      style={{ '--i': Math.min(i, 6), position: 'relative', paddingBottom: i < logs.length - 1 ? 14 : 0 }}
                     >
                       <span style={{ position: 'absolute', left: -18, top: 4, width: 12, height: 12, borderRadius: '50%', background: '#fff', border: `2px solid ${C.brand}` }} />
                       <div style={{ fontSize: 12, fontWeight: 600, color: C.text1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -281,7 +267,7 @@ export default function AdminDirectoryView({
                       <div style={{ fontSize: 10.5, color: C.text4, marginTop: 1 }}>
                         {l.module_name ? `${l.module_name} · ` : ''}{formatDate(l.created_at, false)}
                       </div>
-                    </motion.div>
+                    </div>
                   ))}
                 </div>
               </div>

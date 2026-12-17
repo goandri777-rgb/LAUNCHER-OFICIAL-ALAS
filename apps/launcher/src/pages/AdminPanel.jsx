@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from 'react'
+import { useEffect, useState, useCallback, useRef, useDeferredValue } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ArrowLeft, UserPlus, AlertTriangle } from 'lucide-react'
@@ -102,7 +102,10 @@ export default function AdminPanel() {
   const emailToName = Object.fromEntries(users.map(u => [u.email, u.full_name || u.username || u.email]))
 
   // ── Buscador + filtros ──
-  const terms = normText(q).split(/\s+/).filter(Boolean)
+  // useDeferredValue mantiene el input fluido: el filtrado pesado se recalcula
+  // en un render de menor prioridad mientras se sigue tipeando.
+  const deferredQ = useDeferredValue(q)
+  const terms = normText(deferredQ).split(/\s+/).filter(Boolean)
   const estadoDe = u => u.is_blocked ? 'bloqueados' : (u.is_active ? 'activos' : 'inactivos')
   const coincide = u => {
     const h = normText([u.full_name, u.username, u.email].filter(Boolean).join(' '))
@@ -126,21 +129,21 @@ export default function AdminPanel() {
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 6, scale: 0.99 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, y: -5, scale: 0.995, transition: { duration: 0.18, ease: [0.4, 0, 1, 1] } }}
-      transition={{ duration: 0.26, ease: EASE }}
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -5, transition: { duration: 0.18, ease: [0.4, 0, 1, 1] } }}
+      transition={{ duration: 0.24, ease: EASE }}
       style={{ minHeight: '100%', display: 'flex', flexDirection: 'column', fontFamily: '"Inter",system-ui,sans-serif', color: C.text1, background: C.bg }}
     >
       {/* ── Header ─────────────────────────────────────────────────────────── */}
       <motion.header
         initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.26, ease: EASE }}
+        transition={{ duration: 0.24, ease: EASE }}
         className="admin-header"
         style={{
-          background: C.glass, backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)',
+          background: 'rgba(255, 255, 255, 0.96)',
           borderBottom: `1px solid ${C.border}`,
-          boxShadow: '0 4px 20px rgba(0, 0, 0, 0.15)',
+          boxShadow: '0 4px 20px rgba(0, 0, 0, 0.08)',
           display: 'grid', gridTemplateColumns: 'auto 1fr auto',
           alignItems: 'center', gap: 16,
           padding: '10px 28px',

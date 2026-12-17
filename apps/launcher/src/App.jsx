@@ -1,3 +1,4 @@
+import { MotionConfig } from 'framer-motion'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { AuthProvider, useAuth } from './lib/AuthContext'
 import { AuthGuard, AdminGuard } from './guards/Guards'
@@ -50,13 +51,15 @@ function AppRoutes() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <AppLoader />
-        <AppRoutes />
-        <TooltipLayer />
-        <ChangePasswordModal />
-      </BrowserRouter>
-    </AuthProvider>
+    <MotionConfig reducedMotion="user">
+      <AuthProvider>
+        <BrowserRouter>
+          <AppLoader />
+          <AppRoutes />
+          <TooltipLayer />
+          <ChangePasswordModal />
+        </BrowserRouter>
+      </AuthProvider>
+    </MotionConfig>
   )
 }

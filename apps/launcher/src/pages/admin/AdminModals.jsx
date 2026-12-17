@@ -102,7 +102,7 @@ export function PermissionsModal({ user, modules, onClose, notify }) {
           {loading ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '4px 0' }}>
               {[0, 1, 2, 3].map(i => (
-                <div key={i} style={{ height: 56, borderRadius: 12, background: 'linear-gradient(90deg, rgba(11,95,141,0.05) 25%, rgba(11,95,141,0.11) 37%, rgba(11,95,141,0.05) 63%)', backgroundSize: '400% 100%', animation: `alas-skel 1.3s ease infinite`, animationDelay: `${i * 0.08}s` }} />
+                <div key={i} style={{ height: 56, borderRadius: 12, background: 'linear-gradient(90deg, rgba(11,95,141,0.05) 25%, rgba(11,95,141,0.11) 37%, rgba(11,95,141,0.05) 63%)', animation: `alas-skel 1.2s ease-in-out infinite`, animationDelay: `${i * 0.08}s` }} />
               ))}
             </div>
           ) : loadError ? (
