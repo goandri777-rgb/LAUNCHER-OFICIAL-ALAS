@@ -1,0 +1,361 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { AnimatePresence, motion, Reorder, useReducedMotion } from 'framer-motion'
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  FolderKanban,
+  GripVertical,
+  LayoutGrid,
+  LogOut,
+  Plus,
+  Settings2,
+  X,
+} from 'lucide-react'
+import { useAuth } from '../lib/AuthContext'
+import { supabase } from '../lib/supabase'
+import { SOFT_EASE, useRevealReady } from '../lib/reveal'
+
+const EASE = [0.16, 1, 0.3, 1]
+
+const STATUS = [
+  { value: 'trabajando', label: 'Trabajando', color: '#34d399' },
+  { value: 'en-pruebas', label: 'En pruebas', color: '#fbbf24' },
+  { value: 'pausado', label: 'Pausado', color: '#94a3b8' },
+]
+
+const statusData = (value) => STATUS.find((status) => status.value === value) || STATUS[0]
+
+export default function ProjectsSidebar({
+  open,
+  setOpen,
+  roleLabel,
+  editMode,
+  onStartEdit,
+  onSaveEdit,
+  onCancelEdit,
+  onSignOut,
+  onAdminNav,
+}) {
+  const { profile } = useAuth()
+  const reduceMotion = useReducedMotion()
+  // El panel entra último en la coreografía de la portada; después, abrir y
+  // cerrar usa el deslizamiento normal.
+  const ready = useRevealReady()
+  const introDone = useRef(false)
+  const isAdmin = profile?.role === 'admin'
+
+  const [projects, setProjects] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [adding, setAdding] = useState(false)
+  const [newName, setNewName] = useState('')
+  const [newStatus, setNewStatus] = useState('trabajando')
+  const [saveError, setSaveError] = useState('')
+  const nameInputRef = useRef(null)
+  const refetchTimer = useRef(null)
+
+  const fetchProjects = useCallback(async () => {
+    const { data, error } = await supabase
+      .from('sidebar_projects')
+      .select('*')
+      .order('position')
+
+    if (!error && data) setProjects(data)
+    setLoading(false)
+  }, [])
+
+  useEffect(() => {
+    fetchProjects()
+    const channel = supabase
+      .channel('sidebar_changes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'sidebar_projects' }, () => {
+        clearTimeout(refetchTimer.current)
+        refetchTimer.current = setTimeout(fetchProjects, 300)
+      })
+      .subscribe()
+
+    return () => {
+      clearTimeout(refetchTimer.current)
+      supabase.removeChannel(channel)
+    }
+  }, [fetchProjects])
+
+  const openAdding = () => {
+    setSaveError('')
+    setAdding(true)
+    setTimeout(() => nameInputRef.current?.focus(), 80)
+  }
+
+  const handleAdd = async () => {
+    const cleanName = newName.trim()
+    if (!cleanName || !isAdmin) return
+
+    setSaveError('')
+    const maxPosition = projects.length
+      ? Math.max(...projects.map((project) => Number(project.position) || 0)) + 1
+      : 0
+    const { data, error } = await supabase
+      .from('sidebar_projects')
+      .insert({ name: cleanName, status: newStatus, position: maxPosition })
+      .select()
+      .single()
+
+    if (error) {
+      setSaveError(error.message)
+      return
+    }
+
+    setProjects((current) => [...current, data])
+    setNewName('')
+    setNewStatus('trabajando')
+    setAdding(false)
+  }
+
+  const handleDelete = async (id) => {
+    if (!isAdmin) return
+    const previous = projects
+    setProjects((current) => current.filter((project) => project.id !== id))
+    const { error } = await supabase.from('sidebar_projects').delete().eq('id', id)
+    if (error) setProjects(previous)
+  }
+
+  const handleCycleStatus = async (id) => {
+    if (!isAdmin) return
+    const project = projects.find((item) => item.id === id)
+    if (!project) return
+    const currentIndex = STATUS.findIndex((status) => status.value === project.status)
+    const nextStatus = STATUS[(currentIndex + 1) % STATUS.length]
+    setProjects((current) => current.map((item) => (
+      item.id === id ? { ...item, status: nextStatus.value } : item
+    )))
+    await supabase.from('sidebar_projects').update({ status: nextStatus.value }).eq('id', id)
+  }
+
+  const handleReorder = useCallback(async (newOrder) => {
+    if (!isAdmin) return
+    setProjects(newOrder)
+    await Promise.all(newOrder.map((project, index) => (
+      supabase.from('sidebar_projects').update({ position: index }).eq('id', project.id)
+    )))
+  }, [isAdmin])
+
+  const initial = (profile?.full_name || profile?.username || 'U').charAt(0).toUpperCase()
+
+  return (
+    <>
+      <AnimatePresence>
+        {!open && (
+          <motion.button
+            type="button"
+            className="launcher-panel-trigger"
+            // transform como texto: Framer lo delega al compositor (WAAPI).
+            initial={reduceMotion ? false : { opacity: 0, transform: 'translate3d(10px, 0, 0) scale(0.94)' }}
+            animate={ready ? { opacity: 1, transform: 'translate3d(0px, 0, 0) scale(1)' } : { opacity: 0, transform: 'translate3d(10px, 0, 0) scale(0.94)' }}
+            exit={{ opacity: 0, transform: 'translate3d(10px, 0, 0) scale(0.96)' }}
+            transition={{ duration: reduceMotion ? 0 : 0.45, ease: SOFT_EASE, delay: reduceMotion || introDone.current ? 0 : 0.85 }}
+            onAnimationComplete={() => { if (ready) introDone.current = true }}
+            onClick={() => setOpen(true)}
+            aria-label="Abrir panel de operaciones"
+            data-tip="Panel de operaciones"
+            data-tip-placement="left"
+          >
+            <ChevronLeft aria-hidden />
+          </motion.button>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {open && (
+          <motion.aside
+            className="launcher-side-panel"
+            initial={reduceMotion ? false : { transform: `translate3d(${introDone.current ? 370 : 32}px, 0, 0)`, opacity: 0 }}
+            animate={ready ? { transform: 'translate3d(0px, 0, 0)', opacity: 1 } : { transform: 'translate3d(32px, 0, 0)', opacity: 0 }}
+            exit={{ transform: 'translate3d(370px, 0, 0)', opacity: 0, transition: { duration: reduceMotion ? 0 : 0.42, ease: [0.4, 0, 0.6, 1] } }}
+            transition={reduceMotion
+              ? { duration: 0 }
+              : introDone.current
+                ? { duration: 0.55, ease: SOFT_EASE }
+                : { duration: 1.05, ease: SOFT_EASE, delay: 0.85 }}
+            onAnimationComplete={() => { if (ready) introDone.current = true }}
+            aria-label="Panel de operaciones"
+          >
+            <div className="side-panel-profile">
+              <button
+                type="button"
+                className="side-panel-close"
+                onClick={() => setOpen(false)}
+                aria-label="Cerrar panel"
+                data-tip="Ocultar panel"
+                data-tip-placement="left"
+              >
+                <ChevronRight aria-hidden />
+              </button>
+
+              <AnimatePresence mode="wait" initial={false}>
+                {editMode ? (
+                  <motion.div
+                    key="editing"
+                    className="side-panel-edit-actions"
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                  >
+                    <button type="button" onClick={onCancelEdit}><X aria-hidden />Cancelar</button>
+                    <button type="button" className="primary" onClick={onSaveEdit}><Check aria-hidden />Guardar</button>
+                  </motion.div>
+                ) : (
+                  <motion.button
+                    key="order"
+                    type="button"
+                    className="side-panel-order"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    onClick={onStartEdit}
+                  >
+                    <LayoutGrid aria-hidden /> Ordenar hub
+                  </motion.button>
+                )}
+              </AnimatePresence>
+
+              <div className="side-panel-account-actions">
+                {isAdmin && (
+                  <Link to="/admin" onClick={onAdminNav}>
+                    <Settings2 aria-hidden /> Admin
+                  </Link>
+                )}
+                <button type="button" onClick={onSignOut}>
+                  <LogOut aria-hidden /> Salir
+                </button>
+              </div>
+            </div>
+
+            <div className="side-panel-divider" />
+
+            <section className="side-panel-projects">
+              <header>
+                <span><FolderKanban aria-hidden /> Proyectos</span>
+                <b>{loading ? '…' : projects.length}</b>
+              </header>
+
+              <div className="side-panel-project-list">
+                {!loading && projects.length === 0 && !adding && (
+                  <div className="side-panel-empty">
+                    <p>Sin proyectos aún.</p>
+                    {isAdmin && <button type="button" onClick={openAdding}>Añadir el primero</button>}
+                  </div>
+                )}
+
+                {loading && (
+                  <div className="side-panel-skeletons" aria-label="Cargando proyectos">
+                    <i /><i /><i />
+                  </div>
+                )}
+
+                {!loading && projects.length > 0 && (
+                  <Reorder.Group axis="y" values={projects} onReorder={handleReorder}>
+                    {projects.map((project) => {
+                      const status = statusData(project.status)
+                      return (
+                        <Reorder.Item
+                          key={project.id}
+                          value={project}
+                          dragListener={isAdmin}
+                          className={`side-panel-project${isAdmin ? ' is-draggable' : ''}`}
+                          whileDrag={isAdmin ? { scale: 1.025, zIndex: 20 } : undefined}
+                        >
+                          <div>
+                            {isAdmin && <GripVertical aria-hidden />}
+                            <strong>{project.name}</strong>
+                            {isAdmin && (
+                              <button
+                                type="button"
+                                onPointerDown={(event) => event.stopPropagation()}
+                                onClick={(event) => {
+                                  event.stopPropagation()
+                                  handleDelete(project.id)
+                                }}
+                                aria-label={`Eliminar ${project.name}`}
+                                data-tip="Eliminar proyecto"
+                              >
+                                <X aria-hidden />
+                              </button>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            className="side-panel-status"
+                            disabled={!isAdmin}
+                            onPointerDown={(event) => event.stopPropagation()}
+                            onClick={() => handleCycleStatus(project.id)}
+                            style={{ '--project-status': status.color }}
+                          >
+                            <i /> {status.label}
+                          </button>
+                        </Reorder.Item>
+                      )
+                    })}
+                  </Reorder.Group>
+                )}
+
+                <AnimatePresence>
+                  {adding && isAdmin && (
+                    <motion.div
+                      className="side-panel-add-form"
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                    >
+                      <input
+                        ref={nameInputRef}
+                        value={newName}
+                        onChange={(event) => {
+                          setNewName(event.target.value)
+                          setSaveError('')
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') handleAdd()
+                          if (event.key === 'Escape') setAdding(false)
+                        }}
+                        placeholder="Nombre del proyecto…"
+                        aria-label="Nombre del proyecto"
+                      />
+                      <div className="side-panel-status-options">
+                        {STATUS.map((status) => (
+                          <button
+                            type="button"
+                            key={status.value}
+                            className={newStatus === status.value ? 'selected' : ''}
+                            onClick={() => setNewStatus(status.value)}
+                          >
+                            {status.label}
+                          </button>
+                        ))}
+                      </div>
+                      {saveError && <p>{saveError}</p>}
+                      <div className="side-panel-form-actions">
+                        <button type="button" className="primary" disabled={!newName.trim()} onClick={handleAdd}>
+                          <Check aria-hidden /> Añadir
+                        </button>
+                        <button type="button" onClick={() => setAdding(false)} aria-label="Cancelar" data-tip="Cancelar">
+                          <X aria-hidden />
+                        </button>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            </section>
+
+            {isAdmin && !adding && (
+              <footer className="side-panel-footer">
+                <button type="button" onClick={openAdding}><Plus aria-hidden /> Nuevo proyecto</button>
+              </footer>
+            )}
+          </motion.aside>
+        )}
+      </AnimatePresence>
+    </>
+  )
+}

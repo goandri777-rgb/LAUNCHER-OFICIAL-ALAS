@@ -1,0 +1,1109 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import gsap from 'gsap'
+import { Flip } from 'gsap/Flip'
+import { AlertCircle, Home, Plus, RotateCw, X } from 'lucide-react'
+import { useAuth } from '../lib/AuthContext'
+import { useModules } from '../hooks/useModules'
+import { getModuleIcon } from '../data/icons'
+import CircularLauncher from '../components/CircularLauncher'
+import CommandPalette from '../components/CommandPalette'
+import MobileHub from '../components/MobileHub'
+import ProjectsSidebar from '../components/ProjectsSidebar'
+import { SOFT_EASE, SOFT_GSAP, useRevealReady } from '../lib/reveal'
+
+const EASE = [0.16, 1, 0.3, 1]
+gsap.registerPlugin(Flip)
+
+// El saludo cambia con la hora del equipo del usuario.
+function saludoDeLaHora(d = new Date()) {
+  const h = d.getHours()
+  if (h >= 5  && h < 12) return 'Buen día'
+  if (h >= 12 && h < 19) return 'Buenas tardes'
+  return 'Buenas noches'
+}
+
+const ROLE_LABEL = {
+  admin: 'Administrador',
+  supervisor: 'Supervisor',
+  operador: 'Operador',
+  registro: 'Registro',
+  calendario: 'Calendario',
+  acuses: 'Acuses',
+  'proveedor-bg': 'Proveedor BG',
+  invitado: 'Invitado',
+}
+
+function useIsMobile(breakpoint = 820) {
+  const [isMobile, setIsMobile] = useState(() => (
+    typeof window !== 'undefined' && window.matchMedia(`(max-width:${breakpoint}px)`).matches
+  ))
+
+  useEffect(() => {
+    const query = window.matchMedia(`(max-width:${breakpoint}px)`)
+    const update = () => setIsMobile(query.matches)
+    query.addEventListener ? query.addEventListener('change', update) : query.addListener(update)
+    return () => {
+      query.removeEventListener ? query.removeEventListener('change', update) : query.removeListener(update)
+    }
+  }, [breakpoint])
+
+  return isMobile
+}
+
+const orderKey = (userId) => `alas.hub.order.${userId}`
+const workspaceSessionKey = (userId) => `alas.workspace.tabs.${userId}`
+
+function loadWorkspaceSession(userId) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(workspaceSessionKey(userId)) ?? 'null')
+    if (!Array.isArray(saved?.keys)) return null
+    return { keys: saved.keys.filter((key) => typeof key === 'string'), active: saved.active }
+  } catch {
+    return null
+  }
+}
+
+function saveWorkspaceSession(userId, session) {
+  try {
+    localStorage.setItem(workspaceSessionKey(userId), JSON.stringify(session))
+  } catch {
+    // Sin almacenamiento solo se pierde la restauración, no la navegación.
+  }
+}
+
+function loadOrder(userId) {
+  try {
+    return JSON.parse(localStorage.getItem(orderKey(userId)) ?? 'null')
+  } catch {
+    return null
+  }
+}
+
+function saveOrder(userId, keys) {
+  try {
+    localStorage.setItem(orderKey(userId), JSON.stringify(keys))
+  } catch {
+    // La navegación no depende del orden visual guardado.
+  }
+}
+
+function groupByState(modules) {
+  const active = modules.filter((module) => !module.is_blocked && module.is_active !== false)
+  const blocked = modules.filter((module) => module.is_blocked)
+  const inactive = modules.filter((module) => module.is_active === false)
+  return [...active, ...blocked, ...inactive]
+}
+
+function applyOrder(modules, savedKeys) {
+  if (!savedKeys?.length) return groupByState(modules)
+  const moduleByKey = Object.fromEntries(modules.map((module) => [module.key, module]))
+  const ordered = savedKeys.filter((key) => moduleByKey[key]).map((key) => moduleByKey[key])
+  const remaining = groupByState(modules.filter((module) => !savedKeys.includes(module.key)))
+  return [...ordered, ...remaining]
+}
+
+// Resorte del indicador de pestaña activa: amortiguación crítica (llega sin
+// rebotar) en ~0,4 s. Se integra en pasos chicos para que sea igual a 60 o 144 Hz.
+const INDICATOR_STIFFNESS = 300
+const INDICATOR_DAMPING = 2 * Math.sqrt(INDICATOR_STIFFNESS)
+const TAB_GAP = 4
+const SLOW_LOAD_MS = 15000
+
+const TAB_STATUS_TEXT = {
+  idle: 'Preparando…',
+  preparing: 'Verificando acceso…',
+  loading: 'Cargando módulo…',
+}
+
+function ModuleLoader({ tab, onRetry, reduceMotion }) {
+  const [slow, setSlow] = useState(false)
+  const Icon = getModuleIcon(tab.moduleKey)
+  const isError = tab.status === 'error'
+
+  useEffect(() => {
+    setSlow(false)
+    if (isError) return undefined
+    const timer = setTimeout(() => setSlow(true), SLOW_LOAD_MS)
+    return () => clearTimeout(timer)
+  }, [tab.status, isError])
+
+  const canRetry = isError || (slow && tab.status === 'loading')
+  return (
+    <motion.div
+      className={`launcher-module-loader${isError ? ' is-error' : ''}`}
+      role="status"
+      exit={{ opacity: 0, scale: 1.01 }}
+      transition={{ duration: reduceMotion ? 0 : 0.45, ease: SOFT_EASE }}
+    >
+      <div className="launcher-module-loader-mark">
+        {!isError && (
+          <svg className="launcher-module-loader-ring" viewBox="0 0 76 76" aria-hidden="true">
+            <circle cx="38" cy="38" r="35" />
+          </svg>
+        )}
+        {isError ? <AlertCircle aria-hidden="true" /> : <Icon aria-hidden="true" />}
+      </div>
+      <strong>{tab.title}</strong>
+      <span>
+        {isError
+          ? (tab.error || 'No se pudo abrir el módulo')
+          : slow ? 'Está tardando más de lo normal' : TAB_STATUS_TEXT[tab.status]}
+      </span>
+      {canRetry && (
+        <button type="button" onClick={onRetry}>
+          <RotateCw aria-hidden="true" />
+          Reintentar
+        </button>
+      )}
+    </motion.div>
+  )
+}
+
+export default function Launcher() {
+  const { profile, loading: authLoading, signOut, stopEntry } = useAuth()
+  const { modules, loading: modulesLoading, openModule } = useModules()
+  const isMobile = useIsMobile()
+  const reduceMotion = useReducedMotion()
+  // Señal única de revelado: la portada entra cuando el loader empieza a irse.
+  const revealReady = useRevealReady()
+
+  const [isExiting, setIsExiting] = useState(false)
+  const [hubEditMode, setHubEditMode] = useState(false)
+  const [pendingOrder, setPendingOrder] = useState(null)
+  const [hubOrderVersion, setHubOrderVersion] = useState(0)
+  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [commandOpen, setCommandOpen] = useState(false)
+  const [workspaceTabs, setWorkspaceTabs] = useState([])
+  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState('home')
+  const [outgoingWorkspaceTab, setOutgoingWorkspaceTab] = useState(null)
+  const [draggingWorkspaceTab, setDraggingWorkspaceTab] = useState(null)
+  const [workspaceNotice, setWorkspaceNotice] = useState(null)
+  const tabSequence = useRef(0)
+  // Las funciones async (abrir, reintentar) leen estas refs: sus closures
+  // quedarían con pestañas viejas después del await.
+  const workspaceTabsRef = useRef(workspaceTabs)
+  const activeTabRef = useRef(activeWorkspaceTab)
+  const reduceMotionRef = useRef(reduceMotion)
+  reduceMotionRef.current = reduceMotion
+  const workspaceTabDragRef = useRef(null)
+  const suppressWorkspaceTabClickUntil = useRef(0)
+  const workspaceTabListRef = useRef(null)
+  const workspaceTabFlipStateRef = useRef(null)
+  const workspaceTabFlipTweenRef = useRef(null)
+  const pendingWorkspaceTabEnterRef = useRef(null)
+  const enteringWorkspaceTweens = useRef(new Map())
+  const workspacePanelTransitionRef = useRef(null)
+  const openingModules = useRef(new Set())
+  const closingWorkspaceTabs = useRef(new Set())
+  const closingWorkspaceTweens = useRef(new Map())
+  const workspaceNavRef = useRef(null)
+  const workspacePanelRef = useRef(null)
+  const newModuleIconRef = useRef(null)
+  const indicatorRef = useRef(null)
+  const indicatorMotion = useRef({ x: 0, w: 0, vx: 0, vw: 0, ready: false, raf: 0, last: 0, awakeUntil: 0 })
+
+  const commitTabs = useCallback((updater) => {
+    const current = workspaceTabsRef.current
+    const next = updater(current)
+    if (next === current) return
+    workspaceTabsRef.current = next
+    setWorkspaceTabs(next)
+  }, [])
+
+  const updateTab = useCallback((id, patch) => {
+    commitTabs((tabs) => {
+      const index = tabs.findIndex((tab) => tab.id === id)
+      if (index < 0) return tabs
+      const tab = tabs[index]
+      if (Object.keys(patch).every((key) => tab[key] === patch[key])) return tabs
+      const next = [...tabs]
+      next[index] = { ...tab, ...patch }
+      return next
+    })
+  }, [commitTabs])
+
+  const isTabAlive = (id) => (
+    workspaceTabsRef.current.some((tab) => tab.id === id) && !closingWorkspaceTabs.current.has(id)
+  )
+
+  // ── Indicador de pestaña activa ────────────────────────────────────────
+  // Una sola superficie clara que viaja entre pestañas. Sigue al destino cada
+  // cuadro mientras está despierto, así acompaña sin código extra al reordenar,
+  // al cerrar (las vecinas se corren), al abrir (la pestaña crece) y al scroll.
+  const measureIndicatorTarget = useCallback(() => {
+    const nav = workspaceNavRef.current
+    if (!nav) return null
+    const navLeft = nav.getBoundingClientRect().left
+    const activeId = activeTabRef.current
+    if (activeId === 'home') {
+      const home = nav.querySelector('.launcher-home-tab')
+      if (!home) return null
+      const rect = home.getBoundingClientRect()
+      return { x: rect.left - navLeft, w: rect.width }
+    }
+    const list = workspaceTabListRef.current
+    const item = list?.querySelector(`[data-workspace-tab-id="${activeId}"]`)
+    if (!item) return null
+    const rect = item.getBoundingClientRect()
+    const listRect = list.getBoundingClientRect()
+    // Recortado a la zona visible de la lista: si la pestaña quedó medio
+    // escondida por el scroll, la superficie no se sale por debajo de Inicio.
+    const left = Math.max(rect.left, listRect.left)
+    const right = Math.min(rect.right, listRect.right)
+    return { x: left - navLeft, w: Math.max(0, right - left) }
+  }, [])
+
+  const stepIndicator = useCallback((now) => {
+    const motionState = indicatorMotion.current
+    motionState.raf = 0
+    const element = indicatorRef.current
+    if (!element) return
+    const target = measureIndicatorTarget()
+    if (target) {
+      if (!motionState.ready || reduceMotionRef.current) {
+        motionState.x = target.x
+        motionState.w = target.w
+        motionState.vx = 0
+        motionState.vw = 0
+        motionState.ready = true
+      } else {
+        let dt = Math.min(0.064, Math.max(0, (now - motionState.last) / 1000))
+        while (dt > 0) {
+          const h = Math.min(dt, 1 / 240)
+          motionState.vx += (-INDICATOR_STIFFNESS * (motionState.x - target.x) - INDICATOR_DAMPING * motionState.vx) * h
+          motionState.vw += (-INDICATOR_STIFFNESS * (motionState.w - target.w) - INDICATOR_DAMPING * motionState.vw) * h
+          motionState.x += motionState.vx * h
+          motionState.w += motionState.vw * h
+          dt -= h
+        }
+      }
+      const settled = Math.abs(motionState.x - target.x) < 0.2
+        && Math.abs(motionState.w - target.w) < 0.2
+        && Math.abs(motionState.vx) < 3
+        && Math.abs(motionState.vw) < 3
+      if (settled) {
+        motionState.x = target.x
+        motionState.w = target.w
+        motionState.vx = 0
+        motionState.vw = 0
+      }
+      element.style.transform = `translate3d(${motionState.x.toFixed(2)}px,0,0)`
+      element.style.width = `${Math.max(0, motionState.w).toFixed(2)}px`
+      element.style.opacity = ''
+      motionState.last = now
+      if (settled && now >= motionState.awakeUntil) return
+    } else {
+      element.style.opacity = '0'
+      motionState.last = now
+      if (now >= motionState.awakeUntil) return
+    }
+    motionState.raf = requestAnimationFrame(stepIndicator)
+  }, [measureIndicatorTarget])
+
+  const kickIndicator = useCallback((awakeMs = 300) => {
+    const motionState = indicatorMotion.current
+    const now = performance.now()
+    motionState.awakeUntil = Math.max(motionState.awakeUntil, now + awakeMs)
+    if (!motionState.raf) {
+      motionState.last = now
+      motionState.raf = requestAnimationFrame(stepIndicator)
+    }
+  }, [stepIndicator])
+
+  const activateWorkspaceTab = useCallback((nextId) => {
+    const current = activeTabRef.current
+    if (nextId === current) return
+    activeTabRef.current = nextId
+    workspacePanelTransitionRef.current?.cancel()
+    workspacePanelTransitionRef.current = null
+    setOutgoingWorkspaceTab(reduceMotion ? null : current)
+    setActiveWorkspaceTab(nextId)
+  }, [reduceMotion])
+
+  const captureWorkspaceTabLayout = useCallback(() => {
+    const list = workspaceTabListRef.current
+    const items = list?.querySelectorAll('.launcher-workspace-tab-item[data-workspace-tab-id]')
+    if (!items?.length || reduceMotion) return
+    if (workspaceTabFlipTweenRef.current) {
+      workspaceTabFlipTweenRef.current.progress(1).kill()
+      workspaceTabFlipTweenRef.current = null
+    }
+    workspaceTabFlipStateRef.current = Flip.getState(items)
+  }, [reduceMotion])
+
+
+  // El indicador se re-sincroniza solo ante cualquier cambio de geometría.
+  useEffect(() => {
+    const nav = workspaceNavRef.current
+    const list = workspaceTabListRef.current
+    if (!nav || !list) return undefined
+    const onScroll = () => kickIndicator(120)
+    list.addEventListener('scroll', onScroll, { passive: true })
+    let observer = null
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(() => kickIndicator(160))
+      observer.observe(nav)
+      observer.observe(list)
+      const home = nav.querySelector('.launcher-home-tab')
+      if (home) observer.observe(home)
+    }
+    document.fonts?.ready?.then(() => kickIndicator(160))
+    kickIndicator(0)
+    const motionState = indicatorMotion.current
+    return () => {
+      list.removeEventListener('scroll', onScroll)
+      observer?.disconnect()
+      if (motionState.raf) cancelAnimationFrame(motionState.raf)
+      motionState.raf = 0
+    }
+  }, [kickIndicator])
+
+  useLayoutEffect(() => {
+    kickIndicator(480)
+    const selectedTab = workspaceNavRef.current?.querySelector('.launcher-workspace-tab.is-active')
+    const tabList = selectedTab?.closest('.launcher-workspace-tab-list')
+    if (!tabList) return
+    const tabItem = selectedTab.closest('.launcher-workspace-tab-item') || selectedTab
+    const tabRect = tabItem.getBoundingClientRect()
+    const listRect = tabList.getBoundingClientRect()
+    const scrollRight = tabRect.right - listRect.right
+    const scrollLeft = listRect.left - tabRect.left
+    if (scrollRight > 0) {
+      tabList.scrollTo({ left: tabList.scrollLeft + scrollRight + 8, behavior: reduceMotion ? 'auto' : 'smooth' })
+    } else if (scrollLeft > 0) {
+      tabList.scrollTo({ left: Math.max(0, tabList.scrollLeft - scrollLeft - 8), behavior: reduceMotion ? 'auto' : 'smooth' })
+    }
+  }, [activeWorkspaceTab, kickIndicator, reduceMotion])
+
+  // Reordenar (Flip) y abrir (la pestaña crece desde ancho 0 y empuja al "+").
+  // Sin cleanup a propósito: un cambio de estado (p. ej. "cargando" → "lista")
+  // a mitad de animación no debe cortarla y dejar la pestaña a medio ancho.
+  useLayoutEffect(() => {
+    const list = workspaceTabListRef.current
+    const flipState = workspaceTabFlipStateRef.current
+    const enteringId = pendingWorkspaceTabEnterRef.current
+    workspaceTabFlipStateRef.current = null
+    pendingWorkspaceTabEnterRef.current = null
+    kickIndicator(480)
+    if (reduceMotion) return
+
+    if (flipState) {
+      workspaceTabFlipTweenRef.current = Flip.from(flipState, {
+        duration: 0.4,
+        ease: SOFT_GSAP,
+        absolute: false,
+        scale: false,
+        prune: true,
+      })
+    }
+
+    const enteringTab = enteringId
+      ? list?.querySelector(`[data-workspace-tab-id="${enteringId}"]`)
+      : null
+    if (enteringTab) {
+      const width = enteringTab.offsetWidth
+      enteringTab.classList.add('is-entering')
+      const tween = gsap.fromTo(enteringTab,
+        { width: 0, autoAlpha: 0, marginRight: -TAB_GAP },
+        {
+          width,
+          autoAlpha: 1,
+          marginRight: 0,
+          duration: 0.46,
+          ease: SOFT_GSAP,
+          onComplete: () => {
+            enteringWorkspaceTweens.current.delete(enteringId)
+            enteringTab.classList.remove('is-entering')
+            gsap.set(enteringTab, { clearProps: 'width,opacity,visibility,marginRight' })
+            kickIndicator(120)
+          },
+        },
+      )
+      enteringWorkspaceTweens.current.set(enteringId, tween)
+    }
+  }, [workspaceTabs, kickIndicator, reduceMotion])
+
+  // ── Cambio de panel, en el compositor ─────────────────────────────────
+  // Inicio nunca se oculta con display:none: queda dibujado debajo de los
+  // módulos. Antes, al volver, Chrome tenía que redibujar foto + hub completos
+  // en un cuadro (70–100 ms en una GT 710). Ahora solo se anima la capa del
+  // módulo (iframe), con Web Animations: corre en el compositor, sin tocar el
+  // hilo principal ni repintar la portada.
+  useLayoutEffect(() => {
+    if (outgoingWorkspaceTab === null) return undefined
+    const stage = workspacePanelRef.current
+    const paneFor = (id) => (id === 'home' || !stage
+      ? null
+      : stage.querySelector(`.launcher-module-pane[data-workspace-panel-id="${id}"]`))
+    const incoming = paneFor(activeWorkspaceTab)
+    const outgoing = paneFor(outgoingWorkspaceTab)
+    const finish = () => setOutgoingWorkspaceTab(null)
+    if (reduceMotion || (!incoming && !outgoing) || typeof Element.prototype.animate !== 'function') {
+      finish()
+      return undefined
+    }
+
+    const animation = incoming
+      // Entra un módulo: se funde por encima; lo de abajo queda quieto.
+      ? incoming.animate(
+        [{ opacity: 0, transform: 'translate3d(0, 6px, 0)' }, { opacity: 1, transform: 'translate3d(0, 0, 0)' }],
+        { duration: 480, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' },
+      )
+      // Vuelve a Inicio: el módulo se desvanece y deja ver la portada ya dibujada.
+      : outgoing.animate(
+        [{ opacity: 1 }, { opacity: 0 }],
+        { duration: 360, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'forwards' },
+      )
+    workspacePanelTransitionRef.current = animation
+    animation.onfinish = finish
+    return () => {
+      animation.onfinish = null
+      animation.cancel()
+      if (workspacePanelTransitionRef.current === animation) workspacePanelTransitionRef.current = null
+    }
+  }, [activeWorkspaceTab, outgoingWorkspaceTab, reduceMotion])
+
+  useEffect(() => () => {
+    closingWorkspaceTweens.current.forEach((tween) => tween.kill())
+    closingWorkspaceTweens.current.clear()
+    enteringWorkspaceTweens.current.forEach((tween) => tween.kill())
+    enteringWorkspaceTweens.current.clear()
+    workspaceTabFlipTweenRef.current?.kill()
+    workspacePanelTransitionRef.current?.cancel()
+    document.body.classList.remove('launcher-workspace-reordering')
+  }, [])
+
+  useEffect(() => {
+    if (!workspaceNotice) return undefined
+    const timer = setTimeout(() => setWorkspaceNotice(null), 6000)
+    return () => clearTimeout(timer)
+  }, [workspaceNotice])
+
+  useEffect(() => {
+    if (modulesLoading || authLoading) return undefined
+    const timer = setTimeout(stopEntry, 400)
+    return () => clearTimeout(timer)
+  }, [modulesLoading, authLoading, stopEntry])
+
+  const orderedModules = useMemo(() => {
+    if (!profile?.id || !modules.length) return modules
+    return applyOrder(modules, loadOrder(profile.id))
+  }, [modules, profile?.id, hubOrderVersion])
+
+  const handleSaveHubOrder = () => {
+    if (profile?.id && pendingOrder?.length) {
+      saveOrder(profile.id, pendingOrder.map((module) => module.key))
+      setHubOrderVersion((version) => version + 1)
+    }
+    setHubEditMode(false)
+    setPendingOrder(null)
+  }
+
+  const handleCancelHubOrder = () => {
+    setHubEditMode(false)
+    setPendingOrder(null)
+  }
+
+  const closeWorkspaceTab = useCallback((id, preferredNextId) => {
+    const tabs = workspaceTabsRef.current
+    const closingIndex = tabs.findIndex((tab) => tab.id === id)
+    if (closingIndex < 0) return
+    if (activeTabRef.current === id || preferredNextId) {
+      const isOpen = (tab) => tab.id !== id && !closingWorkspaceTabs.current.has(tab.id)
+      const previousTab = tabs.slice(0, closingIndex).reverse().find(isOpen)
+      const nextTab = tabs.slice(closingIndex + 1).find(isOpen)
+      activateWorkspaceTab(preferredNextId || previousTab?.id || nextTab?.id || 'home')
+    }
+    if (closingWorkspaceTabs.current.has(id)) return
+
+    const tabElement = workspaceTabListRef.current?.querySelector(`[data-workspace-tab-id="${id}"]`)
+    const finishClose = () => {
+      closingWorkspaceTweens.current.delete(id)
+      closingWorkspaceTabs.current.delete(id)
+      commitTabs((current) => current.filter((tab) => tab.id !== id))
+    }
+
+    enteringWorkspaceTweens.current.get(id)?.kill()
+    enteringWorkspaceTweens.current.delete(id)
+    if (!tabElement || reduceMotion) {
+      finishClose()
+      return
+    }
+
+    // Un solo movimiento: la pestaña se angosta hasta 0 y las vecinas se
+    // corren en el mismo tiempo (antes era desvanecer y después acomodar).
+    closingWorkspaceTabs.current.add(id)
+    tabElement.classList.remove('is-entering')
+    tabElement.classList.add('is-closing')
+    kickIndicator(520)
+    const tween = gsap.to(tabElement, {
+      width: 0,
+      paddingRight: 0,
+      marginRight: -TAB_GAP,
+      autoAlpha: 0,
+      duration: 0.36,
+      ease: 'power2.inOut',
+      overwrite: true,
+      onComplete: finishClose,
+    })
+    closingWorkspaceTweens.current.set(id, tween)
+  }, [activateWorkspaceTab, commitTabs, kickIndicator, reduceMotion])
+
+  // Pide el token SSO y arma la dirección del módulo. No toca pestañas.
+  const requestModuleSource = useCallback(async (key) => {
+    try {
+      const result = await openModule(key)
+      if (!result?.ok) return { ok: false, reason: result?.reason || 'No se pudo abrir el módulo' }
+      if (!result.url) return { ok: false, reason: 'El módulo no devolvió una dirección válida' }
+      const destination = new URL(result.url)
+      if (result.token) destination.searchParams.set('alas_token', result.token)
+      return { ...result, ok: true, src: destination.toString() }
+    } catch {
+      return { ok: false, reason: 'No se pudo preparar el módulo. Revisá la conexión e intentá de nuevo.' }
+    }
+  }, [openModule])
+
+  const handleOpenModule = useCallback(async (key) => {
+    setCommandOpen(false)
+    const existingTab = workspaceTabsRef.current.find((tab) => tab.moduleKey === key)
+    if (existingTab) {
+      const closingTween = closingWorkspaceTweens.current.get(existingTab.id)
+      if (closingTween) {
+        closingTween.kill()
+        closingWorkspaceTweens.current.delete(existingTab.id)
+        closingWorkspaceTabs.current.delete(existingTab.id)
+        const tabElement = workspaceTabListRef.current?.querySelector(`[data-workspace-tab-id="${existingTab.id}"]`)
+        if (tabElement) {
+          tabElement.classList.remove('is-closing')
+          gsap.set(tabElement, { clearProps: 'opacity,visibility,transform,width,paddingRight,marginRight' })
+        }
+      }
+      activateWorkspaceTab(existingTab.id)
+      return { ok: true, keepLauncherOpen: true }
+    }
+    if (openingModules.current.has(key)) return { ok: false, reason: 'Este módulo ya se está preparando' }
+
+    // La pestaña aparece al instante, con spinner, mientras se autoriza el
+    // acceso: el clic tiene respuesta inmediata aunque el SSO tarde.
+    const module = modules.find((item) => item.key === key)
+    const id = `module-${++tabSequence.current}`
+    const openerId = activeTabRef.current
+    openingModules.current.add(key)
+    pendingWorkspaceTabEnterRef.current = id
+    commitTabs((tabs) => [...tabs, {
+      id,
+      moduleKey: key,
+      title: module?.name || key,
+      src: null,
+      status: 'preparing',
+      error: null,
+    }])
+    activateWorkspaceTab(id)
+
+    try {
+      const result = await requestModuleSource(key)
+      if (!isTabAlive(id)) return { ok: true, keepLauncherOpen: true }
+      if (!result.ok) {
+        setWorkspaceNotice({ message: result.reason })
+        const openerExists = openerId === 'home' || isTabAlive(openerId)
+        closeWorkspaceTab(id, activeTabRef.current === id && openerExists ? openerId : undefined)
+        return result
+      }
+      updateTab(id, { src: result.src, status: 'loading', error: null })
+      return { ...result, keepLauncherOpen: true }
+    } finally {
+      openingModules.current.delete(key)
+    }
+  }, [activateWorkspaceTab, closeWorkspaceTab, commitTabs, modules, requestModuleSource, updateTab])
+
+  // Pide un token nuevo y (re)carga el módulo en la misma pestaña. Sirve para
+  // "Reintentar" y para despertar una pestaña restaurada al activarla.
+  const loadWorkspaceTab = useCallback(async (id) => {
+    const tab = workspaceTabsRef.current.find((item) => item.id === id)
+    if (!tab || openingModules.current.has(tab.moduleKey)) return
+    openingModules.current.add(tab.moduleKey)
+    updateTab(id, { src: null, status: 'preparing', error: null })
+    try {
+      const result = await requestModuleSource(tab.moduleKey)
+      if (!isTabAlive(id)) return
+      if (result.ok) updateTab(id, { src: result.src, status: 'loading', error: null })
+      else updateTab(id, { status: 'error', error: result.reason })
+    } finally {
+      openingModules.current.delete(tab.moduleKey)
+    }
+  }, [requestModuleSource, updateTab])
+
+  // ── Restaurar pestañas ─────────────────────────────────────────────────
+  // Se guardan solo las claves de los módulos abiertos y cuál estaba activo.
+  // Nunca la dirección ni el token: al volver se pide un token nuevo.
+  const tabsRestoredRef = useRef(false)
+  const [restoredTabsCount, setRestoredTabsCount] = useState(0)
+
+  useEffect(() => {
+    if (tabsRestoredRef.current || modulesLoading || authLoading || !profile?.id) return
+    tabsRestoredRef.current = true
+    const saved = loadWorkspaceSession(profile.id)
+    if (!saved?.keys?.length) return
+    const openable = new Map(modules
+      .filter((module) => !module.is_blocked && module.is_active !== false)
+      .map((module) => [module.key, module]))
+    const keys = [...new Set(saved.keys)].filter((key) => openable.has(key))
+    if (!keys.length || workspaceTabsRef.current.length) return
+
+    // Las pestañas vuelven "dormidas": se ven en la barra, pero el módulo
+    // se autoriza y se carga recién cuando se activa (como Chrome).
+    const restored = keys.map((key) => ({
+      id: `module-${++tabSequence.current}`,
+      moduleKey: key,
+      title: openable.get(key).name || key,
+      src: null,
+      status: 'idle',
+      error: null,
+    }))
+    commitTabs(() => restored)
+    const activeTab = restored.find((tab) => tab.moduleKey === saved.active)
+    if (activeTab) activateWorkspaceTab(activeTab.id)
+    setRestoredTabsCount(restored.length)
+  }, [activateWorkspaceTab, authLoading, commitTabs, modules, modulesLoading, profile?.id])
+
+  // Entrada suave de las pestañas restauradas, en cascada.
+  useLayoutEffect(() => {
+    if (!restoredTabsCount || reduceMotion) return undefined
+    const items = workspaceTabListRef.current?.querySelectorAll('.launcher-workspace-tab-item')
+    if (!items?.length) return undefined
+    const tween = gsap.fromTo(items,
+      { autoAlpha: 0, y: 6 },
+      {
+        autoAlpha: 1,
+        y: 0,
+        duration: 0.32,
+        ease: 'power3.out',
+        stagger: 0.045,
+        delay: 0.12,
+        clearProps: 'opacity,visibility,transform',
+        onComplete: () => kickIndicator(120),
+      },
+    )
+    return () => tween.progress(1).kill()
+  }, [restoredTabsCount, kickIndicator, reduceMotion])
+
+  useEffect(() => {
+    if (!tabsRestoredRef.current || !profile?.id) return
+    const activeTab = workspaceTabs.find((tab) => tab.id === activeWorkspaceTab)
+    saveWorkspaceSession(profile.id, {
+      keys: workspaceTabs.map((tab) => tab.moduleKey),
+      active: activeTab?.moduleKey || 'home',
+    })
+  }, [workspaceTabs, activeWorkspaceTab, profile?.id])
+
+  // Una pestaña dormida se despierta al activarla.
+  useEffect(() => {
+    const activeTab = workspaceTabs.find((tab) => tab.id === activeWorkspaceTab)
+    if (activeTab?.status === 'idle') loadWorkspaceTab(activeTab.id)
+  }, [activeWorkspaceTab, workspaceTabs, loadWorkspaceTab])
+
+  const moveWorkspaceTab = useCallback((draggedId, targetId, afterTarget) => {
+    if (draggedId === targetId) return
+    const tabs = workspaceTabsRef.current
+    const fromIndex = tabs.findIndex((tab) => tab.id === draggedId)
+    if (fromIndex < 0) return
+    const next = [...tabs]
+    const [draggedTab] = next.splice(fromIndex, 1)
+    const targetIndex = next.findIndex((tab) => tab.id === targetId)
+    if (targetIndex < 0) return
+    next.splice(targetIndex + (afterTarget ? 1 : 0), 0, draggedTab)
+    if (next.every((tab, index) => tab.id === tabs[index]?.id)) return
+    captureWorkspaceTabLayout()
+    commitTabs(() => next)
+  }, [captureWorkspaceTabLayout, commitTabs])
+
+  const handleWorkspaceTabPointerDown = useCallback((event, id) => {
+    if (event.button !== 0 || event.isPrimary === false || closingWorkspaceTabs.current.has(id)) return
+    if (workspaceTabDragRef.current?.timer) clearTimeout(workspaceTabDragRef.current.timer)
+    const drag = {
+      id,
+      pointerId: event.pointerId,
+      pointerType: event.pointerType,
+      startX: event.clientX,
+      startY: event.clientY,
+      ready: event.pointerType !== 'touch',
+      dragging: false,
+      timer: null,
+    }
+    workspaceTabDragRef.current = drag
+    if (!drag.ready) {
+      drag.timer = setTimeout(() => {
+        if (workspaceTabDragRef.current === drag) drag.ready = true
+      }, 240)
+    }
+  }, [])
+
+  useEffect(() => {
+    const onPointerMove = (event) => {
+      const drag = workspaceTabDragRef.current
+      if (!drag || drag.pointerId !== event.pointerId) return
+      const dx = event.clientX - drag.startX
+      const dy = event.clientY - drag.startY
+
+      if (!drag.ready) {
+        if (Math.abs(dx) > 8 || Math.abs(dy) > 8) {
+          clearTimeout(drag.timer)
+          workspaceTabDragRef.current = null
+        }
+        return
+      }
+
+      if (!drag.dragging) {
+        if (Math.abs(dx) < 5 || Math.abs(dx) < Math.abs(dy) * 1.15) return
+        drag.dragging = true
+        setDraggingWorkspaceTab(drag.id)
+        document.body.classList.add('launcher-workspace-reordering')
+      }
+
+      event.preventDefault()
+      const list = workspaceTabListRef.current
+      if (list) {
+        const bounds = list.getBoundingClientRect()
+        if (event.clientX < bounds.left + 22) list.scrollLeft -= 14
+        else if (event.clientX > bounds.right - 22) list.scrollLeft += 14
+      }
+
+      const item = document.elementFromPoint(event.clientX, event.clientY)
+        ?.closest('.launcher-workspace-tab-item[data-workspace-tab-id]')
+      const targetId = item?.dataset.workspaceTabId
+      if (!targetId || targetId === drag.id) return
+      const bounds = item.getBoundingClientRect()
+      moveWorkspaceTab(drag.id, targetId, event.clientX >= bounds.left + bounds.width / 2)
+    }
+
+    const finishPointer = (event) => {
+      const drag = workspaceTabDragRef.current
+      if (!drag || drag.pointerId !== event.pointerId) return
+      clearTimeout(drag.timer)
+      if (drag.dragging) suppressWorkspaceTabClickUntil.current = performance.now() + 350
+      workspaceTabDragRef.current = null
+      setDraggingWorkspaceTab(null)
+      document.body.classList.remove('launcher-workspace-reordering')
+    }
+
+    window.addEventListener('pointermove', onPointerMove, { passive: false })
+    window.addEventListener('pointerup', finishPointer)
+    window.addEventListener('pointercancel', finishPointer)
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove)
+      window.removeEventListener('pointerup', finishPointer)
+      window.removeEventListener('pointercancel', finishPointer)
+      const drag = workspaceTabDragRef.current
+      if (drag?.timer) clearTimeout(drag.timer)
+      document.body.classList.remove('launcher-workspace-reordering')
+    }
+  }, [moveWorkspaceTab])
+
+  const handleChooseModule = () => {
+    activateWorkspaceTab('home')
+    if (reduceMotion || !newModuleIconRef.current) return
+    gsap.killTweensOf(newModuleIconRef.current)
+    gsap.fromTo(newModuleIconRef.current,
+      { rotation: -90, scale: 0.72 },
+      { rotation: 0, scale: 1, duration: 0.45, ease: SOFT_GSAP, clearProps: 'transform' },
+    )
+  }
+
+  const handleModuleFrameLoad = useCallback((event, id) => {
+    updateTab(id, { status: 'ready', error: null })
+    // Los módulos ya envían de vuelta al Launcher al cerrar sesión. Si esa
+    // navegación ocurre dentro del iframe, detectamos el retorno same-origin
+    // y mostramos Inicio en la ventana principal.
+    try {
+      if (event.currentTarget.contentWindow.location.origin !== window.location.origin) return
+      closeWorkspaceTab(id, 'home')
+    } catch {
+      // El documento del módulo es cross-origin durante su uso normal.
+    }
+  }, [closeWorkspaceTab, updateTab])
+
+  // Clic con la rueda del mouse cierra la pestaña, como en el navegador.
+  const handleWorkspaceTabAuxClick = (event, id) => {
+    if (event.button !== 1) return
+    event.preventDefault()
+    closeWorkspaceTab(id)
+  }
+
+  // Sin y:0 el contenedor se quedaba 10 px abajo (el valor de 'initial') y el
+  // alto 100% terminaba 10 px fuera de la pantalla.
+  const exitState = isExiting
+    ? { opacity: 0, transform: 'scale(0.98)', filter: 'blur(4px)' }
+    // Sin filter en reposo: hasta blur(0px) obliga a una pasada extra de
+    // pantalla completa en la GPU cada vez que algo de la portada se mueve.
+    : { opacity: 1, transform: 'none', filter: 'none' }
+
+  const roleLabel = ROLE_LABEL[profile?.role] || profile?.role || '—'
+
+  // Se revisa cada minuto: si el launcher queda abierto, el saludo acompaña la hora.
+  const [saludo, setSaludo] = useState(saludoDeLaHora)
+  useEffect(() => {
+    const id = setInterval(() => setSaludo(saludoDeLaHora()), 60000)
+    return () => clearInterval(id)
+  }, [])
+
+  const nombreCorto = (profile?.full_name || profile?.username || 'Usuario').trim().split(/[\s-]+/)[0]
+
+  return (
+    <>
+      <div className="launcher-background" aria-hidden>
+        <div className="launcher-vignette" />
+        <div className="alas-aurora alas-aurora-1" />
+        <div className="alas-aurora alas-aurora-2" />
+      </div>
+
+      <div
+        className="launcher-workspace"
+        style={{ position: 'relative', zIndex: 1 }}
+      >
+        <nav ref={workspaceNavRef} className={`launcher-workspace-tabs launcher-reveal${revealReady ? ' is-revealed' : ''}`} style={{ '--reveal-y': '-6px', '--reveal-delay': '100ms' }} aria-label="Pestañas de ALAS">
+          <span ref={indicatorRef} className="launcher-workspace-tab-indicator" aria-hidden="true" />
+          <button
+            type="button"
+            aria-current={activeWorkspaceTab === 'home' ? 'page' : undefined}
+            className={`launcher-workspace-tab launcher-home-tab${activeWorkspaceTab === 'home' ? ' is-active' : ''}`}
+            onClick={() => activateWorkspaceTab('home')}
+          >
+            <Home aria-hidden="true" />
+            <span>Inicio</span>
+          </button>
+
+          <div ref={workspaceTabListRef} className="launcher-workspace-tab-list">
+            {workspaceTabs.map((tab) => {
+              const ModuleIcon = getModuleIcon(tab.moduleKey)
+              const isActive = activeWorkspaceTab === tab.id
+              const isBusy = tab.status === 'preparing' || tab.status === 'loading'
+              const statusText = tab.status === 'error'
+                ? ' · No se pudo abrir'
+                : tab.status === 'idle' ? ' · Se carga al abrirla'
+                  : isBusy ? ` · ${TAB_STATUS_TEXT[tab.status]}` : ''
+              return (
+                <div
+                  key={tab.id}
+                  data-workspace-tab-id={tab.id}
+                  className={`launcher-workspace-tab-item${isActive ? ' is-active' : ''}${tab.status === 'idle' ? ' is-idle' : ''}${draggingWorkspaceTab === tab.id ? ' is-dragging' : ''}`}
+                  onMouseDown={(event) => { if (event.button === 1) event.preventDefault() }}
+                  onAuxClick={(event) => handleWorkspaceTabAuxClick(event, tab.id)}
+                >
+                  <button
+                    type="button"
+                    aria-current={isActive ? 'page' : undefined}
+                    aria-busy={isBusy || undefined}
+                    className={`launcher-workspace-tab${isActive ? ' is-active' : ''}`}
+                    data-tip={`${tab.title}${statusText}`}
+                    data-tip-sub="Arrastrá para mover · Rueda del mouse para cerrar"
+                    data-tip-placement="bottom"
+                    draggable={false}
+                    onPointerDown={(event) => handleWorkspaceTabPointerDown(event, tab.id)}
+                    onClick={(event) => {
+                      if (performance.now() < suppressWorkspaceTabClickUntil.current) {
+                        event.preventDefault()
+                        return
+                      }
+                      if (!closingWorkspaceTabs.current.has(tab.id)) activateWorkspaceTab(tab.id)
+                    }}
+                  >
+                    {isBusy ? (
+                      <i className="launcher-workspace-tab-spinner" aria-hidden="true" />
+                    ) : tab.status === 'error' ? (
+                      <AlertCircle className="launcher-workspace-tab-error" aria-hidden="true" />
+                    ) : (
+                      <ModuleIcon aria-hidden="true" />
+                    )}
+                    <span>{tab.title}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="launcher-workspace-tab-close"
+                    aria-label={`Cerrar ${tab.title}`}
+                    data-tip="Cerrar pestaña"
+                    data-tip-placement="bottom"
+                    onClick={(event) => {
+                      if (performance.now() < suppressWorkspaceTabClickUntil.current) {
+                        event.preventDefault()
+                        event.stopPropagation()
+                        return
+                      }
+                      closeWorkspaceTab(tab.id)
+                    }}
+                  >
+                    <X aria-hidden="true" />
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+
+          <button
+            type="button"
+            className="launcher-workspace-new"
+            data-tip="Abrir otro módulo"
+            data-tip-placement="bottom"
+            aria-label="Elegir otro módulo"
+            onClick={handleChooseModule}
+          >
+            <Plus ref={newModuleIconRef} aria-hidden="true" />
+          </button>
+
+        </nav>
+
+        <div ref={workspacePanelRef} className="launcher-workspace-panel">
+          <motion.div
+            className="launcher-home-panel"
+            // contain: layout mantiene este panel como referencia de los hijos position:fixed
+            // (antes lo hacía filter: blur(0px), que costaba una pasada extra de GPU).
+            style={{ zIndex: 0, contain: 'layout', pointerEvents: activeWorkspaceTab === 'home' ? undefined : 'none' }}
+            aria-hidden={activeWorkspaceTab === 'home' ? undefined : true}
+            {...(activeWorkspaceTab === 'home' ? {} : { inert: '' })}
+            initial={reduceMotion ? false : { opacity: 0 }}
+            animate={exitState}
+            transition={{
+              duration: reduceMotion ? 0 : isExiting ? 0.4 : 0.6,
+              ease: isExiting ? [0.4, 0, 0.6, 1] : SOFT_EASE,
+            }}
+            onAnimationComplete={() => {
+              if (isExiting) signOut()
+            }}
+          >
+            <div
+              className="launcher-workspace-home-content"
+              data-workspace-panel-id="home"
+              data-workspace-active={activeWorkspaceTab === 'home'}
+            >
+              {isMobile ? (
+                <MobileHub
+                  profile={profile}
+                  modules={orderedModules}
+                  onOpen={handleOpenModule}
+                  onSignOut={() => setIsExiting(true)}
+                  canAdmin={profile?.role === 'admin'}
+                  roleLabel={roleLabel}
+                  onAdminNav={stopEntry}
+                />
+              ) : (
+                <div className={`launcher-desktop-shell${revealReady ? ' is-revealed' : ''}`}>
+                  {/* Aerea del predio como fondo. Es decorativa: aria-hidden y sin
+                      pointer-events, para que no se cruce con lectores ni con clicks. */}
+                  <div className="launcher-photo" aria-hidden>
+                    <img src="/predio-alas.webp" alt="" decoding="async" />
+                  </div>
+
+                  <header className="launcher-brand launcher-reveal" style={{ '--reveal-y': '-6px', '--reveal-delay': '300ms' }}>
+                    <img src="/alas_logo.png" alt="ALAS" />
+                  </header>
+
+                  <div className="launcher-hello launcher-reveal" style={{ '--reveal-y': '6px', '--reveal-delay': '400ms' }}>
+                    <h1 className="launcher-hello-title">
+                      <span>{saludo},</span> <b>{nombreCorto}</b>
+                    </h1>
+                    <small className="launcher-hello-role"><i aria-hidden />{roleLabel}</small>
+                  </div>
+
+                  <main className="launcher-orbit-stage">
+                    {modulesLoading ? null : modules.length === 0 ? (
+                      <motion.div
+                        className="launcher-empty-state"
+                        initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: reduceMotion ? 0 : 0.45, ease: EASE }}
+                      >
+                        <strong>Sin módulos asignados</strong>
+                        <span>Pedí acceso al administrador.</span>
+                      </motion.div>
+                    ) : (
+                      <CircularLauncher
+                        modules={orderedModules}
+                        onOpen={handleOpenModule}
+                        editMode={hubEditMode}
+                        onOrderChange={setPendingOrder}
+                      />
+                    )}
+                  </main>
+
+                  <ProjectsSidebar
+                    open={sidebarOpen}
+                    setOpen={setSidebarOpen}
+                    roleLabel={roleLabel}
+                    editMode={hubEditMode}
+                    onStartEdit={() => setHubEditMode(true)}
+                    onSaveEdit={handleSaveHubOrder}
+                    onCancelEdit={handleCancelHubOrder}
+                    onSignOut={() => setIsExiting(true)}
+                    onAdminNav={stopEntry}
+                  />
+
+                  <CommandPalette
+                    open={commandOpen}
+                    onClose={() => setCommandOpen(false)}
+                    onRequestOpen={() => setCommandOpen(true)}
+                    modules={orderedModules}
+                    onOpen={handleOpenModule}
+                  />
+                </div>
+              )}
+            </div>
+          </motion.div>
+
+          {workspaceTabs.map((tab) => (
+            <div
+              key={tab.id}
+              className="launcher-module-pane"
+              data-workspace-panel-id={tab.id}
+              data-workspace-active={activeWorkspaceTab === tab.id}
+              style={{
+                display: activeWorkspaceTab === tab.id || outgoingWorkspaceTab === tab.id ? 'block' : 'none',
+                zIndex: activeWorkspaceTab === tab.id ? 2 : 1,
+              }}
+            >
+              {tab.src && (
+                <iframe
+                  className="launcher-module-frame"
+                  title={tab.title}
+                  src={tab.src}
+                  onLoad={(event) => handleModuleFrameLoad(event, tab.id)}
+                  referrerPolicy="no-referrer"
+                  allow="clipboard-read; clipboard-write; fullscreen"
+                  allowFullScreen
+                />
+              )}
+              <AnimatePresence initial={false}>
+                {tab.status !== 'ready' && (
+                  <ModuleLoader
+                    key="loader"
+                    tab={tab}
+                    reduceMotion={reduceMotion}
+                    onRetry={() => loadWorkspaceTab(tab.id)}
+                  />
+                )}
+              </AnimatePresence>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <AnimatePresence>
+        {workspaceNotice && (
+          <motion.div
+            className="launcher-launch-notice is-error"
+            role="alert"
+            initial={{ opacity: 0, y: 12, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.98 }}
+            transition={{ duration: reduceMotion ? 0 : 0.2, ease: EASE }}
+          >
+            <AlertCircle className="launcher-launch-notice-icon" aria-hidden="true" />
+            <span>{workspaceNotice.message}</span>
+            <button type="button" onClick={() => setWorkspaceNotice(null)} aria-label="Cerrar aviso">
+              <X aria-hidden="true" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
+  )
+}
