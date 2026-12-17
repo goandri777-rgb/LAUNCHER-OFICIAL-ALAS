@@ -270,7 +270,9 @@ test('inventario/calendario: incidencias, tablero, acuses, tareas compartidas', 
   assert.equal(me.data.data.id, adminId, 'users.id = id del launcher')
   assert.equal(me.data.data.rol, 'ADMIN', 'el rol lo calcula el servidor')
 
-  const inc = await rpc(K, 'create_incident', { p_actor: 'otro', p_payload: { reason: 'FALTANTE', warehouse_id: 'wh-fab', description: 'prueba ' + run, items: [{ codigo: 'A1', descripcion: 'Art 1', affected_qty: 3 }] } })
+  // Depósito que exista (la semilla o los importados del sistema viejo).
+  const wh = (await data(K, 'warehouses', { op: 'select', columns: 'id', limit: 1 })).data.data[0].id
+  const inc = await rpc(K, 'create_incident', { p_actor: 'otro', p_payload: { reason: 'FALTANTE', warehouse_id: wh, description: 'prueba ' + run, items: [{ codigo: 'A1', descripcion: 'Art 1', affected_qty: 3 }] } })
   assert.equal(inc.status, 200, JSON.stringify(inc.data))
   const id = inc.data.data.id
   assert.match(inc.data.data.incident_number, /^INC-\d{4}-\d{6}$/)

@@ -9,7 +9,7 @@ function normalizeUsername(value) {
   if (!USERNAME_RX.test(u)) throw new HttpError(400, 'Usuario inválido: usá 3 a 32 caracteres con letras, números, punto, guion o guion bajo')
   return u
 }
-function checkPassword(value) {
+export function checkPassword(value) {
   const p = String(value ?? '')
   if (p.length < 8 || p.length > 128) throw new HttpError(400, 'La contraseña debe tener entre 8 y 128 caracteres')
   return p
@@ -43,7 +43,7 @@ export async function createUser(request, env) {
   const fullName = String(body.fullName ?? body.full_name ?? '').trim().slice(0, 120) || null
   const id = crypto.randomUUID()
   try {
-    await env.DB.prepare('INSERT INTO users (id, username, full_name, role, password_hash) VALUES (?, ?, ?, ?, ?)')
+    await env.DB.prepare('INSERT INTO users (id, username, full_name, role, password_hash, must_change_password) VALUES (?, ?, ?, ?, ?, 1)')
       .bind(id, username, fullName, role, await hashPassword(password)).run()
   } catch (e) {
     if (isUniqueError(e)) throw new HttpError(409, 'Ese usuario ya existe')
@@ -103,7 +103,9 @@ export async function setPassword(request, env, { id }) {
   const body = await readJson(request)
   const password = checkPassword(body.password)
   await env.DB.batch([
-    env.DB.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').bind(await hashPassword(password), nowIso(), id),
+    // Clave puesta por un admin = provisoria: el usuario la cambia al entrar (salvo la propia).
+    env.DB.prepare('UPDATE users SET password_hash = ?, must_change_password = ?, updated_at = ? WHERE id = ?')
+      .bind(await hashPassword(password), id === admin.id ? 0 : 1, nowIso(), id),
     env.DB.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').bind(nowIso(), id),
   ])
   await logAction(env, admin.id, `admin_reset_password:${id}`, null, clientIp(request))

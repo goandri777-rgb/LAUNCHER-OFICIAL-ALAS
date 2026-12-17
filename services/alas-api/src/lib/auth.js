@@ -24,6 +24,7 @@ export function publicUser(row) {
     is_active: bool(row.is_active),
     is_blocked: bool(row.is_blocked),
     last_login: row.last_login,
+    must_change_password: bool(row.must_change_password),
   }
 }
 

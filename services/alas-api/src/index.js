@@ -26,6 +26,7 @@ const ROUTES = [
   ['POST', '/auth/login', auth.login],
   ['POST', '/auth/logout', auth.logout],
   ['GET', '/auth/me', auth.me],
+  ['POST', '/auth/password', auth.changePassword],
 
   ['GET', '/modules', modules.list],
   ['POST', '/modules/open', modules.open],

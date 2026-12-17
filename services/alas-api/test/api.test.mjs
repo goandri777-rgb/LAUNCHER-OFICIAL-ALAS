@@ -174,3 +174,40 @@ test('fuerza bruta: 5 intentos fallidos bloquean 15 min', async () => {
   const users = (await api('GET', '/admin/users', { token: admin })).data.data
   await api('DELETE', `/admin/users/${users.find(u => u.username === username).id}`, { token: admin })
 })
+
+test('cambio de contraseña por el propio usuario', async () => {
+  const username = 'clave-' + run
+  const temp = 'provisoria-123'
+  const created = await api('POST', '/admin/users', { token: admin, body: { username, password: temp, role: 'operador' } })
+  assert.equal(created.status, 201, JSON.stringify(created.data))
+
+  const s1 = await api('POST', '/auth/login', { body: { username, password: temp } })
+  assert.equal(s1.status, 200)
+  assert.equal(s1.data.profile.must_change_password, true, 'clave creada por admin = provisoria')
+  const s2 = await api('POST', '/auth/login', { body: { username, password: temp } })
+  const t1 = s1.data.token
+
+  assert.equal((await api('POST', '/auth/password', { body: { current_password: temp, new_password: 'nueva-clave-99' } })).status, 401)
+  const wrong = await api('POST', '/auth/password', { token: t1, body: { current_password: 'otra-cosa-1', new_password: 'nueva-clave-99' } })
+  assert.equal(wrong.status, 400)
+  assert.match(wrong.data.reason, /actual/)
+  assert.equal((await api('POST', '/auth/password', { token: t1, body: { current_password: temp, new_password: 'corta' } })).status, 400)
+  assert.equal((await api('POST', '/auth/password', { token: t1, body: { current_password: temp, new_password: temp } })).status, 400)
+  assert.equal((await api('POST', '/auth/password', { token: t1, body: { current_password: temp, new_password: `x-${username}-1` } })).status, 400)
+
+  const ok = await api('POST', '/auth/password', { token: t1, body: { current_password: temp, new_password: 'nueva-clave-99' } })
+  assert.equal(ok.status, 200, JSON.stringify(ok.data))
+  assert.equal(ok.data.profile.must_change_password, false)
+  assert.equal((await api('GET', '/auth/me', { token: t1 })).data.profile.must_change_password, false, 'la sesión actual sigue')
+  assert.equal((await api('GET', '/auth/me', { token: s2.data.token })).status, 401, 'las otras sesiones se cierran')
+  assert.equal((await api('POST', '/auth/login', { body: { username, password: temp } })).status, 401, 'la provisoria ya no sirve')
+  const again = await api('POST', '/auth/login', { body: { username, password: 'nueva-clave-99' } })
+  assert.equal(again.status, 200)
+  assert.equal(again.data.profile.must_change_password, false)
+
+  // Un reset del admin la vuelve provisoria.
+  assert.equal((await api('POST', `/admin/users/${created.data.id}/password`, { token: admin, body: { password: 'reseteada-77' } })).status, 200)
+  const reset = await api('POST', '/auth/login', { body: { username, password: 'reseteada-77' } })
+  assert.equal(reset.data.profile.must_change_password, true)
+  await api('DELETE', `/admin/users/${created.data.id}`, { token: admin })
+})

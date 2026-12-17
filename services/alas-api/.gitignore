@@ -1,3 +1,7 @@
 node_modules/
 .wrangler/
 .dev.vars
+
+# claves para scripts/importar-supabase.mjs
+supabase-anon.json
+*.sql.tmp

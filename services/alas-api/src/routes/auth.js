@@ -1,5 +1,6 @@
 import { HttpError, json, readJson, clientIp, bool } from '../lib/http.js'
-import { verifyPassword, DUMMY_HASH } from '../lib/crypto.js'
+import { verifyPassword, hashPassword, DUMMY_HASH } from '../lib/crypto.js'
+import { checkPassword } from './admin.js'
 import { createSession, requireUser, publicUser, logAction, nowIso } from '../lib/auth.js'
 
 const WINDOW_MS = 15 * 60 * 1000
@@ -61,4 +62,36 @@ export async function logout(request, env) {
 export async function me(request, env) {
   const user = await requireUser(request, env)
   return json(200, { ok: true, profile: publicUser(user) })
+}
+
+// El propio usuario cambia su contraseña. Pide la actual; los intentos fallidos
+// cuentan para el mismo límite que el login. Cierra las otras sesiones abiertas.
+export async function changePassword(request, env) {
+  const user = await requireUser(request, env)
+  const body = await readJson(request)
+  const current = String(body.current_password ?? '')
+  const next = checkPassword(body.new_password)
+  if (!current || current.length > 256) throw new HttpError(400, 'Ingresá tu contraseña actual')
+
+  const ip = clientIp(request)
+  const since = new Date(Date.now() - WINDOW_MS).toISOString()
+  const fails = await env.DB.prepare('SELECT COUNT(*) AS n FROM login_attempts WHERE username = ? AND created_at > ?')
+    .bind(user.username.toLowerCase(), since).first()
+  if (fails.n >= MAX_FAILS_PER_USER) throw new HttpError(429, 'Demasiados intentos. Esperá 15 minutos e intentá de nuevo.')
+
+  if (!(await verifyPassword(current, user.password_hash))) {
+    await env.DB.prepare('INSERT INTO login_attempts (username, ip) VALUES (?, ?)').bind(user.username.toLowerCase(), ip).run()
+    throw new HttpError(400, 'La contraseña actual no es correcta')
+  }
+  if (next === current) throw new HttpError(400, 'La contraseña nueva tiene que ser distinta de la actual')
+  if (next.toLowerCase().includes(user.username.toLowerCase())) throw new HttpError(400, 'La contraseña no puede contener tu usuario')
+
+  const at = nowIso()
+  await env.DB.batch([
+    env.DB.prepare('UPDATE users SET password_hash = ?, must_change_password = 0, updated_at = ? WHERE id = ?').bind(await hashPassword(next), at, user.id),
+    env.DB.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND id <> ? AND revoked_at IS NULL').bind(at, user.id, user.sid),
+    env.DB.prepare('DELETE FROM login_attempts WHERE username = ?').bind(user.username.toLowerCase()),
+    env.DB.prepare("INSERT INTO access_logs (user_id, action, ip) VALUES (?, 'change_password', ?)").bind(user.id, ip),
+  ])
+  return json(200, { ok: true, profile: publicUser({ ...user, must_change_password: 0 }) })
 }
