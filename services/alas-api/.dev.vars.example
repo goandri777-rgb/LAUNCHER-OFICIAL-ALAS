@@ -1,0 +1,5 @@
+# Copiar a .dev.vars SOLO para desarrollo local (nunca se sube).
+# Generar valores con: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+AUTH_SECRET=
+SSO_SECRET=
+ALLOW_LOCAL_MODULES=true

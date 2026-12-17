@@ -1,0 +1,176 @@
+// Prueba de punta a punta contra la API corriendo (por defecto `npm run dev`).
+//   ADMIN_PASSWORD=... npm test            (BASE_URL opcional, default http://127.0.0.1:8787)
+// Usa una base LOCAL: crea usuarios y cambia módulos de prueba.
+import { test, before } from 'node:test'
+import assert from 'node:assert/strict'
+
+const BASE = process.env.BASE_URL || 'http://127.0.0.1:8787'
+const ADMIN_USER = process.env.ADMIN_USER || 'admin'
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD
+const ORIGIN = 'http://localhost:5173'
+const run = Date.now().toString(36)
+
+async function api(method, path, { token, body, origin = ORIGIN } = {}) {
+  const headers = { Origin: origin }
+  if (token) headers.Authorization = `Bearer ${token}`
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const res = await fetch(BASE + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
+  let data = null
+  try { data = await res.json() } catch {}
+  return { status: res.status, data, headers: res.headers }
+}
+
+let admin
+before(async () => {
+  assert.ok(ADMIN_PASSWORD, 'Definí ADMIN_PASSWORD')
+  for (let i = 0; i < 60; i++) {
+    try { if ((await fetch(BASE + '/health')).ok) break } catch {}
+    await new Promise(r => setTimeout(r, 1000))
+  }
+  const r = await api('POST', '/auth/login', { body: { username: ADMIN_USER, password: ADMIN_PASSWORD } })
+  assert.equal(r.status, 200, JSON.stringify(r.data))
+  admin = r.data.token
+})
+
+test('health y rutas desconocidas', async () => {
+  assert.equal((await api('GET', '/health')).status, 200)
+  assert.equal((await api('GET', '/nada')).status, 404)
+  assert.equal((await api('DELETE', '/auth/login')).status, 405)
+})
+
+test('CORS: origen permitido sí, desconocido no; verify abierto', async () => {
+  const ok = await api('GET', '/health')
+  assert.equal(ok.headers.get('access-control-allow-origin'), ORIGIN)
+  const bad = await api('GET', '/health', { origin: 'https://malicioso.example' })
+  assert.equal(bad.headers.get('access-control-allow-origin'), null)
+  const verify = await api('POST', '/sso/verify', { body: { token: 'x' }, origin: 'https://cualquier-modulo.example' })
+  assert.equal(verify.headers.get('access-control-allow-origin'), 'https://cualquier-modulo.example')
+  assert.equal(verify.data.valid, false)
+})
+
+test('login: credenciales malas, sin sesión, token falso', async () => {
+  const bad = await api('POST', '/auth/login', { body: { username: 'no-existe-' + run, password: 'xxxxxxxx' } })
+  assert.equal(bad.status, 401)
+  assert.equal((await api('GET', '/auth/me')).status, 401)
+  assert.equal((await api('GET', '/auth/me', { token: 'abc.def' })).status, 401)
+  const me = await api('GET', '/auth/me', { token: admin })
+  assert.equal(me.status, 200)
+  assert.equal(me.data.profile.role, 'admin')
+  assert.equal(me.data.profile.password_hash, undefined, 'nunca exponer el hash')
+})
+
+test('flujo completo: crear usuario, permiso, abrir módulo, SSO, bloqueo', async () => {
+  const username = 'op-' + run
+  const password = 'clave-segura-1'
+
+  const created = await api('POST', '/admin/users', { token: admin, body: { username, password, fullName: 'Operador Prueba', role: 'operador' } })
+  assert.equal(created.status, 201, JSON.stringify(created.data))
+  const userId = created.data.id
+  assert.equal((await api('POST', '/admin/users', { token: admin, body: { username, password, role: 'operador' } })).status, 409)
+  assert.equal((await api('POST', '/admin/users', { token: admin, body: { username: 'A B', password, role: 'operador' } })).status, 400)
+  assert.equal((await api('POST', '/admin/users', { token: admin, body: { username: 'x-' + run, password: 'corta', role: 'operador' } })).status, 400)
+
+  const mods = await api('GET', '/admin/modules', { token: admin })
+  const flete = mods.data.data.find(m => m.key === 'flete')
+  assert.ok(flete)
+  assert.equal((await api('PATCH', `/admin/modules/${flete.id}`, { token: admin, body: { url: 'ftp://x' } })).status, 400)
+  const upd = await api('PATCH', `/admin/modules/${flete.id}`, { token: admin, body: { url: 'https://flete.example', is_active: true } })
+  assert.equal(upd.status, 200)
+
+  const login = await api('POST', '/auth/login', { body: { username: username.toUpperCase(), password } })
+  assert.equal(login.status, 200, 'username sin distinguir mayúsculas')
+  const op = login.data.token
+
+  // Un operador no entra al panel admin.
+  assert.equal((await api('GET', '/admin/users', { token: op })).status, 403)
+  assert.equal((await api('POST', '/sidebar-projects', { token: op, body: { name: 'x' } })).status, 403)
+
+  // Sin permiso: lo ve en el catálogo pero no lo puede abrir.
+  let list = await api('GET', '/modules', { token: op })
+  assert.ok(list.data.catalog.some(m => m.key === 'flete'))
+  assert.ok(!list.data.allowed.some(m => m.key === 'flete'))
+  assert.ok(!list.data.catalog.some(m => m.key === 'estibadores-bg'), 'BG solo para proveedor-bg')
+  assert.equal((await api('POST', '/modules/open', { token: op, body: { moduleKey: 'flete' } })).status, 403)
+
+  // Con permiso.
+  assert.equal((await api('PUT', `/admin/users/${userId}/permissions/${flete.id}`, { token: admin })).status, 200)
+  list = await api('GET', '/modules', { token: op })
+  assert.ok(list.data.allowed.some(m => m.key === 'flete'))
+  assert.ok(!JSON.stringify(list.data).includes('flete.example'), 'el catálogo no expone URLs')
+  const opened = await api('POST', '/modules/open', { token: op, body: { moduleKey: 'flete' } })
+  assert.equal(opened.status, 200, JSON.stringify(opened.data))
+  assert.equal(opened.data.url, 'https://flete.example')
+
+  // El módulo verifica el token.
+  let v = await api('POST', '/sso/verify', { body: { token: opened.data.token }, origin: 'https://flete.example' })
+  assert.equal(v.data.valid, true)
+  assert.equal(v.data.payload.role, 'operador')
+  assert.deepEqual(v.data.payload.permissions, ['flete'])
+  const tampered = opened.data.token.slice(0, -2) + (opened.data.token.endsWith('AA') ? 'BB' : 'AA')
+  assert.equal((await api('POST', '/sso/verify', { body: { token: tampered } })).data.valid, false)
+
+  // Revocar el permiso se nota al instante en la verificación.
+  assert.equal((await api('DELETE', `/admin/users/${userId}/permissions/${flete.id}`, { token: admin })).status, 200)
+  v = await api('POST', '/sso/verify', { body: { token: opened.data.token } })
+  assert.deepEqual(v.data.payload.permissions, [])
+
+  // Bloquear: corta la sesión y el SSO.
+  assert.equal((await api('POST', `/admin/users/${userId}/blocked`, { token: admin, body: { value: true } })).status, 200)
+  assert.equal((await api('GET', '/auth/me', { token: op })).status, 401)
+  assert.equal((await api('POST', '/sso/verify', { body: { token: opened.data.token } })).data.valid, false)
+  assert.equal((await api('POST', '/auth/login', { body: { username, password } })).status, 403)
+  await api('POST', `/admin/users/${userId}/blocked`, { token: admin, body: { value: false } })
+
+  // Cambio de contraseña por admin.
+  assert.equal((await api('POST', `/admin/users/${userId}/password`, { token: admin, body: { password: 'otra-clave-22' } })).status, 200)
+  assert.equal((await api('POST', '/auth/login', { body: { username, password } })).status, 401)
+  const relog = await api('POST', '/auth/login', { body: { username, password: 'otra-clave-22' } })
+  assert.equal(relog.status, 200)
+
+  // Logout invalida el token.
+  assert.equal((await api('POST', '/auth/logout', { token: relog.data.token })).status, 200)
+  assert.equal((await api('GET', '/auth/me', { token: relog.data.token })).status, 401)
+
+  // Admin no puede autodeshabilitarse ni borrar a otro admin; sí borrar al operador.
+  const meAdmin = (await api('GET', '/auth/me', { token: admin })).data.profile
+  assert.equal((await api('POST', `/admin/users/${meAdmin.id}/active`, { token: admin, body: { value: false } })).status, 400)
+  assert.equal((await api('PATCH', `/admin/users/${meAdmin.id}`, { token: admin, body: { role: 'operador' } })).status, 400)
+  assert.equal((await api('DELETE', `/admin/users/${userId}`, { token: admin })).status, 200)
+
+  const logs = await api('GET', '/admin/logs?limit=20', { token: admin })
+  assert.ok(logs.data.data.some(l => l.action === 'open_module'))
+  await api('PATCH', `/admin/modules/${flete.id}`, { token: admin, body: { url: '', is_active: false } })
+})
+
+test('rol exclusivo proveedor-bg solo ve Estibadores BG', async () => {
+  const username = 'bg-' + run
+  const c = await api('POST', '/admin/users', { token: admin, body: { username, password: 'clave-segura-1', role: 'proveedor-bg' } })
+  const t = (await api('POST', '/auth/login', { body: { username, password: 'clave-segura-1' } })).data.token
+  const list = await api('GET', '/modules', { token: t })
+  assert.deepEqual(list.data.catalog.map(m => m.key), ['estibadores-bg'])
+  await api('DELETE', `/admin/users/${c.data.id}`, { token: admin })
+})
+
+test('sidebar: admin crea, reordena y borra', async () => {
+  const a = await api('POST', '/sidebar-projects', { token: admin, body: { name: 'Proyecto ' + run } })
+  const b = await api('POST', '/sidebar-projects', { token: admin, body: { name: 'Otro ' + run, status: 'pausado' } })
+  assert.equal(a.status, 201)
+  const ids = [b.data.data[0].id, a.data.data[0].id]
+  assert.equal((await api('POST', '/sidebar-projects/reorder', { token: admin, body: { ids } })).status, 200)
+  const list = await api('GET', '/sidebar-projects', { token: admin })
+  const mine = list.data.data.filter(p => ids.includes(p.id)).map(p => p.id)
+  assert.deepEqual(mine, ids)
+  for (const id of ids) assert.equal((await api('DELETE', `/sidebar-projects/${id}`, { token: admin })).status, 200)
+})
+
+test('fuerza bruta: 5 intentos fallidos bloquean 15 min', async () => {
+  const username = 'fb-' + run
+  await api('POST', '/admin/users', { token: admin, body: { username, password: 'clave-segura-1', role: 'invitado' } })
+  for (let i = 0; i < 5; i++) {
+    assert.equal((await api('POST', '/auth/login', { body: { username, password: 'mala-' + i } })).status, 401)
+  }
+  const blocked = await api('POST', '/auth/login', { body: { username, password: 'clave-segura-1' } })
+  assert.equal(blocked.status, 429, 'ni con la clave correcta mientras dura el bloqueo')
+  const users = (await api('GET', '/admin/users', { token: admin })).data.data
+  await api('DELETE', `/admin/users/${users.find(u => u.username === username).id}`, { token: admin })
+})

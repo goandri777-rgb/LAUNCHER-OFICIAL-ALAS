@@ -1,0 +1,64 @@
+import { HttpError, json, readJson, clientIp, bool } from '../lib/http.js'
+import { verifyPassword, DUMMY_HASH } from '../lib/crypto.js'
+import { createSession, requireUser, publicUser, logAction, nowIso } from '../lib/auth.js'
+
+const WINDOW_MS = 15 * 60 * 1000
+const MAX_FAILS_PER_USER = 5
+const MAX_FAILS_PER_IP = 30
+
+export async function login(request, env) {
+  const body = await readJson(request)
+  const username = String(body.username ?? '').trim().toLowerCase()
+  const password = String(body.password ?? '')
+  if (!username || !password || username.length > 64 || password.length > 256) {
+    throw new HttpError(400, 'Ingresá usuario y contraseña')
+  }
+
+  const ip = clientIp(request)
+  const since = new Date(Date.now() - WINDOW_MS).toISOString()
+  const fails = await env.DB.prepare(
+    `SELECT
+       (SELECT COUNT(*) FROM login_attempts WHERE username = ? AND created_at > ?) AS by_user,
+       (SELECT COUNT(*) FROM login_attempts WHERE ip = ? AND created_at > ?) AS by_ip`,
+  ).bind(username, since, ip, since).first()
+  if (fails.by_user >= MAX_FAILS_PER_USER || (ip && fails.by_ip >= MAX_FAILS_PER_IP)) {
+    throw new HttpError(429, 'Demasiados intentos. Esperá 15 minutos e intentá de nuevo.')
+  }
+
+  const user = await env.DB.prepare('SELECT * FROM users WHERE username = ?').bind(username).first()
+  const valid = await verifyPassword(password, user ? user.password_hash : DUMMY_HASH)
+  if (!user || !valid) {
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO login_attempts (username, ip) VALUES (?, ?)').bind(username, ip),
+      env.DB.prepare('DELETE FROM login_attempts WHERE created_at < ?').bind(new Date(Date.now() - 86400000).toISOString()),
+    ])
+    throw new HttpError(401, 'Usuario o contraseña incorrectos')
+  }
+  if (!bool(user.is_active) || bool(user.is_blocked)) {
+    await logAction(env, user.id, 'denied', null, ip)
+    throw new HttpError(403, 'Tu cuenta está deshabilitada. Consultá con un administrador.')
+  }
+
+  const at = nowIso()
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM login_attempts WHERE username = ?').bind(username),
+    env.DB.prepare('UPDATE users SET last_login = ? WHERE id = ?').bind(at, user.id),
+    env.DB.prepare("INSERT INTO access_logs (user_id, action, ip) VALUES (?, 'login', ?)").bind(user.id, ip),
+  ])
+  const session = await createSession(env, user, request)
+  return json(200, { ok: true, ...session, profile: publicUser({ ...user, last_login: at }) })
+}
+
+export async function logout(request, env) {
+  const user = await requireUser(request, env)
+  await env.DB.batch([
+    env.DB.prepare('UPDATE sessions SET revoked_at = ? WHERE id = ?').bind(nowIso(), user.sid),
+    env.DB.prepare("INSERT INTO access_logs (user_id, action, ip) VALUES (?, 'logout', ?)").bind(user.id, clientIp(request)),
+  ])
+  return json(200, { ok: true })
+}
+
+export async function me(request, env) {
+  const user = await requireUser(request, env)
+  return json(200, { ok: true, profile: publicUser(user) })
+}

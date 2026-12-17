@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "alas-api",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "alas-core",
+      // Se completa al crear la base: npx wrangler d1 create alas-core
+      "database_id": "ab6ec409-7a55-49bf-81eb-95cf10943955",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    // Orígenes que pueden llamar a la API (launcher y módulos). Separados por coma; admite *.
+    "ALLOWED_ORIGINS": "https://launcher-oficial-alas.vercel.app,https://launcher-oficial-alas-*-goandri777-9571s-projects.vercel.app,http://localhost:5173",
+    // true solo para pruebas locales: permite módulos en http://localhost
+    "ALLOW_LOCAL_MODULES": "false"
+  }
+  // Secretos (NO van acá): wrangler secret put AUTH_SECRET / wrangler secret put SSO_SECRET
+}
