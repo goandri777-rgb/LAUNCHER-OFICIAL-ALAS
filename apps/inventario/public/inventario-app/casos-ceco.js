@@ -4,7 +4,7 @@
    - CASOS_CECO: mapea la FORMA DE CARGA (uso) → cuenta mayor + ceco + orden + detalle.
      Se usa al cargar una línea a SAP para autocompletar esos campos.
    - CECO_DIC: diccionario de códigos CECO → área.
-   - MERCADERIAS_DEMO: catálogo de ejemplo (el real lo cargás en Supabase).
+   - MERCADERIAS_DEMO: catálogo de ejemplo (el real vive en la base del servidor).
    ============================================================ */
 (function () {
   'use strict';
@@ -48,7 +48,7 @@
     'ECO7000000': 'ADMINISTRACION'
   };
 
-  // ── Catálogo demo (reemplazable por el de Supabase) ────────────────────────
+  // ── Catálogo demo (reemplazable por el del servidor) ────────────────────────
   window.MERCADERIAS_DEMO = [
     { codigo:'LA6901998',     descripcion:'GUANTE DE CUERO CANO LARGO-NACIONAL', um:'PAR' },
     { codigo:'LA5500500',     descripcion:'GUANTE P/TRABAJO OPTIMA',             um:'PAR' },

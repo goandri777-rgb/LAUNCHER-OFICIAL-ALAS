@@ -2,7 +2,7 @@
  * app.js — Tablero de Facturación Diaria · ALAS
  * ------------------------------------------------------------
  * Shell del ecosistema (sidebar + modal) + diseño del prototipo
- * embebido en #stage. Datos: snapshot-mirror en Supabase.
+ * embebido en #stage. Datos: snapshot-mirror en alas-api (D1).
  * Al actualizar: overlay 0→100% + check azul + detección de cambios.
  * ============================================================ */
 (function () {
@@ -60,16 +60,15 @@
     alert: '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>'
   };
 
-  /* ── Rol / permisos (gate real = SSO) ── */
+  /* ── Rol / permisos (la UI solo oculta; el servidor valida cada escritura) ── */
   function isAdmin() {
     var c = window.AlasAuthClient;
-    if (!c || !c.isAuthenticated) return true; // dev / sin SSO
+    if (!c || !c.isAuthenticated) return false; // sin sesión: nunca admin
     var role = (c.getRole && c.getRole() || '').toLowerCase();
     return role === 'admin' || role === 'supervisor';
   }
   function userRole() { var c = window.AlasAuthClient; return (c && c.getRole && c.getRole() || '').toLowerCase(); }
   function userName() { var c = window.AlasAuthClient; return (c && c.getCurrentUser && c.getCurrentUser()) || '—'; }
-  function userId() { var c = window.AlasAuthClient; var u = c && c.user; return (u && (u.id || u.userId)) || null; }
   // Rol restringido: solo ve "Control de facturas" y entra directo ahí.
   function isRegistroOnly() { return userRole() === 'registro'; }
   function confirmPro(opts) {
@@ -1688,7 +1687,7 @@
     if (!(window.TableroDB && TableroDB.ready)) { toast('Sin conexión con la base', true); return; }
     _regBusy = true;
     var btn = q('.reg-scan__btn'); if (btn) btn.disabled = true;
-    TableroDB.addRegistro(entrega, userName(), userId()).then(function (res) {
+    TableroDB.addRegistro(entrega).then(function (res) {
       _regBusy = false;
       if (btn) btn.disabled = false;
       if (res.duplicate) {

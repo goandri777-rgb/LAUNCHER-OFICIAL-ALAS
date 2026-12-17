@@ -1,121 +1,85 @@
-/* SUPABASE - Capa de datos para Caja Ventas (sin CDN, usa fetch nativo) */
+/* Capa de datos de Caja Ventas sobre alas-api (Cloudflare D1) vía alas-client.js.
+   Mantiene la API pública window.Supabase.* que usa la UI (nombre heredado).
+   Lecturas: Alas.db (subconjunto de supabase-js). Escrituras: rpc del módulo
+   'pedidos' (services/alas-api/src/data/modules/caja.js), atómicas y con el
+   usuario tomado del token. */
 (function () {
   'use strict';
 
-  var URL = 'https://bihtbhulcqvlwadatxbk.supabase.co';
-  var KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJpaHRiaHVsY3F2bHdhZGF0eGJrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk4MjA5NTUsImV4cCI6MjA5NTM5Njk1NX0.lsoHg2HPEOv_Ie4FPdDNYGn3zoSu5SWTcejvz6KPAdM';
-  var REST = URL + '/rest/v1';
-
-  function headers(extra) {
-    var h = { 'apikey': KEY, 'Authorization': 'Bearer ' + KEY, 'Content-Type': 'application/json' };
-    if (extra) for (var k in extra) h[k] = extra[k];
-    return h;
+  if (!window.Alas || !window.Alas.db) {
+    console.error('[CajaVenta] Falta alas-client.js antes de supabase.js');
   }
 
-  function logErr(ctx, err) { console.error('[Supabase] ' + ctx + ':', err); }
-
-  async function get(table, qs) {
-    var url = REST + '/' + table + (qs ? '?' + qs : '');
-    var r = await fetch(url, { headers: headers() });
-    if (!r.ok) throw new Error('HTTP ' + r.status + ' GET ' + table);
-    return r.json();
+  // Compatibilidad con el alas-auth-client.js anterior: la UI lee
+  // localStorage['acuse.currentUser'] y AlasAuthClient.getUserId()/auditAction().
+  if (window.Alas && window.Alas.ready) {
+    window.Alas.ready.then(function (ok) {
+      if (!ok) return;
+      var u = window.Alas.user() || {};
+      try { localStorage.setItem('acuse.currentUser', u.name || u.email || 'Operador'); } catch (_) {}
+      var ac = window.AlasAuthClient;
+      if (ac && ac.isAuthenticated) {
+        ac.getUserId = function () { return u.userId; };
+        ac.auditAction = function (action, details) {
+          registrarAuditoria(action, null, null, null, details || '').catch(function (e) { logErr('auditAction', e); });
+        };
+      }
+    });
   }
 
-  async function getOne(table, field, value) {
-    var r = await get(table, field + '=eq.' + encodeURIComponent(value) + '&limit=1');
-    return r && r.length ? r[0] : null;
+  function logErr(ctx, err) { console.error('[CajaVenta] ' + ctx + ':', err); }
+
+  function db() {
+    if (!window.Alas || !window.Alas.db) throw new Error('alas-client.js no está cargado');
+    return window.Alas.db;
   }
 
-  // Trae TODAS las filas paginando (Supabase/PostgREST corta en 1000 por request).
-  // Requiere un ORDER estable en qs para que la paginación sea consistente.
-  async function getAllRows(table, qs) {
-    var PAGE = 1000;
+  function toError(error, ctx) {
+    var e = new Error((error && error.message) || ('Error en ' + ctx));
+    e.status = error && error.status;
+    e.code = error && error.code;
+    return e;
+  }
+
+  // Ejecuta una consulta de Alas.db y devuelve { data, count } o lanza Error.
+  async function run(query, ctx) {
+    if (window.Alas && window.Alas.ready) await window.Alas.ready;
+    var r = await query;
+    if (r.error) throw toError(r.error, ctx);
+    return r;
+  }
+
+  async function rows(query, ctx) {
+    var r = await run(query, ctx);
+    return r.data || [];
+  }
+
+  // Funciones del módulo en el servidor (importar, cambiar estado, borrar...).
+  async function rpc(fn, args) {
+    if (window.Alas && window.Alas.ready) await window.Alas.ready;
+    var r = await db().rpc(fn, args || {});
+    if (r.error) throw toError(r.error, fn);
+    return r.data;
+  }
+
+  // Trae TODAS las filas paginando (el servidor entrega hasta 20000 por consulta).
+  // build() debe devolver una consulta nueva con un ORDER estable.
+  async function getAllRows(build, ctx) {
+    var PAGE = 10000;
     var all = [];
-    var offset = 0;
-    // Tope de seguridad para no colgar (50k filas)
-    for (var i = 0; i < 50; i++) {
-      var page = await get(table, qs + '&limit=' + PAGE + '&offset=' + offset);
-      if (!page || !page.length) break;
+    for (var i = 0; i < 20; i++) {
+      var page = await rows(build().range(i * PAGE, (i + 1) * PAGE - 1), ctx);
       all = all.concat(page);
       if (page.length < PAGE) break;
-      offset += PAGE;
     }
     return all;
   }
 
-  // Batch fetch: field=in.(v1,v2,...) — chunked para evitar URLs muy largas
-  async function getIn(table, field, values) {
-    if (!values.length) return [];
-    var CHUNK = 200;
-    var results = [];
-    for (var i = 0; i < values.length; i += CHUNK) {
-      var chunk = values.slice(i, i + CHUNK);
-      var inList = chunk.map(function(v) { return '"' + String(v).replace(/"/g, '\\"') + '"'; }).join(',');
-      var rows = await get(table, field + '=in.(' + inList + ')&limit=' + (CHUNK + 1));
-      results = results.concat(rows);
-    }
-    return results;
+  // Texto libre para filtros or(...): sin comas, paréntesis ni comillas (rompen la sintaxis).
+  function orSafe(value) {
+    return String(value || '').replace(/[,()"\\]/g, ' ').trim();
   }
-
-  // Batch delete: field=in.(v1,v2,...)
-  async function delIn(table, field, values) {
-    if (!values.length) return;
-    var CHUNK = 200;
-    for (var i = 0; i < values.length; i += CHUNK) {
-      var chunk = values.slice(i, i + CHUNK);
-      var inList = chunk.map(function(v) { return '"' + String(v).replace(/"/g, '\\"') + '"'; }).join(',');
-      var r = await fetch(REST + '/' + table + '?' + field + '=in.(' + inList + ')', {
-        method: 'DELETE', headers: headers({ 'Prefer': 'return=minimal' })
-      });
-      if (!r.ok) throw new Error('HTTP ' + r.status + ' DELETE IN ' + table);
-    }
-  }
-
-  async function post(table, body) {
-    var r = await fetch(REST + '/' + table, {
-      method: 'POST',
-      headers: headers({ 'Prefer': 'return=representation' }),
-      body: JSON.stringify(body)
-    });
-    if (!r.ok) throw new Error('HTTP ' + r.status + ' POST ' + table);
-    if (r.status === 204 || r.headers.get('content-length') === '0') return [];
-    try { return await r.json(); } catch (_) { return []; }
-  }
-
-  async function upsert(table, body, conflict) {
-    var url = REST + '/' + table + '?on_conflict=' + encodeURIComponent(conflict);
-    var r = await fetch(url, {
-      method: 'POST',
-      headers: headers({ 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
-      body: JSON.stringify(Array.isArray(body) ? body : [body])
-    });
-    if (!r.ok) {
-      var errBody = ''; try { errBody = await r.text(); } catch(_){}
-      console.error('[upsert ' + table + '] HTTP ' + r.status + ':', errBody);
-      throw new Error('HTTP ' + r.status + ' UPSERT ' + table);
-    }
-    return [];
-  }
-
-  async function del(table, field, value) {
-    var r = await fetch(REST + '/' + table + '?' + field + '=eq.' + encodeURIComponent(value), {
-      method: 'DELETE',
-      headers: headers({ 'Prefer': 'return=representation' })
-    });
-    if (!r.ok) throw new Error('HTTP ' + r.status + ' DELETE ' + table);
-    return r.json();
-  }
-
-  async function update(table, field, value, body) {
-    var r = await fetch(REST + '/' + table + '?' + field + '=eq.' + encodeURIComponent(value), {
-      method: 'PATCH',
-      headers: headers(),
-      body: JSON.stringify(body)
-    });
-    if (!r.ok) throw new Error('HTTP ' + r.status + ' PATCH ' + table);
-    if (r.status === 204 || r.headers.get('content-length') === '0') return {};
-    try { return await r.json(); } catch (_) { return {}; }
-  }
+  function like(value) { return '%' + String(value || '').trim() + '%'; }
 
   /* ---- NORMALIZAR ---- */
   function normPedido(row) {
@@ -393,66 +357,57 @@
     var entregas = Object.keys(grupos);
     if (!entregas.length) return { importados: 0, actualizados: 0, total: 0 };
 
-    // ── PASO 1: Traer todos los existentes en UNA sola query ──────────────────
-    prog(15, 'Verificando ' + entregas.length + ' pedidos...', 'Consultando base de datos');
-    var existingRows = [];
-    try { existingRows = await getIn('pedidos', 'entrega', entregas); } catch (e) { logErr('importar.getIn', e); }
-    var existingMap = {};
-    existingRows.forEach(function (r) { existingMap[r.entrega] = r; });
-
-    // ── PASO 2: Upsert masivo de pedidos en UNA sola request ─────────────────
-    prog(35, 'Guardando ' + entregas.length + ' pedidos...', 'Un solo batch a Supabase');
-    var pedidosPayload = entregas.map(function (key) {
-      var g = grupos[key];
-      var existing = existingMap[g.entrega];
-      var estado = existing ? existing.estado : 'pendiente';
-      // Si fue traspasado manualmente (almacen_origen existe), respetar su almacen actual
-      var almacen = (existing && existing.almacen_origen) ? existing.almacen : (g.almacen || '');
-      var almacenOrigen = (existing && existing.almacen_origen) ? existing.almacen_origen : (g.almacenOrigen || null);
-      return { entrega: g.entrega, pedido: g.pedido, solicitud: g.solicitud, cliente: g.cliente, vendedor: g.vendedor, fecha: g.fecha || null, usuario_empaque: g.usuarioEmpaque, cond_exp: g.condExp || null, almacen: almacen, almacen_origen: almacenOrigen, estado: estado };
-    });
-    try { await upsert('pedidos', pedidosPayload, 'entrega'); } catch (e) { logErr('importar.pedidos.batch', e); throw e; }
-
-    // ── PASO 3: Borrar items anteriores en UNA sola query ────────────────────
-    prog(60, 'Limpiando líneas anteriores...', entregas.length + ' entregas');
-    try { await delIn('pedido_items', 'pedido_entrega', entregas); } catch (e) { logErr('importar.items.del', e); }
-
-    // ── PASO 4: Insertar todos los items en UNA sola request ─────────────────
-    var allItems = [];
-    entregas.forEach(function (key) {
-      var g = grupos[key];
-      g.items.forEach(function (it) {
-        allItems.push({ pedido_entrega: g.entrega, material: it.material, denominacion: it.denominacion, cantidad: it.cantidad, unidad: it.unidad, cont_entr: it.contEntr, cont_art: it.contArt });
+    // El servidor (rpc importar_pedidos) hace en una transacción por envío:
+    // upsert de pedidos respetando estado y traspasos manuales, reemplazo de
+    // ítems y, en el último envío, la fila de auditoría.
+    var LOTE = 1000;
+    var importados = 0, actualizados = 0;
+    var lotes = Math.ceil(entregas.length / LOTE);
+    for (var li = 0; li < lotes; li++) {
+      var parte = entregas.slice(li * LOTE, (li + 1) * LOTE);
+      prog(15 + Math.round(80 * li / lotes), 'Guardando ' + entregas.length + ' pedidos...', 'Lote ' + (li + 1) + ' de ' + lotes);
+      var payload = parte.map(function (key) {
+        var g = grupos[key];
+        return {
+          entrega: g.entrega, pedido: g.pedido, solicitud: g.solicitud, cliente: g.cliente, vendedor: g.vendedor,
+          fecha: g.fecha || null, usuarioEmpaque: g.usuarioEmpaque, condExp: g.condExp || null,
+          almacen: g.almacen || '', almacenOrigen: g.almacenOrigen || null,
+          items: g.items
+        };
       });
-    });
-    prog(75, 'Insertando ' + allItems.length + ' líneas...', 'Batch de items');
-    try { if (allItems.length) await post('pedido_items', allItems); } catch (e) { logErr('importar.items.post', e); }
-
-    prog(92, 'Registrando auditoría...', '');
-    var importados = entregas.filter(function (k) { return !existingMap[k]; }).length;
-    var actualizados = entregas.filter(function (k) { return !!existingMap[k]; }).length;
-    await registrarAuditoria('importacion_excel', 'sistema', null, null, 'Importados ' + importados + ' nuevos, ' + actualizados + ' actualizados');
+      var ultimo = li === lotes - 1;
+      try {
+        var res = await rpc('importar_pedidos', {
+          pedidos: payload,
+          final: ultimo,
+          previo: { importados: importados, actualizados: actualizados }
+        });
+        importados += (res && res.importados) || 0;
+        actualizados += (res && res.actualizados) || 0;
+      } catch (e) { logErr('importar.lote ' + (li + 1), e); throw e; }
+    }
 
     prog(100, 'Completado', '');
     return { importados: importados, actualizados: actualizados, total: entregas.length };
   };
 
   Pedidos.getAll = async function (filters) {
-    var qs = 'select=*&order=fecha.desc.nullslast,entrega.desc.nullslast';
-    if (filters) {
-      if (filters.estado) qs += '&estado=eq.' + encodeURIComponent(filters.estado);
-      if (filters.cliente) qs += '&cliente=ilike.*' + encodeURIComponent(filters.cliente) + '*';
-      if (filters.q) {
-        var q = encodeURIComponent(filters.q);
-        qs += '&or=(entrega.ilike.*' + q + '*,pedido.ilike.*' + q + '*,cliente.ilike.*' + q + '*)';
+    function build() {
+      var q = db().from('pedidos').select('*')
+        .order('fecha', { ascending: false, nullsFirst: false })
+        .order('entrega', { ascending: false, nullsFirst: false });
+      if (filters) {
+        if (filters.estado) q = q.eq('estado', filters.estado);
+        if (filters.cliente) q = q.ilike('cliente', like(filters.cliente));
+        var texto = orSafe(filters.q);
+        if (texto) q = q.or('entrega.ilike.*' + texto + '*,pedido.ilike.*' + texto + '*,cliente.ilike.*' + texto + '*');
+        if (filters.vendedor) q = q.ilike('vendedor', like(filters.vendedor));
+        // Las fechas se filtran en el cliente por la fecha EFECTIVA del estado.
       }
-      if (filters.vendedor) qs += '&vendedor=ilike.*' + encodeURIComponent(filters.vendedor) + '*';
-      // NOTE: fecha filters are intentionally NOT sent to Supabase.
-      // Dates may be stored in any text format (ISO, DD/MM/YYYY, DD.MM.YYYY, etc.)
-      // so we normalize client-side via formatearFecha before comparing.
+      return q;
     }
     try {
-      var data = await getAllRows('pedidos', qs);
+      var data = await getAllRows(build, 'getAll');
       if (filters && (filters.fecha || filters.fechaDesde || filters.fechaHasta)) {
         data = (data || []).filter(function (p) {
           // Filtra por la fecha EFECTIVA del estado (acción para contabilizado/facturado/anulado)
@@ -469,35 +424,24 @@
 
   Pedidos.getVendedoresUnicos = async function (query) {
     try {
-      var qs = 'select=vendedor&order=vendedor.asc.nullslast&vendedor=not.is.null';
-      if (query) qs += '&vendedor=ilike.*' + encodeURIComponent(query) + '*';
-      var data = await get('pedidos', qs);
-      var seen = new Set();
-      return (data || [])
-        .map(function (r) { return r.vendedor; })
-        .filter(function (v) { return v && !seen.has(v) && seen.add(v); })
-        .map(function (v) { return { ID: v, Nombre_Repartidor: v, Codigo_Repartidor: '' }; });
+      var data = await rpc('valores_unicos', { columna: 'vendedor', q: query || '' });
+      return (data || []).map(function (v) { return { ID: v, Nombre_Repartidor: v, Codigo_Repartidor: '' }; });
     } catch (e) { logErr('getVendedoresUnicos', e); return []; }
   };
 
   Pedidos.getClientesUnicos = async function (query) {
     try {
-      var qs = 'select=cliente&order=cliente.asc.nullslast&cliente=not.is.null';
-      if (query) qs += '&cliente=ilike.*' + encodeURIComponent(query) + '*';
-      var data = await get('pedidos', qs);
-      var seen = new Set();
-      return (data || [])
-        .map(function (r) { return r.cliente; })
-        .filter(function (c) { return c && !seen.has(c) && seen.add(c); })
-        .map(function (c) { return { Cod_Cliente: c, Nom_Cliente: c }; });
+      var data = await rpc('valores_unicos', { columna: 'cliente', q: query || '' });
+      return (data || []).map(function (c) { return { Cod_Cliente: c, Nom_Cliente: c }; });
     } catch (e) { logErr('getClientesUnicos', e); return []; }
   };
 
   Pedidos.getByEntrega = async function (entrega) {
     try {
-      var pedido = await getOne('pedidos', 'entrega', entrega);
+      var r = await run(db().from('pedidos').select('*').eq('entrega', String(entrega)).maybeSingle(), 'getByEntrega');
+      var pedido = r.data;
       if (!pedido) return null;
-      var items = await get('pedido_items', 'pedido_entrega=eq.' + encodeURIComponent(entrega));
+      var items = await rows(db().from('pedido_items').select('*').eq('pedido_entrega', String(entrega)), 'getByEntrega.items');
       pedido.items = (items || []).map(normItem);
       return normPedido(pedido);
     } catch (e) { logErr('getByEntrega', e); return null; }
@@ -507,106 +451,69 @@
     return Pedidos.getAll({ estado: estado });
   };
 
+  // Conteo por estado en el servidor (GROUP BY, sin tope de filas).
   Pedidos.getResumen = async function () {
     try {
-      var data = await get('pedidos', 'select=estado');
-      var r = { pendientes: 0, contabilizados: 0, facturados: 0, anulados: 0, total: (data || []).length };
-      var keys = {
-        pendiente: 'pendientes',
-        contabilizado: 'contabilizados',
-        facturado: 'facturados',
-        anulado: 'anulados'
+      var r = await rpc('resumen', {});
+      return {
+        pendientes: r.pendientes || 0, contabilizados: r.contabilizados || 0,
+        facturados: r.facturados || 0, anulados: r.anulados || 0, total: r.total || 0
       };
-      (data || []).forEach(function (p) {
-        var key = keys[normalizePedidoEstado(p.estado)];
-        if (key) r[key]++;
-      });
-      return r;
     } catch (e) { logErr('getResumen', e); return { pendientes: 0, contabilizados: 0, facturados: 0, anulados: 0, total: 0 }; }
   };
 
+  // El usuario de historial/auditoría lo pone el servidor desde el token;
+  // el parámetro usuario queda por compatibilidad.
   Pedidos.cambiarEstado = async function (entrega, nuevoEstado, usuario, observacion) {
     try {
-      var updateFields = { estado: nuevoEstado };
-      // DB 'facturado' = UI "Contabilizado" | DB 'contabilizado' = UI "Facturado"
-      if (nuevoEstado === 'facturado')          updateFields.fecha_contabilizado = new Date().toISOString();
-      else if (nuevoEstado === 'contabilizado') updateFields.fecha_facturado     = new Date().toISOString();
-      else if (nuevoEstado === 'anulado') {
-        updateFields.fecha_anulado = new Date().toISOString();
-        if (observacion) updateFields.observacion = observacion;
-      }
-      await update('pedidos', 'entrega', entrega, updateFields);
-      await post('pedidos_historial', { entrega: entrega, estado: nuevoEstado, usuario: usuario || 'sistema', observacion: observacion || '' });
-      var labelEstado = nuevoEstado === 'facturado' ? 'Contabilizado' : nuevoEstado === 'contabilizado' ? 'Facturado' : nuevoEstado === 'anulado' ? 'Anulado' : 'Pendiente';
-      await registrarAuditoria('cambio_estado', usuario, null, entrega, 'Pasado a ' + labelEstado);
+      await rpc('cambiar_estado', { entrega: String(entrega), estado: nuevoEstado, observacion: observacion || '' });
       return true;
     } catch (e) { logErr('cambiarEstado', e); throw e; }
   };
 
   Pedidos.eliminar = async function (entrega, usuario, observacion) {
-    var motivo = observacion || 'Anulado del sistema';
     try {
-      await post('pedidos_historial', { entrega: entrega, estado: 'anulado', usuario: usuario || 'sistema', observacion: motivo });
-      await update('pedidos', 'entrega', entrega, { estado: 'anulado', fecha_anulado: new Date().toISOString(), observacion: motivo });
-      await registrarAuditoria('anulacion', usuario, null, entrega, motivo);
+      await rpc('anular', { entrega: String(entrega), observacion: observacion || 'Anulado del sistema' });
       return true;
     } catch (e) { logErr('eliminar', e); throw e; }
   };
 
   Pedidos.traspasar = async function (entrega, usuario) {
     try {
-      await update('pedidos', 'entrega', entrega, { almacen: 'DEPOSITO', almacen_origen: 'FABRICA' });
-      await post('pedidos_historial', { entrega: entrega, estado: 'traspaso', usuario: usuario || 'sistema', observacion: 'Traspasado de Fábrica a Depósito' });
-      await registrarAuditoria('traspaso_almacen', usuario, null, entrega, 'Traspaso FABRICA → DEPOSITO');
+      await rpc('traspasar', { entrega: String(entrega) });
       return true;
     } catch (e) { logErr('traspasar', e); throw e; }
   };
 
+  // Borrado definitivo: el servidor exige rol admin.
   Pedidos.borrar = async function (entrega, usuario) {
     try {
-      await del('pedido_items', 'pedido_entrega', entrega);
-      await del('pedidos', 'entrega', entrega);
-      await registrarAuditoria('eliminacion', usuario || 'sistema', null, entrega, 'Pedido eliminado permanentemente');
+      await rpc('borrar', { entrega: String(entrega) });
       return true;
     } catch (e) { logErr('borrar', e); throw e; }
   };
 
   Pedidos.crearPedido = async function (data) {
-    var entrega = data.entrega || String(Date.now());
     try {
-      await post('pedidos', {
-        entrega: entrega, pedido: data.pedido || '', solicitud: data.solicitud || '',
+      return await rpc('crear_pedido', {
+        entrega: data.entrega || String(Date.now()),
+        pedido: data.pedido || '', solicitud: data.solicitud || '',
         cliente: data.cliente || '', vendedor: data.vendedor || '',
-        fecha: data.fecha || null, usuario_empaque: data.usuarioEmpaque || '', estado: 'pendiente'
+        fecha: data.fecha || null, usuarioEmpaque: data.usuarioEmpaque || '',
+        items: data.items || []
       });
-      if (data.items && data.items.length) {
-        var itemsPayload = data.items.map(function (it) {
-          return { pedido_entrega: entrega, material: it.material || '', denominacion: it.denominacion || '', cantidad: it.cantidad || 0, unidad: it.unidad || '', cont_entr: it.contEntr || 0, cont_art: it.contArt || 0 };
-        });
-        await post('pedido_items', itemsPayload);
-      }
-      await registrarAuditoria('creacion', data.usuario || 'sistema', null, entrega, 'Pedido creado');
-      return entrega;
     } catch (e) { logErr('crearPedido', e); throw e; }
   };
 
   Pedidos.actualizarPedido = async function (entrega, data) {
     try {
-      var payload = {};
-      if (data.pedido !== undefined) payload.pedido = data.pedido;
-      if (data.solicitud !== undefined) payload.solicitud = data.solicitud;
-      if (data.cliente !== undefined) payload.cliente = data.cliente;
-      if (data.vendedor !== undefined) payload.vendedor = data.vendedor;
-      if (data.fecha !== undefined) payload.fecha = data.fecha;
-      if (data.usuarioEmpaque !== undefined) payload.usuario_empaque = data.usuarioEmpaque;
-      if (Object.keys(payload).length) await update('pedidos', 'entrega', entrega, payload);
-      if (data.items) {
-        await del('pedido_items', 'pedido_entrega', entrega);
-        var itemsPayload = data.items.map(function (it) {
-          return { pedido_entrega: entrega, material: it.material || '', denominacion: it.denominacion || '', cantidad: it.cantidad || 0, unidad: it.unidad || '', cont_entr: it.contEntr || 0, cont_art: it.contArt || 0 };
-        });
-        await post('pedido_items', itemsPayload);
-      }
+      var campos = {};
+      ['pedido', 'solicitud', 'cliente', 'vendedor', 'fecha', 'usuarioEmpaque', 'observacion', 'monto'].forEach(function (k) {
+        if (data[k] !== undefined) campos[k] = data[k];
+      });
+      var args = { entrega: String(entrega), campos: campos };
+      if (data.items) args.items = data.items;
+      await rpc('actualizar_pedido', args);
       return true;
     } catch (e) { logErr('actualizarPedido', e); throw e; }
   };
@@ -631,7 +538,11 @@
       // Always fetch ALL data — dates may be stored in non-ISO formats (DD.MM.YYYY, etc.)
       // so we normalize client-side via formatearFecha before any filtering.
       var results = await Promise.all([
-        getAllRows('pedidos', 'select=entrega,estado,fecha,cliente,vendedor,almacen,monto,fecha_contabilizado,fecha_facturado,fecha_anulado&order=entrega.asc.nullslast'),
+        getAllRows(function () {
+          return db().from('pedidos')
+            .select('entrega,estado,fecha,cliente,vendedor,almacen,monto,fecha_contabilizado,fecha_facturado,fecha_anulado')
+            .order('entrega', { ascending: true, nullsFirst: false });
+        }, 'getSummary'),
         Promise.resolve(null)
       ]);
       var data     = results[0] || [];
@@ -767,7 +678,7 @@
     var ultimoDia = new Date(Y, M, 0).getDate();
     var fin = Y + '-' + String(M).padStart(2, '0') + '-' + String(ultimoDia).padStart(2, '0');
     try {
-      var data = await get('pedidos', 'select=entrega,fecha,cliente,estado&fecha=gte.' + inicio + '&fecha=lte.' + fin);
+      var data = await rows(db().from('pedidos').select('entrega,fecha,cliente,estado').gte('fecha', inicio).lte('fecha', fin), 'calendario');
       var days = {};
       (data || []).forEach(function (p) {
         if (!p.fecha) return;
@@ -790,18 +701,20 @@
   var Historial = {};
 
   Historial.getAll = async function (page, limit, filters) {
-    page = page || 1; limit = limit || 50;
+    // page/limit pueden llegar como texto desde los parámetros de /api/auditoria
+    page = Math.max(parseInt(page, 10) || 1, 1);
+    limit = Math.min(Math.max(parseInt(limit, 10) || 50, 1), 2000);
     var from = (page - 1) * limit;
-    var qs = 'select=*&order=fecha.desc.nullslast&limit=' + limit + '&offset=' + from;
+    var q = db().from('auditoria').select('*').order('fecha', { ascending: false, nullsFirst: false }).range(from, from + limit - 1);
     if (filters) {
-      if (filters.fecha) qs += '&fecha=gte.' + filters.fecha + 'T00:00:00&fecha=lte.' + filters.fecha + 'T23:59:59';
-      if (filters.fechaDesde) qs += '&fecha=gte.' + filters.fechaDesde + 'T00:00:00';
-      if (filters.fechaHasta) qs += '&fecha=lte.' + filters.fechaHasta + 'T23:59:59';
-      if (filters.usuario) qs += '&usuario=ilike.*' + encodeURIComponent(filters.usuario) + '*';
-      if (filters.cliente) qs += '&cliente=ilike.*' + encodeURIComponent(filters.cliente) + '*';
+      if (filters.fecha) q = q.gte('fecha', filters.fecha + 'T00:00:00').lte('fecha', filters.fecha + 'T23:59:59');
+      if (filters.fechaDesde) q = q.gte('fecha', filters.fechaDesde + 'T00:00:00');
+      if (filters.fechaHasta) q = q.lte('fecha', filters.fechaHasta + 'T23:59:59');
+      if (filters.usuario) q = q.ilike('usuario', like(filters.usuario));
+      if (filters.cliente) q = q.ilike('cliente', like(filters.cliente));
     }
     try {
-      var items = await get('auditoria', qs);
+      var items = await rows(q, 'historial');
       return {
         items: items || [],
         total: (items || []).length,
@@ -815,15 +728,13 @@
 
   Repartidores.getAll = async function () {
     try {
-      return await get('repartidores', 'select=*&estado=eq.Activo&order=nombre');
+      return await rows(db().from('repartidores').select('*').eq('estado', 'Activo').order('nombre'), 'repartidores');
     } catch (e) { logErr('repartidores.getAll', e); return []; }
   };
 
   Repartidores.crear = async function (nombre) {
     try {
-      var d = await post('repartidores', { nombre: nombre, estado: 'Activo' });
-      await registrarAuditoria('creacion_repartidor', 'sistema', null, null, 'Repartidor: ' + nombre);
-      return Array.isArray(d) ? d[0] : d;
+      return await rpc('crear_repartidor', { nombre: nombre });
     } catch (e) { logErr('repartidores.crear', e); throw e; }
   };
 
@@ -832,9 +743,10 @@
 
   Catalogos.getClientes = async function (query) {
     try {
-      var qs = 'select=*&order=nom_cliente&limit=20';
-      if (query) qs += '&or=(cod_cliente.ilike.*' + encodeURIComponent(query) + '*,nom_cliente.ilike.*' + encodeURIComponent(query) + '*)';
-      var data = await get('clientes', qs);
+      var q = db().from('clientes').select('*').order('nom_cliente').limit(20);
+      var texto = orSafe(query);
+      if (texto) q = q.or('cod_cliente.ilike.*' + texto + '*,nom_cliente.ilike.*' + texto + '*');
+      var data = await rows(q, 'clientes');
       return (data || []).map(function (c) {
         return { Cod_Cliente: c.cod_cliente, Nom_Cliente: c.nom_cliente, Ruc_Cliente: c.ruc_cliente, Direc_Cliente: c.direc_cliente, Telefono_Cliente: c.telefono_cliente, Ciudad_Cliente: c.ciudad_cliente, Zona_Cliente: c.zona_cliente };
       });
@@ -843,38 +755,35 @@
 
   Catalogos.getArticulos = async function (query) {
     try {
-      var qs = 'select=*&order=descr_sap&limit=20';
-      if (query) qs += '&or=(material_sap.ilike.*' + encodeURIComponent(query) + '*,descr_sap.ilike.*' + encodeURIComponent(query) + '*)';
-      var data = await get('articulos', qs);
+      var q = db().from('articulos').select('*').order('descr_sap').limit(20);
+      var texto = orSafe(query);
+      if (texto) q = q.or('material_sap.ilike.*' + texto + '*,descr_sap.ilike.*' + texto + '*');
+      var data = await rows(q, 'articulos');
       return (data || []).map(function (a) { return { Material_SAP: a.material_sap, Descr_SAP: a.descr_sap, UM_SAP: a.um_sap }; });
     } catch (e) { logErr('articulos', e); return []; }
   };
 
   /* ---- AUDITORÍA ---- */
+  // usuario se ignora: el servidor registra al usuario del token.
   async function registrarAuditoria(accion, usuario, cliente, entrega, detalle) {
-    var payload = { accion: accion, usuario: usuario || 'sistema', cliente: cliente || null, entrega: entrega || null, detalle: detalle || '' };
-    await post('auditoria', payload);
+    await rpc('registrar_auditoria', { accion: accion, cliente: cliente || null, entrega: entrega || null, detalle: detalle || '' });
   }
 
   async function getAuditoria(params) {
     params = params || {};
-    var parts = ['select=*', 'order=created_at.desc'];
     var limit = Math.min(Number(params.limit) || 500, 2000);
-    parts.push('limit=' + limit);
-    if (params.offset) parts.push('offset=' + params.offset);
-    if (params.usuario) parts.push('usuario=ilike.*' + encodeURIComponent(params.usuario) + '*');
-    if (params.cliente)  parts.push('cliente=ilike.*'  + encodeURIComponent(params.cliente)  + '*');
-    if (params.fechaDesde) parts.push('created_at=gte.' + encodeURIComponent(params.fechaDesde));
-    if (params.fechaHasta) parts.push('created_at=lte.' + encodeURIComponent(params.fechaHasta + 'T23:59:59'));
+    var offset = Math.max(Number(params.offset) || 0, 0);
+    var q = db().from('auditoria').select('*', { count: 'exact' })
+      .order('created_at', { ascending: false })
+      .range(offset, offset + limit - 1);
+    if (params.usuario) q = q.ilike('usuario', like(params.usuario));
+    if (params.cliente) q = q.ilike('cliente', like(params.cliente));
+    if (params.fechaDesde) q = q.gte('created_at', params.fechaDesde);
+    if (params.fechaHasta) q = q.lte('created_at', params.fechaHasta + 'T23:59:59');
     try {
-      var url = REST + '/auditoria?' + parts.join('&');
-      var r = await fetch(url, { headers: headers({ 'Prefer': 'count=exact' }) });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      var data = await r.json();
-      var total = data.length;
-      var range = r.headers.get('content-range');
-      if (range) { var m = range.match(/\/(\d+)$/); if (m) total = parseInt(m[1], 10); }
-      return { items: data || [], total: total };
+      var r = await run(q, 'getAuditoria');
+      var data = r.data || [];
+      return { items: data, total: typeof r.count === 'number' ? r.count : data.length };
     } catch (e) { logErr('getAuditoria', e); return { items: [], total: 0 }; }
   }
 
@@ -924,8 +833,10 @@
 
   async function getLastImportDate() {
     try {
-      var rows = await get('pedidos', 'select=fecha_importacion&order=fecha_importacion.desc&limit=1');
-      if (rows && rows.length && rows[0].fecha_importacion) return rows[0].fecha_importacion;
+      var data = await rows(db().from('pedidos').select('fecha_importacion')
+        .not('fecha_importacion', 'is', null)
+        .order('fecha_importacion', { ascending: false }).limit(1), 'getLastImportDate');
+      if (data && data.length && data[0].fecha_importacion) return data[0].fecha_importacion;
       return null;
     } catch (_) { return null; }
   }
@@ -1151,13 +1062,13 @@
       var mObs = path.match(/^\/api\/acuses\/(.+)\/observacion$/);
       if (mObs) {
         var entregaObs = decodeURIComponent(mObs[1]);
-        await update('pedidos', 'entrega', entregaObs, { observacion: body.Observacion || '' });
+        await Pedidos.actualizarPedido(entregaObs, { observacion: body.Observacion || '' });
         return { success: true };
       }
       var mMonto = path.match(/^\/api\/acuses\/(.+)\/monto$/);
       if (mMonto) {
         var entregaMonto = decodeURIComponent(mMonto[1]);
-        await update('pedidos', 'entrega', entregaMonto, { monto: Number(body.Monto) || 0 });
+        await Pedidos.actualizarPedido(entregaMonto, { monto: Number(body.Monto) || 0 });
         return { success: true };
       }
       var mAlmacen = path.match(/^\/api\/acuses\/(.+)\/almacen$/);

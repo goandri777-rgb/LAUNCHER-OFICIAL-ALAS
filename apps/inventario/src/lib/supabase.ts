@@ -1,13 +1,17 @@
-import { createClient } from '@supabase/supabase-js';
-
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+import type { AlasDb } from '@/types/alas';
 
 /**
- * Cliente Supabase. Usa SOLO la anon key (jamás la clave de servicio en el front).
- * Si faltan las variables, `supabase` queda null y la app corre en modo demo
- * (datos mock) para poder desarrollar la UI antes de tener el proyecto real.
+ * Acceso a datos de la app (Incidencias · Acuses · Calendario · Inventario).
+ *
+ * Es window.Alas.db, el cliente de la plataforma ALAS que carga index.html
+ * desde alas-api: misma forma que supabase-js (from/select/eq/rpc/storage/
+ * channel) pero contra la API propia (Cloudflare D1), con el token del launcher.
+ * El nombre `supabase` se conserva para no tocar a quienes lo importan.
+ *
+ * Si el script no está (desarrollo local con VITE_REQUIRE_ALAS_SSO=false,
+ * donde vite.config.ts no lo inyecta) queda null y la app usa datos de ejemplo.
  */
-export const supabase = url && anonKey ? createClient(url, anonKey) : null;
+export const supabase: AlasDb | null =
+  typeof window !== 'undefined' && window.Alas ? window.Alas.db : null;
 
 export const isSupabaseReady = Boolean(supabase);

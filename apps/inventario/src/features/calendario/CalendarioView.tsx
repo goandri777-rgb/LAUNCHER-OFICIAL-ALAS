@@ -60,7 +60,7 @@ export function CalendarioView() {
   const [tareas, setTareas] = useState<Tarea[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  // false = no hay Supabase configurado y se está mostrando data de mentira.
+  // false = no hay conexión con el servidor y se está mostrando data de mentira.
   const [live, setLive] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
   const [selectedDay, setSelectedDay] = useState<string | null>(() => todayISO());
@@ -472,7 +472,7 @@ export function CalendarioView() {
             {/* El detalle técnico solo en desarrollo: al operario no le dice nada. */}
             {import.meta.env.DEV && (
               <p className="mt-1.5 font-mono text-[10px] leading-snug text-amber-700">
-                Faltan VITE_CAL_SUPABASE_URL / VITE_CAL_SUPABASE_ANON_KEY
+                No cargó alas-client.js (window.Alas)
               </p>
             )}
           </div>

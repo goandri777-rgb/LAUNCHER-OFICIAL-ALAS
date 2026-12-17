@@ -1,7 +1,7 @@
 /* ============================================================================
  * calendario-inventarios.js — Apartado "Calendario de inventarios"
  * Vista Calendario (58%) + Lista (42%). Vanilla, azul/blanco, GSAP.
- * Arranca en modo demo (datos de ejemplo); listo para conectar a Supabase.
+ * Arranca en modo demo (datos de ejemplo); con window.Alas usa la base del servidor.
  * Se expone como window.CalendarioInv.render(rootEl).
  * ========================================================================== */
 (function () {
@@ -265,7 +265,7 @@
     return Object.keys(set).sort();
   }
 
-  /* ── Capa de datos (Supabase; si no hay cliente → demo en memoria) ─────── */
+  /* ── Capa de datos (window.Alas.db; si no hay cliente → demo en memoria) ─────── */
   function DB() { return window.__inventarioDB || null; }
   var REMOTE = !!DB();
   function userName() { try { return (window.AlasAuthClient && window.AlasAuthClient.getCurrentUser && window.AlasAuthClient.getCurrentUser()) || 'Operador'; } catch (_) { return 'Operador'; } }
@@ -992,9 +992,9 @@
       if (REMOTE) {
         var btn = ov.querySelector('#mSave'); if (btn) { btn.disabled = true; }
         dbCreate(obj).then(function (id) {
-          if (!id) { if (btn) btn.disabled = false; flashOk('No se pudo guardar', 'Falta crear las tablas en Supabase (correr el SQL)', false); return; }
+          if (!id) { if (btn) btn.disabled = false; flashOk('No se pudo guardar', 'El servidor no respondió. Probá de nuevo', false); return; }
           close(); flashOk('Inventario programado', okSub); refresh(true);
-        }).catch(function () { if (btn) btn.disabled = false; flashOk('Error al guardar', 'Revisá la conexión con Supabase', false); });
+        }).catch(function () { if (btn) btn.disabled = false; flashOk('Error al guardar', 'Revisá la conexión con el servidor', false); });
       }
       else {
         obj.id = seq; obj.codigo = 'INV-' + pad(1000 + seq++); obj.nombre = 'Inventario ' + marcaLbl;
@@ -1171,7 +1171,7 @@
           flashOk('Inventario eliminado', x.nombre);
         });
       }
-      if (REMOTE) dbDelete(id).then(function (ok) { if (!ok) { btn.disabled = false; flashOk('No se pudo eliminar', 'Revisá la conexión con Supabase', false); return; } done(); });
+      if (REMOTE) dbDelete(id).then(function (ok) { if (!ok) { btn.disabled = false; flashOk('No se pudo eliminar', 'Revisá la conexión con el servidor', false); return; } done(); });
       else done();
     });
     if (G() && !reduce()) {

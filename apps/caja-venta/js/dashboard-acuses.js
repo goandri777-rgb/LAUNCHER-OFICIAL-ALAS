@@ -5654,33 +5654,14 @@
     _cvNotifSound();
   }
 
+  // Notificaciones: consulta la auditoría cada 10 s (sin cliente realtime externo).
   function _cvStartRealtime() {
-    if (!window.supabase || !window.supabase.createClient) {
-      _cvStartPollFallback();
-      return;
-    }
-    try {
-      const client = window.supabase.createClient(
-        'https://bihtbhulcqvlwadatxbk.supabase.co',
-        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJpaHRiaHVsY3F2bHdhZGF0eGJrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk4MjA5NTUsImV4cCI6MjA5NTM5Njk1NX0.lsoHg2HPEOv_Ie4FPdDNYGn3zoSu5SWTcejvz6KPAdM',
-        { auth: { persistSession: false } }
-      );
-      client.channel('cv-auditoria')
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'auditoria' }, function () {
-          _cvBumpBadge();
-        })
-        .subscribe(function (status) {
-          if (status === 'SUBSCRIBED') console.log('[Notif] Realtime conectado');
-          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') _cvStartPollFallback();
-        });
-    } catch (_) {
-      _cvStartPollFallback();
-    }
+    _cvStartPollFallback();
   }
 
   function _cvStartPollFallback() {
     if (_cvNotifPoll) return;
-    console.log('[Notif] Fallback polling 10s');
+    console.log('[Notif] Polling de auditoría cada 10s');
     async function check() {
       if (document.hidden) return;
       const sb = window.Supabase;

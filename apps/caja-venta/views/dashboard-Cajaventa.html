@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Caja Ventas - Dashboard</title>
 <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png">
+<!-- Sesión y datos: alas-api (Cloudflare). Va antes que todo el código de la app. -->
+<script src="https://alas-api.alas-api.workers.dev/client/alas-client.js" data-module="pedidos" data-launcher="https://launcher-oficial-alas.vercel.app"></script>
 <script src="/js/ui-protection.js?v=20260428-1" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -587,8 +589,6 @@
   </div>
 </div>
 
-<!-- Supabase JS — Realtime notifications -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <!-- GSAP — animaciones KPI y panel -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 <!-- Chart.js primero: los scripts siguientes dependen de window.Chart -->
@@ -604,9 +604,7 @@
     ALASTransition.enterProject();
   });
   function alasGoToLauncher() {
-    var url = (typeof ALAS_SSO_CONFIG !== 'undefined' && ALAS_SSO_CONFIG.launcherUrl)
-      ? ALAS_SSO_CONFIG.launcherUrl
-      : 'https://launcher-tawny.vercel.app';
+    var url = 'https://launcher-oficial-alas.vercel.app';
     if (window.ALASTransition) {
       ALASTransition.exitToLauncher(url);
     } else {
@@ -614,17 +612,15 @@
     }
   }
 </script>
-<script src="/js/alas-sso-config.js"></script>
-<script src="/js/alas-auth-client.js?v=20260601-2"></script>
 <script src="/js/api.js?v=20260430-2"></script>
 <script src="/js/shared/alas-shared.js?v=20260512-1"></script>
 <script src="/js/storage-utils.js?v=20260511-1"></script>
 <script src="/js/date-picker-pro.js?v=20260428-1"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="/js/supabase.js?v=20260706-7"></script>
+<script src="/js/supabase.js?v=20261217-1"></script>
 <script src="/js/pedidos-data.js?v=20260618-1"></script>
 <script src="/js/pedidos-ui.js?v=20260529-2"></script>
-<script src="/js/dashboard-acuses.js?v=20261211-1"></script>
+<script src="/js/dashboard-acuses.js?v=20261217-1"></script>
 
 <!-- TOOLTIP GLOBAL animado -->
 <style>

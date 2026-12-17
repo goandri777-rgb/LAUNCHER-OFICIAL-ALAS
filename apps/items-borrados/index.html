@@ -74,21 +74,11 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="modelo-visual.css">
   <link rel="stylesheet" href="module-switch.css">
-  <script>
-    /* Si hay token SSO en la URL o sesión guardada, ocultar el login
-       preventivamente para evitar flash mientras se verifica el token. */
-    (function () {
-      var hasToken   = new URLSearchParams(window.location.search).has('alas_token');
-      var hasSession = !!localStorage.getItem('alas.sso.session');
-      if (hasToken || hasSession) {
-        window.__alasSSOExpected = true;
-        var s = document.createElement('style');
-        s.id = 'alas-sso-preemptive';
-        s.textContent = '#loginOverlay{opacity:0!important;pointer-events:none!important;}';
-        document.head.appendChild(s);
-      }
-    })();
-  </script>
+  <!-- Sesión (launcher ALAS) y datos (alas-api en Cloudflare). Sin login local:
+       el formulario de login queda oculto siempre. -->
+  <style id="alas-sso-preemptive">#loginOverlay{display:none!important}</style>
+  <script src="alas-sso-config.js"></script>
+  <script src="https://alas-api.alas-api.workers.dev/client/alas-client.js" data-module="borrados" data-launcher="https://launcher-oficial-alas.vercel.app"></script>
 </head>
 <body>
   <div id="loader">
@@ -444,7 +434,7 @@
     });
 
     function alasGoToLauncher() {
-      var url = 'https://launcher-tawny.vercel.app';
+      var url = (window.ALAS_SSO_CONFIG || {}).launcherUrl || 'https://launcher-oficial-alas.vercel.app';
       if (window.ALASTransition) {
         ALASTransition.exitToLauncher(url);
       } else {
@@ -452,8 +442,6 @@
       }
     }
   </script>
-  <script src="alas-sso-config.js"></script>
-  <script src="alas-auth-client.js"></script>
   <script src="ui-protection.js" defer></script>
   <script defer src="xlsx.full.min.js"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>

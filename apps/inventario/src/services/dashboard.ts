@@ -81,7 +81,7 @@ function base() {
   return supabase!.from('incidents').select('*', { count: 'exact', head: true }).is('deleted_at', null);
 }
 
-/** Estadísticas del panel operativo. Usa Supabase; cae a mock si no hay datos. */
+/** Estadísticas del panel operativo. Usa el servidor; cae a mock si no hay datos. */
 export async function getDashboardStats(): Promise<DashboardStats> {
   if (supabase) {
     try {
@@ -120,12 +120,12 @@ export async function getDashboardStats(): Promise<DashboardStats> {
       if (attentionRes.error) throw attentionRes.error;
       if (monthlyRes.error) throw monthlyRes.error;
 
-      const attention = (attentionRes.data ?? []).map((r) => {
+      const attention = (attentionRes.data ?? []).map((r: unknown) => {
         const rec = r as Record<string, unknown>;
         const sup = rec.supplier as { nombre?: string } | null;
         return { ...(rec as unknown as Incident), supplier_nombre: sup?.nombre ?? null };
       });
-      const monthly = bucketMonthly((monthlyRes.data ?? []).map((r) => (r as { created_at: string }).created_at));
+      const monthly = bucketMonthly((monthlyRes.data ?? []).map((r: unknown) => (r as { created_at: string }).created_at));
 
       return {
         live: true,
@@ -134,7 +134,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
         monthly,
       };
     } catch (err) {
-      console.warn('[dashboard] Supabase no disponible, usando mock:', (err as Error).message);
+      console.warn('[dashboard] servidor no disponible, usando mock:', (err as Error).message);
     }
   }
   return mockStats();

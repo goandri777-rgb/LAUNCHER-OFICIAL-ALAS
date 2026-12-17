@@ -12,15 +12,12 @@
     "typecheck": "tsc -b --noEmit",
     "dev:test": "vite --mode test --port 5179 --host 127.0.0.1",
     "verify:mobile": "node scripts/verify-calendar-mobile.mjs",
-    "verify:acuses-catalogs": "node scripts/import-acuse-catalogs.mjs",
-    "import:acuses-catalogs": "node scripts/import-acuse-catalogs.mjs --apply",
     "verify:sql": "node scripts/verify-sql.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
-    "@supabase/supabase-js": "^2.45.4",
     "chart.js": "4.4.1",
     "gsap": "^3.12.5",
     "lucide-react": "^0.454.0",

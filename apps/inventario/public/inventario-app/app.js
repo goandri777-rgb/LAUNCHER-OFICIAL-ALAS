@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var LAUNCHER_URL = (window.ALAS_SSO_CONFIG && window.ALAS_SSO_CONFIG.launcherUrl) || 'https://launcher-tawny.vercel.app';
+  var LAUNCHER_URL = (window.ALAS_SSO_CONFIG && window.ALAS_SSO_CONFIG.launcherUrl) || 'https://launcher-oficial-alas.vercel.app';
   var API = window.InventarioAPI;
 
   /* ── Modo embebido (apartado Inventario dentro de la app Recepción) ──

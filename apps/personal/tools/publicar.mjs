@@ -1,24 +1,29 @@
 // Copia las apps del Módulo Personal a este repo SIN datos personales.
-// Los datos viven en Supabase (tabla modulo_estado y tablas bg_*) y la página
-// contenedora los carga al abrir; las copias publicadas arrancan vacías.
+// Los datos viven en alas-api (base D1 alas-personal: tabla modulo_estado y tablas bg_*)
+// y la página contenedora los carga al abrir; las copias publicadas arrancan vacías.
 //
 // Uso:  node tools/publicar.mjs "<carpeta Horas FOX>" "<calendario-vacaciones.html>" "<carpeta Horarios>"
-//       node tools/publicar.mjs bg      → solo Estibadores BG (fuente: fuentes/estibadores-bg/index.html)
+//       node tools/publicar.mjs bg          → solo Estibadores BG (fuente: fuentes/estibadores-bg/index.html)
+//       node tools/publicar.mjs reinyectar  → BG desde su fuente + vuelve a aplicar los bloques ALAS
+//                                             (sincronización y navegación) a las copias ya publicadas
+//                                             de FOX, Vacaciones y Horarios, sin necesitar sus fuentes.
+//       En el monorepo: Horas FOX = apps/horas-fox, Horarios = apps/horarios.
 import { readFileSync, writeFileSync, copyFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
-const soloBG = args.length === 1 && args[0] === 'bg';
+const reinyectar = args.length === 1 && args[0] === 'reinyectar';
+const soloBG = args.length === 1 && (args[0] === 'bg' || reinyectar);
 const [foxDir, vacFile, horDir] = soloBG ? [] : args;
-if (!soloBG && (!foxDir || !vacFile || !horDir)) { console.error('Uso: node tools/publicar.mjs "<carpeta Horas FOX>" "<calendario-vacaciones.html>" "<carpeta Horarios>"\n     node tools/publicar.mjs bg'); process.exit(1); }
+if (!soloBG && (!foxDir || !vacFile || !horDir)) { console.error('Uso: node tools/publicar.mjs "<carpeta Horas FOX>" "<calendario-vacaciones.html>" "<carpeta Horarios>"\n     node tools/publicar.mjs bg\n     node tools/publicar.mjs reinyectar'); process.exit(1); }
 
 const once = (s, a, b, what) => { const n = s.split(a).length - 1; if (n !== 1) throw new Error(`${what}: se esperaba 1 coincidencia y hay ${n}`); return s.replace(a, () => b); };
 
 // Aviso a la página contenedora cada vez que la app guarda (no cambia la lógica de la app):
 // envuelve setItem del localStorage de ESTE documento y le pasa la clave y el valor al padre.
-const SYNC = '<script>/* ALAS · sincronización con Supabase (la agrega tools/publicar.mjs) */' +
+const SYNC = '<script>/* ALAS · sincronización con el servidor (la agrega tools/publicar.mjs) */' +
   '(function(){try{var P=window.parent;if(P===window||!P.__alasModSync)return;var pr=Storage.prototype,s=pr.setItem;' +
   'pr.setItem=function(k,v){s.call(this,k,v);if(this===window.localStorage){try{P.__alasModSync(String(k),String(v));}catch(e){}}};}catch(e){}})();</script>';
 // Navegación del módulo dentro de cada app; el cambio entre proyectos queda en las pestañas del Launcher.
@@ -76,8 +81,15 @@ function mark(){var inCfg=cfgO&&cfgO.classList.contains('active');if(cfg)cfg.cla
 new MutationObserver(mark).observe(box,{subtree:true,attributes:true,attributeFilter:['class']});mark();
 }catch(e){}})();</script>`;
 const inject = (html, what) => once(once(html, '<head>', '<head>\n' + SYNC, what), '</body>', NAV + '\n</body>', what + ' (body)');
+// Saca los bloques que agregó inject() (de esta versión o de una anterior) para volver a aplicarlos.
+const uninject = (html, what) => {
+  const a = html.replace(/\n<script>\/\* ALAS · sincronización[^\n]*?<\/script>/, '');
+  const b = a.replace(/<style>\/\* ALAS · navegación del módulo[\s\S]*?<\/script>\n(?=<\/body>)/, '');
+  if (a === html || b === a) throw new Error(`${what}: no se encontraron los bloques ALAS para reemplazar`);
+  return b;
+};
 
-// ── Estibadores BG: no trae datos embebidos (todo viene de las tablas bg_* vía la Edge Function) ──
+// ── Estibadores BG: no trae datos embebidos (todo viene de las tablas bg_* vía alas-api /m/personal/bg) ──
 let bg = readFileSync(join(ROOT, 'fuentes', 'estibadores-bg', 'index.html'), 'utf8');
 if (/C\.I\.?\s*\d{6,}|cedula:\s*["']\d{5,}/.test(bg)) throw new Error('Estibadores BG: hay C.I. en el archivo');
 bg = inject(bg, 'Estibadores BG');
@@ -85,11 +97,22 @@ mkdirSync(join(ROOT, 'bg'), { recursive: true });
 writeFileSync(join(ROOT, 'bg', 'index.html'), bg);
 copyFileSync(join(ROOT, 'logo-alas-s.a.png'), join(ROOT, 'bg', 'logo-alas-s.a.png'));
 console.log('bg/index.html', (bg.length / 1024).toFixed(0) + ' KB');
+if (reinyectar) {
+  for (const app of ['fox', 'vacaciones', 'horarios']) {
+    const file = join(ROOT, app, 'index.html');
+    let html = uninject(readFileSync(file, 'utf8').replace(/\r\n/g, '\n'), app);
+    html = html.replace('/* publicado: los operarios vienen de Supabase */', '/* publicado: los operarios vienen del servidor */');
+    if (/C\.I\.?\s*\d{6,}|ci:"\d{5,}"/.test(html)) throw new Error(`${app}: hay C.I. en el archivo`);
+    html = inject(html, app);
+    writeFileSync(file, html);
+    console.log(`${app}/index.html`, (html.length / 1024).toFixed(0) + ' KB · bloques ALAS actualizados');
+  }
+}
 if (soloBG) process.exit(0);
 
 // ── Horas FOX: sin la lista de operarios de ejemplo (nombres y C.I.) ──
 let fox = readFileSync(join(foxDir, 'index.html'), 'utf8');
-fox = fox.replace(/const PEOPLE=\[[\s\S]*?\n\];/, m => { if (!/name:/.test(m)) throw new Error('FOX: PEOPLE no reconocido'); return 'const PEOPLE=[]; /* publicado: los operarios vienen de Supabase */'; });
+fox = fox.replace(/const PEOPLE=\[[\s\S]*?\n\];/, m => { if (!/name:/.test(m)) throw new Error('FOX: PEOPLE no reconocido'); return 'const PEOPLE=[]; /* publicado: los operarios vienen del servidor */'; });
 if (/C\.I\.?\s*\d{6,}|ci:"\d{5,}"/.test(fox)) throw new Error('FOX: todavía hay C.I. en el archivo');
 fox = inject(fox, 'FOX');
 mkdirSync(join(ROOT, 'fox'), { recursive: true });
@@ -104,7 +127,7 @@ vac = inject(vac, 'Vacaciones');
 mkdirSync(join(ROOT, 'vacaciones'), { recursive: true });
 writeFileSync(join(ROOT, 'vacaciones', 'index.html'), vac);
 
-// ── Horarios (solo admin): la app no trae datos embebidos; vienen de Supabase ──
+// ── Horarios (solo admin): la app no trae datos embebidos; vienen del servidor ──
 let hor = readFileSync(join(horDir, 'index.html'), 'utf8');
 if (/C\.I\.?\s*\d{6,}|ci:"\d{5,}"/.test(hor)) throw new Error('Horarios: hay C.I. en el archivo');
 hor = inject(hor, 'Horarios');

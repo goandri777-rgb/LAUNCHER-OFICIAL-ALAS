@@ -4,7 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Dashboard Acuses - ALAS</title>
-<script src="/acuse/js/ui-protection.js?v=20260428-1" defer></script>
+<!-- Plataforma ALAS: sesión del módulo + datos (window.Alas). Antes que acuse-api.js. -->
+  <script src="https://alas-api.alas-api.workers.dev/client/alas-client.js" data-module="inventario,calendario" data-launcher="https://launcher-oficial-alas.vercel.app"></script>
+  <script src="/acuse/js/ui-protection.js?v=20260428-1" defer></script>
 <link rel="stylesheet" href="../css/fonts.css">
 <link href="/acuse/css/date-picker-pro.css?v=20260428-1" rel="stylesheet">
 <link href="/acuse/css/alas-motion.css" rel="stylesheet">

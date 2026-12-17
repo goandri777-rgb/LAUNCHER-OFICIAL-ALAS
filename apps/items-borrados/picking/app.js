@@ -147,12 +147,8 @@ async function initApp() {
   // Patrón estándar del ecosistema (igual que Flete / CajaVenta / ItemsBorrados):
   // espera el SSO real; si no hay sesión, redirige al Launcher.
   var ssoUser = await waitForAlasAuth();
-  var isBypass = new URLSearchParams(window.location.search).has('bypass_auth');
-  if (isBypass && !ssoUser) {
-    ssoUser = { name: 'Desarrollador Local', role: 'admin', email: 'dev@alas.com' };
-  }
   if (!ssoUser) {
-    var url = (window.ALAS_SSO_CONFIG || {}).launcherUrl || 'https://launcher-tawny.vercel.app';
+    var url = (window.ALAS_SSO_CONFIG || {}).launcherUrl || 'https://launcher-oficial-alas.vercel.app';
     if (window.__pickingTopReplace) window.__pickingTopReplace(url); else window.location.replace(url);
     return;
   }
@@ -193,7 +189,7 @@ let currentPeriodo = null;
 let _primerosByCat = {}; // { categoria: {preparador_codigo, preparador_nombre, meta_pct} } — 1º en llegar al 100%
 
 async function loadData() {
-  // 1. Intentar roster real desde Supabase
+  // 1. Intentar roster real desde la base (alas-api)
   if (window.PickingAPI && PickingAPI.isReady()) {
     try {
       const reps = await PickingAPI.getPreparadores();
@@ -1206,7 +1202,7 @@ window.updatePickerPhoto = function (id, event) {
     renderAdminGrid();
     renderLeaderboard(false);
 
-    // Persistir en Supabase
+    // Persistir en la base (alas-api)
     if (picker.codigo && window.PickingAPI && PickingAPI.isReady()) {
       PickingAPI.updatePreparadorFoto(picker.codigo, 'uploaded', dataUrl);
     }
@@ -1603,7 +1599,7 @@ window.updatePickerMeta = async function (id, field, value) {
   saveData();
   renderLeaderboard(false);
 
-  // Persistir en Supabase y confirmar
+  // Persistir en la base (alas-api) y confirmar
   if (picker.codigo && window.PickingAPI && PickingAPI.isReady()) {
     showToast('Guardando…', 'loading');
     var ok = await PickingAPI.updatePreparadorMeta(picker.codigo, field, val);

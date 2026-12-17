@@ -3,27 +3,12 @@
 
   const config = window.ALAS_MP_CONFIG || {};
   const apiBaseUrl = String(config.apiBaseUrl || '').replace(/\/+$/, '');
-  const launcherUrl = config.launcherUrl || 'https://launcher-tawny.vercel.app';
-  const TOKEN_KEY = 'alas.mp.sso.token';
-  let token = '';
+  const launcherUrl = config.launcherUrl || 'https://launcher-oficial-alas.vercel.app';
   let ready = false;
   let baseline = { decisions: {}, production: {} };
   let saveQueue = Promise.resolve();
 
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const incomingToken = params.get('alas_token');
-    if (incomingToken) {
-      token = incomingToken;
-      sessionStorage.setItem(TOKEN_KEY, token);
-      params.delete('alas_token');
-      const cleanSearch = params.toString() ? `?${params}` : '';
-      history.replaceState({}, '', `${location.pathname}${cleanSearch}${location.hash}`);
-    } else {
-      token = sessionStorage.getItem(TOKEN_KEY) || '';
-    }
-  } catch (_) {}
-
+  // La sesión la maneja alas-client.js (token del launcher, renovación y reintento).
   function reportError(error) {
     const message = error?.message || 'No se pudo guardar en D1.';
     window.dispatchEvent(new CustomEvent('alas-mp-api-error', { detail: message }));
@@ -31,7 +16,8 @@
 
   async function request(path, options = {}) {
     if (!apiBaseUrl) throw new Error('Configura apiBaseUrl en worker-config.js con la dirección del Worker de Cloudflare.');
-    if (!token) throw new Error('Abre Monitoreo de pedidos desde ALAS para iniciar sesión.');
+    const token = window.Alas ? await window.Alas.token() : null;
+    if (!token) throw new Error('Abrí Monitoreo de pedidos desde ALAS para iniciar sesión.');
     const response = await fetch(`${apiBaseUrl}${path}`, {
       ...options,
       headers: {
@@ -44,7 +30,6 @@
     try { body = await response.json(); } catch (_) { body = {}; }
     if (!response.ok) {
       if (response.status === 401) {
-        try { sessionStorage.removeItem(TOKEN_KEY); } catch (_) {}
         throw new Error('La sesión venció o falta el permiso del módulo en ALAS. Vuelve a abrirlo desde el Launcher.');
       }
       throw new Error(body.error || `Error HTTP ${response.status}`);

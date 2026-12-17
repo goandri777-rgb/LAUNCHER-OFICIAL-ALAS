@@ -6,8 +6,6 @@ node_modules/
 .env.local
 .env.*.local
 
-# js/alas-sso-config.js se commitea con valores de producción
-
 # Logs
 *.log
 

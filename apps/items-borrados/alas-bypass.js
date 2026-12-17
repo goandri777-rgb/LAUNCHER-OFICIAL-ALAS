@@ -1,22 +1,22 @@
 /**
- * alas-bypass.js — Login bypass SSO para Items Borrados
+ * alas-bypass.js — Entrada de Items Borrados con la sesión del launcher ALAS.
  *
- * Corre DESPUÉS de app.js (defer, en orden).
- * Espera a que:
- *   1. alas-auth-client.js termine la verificación del token
- *   2. app.js haya definido renderDashboard() y startNotifPolling()
- * Si SSO es válido → bypasea el login y entra directo al dashboard.
- * Si no → remueve el overlay CSS preventivo y muestra el login local.
+ * Corre DESPUÉS de app.js (defer, en orden). Espera a que alas-client.js
+ * resuelva la sesión (window.__alasAuthReady) y arranca la app con el usuario
+ * del launcher. Sin sesión, alas-client.js ya redirige al launcher (o muestra
+ * su aviso si está embebido). No hay login local.
  */
 (function () {
   'use strict';
 
-  /* Mapa de roles legibles (igual que app.js) */
+  var LAUNCHER_URL = (window.ALAS_SSO_CONFIG || {}).launcherUrl || 'https://launcher-oficial-alas.vercel.app';
+
+  /* Roles del launcher → etiqueta visible */
   var ROLE_LABELS = {
     admin:      'Administrador',
     supervisor: 'Supervisor',
     operario:   'Operario',
-    operador:   'Operador',   // rol del Launcher equivalente a operario
+    operador:   'Operador',
     invitado:   'Invitado',
     visor:      'Visor',
   };
@@ -25,13 +25,16 @@
     return ROLE_LABELS[role] || role || '';
   }
 
-  function removePreemptiveStyle() {
-    var el = document.getElementById('alas-sso-preemptive');
-    if (el) el.parentNode.removeChild(el);
+  function redirectToLauncher() {
+    if (window.AlasAuthClient && typeof window.AlasAuthClient.logout === 'function') {
+      window.AlasAuthClient.logout();
+    } else {
+      window.location.replace(LAUNCHER_URL);
+    }
   }
 
   function applyBypass(user) {
-    // Poblar window.currentUser con el formato que app.js espera
+    // window.currentUser con el formato que app.js espera
     window.currentUser = {
       nombre: user.name  || user.email || 'Operador',
       rol:    user.role  || 'visor',
@@ -48,13 +51,18 @@
     if (loginOverlay) loginOverlay.style.display = 'none';
     if (appMain)      appMain.style.display = 'flex';
 
-    // Mostrar chip de usuario
+    // Chip de usuario
     var nameEl  = document.getElementById('sidebarUserName');
+    var roleEl  = document.getElementById('sidebarUserRole');
     var chipEl  = document.getElementById('ssoUserChip');
     if (nameEl) nameEl.textContent = window.currentUser.nombre;
+    if (roleEl) roleEl.textContent = getRoleLabel(window.currentUser.rol);
     if (chipEl) chipEl.style.display = 'flex';
+    if (typeof window.updateSidebarAvatar === 'function') {
+      try { window.updateSidebarAvatar(window.currentUser.nombre); } catch (e) {}
+    }
 
-    // Mostrar botones según rol
+    // Menús según rol
     var role = window.currentUser.rol;
     if (role === 'admin' || role === 'supervisor') {
       var adminTitle    = document.getElementById('navAdminTitle');
@@ -67,18 +75,8 @@
       if (btnImport) btnImport.style.display = 'flex';
     }
 
-    // Sobreescribir logout() y doSessionExpired() para que vuelvan al launcher
-    function redirectToLauncher() {
-      if (window.AlasAuthClient && typeof window.AlasAuthClient.logout === 'function') {
-        window.AlasAuthClient.logout();
-      } else {
-        var cfg = window.ALAS_SSO_CONFIG || {};
-        window.location.replace(cfg.launcherUrl || 'https://launcher-tawny.vercel.app');
-      }
-    }
-
+    // logout() y doSessionExpired() vuelven al launcher
     window.logout = redirectToLauncher;
-
     window.doSessionExpired = function () {
       try { sessionStorage.removeItem('cri_user'); } catch (e) {}
       window.currentUser = null;
@@ -90,44 +88,18 @@
     if (typeof window.renderDashboard    === 'function') window.renderDashboard();
     if (typeof window.startNotifPolling  === 'function') window.startNotifPolling(true);
 
-    removePreemptiveStyle();
-    console.info('[ALAS BYPASS] Login saltado por SSO. Bienvenido,', window.currentUser.nombre);
+    console.info('[ALAS] Sesión del launcher. Bienvenido,', window.currentUser.nombre);
   }
 
-  function showLocalLogin() {
-    removePreemptiveStyle();
-    console.info('[ALAS BYPASS] Sin sesión SSO. Redirigiendo al Launcher...');
-    var cfg = window.ALAS_SSO_CONFIG || {};
-    window.location.replace(cfg.launcherUrl || 'https://launcher-tawny.vercel.app');
-  }
-
-  // Esperar a que SSO auth resuelva Y app.js haya definido sus funciones
-  var maxWait  = 5000;  // ms máximo
-  var interval = 50;
-  var elapsed  = 0;
-
-  var poll = setInterval(function () {
-    elapsed += interval;
-
-    var authReady = window.AlasAuthClient !== undefined;
-    var appReady  = typeof window.renderDashboard === 'function' &&
-                    typeof window.startNotifPolling === 'function';
-
-    if (!authReady || !appReady) {
-      if (elapsed >= maxWait) {
-        clearInterval(poll);
-        showLocalLogin();
-      }
-      return;
-    }
-
-    clearInterval(poll);
-
-    if (window.AlasAuthClient.isAuthenticated && window.AlasAuthClient.user) {
-      applyBypass(window.AlasAuthClient.user);
+  var ready = window.__alasAuthReady || Promise.resolve(false);
+  ready.then(function (ok) {
+    var c = window.AlasAuthClient;
+    if (ok && c && c.isAuthenticated && c.user) {
+      applyBypass(c.user);
     } else {
-      showLocalLogin();
+      // alas-client.js ya muestra el aviso o redirige; acá solo se deja el loader.
+      var t = document.getElementById('loaderTitle');
+      if (t) t.textContent = 'Sin sesión: volviendo al launcher...';
     }
-  }, interval);
-
+  });
 })();

@@ -1,5 +1,9 @@
 # Calendario de tareas — vista móvil
 
+> Nota (dic. 2026): la tabla `tareas` vive en la D1 `alas-calendario`
+> (services/alas-api/migrations-calendario). Lo de abajo sobre el SQL Editor de
+> Supabase queda como historial.
+
 Reestructuración del apartado Calendario para que un operario de rol
 `CALENDARIO` pueda cargar, registrar y leer tareas desde el teléfono.
 

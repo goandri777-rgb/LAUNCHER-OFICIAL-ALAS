@@ -168,7 +168,8 @@
   function chipFaltan(f, meta, corto) { return f === 0 ? '<span class="meta ok">' + IC_META + 'Meta alcanzada</span>' : '<span class="meta gap" title="' + nf(f) + ' pedidos para alcanzar el ' + pf(meta, 0) + '">' + IC_META + '<b>' + nf(f) + '</b>' + (corto ? ' para el ' : ' pedidos para alcanzar el ') + pf(meta, 0) + '</span>'; }
 
   /* ── Estado ── */
-  var DB = window.__otifDB;
+  // Datos: alas-api (Cloudflare D1) vía alas-client.js — mismo API que supabase-js
+  var DB = window.Alas ? window.Alas.db : null;
   var CFG = null, CALC = null, IMPORTS = [], MONTHS = [], CUR = null;
   var ROWS = [], EVS = [], MOTIVOS = [], SIN_CERRAR = [];
   var SCOPE = 'tot', VIEW = 'resumen';
@@ -200,7 +201,7 @@
     while (y < y2 || (y === y2 && m <= m2)) { out.push(y + '-' + pad(m)); m++; if (m > 12) { m = 1; y++; } }
     return out;
   }
-  // Trae todas las filas de a 1000 (límite de Supabase), 4 páginas en paralelo y en orden
+  // Trae todas las filas de a 1000 (páginas chicas = respuestas rápidas), 4 en paralelo y en orden
   async function paginar(build, alPag) {
     var out = [], PAGE = 1000, PAR = 4;
     var pagina = function (off, intento) {

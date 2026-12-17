@@ -33,7 +33,7 @@ export const BOARD_STATUSES: BoardStatus[] = BOARD_COLUMNS.map((c) => c.status);
 /**
  * Por qué el resultado dice de dónde salieron los datos.
  *
- * El servicio viejo (services/incidents.ts) atrapa CUALQUIER error de Supabase
+ * El servicio viejo (services/incidents.ts) atrapa CUALQUIER error del servidor
  * y cae a datos inventados con un console.warn que nadie ve. No distingue "no
  * hay tablas" —para lo que se escribió— de "RLS me rechazó", "se cayó la red"
  * o "expiró la sesión". En un depósito eso es peligroso: alguien abre el
@@ -118,7 +118,7 @@ export async function listBoard(
   }
 
   return {
-    rows: (data ?? []).map((r) => normalizar(r as unknown as Record<string, unknown>)),
+    rows: (data ?? []).map((r: unknown) => normalizar(r as unknown as Record<string, unknown>)),
     source: { kind: 'live' },
   };
 }
@@ -152,7 +152,7 @@ export async function cambiarEstadoBoard(
   hasta: IncidentStatus,
   comentario?: string,
 ): Promise<void> {
-  if (!supabase) throw new Error('Sin conexión a Supabase.');
+  if (!supabase) throw new Error('Sin conexión con el servidor.');
   const { error } = await supabase.rpc('incident_change_status', {
     p_actor: actorId,
     p_incident: incidentId,

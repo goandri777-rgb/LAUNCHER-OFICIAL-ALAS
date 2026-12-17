@@ -102,7 +102,7 @@ export function Reports() {
           </div>
 
           <p className="mt-3 text-2xs font-semibold text-ink-3">
-            {data!.live ? 'Datos en vivo · Supabase' : 'Vista previa · datos de ejemplo'}
+            {data!.live ? 'Datos en vivo' : 'Vista previa · datos de ejemplo'}
           </p>
         </>
       )}

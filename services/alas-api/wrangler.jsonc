@@ -6,25 +6,25 @@
   "observability": { "enabled": true },
   // El cliente de los módulos se sirve como texto desde /client/alas-client.js
   "rules": [{ "type": "Text", "globs": ["**/client/*.js"], "fallthrough": false }],
+  // Una base D1 por módulo. Migraciones: npm run db:migrate:all:local | db:migrate:all:remote
   "d1_databases": [
-    {
-      // Núcleo: usuarios, sesiones, módulos, permisos, logs.
-      "binding": "DB",
-      "database_name": "alas-core",
-      "database_id": "ab6ec409-7a55-49bf-81eb-95cf10943955",
-      "migrations_dir": "migrations"
-    },
-    {
-      // Calculadora de flete.
-      "binding": "DB_FLETE",
-      "database_name": "alas-flete",
-      "database_id": "d1ccec73-decb-4a43-b5f8-def3b6895cf0",
-      "migrations_dir": "migrations-flete"
-    }
+    { "binding": "DB",            "database_name": "alas-core",       "database_id": "ab6ec409-7a55-49bf-81eb-95cf10943955", "migrations_dir": "migrations" },
+    { "binding": "DB_FLETE",      "database_name": "alas-flete",      "database_id": "d1ccec73-decb-4a43-b5f8-def3b6895cf0", "migrations_dir": "migrations-flete" },
+    { "binding": "DB_MP",         "database_name": "alas-mp",         "database_id": "ed908135-9d51-4507-90d5-c18862fa1114", "migrations_dir": "migrations-mp" },
+    { "binding": "DB_OTIF",       "database_name": "alas-otif",       "database_id": "101c5779-63dc-4e0a-8075-a11e24d4ad84", "migrations_dir": "migrations-otif" },
+    { "binding": "DB_BORRADOS",   "database_name": "alas-borrados",   "database_id": "9e901f71-528c-45ab-8266-d54a67df36c5", "migrations_dir": "migrations-borrados" },
+    { "binding": "DB_CAJA",       "database_name": "alas-caja",       "database_id": "bb507e91-1b12-4475-869d-6554ea573528", "migrations_dir": "migrations-caja" },
+    { "binding": "DB_FACTURAS",   "database_name": "alas-facturas",   "database_id": "319cb7e5-ae0b-40d6-aa74-b91bf9ccf02f", "migrations_dir": "migrations-facturas" },
+    { "binding": "DB_CALENDARIO", "database_name": "alas-calendario", "database_id": "f34890ea-e3de-430b-b01e-fb6346c68b82", "migrations_dir": "migrations-calendario" },
+    { "binding": "DB_PERSONAL",   "database_name": "alas-personal",   "database_id": "770961b0-9c51-44f1-bf7f-0001ad545d07", "migrations_dir": "migrations-personal" }
+  ],
+  // Archivos de los módulos (evidencias). KV mientras R2 no esté habilitado en la cuenta.
+  "kv_namespaces": [
+    { "binding": "FILES", "id": "52dff6c7dce44eac938ce6d3f771d1f3" }
   ],
   "vars": {
     // Orígenes que pueden llamar a la API del launcher. Separados por coma; admite *.
-    // Las rutas /data/<módulo> aceptan además el dominio cargado como URL del módulo en el panel admin.
+    // Las rutas de módulo aceptan además el dominio cargado como URL del módulo en el panel admin.
     "ALLOWED_ORIGINS": "https://launcher-oficial-alas.vercel.app,https://launcher-oficial-alas-*-goandri777-9571s-projects.vercel.app,http://localhost:5173",
     // true solo para pruebas locales: permite módulos en http://localhost
     "ALLOW_LOCAL_MODULES": "false"

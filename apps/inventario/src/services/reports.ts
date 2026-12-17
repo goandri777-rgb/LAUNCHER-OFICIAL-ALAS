@@ -137,7 +137,7 @@ export async function getReportData(): Promise<ReportData> {
       }
       return aggregate(rows, true);
     } catch (e) {
-      console.warn('[reports] Supabase no disponible, usando mock:', (e as Error).message);
+      console.warn('[reports] servidor no disponible, usando mock:', (e as Error).message);
     }
   }
   const mock: MinRow[] = MOCK_INCIDENTS.filter((i: Incident) => !i.deleted_at).map((i) => ({

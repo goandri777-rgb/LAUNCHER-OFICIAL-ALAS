@@ -31,7 +31,7 @@ export async function uploadEvidence(
   file: File,
   comment?: string,
 ): Promise<IncidentEvidence> {
-  if (!supabase) throw new Error('Sin conexión a Supabase.');
+  if (!supabase) throw new Error('Sin conexión con el servidor.');
   if (file.size > MAX_BYTES) throw new Error('El archivo supera 10 MB.');
 
   const path = `${incidentId}/${crypto.randomUUID()}.${extOf(file.name)}`;
@@ -62,17 +62,21 @@ export async function uploadEvidence(
 
 /** Borra la fila (RPC) y hace best-effort de quitar el objeto del bucket. */
 export async function deleteEvidence(actorId: string, evidence: IncidentEvidence): Promise<void> {
-  if (!supabase) throw new Error('Sin conexión a Supabase.');
+  if (!supabase) throw new Error('Sin conexión con el servidor.');
   const { error } = await supabase.rpc('delete_evidence', {
     p_actor: actorId,
     p_evidence: evidence.id,
   });
   if (error) throw new Error(error.message);
 
-  const marker = `/${BUCKET}/`;
+  // file_url = <alas-api>/files/<módulo>/evidencias/<incidencia>/<archivo>.
+  // El servidor ya borra el archivo en delete_evidence; esto queda por las dudas.
+  const marker = `/files/`;
   const idx = evidence.file_url.indexOf(marker);
-  if (idx >= 0) {
-    const path = decodeURIComponent(evidence.file_url.slice(idx + marker.length));
+  const rest = idx >= 0 ? evidence.file_url.slice(idx + marker.length).split('?')[0] ?? '' : '';
+  const parts = rest.split('/');
+  if (parts.length > 2 && parts[1] === BUCKET) {
+    const path = parts.slice(2).map(decodeURIComponent).join('/');
     await supabase.storage.from(BUCKET).remove([path]).catch(() => {});
   }
 }

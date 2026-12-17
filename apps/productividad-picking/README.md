@@ -23,7 +23,17 @@ Módulo del Launcher **"Reporte de pedidos en tiempo y forma"**. Mide el cumplim
 | `otif-calc.js` | Motor OTIF (horas hábiles en hora de Paraguay, SLA, agrupaciones) |
 | `otif-import.js` | Lee el Excel de SAP tal cual sale y lo guarda (upsert, no duplica) |
 | `otif-worker.js` | Lee el Excel en segundo plano para que la carga sea fluida |
-| `otif_schema.sql` | Tablas en Supabase (pedidos, entregas, líneas, materiales, regiones, config) |
-| `otif_views.sql` | Vista `otif_v_pedidos` (una fila por pedido) que lee la pantalla |
+| `analisis/` | Scripts del informe "por qué no llegamos al 85 %" (`bajar.js` pendiente de portar) |
 
-Supabase: proyecto `yvwslygebxuiivlzscpq`. Los Excel no se suben al repo (`.gitignore`).
+## Cómo se conecta
+- **Sesión y datos**: `index.html` carga `alas-client.js` desde alas-api
+  (`data-module="productividad-picking"`). Expone `window.Alas.db` (mismo API que supabase-js)
+  y `AlasAuthClient`; sin sesión muestra el aviso y vuelve al Launcher
+  (`https://launcher-oficial-alas.vercel.app`). `app.js` usa `Alas.db` como `DB`.
+- **Base**: Cloudflare D1 `alas-otif` (binding `DB_OTIF`). Tablas y vista `otif_v_pedidos` en
+  `services/alas-api/migrations-otif/` (`0001_schema.sql`, `0002_seed.sql` con config y 190 regiones).
+- **Permisos** (`services/alas-api/src/data/modules/otif.js`): todos los que tienen el módulo leen;
+  solo **admin** y **supervisor** escriben (subir el Excel y editar parámetros), controlado en el servidor.
+- Fechas-hora: se guardan en ISO UTC (`...Z`); el motor las pasa a hora de Paraguay.
+
+Los Excel no se suben al repo (`.gitignore`).

@@ -8,7 +8,16 @@ export const SSO_ISSUER = 'alas-launcher'
 export const SSO_AUDIENCE = 'alas-modules'
 const CLOCK_SKEW_MS = 30 * 1000
 
-export async function issueModuleToken(env, user, usable) {
+// Módulos que comparten despliegue (y token): el token de uno sirve para el otro.
+export const MODULE_GROUPS = [
+  ['calendario', 'inventario'],
+  ['personal', 'estibadores-bg'],
+]
+export const moduleScope = (key) => MODULE_GROUPS.find(g => g.includes(key)) || [key]
+
+// El token queda atado al módulo abierto (campo mod): no sirve para otros módulos
+// aunque el usuario también tenga permiso sobre ellos.
+export async function issueModuleToken(env, user, usable, moduleKey) {
   assertSecret('SSO_SECRET', env.SSO_SECRET)
   const iat = Date.now()
   return signToken({
@@ -17,6 +26,7 @@ export async function issueModuleToken(env, user, usable) {
     email: user.username,
     role: user.role,
     permissions: usable.map(m => m.key),
+    mod: moduleKey,
     iss: SSO_ISSUER,
     aud: SSO_AUDIENCE,
     jti: crypto.randomUUID(),
@@ -33,6 +43,7 @@ export async function checkModuleToken(env, token) {
   const now = Date.now()
   if (
     !payload || payload.iss !== SSO_ISSUER || payload.aud !== SSO_AUDIENCE || !payload.userId
+    || typeof payload.mod !== 'string' || !payload.mod
     || !Number.isFinite(payload.iat) || !Number.isFinite(payload.exp)
     || payload.iat > now + CLOCK_SKEW_MS || payload.exp <= now || payload.exp - payload.iat > SSO_TTL_MS
   ) {
@@ -41,7 +52,7 @@ export async function checkModuleToken(env, token) {
   const user = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(payload.userId).first()
   if (!user || !bool(user.is_active) || bool(user.is_blocked)) return null
   const { usable } = await loadModuleAccess(env, user)
-  return { payload, user, usable }
+  return { payload, user, usable, scope: moduleScope(payload.mod) }
 }
 
 // Para rutas de datos: exige Bearer con token de módulo y permiso sobre moduleKey.
@@ -50,6 +61,7 @@ export async function requireModuleAccess(request, env, moduleKey) {
   if (!match) throw new HttpError(401, 'Abrí este módulo desde el launcher')
   const access = await checkModuleToken(env, match[1])
   if (!access) throw new HttpError(401, 'La sesión del módulo venció. Volvé a abrirlo desde el launcher.')
+  if (!access.scope.includes(moduleKey)) throw new HttpError(403, 'Esta sesión es de otro módulo. Abrilo desde el launcher.')
   if (!access.usable.some(m => m.key === moduleKey)) throw new HttpError(403, 'No tenés permiso para este módulo')
   return access
 }

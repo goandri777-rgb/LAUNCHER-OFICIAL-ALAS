@@ -3,9 +3,8 @@ import { BarChart3, ClipboardCheck, Clock, type LucideIcon } from 'lucide-react'
 import { useSession } from '@/store/session';
 import { SegStrip } from '@/components/SegStrip';
 
-// Proyecto Supabase de Acuses = el principal de la app (VITE_SUPABASE_*). Anon key pública por diseño (RLS, gate = SSO).
-const ACUSE_SB_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const ACUSE_SB_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+// Las vistas de Acuses (iframe del mismo origen) cargan su propio alas-client.js
+// y comparten el token del módulo por localStorage: no se les pasa ninguna clave.
 
 interface Tab { v: string; label: string; icon: LucideIcon }
 /* Acuses primero: es la pantalla con la que se trabaja. Las vistas de
@@ -52,14 +51,8 @@ export function AcusesView() {
   }, []);
 
   const src = useMemo(() => {
-    // Default = proyecto Supabase de Acuses (anon key pública por diseño; RLS anon).
-    // Las env vars de Vercel, si están, tienen prioridad.
-    const url = (import.meta.env.VITE_ACUSE_SUPABASE_URL as string | undefined) || ACUSE_SB_URL;
-    const key = (import.meta.env.VITE_ACUSE_SUPABASE_ANON_KEY as string | undefined) || ACUSE_SB_KEY;
     const p = new URLSearchParams();
     p.set('embed', '1');
-    if (url) p.set('sb', url);
-    if (key) p.set('key', key);
     p.set('user', user?.nombre ?? 'Operador General');
     return `/acuse/views/dashboard-Acuses.html?${p.toString()}`;
   }, [user]);

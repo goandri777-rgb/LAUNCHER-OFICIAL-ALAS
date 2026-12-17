@@ -3,7 +3,7 @@ import type { User } from '@/types';
 
 /**
  * Lista los usuarios activos del módulo (para asignaciones, filtros, etc.).
- * En modo demo (sin Supabase) devuelve vacío: la UI cae a sus mocks.
+ * En modo demo (sin window.Alas) devuelve vacío: la UI cae a sus mocks.
  */
 export async function listUsers(): Promise<User[]> {
   if (!supabase) return [];
@@ -16,22 +16,17 @@ export async function listUsers(): Promise<User[]> {
 }
 
 /**
- * Aprovisiona (upsert) al usuario autenticado por el SSO del Launcher en la tabla
- * `users` local, usando su MISMO id. Es lo que permite que el módulo "lea los
- * usuarios" desde la fuente de verdad (el Launcher) igual que los demás módulos:
- * sin esta fila, user_has_permission(p_actor) falla y toda escritura da 42501.
+ * Aprovisiona (upsert) al usuario del launcher en la tabla `users` local, con su
+ * MISMO id, para que aparezca en asignaciones y filtros. El servidor toma id,
+ * nombre y rol del token verificado (no de lo que mande el cliente) y calcula el
+ * rol interno; las RPC de escritura también lo aprovisionan solas.
  *
- * No lanza: si Supabase no está configurado (modo demo) o el RPC no existe todavía,
- * simplemente no hace nada y deja que la app siga en su flujo normal.
+ * No lanza: en modo demo (sin window.Alas) o ante un error, no hace nada.
  */
-export async function ensureCurrentUser(user: User): Promise<User | null> {
+export async function ensureCurrentUser(_user: User): Promise<User | null> {
   if (!supabase) return null;
   try {
-    const { data, error } = await supabase.rpc('ensure_user', {
-      p_id: user.id,
-      p_nombre: user.nombre,
-      p_rol: user.rol,
-    });
+    const { data, error } = await supabase.rpc('ensure_user', {});
     if (error) {
       console.warn('[users] ensure_user no disponible:', error.message);
       return null;

@@ -457,7 +457,7 @@ type AvisoSource = Exclude<BoardFallback, { kind: 'sin-config' }>;
 function AvisoConexion({ source }: { source: AvisoSource }) {
   const texto =
     source.kind === 'sin-vista'
-      ? 'Falta la vista incidents_board. Corré db/incidents_board.sql en Supabase. Lo que ves son datos de ejemplo.'
+      ? 'Falta la vista incidents_board. Aplicá las migraciones de alas-calendario. Lo que ves son datos de ejemplo.'
       : `No se pudo leer la base: ${source.detail}. Lo que ves son datos de ejemplo.`;
 
   return (

@@ -171,7 +171,7 @@ select table_name, string_agg(privilege_type, ', ' order by privilege_type) as p
 --  DESPUÉS DE CORRER ESTO
 --
 --  1. Cargar en Vercel → Settings → Environment Variables:
---       VITE_CAL_SUPABASE_URL       https://fdcumrdbnrjpbfbrxqiw.supabase.co
+--       VITE_CAL_SUPABASE_URL       <URL del proyecto>
 --       VITE_CAL_SUPABASE_ANON_KEY  <la anon key>
 --     y volver a desplegar (la clave se compila dentro del bundle).
 --

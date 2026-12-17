@@ -1,5 +1,12 @@
 import type { Role } from '@/types';
 
+/**
+ * Sesión del launcher ALAS.
+ *
+ * La verifica alas-client.js (cargado por index.html desde alas-api): toma el
+ * ?alas_token=, lo valida contra el servidor, lo renueva y, si vence, se lo
+ * pide al launcher. Acá solo se lee el resultado con window.Alas.user().
+ */
 export interface AlasSsoPayload {
   userId: string;
   name: string;
@@ -15,10 +22,7 @@ export type SessionSource = 'launcher' | 'demo';
 const SESSION_KEY = 'alas.sso.session';
 const CURRENT_USER_KEY = 'alas.current_user';
 const LEGACY_USER_KEY = 'acuse.currentUser';
-const DEFAULT_LAUNCHER_URL = 'https://launcher-tawny.vercel.app';
-const DEFAULT_VERIFY_URL = 'https://xkgumqztscqcwamtimuh.supabase.co/functions/v1/verify-sso-token';
-const DEFAULT_VERIFY_ANON =
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhrZ3VtcXp0c2NxY3dhbXRpbXVoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAzMDc0MjEsImV4cCI6MjA5NTg4MzQyMX0.ncD9XUgR6VDhKiShPAwdNgp3tRoKWIlt4JFEq8audX8';
+const DEFAULT_LAUNCHER_URL = 'https://launcher-oficial-alas.vercel.app';
 
 export const MODULE_KEY = import.meta.env.VITE_ALAS_MODULE_KEY ?? 'inventario';
 export const LAUNCHER_URL = import.meta.env.VITE_LAUNCHER_URL ?? DEFAULT_LAUNCHER_URL;
@@ -30,9 +34,6 @@ function currentModuleKey(): string {
   if (window.location.pathname.startsWith('/inventario')) return 'inventario';
   return MODULE_KEY;
 }
-
-const VERIFY_URL = import.meta.env.VITE_ALAS_SSO_VERIFY_URL ?? DEFAULT_VERIFY_URL;
-const VERIFY_ANON = import.meta.env.VITE_ALAS_SSO_VERIFY_ANON_KEY ?? DEFAULT_VERIFY_ANON;
 
 export function requireAlasSso(): boolean {
   const configured = import.meta.env.VITE_REQUIRE_ALAS_SSO;
@@ -77,25 +78,11 @@ function safeStorage(): Storage | null {
   }
 }
 
-export function loadStoredAlasSession(): AlasSsoPayload | null {
-  const storage = safeStorage();
-  if (!storage) return null;
-
-  try {
-    const payload = normalizePayload(JSON.parse(storage.getItem(SESSION_KEY) || 'null'));
-    if (!payload) storage.removeItem(SESSION_KEY);
-    return payload;
-  } catch {
-    storage.removeItem(SESSION_KEY);
-    return null;
-  }
-}
-
 export function saveAlasSession(payload: AlasSsoPayload): void {
   const storage = safeStorage();
   if (!storage) return;
-
-  storage.setItem(SESSION_KEY, JSON.stringify(payload));
+  // alas-client.js ya guarda alas.sso.session y alas.current_user; acá se suma
+  // la clave vieja que todavía leen las vistas de Acuses.
   storage.setItem(CURRENT_USER_KEY, JSON.stringify({ name: payload.name, role: payload.role }));
   storage.setItem(LEGACY_USER_KEY, payload.name);
 }
@@ -109,48 +96,15 @@ export function clearAlasSession(): void {
   storage.removeItem(LEGACY_USER_KEY);
 }
 
-function readTokenFromUrl(): string | null {
-  const url = new URL(window.location.href);
-  const token = url.searchParams.get('alas_token');
-  if (!token) return null;
-
-  url.searchParams.delete('alas_token');
-  const cleanUrl = `${url.pathname}${url.search}${url.hash}`;
-  window.history.replaceState({}, '', cleanUrl);
-  return token;
-}
-
-async function verifyToken(token: string): Promise<AlasSsoPayload | null> {
-  try {
-    const response = await fetch(VERIFY_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: VERIFY_ANON,
-        Authorization: `Bearer ${VERIFY_ANON}`,
-      },
-      body: JSON.stringify({ token }),
-    });
-    if (!response.ok) return null;
-
-    const result = await response.json() as { valid?: boolean; payload?: unknown };
-    return result.valid ? normalizePayload(result.payload) : null;
-  } catch {
-    return null;
-  }
-}
-
+/** Espera a alas-client.js y devuelve el usuario del token (o null). */
 export async function resolveAlasSession(): Promise<AlasSsoPayload | null> {
-  const token = readTokenFromUrl();
-  if (token) {
-    const payload = await verifyToken(token);
-    if (payload) {
-      saveAlasSession(payload);
-      return payload;
-    }
-  }
-
-  return loadStoredAlasSession();
+  const alas = typeof window !== 'undefined' ? window.Alas : undefined;
+  if (!alas) return null;
+  const ok = await alas.ready;
+  if (!ok) return null;
+  const payload = normalizePayload(alas.user());
+  if (payload) saveAlasSession(payload);
+  return payload;
 }
 
 const UNIFIED_KEYS = ['inventario', 'calendario', 'acuses'];
@@ -177,6 +131,15 @@ export function goToLauncher(): void {
   window.location.assign(buildLauncherUrl());
 }
 
+/** Cierra la sesión del módulo (token incluido) y vuelve al launcher. */
+export function logoutAlas(): void {
+  clearAlasSession();
+  if (window.Alas) window.Alas.logout();
+  else goToLauncher();
+}
+
+// Mismo criterio que appRole() en services/alas-api/src/data/modules/calendario-rpc.js:
+// el servidor recalcula el rol interno con esta tabla (no confía en el cliente).
 export function mapSsoRole(value: unknown): Role {
   const role = asString(value).toLowerCase();
   if (role === 'admin' || role === 'administrador') return 'ADMIN';

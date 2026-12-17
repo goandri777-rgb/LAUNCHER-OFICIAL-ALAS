@@ -11,10 +11,12 @@ import {
   BarChart3,
   ReceiptText,
   HardHat,
+  CalendarDays,
 } from 'lucide-react'
 
 export const MODULE_ICONS = {
-  calendario:   UsersRound,   // Vacaciones · Control de estibadores FOX
+  calendario:   CalendarDays, // Calendario · Incidencias · Acuses
+  personal:     UsersRound,   // Vacaciones · Estibadores FOX · Horarios
   'estibadores-bg': HardHat,  // Control de Estibadores BG (dentro del Módulo Personal)
   acuses:       FileCheck2,
   borrados:     Trash2,

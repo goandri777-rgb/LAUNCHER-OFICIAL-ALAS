@@ -592,13 +592,15 @@ export default function Launcher() {
     const pending = new Set()
     const onMessage = async (event) => {
       const data = event.data
-      if (!data || data.type !== 'alas-module:need-token' || typeof data.module !== 'string') return
+      if (!data || data.type !== 'alas-module:need-token') return
+      const wanted = (Array.isArray(data.module) ? data.module : [data.module]).filter((m) => typeof m === 'string')
+      if (!wanted.length) return
       const frames = workspacePanelRef.current?.querySelectorAll('.launcher-module-pane[data-workspace-panel-id] iframe') || []
       const frame = Array.from(frames).find((candidate) => candidate.contentWindow === event.source)
       if (!frame) return
       const panelId = frame.closest('[data-workspace-panel-id]')?.dataset.workspacePanelId
       const tab = workspaceTabsRef.current.find((item) => item.id === panelId)
-      if (!tab?.src || tab.moduleKey !== data.module) return
+      if (!tab?.src || !wanted.includes(tab.moduleKey)) return
       let tabOrigin
       try { tabOrigin = new URL(tab.src).origin } catch { return }
       if (event.origin !== tabOrigin || pending.has(tab.id)) return

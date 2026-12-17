@@ -563,7 +563,7 @@ small.warnline{color:var(--warn);font-weight:600}
 (function(){
 'use strict';
 /* ── Conexión con el Módulo Personal (página contenedora) ──
-   Todo dato va y viene por __alasModApi → Edge Function → bg_api() en Supabase.
+   Todo dato va y viene por __alasModApi → alas-api (/m/personal/bg) → base D1 alas-personal.
    La parte (alas | bg) sale de la sesión firmada por el servidor: acá solo cambia qué botones se ven. */
 const PAR=(()=>{try{return window.parent!==window&&window.parent.__alasModApi?window.parent:null;}catch(e){return null;}})();
 const $=s=>document.querySelector(s),$$=s=>Array.from(document.querySelectorAll(s));

@@ -48,11 +48,11 @@ export function corsHeaders(request, env, open = false, extraOrigin = null) {
   }
 }
 
-export async function readJson(request) {
+export async function readJson(request, maxBytes = 64 * 1024) {
   const type = request.headers.get('Content-Type') || ''
   if (!type.toLowerCase().includes('application/json')) throw new HttpError(415, 'Se esperaba JSON')
   const text = await request.text()
-  if (text.length > 64 * 1024) throw new HttpError(413, 'Solicitud demasiado grande')
+  if (text.length > maxBytes) throw new HttpError(413, 'Solicitud demasiado grande')
   try {
     const body = JSON.parse(text || '{}')
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('no-object')

@@ -89,7 +89,7 @@ export async function getIncident(incidentNumber: string): Promise<IncidentDetai
 
 // ── Acciones de workflow (RPC) ──────────────────────────────────────────────
 async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
-  if (!supabase) throw new Error('Sin conexión a Supabase.');
+  if (!supabase) throw new Error('Sin conexión con el servidor.');
   const { data, error } = await supabase.rpc(fn, args);
   if (error) throw new Error(error.message);
   return data as T;

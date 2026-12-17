@@ -593,7 +593,7 @@ window.handleExcelUpload = function (event) {
       dashboardData = result;
       dashSelectedPicker = null;
       dashFilter = '';
-      // localStorage es solo un cache de conveniencia; el dato real va a Supabase.
+      // localStorage es solo un cache de conveniencia; el dato real va a la base (alas-api).
       // Si excede la cuota no debe abortar la importación.
       try { localStorage.setItem('picking_imported_data', JSON.stringify(result)); }
       catch (e) { console.warn('[import] no se pudo cachear en localStorage:', e.message); }
@@ -606,7 +606,7 @@ window.handleExcelUpload = function (event) {
         saveInfo = await PickingAPI.saveImportacion(result.periodo, file.name, result.totals, result.pickers);
 
         if (!saveInfo) {
-          importError('Datos procesados, pero no se pudieron guardar en la nube. Verificá el schema en Supabase.');
+          importError('Datos procesados, pero no se pudieron guardar en la nube. Revisá tu conexión o tu rol (admin, supervisor u operador).');
           return;
         }
 

@@ -1,3 +1,7 @@
+// PENDIENTE DE PORTAR: este script apunta al Supabase viejo (PostgREST + anon key de
+// supabase-config.js, que ya no existe). El módulo ahora lee de alas-api (Cloudflare D1):
+// hay que reescribirlo para usar POST /data/productividad-picking/otif_v_pedidos con un
+// token de módulo. Hasta entonces solo corre pasando la clave vieja en la variable K.
 // Baja otif_v_pedidos por día (como la página) y lo guarda en rows.json
 const fs = require('fs'), path = require('path');
 const U = 'https://yvwslygebxuiivlzscpq.supabase.co/rest/v1/';

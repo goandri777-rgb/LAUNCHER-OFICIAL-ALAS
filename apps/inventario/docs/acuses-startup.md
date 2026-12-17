@@ -1,5 +1,8 @@
 # Carga inicial de Acuses
 
+> Nota (dic. 2026): los datos ya no salen de Supabase sino de `window.Alas.db`
+> (alas-api + D1). El SDK de Supabase y su script de verificación se quitaron.
+
 La entrada esperaba Chart.js desde un CDN y despues descargaba supabase-js
 desde otro CDN. El arranque consultaba catalogos, tres resumenes y el calendario
 antes de terminar de mostrar la vista principal. La animacion tambien ocultaba

@@ -692,23 +692,9 @@
         return;
       }
 
-      if (idAcuse) {
-        fetch('/api/acuses/' + encodeURIComponent(idAcuse), { credentials: 'same-origin' })
-          .then(function(response) {
-            if (!response.ok) throw new Error('No se pudo cargar el acuse');
-            return response.json();
-          })
-          .then(function(data) {
-            renderPrintData(data, autoPrint);
-          })
-          .catch(function(error) {
-            console.error('Error cargando datos del acuse:', error);
-            mostrarSinDatos('Sin datos');
-          });
-        return;
-      }
-
-      mostrarSinDatos('Sin datos');
+      // Los datos llegan siempre por sessionStorage desde la vista de Acuses
+      // (el respaldo por /api/acuses/:id era del backend Express, que ya no existe).
+      mostrarSinDatos(idAcuse ? 'Sin datos · abrí la impresión desde Acuses' : 'Sin datos');
     } catch (e) {
       console.error('Error cargando datos del acuse:', e);
       mostrarSinDatos('Sin datos');

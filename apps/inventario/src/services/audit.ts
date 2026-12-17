@@ -44,7 +44,7 @@ export async function listAuditLogs(
       if (error) throw error;
       return { rows: (data as AuditLog[]) ?? [], total: count ?? 0, live: true };
     } catch (e) {
-      console.warn('[audit] Supabase no disponible:', (e as Error).message);
+      console.warn('[audit] servidor no disponible:', (e as Error).message);
     }
   }
   return { rows: [], total: 0, live: false };

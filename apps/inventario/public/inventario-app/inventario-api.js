@@ -1,6 +1,6 @@
 /* ============================================================
    inventario-api.js — Capa de datos del módulo Inventario
-   Habla con Supabase (window.__inventarioDB) si está configurado;
+   Habla con el servidor (window.__inventarioDB = window.Alas.db) si está configurado;
    si no, cae a un modo DEMO en localStorage para poder probar la UI.
    API pública: window.InventarioAPI
    ============================================================ */
@@ -228,7 +228,7 @@
   };
 
   /* ============================================================
-     MODO SUPABASE
+     MODO SERVIDOR (window.Alas.db)
      ============================================================ */
   var Remote = {
     listMercaderias: function () {

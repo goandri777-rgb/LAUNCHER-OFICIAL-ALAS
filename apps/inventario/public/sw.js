@@ -1,7 +1,7 @@
 /* Service worker mínimo — instalable + offline básico.
    Estrategia: navegaciones network-first (para tomar siempre el último
    deploy) con fallback al index cacheado; assets con hash cache-first. */
-const CACHE = 'inc-v1';
+const CACHE = 'inc-v2'; // v2: datos por alas-api (sin Supabase)
 const APP_SHELL = ['/', '/index.html'];
 
 self.addEventListener('install', (event) => {
@@ -20,7 +20,7 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return; // no interferir con Supabase/CDN
+  if (url.origin !== self.location.origin) return; // no interferir con alas-api/CDN
 
   // Navegaciones: red primero, cae al index cacheado sin conexión
   if (req.mode === 'navigate') {

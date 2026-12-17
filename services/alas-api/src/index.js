@@ -6,6 +6,18 @@ import * as admin from './routes/admin.js'
 import * as sidebar from './routes/sidebar.js'
 import * as data from './routes/data.js'
 import CLIENT_JS from './client/alas-client.js'
+import * as files from './routes/files.js'
+import { checkModuleToken, moduleScope } from './lib/sso.js'
+import * as monitoreoPedidos from './modules/monitoreo-pedidos.js'
+import * as personal from './modules/personal.js'
+
+// Módulos con API propia (rutas a medida), montados en /m/<módulo>/...
+// accessKeys: permisos de módulo que habilitan la API (alcanza con uno).
+const MODULE_APIS = {
+  'monitoreo-pedidos': { handle: monitoreoPedidos.handle, accessKeys: ['monitoreo-pedidos'] },
+  personal: { handle: personal.handle, accessKeys: ['personal', 'estibadores-bg'] },
+}
+
 
 // [método, patrón, handler, cors]  cors: false = ALLOWED_ORIGINS · 'open' = cualquiera · 'module' = dominio del módulo
 const ROUTES = [
@@ -21,6 +33,11 @@ const ROUTES = [
   ['POST', '/sso/refresh', modules.refreshSso, 'open'],
   ['GET', '/client/alas-client.js', serveClient, 'open'],
   ['POST', '/data/:module/:table', data.query, 'module'],
+  ['POST', '/rpc/:module/:fn', data.rpc, 'module'],
+  ['*', '/m/:module/*', moduleApi, 'module'],
+  ['POST', '/files/:module/:bucket/*', files.upload, 'module'],
+  ['GET', '/files/:module/:bucket/*', files.serve, 'open'],
+  ['DELETE', '/files/:module/:bucket/*', files.remove, 'module'],
 
   ['GET', '/admin/users', admin.listUsers],
   ['POST', '/admin/users', admin.createUser],
@@ -43,9 +60,24 @@ const ROUTES = [
   ['DELETE', '/sidebar-projects/:id', sidebar.remove],
 ].map(([method, pattern, handler, cors = false]) => {
   const keys = []
-  const rx = new RegExp('^' + pattern.replace(/:([a-zA-Z]+)/g, (_, k) => { keys.push(k); return '([A-Za-z0-9_-]{1,64})' }) + '$')
+  let source = pattern.replace(/:([a-zA-Z]+)/g, (_, k) => { keys.push(k); return '([A-Za-z0-9_-]{1,64})' })
+  if (source.endsWith('/*')) { source = source.slice(0, -2) + '(/.*)'; keys.push('rest') }
+  const rx = new RegExp('^' + source + '$')
   return { method, rx, keys, handler, cors }
 })
+
+// /m/<módulo>/<resto>: valida token y permiso del módulo y delega en su API.
+async function moduleApi(request, env, { module: moduleKey, rest }) {
+  const api = MODULE_APIS[moduleKey]
+  if (!api) throw new HttpError(404, 'Ruta no encontrada')
+  const m = (request.headers.get('Authorization') || '').match(/^Bearer\s+(\S+)$/i)
+  if (!m) throw new HttpError(401, 'Abrí este módulo desde el launcher')
+  const access = await checkModuleToken(env, m[1])
+  if (!access) throw new HttpError(401, 'La sesión del módulo venció. Volvé a abrirlo desde el launcher.')
+  if (!access.scope.some(k => api.accessKeys.includes(k))) throw new HttpError(403, 'Esta sesión es de otro módulo. Abrilo desde el launcher.')
+  if (!access.usable.some(u => api.accessKeys.includes(u.key))) throw new HttpError(403, 'No tenés permiso para este módulo')
+  return api.handle(request, env, access, rest)
+}
 
 function serveClient(request, env) {
   return new Response(CLIENT_JS, {
@@ -58,11 +90,13 @@ function serveClient(request, env) {
 }
 
 // CORS de rutas de datos: el origen de la URL configurada para el módulo.
-async function moduleOrigin(env, moduleKey) {
+async function moduleOrigin(env, moduleKey, requestOrigin) {
   if (!moduleKey) return null
+  const keys = moduleScope(moduleKey)
   try {
-    const row = await env.DB.prepare('SELECT url FROM modules WHERE key = ?').bind(moduleKey).first()
-    return row?.url ? new URL(row.url).origin : null
+    const { results } = await env.DB.prepare(`SELECT url FROM modules WHERE key IN (${keys.map(() => '?').join(', ')})`).bind(...keys).all()
+    const origins = results.map(r => { try { return new URL(r.url).origin } catch { return null } }).filter(Boolean)
+    return origins.find(o => o === requestOrigin) || origins[0] || null
   } catch {
     return null
   }
@@ -73,7 +107,7 @@ async function corsFor(request, env, found) {
   if (kind === 'open') return corsHeaders(request, env, true)
   if (kind === 'module') {
     const key = found.params?.module || found.path?.split('/')[2]
-    return corsHeaders(request, env, false, await moduleOrigin(env, key))
+    return corsHeaders(request, env, false, await moduleOrigin(env, key, request.headers.get('Origin')))
   }
   return corsHeaders(request, env, false)
 }
@@ -84,7 +118,7 @@ function match(method, path) {
     const m = path.match(r.rx)
     if (!m) continue
     pathMatched = r
-    if (r.method !== method) continue
+    if (r.method !== method && r.method !== '*') continue
     return { route: r, params: Object.fromEntries(r.keys.map((k, i) => [k, m[i + 1]])), path }
   }
   return pathMatched ? { route: pathMatched, params: null, wrongMethod: true, path } : null

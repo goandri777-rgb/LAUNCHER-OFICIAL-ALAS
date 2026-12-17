@@ -1,5 +1,5 @@
 {
-  "buildCommand": "node build-config.js",
+  "buildCommand": "",
   "outputDirectory": ".",
   "installCommand": ""
 }

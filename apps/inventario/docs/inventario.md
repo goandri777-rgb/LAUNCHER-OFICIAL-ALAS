@@ -24,19 +24,18 @@ Línea (SAP): PENDIENTE ─► CARGADO (caso CECO) ─► BAJA
 index.html          Shell: sidebar ALAS + topbar (INVENTARIO + búsqueda) + vistas
 style.css           Estilos: menú de cards, tabla por fecha, badges, modales, reporte
 app.js              Routing, wizard, carga SAP, baja, auditoría, reporte (Outlook/print/PDF)
-inventario-api.js   Capa de datos — Supabase o fallback localStorage (modo DEMO)
+inventario-api.js   Capa de datos — window.Alas.db (alas-api + D1) o localStorage (modo DEMO)
 casos-ceco.js       Casos CECO (22) + diccionario + catálogo demo (de CECO INVENTARIO.xlsx)
-schema.sql          Tablas + RLS + seeds (correr en el Supabase dedicado)
-supabase-config.js  Credenciales — mientras sean placeholder, corre en modo DEMO
+supabase-config.js  window.__inventarioDB = window.Alas.db (sin plataforma → modo DEMO)
 CECO INVENTARIO.xlsx Fuente de los casos (referencia)
-+ canónicos ALAS: alas-transition.js, alas-auth-client.js, ui-protection.js, icon-192.png…
++ canónicos ALAS: alas-transition.js, alas-client.js (de alas-api), ui-protection.js, icon-192.png…
 ```
 
-## Modo DEMO vs Supabase
+## Datos
 
-Sin credenciales en `supabase-config.js`, el módulo corre en **modo demo** (datos en
-`localStorage`, catálogo demo) para poder ver y probar toda la UI. Al pegar la URL + anon key
-del proyecto Supabase dedicado y correr `schema.sql`, pasa a modo real automáticamente.
+Tablas en la D1 `alas-calendario` (services/alas-api/migrations-calendario), expuestas por
+`services/alas-api/src/data/modules/calendario.js`. Sin `window.Alas` el módulo corre en **modo demo**
+(datos en `localStorage`, catálogo demo).
 
 ## Probar en local
 
@@ -47,7 +46,4 @@ Redirige al Launcher si no hay sesión SSO. Para el flujo real, abrir **desde el
 
 ## Pendientes
 
-- [ ] Cargar el catálogo real de mercaderías en Supabase (estructura la define el usuario)
-- [ ] Crear proyecto Supabase dedicado + completar `supabase-config.js` + correr `schema.sql`
-- [ ] Repo GitHub propio + deploy Vercel + registrar módulo en la tabla `modules` del Launcher
-- [ ] Verificar checklist de `logistic-launcher/docs/standards.md` §12
+- [ ] Importar el catálogo real de mercaderías y los usos internos a D1

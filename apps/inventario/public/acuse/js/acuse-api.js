@@ -1,30 +1,27 @@
 /* ============================================================================
- * acuse-api.js — Adaptador AcuseAPI → Supabase (reemplaza el cliente HTTP /api)
+ * acuse-api.js — Adaptador AcuseAPI → plataforma ALAS (window.Alas.db)
  * ----------------------------------------------------------------------------
  * El frontend de ACUSE llama a window.AcuseAPI.{get,post,put,patch,delete}
- * contra rutas /api/*. Este adaptador enruta esas rutas a Supabase (supabase-js)
- * devolviendo EXACTAMENTE las mismas formas que el backend Node/MySQL original,
- * mapeando el schema snake_case de Supabase a los nombres del contrato.
+ * contra rutas /api/*. Este adaptador enruta esas rutas a window.Alas.db
+ * (alas-client.js, misma forma que supabase-js, base D1 alas-calendario)
+ * devolviendo EXACTAMENTE las mismas formas que el backend Node/MySQL original.
  *
- * Config (la pasa el apartado React por query string del iframe):
- *   ?sb=<SUPABASE_URL>&key=<ANON_KEY>&user=<Nombre Usuario>
- * La anon key es pública por diseño (RLS anon). El gate real es el SSO ALAS.
+ * La sesión la maneja alas-client.js (cargado antes en el <head>): el token del
+ * módulo se comparte con la app React por localStorage (mismo origen).
+ * Query opcional del iframe: ?embed=1&user=<Nombre> (solo para mostrar).
  * ========================================================================== */
 (function () {
   'use strict';
 
   var P = new URLSearchParams(location.search);
-  function storedCfg() { try { return JSON.parse(sessionStorage.getItem('acuse.cfg') || '{}'); } catch (_) { return {}; } }
-  function lsUser() { try { return (JSON.parse(localStorage.getItem('alas.current_user') || '{}').name) || ''; } catch (_) { return ''; } }
-  var _s = storedCfg();
-  // La config llega por query del iframe la 1ª vez y se persiste para que
-  // sobreviva a la navegación interna del ACUSE (mismo origen, misma pestaña).
-  var CFG = {
-    url: P.get('sb') || _s.url || '',
-    key: P.get('key') || _s.key || '',
-    user: P.get('user') || _s.user || lsUser() || 'Operador General'
-  };
-  try { sessionStorage.setItem('acuse.cfg', JSON.stringify(CFG)); } catch (_) {}
+  function sessionUser() {
+    try { var u = window.Alas && window.Alas.user(); if (u && u.name) return u.name; } catch (_) {}
+    try { return (JSON.parse(localStorage.getItem('alas.current_user') || '{}').name) || ''; } catch (_) { return ''; }
+  }
+  // El usuario que se guarda en historial/log lo fija el servidor con el token;
+  // éste es solo el valor de respaldo que viaja en el cuerpo.
+  var CFG = { user: P.get('user') || sessionUser() || 'Operador General' };
+  try { sessionStorage.removeItem('acuse.cfg'); } catch (_) {}
 
   /* ── Modo embed: oculta el sidebar propio del ACUSE y deja que el apartado
         (React) controle la navegación por postMessage. El main sidebar del shell
@@ -55,33 +52,15 @@
     });
   }
 
+  // Cliente de datos: window.Alas.db, una vez lista la sesión del módulo.
   var _clientPromise = null;
-  function loadSupabase() {
-    return new Promise(function (res, rej) {
-      if (window.supabase && window.supabase.createClient) return res();
-      var s = document.createElement('script');
-      var timeout = setTimeout(fail, 12000);
-      function fail() {
-        clearTimeout(timeout);
-        s.onload = s.onerror = null;
-        s.remove();
-        rej(new Error('No se pudo conectar. Volve a intentar.'));
-      }
-      s.src = '/acuse/vendor/supabase.js';
-      s.onload = function () {
-        if (!window.supabase || !window.supabase.createClient) return fail();
-        clearTimeout(timeout); res();
-      };
-      s.onerror = fail;
-      document.head.appendChild(s);
-    });
-  }
   function sb() {
     if (_clientPromise) return _clientPromise;
     _clientPromise = (async function () {
-      if (!CFG.url || !CFG.key) return null;
-      await loadSupabase();
-      return window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: false } });
+      if (!window.Alas || !window.Alas.db) return null;
+      var ok = await window.Alas.ready;
+      if (!ok) throw httpError(401, 'Sin sesión del módulo. Abrilo desde el launcher.');
+      return window.Alas.db;
     })().catch(function (error) { _clientPromise = null; throw error; });
     return _clientPromise;
   }
@@ -110,7 +89,7 @@
 
   /* ── Utilidades ─────────────────────────────────────────────────────────── */
   function httpError(status, message) { var e = new Error(message || ('Error HTTP ' + status)); e.status = status; return e; }
-  function noConfig() { return httpError(503, 'Configurá el Supabase de Acuses (VITE_ACUSE_SUPABASE_*).'); }
+  function noConfig() { return httpError(503, 'No cargó la plataforma ALAS (alas-client.js). Recargá la página.'); }
 
   function normEstado(v) {
     var n = String(v == null ? '' : v).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/_/g, ' ').toLowerCase().trim();
@@ -256,7 +235,7 @@
       throw httpError(400, result.error.message);
     }
     var saved = Array.isArray(result.data) ? result.data[0] : result.data;
-    if (!saved || !saved.id) throw httpError(500, 'Supabase no devolvió el acuse guardado.');
+    if (!saved || !saved.id) throw httpError(500, 'El servidor no devolvió el acuse guardado.');
     return getAcuseFull(client, saved.id);
   }
 
@@ -418,7 +397,7 @@
     });
     if (r.error) throw httpError(400, r.error.message);
     var c = Array.isArray(r.data) ? r.data[0] : r.data;
-    if (!c) throw httpError(500, 'Supabase no devolvió el cliente creado.');
+    if (!c) throw httpError(500, 'El servidor no devolvió el cliente creado.');
     return { Cod_Cliente: c.cod_cliente, Nom_Cliente: c.nombre, Ruc_Cliente: c.ruc, Direc_Cliente: c.direccion, Ciudad_Cliente: c.ciudad, Zona_Cliente: c.zona, Telefono_Cliente: c.telefono };
   }
   async function catArticulos(client, q) {
@@ -440,7 +419,7 @@
     });
     if (r.error) throw httpError(400, r.error.message);
     var a = Array.isArray(r.data) ? r.data[0] : r.data;
-    if (!a) throw httpError(500, 'Supabase no devolvió la mercadería creada.');
+    if (!a) throw httpError(500, 'El servidor no devolvió la mercadería creada.');
     return { Material_SAP: a.material, Descr_SAP: a.descripcion, UM_SAP: a.um, Status_SAP: a.status };
   }
 

@@ -18,7 +18,10 @@
 
   var script = document.currentScript;
   var API = new URL(script.src).origin;
-  var MODULE = (script.dataset.module || '').trim();
+  // data-module admite una lista ("inventario,calendario"): una misma app que se
+  // abre desde varios botones del launcher usa la clave que el usuario tenga.
+  var MODULES = (script.dataset.module || '').split(',').map(function (m) { return m.trim(); }).filter(Boolean);
+  var MODULE = MODULES[0] || '';
   var LAUNCHER = (script.dataset.launcher || '').trim();
   var LAUNCHER_ORIGIN = LAUNCHER ? new URL(LAUNCHER).origin : null;
   var STORE_KEY = 'alas.module.' + MODULE;
@@ -41,6 +44,9 @@
   }
   function save(token, payload) {
     state = { token: token, payload: payload };
+    var perms = (payload && payload.permissions) || [];
+    MODULE = MODULES.filter(function (m) { return perms.indexOf(m) !== -1; })[0] || MODULES[0] || '';
+    if (window.Alas) window.Alas.module = MODULE;
     try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
     exposeLegacy(payload);
     schedule();
@@ -133,7 +139,7 @@
         });
       }
       window.addEventListener('message', onMessage);
-      window.parent.postMessage({ type: 'alas-module:need-token', module: MODULE }, LAUNCHER_ORIGIN);
+      window.parent.postMessage({ type: 'alas-module:need-token', module: MODULES }, LAUNCHER_ORIGIN);
       setTimeout(function () {
         if (!finished) { window.removeEventListener('message', onMessage); resolve(false); }
       }, 10000);
@@ -203,16 +209,48 @@
   /* ── Alas.db: subconjunto de supabase-js ────────────────────── */
   function err(message, status, code) { return { message: message, status: status || 0, code: code || null, details: null, hint: null }; }
 
+  // Separa por comas fuera de paréntesis: "a.eq.1,b.in.(x,y)" → 2 partes.
+  function splitTop(s) {
+    var out = [], depth = 0, cur = '';
+    for (var i = 0; i < s.length; i++) {
+      var ch = s[i];
+      if (ch === '(') depth++;
+      if (ch === ')') depth--;
+      if (ch === ',' && depth === 0) { out.push(cur); cur = ''; } else cur += ch;
+    }
+    out.push(cur);
+    return out.map(function (x) { return x.trim(); }).filter(Boolean);
+  }
+  // "(a,b,c)" o "a,b" o array → array de valores (quita comillas dobles).
+  function listOf(v) {
+    if (Array.isArray(v)) return v;
+    return splitTop(String(v).replace(/^\(/, '').replace(/\)$/, '')).map(function (x) { return x.replace(/^"(.*)"$/, '$1'); });
+  }
+  function scalar(op, v) {
+    if (op === 'like' || op === 'ilike') return String(v).replace(/\*/g, '%');
+    if (op === 'is') return v === 'null' ? null : v === 'true' ? true : v === 'false' ? false : v;
+    return v;
+  }
   function parseOr(expr) {
-    // "col.op.valor,col.op.valor" (sintaxis PostgREST). like/ilike: * → %
-    return String(expr).split(',').map(function (part) {
-      var m = part.trim().match(/^([a-zA-Z0-9_]+)\.(eq|neq|gt|gte|lt|lte|like|ilike|is)\.(.*)$/);
+    // Sintaxis PostgREST: "col.op.valor,col.not.op.valor,col.in.(a,b)". like/ilike: * → %
+    return splitTop(String(expr)).map(function (part) {
+      var m = part.match(/^([a-zA-Z0-9_]+)\.(not\.)?(eq|neq|gt|gte|lt|lte|like|ilike|is|in)\.(.*)$/);
       if (!m) throw new Error('Filtro or no soportado: ' + part);
-      var v = m[3];
-      if (m[2] === 'like' || m[2] === 'ilike') v = v.replace(/\*/g, '%');
-      if (m[2] === 'is') v = v === 'null' ? null : v === 'true' ? true : v === 'false' ? false : v;
-      return { col: m[1], op: m[2], value: v };
+      return notFilter(m[1], m[3], m[3] === 'in' ? listOf(m[4]) : scalar(m[3], m[4]), !!m[2]);
     });
+  }
+  function notFilter(col, op, value, negate) {
+    if (!negate) return { col: col, op: op, value: op === 'in' ? listOf(value) : value };
+    if (op === 'is') return { col: col, op: 'not_is', value: value };
+    if (op === 'in') return { col: col, op: 'not_in', value: listOf(value) };
+    if (op === 'eq') return { col: col, op: 'neq', value: value };
+    if (op === 'neq') return { col: col, op: 'eq', value: value };
+    if (op === 'like' || op === 'ilike') return { col: col, op: 'not_' + op, value: scalar(op, value) };
+    if (op === 'gt') return { col: col, op: 'lte', value: value };
+    if (op === 'gte') return { col: col, op: 'lt', value: value };
+    if (op === 'lt') return { col: col, op: 'gte', value: value };
+    if (op === 'lte') return { col: col, op: 'gt', value: value };
+    throw new Error('not() no soporta ' + op);
   }
 
   function Query(table) {
@@ -221,8 +259,10 @@
     this.mode = null; // 'single' | 'maybeSingle'
   }
   var Q = Query.prototype;
-  Q.select = function (cols) {
-    this.body.columns = cols || '*';
+  Q.select = function (cols, opts) {
+    this.body.columns = (cols || '*').replace(/\s+/g, ' ');
+    if (opts && opts.count) this.body.count = opts.count;
+    if (opts && opts.head) this.body.head = true;
     if (this.body.op !== 'select') this.body.returning = true;
     return this;
   };
@@ -235,26 +275,33 @@
   };
   Q.update = function (values) { this.body.op = 'update'; this.body.values = values; return this; };
   Q['delete'] = function () { this.body.op = 'delete'; return this; };
-  ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'like', 'ilike', 'is'].forEach(function (op) {
+  ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'is'].forEach(function (op) {
     Q[op] = function (col, value) { this.body.filters.push({ col: col, op: op, value: value }); return this; };
+  });
+  ['like', 'ilike'].forEach(function (op) {
+    Q[op] = function (col, value) { this.body.filters.push({ col: col, op: op, value: scalar(op, value) }); return this; };
   });
   Q['in'] = function (col, values) { this.body.filters.push({ col: col, op: 'in', value: Array.from(values || []) }); return this; };
   Q.match = function (obj) { for (var k in obj) this.eq(k, obj[k]); return this; };
-  Q.not = function (col, op, value) {
-    if (op === 'is' && value === null) { this.body.filters.push({ col: col, op: 'not_is', value: null }); return this; }
-    throw new Error('not() solo soporta is.null');
+  Q.not = function (col, op, value) { this.body.filters.push(notFilter(col, op, value, true)); return this; };
+  Q.filter = function (col, op, value) {
+    var neg = /^not\./.test(op);
+    this.body.filters.push(notFilter(col, op.replace(/^not\./, ''), op.replace(/^not\./, '') === 'in' ? listOf(value) : scalar(op.replace(/^not\./, ''), value), neg));
+    return this;
   };
   Q.or = function (expr) { this.body.filters.push({ or: parseOr(expr) }); return this; };
   Q.order = function (col, opts) {
     var self = this;
     String(col).split(',').forEach(function (c) {
       c = c.trim(); if (!c) return;
-      var desc = /\.desc$/.test(c);
-      c = c.replace(/\.(asc|desc)$/, '');
+      var parts = c.split('.');
+      var name = parts.shift();
+      var desc = parts.indexOf('desc') !== -1;
+      var nulls = parts.indexOf('nullsfirst') !== -1 ? true : parts.indexOf('nullslast') !== -1 ? false : undefined;
       self.body.order.push({
-        col: c,
+        col: name,
         ascending: opts && opts.ascending === false ? false : !desc,
-        nullsFirst: opts && typeof opts.nullsFirst === 'boolean' ? opts.nullsFirst : undefined,
+        nullsFirst: opts && typeof opts.nullsFirst === 'boolean' ? opts.nullsFirst : nulls,
       });
     });
     return this;
@@ -263,45 +310,168 @@
   Q.range = function (from, to) { this.body.offset = from; this.body.limit = to - from + 1; return this; };
   Q.single = function () { this.mode = 'single'; return this; };
   Q.maybeSingle = function () { this.mode = 'maybeSingle'; return this; };
+  Q.abortSignal = function () { return this; };
+  Q.returns = function () { return this; };
+  Q.throwOnError = function () { this.throws = true; return this; };
 
-  Q.execute = function () {
-    var self = this;
-    var path = '/data/' + encodeURIComponent(MODULE) + '/' + encodeURIComponent(self.table);
-    var send = function (token) { return post(path, self.body, token); };
+  // Llamada autenticada del módulo: token vigente y, ante un 401, un reintento
+  // con un token nuevo pedido al launcher (token revocado o vencido).
+  function withToken(send) {
     return usableToken().then(function (token) {
       if (!token) return { status: 401, data: { ok: false, reason: 'Sin sesión del módulo. Abrilo desde el launcher.' } };
       return send(token).then(function (r) {
         if (r.status !== 401) return r;
-        // Token revocado o vencido: un reintento con uno nuevo del launcher.
         clear();
         return askLauncher().then(function (ok) { return ok ? send(state.token) : r; });
       });
     }).then(function (r) {
       if (r.status === 401 && !state.token) showNoSession();
-      if (!r.data || r.data.ok === false || r.status >= 400 || r.status === 0) {
-        return { data: null, error: err((r.data && r.data.reason) || ('Error ' + r.status), r.status), status: r.status };
-      }
+      return r;
+    });
+  }
+  function callModule(path, body) {
+    return withToken(function (token) { return post(path, body, token); });
+  }
+  function failed(r) { return !r.data || r.data.ok === false || r.status >= 400 || r.status === 0; }
+  function failure(r) {
+    var d = r.data || {};
+    return { data: null, error: err(d.reason || ('Error ' + r.status), r.status, d.code), status: r.status, count: null };
+  }
+
+  Q.execute = function () {
+    var self = this;
+    var path = '/data/' + encodeURIComponent(MODULE) + '/' + encodeURIComponent(self.table);
+    return callModule(path, self.body).then(function (r) {
+      if (failed(r)) return failure(r);
+      var count = r.data.count === undefined ? null : r.data.count;
       var rows = r.data.data;
       if (self.mode && Array.isArray(rows)) {
         if (rows.length > 1 || (self.mode === 'single' && rows.length === 0)) {
-          return { data: null, error: err('Se esperaba una sola fila y llegaron ' + rows.length, 406, 'PGRST116'), status: 406 };
+          return { data: null, error: err('Se esperaba una sola fila y llegaron ' + rows.length, 406, 'PGRST116'), status: 406, count: count };
         }
         rows = rows.length ? rows[0] : null;
       }
-      return { data: rows, error: null, status: r.status };
+      return { data: rows, error: null, status: r.status, count: count };
+    }).then(function (res) {
+      if (self.throws && res.error) throw res.error;
+      return res;
     });
   };
   Q.then = function (onOk, onErr) { return this.execute().then(onOk, onErr); };
   Q['catch'] = function (onErr) { return this.execute()['catch'](onErr); };
+  Q['finally'] = function (fn) { return this.execute()['finally'](fn); };
+
+  /* ── Canales: "tiempo real" por consulta periódica de versiones ──
+     channel(x).on('postgres_changes', { event, table }, cb).subscribe()
+     llama cb cuando otra persona (o esta) cambia la tabla. El payload no trae
+     la fila: las pantallas que la necesitan vuelven a consultar.          */
+  var POLL_MS = 10000;
+  function Channel(name) { this.name = name; this.handlers = []; this.timer = null; this.versions = {}; this.onVis = null; }
+  Channel.prototype.on = function (type, filter, cb) {
+    if (type === 'postgres_changes' && filter && filter.table && typeof cb === 'function') {
+      this.handlers.push({ table: filter.table, event: String(filter.event || '*').toUpperCase(), cb: cb });
+    }
+    return this;
+  };
+  Channel.prototype.poll = function () {
+    var self = this;
+    if (document.visibilityState === 'hidden') return;
+    var tables = this.handlers.map(function (h) { return h.table; }).filter(function (t, i, a) { return a.indexOf(t) === i; });
+    tables.forEach(function (table) {
+      callModule('/data/' + encodeURIComponent(MODULE) + '/' + encodeURIComponent(table), { op: 'version' }).then(function (r) {
+        if (failed(r)) return;
+        var v = r.data.data && r.data.data.version;
+        var prev = self.versions[table];
+        self.versions[table] = v;
+        if (prev === undefined || prev === v) return;
+        self.handlers.forEach(function (h) {
+          if (h.table !== table) return;
+          try {
+            h.cb({ eventType: h.event === '*' ? 'UPDATE' : h.event, schema: 'public', table: table, new: {}, old: {}, commit_timestamp: new Date().toISOString(), errors: null });
+          } catch (e) { console.error('[ALAS] canal ' + self.name, e); }
+        });
+      });
+    });
+  };
+  Channel.prototype.subscribe = function (statusCb) {
+    var self = this;
+    if (!this.timer) {
+      this.poll();
+      this.timer = setInterval(function () { self.poll(); }, POLL_MS);
+      this.onVis = function () { if (document.visibilityState === 'visible') self.poll(); };
+      document.addEventListener('visibilitychange', this.onVis);
+    }
+    if (typeof statusCb === 'function') setTimeout(function () { statusCb('SUBSCRIBED'); }, 0);
+    return this;
+  };
+  Channel.prototype.unsubscribe = function () {
+    clearInterval(this.timer); this.timer = null;
+    if (this.onVis) document.removeEventListener('visibilitychange', this.onVis);
+    channels = channels.filter(function (c) { return c !== this; }, this);
+    return Promise.resolve('ok');
+  };
+  var channels = [];
+
+  /* ── Archivos: storage.from(bucket) ─────────────────────────── */
+  function filePath(bucket, path) {
+    return '/files/' + encodeURIComponent(MODULE) + '/' + encodeURIComponent(bucket) + '/' + String(path).split('/').map(encodeURIComponent).join('/');
+  }
+  function Bucket(name) { this.name = name; }
+  Bucket.prototype.upload = function (path, file, opts) {
+    var p = filePath(this.name, path);
+    var type = (opts && opts.contentType) || (file && file.type) || 'application/octet-stream';
+    return withToken(function (token) {
+      var headers = { Authorization: 'Bearer ' + token, 'Content-Type': type };
+      if (opts && opts.upsert) headers['x-upsert'] = 'true';
+      return fetch(API + p, { method: 'POST', headers: headers, body: file }).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (data) { return { status: res.status, data: data }; });
+      }).catch(function () { return { status: 0, data: { ok: false, reason: 'Sin conexión con el servidor' } }; });
+    }).then(function (r) { return failed(r) ? failure(r) : { data: r.data.data, error: null }; });
+  };
+  Bucket.prototype.getPublicUrl = function (path) { return { data: { publicUrl: API + filePath(this.name, path) } }; };
+  Bucket.prototype.createSignedUrl = function (path) { return Promise.resolve({ data: { signedUrl: API + filePath(this.name, path) }, error: null }); };
+  Bucket.prototype.download = function (path) {
+    return fetch(API + filePath(this.name, path)).then(function (res) {
+      if (!res.ok) return { data: null, error: err('No se pudo descargar el archivo', res.status) };
+      return res.blob().then(function (b) { return { data: b, error: null }; });
+    }).catch(function () { return { data: null, error: err('Sin conexión con el servidor', 0) }; });
+  };
+  Bucket.prototype.remove = function (paths) {
+    var self = this;
+    return Promise.all((paths || []).map(function (path) {
+      return withToken(function (token) {
+        return fetch(API + filePath(self.name, path), { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } })
+          .then(function (res) { return res.json().catch(function () { return {}; }).then(function (data) { return { status: res.status, data: data }; }); })
+          .catch(function () { return { status: 0, data: { ok: false, reason: 'Sin conexión con el servidor' } }; });
+      });
+    })).then(function (rs) {
+      var bad = rs.filter(failed)[0];
+      return bad ? failure(bad) : { data: (paths || []).map(function (p) { return { name: p }; }), error: null };
+    });
+  };
 
   var db = {
     from: function (table) { return new Query(table); },
-    rpc: function () { return Promise.resolve({ data: null, error: err('rpc no disponible en alas-api', 501) }); },
-    channel: function () {
-      var ch = { on: function () { return ch; }, subscribe: function () { return ch; }, unsubscribe: function () {} };
-      return ch;
+    // Funciones propias del módulo (ver rpc en services/alas-api/src/data/modules).
+    rpc: function (fn, args) {
+      var path = '/rpc/' + encodeURIComponent(MODULE) + '/' + encodeURIComponent(fn);
+      return callModule(path, { args: args || {} }).then(function (r) {
+        if (failed(r)) return failure(r);
+        return { data: r.data.data, error: null, status: r.status };
+      });
     },
-    removeChannel: function () {},
+    channel: function (name) { var ch = new Channel(name); channels.push(ch); return ch; },
+    removeChannel: function (ch) { return ch && ch.unsubscribe ? ch.unsubscribe() : Promise.resolve('ok'); },
+    removeAllChannels: function () { return Promise.all(channels.slice().map(function (c) { return c.unsubscribe(); })); },
+    getChannels: function () { return channels.slice(); },
+    storage: { from: function (bucket) { return new Bucket(bucket); } },
+    // Compatibilidad: la sesión la maneja el launcher.
+    auth: {
+      getSession: function () { return Promise.resolve({ data: { session: null }, error: null }); },
+      getUser: function () { return Promise.resolve({ data: { user: null }, error: null }); },
+      onAuthStateChange: function () { return { data: { subscription: { unsubscribe: function () {} } } }; },
+      signOut: function () { clear(); return Promise.resolve({ error: null }); },
+    },
   };
 
   window.Alas = {
@@ -311,6 +481,20 @@
     db: db,
     user: function () { return state.payload; },
     token: usableToken,
+    // API propia del módulo (/m/<módulo>/...): fetch con token y reintento.
+    api: function (path, options) {
+      options = options || {};
+      return withToken(function (token) {
+        var headers = Object.assign({ Authorization: 'Bearer ' + token }, options.headers || {});
+        if (options.body !== undefined && typeof options.body !== 'string' && !(options.body instanceof Blob)) {
+          headers['Content-Type'] = 'application/json';
+          options = Object.assign({}, options, { body: JSON.stringify(options.body) });
+        }
+        return fetch(API + path, Object.assign({}, options, { headers: headers })).then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (data) { return { status: res.status, data: data, ok: res.ok }; });
+        }).catch(function () { return { status: 0, ok: false, data: { ok: false, reason: 'Sin conexión con el servidor' } }; });
+      });
+    },
     logout: function () { clear(); goLauncher(); },
   };
 })();

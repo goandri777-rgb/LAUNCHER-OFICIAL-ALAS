@@ -1,7 +1,7 @@
 import type { Incident } from '@/types';
 
 /**
- * Datos de demostración para desarrollar la UI antes de conectar Supabase.
+ * Datos de demostración para desarrollar la UI sin conexión con el servidor.
  * Se elimina cuando entren los servicios reales. NO usar en producción.
  */
 const now = Date.now();

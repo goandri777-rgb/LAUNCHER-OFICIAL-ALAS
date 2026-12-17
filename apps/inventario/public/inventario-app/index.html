@@ -23,7 +23,8 @@
   <!-- ── SSO + Transición (SIN defer — antes del primer paint) ── -->
   <script src="alas-transition.js"></script>
   <script src="alas-sso-config.js"></script>
-  <script src="alas-auth-client.js"></script>
+  <!-- Plataforma ALAS: sesión del launcher + datos (window.Alas). Comparte el token con la app React. -->
+  <script src="https://alas-api.alas-api.workers.dev/client/alas-client.js" data-module="inventario,calendario" data-launcher="https://launcher-oficial-alas.vercel.app"></script>
   <script src="ui-protection.js" defer></script>
 </head>
 <body>
@@ -121,13 +122,12 @@
     }, 30000);
     function alasGoToLauncher(e) {
       if (e) e.preventDefault();
-      var url = (window.ALAS_SSO_CONFIG && window.ALAS_SSO_CONFIG.launcherUrl) ? window.ALAS_SSO_CONFIG.launcherUrl : 'https://launcher-tawny.vercel.app';
+      var url = (window.ALAS_SSO_CONFIG && window.ALAS_SSO_CONFIG.launcherUrl) ? window.ALAS_SSO_CONFIG.launcherUrl : 'https://launcher-oficial-alas.vercel.app';
       if (window.ALASTransition) ALASTransition.exitToLauncher(url); else window.location.href = url;
     }
   </script>
 
-  <!-- ── Supabase + datos + app (orden importa) ────────── -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+  <!-- ── Datos + app (orden importa) ────────── -->
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="supabase-config.js"></script>

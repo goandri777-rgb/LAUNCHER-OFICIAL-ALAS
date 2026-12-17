@@ -87,8 +87,8 @@ export async function deleteTarea(id: number): Promise<void> {
  * (18 tareas = 18 requests paralelos sobre datos móviles, todos los fallos
  * silenciados con `.catch(() => {})`).
  *
- * Usa la RPC `reorder_tareas` (ver db/calendario_orden_fix.sql). Si todavía no
- * está creada en Supabase, cae a los PATCH individuales para no romper nada,
+ * Usa la RPC `reorder_tareas` (registro de alas-api, una transacción). Si no
+ * está disponible (42883 / PGRST202), cae a los PATCH individuales,
  * pero ahora sí propaga el error.
  */
 export async function reorderTareas(items: { id: number; orden: number }[]): Promise<void> {
@@ -106,11 +106,11 @@ export async function reorderTareas(items: { id: number; orden: number }[]): Pro
   });
   if (!error) return;
 
-  // 42883 = la función no existe todavía en este proyecto Supabase.
-  const missingRpc = error.code === '42883' || /function .*reorder_tareas/i.test(error.message ?? '');
+  // 42883 (Postgres) o PGRST202 = la función no existe en el servidor.
+  const missingRpc = error.code === '42883' || error.code === 'PGRST202' || /function .*reorder_tareas/i.test(error.message ?? '');
   if (!missingRpc) throw error;
 
-  console.warn('[calendario] reorder_tareas no está creada; usando PATCH por fila. Correr db/calendario_orden_fix.sql');
+  console.warn('[calendario] reorder_tareas no disponible; usando PATCH por fila.');
   const results = await Promise.allSettled(
     items.map((i) => sb.from('tareas').update({ orden: i.orden }).eq('id', i.id)),
   );
@@ -119,8 +119,8 @@ export async function reorderTareas(items: { id: number; orden: number }[]): Pro
 }
 
 /**
- * Escucha cambios en vivo. El schema ya publicaba la tabla en `supabase_realtime`
- * (db/calendario_schema.sql) pero nadie se suscribía: dos operarios con dos
+ * Escucha cambios en vivo. alas-client.js lo emula consultando cada 10 s la
+ * versión de la tabla (tareas es "live" en el registro): dos operarios con dos
  * teléfonos no se veían entre sí.
  *
  * Devuelve la función para cortar la suscripción.

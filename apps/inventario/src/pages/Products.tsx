@@ -89,7 +89,7 @@ export function Products() {
             message={
               debounced
                 ? `Ningún producto coincide con "${debounced}".`
-                : 'Importá db/products.csv en la tabla products (Supabase → Table Editor).'
+                : 'Todavía no hay productos cargados en la base.'
             }
           />
         )}
@@ -97,7 +97,7 @@ export function Products() {
 
       <div className="flex items-center justify-between mt-3">
         <span className="text-2xs font-semibold text-ink-3">
-          {live ? 'Datos en vivo · Supabase' : 'Vista previa · datos de ejemplo (importá db/products.csv)'}
+          {live ? 'Datos en vivo' : 'Vista previa · datos de ejemplo (importá db/products.csv)'}
         </span>
         {totalPages > 1 && (
           <div className="flex items-center gap-2">

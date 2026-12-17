@@ -14,7 +14,7 @@ export interface IncidentFilters {
 export interface ListResult {
   rows: Incident[];
   total: number;
-  /** true si los datos vienen de Supabase; false si es el fallback mock. */
+  /** true si los datos vienen del servidor; false si es el fallback mock. */
   live: boolean;
 }
 
@@ -77,7 +77,7 @@ function applyMockFilters(rows: Incident[], f: IncidentFilters): Incident[] {
 }
 
 /**
- * Lista incidencias con paginación server-side. Usa Supabase cuando está
+ * Lista incidencias con paginación server-side. Usa el servidor cuando está
  * disponible; si las tablas aún no existen (o no hay config) cae a datos mock
  * para poder desarrollar la UI.
  */
@@ -125,9 +125,9 @@ export async function listIncidents(
 
       const { data, error, count } = await query;
       if (error) throw error;
-      return { rows: (data ?? []).map((r) => mapRow(r as unknown as Record<string, unknown>)), total: count ?? 0, live: true };
+      return { rows: (data ?? []).map((r: unknown) => mapRow(r as unknown as Record<string, unknown>)), total: count ?? 0, live: true };
     } catch (err) {
-      console.warn('[incidents] Supabase no disponible, usando mock:', (err as Error).message);
+      console.warn('[incidents] servidor no disponible, usando mock:', (err as Error).message);
     }
   }
 
@@ -181,7 +181,7 @@ export interface NewIncidentPayload {
 /** Crea una incidencia vía RPC atómica (valida permiso + historial + auditoría). */
 export async function createIncident(actorId: string, payload: NewIncidentPayload): Promise<Incident> {
   if (!supabase) {
-    throw new Error('Sin conexión a Supabase. Configurá .env.local y corré db/schema.sql.');
+    throw new Error('Sin conexión con el servidor. Abrí el módulo desde el launcher.');
   }
   const { data, error } = await supabase.rpc('create_incident', {
     p_actor: actorId,

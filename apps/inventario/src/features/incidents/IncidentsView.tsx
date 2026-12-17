@@ -273,7 +273,7 @@ export function IncidentsView({ title, subtitle, fixedStatus }: IncidentsViewPro
       {/* Pie: paginación + origen de datos */}
       <div className="flex items-center justify-between mt-3">
         <span className="text-2xs font-semibold text-ink-3">
-          {live ? 'Datos en vivo · Supabase' : 'Vista previa · datos de ejemplo (corré schema.sql para datos reales)'}
+          {live ? 'Datos en vivo' : 'Vista previa · datos de ejemplo'}
         </span>
         {totalPages > 1 && (
           <div className="flex items-center gap-2">

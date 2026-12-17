@@ -6,6 +6,9 @@ desde que se crea la entrega hasta la 1ª entrega al cliente, en horas hábiles,
 
 ## Cómo regenerarlo
 
+> **Pendiente:** `bajar.js` todavía baja los datos del Supabase viejo. El reporte ya usa alas-api
+> (Cloudflare D1): falta portarlo antes de volver a regenerar.
+
 Desde esta carpeta, con Node 18 o más nuevo:
 
 ```

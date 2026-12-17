@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es">
 <head>
-<script>/* ALAS · sincronización con Supabase (la agrega tools/publicar.mjs) */(function(){try{var P=window.parent;if(P===window||!P.__alasModSync)return;var pr=Storage.prototype,s=pr.setItem;pr.setItem=function(k,v){s.call(this,k,v);if(this===window.localStorage){try{P.__alasModSync(String(k),String(v));}catch(e){}}};}catch(e){}})();</script>
+<script>/* ALAS · sincronización con el servidor (la agrega tools/publicar.mjs) */(function(){try{var P=window.parent;if(P===window||!P.__alasModSync)return;var pr=Storage.prototype,s=pr.setItem;pr.setItem=function(k,v){s.call(this,k,v);if(this===window.localStorage){try{P.__alasModSync(String(k),String(v));}catch(e){}}};}catch(e){}})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Control de Horas FOX · ALAS</title>
@@ -659,7 +659,7 @@ const ICON_TRASH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 
 /* ---------- datos base ---------- */
 const DEF={sal:3044000,dias:26,horas:8,coef:1.553,iva:10,rDia:0,rNoc:30,rExD:50,rExN:100,nIni:"20:00",nFin:"06:00",lim:12,alm:60,almMin:6,plan:1,jm:0};
-const PEOPLE=[]; /* publicado: los operarios vienen de Supabase */
+const PEOPLE=[]; /* publicado: los operarios vienen del servidor */
 const DEF_SHIFTS=[{in:"07:00",out:"15:00"},{in:"07:00",out:"11:00"},{in:"14:00",out:"22:00"},{in:"22:00",out:"06:00"},{in:"20:00",out:"04:00"}];
 const COLS=[["ci","C.I."],["io","Entrada y salida"],["d","Horas diurnas"],["n","Horas nocturnas"],["h","Total de horas"],["p","Jornal por hora"],["pr","Pro rateado"],["sub","Sub total sin IVA"],["iva","IVA"],["t","Total IVA incluido"]];
 

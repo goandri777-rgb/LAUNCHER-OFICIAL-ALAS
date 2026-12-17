@@ -40,7 +40,7 @@ export async function open(request, env) {
   if (!allowed.some(m => m.key === moduleKey)) await deny(403, 'No tenés permiso para abrir este módulo')
   if (!mod.url || !urlIsSafe(mod.url, env)) await deny(503, 'El módulo no tiene una dirección HTTPS configurada')
 
-  const token = await issueModuleToken(env, user, usable)
+  const token = await issueModuleToken(env, user, usable, moduleKey)
   await logAction(env, user.id, 'open_module', mod.id, ip)
   return json(200, { ok: true, url: mod.url, token })
 }
@@ -51,6 +51,7 @@ const publicPayload = (access) => ({
   email: access.user.username,
   role: access.user.role,
   permissions: access.usable.map(m => m.key),
+  module: access.payload.mod,
   iss: SSO_ISSUER,
   aud: SSO_AUDIENCE,
   jti: String(access.payload.jti ?? ''),
@@ -75,7 +76,7 @@ export async function refreshSso(request, env) {
   try { body = await readJson(request) } catch { return json(400, { valid: false }) }
   const access = await checkModuleToken(env, body.token)
   if (!access) return json(200, { valid: false })
-  const token = await issueModuleToken(env, access.user, access.usable)
+  const token = await issueModuleToken(env, access.user, access.usable, access.payload.mod)
   const fresh = await checkModuleToken(env, token)
   return json(200, { valid: true, token, payload: publicPayload(fresh) })
 }

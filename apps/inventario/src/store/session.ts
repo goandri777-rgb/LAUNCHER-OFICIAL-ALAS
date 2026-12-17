@@ -12,9 +12,9 @@ import { ROLE_PERMISSIONS } from '@/config/constants';
 import {
   LAUNCHER_URL,
   MODULE_KEY,
-  clearAlasSession,
   goToLauncher as navigateToLauncher,
   hasModulePermission,
+  logoutAlas,
   mapSsoRole,
   requireAlasSso,
   resolveAlasSession,
@@ -124,9 +124,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<SessionError>(null);
 
   const signOut = useCallback(() => {
-    clearAlasSession();
     installGlobalClient(null, () => navigateToLauncher());
-    navigateToLauncher();
+    logoutAlas();
   }, []);
 
   useEffect(() => {
@@ -141,8 +140,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           setUser(nextUser);
           setSource('launcher');
           setError(hasModulePermission(payload) ? null : 'NO_PERMISSION');
-          // Aprovisiona al usuario del SSO en la tabla local (id = userId del token)
-          // para que las RPC lo reconozcan: sin esta fila toda escritura da 42501.
+          // Aprovisiona al usuario del launcher en la tabla local (id = userId del
+          // token; el rol interno lo calcula el servidor). Las RPC también lo hacen.
           await ensureCurrentUser(nextUser);
           return;
         }
