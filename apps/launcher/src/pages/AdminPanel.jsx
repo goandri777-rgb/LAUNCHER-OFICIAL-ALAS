@@ -515,21 +515,31 @@ function EditUserModal({ user, onClose, onSaved, notify }) {
   const [username, setUsername] = useState(user.username || '')
   const [fullName, setFullName] = useState(user.full_name || '')
   const [role,     setRole]     = useState(user.role     || 'operador')
+  const [password, setPassword] = useState('')
   const [busy,     setBusy]     = useState(false)
   const [err,      setErr]      = useState('')
 
   const save = async () => {
-    setErr(''); setBusy(true)
+    setErr('')
+    if (password && password.length < 8) { setErr('La contraseña nueva debe tener al menos 8 caracteres.'); return }
+    setBusy(true)
     const updates = {}
     const cleanUsername = normalizeUsernameInput(username)
     if (cleanUsername && cleanUsername !== user.username) updates.username = cleanUsername
     if (fullName.trim() && fullName.trim() !== user.full_name) updates.full_name = fullName.trim()
     if (role !== user.role) updates.role = role
-    if (!Object.keys(updates).length) { setBusy(false); onClose(); return }
-    const { error } = await adminApi.editUser(user.id, updates)
+    if (!Object.keys(updates).length && !password) { setBusy(false); onClose(); return }
+    if (Object.keys(updates).length) {
+      const { error } = await adminApi.editUser(user.id, updates)
+      if (error) { setBusy(false); setErr(error.message || 'Error al guardar'); return }
+    }
+    if (password) {
+      // Cambia la contraseña y cierra las sesiones abiertas de ese usuario.
+      const { error } = await adminApi.resetPassword(user.id, password)
+      if (error) { setBusy(false); setErr(error.message || 'No se pudo cambiar la contraseña'); return }
+    }
     setBusy(false)
-    if (error) { setErr(error.message || 'Error al guardar'); return }
-    notify('Usuario actualizado'); onSaved()
+    notify(password ? 'Usuario actualizado · contraseña cambiada' : 'Usuario actualizado'); onSaved()
   }
 
   return (
@@ -551,6 +561,9 @@ function EditUserModal({ user, onClose, onSaved, notify }) {
             >
               {ROLES.map(r=><option key={r} value={r} style={{textTransform:'capitalize'}}>{r === 'proveedor-bg' ? 'Proveedor BG' : r}</option>)}
             </select>
+          </Field>
+          <Field label="Nueva contraseña (opcional)">
+            <Input type="password" value={password} onChange={setPassword} placeholder="Dejar vacío para no cambiarla"/>
           </Field>
           {err && <p style={{color:C.red,fontSize:12,margin:0,padding:'8px 12px',background:'#fff1f2',borderRadius:8,border:'1px solid rgba(239,68,68,0.2)'}}>{err}</p>}
           <div style={{display:'flex',gap:8,justifyContent:'flex-end',paddingTop:4}}>

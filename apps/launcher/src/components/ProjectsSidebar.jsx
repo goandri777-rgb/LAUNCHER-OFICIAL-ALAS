@@ -14,10 +14,12 @@ import {
   X,
 } from 'lucide-react'
 import { useAuth } from '../lib/AuthContext'
-import { supabase } from '../lib/supabase'
+import { api } from '../lib/api'
 import { SOFT_EASE, useRevealReady } from '../lib/reveal'
 
 const EASE = [0.16, 1, 0.3, 1]
+// Sin tiempo real: se refresca cada tanto y al volver a la pestaña.
+const POLL_MS = 60000
 
 const STATUS = [
   { value: 'trabajando', label: 'Trabajando', color: '#34d399' },
@@ -53,31 +55,23 @@ export default function ProjectsSidebar({
   const [newStatus, setNewStatus] = useState('trabajando')
   const [saveError, setSaveError] = useState('')
   const nameInputRef = useRef(null)
-  const refetchTimer = useRef(null)
+  const reorderTimer = useRef(null)
 
   const fetchProjects = useCallback(async () => {
-    const { data, error } = await supabase
-      .from('sidebar_projects')
-      .select('*')
-      .order('position')
-
-    if (!error && data) setProjects(data)
+    const { data, error } = await api('/sidebar-projects')
+    if (!error && data?.data) setProjects(data.data)
     setLoading(false)
   }, [])
 
   useEffect(() => {
     fetchProjects()
-    const channel = supabase
-      .channel('sidebar_changes')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'sidebar_projects' }, () => {
-        clearTimeout(refetchTimer.current)
-        refetchTimer.current = setTimeout(fetchProjects, 300)
-      })
-      .subscribe()
-
+    const poll = setInterval(() => { if (document.visibilityState === 'visible') fetchProjects() }, POLL_MS)
+    const onVisible = () => { if (document.visibilityState === 'visible') fetchProjects() }
+    document.addEventListener('visibilitychange', onVisible)
     return () => {
-      clearTimeout(refetchTimer.current)
-      supabase.removeChannel(channel)
+      clearInterval(poll)
+      clearTimeout(reorderTimer.current)
+      document.removeEventListener('visibilitychange', onVisible)
     }
   }, [fetchProjects])
 
@@ -95,18 +89,17 @@ export default function ProjectsSidebar({
     const maxPosition = projects.length
       ? Math.max(...projects.map((project) => Number(project.position) || 0)) + 1
       : 0
-    const { data, error } = await supabase
-      .from('sidebar_projects')
-      .insert({ name: cleanName, status: newStatus, position: maxPosition })
-      .select()
-      .single()
+    const { data, error } = await api('/sidebar-projects', {
+      method: 'POST',
+      body: { name: cleanName, status: newStatus, position: maxPosition },
+    })
 
     if (error) {
       setSaveError(error.message)
       return
     }
 
-    setProjects((current) => [...current, data])
+    setProjects((current) => [...current, data.data[0]])
     setNewName('')
     setNewStatus('trabajando')
     setAdding(false)
@@ -116,7 +109,7 @@ export default function ProjectsSidebar({
     if (!isAdmin) return
     const previous = projects
     setProjects((current) => current.filter((project) => project.id !== id))
-    const { error } = await supabase.from('sidebar_projects').delete().eq('id', id)
+    const { error } = await api(`/sidebar-projects/${id}`, { method: 'DELETE' })
     if (error) setProjects(previous)
   }
 
@@ -129,16 +122,20 @@ export default function ProjectsSidebar({
     setProjects((current) => current.map((item) => (
       item.id === id ? { ...item, status: nextStatus.value } : item
     )))
-    await supabase.from('sidebar_projects').update({ status: nextStatus.value }).eq('id', id)
+    const { error } = await api(`/sidebar-projects/${id}`, { method: 'PATCH', body: { status: nextStatus.value } })
+    if (error) fetchProjects()
   }
 
-  const handleReorder = useCallback(async (newOrder) => {
+  // Reorder dispara en cada movimiento del arrastre: se guarda una sola vez al soltar.
+  const handleReorder = useCallback((newOrder) => {
     if (!isAdmin) return
     setProjects(newOrder)
-    await Promise.all(newOrder.map((project, index) => (
-      supabase.from('sidebar_projects').update({ position: index }).eq('id', project.id)
-    )))
-  }, [isAdmin])
+    clearTimeout(reorderTimer.current)
+    reorderTimer.current = setTimeout(async () => {
+      const { error } = await api('/sidebar-projects/reorder', { method: 'POST', body: { ids: newOrder.map((p) => p.id) } })
+      if (error) fetchProjects()
+    }, 400)
+  }, [isAdmin, fetchProjects])
 
   const initial = (profile?.full_name || profile?.username || 'U').charAt(0).toUpperCase()
 

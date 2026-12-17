@@ -4,7 +4,6 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { User, Lock, LogIn, LoaderCircle, Plus, ArrowLeft, X } from 'lucide-react'
 import gsap from 'gsap'
 import { useAuth } from '../lib/AuthContext'
-import { supabase } from '../lib/supabase'
 import AlasTransitionLoader from '../components/AlasTransitionLoader'
 
 const DEMO_MODE = false
@@ -134,19 +133,12 @@ export default function Login() {
       }
     }
 
-    const { data: emailData, error: rpcErr } = await supabase.rpc('get_email_by_username', { p_username: username.trim() })
-    if (rpcErr || !emailData) {
-      setBusy(false)
-      registerFailure()
-      setError('Usuario o contraseña incorrectos.')
-      shake()
-      return
-    }
-    const { error } = await signIn(emailData, password)
+    const { error } = await signIn(username.trim(), password)
     setBusy(false)
     if (error) {
       registerFailure()
-      setError('Usuario o contraseña incorrectos.')
+      // 401 = credenciales; otros (429 límite, 403 cuenta deshabilitada, red) muestran el motivo real.
+      setError(error.status === 401 ? 'Usuario o contraseña incorrectos.' : error.message)
       shake()
       return
     }
@@ -178,19 +170,11 @@ export default function Login() {
       }
     }
 
-    const { data: emailData, error: rpcErr } = await supabase.rpc('get_email_by_username', { p_username: selectedUser.username })
-    if (rpcErr || !emailData) {
-      setBusy(false)
-      registerFailure()
-      setError('Usuario o contraseña incorrectos.')
-      shake()
-      return
-    }
-    const { error } = await signIn(emailData, password)
+    const { error } = await signIn(selectedUser.username, password)
     setBusy(false)
     if (error) {
       registerFailure()
-      setError('Usuario o contraseña incorrectos.')
+      setError(error.status === 401 ? 'Usuario o contraseña incorrectos.' : error.message)
       shake()
       return
     }
