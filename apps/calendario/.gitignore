@@ -1,0 +1,19 @@
+node_modules/
+dist/
+dist-ssr/
+
+# Configuración local (credenciales via variables de entorno)
+.env
+.env.local
+.env.*.local
+
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vite/
+
+*.tsbuildinfo
+
+# Copias de seguridad locales (.env.local.bak y similares): llevan claves.
+*.bak
