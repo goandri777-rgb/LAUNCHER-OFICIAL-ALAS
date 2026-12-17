@@ -1,7 +1,7 @@
 /**
- * alas-sso-config.js — Configuración SSO local
- * El token se verifica server-side (Supabase Edge Function).
+ * alas-sso-config.js — dirección del launcher ALAS (nuevo).
+ * La sesión y los datos los maneja alas-client.js (alas-api en Cloudflare).
  */
 window.ALAS_SSO_CONFIG = {
-  launcherUrl: 'https://launcher-tawny.vercel.app',
+  launcherUrl: 'https://launcher-oficial-alas.vercel.app',
 };

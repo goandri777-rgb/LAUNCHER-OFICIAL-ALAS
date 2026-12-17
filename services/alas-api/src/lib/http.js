@@ -34,9 +34,10 @@ function originAllowed(origin, env) {
 
 // `open` = true para endpoints que cualquier módulo puede llamar desde el navegador
 // (verificación SSO). El resto solo responde a orígenes de la lista.
-export function corsHeaders(request, env, open = false) {
+export function corsHeaders(request, env, open = false, extraOrigin = null) {
   const origin = request.headers.get('Origin')
-  const allow = open ? (origin || '*') : (originAllowed(origin, env) ? origin : null)
+  const allow = open ? (origin || '*')
+    : (originAllowed(origin, env) || (extraOrigin && origin === extraOrigin)) ? origin : null
   if (!allow) return {}
   return {
     'Access-Control-Allow-Origin': allow,

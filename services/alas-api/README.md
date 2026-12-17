@@ -32,6 +32,9 @@ Los secretos `AUTH_SECRET` y `SSO_SECRET` viven solo en Cloudflare
 | GET | `/modules` → `{catalog, allowed}` (sin URLs) | sesión |
 | POST | `/modules/open` `{moduleKey}` → `{url, token}` | sesión + permiso |
 | POST | `/sso/verify` `{token}` → `{valid, payload}` | público (lo llaman los módulos) |
+| POST | `/sso/refresh` `{token}` → `{valid, token, payload}` (solo tokens vigentes) | público |
+| GET | `/client/alas-client.js` — cliente para los módulos | público |
+| POST | `/data/:module/:table` — consultas tipo supabase-js | token de módulo + permiso |
 | GET/POST | `/admin/users` | admin |
 | PATCH/DELETE | `/admin/users/:id` | admin |
 | POST | `/admin/users/:id/active` · `/blocked` `{value}` · `/password` `{password}` | admin |
@@ -41,6 +44,24 @@ Los secretos `AUTH_SECRET` y `SSO_SECRET` viven solo en Cloudflare
 | GET | `/admin/logs?limit=100` | admin |
 | GET | `/sidebar-projects` | sesión |
 | POST/PATCH/DELETE | `/sidebar-projects[/:id]`, POST `/sidebar-projects/reorder` | admin |
+
+## Módulos: datos sin Supabase
+
+Cada módulo carga un solo script y usa `Alas.db` igual que antes usaba `sb` de supabase-js:
+
+```html
+<script src="https://alas-api.alas-api.workers.dev/client/alas-client.js"
+        data-module="flete" data-launcher="https://launcher-oficial-alas.vercel.app"></script>
+<script> const sb = Alas.db; /* sb.from(tabla).select().eq()... */ </script>
+```
+
+- **Sesión**: toma `?alas_token=` del launcher, lo verifica, lo renueva antes de que venza (`/sso/refresh`) y, si venció, se lo pide al launcher por `postMessage` (el launcher solo responde al iframe de ese módulo y a su dominio).
+- **Datos**: `POST /data/<módulo>/<tabla>` con el token del módulo. Solo tablas listadas en [src/data/registry.js](src/data/registry.js); columnas validadas contra el esquema real; valores siempre como parámetros. Quitar el permiso o bloquear al usuario corta el acceso al instante.
+- **CORS**: las rutas `/data/<módulo>` aceptan el dominio cargado como URL del módulo en el panel admin.
+- **Soportado**: `select/insert/update/upsert/delete`, `eq neq gt gte lt lte like ilike is in not(is null) or match`, `order`, `limit`, `range`, `single`, `maybeSingle`. No hay `rpc` ni tiempo real.
+- **Bases por módulo**: Calculadora de flete → D1 `alas-flete` (binding `DB_FLETE`, migraciones en `migrations-flete/`, `npm run db:migrate:flete:local|remote`).
+
+Para sumar un módulo: crear su D1, agregar el binding en `wrangler.jsonc`, sus migraciones y su entrada en `registry.js`.
 
 ## Uso
 

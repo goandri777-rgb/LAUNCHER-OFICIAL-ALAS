@@ -6,7 +6,8 @@
 <title>Calculadora de Flete — ALAS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@700;800&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="alas-sso-config.js"></script>
+<script src="https://alas-api.alas-api.workers.dev/client/alas-client.js" data-module="flete" data-launcher="https://launcher-oficial-alas.vercel.app"></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
 <script>/* 60 fps: los escalonados GSAP de filas animan como mucho las primeras 16 (las visibles) */window._capRows=function(x,n){var a=typeof x==='string'?document.querySelectorAll(x):x;return Array.prototype.slice.call(a||[],0,n||16)};</script>
 <script>
@@ -2308,12 +2309,8 @@ function bindMoney(input){
 // bind static modal inputs
 document.querySelectorAll('.money-modal').forEach(bindMoney);
 
-/* ── Supabase ────────────────────────────────────── */
-const{createClient}=supabase;
-const sb=createClient(
-  'https://wooihkyzpexxqkwwnylt.supabase.co',
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Indvb2loa3l6cGV4eHFrd3dueWx0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQzMDY0NzEsImV4cCI6MjA5OTg4MjQ3MX0.EQ9ivlWubJQ3-TtrKK67qPO7fRt8id0lE8pdreJwSJA'
-);
+/* ── Datos: alas-api (Cloudflare D1) vía alas-client.js ── */
+const sb=Alas.db;
 
 // Convierte DATE de DB ('2026-06-11') a texto de display ('11 de junio de 2026')
 const isoToDisplay=iso=>{
@@ -2637,7 +2634,7 @@ function _abrirSubzonas(btn,obj,base,seg,onDone,opts){
   });
 }
 
-/* ── Persist (Supabase) ──────────────────────────── */
+/* ── Persist (alas-api) ──────────────────────────── */
 async function loadData(){
   const[tsRes,camRes,repRes,repdRes]=await Promise.all([
     sb.from('transportistas').select('id,nombre').eq('activo',true).order('id'),
@@ -3777,25 +3774,16 @@ async function _calDeleteCamion(trId,ts,done){
   try{await dbDeleteTruck(tid);showToast('Camión borrado');}catch(e){showToast('No pude borrar el camión');}
 }
 
-/* ════════ AUTOCOMPLETE CLIENTES (Supabase) ═════════════════════ */
-const FLETE_URL='https://wooihkyzpexxqkwwnylt.supabase.co';
-const FLETE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Indvb2loa3l6cGV4eHFrd3dueWx0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQzMDY0NzEsImV4cCI6MjA5OTg4MjQ3MX0.EQ9ivlWubJQ3-TtrKK67qPO7fRt8id0lE8pdreJwSJA';
-
+/* ════════ AUTOCOMPLETE CLIENTES (alas-api) ════════════════════ */
 async function buscarClientes(q){
-  const s=q.trim();
+  const s=q.trim().replace(/[,()*%_\\]/g,' ').trim();
   if(s.length<2)return[];
-  const params=new URLSearchParams({
-    select:'cod_cliente,nom_cliente',
-    or:`(nom_cliente.ilike.*${s}*,cod_cliente.ilike.*${s}*)`,
-    order:'nom_cliente',
-    limit:'50',
-  });
   try{
-    const r=await fetch(`${FLETE_URL}/rest/v1/clientes?${params}`,{
-      headers:{'apikey':FLETE_KEY,'Authorization':'Bearer '+FLETE_KEY},
-    });
-    if(!r.ok)return[];
-    return await r.json();
+    const{data,error}=await sb.from('clientes').select('cod_cliente,nom_cliente')
+      .or(`nom_cliente.ilike.*${s}*,cod_cliente.ilike.*${s}*`)
+      .order('nom_cliente').limit(50);
+    if(error)return[];
+    return data||[];
   }catch{return[];}
 }
 
@@ -3866,7 +3854,7 @@ document.getElementById('clientesTbody').addEventListener('click',e=>{
   if(delBtn){const id=+delBtn.dataset.delcl;currentReparto.clientes=currentReparto.clientes.filter(c=>c.id!==id);renderClientesTable();updateResultCard();}
 });
 
-/* Tipeo en buscador → debounce 300ms → Supabase */
+/* Tipeo en buscador → debounce 300ms → alas-api */
 acSearchInp.addEventListener('input',()=>{
   const q=acSearchInp.value;
   if(q.length<2){acList.innerHTML='<div class="ac-empty">Escribí para buscar...</div>';clearTimeout(acDebounce);acFiltered=[];return;}
@@ -6040,8 +6028,7 @@ async function initApp(){
   const ready=await Promise.allSettled([loadData(),waitForAlasAuth()]);
   const ssoUser=ready[1].status==='fulfilled'?ready[1].value:null;
   if(!ssoUser){
-    const url=(window.ALAS_SSO_CONFIG||{}).launcherUrl||'https://launcher-tawny.vercel.app';
-    window.location.replace(url);
+    if(window.parent===window)window.location.replace((window.ALAS_SSO_CONFIG||{}).launcherUrl);
     return;
   }
   if(ready[0].status==='rejected'){
@@ -6250,14 +6237,11 @@ function showSaveAnim(text){
 <script>
   ALASTransition.init({ root: '#alas-root' });
   setTimeout(function(){
-    if(!window._alasEntered){
-      var url=(window.ALAS_SSO_CONFIG||{}).launcherUrl||'https://launcher-tawny.vercel.app';
-      window.location.replace(url);
+    if(!window._alasEntered&&window.parent===window){
+      window.location.replace((window.ALAS_SSO_CONFIG||{}).launcherUrl);
     }
-  },10000);
+  },15000);
 </script>
-<script src="alas-sso-config.js"></script>
-<script src="alas-auth-client.js"></script>
 <script src="ui-protection.js" defer></script>
 
 <div class="save-overlay" id="saveOverlay">
@@ -9859,10 +9843,10 @@ function _cfFacturaErrorUsuario(err){
   const raw=[err&&err.message,err&&err.details,err&&err.hint].filter(Boolean).join(' ');
   const code=String(err&&err.code||'');
   if(/semana_(desde|hasta)/i.test(raw)&&(/does not exist|could not find|schema cache|column/i.test(raw)||code==='42703'||code==='PGRST204')){
-    return 'La base todavía no tiene las columnas del período de factura. En Supabase ejecutá Calculadora de flete/facturas-semana.sql y recargá la app.';
+    return 'La base todavía no tiene las columnas del período de factura. Avisá a IT para actualizar la base (migraciones de alas-flete).';
   }
-  if(code==='42501'||/row-level security|permission denied|not allowed/i.test(raw)){
-    return 'La base rechazó la factura por permisos. Revisá las políticas y permisos de fact_facturas y repartos en Supabase.';
+  if(code==='42501'||err&&err.status===403||/row-level security|permission denied|not allowed|permiso/i.test(raw)){
+    return 'La base rechazó la factura por permisos. Pedile a un administrador permiso para este módulo en el launcher.';
   }
   const detail=raw.trim();
   return detail?('No pude registrar la factura: '+detail.slice(0,260)):'No pude registrar la factura. Revisá la conexión e intentá de nuevo.';

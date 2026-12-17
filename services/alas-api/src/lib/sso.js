@@ -1,0 +1,55 @@
+// Tokens SSO de módulo: emisión, verificación y renovación.
+import { signToken, verifyTokenSignature, assertSecret } from './crypto.js'
+import { loadModuleAccess } from './auth.js'
+import { HttpError, bool } from './http.js'
+
+export const SSO_TTL_MS = 60 * 60 * 1000
+export const SSO_ISSUER = 'alas-launcher'
+export const SSO_AUDIENCE = 'alas-modules'
+const CLOCK_SKEW_MS = 30 * 1000
+
+export async function issueModuleToken(env, user, usable) {
+  assertSecret('SSO_SECRET', env.SSO_SECRET)
+  const iat = Date.now()
+  return signToken({
+    userId: user.id,
+    name: user.full_name || user.username,
+    email: user.username,
+    role: user.role,
+    permissions: usable.map(m => m.key),
+    iss: SSO_ISSUER,
+    aud: SSO_AUDIENCE,
+    jti: crypto.randomUUID(),
+    iat,
+    exp: iat + SSO_TTL_MS,
+  }, env.SSO_SECRET)
+}
+
+// Valida firma y vigencia, y relee usuario y permisos desde D1.
+// Devuelve null si el token no sirve (nunca lanza por un token malo).
+export async function checkModuleToken(env, token) {
+  assertSecret('SSO_SECRET', env.SSO_SECRET)
+  const payload = await verifyTokenSignature(String(token ?? ''), env.SSO_SECRET)
+  const now = Date.now()
+  if (
+    !payload || payload.iss !== SSO_ISSUER || payload.aud !== SSO_AUDIENCE || !payload.userId
+    || !Number.isFinite(payload.iat) || !Number.isFinite(payload.exp)
+    || payload.iat > now + CLOCK_SKEW_MS || payload.exp <= now || payload.exp - payload.iat > SSO_TTL_MS
+  ) {
+    return null
+  }
+  const user = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(payload.userId).first()
+  if (!user || !bool(user.is_active) || bool(user.is_blocked)) return null
+  const { usable } = await loadModuleAccess(env, user)
+  return { payload, user, usable }
+}
+
+// Para rutas de datos: exige Bearer con token de módulo y permiso sobre moduleKey.
+export async function requireModuleAccess(request, env, moduleKey) {
+  const match = (request.headers.get('Authorization') || '').match(/^Bearer\s+(\S+)$/i)
+  if (!match) throw new HttpError(401, 'Abrí este módulo desde el launcher')
+  const access = await checkModuleToken(env, match[1])
+  if (!access) throw new HttpError(401, 'La sesión del módulo venció. Volvé a abrirlo desde el launcher.')
+  if (!access.usable.some(m => m.key === moduleKey)) throw new HttpError(403, 'No tenés permiso para este módulo')
+  return access
+}

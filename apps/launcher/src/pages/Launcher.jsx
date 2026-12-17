@@ -585,6 +585,40 @@ export default function Launcher() {
     }
   }, [openModule])
 
+  // Un módulo embebido cuyo token venció pide uno nuevo (alas-client.js).
+  // Solo se responde si el mensaje viene del iframe de una pestaña de ese mismo
+  // módulo y desde el dominio que el launcher abrió; la respuesta va solo a ese origen.
+  useEffect(() => {
+    const pending = new Set()
+    const onMessage = async (event) => {
+      const data = event.data
+      if (!data || data.type !== 'alas-module:need-token' || typeof data.module !== 'string') return
+      const frames = workspacePanelRef.current?.querySelectorAll('.launcher-module-pane[data-workspace-panel-id] iframe') || []
+      const frame = Array.from(frames).find((candidate) => candidate.contentWindow === event.source)
+      if (!frame) return
+      const panelId = frame.closest('[data-workspace-panel-id]')?.dataset.workspacePanelId
+      const tab = workspaceTabsRef.current.find((item) => item.id === panelId)
+      if (!tab?.src || tab.moduleKey !== data.module) return
+      let tabOrigin
+      try { tabOrigin = new URL(tab.src).origin } catch { return }
+      if (event.origin !== tabOrigin || pending.has(tab.id)) return
+
+      pending.add(tab.id)
+      try {
+        const result = await openModule(tab.moduleKey)
+        if (!result?.ok || !result.token || !result.url) return
+        if (new URL(result.url).origin !== tabOrigin) return
+        event.source?.postMessage({ type: 'alas-launcher:token', module: tab.moduleKey, token: result.token }, tabOrigin)
+      } catch {
+        // Sin respuesta: el módulo muestra su aviso de sesión vencida.
+      } finally {
+        pending.delete(tab.id)
+      }
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [openModule])
+
   const handleOpenModule = useCallback(async (key) => {
     setCommandOpen(false)
     const existingTab = workspaceTabsRef.current.find((tab) => tab.moduleKey === key)

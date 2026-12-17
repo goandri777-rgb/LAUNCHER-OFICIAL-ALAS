@@ -4,8 +4,10 @@ import * as auth from './routes/auth.js'
 import * as modules from './routes/modules.js'
 import * as admin from './routes/admin.js'
 import * as sidebar from './routes/sidebar.js'
+import * as data from './routes/data.js'
+import CLIENT_JS from './client/alas-client.js'
 
-// [método, patrón, handler, cors abierto]
+// [método, patrón, handler, cors]  cors: false = ALLOWED_ORIGINS · 'open' = cualquiera · 'module' = dominio del módulo
 const ROUTES = [
   ['GET', '/health', () => json(200, { ok: true, service: 'alas-api' })],
 
@@ -15,7 +17,10 @@ const ROUTES = [
 
   ['GET', '/modules', modules.list],
   ['POST', '/modules/open', modules.open],
-  ['POST', '/sso/verify', modules.verifySso, true],
+  ['POST', '/sso/verify', modules.verifySso, 'open'],
+  ['POST', '/sso/refresh', modules.refreshSso, 'open'],
+  ['GET', '/client/alas-client.js', serveClient, 'open'],
+  ['POST', '/data/:module/:table', data.query, 'module'],
 
   ['GET', '/admin/users', admin.listUsers],
   ['POST', '/admin/users', admin.createUser],
@@ -36,11 +41,42 @@ const ROUTES = [
   ['POST', '/sidebar-projects/reorder', sidebar.reorder],
   ['PATCH', '/sidebar-projects/:id', sidebar.update],
   ['DELETE', '/sidebar-projects/:id', sidebar.remove],
-].map(([method, pattern, handler, openCors = false]) => {
+].map(([method, pattern, handler, cors = false]) => {
   const keys = []
   const rx = new RegExp('^' + pattern.replace(/:([a-zA-Z]+)/g, (_, k) => { keys.push(k); return '([A-Za-z0-9_-]{1,64})' }) + '$')
-  return { method, rx, keys, handler, openCors }
+  return { method, rx, keys, handler, cors }
 })
+
+function serveClient(request, env) {
+  return new Response(CLIENT_JS, {
+    headers: {
+      'Content-Type': 'application/javascript; charset=utf-8',
+      'Cache-Control': 'public, max-age=300',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  })
+}
+
+// CORS de rutas de datos: el origen de la URL configurada para el módulo.
+async function moduleOrigin(env, moduleKey) {
+  if (!moduleKey) return null
+  try {
+    const row = await env.DB.prepare('SELECT url FROM modules WHERE key = ?').bind(moduleKey).first()
+    return row?.url ? new URL(row.url).origin : null
+  } catch {
+    return null
+  }
+}
+
+async function corsFor(request, env, found) {
+  const kind = found?.route?.cors
+  if (kind === 'open') return corsHeaders(request, env, true)
+  if (kind === 'module') {
+    const key = found.params?.module || found.path?.split('/')[2]
+    return corsHeaders(request, env, false, await moduleOrigin(env, key))
+  }
+  return corsHeaders(request, env, false)
+}
 
 function match(method, path) {
   let pathMatched = null
@@ -49,9 +85,9 @@ function match(method, path) {
     if (!m) continue
     pathMatched = r
     if (r.method !== method) continue
-    return { route: r, params: Object.fromEntries(r.keys.map((k, i) => [k, m[i + 1]])) }
+    return { route: r, params: Object.fromEntries(r.keys.map((k, i) => [k, m[i + 1]])), path }
   }
-  return pathMatched ? { route: pathMatched, params: null, wrongMethod: true } : null
+  return pathMatched ? { route: pathMatched, params: null, wrongMethod: true, path } : null
 }
 
 export default {
@@ -61,11 +97,11 @@ export default {
 
     if (method === 'OPTIONS') {
       const found = match('OPTIONS', path)
-      return new Response(null, { status: 204, headers: corsHeaders(request, env, found?.route?.openCors) })
+      return new Response(null, { status: 204, headers: await corsFor(request, env, found) })
     }
 
     const found = match(method, path)
-    const cors = corsHeaders(request, env, found?.route?.openCors)
+    const cors = await corsFor(request, env, found)
     const withCors = (res) => { for (const [k, v] of Object.entries(cors)) res.headers.set(k, v); return res }
 
     if (!found) return withCors(json(404, { ok: false, reason: 'Ruta no encontrada' }))

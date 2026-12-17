@@ -9,8 +9,10 @@
     "deploy": "wrangler deploy",
     "db:migrate:local": "wrangler d1 migrations apply alas-core --local",
     "db:migrate:remote": "wrangler d1 migrations apply alas-core --remote",
+    "db:migrate:flete:local": "wrangler d1 migrations apply alas-flete --local",
+    "db:migrate:flete:remote": "wrangler d1 migrations apply alas-flete --remote",
     "create-admin": "node scripts/create-admin.mjs",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test --test-concurrency=1 test/*.test.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.175.0"
