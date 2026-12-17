@@ -3,41 +3,72 @@
   "outputDirectory": "dist",
   "redirects": [
     {
-      "source": "/modulos/:path*",
-      "has": [{ "type": "host", "value": "launcher-oficial-alas.vercel.app" }],
-      "destination": "https://alas-modulos.vercel.app/modulos/:path*",
+      "source": "/modulos/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "launcher-oficial-alas.vercel.app"
+        }
+      ],
+      "destination": "https://alas-modulos.vercel.app/modulos/$1",
       "permanent": false
     },
     {
       "source": "/((?!modulos/).*)",
-      "has": [{ "type": "host", "value": "alas-modulos.vercel.app" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "alas-modulos.vercel.app"
+        }
+      ],
       "destination": "https://launcher-oficial-alas.vercel.app/",
       "permanent": false
     }
   ],
   "rewrites": [
-    { "source": "/modulos/inventario/:path*", "destination": "/modulos/inventario/index.html" },
-    { "source": "/((?!modulos/).*)", "destination": "/index.html" }
+    {
+      "source": "/modulos/inventario/:path*",
+      "destination": "/modulos/inventario/index.html"
+    },
+    {
+      "source": "/((?!modulos/).*)",
+      "destination": "/index.html"
+    }
   ],
   "headers": [
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        }
       ]
     },
     {
       "source": "/((?!modulos/).*)",
       "headers": [
-        { "key": "Content-Security-Policy", "value": "frame-ancestors 'none'" }
+        {
+          "key": "Content-Security-Policy",
+          "value": "frame-ancestors 'none'"
+        }
       ]
     },
     {
       "source": "/modulos/(.*)",
       "headers": [
-        { "key": "Content-Security-Policy", "value": "frame-ancestors 'self' https://launcher-oficial-alas.vercel.app" },
-        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+        {
+          "key": "Content-Security-Policy",
+          "value": "frame-ancestors 'self' https://launcher-oficial-alas.vercel.app"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
       ]
     }
   ]
