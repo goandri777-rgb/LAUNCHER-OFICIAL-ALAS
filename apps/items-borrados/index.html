@@ -65,6 +65,33 @@
     /* Al ocultarse deja de pintarse y de animar (display:flex !important le ganaba al display:none inline) */
     #loader.hide { visibility: hidden; transition: opacity 0.4s ease, visibility 0s linear 0.4s; }
     #loader.hide .custom-loader-line::before, #loader.hide .custom-loader-icon { animation: none; }
+    /* Sidebar estandarizado a partir de Facturación diaria */
+.sidebar__logo{display:flex;align-items:center;height:40px;padding:0 8px;margin-bottom:10px;flex-shrink:0}
+.sidebar__logo img{height:26px;width:auto;filter:brightness(0) invert(1);opacity:.95}
+.sidebar{position:absolute;inset:0 auto 0 0;width:64px;overflow:hidden;z-index:20;background:linear-gradient(180deg,var(--alas-brand) 0%,var(--alas-brand-dark) 100%);display:flex;flex-direction:column;padding:14px 10px;transition:width .32s cubic-bezier(.4,0,.2,1);box-shadow:2px 0 18px rgba(8,72,106,.18)}
+.sidebar:hover{width:214px}
+.sidebar__nav{display:flex;flex-direction:column;gap:5px}
+.sidebar__bottom{margin-top:auto;display:flex;flex-direction:column;gap:6px;padding-top:12px;border-top:1px solid rgba(255,255,255,.12)}
+.nav-btn{display:flex;align-items:center;gap:13px;width:100%;height:46px;padding:0 12px;border:none;border-radius:9px;background:transparent;color:rgba(255,255,255,.62);cursor:pointer;font-family:inherit;font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;flex-shrink:0;transition:background var(--fast),color var(--fast);text-align:left}
+.nav-btn__ico{flex-shrink:0;display:flex;align-items:center;justify-content:center;width:24px;height:24px}
+.nav-btn__ico svg{width:22px;height:22px;transition:transform var(--fast)}
+.nav-btn__lbl{opacity:0;transform:translateX(-8px);transition:opacity .25s var(--ease) .06s,transform .28s var(--ease) .06s}
+.sidebar:hover .nav-btn__lbl{opacity:1;transform:translateX(0)}
+.nav-btn:hover{background:rgba(255,255,255,.10);color:#fff}
+.nav-btn:hover .nav-btn__ico svg{transform:scale(1.08)}
+.nav-btn.is-active{background:rgba(255,255,255,.16);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+.nav-btn--back{color:rgba(255,255,255,.55)}
+.nav-btn--back:hover{background:rgba(255,255,255,.10);color:#fff}
+#btnLogout{display:none}
+.sidebar__user{display:flex;align-items:center;gap:13px;padding:8px 12px;color:#fff;min-width:0;overflow:hidden;flex-shrink:0;border-top:1px solid rgba(255,255,255,.12)}
+.sidebar__user[hidden]{display:none}
+.sidebar__user-ico{flex-shrink:0;width:24px;height:24px;display:flex;align-items:center;justify-content:center}
+.sidebar__user-ico svg{width:22px;height:22px;color:rgba(255,255,255,.85)}
+.sidebar__user-txt{display:flex;flex-direction:column;line-height:1.25;min-width:0;opacity:0;transform:translateX(-8px);transition:opacity .25s var(--ease) .06s,transform .28s var(--ease) .06s}
+.sidebar:hover .sidebar__user-txt{opacity:1;transform:translateX(0)}
+.sidebar__user-txt #userName{font-size:12.5px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sidebar__user-role{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:rgba(255,255,255,.55);white-space:nowrap}
+.sidebar__user-role:empty{display:none}
     @keyframes custom-float {
       0%, 100% { transform: translateY(0px); }
       50% { transform: translateY(-4px); }
@@ -154,6 +181,7 @@
 
       <!-- Sidebar colapsable (MODELO PROYECTO) -->
       <nav class="sidebar-wave" aria-label="Navegaci&oacute;n">
+        <div class="sidebar__logo"><img src="logo-icon.png" alt="ALAS" /></div>
         <div class="sidebar-icons">
 
           <!-- sidebar-nav: app.js usa querySelectorAll(".sidebar-nav .tab") para limpiar el estado activo -->

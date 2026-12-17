@@ -1,8 +1,24 @@
 :root {
+  /* Paleta canónica del ecosistema (apps/control-facturas). Los nombres se
+     conservan para no romper el resto de la app; solo cambian los valores. */
   --model-primary: #0b5f8d;
   --model-primary-dark: #08486a;
   --model-accent: #3b82f6;
   --model-accent-soft: #dbeafe;
+  /* Tablero */
+  --model-azul: #0b4f8a;
+  --model-azul-2: #1466b0;
+  --model-azul-3: #3b8fd4;
+  --model-azul-soft: #eaf2fa;
+  --model-bg: #eef2f7;
+  --model-tinta: #132437;
+  --model-gris: #5b6b7c;
+  --model-gris-2: #8a99a8;
+  --model-pos: #1b8a5a;
+  --model-pos-bg: #e5f5ec;
+  --model-neg: #c0392b;
+  --model-neg-bg: #fbeae7;
+  /* Neutros */
   --model-gray-50: #f8fafc;
   --model-gray-100: #f1f5f9;
   --model-gray-200: #e2e8f0;
@@ -10,12 +26,17 @@
   --model-gray-400: #94a3b8;
   --model-gray-600: #475569;
   --model-gray-700: #334155;
-  --model-text: #1a1a1a;
-  --model-muted: #6b7280;
-  --model-line: #e5e7eb;
-  --model-soft-line: #f0f0f0;
+  --model-text: #132437;
+  --model-muted: #5b6b7c;
+  --model-line: #e2e8f0;
+  --model-soft-line: #f1f5f9;
   --model-radius-xl: 24px;
+  --model-font: 'Inter', system-ui, 'Segoe UI', sans-serif;
+  /* Sora manda cuando está instalada/disponible; si no, Inter (las fuentes
+     se sirven desde public/fonts y no se agregan hojas externas). */
+  --model-font-display: 'Sora', 'Inter', system-ui, 'Segoe UI', sans-serif;
   --model-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --model-ease-ui: cubic-bezier(0.4, 0, 0.2, 1);
   --model-ease-in: cubic-bezier(0.4, 0, 1, 1);
   --model-ease-inout: cubic-bezier(0.65, 0.05, 0.36, 1);
   --model-fast: 150ms var(--model-ease);
@@ -27,7 +48,10 @@
   padding: 16px;
   display: flex;
   align-items: stretch;
-  background: linear-gradient(160deg, #9ca3af 0%, #c4cad4 50%, #e5e7eb 100%);
+  /* Exterior canónico (#EEF2F7) con un degradado apenas perceptible. */
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 0%, rgb(11 95 141 / 4%), transparent 65%),
+    linear-gradient(145deg, #edf1f7 0%, #e6ecf5 55%, #edf2f8 100%);
   overflow: hidden;
 }
 
@@ -40,13 +64,14 @@
   overflow: hidden;
   background: #fff;
   border-radius: var(--model-radius-xl);
-  box-shadow: 0 8px 40px rgb(0 0 0 / 12%);
+  box-shadow: 0 8px 40px rgb(0 0 0 / 10%);
 }
 
 .alas-model-stage {
   flex: 1;
   min-width: 0;
-  margin-left: 56px;
+  /* El sidebar es un overlay de 64px: el contenido arranca justo después. */
+  margin-left: 64px;
   display: flex;
   flex-direction: column;
   overflow: hidden;

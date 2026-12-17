@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { ROLE_LABELS } from '@/config/constants';
 import type { SessionSource } from '@/lib/alasSso';
+import { publicUrl } from '@/lib/basePath';
 import { cn } from '@/lib/utils';
 import type { User } from '@/types';
 import { soloCalendario } from '@/lib/vista';
@@ -59,6 +60,12 @@ export function Sidebar({ user, sessionSource }: SidebarProps) {
 
   return (
     <nav className="sidebar-wave" aria-label="Barra lateral ALAS">
+      {/* Marca arriba: el ícono circular ALAS en blanco (mismo bloque que el
+          resto del ecosistema: 40px de alto, logo 26px). */}
+      <div className="sidebar__logo">
+        <img src={publicUrl('logo-icon.png')} alt="ALAS" />
+      </div>
+
       <div className="sidebar-icons">
         {visibleItems.map((item) => {
           const Icon = item.icon;
@@ -69,6 +76,7 @@ export function Sidebar({ user, sessionSource }: SidebarProps) {
               to={item.to}
               className={cn('sidebar-icon', active && 'active')}
               aria-label={item.label}
+              aria-current={active ? 'page' : undefined}
               title={item.label}
             >
               <Icon aria-hidden="true" />
@@ -78,15 +86,24 @@ export function Sidebar({ user, sessionSource }: SidebarProps) {
         })}
 
         <div className="sidebar-spacer" />
+      </div>
 
-        <button type="button" className="sidebar-icon" title={`${user.nombre} - ${ROLE_LABELS[user.rol]}`}>
-          <UserCircle aria-hidden="true" />
+      {/* Chip de usuario: sección inferior con separador, etiquetas que solo
+          aparecen al expandir el sidebar. */}
+      <div className="sidebar__bottom">
+        <button
+          type="button"
+          className="sidebar__user"
+          title={`${user.nombre} - ${ROLE_LABELS[user.rol]}`}
+        >
+          <span className="sidebar__user-ico">
+            <UserCircle aria-hidden="true" />
+          </span>
           <span className="sidebar-user-label">
             <span>{user.nombre}</span>
             <small>{ROLE_LABELS[user.rol]} - {sourceLabel(sessionSource)}</small>
           </span>
         </button>
-
       </div>
     </nav>
   );

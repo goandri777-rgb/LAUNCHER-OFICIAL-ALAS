@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Control de Estibadores BG · ALAS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 <style>
 :root{
@@ -23,30 +23,34 @@ button:disabled{cursor:default;opacity:.55}
 svg{display:block;flex-shrink:0}
 [hidden]{display:none!important}
 body{min-height:100vh;overflow:hidden;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;font-size:13.5px;color:var(--gray-700);
-  background:linear-gradient(160deg,#9CA3AF 0%,#C4CAD4 50%,#E5E7EB 100%);-webkit-font-smoothing:antialiased}
+  background:#EEF2F7;-webkit-font-smoothing:antialiased}
 .tn{font-variant-numeric:tabular-nums}
 
 /* Marco (mismo que Estibadores FOX y Horarios) */
 .layout{min-height:100vh;padding:16px;display:flex}
 .system-shell{position:relative;flex:1;display:flex;height:calc(100vh - 32px);overflow:hidden;background:#fff;border-radius:24px;box-shadow:0 8px 40px rgba(0,0,0,.12)}
 .stage{flex:1;margin-left:64px;padding:0 28px 34px;overflow-y:auto;overflow-x:hidden;background:#fff;min-width:0}
-.sidebar-wave{position:absolute;inset:0 auto 0 0;width:64px;overflow:hidden;transition:width .38s var(--ease);
-  background:linear-gradient(180deg,#0e6fa8 0%,#0B5F8D 55%,#084f78 100%);display:flex;padding:20px 10px;z-index:20;
-  box-shadow:3px 0 10px rgba(0,0,0,.12),inset -1px 0 0 rgba(255,255,255,.06)}
-.sidebar-wave:hover{width:210px}
-.sidebar-icons{width:100%;display:flex;flex-direction:column;gap:10px}
+.sidebar-wave{position:absolute;inset:0 auto 0 0;width:64px;overflow:hidden;display:flex;flex-direction:column;
+  padding:14px 10px;z-index:20;box-shadow:2px 0 18px rgba(8,72,106,.18);
+  background:linear-gradient(180deg,#0B5F8D 0%,#08486A 100%);
+  transition:width .32s cubic-bezier(.4,0,.2,1)}
+.sidebar-wave:hover{width:214px}
+.sidebar__logo{display:flex;align-items:center;height:40px;padding:0 8px;margin-bottom:10px;flex-shrink:0}
+.sidebar__logo img{height:26px;width:auto;filter:brightness(0) invert(1);opacity:.95}
+.sidebar-icons{width:100%;flex:1;min-height:0;display:flex;flex-direction:column;gap:5px}
 .sidebar-spacer{flex:1}
-.sidebar-icon{position:relative;width:100%;height:46px;border-radius:8px;display:flex;align-items:center;gap:12px;padding:0 11px;color:rgba(255,255,255,.6);white-space:nowrap;overflow:hidden;transition:background .22s var(--ease),color .22s var(--ease)}
-.sidebar-icon svg{width:22px;height:22px;stroke-width:1.75}
-.sidebar-icon:hover{color:#fff;background:rgba(255,255,255,.1)}
-.sidebar-icon.active{background:rgba(255,255,255,.15);color:#fff}
-.sidebar-icon .tooltip{font-size:13px;font-weight:500;opacity:0;transform:translateX(-8px);transition:opacity .25s var(--ease) .08s,transform .28s var(--ease) .08s}
+.sidebar-icon{position:relative;width:100%;height:46px;border-radius:9px;display:flex;align-items:center;gap:13px;padding:0 12px;color:rgba(255,255,255,.62);font-size:13.5px;font-weight:700;font-family:inherit;text-align:left;white-space:nowrap;overflow:hidden;flex-shrink:0;transition:background .16s cubic-bezier(.4,0,.2,1),color .16s cubic-bezier(.4,0,.2,1)}
+.sidebar-icon svg{width:22px;height:22px;stroke-width:1.75;transition:transform .16s cubic-bezier(.4,0,.2,1)}
+.sidebar-icon:hover{color:#fff;background:rgba(255,255,255,.10)}
+.sidebar-icon:hover svg{transform:scale(1.08)}
+.sidebar-icon.active{background:rgba(255,255,255,.16);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+.sidebar-icon .tooltip{font-size:13.5px;font-weight:700;opacity:0;transform:translateX(-8px);transition:opacity .25s var(--ease) .06s,transform .28s var(--ease) .06s}
 .sidebar-wave:hover .tooltip{opacity:1;transform:none}
 
 .wrap{max-width:1500px;margin:0 auto}
 .top{position:sticky;top:0;z-index:15;margin:0 -28px 8px;padding:12px 28px;background:rgba(255,255,255,.88);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--gray-100)}
 .top-in{display:flex;align-items:center;justify-content:space-between;gap:16px}
-.brand{display:flex;align-items:center;gap:12px;color:var(--primary);font-size:20px;font-weight:800;letter-spacing:-.3px;line-height:1;white-space:nowrap}
+.brand{display:flex;align-items:center;gap:12px;color:var(--primary);font-family:'Sora',sans-serif;font-size:21px;font-weight:800;letter-spacing:-.3px;line-height:1;white-space:nowrap}
 .brand img{height:28px;object-fit:contain}
 .party{font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:5px 9px;border-radius:999px;background:#EEF5FB;color:var(--primary);border:1px solid #DCEAF5}
 .party.bg{background:#FFF7ED;color:#9A3412;border-color:#FED7AA}
@@ -70,16 +74,16 @@ body{min-height:100vh;overflow:hidden;font-family:Inter,system-ui,-apple-system,
 
 /* Barra de contexto (día / período) */
 .fbar{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0 18px}
-.seg2{display:inline-flex;align-items:stretch;border:1px solid #d6e3ef;border-radius:13px;background:#fff;overflow:hidden;box-shadow:0 2px 10px rgba(15,36,64,.06)}
-.seg2>button,.seg2>label{display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 15px;font-size:13px;font-weight:700;color:var(--gray-600);border-left:1px solid #e4ecf3;transition:background .2s,color .2s;white-space:nowrap}
+.seg2{display:inline-flex;align-items:stretch;gap:2px;padding:4px;border:1px solid #E2E8F0;border-radius:14px;background:#fff;overflow:visible;box-shadow:0 1px 2px rgba(19,36,55,.05),0 6px 18px rgba(19,36,55,.06)}
+.seg2>button,.seg2>label{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 16px;border:0;border-radius:10px;background:transparent;font-size:13.5px;font-weight:800;color:#475569;transition:background .2s cubic-bezier(.4,0,.2,1),color .2s cubic-bezier(.4,0,.2,1),box-shadow .2s cubic-bezier(.4,0,.2,1);white-space:nowrap}
 .seg2>:first-child{border-left:0}
-.seg2>button svg{width:16px;height:16px}
-.seg2>button:hover{background:#f1f6fb;color:var(--primary)}
-.seg2>button.on{background:linear-gradient(135deg,#1478b8,#0B5F8D);color:#fff}
+.seg2>button svg{width:17px;height:17px}
+.seg2>button:hover{background:#EAF2FA;color:#0B4F8A}
+.seg2>button.on{background:#0B4F8A;color:#fff;box-shadow:0 6px 16px rgba(11,79,138,.28)}
 .seg2>button b{font-weight:800;font-size:12px;min-width:22px;height:20px;padding:0 6px;border-radius:999px;background:var(--gray-100);color:var(--gray-500);display:inline-grid;place-items:center}
 .seg2>button.on b{background:rgba(255,255,255,.22);color:#fff}
-.seg2 input{border:0;height:40px;font-weight:700;color:var(--gray-900);background:none;outline:none;font-size:13px}
-.seg2>label{background:#f8fbfd;gap:6px}
+.seg2 input{border:0;height:36px;font-weight:700;color:var(--gray-900);background:none;outline:none;font-size:13px}
+.seg2>label{background:#F8FAFC;gap:6px;border-radius:10px}
 .seg2>label span{font-size:12px;color:var(--gray-500)}
 .dtitle{text-align:center;margin:-6px 0 16px}
 .dtitle h2{font-size:20px;color:var(--gray-900);letter-spacing:-.3px;font-weight:800}
@@ -450,6 +454,7 @@ small.warnline{color:var(--warn);font-weight:600}
   .layout{padding:0}.system-shell{height:100dvh;border-radius:0;box-shadow:none}
   .stage{margin-left:0;padding:0 14px 84px}.top{margin:0 -14px 8px;padding:10px 14px}
   .sidebar-wave{inset:auto 0 0 0;width:100%!important;height:62px;padding:8px}
+  .sidebar__logo{display:none}
   .sidebar-icons{flex-direction:row;justify-content:space-around}.sidebar-spacer,.sidebar-icon .tooltip{display:none}
   .sidebar-icon{width:auto;height:46px}
   .top-actions .btn span{display:none}.search{min-width:0;width:100%}
@@ -485,6 +490,7 @@ small.warnline{color:var(--warn);font-weight:600}
 <div class="layout">
   <main class="system-shell">
     <nav class="sidebar-wave" aria-label="Menú">
+      <div class="sidebar__logo"><img src="../logo-icon.png" alt="ALAS"></div>
       <div class="sidebar-icons">
         <button class="sidebar-icon active" type="button" data-view="dia" aria-label="Planilla del día"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M9 15l2 2 4-4"/></svg><span class="tooltip">Planilla del día</span></button>
         <button class="sidebar-icon" type="button" data-view="pend" aria-label="Pendientes"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z"/></svg><span class="tooltip">Pendientes</span></button>
