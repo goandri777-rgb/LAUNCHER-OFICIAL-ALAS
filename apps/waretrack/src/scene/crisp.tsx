@@ -1,0 +1,50 @@
+/* Carteles HTML nítidos sobre el mapa 3D.
+ * drei <Html> ubica cada cartel con translate3d en píxeles fraccionarios (la proyección casi nunca cae en un píxel
+ * entero) y lo centra con translate(-50%,-50%): el navegador lo dibuja como una capa de GPU desplazada medio píxel
+ * y el texto se re-muestrea (se ve borroso). Acá la posición se redondea al píxel y el centrado usa píxeles enteros. */
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
+import { Html } from '@react-three/drei';
+import * as THREE from 'three';
+
+const v = new THREE.Vector3();
+/** Igual que la proyección por defecto de drei, pero en píxeles enteros. */
+export function snapPos(el: THREE.Object3D, cam: THREE.Camera, size: { width: number; height: number }) {
+  v.setFromMatrixPosition(el.matrixWorld).project(cam);
+  return [Math.round((v.x + 1) * size.width / 2), Math.round((1 - v.y) * size.height / 2)];
+}
+
+/* Carteles que no se pisan (12 dic 2026: a 1600×900 el de Fábrica tapaba la última fila del de Central). Cada cartel con
+ * `avoid` guarda su punto en pantalla (lo da la proyección de cada cuadro) y su tamaño (ResizeObserver, sin leer el DOM por
+ * cuadro). Si choca con otro que está más abajo en pantalla (más cerca de la cámara), el de arriba sube lo justo. */
+interface Tag { x: number; y: number; w: number; h: number; dy: number; el: HTMLDivElement | null }
+const tags = new Set<Tag>();
+const GAP = 6;
+function lift(t: Tag) {
+  let dy = 0;
+  for (const o of tags) {
+    if (o === t || !o.w || o.y <= t.y) continue;
+    if (Math.abs(o.x - t.x) * 2 >= o.w + t.w) continue; // no se tocan a lo ancho
+    const over = t.y + t.h / 2 - (o.y + o.dy - o.h / 2) + GAP; if (over > 0) dy = Math.min(dy, -over);
+  }
+  if (dy !== t.dy) { t.dy = dy; place(t); }
+}
+const place = (t: Tag) => { if (t.el) t.el.style.transform = `translate(${-Math.round(t.w / 2)}px,${-Math.round(t.h / 2) + t.dy}px)`; };
+
+/** Centra su contenido sobre el punto con un desplazamiento entero (reemplaza el `center` de drei). */
+function Center({ tag, children }: { tag: Tag; children: ReactNode }) {
+  const r = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = r.current; if (!el) return; tag.el = el;
+    const fit = () => { tag.w = el.offsetWidth; tag.h = el.offsetHeight; place(tag); };
+    fit(); const ro = new ResizeObserver(fit); ro.observe(el); return () => { ro.disconnect(); tag.el = null; };
+  }, [tag]);
+  return <div ref={r} style={{ position: 'absolute', left: 0, top: 0, width: 'max-content' }}>{children}</div>;
+}
+
+export function CrispHtml({ position, zIndexRange, avoid = false, children }: { position: [number, number, number]; zIndexRange?: [number, number]; /** se corre si choca con otro cartel */ avoid?: boolean; children: ReactNode }) {
+  const tag = useMemo<Tag>(() => ({ x: 0, y: 0, w: 0, h: 0, dy: 0, el: null }), []);
+  useLayoutEffect(() => { if (!avoid) return; tags.add(tag); return () => { tags.delete(tag); }; }, [avoid, tag]);
+  const calc = useMemo(() => (el: THREE.Object3D, cam: THREE.Camera, size: { width: number; height: number }) => {
+    const p = snapPos(el, cam, size); if (avoid) { tag.x = p[0]; tag.y = p[1]; lift(tag); } return p; }, [avoid, tag]);
+  return <Html position={position} calculatePosition={calc} zIndexRange={zIndexRange}><Center tag={tag}>{children}</Center></Html>;
+}
