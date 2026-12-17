@@ -1,0 +1,37 @@
+# Dependencias y builds
+node_modules/
+dist/
+build/
+.vite/
+.wrangler/
+*.tsbuildinfo
+
+# Secretos y entornos reales (solo se versionan *.example y .env.test)
+.env
+.env.local
+.env.production
+.env.development
+.env.*.local
+.dev.vars
+*.pem
+*.key
+
+# Datos de negocio: nunca en el repo (van a D1 / R2)
+*.xlsx
+*.xlsm
+*.xls
+*.csv
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+uploads/
+**/clientes.json
+
+# Logs y basura
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
