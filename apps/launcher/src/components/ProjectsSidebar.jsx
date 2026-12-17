@@ -7,6 +7,7 @@ import {
   ChevronRight,
   FolderKanban,
   GripVertical,
+  KeyRound,
   LayoutGrid,
   LogOut,
   Plus,
@@ -40,7 +41,7 @@ export default function ProjectsSidebar({
   onSignOut,
   onAdminNav,
 }) {
-  const { profile } = useAuth()
+  const { profile, openPasswordDialog } = useAuth()
   const reduceMotion = useReducedMotion()
   // El panel entra último en la coreografía de la portada; después, abrir y
   // cerrar usa el deslizamiento normal.
@@ -222,6 +223,9 @@ export default function ProjectsSidebar({
                     <Settings2 aria-hidden /> Admin
                   </Link>
                 )}
+                <button type="button" onClick={openPasswordDialog} title="Cambiar mi contraseña">
+                  <KeyRound aria-hidden /> Clave
+                </button>
                 <button type="button" onClick={onSignOut}>
                   <LogOut aria-hidden /> Salir
                 </button>

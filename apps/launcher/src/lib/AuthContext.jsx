@@ -34,6 +34,7 @@ export function AuthProvider({ children }) {
   const [loading,       setLoading]       = useState(true)
   const [appBooting,    setAppBooting]    = useState(true)
   const [transitioning, setTransitioning] = useState(false)
+  const [passwordDialogOpen, setPasswordDialogOpen] = useState(false)
   const transitionTimer = useRef(null)
   const entryStartTime = useRef(0)
   const bcRef = useRef(null)
@@ -54,6 +55,7 @@ export function AuthProvider({ children }) {
     clearLocalUser()
     setSession(null)
     setProfile(null)
+    setPasswordDialogOpen(false)
   }, [])
 
   // Relee el perfil desde la API (rol y estado vigentes).
@@ -127,11 +129,26 @@ export function AuthProvider({ children }) {
     dropSession()
   }
 
+  // El propio usuario cambia su contraseña; el servidor cierra sus otras sesiones.
+  const changePassword = async (currentPassword, newPassword) => {
+    const { data, error } = await api('/auth/password', {
+      method: 'POST',
+      body: { current_password: currentPassword, new_password: newPassword },
+    })
+    if (error) return { error }
+    setProfile(data.profile)
+    return { error: null }
+  }
+
   const value = {
     session, profile, loading, appBooting, transitioning,
     startEntry, stopEntry, signIn, signOut,
     loginAsDemo: () => {},
     reloadProfile: loadProfile,
+    changePassword,
+    passwordDialogOpen,
+    openPasswordDialog: () => setPasswordDialogOpen(true),
+    closePasswordDialog: () => setPasswordDialogOpen(false),
   }
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

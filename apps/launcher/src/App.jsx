@@ -6,6 +6,7 @@ import Launcher from './pages/Launcher'
 import AdminPanel from './pages/AdminPanel'
 import AlasTransitionLoader from './components/AlasTransitionLoader'
 import TooltipLayer from './components/TooltipLayer'
+import ChangePasswordModal from './components/ChangePasswordModal'
 import { useRevealReady } from './lib/reveal'
 
 function AppLoader() {
@@ -54,6 +55,7 @@ export default function App() {
         <AppLoader />
         <AppRoutes />
         <TooltipLayer />
+        <ChangePasswordModal />
       </BrowserRouter>
     </AuthProvider>
   )

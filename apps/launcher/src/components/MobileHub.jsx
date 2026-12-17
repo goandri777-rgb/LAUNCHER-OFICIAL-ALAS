@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
-import { LogOut, Settings2, Lock, Hammer, ChevronRight } from 'lucide-react'
+import { LogOut, Settings2, Lock, Hammer, ChevronRight, KeyRound } from 'lucide-react'
+import { useAuth } from '../lib/AuthContext'
 import { getModuleIcon } from '../data/icons'
 
 const EASE = [0.16, 1, 0.3, 1]
@@ -17,6 +18,7 @@ function stateOf(m) {
  * (radial) que en pantallas chicas queda incómodo.
  */
 export default function MobileHub({ profile, modules, onOpen, onSignOut, canAdmin, roleLabel, onAdminNav }) {
+  const { openPasswordDialog } = useAuth()
   return (
     <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
       {/* Header compacto */}
@@ -52,6 +54,10 @@ export default function MobileHub({ profile, modules, onOpen, onSignOut, canAdmi
               background: 'rgba(255,255,255,0.8)', border: '1px solid rgba(11,95,141,0.18)', color: '#0B5F8D',
             }}><Settings2 style={{ width: 18, height: 18 }} /></Link>
           )}
+          <button onClick={openPasswordDialog} aria-label="Cambiar mi contraseña" style={{
+            width: 40, height: 40, borderRadius: 12, display: 'grid', placeItems: 'center',
+            background: 'rgba(255,255,255,0.8)', border: '1px solid rgba(11,95,141,0.18)', color: '#0B5F8D', cursor: 'pointer',
+          }}><KeyRound style={{ width: 18, height: 18 }} /></button>
           <button onClick={onSignOut} aria-label="Cerrar sesión" style={{
             width: 40, height: 40, borderRadius: 12, display: 'grid', placeItems: 'center',
             background: 'rgba(255,255,255,0.8)', border: '1px solid rgba(239,68,68,0.2)', color: '#ef4444', cursor: 'pointer',
