@@ -1,27 +1,16 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ArrowLeft, UserPlus, LayoutGrid, ListTree, AlertTriangle } from 'lucide-react'
+import { ArrowLeft, UserPlus, AlertTriangle } from 'lucide-react'
 import { adminApi } from '../lib/adminApi'
 import { useAuth } from '../lib/AuthContext'
-import {
-  C, EASE, ROLES, normText,
-} from './AdminPanel.styles'
+import { C, EASE, ROLES, normText } from './AdminPanel.styles'
 import { PrimaryBtn } from './admin/AdminUi'
-import AdminBoardView from './admin/AdminBoardView'
 import AdminDirectoryView from './admin/AdminDirectoryView'
 import {
   PermissionsModal, EditModuleModal, CreateUserModal, EditUserModal,
   DeleteUserModal, ResetPasswordModal,
 } from './admin/AdminModals'
-
-const VIEW_KEY = 'alas.admin.view'
-
-function readInitialView() {
-  try {
-    return localStorage.getItem(VIEW_KEY) === 'directory' ? 'directory' : 'board'
-  } catch { return 'board' }
-}
 
 // ══════════════════════════════════════════════════════════════════════════════
 export default function AdminPanel() {
@@ -35,7 +24,6 @@ export default function AdminPanel() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
-  const [view, setView] = useState(readInitialView)
   const [selected, setSelected] = useState(null)
   const [editing, setEditing] = useState(null)
   const [editingUser, setEditingUser] = useState(null)
@@ -56,11 +44,6 @@ export default function AdminPanel() {
     toastTimer.current = setTimeout(() => setToast(null), type === 'error' ? 4200 : 2800)
   }
   useEffect(() => () => clearTimeout(toastTimer.current), [])
-
-  const changeView = v => {
-    setView(v)
-    try { localStorage.setItem(VIEW_KEY, v) } catch { }
-  }
 
   const loadAll = useCallback(async () => {
     setLoading(true)
@@ -129,7 +112,7 @@ export default function AdminPanel() {
   const hayFiltro = !!(terms.length || fEst || fRol)
   const limpiar = () => { setQ(''); setFEst(null); setFRol(null) }
   const rolesPresentes = ROLES.filter(r => users.some(u => u.role === r))
-  const toggleEst = v => setFEst(p => p === v ? null : v)
+  const toggleEst = v => (v == null ? setFEst(null) : setFEst(p => p === v ? null : v))
 
   const shared = {
     users, modules, logs, loading, error, onRetry: loadAll,
@@ -182,28 +165,6 @@ export default function AdminPanel() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          {/* Selector de vista */}
-          <div role="tablist" aria-label="Vista del panel"
-            style={{ position: 'relative', display: 'inline-flex', padding: 3, borderRadius: 11, background: 'rgba(11,95,141,0.06)', border: `1px solid ${C.border}` }}>
-            {[
-              { id: 'board', label: 'Tablero', icon: LayoutGrid },
-              { id: 'directory', label: 'Directorio', icon: ListTree },
-            ].map(({ id, label, icon: Icon }) => {
-              const on = view === id
-              return (
-                <button key={id} type="button" role="tab" aria-selected={on} onClick={() => changeView(id)}
-                  style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 9, border: 'none', background: 'transparent', color: on ? C.brand : C.text3, fontSize: 11.5, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', zIndex: 1, transition: 'color 160ms ease' }}>
-                  {on && (
-                    <motion.span layoutId="admin-view-pill"
-                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                      style={{ position: 'absolute', inset: 0, borderRadius: 9, background: '#fff', boxShadow: '0 1px 4px rgba(15,23,42,0.12)', zIndex: -1 }} />
-                  )}
-                  <Icon style={{ width: 13, height: 13 }} />{label}
-                </button>
-              )
-            })}
-          </div>
-
           {isReadOnly ? (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 14px', borderRadius: 99, background: 'rgba(245,158,11,0.10)', border: '1px solid rgba(245,158,11,0.28)', color: '#b45309', fontSize: 11, fontWeight: 600, fontFamily: '"JetBrains Mono",monospace', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
               SOLO LECTURA
@@ -216,19 +177,7 @@ export default function AdminPanel() {
 
       {/* ── Content ────────────────────────────────────────────────────────── */}
       <div className="admin-content" style={{ flex: 1, padding: '24px 28px', display: 'flex', flexDirection: 'column', gap: 20 }}>
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div key={view}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.2, ease: EASE }}
-            style={{ display: 'flex', flexDirection: 'column', gap: 20 }}
-          >
-            {view === 'board'
-              ? <AdminBoardView {...shared} />
-              : <AdminDirectoryView {...shared} />}
-          </motion.div>
-        </AnimatePresence>
+        <AdminDirectoryView {...shared} />
       </div>
 
       {/* Modals */}
