@@ -464,6 +464,27 @@ export default function Launcher() {
     }
   }, [activeWorkspaceTab, outgoingWorkspaceTab, reduceMotion])
 
+  // Algunos módulos calculan su distribución según el alto del iframe. Al
+  // volver a una pestaña, display:none no dispara window.resize dentro del
+  // iframe; avisamos después de que el navegador haya aplicado su geometría.
+  useEffect(() => {
+    if (activeWorkspaceTab === 'home') return undefined
+    let secondFrame = 0
+    const firstFrame = requestAnimationFrame(() => {
+      secondFrame = requestAnimationFrame(() => {
+        const panel = Array.from(
+          workspacePanelRef.current?.querySelectorAll('.launcher-module-pane[data-workspace-panel-id]') || [],
+        ).find((candidate) => candidate.dataset.workspacePanelId === activeWorkspaceTab)
+        const frame = panel?.querySelector('iframe')
+        frame?.contentWindow?.postMessage({ type: 'alas-launcher:tab-activated' }, '*')
+      })
+    })
+    return () => {
+      cancelAnimationFrame(firstFrame)
+      if (secondFrame) cancelAnimationFrame(secondFrame)
+    }
+  }, [activeWorkspaceTab])
+
   useEffect(() => () => {
     closingWorkspaceTweens.current.forEach((tween) => tween.kill())
     closingWorkspaceTweens.current.clear()

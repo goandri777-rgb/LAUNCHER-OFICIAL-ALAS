@@ -52,7 +52,6 @@ export function AppShell() {
         <Sidebar
           user={user}
           sessionSource={source}
-          onReturnToLauncher={goToLauncher}
         />
         <section className="alas-model-stage">
           {!(location.pathname.startsWith('/acuses') || location.pathname.startsWith('/calendario')) && <Topbar notifCount={0} />}

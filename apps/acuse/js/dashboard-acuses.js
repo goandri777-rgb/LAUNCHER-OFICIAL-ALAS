@@ -283,7 +283,6 @@
     ensureRuntimeChrome();
     restoreDashboardState();
     wireGlobalEvents();
-    wireSidebarHome();
     setHeaderDates();
     initDashboardDatePickers();
     document.title = 'Dashboard Acuses - ALAS';
@@ -774,19 +773,6 @@
         closeHistoryFilters();
       }
     });
-  }
-
-  function wireSidebarHome() {
-    const home = document.getElementById('btnSidebarHome');
-    if (home) {
-      home.onclick = function () {
-        if (window.ALASTransition) {
-          ALASTransition.exitToLauncher('/');
-        } else {
-          window.location.href = '/';
-        }
-      };
-    }
   }
 
   async function showDashboardPanel(kpi = 'acuses') {

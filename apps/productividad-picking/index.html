@@ -95,10 +95,6 @@
             <span class="sidebar__user-ico"><svg fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
             <span class="sidebar__user-txt"><span id="userName">—</span><span class="sidebar__user-role" id="userRole"></span></span>
           </div>
-          <button class="nav-btn nav-btn--back" type="button" id="btnBack" title="Volver al launcher">
-            <span class="nav-btn__ico"><svg fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></span>
-            <span class="nav-btn__lbl">Menú</span>
-          </button>
         </div>
       </aside>
 
@@ -114,11 +110,6 @@
 
   <script>
     if (window.ALASTransition) ALASTransition.init({ root: '#alas-root' });
-    function alasGoToLauncher() {
-      var url = (window.ALAS_SSO_CONFIG && ALAS_SSO_CONFIG.launcherUrl) || 'https://launcher-tawny.vercel.app';
-      if (window.ALASTransition) ALASTransition.exitToLauncher(url); else window.location.href = url;
-    }
-    document.getElementById('btnBack').addEventListener('click', alasGoToLauncher);
 
     function alasReveal() {
       var l = document.getElementById('loader');

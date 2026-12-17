@@ -306,7 +306,7 @@ td.neg{color:var(--bad);font-weight:700}
 /* ── Columna derecha: casillas (KPI/drop) + tabla ── */
 .ktcol{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;gap:10px}
 .droprow{flex:none;display:flex;gap:10px;align-items:stretch}
-.dropbox{flex:1 1 0;min-width:0;height:118px;border:1px solid var(--gray-200);border-radius:14px;background:#fff;padding:9px 11px 10px;display:flex;flex-direction:column;gap:3px;transition:border-color .16s,background .16s,box-shadow .16s}
+.dropbox{flex:1 1 0;min-width:0;height:94px;border:1px solid var(--gray-200);border-radius:14px;background:#fff;padding:9px 11px 10px;display:flex;flex-direction:column;gap:3px;transition:border-color .16s,background .16s,box-shadow .16s}
 .dropbox.has{border-color:color-mix(in srgb,var(--ac) 42%,var(--gray-200));box-shadow:0 6px 18px -14px color-mix(in srgb,var(--ac) 70%,transparent)}
 .dropbox.drag-over{border-color:var(--accent);background:#F4F8FF;box-shadow:0 0 0 3px rgba(47,111,255,.16)}
 .db-h{flex:none;display:flex;align-items:center;gap:7px}
@@ -322,8 +322,9 @@ td.neg{color:var(--bad);font-weight:700}
 /* ── Tabla pro (compacta) ── */
 .ktwrap{flex:1;min-width:0;min-height:0;overflow:auto;border:1px solid var(--gray-200);border-radius:15px;background:#fff;scrollbar-width:thin}
 .ktwrap::-webkit-scrollbar{width:9px;height:9px}.ktwrap::-webkit-scrollbar-thumb{background:var(--gray-200);border-radius:99px}
-.ktable{width:100%;min-width:1040px;table-layout:fixed;border-collapse:separate;border-spacing:0;font-size:12px}
-.col-ar{width:122px}.col-or{width:176px}.col-ct{width:270px}.col-cf{width:200px}.col-ac{width:46px}
+.ktable{width:100%;min-width:1120px;table-layout:fixed;border-collapse:separate;border-spacing:0;font-size:12px}
+.col-ci{width:94px}.col-ar{width:118px}.col-or{width:172px}.col-ct{width:268px}.col-cf{width:198px}.col-ac{width:46px}
+.c-ci{color:var(--gray-600);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ktable thead th{position:sticky;top:0;z-index:4;background:#fff;text-align:left;padding:9px 11px;font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--gray-400);border-bottom:1px solid var(--gray-200);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .trow td{padding:8px 12px;border-bottom:1px solid var(--gray-100);vertical-align:middle;background:#fff}
 .trow:hover td{background:#FAFCFE}
@@ -720,10 +721,11 @@ function ctlCell(j,lock){
   const [k,txt]=EST[j.estado];
   const extra=[j.estado==='parcial'&&j.salida?'Salió '+hm(j.salida):'',j.estado!=='ausente'&&j.ingreso?'Entró '+hm(j.ingreso):'',j.obs?'<i>'+esc(j.obs)+'</i>':''].filter(Boolean).join(' · ');
   const by=j.controlado_por?`<span class="sub">${esc(j.controlado_por)} · ${cuando(j.controlado_at)}${extra?' · '+extra:''}</span>`:(extra?`<span class="sub">${extra}</span>`:'');
+  const extraSub=extra?`<span class="sub">${extra}</span>`:'';
   if(ALAS&&!lock)return `<div class="ctl ctl-ic" role="group" aria-label="Control de ${esc(j.nombre)}">
       <button type="button" class="c ${j.estado==='completo'?'on':''}" data-act="ok" data-id="${j.id}" aria-pressed="${j.estado==='completo'}" aria-label="Completó">${ICO.check}<span>Completó</span></button>
       <button type="button" class="p ${j.estado==='parcial'?'on':''}" data-act="par" data-id="${j.id}" aria-pressed="${j.estado==='parcial'}" aria-label="Se retiró antes">${ICO.clock}<span>Se retiró</span></button>
-      <button type="button" class="a ${j.estado==='ausente'?'on':''}" data-act="aus" data-id="${j.id}" aria-pressed="${j.estado==='ausente'}" aria-label="No vino">${ICO.x}<span>No vino</span></button></div>${by}`;
+      <button type="button" class="a ${j.estado==='ausente'?'on':''}" data-act="aus" data-id="${j.id}" aria-pressed="${j.estado==='ausente'}" aria-label="No vino">${ICO.x}<span>No vino</span></button></div>${extraSub}`;
   return `<span class="pill ${k}"><i></i>${txt}${j.estado==='parcial'&&j.salida?' '+hm(j.salida):''}</span>${by}`;
 }
 function confCell(j,lock){
@@ -770,26 +772,22 @@ function renderDia(){
     ts.forEach((t,i)=>{
       const col=APAL[i%APAL.length];
       const js=J.filter(j=>j.turno===t.key);
-      const sinCtl=js.filter(j=>j.estado==='enviado'),sinConf=js.filter(j=>j.estado!=='enviado'&&(j.conformidad==null||j.conformidad==='respondido'));
-      const qa=BG?(sinConf.length?`<button class="btn btn--ok btn--xs" type="button" data-act="confall" data-t="${t.key}">${ICO.check}Conforme con todo (${sinConf.length})</button>`:'')
-        :(sinCtl.length?`<button class="btn btn--ok btn--xs" type="button" data-act="okall" data-t="${t.key}">${ICO.check}Corresponden todos (${sinCtl.length})</button>`:'');
       const meta=[horario(t),gs(t.tarifa)].filter(Boolean).join(' · ');
       h+=`<div class="dropbox${js.length?' has':''}" data-tk="${t.key}" style="--ac:${col.fg};--acb:${col.bg}">
         <div class="db-h"><span class="db-dot"></span><b title="${esc(t.nombre)}">${esc(t.nombre)}</b><span class="db-n" data-cnt>${js.length}</span></div>
         <small class="db-meta">${esc(meta)||'—'}</small>
-        <span class="db-drop">${ICO.plus}<span>Soltá acá</span></span>
-        ${qa?`<div class="db-qa">${qa}</div>`:''}</div>`;
+        <span class="db-drop">${ICO.plus}<span>Soltá acá</span></span></div>`;
     });
     h+=`</div>`;
   }
   h+=`<div class="ktwrap"><table class="ktable">
-    <colgroup><col class="col-nm"><col class="col-ar"><col class="col-or"><col class="col-ct"><col class="col-cf"><col class="col-ac"></colgroup>
+    <colgroup><col class="col-nm"><col class="col-ci"><col class="col-ar"><col class="col-or"><col class="col-ct"><col class="col-cf"><col class="col-ac"></colgroup>
     <thead><tr>
-    <th class="th-name">Estibador</th><th class="th-area">Área</th><th class="th-ori">Enviado</th>
+    <th class="th-name">Estibador</th><th class="th-ci">C.I.</th><th class="th-area">Área</th><th class="th-ori">Enviado</th>
     <th class="th-ctl">${ALAS?'Control · ALAS':'Control'}</th><th class="th-conf">Conformidad BG</th><th class="th-act" aria-label="Acciones"></th></tr></thead><tbody>`;
   const sorted=J.slice().sort((a,b)=>((cix[a.turno]??9)-(cix[b.turno]??9))||a.nombre.localeCompare(b.nombre));
   h+=sorted.length?sorted.map(j=>personRow(j,lock,colOf(j.turno))).join('')
-    :`<tr class="trow"><td colspan="6" class="tbl-empty">${lock?'Sin personal en este día.':'Todavía nadie enviado. Arrastrá nombres a las casillas de arriba.'}</td></tr>`;
+    :`<tr class="trow"><td colspan="7" class="tbl-empty">${lock?'Sin personal en este día.':'Todavía nadie enviado. Arrastrá nombres a las casillas de arriba.'}</td></tr>`;
   h+='</tbody></table></div></div></div></div>';
   $('#dia').innerHTML=h;
   renderActs();
@@ -811,7 +809,8 @@ function personRow(j,lock,col){
     :canEd?`<button class="ed" type="button" data-act="edit" data-id="${j.id}" title="Editar control" aria-label="Editar control de ${esc(j.nombre)}">${ICO.edit}</button>`:'';
   const t=turno(j.turno),ctl=ctlCell(j,lock),conf=confCell(j,lock),done=j.estado!=='enviado';
   return `<tr class="trow${done?' done':''}" data-pid="${j.persona_id}" data-tk="${esc(j.turno)}">
-    <td class="c-name"><div class="c-nm"><span class="av">${esc(ini(j.nombre))}${done?`<span class="av-chk" aria-label="Controlado">${ICO.check}</span>`:''}</span><div class="pc-id"><b title="${esc(j.nombre)}">${esc(j.nombre)}</b><small>C.I. ${esc(ciF(j.cedula))}</small></div></div></td>
+    <td class="c-name"><div class="c-nm"><span class="av">${esc(ini(j.nombre))}${done?`<span class="av-chk" aria-label="Controlado">${ICO.check}</span>`:''}</span><div class="pc-id"><b title="${esc(j.nombre)}">${esc(j.nombre)}</b></div></div></td>
+    <td class="c-ci">${esc(ciF(j.cedula))}</td>
     <td class="c-area"><span class="achip" style="--cf:${col.fg};--cb:${col.bg}"><i></i>${esc(t.nombre)}</span></td>
     <td class="c-ori">${pcOrigin(j)}</td>
     <td class="c-ctl">${ctl}</td>

@@ -769,6 +769,17 @@
     p.style.height = Math.max(560, st.clientHeight - top - pb - 2) + 'px';
   }
   window.addEventListener('resize', function () { if (currentView === 'principal') ajustarP4(); });
+  // El Launcher oculta las pestañas inactivas con display:none. Al volver a
+  // Facturación, el iframe no siempre recibe window.resize, así que recalculamos
+  // el tablero después de que el navegador restaure su tamaño visible.
+  window.addEventListener('message', function (event) {
+    if (event.source !== window.parent || !event.data || event.data.type !== 'alas-launcher:tab-activated') return;
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        if (currentView === 'principal') ajustarP4();
+      });
+    });
+  });
   function renderPrincipal() {
     var k = kpis(SCOPE), S = scoped(SCOPE);
     T('hScope', k.label); T('dScope', k.label); T('pScope', k.label);
