@@ -1,0 +1,21 @@
+# Datos reales del negocio — NO subir a repo público
+Plantilla_Datos.xlsx
+*.xlsx
+*.xls
+
+# Dependencias / sistema
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+
+# Editor
+.vscode/
+.idea/
+
+# Tablero OTIF viejo (trae datos de clientes embebidos) — NO subir
+Tablero_OTIF*.html
+
+# Análisis: datos bajados de Supabase (pesados, traen clientes) — NO subir
+analisis/rows.json
+analisis/out/
