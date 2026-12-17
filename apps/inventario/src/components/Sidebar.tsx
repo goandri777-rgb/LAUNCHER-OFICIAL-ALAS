@@ -28,7 +28,6 @@ interface SidebarProps {
 
 const SIDEBAR_ITEMS: SidebarItem[] = [
   { label: 'Acuses', to: '/acuses', icon: FileText, match: ['/acuses'] },
-  { label: 'Calendario de tareas', to: '/calendario', icon: CalendarDays, match: ['/calendario'] },
   {
     label: 'Incidencias de recepción',
     to: '/incidents',
@@ -36,6 +35,13 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
     match: ['/incidents', '/dashboard', '/reports', '/suppliers', '/products', '/audit'],
   },
   { label: 'Inventario', to: '/inventario', icon: Boxes, match: ['/inventario'] },
+];
+
+/* El Calendario no esta en la barra principal: solo lo ve el modo "solo
+   calendario" (rol CALENDARIO o ?vista=calendario), que no tiene otro destino.
+   La ruta sigue existiendo. */
+const CALENDAR_ONLY: SidebarItem[] = [
+  { label: 'Calendario de tareas', to: '/calendario', icon: CalendarDays, match: ['/calendario'] },
 ];
 
 function sourceLabel(source: SessionSource): string {
@@ -46,7 +52,7 @@ export function Sidebar({ user, sessionSource }: SidebarProps) {
   const { pathname } = useLocation();
   // Roles de un solo apartado: CALENDARIO solo ve el calendario y ACUSES solo acuses.
   const visibleItems = soloCalendario(user)
-    ? SIDEBAR_ITEMS.filter((item) => item.to === '/calendario')
+    ? CALENDAR_ONLY
     : user.rol === 'ACUSES'
       ? SIDEBAR_ITEMS.filter((item) => item.to === '/acuses')
       : SIDEBAR_ITEMS;
