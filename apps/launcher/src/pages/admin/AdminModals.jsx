@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
-import { AlertTriangle, Check, Clock, Link2, Trash2, UserCog, UserPlus } from 'lucide-react'
+import { AlertTriangle, Check, Clock, KeyRound, Pencil, Search, ShieldCheck, Trash2, UserCog, UserPlus } from 'lucide-react'
 import { adminApi } from '../../lib/adminApi'
 import { getModuleIcon } from '../../data/icons'
 import { C, EASE, SPRING, ROLES, normalizeUsernameInput } from '../AdminPanel.styles'
-import { Overlay, ModalCard, ModalHead, Field, Input, PrimaryBtn, GhostBtn, ErrorNote, RolePill, StatusPill, Avatar } from './AdminUi'
+import { Overlay, ModalCard, ModalHead, ModalBody, Field, Input, PrimaryBtn, GhostBtn, ErrorNote, RolePill, StatusPill, Avatar } from './AdminUi'
 
 const MIN_PASSWORD = 8
 const userStatusOf = u => u.is_blocked ? 'blocked' : u.is_active ? 'active' : 'inactive'
@@ -25,7 +25,7 @@ function UserStrip({ user }) {
 
 function ModalActions({ busy, onClose, label, busyLabel, icon: Icon, danger }) {
   return (
-    <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', paddingTop: 4 }}>
+    <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', paddingTop: 8, marginTop: 4 }}>
       <GhostBtn onClick={onClose} disabled={busy}>Cancelar</GhostBtn>
       {danger ? (
         <motion.button type="button" onClick={label.onClick} disabled={busy}
@@ -45,8 +45,11 @@ export function PermissionsModal({ user, modules, onClose, notify }) {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [saving, setSaving] = useState(null)
+  const [filter, setFilter] = useState('')
   const exclusiveModuleKey = { calendario: 'calendario', acuses: 'calendario', 'proveedor-bg': 'estibadores-bg' }[user.role] || null
   const visibleModules = exclusiveModuleKey ? modules.filter(m => m.key === exclusiveModuleKey) : modules
+  const isOn = m => exclusiveModuleKey === m.key || granted.has(m.id)
+  const shownModules = visibleModules.filter(m => !filter.trim() || m.name.toLowerCase().includes(filter.trim().toLowerCase()))
 
   const load = () => {
     setLoading(true); setLoadError('')
@@ -70,43 +73,82 @@ export function PermissionsModal({ user, modules, onClose, notify }) {
   }
 
   return (
-    <Overlay onClose={onClose}>
-      <ModalCard width={580}>
-        <ModalHead title="Permisos de acceso" sub={user.full_name || user.username || user.email} onClose={onClose} />
-        <UserStrip user={user} />
+    <Overlay>
+      <ModalCard width={600}>
+        <ModalHead icon={ShieldCheck} title="Permisos de acceso" sub={user.full_name || user.username || user.email} onClose={onClose} />
+        <ModalBody>
+          <UserStrip user={user} />
 
-        <div style={{ marginTop: 20 }}>
+          {!loading && !loadError && visibleModules.length > 0 && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              {/* Resumen: cuántos módulos tiene habilitados */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 99, background: C.brandLight, border: '1px solid rgba(11,95,141,0.18)', whiteSpace: 'nowrap' }}>
+                <span style={{ width: 6, height: 6, borderRadius: 99, background: C.brand }} />
+                <span style={{ fontSize: 11.5, fontWeight: 600, color: C.brand }}>
+                  {visibleModules.filter(isOn).length} de {visibleModules.length} habilitados
+                </span>
+              </div>
+              {/* Buscador de módulos */}
+              <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
+                <Search style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', width: 13, height: 13, color: C.text4, pointerEvents: 'none' }} />
+                <input value={filter} onChange={e => setFilter(e.target.value)} placeholder="Filtrar módulos…" aria-label="Filtrar módulos"
+                  style={{ width: '100%', height: 32, borderRadius: 9, border: `1px solid ${C.border}`, background: C.surfaceHov, color: C.text1, fontSize: 12.5, fontFamily: 'inherit', padding: '0 10px 0 30px', outline: 'none', boxSizing: 'border-box' }}
+                  onFocus={e => { e.currentTarget.style.borderColor = C.brand; e.currentTarget.style.background = '#fff' }}
+                  onBlur={e => { e.currentTarget.style.borderColor = C.border; e.currentTarget.style.background = C.surfaceHov }} />
+              </div>
+            </div>
+          )}
+
           {loading ? (
-            <div style={{ padding: '32px 0', textAlign: 'center', color: C.text4, fontSize: 13 }}>Cargando módulos…</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '4px 0' }}>
+              {[0, 1, 2, 3].map(i => (
+                <div key={i} style={{ height: 56, borderRadius: 12, background: 'linear-gradient(90deg, rgba(11,95,141,0.05) 25%, rgba(11,95,141,0.11) 37%, rgba(11,95,141,0.05) 63%)', backgroundSize: '400% 100%', animation: `alas-skel 1.3s ease infinite`, animationDelay: `${i * 0.08}s` }} />
+              ))}
+            </div>
           ) : loadError ? (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, padding: '24px 0' }}>
               <ErrorNote>{loadError}</ErrorNote>
               <GhostBtn onClick={load}>Reintentar</GhostBtn>
             </div>
-          ) : visibleModules.length === 0 ? (
-            <div style={{ padding: '24px 0', textAlign: 'center', color: C.text4, fontSize: 13 }}>No hay módulos disponibles</div>
+          ) : shownModules.length === 0 ? (
+            <div style={{ padding: '28px 0', textAlign: 'center', color: C.text4, fontSize: 13 }}>
+              {visibleModules.length === 0 ? 'No hay módulos disponibles' : 'Ningún módulo coincide con el filtro'}
+            </div>
           ) : (
-            <motion.div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 320, overflowY: 'auto' }}
-              initial="h" animate="s" variants={{ h: {}, s: { transition: { staggerChildren: 0.04 } } }}
+            <motion.div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 340, overflowY: 'auto', paddingRight: 6, marginRight: -6 }}
+              initial="h" animate="s" variants={{ h: {}, s: { transition: { staggerChildren: 0.035 } } }}
             >
-              {visibleModules.map(m => {
-                const on = exclusiveModuleKey === m.key || granted.has(m.id)
+              {shownModules.map(m => {
+                const on = isOn(m)
                 const busy = saving === m.id
+                const locked = !!exclusiveModuleKey
                 const Icon = getModuleIcon(m.key)
                 return (
                   <motion.button type="button" key={m.id}
-                    disabled={!!exclusiveModuleKey}
-                    variants={{ h: { opacity: 0, y: 6 }, s: { opacity: 1, y: 0, transition: { duration: 0.25, ease: EASE } } }}
-                    whileHover={exclusiveModuleKey ? {} : { scale: 1.01 }} whileTap={exclusiveModuleKey ? {} : { scale: 0.99 }} transition={SPRING}
-                    onClick={() => !exclusiveModuleKey && !busy && toggle(m)}
-                    style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 14px', borderRadius: 11, background: on ? '#f0f7ff' : C.surface, border: `1px solid ${on ? 'rgba(11,95,141,0.22)' : C.border}`, cursor: exclusiveModuleKey ? 'default' : busy ? 'wait' : 'pointer', transition: 'background 150ms ease,border-color 150ms ease', fontFamily: '"Inter",system-ui,sans-serif', opacity: busy ? 0.5 : 1 }}
+                    disabled={locked}
+                    variants={{ h: { opacity: 0, y: 8 }, s: { opacity: 1, y: 0, transition: { duration: 0.24, ease: EASE } } }}
+                    whileHover={locked ? {} : { y: -1 }} whileTap={locked ? {} : { scale: 0.985 }} transition={SPRING}
+                    onClick={() => !locked && !busy && toggle(m)}
+                    style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 13, padding: '12px 14px', borderRadius: 13,
+                      background: on ? 'linear-gradient(180deg, #f4f9ff, #edf5fc)' : '#ffffff',
+                      border: `1px solid ${on ? 'rgba(11,95,141,0.28)' : C.border}`,
+                      boxShadow: on ? '0 2px 8px rgba(11,95,141,0.08)' : '0 1px 2px rgba(15,23,42,0.03)',
+                      cursor: locked ? 'default' : busy ? 'wait' : 'pointer', transition: 'background 180ms ease, border-color 180ms ease, box-shadow 180ms ease',
+                      fontFamily: '"Inter",system-ui,sans-serif', opacity: busy ? 0.55 : 1, textAlign: 'left' }}
                   >
-                    <div style={{ width: 32, height: 32, borderRadius: 9, background: on ? C.brandLight : '#f8fafc', border: `1px solid ${on ? 'rgba(11,95,141,0.15)' : C.border}`, display: 'grid', placeItems: 'center', flexShrink: 0 }}>
-                      <Icon style={{ width: 14, height: 14, color: on ? C.brand : C.text4 }} />
+                    {/* barra lateral de estado */}
+                    <span style={{ position: 'absolute', left: 0, top: 10, bottom: 10, width: 3, borderRadius: 3, background: on ? C.brand : 'transparent', transition: 'background 180ms ease' }} />
+                    <div style={{ width: 38, height: 38, borderRadius: 10, background: on ? `linear-gradient(135deg, ${C.brand}, ${C.brandDark})` : '#f4f7fa', border: `1px solid ${on ? 'transparent' : C.border}`, display: 'grid', placeItems: 'center', flexShrink: 0, transition: 'background 200ms ease, border-color 200ms ease' }}>
+                      <Icon style={{ width: 16, height: 16, color: on ? '#fff' : C.text4 }} />
                     </div>
-                    <span style={{ flex: 1, fontSize: 13, color: C.text1, fontWeight: on ? 600 : 400, textAlign: 'left' }}>{m.name}</span>
-                    <span style={{ width: 38, height: 22, borderRadius: 99, background: on ? C.brand : 'rgba(203,213,225,0.6)', position: 'relative', flexShrink: 0, transition: 'background 220ms ease', display: 'block' }}>
-                      <span style={{ position: 'absolute', top: 3, left: on ? 19 : 3, width: 16, height: 16, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 4px rgba(0,0,0,0.18)', transition: 'left 220ms ease', display: 'block' }} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 13.5, color: C.text1, fontWeight: on ? 600 : 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.name}</div>
+                      <div style={{ fontSize: 11, color: on ? C.brand : C.text4, fontWeight: 500, marginTop: 1 }}>
+                        {locked ? 'Acceso fijado por el rol' : on ? 'Acceso habilitado' : 'Sin acceso'}
+                      </div>
+                    </div>
+                    <span style={{ width: 44, height: 24, borderRadius: 99, background: on ? C.brand : 'rgba(148,163,184,0.35)', position: 'relative', flexShrink: 0, transition: 'background 220ms ease', display: 'block', boxShadow: on ? 'inset 0 1px 3px rgba(0,0,0,0.15)' : 'inset 0 1px 2px rgba(0,0,0,0.08)' }}>
+                      <span style={{ position: 'absolute', top: 3, left: on ? 23 : 3, width: 18, height: 18, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 4px rgba(0,0,0,0.22)', transition: 'left 240ms cubic-bezier(0.16,1,0.3,1)', display: 'block' }} />
                     </span>
                   </motion.button>
                 )
@@ -114,75 +156,58 @@ export function PermissionsModal({ user, modules, onClose, notify }) {
             </motion.div>
           )}
           {exclusiveModuleKey && !loading && !loadError && (
-            <p style={{ fontSize: 11, color: C.text4, margin: '12px 0 0' }}>El rol {user.role} tiene acceso exclusivo a un módulo; el permiso lo fija el servidor.</p>
+            <p style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: C.text3, margin: 0, padding: '8px 12px', borderRadius: 9, background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.22)' }}>
+              <Clock style={{ width: 13, height: 13, color: '#b45309', flexShrink: 0 }} />
+              El rol {user.role} tiene acceso exclusivo a un módulo; el permiso lo fija el servidor.
+            </p>
           )}
-        </div>
+        </ModalBody>
       </ModalCard>
     </Overlay>
   )
 }
 
-// ─── editar módulo ────────────────────────────────────────────────────────────
+// ─── editar módulo (solo nombre: la URL no se edita desde acá) ────────────────
 export function EditModuleModal({ module: mod, onClose, onSaved, notify }) {
   const [name, setName] = useState(mod.name || '')
-  const [url, setUrl] = useState(mod.url || '')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const Icon = getModuleIcon(mod.key)
 
-  const normalizeUrl = raw => {
-    const u = raw.trim()
-    if (!u) return u
-    if (/^https?:\/\//i.test(u)) return u
-    return 'https://' + u
-  }
-
   const save = async () => {
     if (busy) return
     setErr('')
-    const updates = {}
-    if (!name.trim()) { setErr('El nombre del módulo no puede quedar vacío.'); return }
-    if (name.trim() !== mod.name) updates.name = name.trim()
-    const cleanUrl = normalizeUrl(url)
-    if (cleanUrl && !/^https?:\/\/[^\s]+\.[^\s]+/i.test(cleanUrl)) { setErr('La URL no parece válida. Debe empezar con https://'); return }
-    if (cleanUrl !== (mod.url || '')) updates.url = cleanUrl
-    if (!Object.keys(updates).length) { onClose(); return }
+    const cleanName = name.trim()
+    if (!cleanName) { setErr('El nombre del módulo no puede quedar vacío.'); return }
+    if (cleanName === mod.name) { onClose(); return }
     setBusy(true)
-    const { error } = await adminApi.updateModule(mod.id, updates)
+    const { error } = await adminApi.updateModule(mod.id, { name: cleanName })
     setBusy(false)
     if (error) { setErr(error.message || 'Error al guardar'); return }
     onSaved()
   }
 
   return (
-    <Overlay onClose={onClose}>
-      <ModalCard width={480}>
-        <ModalHead title="Editar módulo" onClose={onClose} />
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '12px 16px', borderRadius: 12, marginBottom: 24, background: C.surfaceHov, border: `1px solid ${C.border}` }}>
-          <div style={{ width: 40, height: 40, borderRadius: 11, background: C.brandLight, border: '1px solid rgba(11,95,141,0.15)', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
-            <Icon style={{ width: 18, height: 18, color: C.brand }} />
-          </div>
-          <div>
-            <p style={{ fontSize: 14, fontWeight: 600, color: C.text1, margin: 0 }}>{mod.name}</p>
-            <code style={{ fontSize: 11, color: C.text3, background: '#f1f5f9', padding: '1px 6px', borderRadius: 5, border: `1px solid ${C.border}` }}>{mod.key}</code>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <Field label="Nombre del módulo"><Input value={name} onChange={setName} /></Field>
-          <Field label="URL de destino" hint="URL que se abre al hacer clic en el módulo desde el Launcher.">
-            <div style={{ position: 'relative' }}>
-              <Link2 style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', width: 13, height: 13, color: C.text4, pointerEvents: 'none' }} />
-              <input type="text" value={url} placeholder="https://..." onChange={e => setUrl(e.target.value)}
-                style={{ width: '100%', borderRadius: 10, background: C.surface, border: `1px solid ${C.border}`, padding: '9px 12px 9px 32px', fontSize: 12, color: C.text1, outline: 'none', fontFamily: '"JetBrains Mono","Fira Code",monospace', boxSizing: 'border-box', transition: 'border-color 150ms ease' }}
-                onFocus={e => e.target.style.borderColor = C.borderFocus}
-                onBlur={e => e.target.style.borderColor = C.border}
-              />
+    <Overlay>
+      <ModalCard width={460}>
+        <ModalHead icon={Pencil} title="Editar módulo" sub={mod.name} onClose={onClose} />
+        <ModalBody>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '12px 16px', borderRadius: 12, background: C.surfaceHov, border: `1px solid ${C.border}` }}>
+            <div style={{ width: 40, height: 40, borderRadius: 11, background: C.brandLight, border: '1px solid rgba(11,95,141,0.15)', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
+              <Icon style={{ width: 18, height: 18, color: C.brand }} />
             </div>
+            <div style={{ minWidth: 0 }}>
+              <p style={{ fontSize: 13.5, fontWeight: 600, color: C.text1, margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{mod.name}</p>
+              <code style={{ fontSize: 11, color: C.text3, background: '#f1f5f9', padding: '1px 6px', borderRadius: 5, border: `1px solid ${C.border}` }}>{mod.key}</code>
+            </div>
+          </div>
+
+          <Field label="Nombre del módulo" hint="Es el nombre que se ve en el Launcher.">
+            <Input value={name} onChange={v => { setName(v); setErr('') }} placeholder="Nombre del módulo" />
           </Field>
           <ErrorNote>{err}</ErrorNote>
           <ModalActions busy={busy} onClose={onClose} label={{ text: 'Guardar cambios', onClick: save }} busyLabel="Guardando…" icon={Check} />
-        </div>
+        </ModalBody>
       </ModalCard>
     </Overlay>
   )
@@ -208,10 +233,10 @@ export function CreateUserModal({ onClose, onCreated, notify }) {
   }
 
   return (
-    <Overlay onClose={onClose}>
+    <Overlay>
       <ModalCard width={440}>
-        <ModalHead title="Nuevo usuario" sub="Crea la cuenta con acceso al Launcher" onClose={onClose} />
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <ModalHead icon={UserPlus} title="Nuevo usuario" sub="Crea la cuenta con acceso al Launcher" onClose={onClose} />
+        <ModalBody>
           {/* Al tipear se muestra tal cual: el recorte solo se aplica al crear. */}
           <Field label="Usuario" hint="Solo minúsculas, números, punto, guion y guion bajo.">
             <Input value={form.username} onChange={v => { setForm({ ...form, username: v }); setErr('') }}
@@ -231,7 +256,7 @@ export function CreateUserModal({ onClose, onCreated, notify }) {
           </Field>
           <ErrorNote>{err}</ErrorNote>
           <ModalActions busy={busy} onClose={onClose} label={{ text: 'Crear usuario', onClick: submit }} busyLabel="Creando…" icon={UserPlus} />
-        </div>
+        </ModalBody>
       </ModalCard>
     </Overlay>
   )
@@ -274,10 +299,10 @@ export function EditUserModal({ user, onClose, onSaved, notify }) {
   }
 
   return (
-    <Overlay onClose={onClose}>
+    <Overlay>
       <ModalCard width={440}>
-        <ModalHead title="Editar usuario" sub={user.full_name || user.email} onClose={onClose} />
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <ModalHead icon={UserCog} title="Editar usuario" sub={user.full_name || user.email} onClose={onClose} />
+        <ModalBody>
           <Field label="Usuario" hint="Solo minúsculas, números, punto, guion y guion bajo.">
             <Input value={username} onChange={v => { setUsername(v); setErr('') }}
               onBlur={v => setUsername(normalizeUsernameInput(v))}
@@ -298,7 +323,7 @@ export function EditUserModal({ user, onClose, onSaved, notify }) {
           </Field>
           <ErrorNote>{err}</ErrorNote>
           <ModalActions busy={busy} onClose={onClose} label={{ text: 'Guardar cambios', onClick: save }} busyLabel="Guardando…" icon={Check} />
-        </div>
+        </ModalBody>
       </ModalCard>
     </Overlay>
   )
@@ -320,28 +345,28 @@ export function DeleteUserModal({ user, onClose, onDeleted, notify }) {
   }
 
   return (
-    <Overlay onClose={onClose}>
+    <Overlay>
       <ModalCard width={440}>
-        <ModalHead title="Eliminar usuario" sub="Esta acción es permanente e irreversible" onClose={onClose} />
-        <UserStrip user={user} />
+        <ModalHead icon={Trash2} title="Eliminar usuario" sub="Esta acción es permanente e irreversible" onClose={onClose} />
+        <ModalBody>
+          <UserStrip user={user} />
 
-        <div style={{ display: 'flex', gap: 10, padding: '12px 14px', borderRadius: 10, margin: '20px 0', background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.18)' }}>
-          <AlertTriangle style={{ width: 15, height: 15, color: C.red, flexShrink: 0, marginTop: 1 }} />
-          <p style={{ fontSize: 12, color: '#b91c1c', margin: 0, lineHeight: 1.5 }}>
-            Se eliminarán la cuenta, todos sus permisos y su acceso al sistema. Los registros de actividad se conservarán sin identificación de usuario.
-          </p>
-        </div>
+          <div style={{ display: 'flex', gap: 10, padding: '12px 14px', borderRadius: 10, background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.18)' }}>
+            <AlertTriangle style={{ width: 15, height: 15, color: C.red, flexShrink: 0, marginTop: 1 }} />
+            <p style={{ fontSize: 12, color: '#b91c1c', margin: 0, lineHeight: 1.5 }}>
+              Se eliminarán la cuenta, todos sus permisos y su acceso al sistema. Los registros de actividad se conservarán sin identificación de usuario.
+            </p>
+          </div>
 
-        <ErrorNote>{err}</ErrorNote>
-        <div style={{ marginTop: err ? 16 : 0 }}>
+          <ErrorNote>{err}</ErrorNote>
           <ModalActions busy={busy} onClose={onClose} danger label={{ text: 'Eliminar usuario', onClick: confirm }} busyLabel="Eliminando…" />
-        </div>
+        </ModalBody>
       </ModalCard>
     </Overlay>
   )
 }
 
-// ─── restablecer contraseña (vista directa desde la tabla) ───────────────────
+// ─── restablecer contraseña (vista directa desde el directorio) ───────────────
 export function ResetPasswordModal({ user, onClose, onDone, notify }) {
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -360,25 +385,23 @@ export function ResetPasswordModal({ user, onClose, onDone, notify }) {
   }
 
   return (
-    <Overlay onClose={onClose}>
+    <Overlay>
       <ModalCard width={420}>
-        <ModalHead title="Nueva contraseña" sub={user.full_name || user.username || user.email} onClose={onClose} />
-        <div style={{ display: 'flex', gap: 10, padding: '10px 14px', borderRadius: 10, marginBottom: 18, background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.28)' }}>
-          <Clock style={{ width: 15, height: 15, color: '#b45309', flexShrink: 0, marginTop: 1 }} />
-          <p style={{ fontSize: 12, color: '#92400e', margin: 0, lineHeight: 1.5 }}>
-            Al cambiarla se cierran las sesiones abiertas de este usuario.
-          </p>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <ModalHead icon={KeyRound} title="Nueva contraseña" sub={user.full_name || user.username || user.email} onClose={onClose} />
+        <ModalBody>
+          <div style={{ display: 'flex', gap: 10, padding: '10px 14px', borderRadius: 10, background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.28)' }}>
+            <Clock style={{ width: 15, height: 15, color: '#b45309', flexShrink: 0, marginTop: 1 }} />
+            <p style={{ fontSize: 12, color: '#92400e', margin: 0, lineHeight: 1.5 }}>
+              Al cambiarla se cierran las sesiones abiertas de este usuario.
+            </p>
+          </div>
           <Field label="Nueva contraseña" hint={`Mínimo ${MIN_PASSWORD} caracteres.`}>
             <Input type="password" value={password} onChange={v => { setPassword(v); setErr('') }} placeholder="Nueva contraseña" />
           </Field>
           <ErrorNote>{err}</ErrorNote>
           <ModalActions busy={busy} onClose={onClose} label={{ text: 'Cambiar contraseña', onClick: submit }} busyLabel="Cambiando…" icon={UserCog} />
-        </div>
+        </ModalBody>
       </ModalCard>
     </Overlay>
   )
 }
-
-

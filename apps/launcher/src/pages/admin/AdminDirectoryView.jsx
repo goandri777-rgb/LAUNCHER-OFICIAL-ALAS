@@ -35,7 +35,7 @@ export default function AdminDirectoryView({
                 {/* Buscador */}
                 <div style={{ position: 'relative', flex: '1 1 240px', minWidth: 0 }}>
                   <Search style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', width: 14, height: 14, color: C.text4, pointerEvents: 'none' }} />
-                  <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar por nombre, usuario o email…" aria-label="Buscar usuario"
+                  <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar por nombre…" aria-label="Buscar por nombre"
                     style={{ width: '100%', height: 38, borderRadius: 10, border: `1px solid ${C.border}`, background: C.surfaceHov, color: C.text1, fontSize: 13, fontFamily: 'inherit', padding: '0 34px 0 34px', outline: 'none', boxSizing: 'border-box', transition: 'border-color 160ms ease, background 160ms ease' }}
                     onFocus={e => { e.currentTarget.style.borderColor = C.brand; e.currentTarget.style.background = '#fff' }}
                     onBlur={e => { e.currentTarget.style.borderColor = C.border; e.currentTarget.style.background = C.surfaceHov }} />
@@ -66,39 +66,47 @@ export default function AdminDirectoryView({
                   })}
                 </div>
 
-                {hayFiltro && (
-                  <button type="button" onClick={limpiar}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 5, height: 34, padding: '0 12px', borderRadius: 9, cursor: 'pointer', fontSize: 12, fontWeight: 600, fontFamily: 'inherit', border: `1px solid ${C.border}`, background: 'transparent', color: C.text3 }}>
-                    <X style={{ width: 12, height: 12 }} /> Limpiar
-                  </button>
-                )}
               </div>
 
-              {/* Chips de rol con contador */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 16px 12px', borderTop: `1px solid ${C.border}`, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 10, fontWeight: 700, color: C.text4, letterSpacing: '0.08em', textTransform: 'uppercase', marginRight: 2 }}>Rol</span>
-                {ROLES.map(r => {
-                  const rm = roleMap[r] || roleMap.operador
-                  const count = users.filter(u => u.role === r).length
-                  if (count === 0 && fRol !== r) return null
-                  const on = fRol === r
-                  return (
-                    <motion.button type="button" key={r}
-                      layout
-                      whileTap={{ scale: 0.95 }}
-                      onClick={() => setFRol(p => p === r ? null : r)}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 30, padding: '0 10px 0 11px', borderRadius: 99,
-                        border: `1px solid ${on ? rm.fg : rm.border}`,
-                        background: on ? rm.fg : rm.bg, color: on ? '#fff' : rm.fg,
-                        fontSize: 11.5, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer', transition: 'all 160ms ease' }}>
-                      {rm.label}
-                      <span style={{ minWidth: 18, height: 18, padding: '0 5px', borderRadius: 99, display: 'inline-grid', placeItems: 'center',
-                        background: on ? 'rgba(255,255,255,0.25)' : '#fff', color: on ? '#fff' : rm.fg, fontSize: 10.5, fontWeight: 700 }}>
-                        {count}
-                      </span>
-                    </motion.button>
-                  )
-                })}
+              {/* Filtro por rol: control unido y centrado con todas las opciones */}
+              <div style={{ display: 'flex', justifyContent: 'center', padding: '12px 16px', borderTop: `1px solid ${C.border}` }}>
+                <div role="group" aria-label="Filtrar por rol"
+                  style={{ display: 'inline-flex', alignItems: 'stretch', padding: 4, borderRadius: 13, background: 'rgba(11,95,141,0.05)', border: `1px solid ${C.border}`, boxShadow: 'inset 0 1px 2px rgba(11,95,141,0.06)', flexWrap: 'wrap', justifyContent: 'center', maxWidth: '100%' }}>
+                  <button type="button" onClick={() => setFRol(null)}
+                    style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 7, height: 34, padding: '0 14px', borderRadius: 9, border: 'none', background: fRol === null ? '#fff' : 'transparent', color: fRol === null ? C.brand : C.text3, fontSize: 12, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer', boxShadow: fRol === null ? '0 1px 4px rgba(15,23,42,0.12)' : 'none', transition: 'all 160ms ease' }}>
+                    Todos
+                    <span style={{ minWidth: 20, height: 20, padding: '0 6px', borderRadius: 99, display: 'inline-grid', placeItems: 'center', background: fRol === null ? C.brand : 'rgba(11,95,141,0.08)', color: fRol === null ? '#fff' : C.text3, fontSize: 10.5, fontWeight: 700 }}>{users.length}</span>
+                  </button>
+
+                  {ROLES.map(r => {
+                    const rm = roleMap[r] || roleMap.operador
+                    const count = users.filter(u => u.role === r).length
+                    if (count === 0 && fRol !== r) return null
+                    const on = fRol === r
+                    return (
+                      <button type="button" key={r}
+                        onClick={() => setFRol(p => p === r ? null : r)}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 7, height: 34, padding: '0 12px', borderRadius: 9, border: 'none',
+                          background: on ? rm.fg : 'transparent', color: on ? '#fff' : C.text2,
+                          fontSize: 12, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer',
+                          boxShadow: on ? `0 2px 8px ${rm.border}` : 'none', transition: 'all 160ms ease' }}>
+                        <span style={{ width: 7, height: 7, borderRadius: 99, background: on ? '#fff' : rm.fg, flexShrink: 0, transition: 'background 160ms ease' }} />
+                        {rm.label}
+                        <span style={{ minWidth: 20, height: 20, padding: '0 6px', borderRadius: 99, display: 'inline-grid', placeItems: 'center',
+                          background: on ? 'rgba(255,255,255,0.24)' : rm.bg, color: on ? '#fff' : rm.fg, fontSize: 10.5, fontWeight: 700 }}>
+                          {count}
+                        </span>
+                      </button>
+                    )
+                  })}
+
+                  {hayFiltro && (
+                    <button type="button" onClick={limpiar}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: 5, height: 34, padding: '0 12px', marginLeft: 4, borderRadius: 9, cursor: 'pointer', fontSize: 12, fontWeight: 600, fontFamily: 'inherit', border: 'none', background: 'transparent', color: C.text3 }}>
+                      <X style={{ width: 12, height: 12 }} /> Limpiar
+                    </button>
+                  )}
+                </div>
               </div>
             </Card>
           </motion.div>
