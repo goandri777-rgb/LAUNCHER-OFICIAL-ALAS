@@ -1,11 +1,12 @@
 import { NavLink } from 'react-router-dom';
-import { FileText, ClipboardList, Boxes } from 'lucide-react';
+import { FileText, ClipboardList, Boxes, CalendarDays } from 'lucide-react';
 import { useSession } from '@/store/session';
 import { cn } from '@/lib/utils';
 
 // Los mismos apartados que el sidebar de escritorio.
 const ITEMS = [
   { to: '/acuses', label: 'Acuses', icon: FileText, end: false },
+  { to: '/calendario', label: 'Calendario', icon: CalendarDays, end: false },
   { to: '/incidents', label: 'Incidencias', icon: ClipboardList, end: false },
   { to: '/inventario', label: 'Inventario', icon: Boxes, end: false },
 ];

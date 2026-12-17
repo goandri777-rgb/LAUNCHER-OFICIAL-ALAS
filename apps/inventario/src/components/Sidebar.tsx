@@ -27,6 +27,7 @@ interface SidebarProps {
 
 const SIDEBAR_ITEMS: SidebarItem[] = [
   { label: 'Acuses', to: '/acuses', icon: FileText, match: ['/acuses'] },
+  { label: 'Calendario de tareas', to: '/calendario', icon: CalendarDays, match: ['/calendario'] },
   {
     label: 'Incidencias de recepción',
     to: '/incidents',
@@ -36,22 +37,15 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
   { label: 'Inventario', to: '/inventario', icon: Boxes, match: ['/inventario'] },
 ];
 
-/* El Calendario no esta en la barra: solo lo ve el rol CALENDARIO, que entra
-   directo a /calendario y no tiene a donde mas ir. La ruta sigue existiendo. */
-const CALENDAR_ONLY: SidebarItem[] = [
-  { label: 'Calendario tareas', to: '/calendario', icon: CalendarDays, match: ['/calendario'] },
-];
-
 function sourceLabel(source: SessionSource): string {
   return source === 'launcher' ? 'Launcher ALAS' : 'Modo demo';
 }
 
 export function Sidebar({ user, sessionSource }: SidebarProps) {
   const { pathname } = useLocation();
-  // CALENDARIO lleva su propia lista: el Calendario ya no esta en SIDEBAR_ITEMS,
-  // asi que filtrarlo por ruta dejaria la barra vacia para ese rol.
+  // Roles de un solo apartado: CALENDARIO solo ve el calendario y ACUSES solo acuses.
   const visibleItems = user.rol === 'CALENDARIO'
-    ? CALENDAR_ONLY
+    ? SIDEBAR_ITEMS.filter((item) => item.to === '/calendario')
     : user.rol === 'ACUSES'
       ? SIDEBAR_ITEMS.filter((item) => item.to === '/acuses')
       : SIDEBAR_ITEMS;
