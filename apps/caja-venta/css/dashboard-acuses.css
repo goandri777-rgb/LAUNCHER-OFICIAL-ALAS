@@ -117,22 +117,25 @@
     width: 64px;
     overflow: hidden;
     transition: width var(--alas-dur-normal) var(--alas-ease);
-    background: linear-gradient(180deg, #0e6fa8 0%, #0B5F8D 55%, #084f78 100%);
+    background: linear-gradient(180deg, #0B5F8D 0%, #08486A 100%);
     border: none;
     border-radius: 0;
     display: flex;
+    flex-direction: column; /* logo arriba, íconos debajo */
     align-items: stretch;
     justify-content: flex-start;
     padding: 20px 10px;
     z-index: var(--z-sidebar, 200);
-    box-shadow:
-      3px 0 10px rgba(0,0,0,0.12),
-      inset -1px 0 0 rgba(255,255,255,0.06);
+    box-shadow: 2px 0 18px rgba(8,72,106,0.18);
   }
 
   .sidebar-wave:hover {
     width: 210px;
   }
+
+  /* Logo ALAS en blanco, igual que el Tablero de Facturación */
+  .sidebar__logo { display: flex; align-items: center; height: 40px; padding: 0 8px; margin-bottom: 10px; flex-shrink: 0; }
+  .sidebar__logo img { height: 26px; width: auto; filter: brightness(0) invert(1); opacity: .95; }
 
   .sidebar-icons {
     display: flex;

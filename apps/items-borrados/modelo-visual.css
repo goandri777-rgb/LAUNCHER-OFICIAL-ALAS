@@ -75,12 +75,13 @@ body {
   width: 64px;
   overflow: hidden;
   transition: width var(--alas-dur-normal) var(--alas-ease);
-  background: linear-gradient(180deg, #0e6fa8 0%, #0B5F8D 55%, #084f78 100%);
+  background: linear-gradient(180deg, #0B5F8D 0%, #08486A 100%);
   display: flex;
+  flex-direction: column; /* logo arriba, íconos debajo */
   align-items: stretch;
   padding: 16px 10px;
   z-index: 20;
-  box-shadow: 3px 0 10px rgba(0,0,0,.12), inset -1px 0 0 rgba(255,255,255,.06);
+  box-shadow: 2px 0 18px rgba(8,72,106,.18);
 }
 .sidebar-wave:hover { width: 210px; }
 
