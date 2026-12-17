@@ -1,0 +1,971 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Caja Ventas - Dashboard</title>
+<link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png">
+<script src="/js/ui-protection.js?v=20260428-1" defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<link href="/css/date-picker-pro.css?v=20260428-1" rel="stylesheet">
+<link href="/vendor/fontawesome-free/css/all.min.css" rel="stylesheet">
+<link href="/css/alas-motion.css" rel="stylesheet">
+<link href="/css/dashboard-acuses.css?v=20261211-1" rel="stylesheet">
+<link href="/css/table-motion.css?v=20260512-1" rel="stylesheet">
+</head>
+<body>
+
+<!-- LAYOUT -->
+<div class="layout">
+  <div class="dashboard-card">
+    <!-- SIDEBAR dentro del dashboard -->
+    <div class="sidebar-wave">
+      <div class="sidebar-icons">
+        <div class="sidebar-icon" id="btnResumen" onclick="showView('resumen')">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+          <span class="tooltip">Dashboard Resumen</span>
+        </div>
+        <div class="sidebar-icon active" id="btnDashboard" onclick="showDashboardPanel('pendientes')">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+          <span class="tooltip">Caja Pedidos</span>
+        </div>
+        <div class="sidebar-icon" id="btnCalendario" onclick="showView('calendario')">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+          <span class="tooltip">Calendario</span>
+        </div>
+        <div class="sidebar-icon" id="btnHistorial" onclick="showView('historial')">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span class="tooltip">Historial de Acciones</span>
+        </div>
+        <div class="sidebar-icon" id="btnCargarDatos" onclick="showView('cargarDatos')">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
+          <span class="tooltip">Cargar Datos</span>
+        </div>
+        <div class="sidebar-spacer"></div>
+
+        <!-- Usuario SSO — chip ALAS (icono persona + nombre) -->
+        <div class="sidebar-icon" id="ssoUserChip" style="cursor:default;pointer-events:none;display:none;">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" style="width:22px;height:22px;stroke-width:1.75;flex-shrink:0;"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-7 8-7s8 3 8 7"/></svg>
+          <span class="tooltip" id="sidebarUserName">Usuario</span>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- CONTENIDO -->
+    <div class="canvas-wrapper">
+      <div class="canvas">
+
+  <!-- ══════ VISTA DASHBOARD RESUMEN ══════ -->
+  <div id="viewResumen" style="display:none">
+    <div class="header">
+      <h1>Dashboard <span>Resumen</span></h1>
+      <div class="cal-nav summary-period-nav" aria-label="Filtrar resumen por mes">
+        <button class="cal-nav-btn" id="summaryPrevBtn" type="button" onclick="changeSummaryMonth(-1)">
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7"/></svg>
+        </button>
+        <span class="cal-nav-month" id="summaryMonthLabel"></span>
+        <button class="cal-nav-btn" id="summaryNextBtn" type="button" onclick="changeSummaryMonth(1)">
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+        <button class="cal-today-btn cal-mode-btn" id="summaryWeekToggle" type="button" onclick="toggleSummaryScope()">Semana</button>
+        <button class="cal-today-btn cal-mode-btn" id="summaryAllToggle" type="button" onclick="toggleSummaryAll()">Todo</button>
+        <div class="cv-notif-wrap cv-notif-inline"></div>
+      </div>
+    </div>
+
+    <!-- KPIs Resumen: Depósito / Fábrica / Total -->
+    <div class="resumen-kpi-row" id="resumenKpiRow">
+      <div class="rk-card rk-card--dep">
+        <div class="rk-top">
+          <div class="rk-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1H4a1 1 0 01-1-1V9.5z" fill="currentColor" opacity=".12"/><path d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1H4a1 1 0 01-1-1V9.5z"/><path d="M9 21V12h6v9"/></svg></div>
+          <div class="rk-monto" id="rk-dep-monto"></div>
+        </div>
+        <div class="rk-val" id="rk-dep-val">0</div>
+        <div class="rk-label">Depósito</div>
+      </div>
+      <div class="rk-card rk-card--fab">
+        <div class="rk-top">
+          <div class="rk-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h20" fill="currentColor" opacity=".12"/><path d="M2 20h20"/><path d="M4 20V10l5 3V10l5 3V7h4v13"/><path d="M14 12h2m-2 4h2"/></svg></div>
+          <div class="rk-monto" id="rk-fab-monto"></div>
+        </div>
+        <div class="rk-val" id="rk-fab-val">0</div>
+        <div class="rk-label">Fábrica</div>
+      </div>
+      <div class="rk-card rk-card--total">
+        <div class="rk-top">
+          <div class="rk-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3" fill="currentColor" opacity=".12"/><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 3v18"/></svg></div>
+          <div class="rk-monto" id="rk-total-monto"></div>
+        </div>
+        <div class="rk-val" id="rk-total-val">0</div>
+        <div class="rk-label">Total CajaVenta</div>
+      </div>
+    </div>
+
+    <div class="resumen-grid summary-resumen-grid">
+      <div class="resumen-card">
+        <div class="summary-card__header">
+          <div class="summary-card__icon summary-card__icon--blue">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 3v9l6.2 6.2"/><path d="M12 3a9 9 0 109 9h-9z"/></svg>
+          </div>
+          <div class="summary-card__heading">
+            <h3 id="summaryStatusTitle">Estado de Acuses</h3>
+            <p class="summary-card__subtitle" id="summaryStatusSubtitle">Distribuci&oacute;n porcentual de acuses</p>
+          </div>
+        </div>
+        <div class="summary-card__body summary-card__body--status">
+          <div class="summary-donut-shell"><canvas id="chartDona"></canvas></div>
+          <div class="summary-status-legend" id="summaryStatusLegend"></div>
+        </div>
+      </div>
+      <div class="resumen-card">
+        <div class="summary-card__header">
+          <div class="summary-card__icon summary-card__icon--blue">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 21s6-5.686 6-11a6 6 0 10-12 0c0 5.314 6 11 6 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+          </div>
+          <div class="summary-card__heading">
+            <h3 id="summaryZonesTitle">Top Clientes</h3>
+            <p class="summary-card__subtitle" id="summaryZonesSubtitle">Top 10 clientes por cantidad de pedidos</p>
+          </div>
+        </div>
+        <div class="summary-card__body">
+          <div class="summary-chart-panel summary-chart-panel--tall">
+            <div class="chart-container"><canvas id="chartZonas"></canvas></div>
+          </div>
+        </div>
+      </div>
+      <div class="resumen-card">
+        <div class="summary-card__header">
+          <div class="summary-card__icon summary-card__icon--green">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M8 3v3m8-3v3M4 9h16M5 5h14a1 1 0 011 1v13a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1z"/><path d="M8 13h3"/><path d="M13 13h3"/><path d="M8 17h3"/></svg>
+          </div>
+          <div class="summary-card__heading">
+            <h3 id="summaryWeekTitle">Pedidos por Fecha</h3>
+            <p class="summary-card__subtitle" id="summaryWeekSubtitle">Pedidos ingresados por fecha</p>
+          </div>
+        </div>
+        <div class="summary-card__body">
+          <div class="summary-chart-panel">
+            <div class="chart-container"><canvas id="chartCamiones"></canvas></div>
+          </div>
+        </div>
+      </div>
+      <div class="resumen-card">
+        <div class="summary-card__header">
+          <div class="summary-card__icon summary-card__icon--orange">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M8 3v3m8-3v3M4 9h16M5 5h14a1 1 0 011 1v13a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1z"/><path d="M9 14h6"/><path d="M12 11v6"/></svg>
+          </div>
+          <div class="summary-card__heading">
+            <h3 id="summaryMonthTitle">Pedidos por Vendedor</h3>
+            <p class="summary-card__subtitle" id="summaryMonthSubtitle">Top 10 vendedores por cantidad de pedidos</p>
+          </div>
+        </div>
+        <div class="summary-card__body">
+          <div class="summary-chart-panel">
+            <div class="chart-container"><canvas id="chartCamionesMes"></canvas></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div><!-- /viewResumen -->
+
+  <!-- ══════ VISTA DASHBOARD (Gestión de Acuses) ══════ -->
+  <div id="viewDashboard">
+  <div class="header">
+    <h1>Caja <span>Pedidos</span></h1>
+
+    <!-- ALMACEN KPI STRIP -->
+    <div class="dash-kpi-strip" id="almacenSegment">
+      <button class="dks-chip dks-chip--dep" id="btnAlmacenDeposito" onclick="setAlmacenFilter('DEPOSITO')" type="button">
+        <svg class="dks-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1H4a1 1 0 01-1-1V9.5z"/><path d="M9 21V12h6v9"/></svg>
+        <div class="dks-body">
+          <span class="dks-label">Depósito</span>
+          <span class="dks-val" id="val-deposito">0</span>
+        </div>
+      </button>
+      <button class="dks-chip dks-chip--fab" id="btnAlmacenFabrica" onclick="setAlmacenFilter('FABRICA')" type="button">
+        <svg class="dks-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 20h20"/><path d="M4 20V10l5 3V10l5 3V7h4v13"/><path d="M14 12h2m-2 4h2"/></svg>
+        <div class="dks-body">
+          <span class="dks-label">Fábrica</span>
+          <span class="dks-val" id="val-fabrica">0</span>
+        </div>
+      </button>
+    </div>
+
+    <div class="panel-header-right">
+      <button class="cv-reload-btn" id="cvReloadBtn" type="button" onclick="this.classList.add('spinning');setTimeout(function(){location.reload();},260)" title="Recargar página" aria-label="Recargar página">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      </button>
+      <div class="last-import-chip" id="lastImportChip" style="display:none">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <span id="lastImportLabel">—</span>
+      </div>
+      <div class="panel-month-nav" id="panelMonthNav">
+        <button class="pmn-btn" onclick="changePanelMonth(-1)" aria-label="Mes anterior">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7"/></svg>
+        </button>
+        <span class="pmn-label" id="panelMonthLabel"></span>
+        <button class="pmn-btn" onclick="changePanelMonth(1)" aria-label="Mes siguiente">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+        <button class="pmn-all" id="panelMonthAll" onclick="setPanelMonthAll()">Todo</button>
+      </div>
+      <div class="cv-notif-wrap cv-notif-inline"></div>
+    </div>
+  </div>
+
+  <!-- KPI CARDS -->
+  <div class="kpi-grid" id="dashboardKpiGrid">
+    <div class="kpi-card" data-kpi="pendientes" onclick="selectKPI('pendientes')">
+      <div class="kpi-top-row">
+        <div class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="currentColor" opacity=".12"/><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 3.5"/></svg></div>
+        <div class="kpi-monto" id="monto-pendientes"></div>
+      </div>
+      <div class="kpi-value" id="val-pendientes">0</div>
+      <div class="kpi-label">Caja Pedidos Pendientes</div>
+    </div>
+
+    <div class="kpi-card" data-kpi="anulados" onclick="selectKPI('anulados')">
+      <div class="kpi-top-row">
+        <div class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="currentColor" opacity=".12"/><circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6"/></svg></div>
+        <div class="kpi-monto" id="monto-anulados"></div>
+      </div>
+      <div class="kpi-value" id="val-anulados">0</div>
+      <div class="kpi-label">Anulados</div>
+    </div>
+
+    <div class="kpi-card" data-kpi="entregados" onclick="selectKPI('entregados')">
+      <div class="kpi-top-row">
+        <div class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16l2-1 2 1 2-1 2 1 2-1 2 1 2-1V4l-2 1-2-1-2 1-2-1-2 1-2-1z" fill="currentColor" opacity=".12"/><path d="M4 4v16l2-1 2 1 2-1 2 1 2-1 2 1 2-1V4l-2 1-2-1-2 1-2-1-2 1-2-1z"/><path d="M9 10h6M9 14h4"/></svg></div>
+        <div class="kpi-monto" id="monto-entregados"></div>
+      </div>
+      <div class="kpi-value" id="val-entregados">0</div>
+      <div class="kpi-label">Facturados</div>
+    </div>
+
+    <div class="kpi-card" data-kpi="en_transito" onclick="selectKPI('en_transito')">
+      <div class="kpi-top-row">
+        <div class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2" fill="currentColor" opacity=".12"/><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></div>
+        <div class="kpi-monto" id="monto-en_transito"></div>
+      </div>
+      <div class="kpi-value" id="val-en_transito">0</div>
+      <div class="kpi-label">Contabilizados</div>
+    </div>
+
+  </div>
+
+  <!-- CONTENT PANEL (cambia según KPI seleccionado) -->
+  <div id="contentPanel" aria-live="polite" aria-atomic="false"></div>
+  </div><!-- /viewDashboard -->
+
+  <!-- ══════ VISTA CALENDARIO ══════ -->
+  <div id="viewCalendario" style="display:none">
+    <div class="cal-top-bar">
+      <h1>Calendario <span>de Pedidos</span></h1>
+      <div class="cal-nav">
+        <button class="cal-nav-btn" onclick="changeMonth(-1)">
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7"/></svg>
+        </button>
+        <span class="cal-nav-month" id="calMonthLabel"></span>
+        <button class="cal-nav-btn" onclick="changeMonth(1)">
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+        <button class="cal-today-btn cal-mode-btn" id="calendarWeekToggle" type="button" onclick="toggleCalendarScope()">Semana</button>
+        <button class="cal-today-btn" onclick="goToday()">Hoy</button>
+        <div class="cv-notif-wrap cv-notif-inline"></div>
+      </div>
+    </div>
+
+    <!-- Calendario grande -->
+    <div class="cal-panel">
+      <div class="calendar-grid" id="calendarGrid"></div>
+      <div class="cal-legend">
+        <div class="cal-legend-item"><div class="cal-legend-dot" style="background:var(--primary)"></div> Hoy</div>
+        <div class="cal-legend-item"><div class="cal-legend-dot" style="background:var(--warning-soft);border:1.5px solid var(--warning)"></div> Pendiente</div>
+        <div class="cal-legend-item"><div class="cal-legend-dot" style="background:#DBEAFE;border:1.5px solid #3B82F6"></div> Contabilizado</div>
+        <div class="cal-legend-item"><div class="cal-legend-dot" style="background:var(--success-soft);border:1.5px solid var(--success)"></div> Facturado</div>
+        <div class="cal-legend-item"><div class="cal-legend-dot" style="background:var(--accent-soft);border:1.5px solid var(--accent)"></div> Seleccionado</div>
+      </div>
+    </div>
+
+    <!-- Tabla de acuses del día seleccionado (abajo) -->
+    <div id="calDayDetail" aria-live="polite" aria-atomic="false"></div>
+  </div><!-- /viewCalendario -->
+
+  <!-- ══════ VISTA HISTORIAL ══════ -->
+  <div id="viewHistorial" style="display:none">
+    <div class="header">
+      <h1>Historial <span>de Acciones</span></h1>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <div class="header-date" id="currentDate3"></div>
+        <div class="cv-notif-wrap cv-notif-inline"></div>
+      </div>
+    </div>
+
+    <div class="content-panel">
+      <div class="panel-header">
+        <div class="panel-header-left">
+          <div class="panel-title"><span class="dot" style="background:var(--accent)"></span> Registro de Actividad</div>
+          <button class="date-btn-trigger" id="histDateTrigger" onclick="openHistDateModal()">
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span id="histDateTriggerLabel">Fechas</span>
+          </button>
+          <div class="filter-wrap filter-wrap--entity filter-wrap--history-user" id="filter-hist-user">
+            <div class="filter-trigger" onclick="toggleHistFilter('filter-hist-user','usuario')">
+              <div class="f-dot"></div>
+              <div class="f-main"><span class="f-val">Filtrar usuario...</span></div>
+              <div class="f-actions">
+                <button class="f-clr" onclick="event.stopPropagation();clearHistFilter('usuario')" title="Limpiar">
+                  <svg width="9" height="9" viewBox="0 0 10 10" fill="none"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                </button>
+                <svg class="f-arr" width="12" height="12" viewBox="0 0 14 14" fill="none"><path d="M3 5l4 4 4-4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+            </div>
+            <div class="filter-dd" id="filter-hist-user-dd">
+              <div class="filter-search">
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="5" stroke="currentColor" stroke-width="1.4"/><path d="M11 11l3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+                <input type="text" placeholder="Buscar usuario..." oninput="renderHistFilterItems('usuario',this.value)" autocomplete="off" spellcheck="false"/>
+              </div>
+              <div class="filter-list" id="filter-hist-user-list"></div>
+            </div>
+          </div>
+          <div class="filter-wrap filter-wrap--entity filter-wrap--history-client" id="filter-hist-client">
+            <div class="filter-trigger" onclick="toggleHistFilter('filter-hist-client','cliente')">
+              <div class="f-dot"></div>
+              <div class="f-main"><span class="f-val">Filtrar cliente...</span></div>
+              <div class="f-actions">
+                <button class="f-clr" onclick="event.stopPropagation();clearHistFilter('cliente')" title="Limpiar">
+                  <svg width="9" height="9" viewBox="0 0 10 10" fill="none"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                </button>
+                <svg class="f-arr" width="12" height="12" viewBox="0 0 14 14" fill="none"><path d="M3 5l4 4 4-4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </div>
+            </div>
+            <div class="filter-dd" id="filter-hist-client-dd">
+              <div class="filter-search">
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="5" stroke="currentColor" stroke-width="1.4"/><path d="M11 11l3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+                <input type="text" placeholder="Buscar cliente..." oninput="renderHistFilterItems('cliente',this.value)" autocomplete="off" spellcheck="false"/>
+              </div>
+              <div class="filter-list" id="filter-hist-client-list"></div>
+            </div>
+          </div>
+        </div>
+        <div class="panel-header-right">
+          <button class="btn-action btn-clear-filters" type="button" onclick="clearHistoryFiltersAll(this)">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 4v5h.582m14.356 2A8 8 0 005.582 9m0 0H9m11 11v-5h-.581m0 0A8.003 8.003 0 016.343 15m13.076 0H15"/></svg>
+            <span class="btn-action__label">Limpiar filtros</span>
+          </button>
+        </div>
+      </div>
+      <div class="historial-shell">
+        <div class="historial-list" id="histList" aria-live="polite" aria-atomic="false"></div>
+      </div>
+      <div id="histPagination"></div>
+    </div>
+  </div><!-- /viewHistorial -->
+
+  <!-- ══════ VISTA CARGAR DATOS ══════ -->
+  <div id="viewCargarDatos" style="display:none">
+    <div class="header">
+      <h1>Cargar <span>Datos</span></h1>
+    </div>
+    <div class="carga-view-layout">
+
+      <!-- PANEL IZQUIERDO: Zona de carga -->
+      <div class="carga-view-upload">
+        <!-- Drop -->
+        <div class="carga-state" id="cargaStateDrop">
+          <div class="carga-drop-zone" id="cargaDropZone"
+               ondragover="event.preventDefault(); this.classList.add('drag-over')"
+               ondragleave="this.classList.remove('drag-over')"
+               ondrop="handleCargaDrop(event)"
+               onclick="document.getElementById('importFileInput').click()">
+            <div class="carga-drop-icon">
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5-5 5 5M12 15V3"/></svg>
+            </div>
+            <p class="carga-drop-title">Arrastrá el archivo aquí</p>
+            <p class="carga-drop-sub">o hacé clic para seleccionar</p>
+            <div class="carga-drop-badge">.xlsm &nbsp;·&nbsp; .xlsx &nbsp;·&nbsp; .xls</div>
+          </div>
+          <input type="file" id="importFileInput" accept=".xlsm,.xlsx,.xls" style="display:none" onchange="handleImportFile(this)">
+          <p class="carga-privacy-note">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+            El archivo se procesa en tu navegador — nada se sube a internet
+          </p>
+        </div>
+
+        <!-- Progreso -->
+        <div class="carga-state" id="cargaStateProgress" style="display:none">
+          <div class="carga-ring-wrap">
+            <svg class="carga-ring" viewBox="0 0 100 100">
+              <circle class="carga-ring__bg" cx="50" cy="50" r="42"/>
+              <circle class="carga-ring__fill" id="cargaRingFill" cx="50" cy="50" r="42" style="stroke-dashoffset: 263.89; stroke-dasharray: 263.89;"/>
+            </svg>
+            <span class="carga-ring__pct" id="cargaRingPct">0%</span>
+          </div>
+          <h2 class="carga-title" id="cargaProgressTitle">Leyendo archivo...</h2>
+          <p class="carga-desc" id="cargaProgressDesc">Preparando datos para importar</p>
+          <div class="carga-bar-track"><div class="carga-bar-fill" id="cargaBarFill"></div></div>
+        </div>
+
+        <!-- Completado -->
+        <div class="carga-state" id="cargaStateDone" style="display:none">
+          <div class="carga-check-wrap">
+            <svg class="carga-check" viewBox="0 0 52 52">
+              <circle class="carga-check__circle" cx="26" cy="26" r="25" fill="none"/>
+              <path class="carga-check__check" fill="none" d="M14 27l7 7 16-16"/>
+            </svg>
+          </div>
+          <h2 class="carga-title">Importación completada</h2>
+          <p class="carga-desc" id="cargaDoneDesc">Se importaron los datos correctamente</p>
+          <div class="carga-done-stats" id="cargaDoneStats"></div>
+          <div class="carga-done-actions">
+            <button class="carga-btn carga-btn--secondary" onclick="volverAlDropzone()">Nueva importación</button>
+            <button class="carga-btn" onclick="showView('dashboard')">Ver pedidos</button>
+          </div>
+        </div>
+
+        <!-- Error -->
+        <div class="carga-state" id="cargaStateError" style="display:none">
+          <div class="carga-error-icon">
+            <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+          </div>
+          <h2 class="carga-title">Error al importar</h2>
+          <p class="carga-desc" id="cargaErrorDesc">Ocurrió un error al procesar el archivo</p>
+          <button class="carga-btn" onclick="volverAlDropzone()">Intentar de nuevo</button>
+        </div>
+      </div>
+
+      <!-- PANEL DERECHO: Guía de formato -->
+      <div class="carga-view-guide">
+        <div class="carga-guide-hdr">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          Formato del Excel
+        </div>
+        <p class="carga-guide-intro">La primera hoja debe tener <strong>una fila por ítem de entrega</strong>. Las entregas se agrupan automáticamente por número de Entrega.</p>
+
+        <div class="carga-guide-section">
+          <div class="carga-guide-section-title">Columnas del archivo</div>
+          <div class="carga-cols-list">
+            <div class="carga-col-row"><span class="carga-col-name">Entrega</span><span class="carga-col-desc">Número de entrega SAP <span class="carga-col-required">obligatorio</span></span></div>
+            <div class="carga-col-row"><span class="carga-col-name">Pedido</span><span class="carga-col-desc">Número de pedido comercial</span></div>
+            <div class="carga-col-row"><span class="carga-col-name">Solic.</span><span class="carga-col-desc">Número de solicitud</span></div>
+            <div class="carga-col-row"><span class="carga-col-name">Nombre</span><span class="carga-col-desc">Nombre del cliente</span></div>
+            <div class="carga-col-row"><span class="carga-col-name">Nombre Vend.</span><span class="carga-col-desc">Nombre del vendedor</span></div>
+            <div class="carga-col-row"><span class="carga-col-name">Fecha Creac</span><span class="carga-col-desc">Fecha de creación del pedido</span></div>
+            <div class="carga-col-row"><span class="carga-col-name">Usuario Empaque</span><span class="carga-col-desc">Usuario que realizó el empaque</span></div>
+            <div class="carga-col-row carga-col-row--highlight"><span class="carga-col-name">PuestExped</span><span class="carga-col-desc">Puesto de expedición — define el almacén</span></div>
+            <div class="carga-col-row"><span class="carga-col-name">Material</span><span class="carga-col-desc">Código de material (una fila por ítem)</span></div>
+            <div class="carga-col-row"><span class="carga-col-name">Denomin.</span><span class="carga-col-desc">Descripción del material</span></div>
+            <div class="carga-col-row"><span class="carga-col-name">Ctd.entr.</span><span class="carga-col-desc">Cantidad entregada</span></div>
+            <div class="carga-col-row"><span class="carga-col-name">Unidad</span><span class="carga-col-desc">Unidad de medida</span></div>
+            <div class="carga-col-row"><span class="carga-col-name">Cont.Entr</span><span class="carga-col-desc">Contenido de entrega</span></div>
+            <div class="carga-col-row"><span class="carga-col-name">Cont.Art</span><span class="carga-col-desc">Contenido del artículo</span></div>
+          </div>
+        </div>
+
+        <div class="carga-guide-tip">
+          <div class="carga-guide-tip-title">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            Lógica de almacén según PuestExped
+          </div>
+          <div class="carga-guide-tip-rows">
+            <div class="carga-tip-row">
+              <span class="carga-tip-chip carga-tip-chip--fabrica">ALDF</span>
+              <span class="carga-tip-arrow">→</span>
+              <span class="carga-tip-label carga-tip-label--fabrica">Fábrica</span>
+            </div>
+            <div class="carga-tip-row">
+              <span class="carga-tip-chip carga-tip-chip--deposito">Otro valor</span>
+              <span class="carga-tip-arrow">→</span>
+              <span class="carga-tip-label carga-tip-label--deposito">Depósito</span>
+            </div>
+          </div>
+          <p class="carga-guide-tip-note">Si una entrega tiene ítems de ambos tipos (mixto), se clasifica como Depósito.</p>
+        </div>
+      </div>
+
+    </div>
+  </div><!-- /viewCargarDatos -->
+
+      </div><!-- /canvas -->
+    </div><!-- /canvas-wrapper -->
+  </div><!-- /dashboard-card -->
+</div><!-- /layout -->
+
+
+<!-- MODAL FILTRO DE FECHA -->
+<div class="date-modal-overlay" id="panelDateModal" onclick="if(event.target===this)closePanelDateModal()">
+  <div class="date-modal-box" onclick="event.stopPropagation()">
+    <div class="date-modal-head">
+      <div class="date-modal-head-left">
+        <div class="date-modal-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        </div>
+        <div>
+          <h3>Filtrar por Fechas</h3>
+          <p class="date-modal-sub">Seleccioná un rango para filtrar los resultados</p>
+        </div>
+      </div>
+      <button class="date-modal-close" onclick="closePanelDateModal()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="date-modal-body">
+      <div class="date-custom-range">
+        <h4 class="date-section-title">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          Rango Personalizado
+        </h4>
+        <div class="date-range-fields">
+          <div class="date-field">
+            <label class="date-field-label">Desde</label>
+            <div class="date-input-wrap">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              <input type="date" id="panelDateDesde" class="date-dm-input">
+            </div>
+          </div>
+          <div class="date-range-arrow">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </div>
+          <div class="date-field">
+            <label class="date-field-label">Hasta</label>
+            <div class="date-input-wrap">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              <input type="date" id="panelDateHasta" class="date-dm-input">
+            </div>
+          </div>
+        </div>
+        <button class="date-apply-btn" onclick="applyPanelDateRange()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          Aplicar Filtro
+        </button>
+      </div>
+      <div class="date-divider"></div>
+      <div>
+        <h4 class="date-section-title">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          Selección Rápida
+        </h4>
+        <div class="date-quick-grid">
+          <button class="date-quick-btn" onclick="applyPanelQuickDate('hoy')">
+            <span class="date-quick-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
+            <span class="date-quick-label">Hoy</span>
+            <span class="date-quick-sub" id="qdLabel_hoy"></span>
+          </button>
+          <button class="date-quick-btn" onclick="applyPanelQuickDate('ayer')">
+            <span class="date-quick-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg></span>
+            <span class="date-quick-label">Ayer</span>
+            <span class="date-quick-sub" id="qdLabel_ayer"></span>
+          </button>
+          <button class="date-quick-btn" onclick="applyPanelQuickDate('semana')">
+            <span class="date-quick-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+            <span class="date-quick-label">Últ. 7 días</span>
+            <span class="date-quick-sub" id="qdLabel_semana"></span>
+          </button>
+          <button class="date-quick-btn" onclick="applyPanelQuickDate('mes')">
+            <span class="date-quick-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+            <span class="date-quick-label">Este Mes</span>
+            <span class="date-quick-sub" id="qdLabel_mes"></span>
+          </button>
+          <button class="date-quick-btn date-quick-btn--danger" onclick="applyPanelQuickDate('quitar')">
+            <span class="date-quick-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span>
+            <span class="date-quick-label">Quitar Filtro</span>
+            <span class="date-quick-sub">Mostrar todo</span>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="date-modal-footer">
+      <button class="date-footer-cancel" onclick="closePanelDateModal()">Cancelar</button>
+      <div class="date-footer-info" id="panelDateFooterInfo">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        <span id="panelDateFooterText">Sin filtro aplicado</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Supabase JS — Realtime notifications -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<!-- GSAP — animaciones KPI y panel -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<!-- Chart.js primero: los scripts siguientes dependen de window.Chart -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"
+  onerror="window.__chartJsFailed=true"></script>
+<script src="/js/alas-transition.js?v=20261211-1"></script>
+<script>
+  // Sincrónico — corre antes del primer paint, oculta .layout sin flash
+  // Igual que Calendario usa .app-container (hijo directo de body, sin overflow:hidden)
+  // .layout es el equivalente: no tiene overflow:hidden, blur y slide funcionan sin cortes
+  ALASTransition.init({ root: '.layout' });
+  document.addEventListener('DOMContentLoaded', function () {
+    ALASTransition.enterProject();
+  });
+  function alasGoToLauncher() {
+    var url = (typeof ALAS_SSO_CONFIG !== 'undefined' && ALAS_SSO_CONFIG.launcherUrl)
+      ? ALAS_SSO_CONFIG.launcherUrl
+      : 'https://launcher-tawny.vercel.app';
+    if (window.ALASTransition) {
+      ALASTransition.exitToLauncher(url);
+    } else {
+      window.location.href = url;
+    }
+  }
+</script>
+<script src="/js/alas-sso-config.js"></script>
+<script src="/js/alas-auth-client.js?v=20260601-2"></script>
+<script src="/js/api.js?v=20260430-2"></script>
+<script src="/js/shared/alas-shared.js?v=20260512-1"></script>
+<script src="/js/storage-utils.js?v=20260511-1"></script>
+<script src="/js/date-picker-pro.js?v=20260428-1"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="/js/supabase.js?v=20260706-7"></script>
+<script src="/js/pedidos-data.js?v=20260618-1"></script>
+<script src="/js/pedidos-ui.js?v=20260529-2"></script>
+<script src="/js/dashboard-acuses.js?v=20261211-1"></script>
+
+<!-- TOOLTIP GLOBAL animado -->
+<style>
+@keyframes gtipIn {
+  0%   { opacity:0; transform:translateY(8px) scale(.82); }
+  55%  { opacity:1; transform:translateY(-3px) scale(1.06); }
+  75%  { transform:translateY(1px) scale(.97); }
+  100% { opacity:1; transform:translateY(0) scale(1); }
+}
+@keyframes gtipOut {
+  to { opacity:0; transform:translateY(6px) scale(.88); }
+}
+#globalTip {
+  position:fixed; pointer-events:none; z-index:99999;
+  color:#fff; font:700 12px/1 'DM Sans',sans-serif;
+  padding:7px 14px; border-radius:20px;
+  box-shadow:0 6px 20px rgba(0,0,0,.25);
+  white-space:nowrap; display:none;
+}
+#globalTip::after {
+  content:''; position:absolute; top:100%; left:50%;
+  transform:translateX(-50%);
+  border:5px solid transparent;
+  border-top-color:inherit;
+  filter:brightness(.85);
+}
+</style>
+<div id="globalTip"></div>
+<script>
+(function(){
+  var tip = document.getElementById('globalTip');
+  var COLOR = { 'act-contabilizar':'#2563EB', 'act-delete':'#DC2626', 'act-facturar':'#16A34A', 'act-wa':'#25D366' };
+  var hideTimer;
+
+  function show(btn) {
+    clearTimeout(hideTimer);
+    var label = btn.querySelector('.tip');
+    if (!label) return;
+    var cls = Object.keys(COLOR).find(function(c){ return btn.classList.contains(c); });
+    var color = COLOR[cls] || '#1e293b';
+    tip.textContent = label.textContent;
+    tip.style.background = color;
+    tip.style.borderTopColor = color;
+    tip.style.display = 'block';
+    tip.style.animation = 'none';
+    void tip.offsetWidth; // reflow para reiniciar animación
+    var r = btn.getBoundingClientRect();
+    var tw = tip.offsetWidth, th = tip.offsetHeight;
+    tip.style.left = Math.max(6, r.left + r.width/2 - tw/2) + 'px';
+    tip.style.top  = (r.top - th - 12) + 'px';
+    tip.style.animation = 'gtipIn .35s cubic-bezier(.175,.885,.32,1.275) forwards';
+  }
+
+  function hide() {
+    tip.style.animation = 'gtipOut .18s ease forwards';
+    hideTimer = setTimeout(function(){ tip.style.display = 'none'; }, 180);
+  }
+
+  var currentBtn = null;
+
+  function findTipBtn(el) {
+    return el.closest('.tbl-btn') || el.closest('.tbl-group-wa-btn');
+  }
+
+  document.addEventListener('mouseover', function(e){
+    var btn = findTipBtn(e.target);
+    if (btn && btn !== currentBtn) { currentBtn = btn; show(btn); }
+  });
+  document.addEventListener('mouseout', function(e){
+    var btn = findTipBtn(e.target);
+    if (btn && !btn.contains(e.relatedTarget)) { currentBtn = null; hide(); }
+  });
+})();
+</script>
+
+<!-- MODAL PEDIDO CONTADO -->
+<div class="pc-modal-backdrop" id="pedidoContadoModal" onclick="if(event.target===this)cerrarPedidoContado()">
+  <div class="pc-modal-dialog">
+    <button class="pc-modal-close" onclick="cerrarPedidoContado()" aria-label="Cerrar">&times;</button>
+    <div class="pc-card" id="pedidoContadoCard">
+      <div class="pc-logo-wrap">
+        <img src="/assets/img/alas_logo.png" alt="Logo" class="pc-logo">
+      </div>
+      <h2 class="pc-title">Pedido Contado</h2>
+      <div class="pc-info">
+        <div class="pc-info-row"><span class="pc-info-label">Fecha</span><span id="pc-fecha" class="pc-info-val"></span></div>
+        <div class="pc-info-row"><span class="pc-info-label">Solic.</span><span id="pc-cod" class="pc-info-val"></span></div>
+        <div class="pc-info-row"><span class="pc-info-label">Nombre cliente</span><strong id="pc-nombre" class="pc-info-val"></strong></div>
+        <div class="pc-info-row"><span class="pc-info-label">Vendedor</span><span id="pc-vendedor" class="pc-info-val"></span></div>
+      </div>
+      <table class="pc-table">
+        <thead><tr><th>Entrega</th><th>Estado</th><th>Monto</th></tr></thead>
+        <tbody id="pc-entregas"></tbody>
+        <tfoot><tr><td colspan="2" class="pc-td-total-label">Total</td><td class="pc-td pc-td--monto"><strong id="pc-total"></strong></td></tr></tfoot>
+      </table>
+      <div class="pc-actions">
+        <button class="pc-btn pc-btn--pdf" onclick="descargarPedidoPdf()">Descargar PDF</button>
+        <button class="pc-btn pc-btn--wa" onclick="compartirPedidoWhatsApp()">WhatsApp</button>
+      </div>
+      <p class="pc-hint">Descargá el PDF o compartí por WhatsApp.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+  window.syncLastImportChip = async function () {
+    var chip = document.getElementById('lastImportChip');
+    var label = document.getElementById('lastImportLabel');
+    if (!chip || !label) return;
+    var iso = null;
+    try {
+      var sb = window.Supabase;
+      if (sb && sb.getLastImportDate) {
+        iso = await sb.getLastImportDate();
+      }
+    } catch (_) {}
+    if (!iso) { chip.style.display = 'none'; return; }
+    var diff = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+    var text;
+    if (diff < 60)        text = 'hace un momento';
+    else if (diff < 3600) text = 'hace ' + Math.floor(diff / 60) + ' min';
+    else if (diff < 86400) text = 'hace ' + Math.floor(diff / 3600) + ' h';
+    else {
+      var d = new Date(iso);
+      var m = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+      text = d.getDate() + ' ' + m[d.getMonth()];
+    }
+    label.textContent = 'Últ. actualización · ' + text;
+    chip.style.display = 'inline-flex';
+  };
+
+  window.volverAlDropzone = function () {
+    showCargaState('drop');
+    var fi = document.getElementById('importFileInput');
+    if (fi) fi.value = '';
+  };
+
+  window.handleCargaDrop = function (e) {
+    e.preventDefault();
+    var dz = document.getElementById('cargaDropZone');
+    if (dz) dz.classList.remove('drag-over');
+    var file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (!file) return;
+    processCargaFile(file);
+  };
+
+  window.handleImportFile = function (input) {
+    var file = input.files[0];
+    if (!file) return;
+    processCargaFile(file);
+  };
+
+  function showCargaState(state) {
+    ['Drop', 'Progress', 'Done', 'Error'].forEach(function (s) {
+      var el = document.getElementById('cargaState' + s);
+      if (el) el.style.display = 'none';
+    });
+    var target = document.getElementById('cargaState' + state.charAt(0).toUpperCase() + state.slice(1));
+    if (target) { target.style.display = ''; target.style.animation = 'none'; void target.offsetHeight; target.style.animation = ''; }
+  }
+
+  function setCargaProgress(pct, title, desc) {
+    var circumference = 2 * Math.PI * 42;
+    var ring = document.getElementById('cargaRingFill');
+    var pctEl = document.getElementById('cargaRingPct');
+    var bar = document.getElementById('cargaBarFill');
+    var tEl = document.getElementById('cargaProgressTitle');
+    var dEl = document.getElementById('cargaProgressDesc');
+    if (ring) ring.style.strokeDashoffset = circumference - (circumference * pct / 100);
+    if (pctEl) pctEl.textContent = Math.round(pct) + '%';
+    if (bar) bar.style.width = pct + '%';
+    if (tEl && title) tEl.textContent = title;
+    if (dEl && desc) dEl.textContent = desc;
+  }
+
+  function processCargaFile(file) {
+    showCargaState('progress');
+    setCargaProgress(0, 'Preparando...', 'Iniciando lectura del archivo');
+    var reader = new FileReader();
+    reader.onprogress = function (e) {
+      if (e.lengthComputable) {
+        var pct = Math.min(Math.round((e.loaded / e.total) * 70), 70);
+        setCargaProgress(pct, 'Leyendo archivo...', (e.loaded / 1024).toFixed(0) + ' KB de ' + (e.total / 1024).toFixed(0) + ' KB');
+      }
+    };
+    reader.onload = function (e) {
+      setCargaProgress(75, 'Procesando datos...', 'Analizando estructura del Excel');
+      setTimeout(function () {
+        try {
+          var data = new Uint8Array(e.target.result);
+          setCargaProgress(85, 'Procesando datos...', 'Parseando hojas del archivo');
+          setTimeout(function () {
+            // Mapea progreso interno (0-100%) al rango UI (85-99%)
+            function importProgress(pct, title, desc) {
+              setCargaProgress(85 + Math.round(pct * 0.14), title || 'Importando...', desc || '');
+            }
+            PedidosData.importarExcelDesdeBuffer(data, importProgress).then(function (res) {
+              setCargaProgress(100, 'Listo', 'Importación completada');
+              setTimeout(function () {
+                var stats = document.getElementById('cargaDoneStats');
+                if (stats) stats.innerHTML =
+                  '<div class="carga-stat"><span class="carga-stat__num">' + res.importados + '</span><span class="carga-stat__label">Nuevos</span></div>' +
+                  '<div class="carga-stat"><span class="carga-stat__num">' + res.actualizados + '</span><span class="carga-stat__label">Actualizados</span></div>' +
+                  '<div class="carga-stat"><span class="carga-stat__num">' + res.total + '</span><span class="carga-stat__label">Total</span></div>';
+                var desc = document.getElementById('cargaDoneDesc');
+                if (desc) desc.textContent = res.total + ' pedidos importados correctamente';
+                localStorage.setItem('cajaventa.lastImport', new Date().toISOString());
+                if (window.syncLastImportChip) syncLastImportChip();
+                showCargaState('done');
+                // Refresh silencioso: actualiza KPIs y panel sin que el usuario tenga que navegar
+                if (window.refreshDashboardData) {
+                  window.refreshDashboardData({ softPanel: false, resetPeriod: true }).catch(function () {});
+                }
+              }, 400);
+            }).catch(function (err) {
+              var el = document.getElementById('cargaErrorDesc');
+              if (el) el.textContent = err;
+              showCargaState('error');
+            });
+          }, 300);
+        } catch (err) {
+          var el = document.getElementById('cargaErrorDesc');
+          if (el) el.textContent = err.message || 'Error al procesar el archivo';
+          showCargaState('error');
+        }
+      }, 400);
+    };
+    reader.onerror = function () {
+      var el = document.getElementById('cargaErrorDesc');
+      if (el) el.textContent = 'Error al leer el archivo';
+      showCargaState('error');
+    };
+    reader.readAsArrayBuffer(file);
+  }
+</script>
+
+<script>
+// Popula el chip de usuario del sidebar esperando la Promise SSO
+(function() {
+  function render(user) {
+    if (!user) return;
+    var nm   = document.getElementById('sidebarUserName');
+    var chip = document.getElementById('ssoUserChip');
+    if (nm)   nm.textContent = user.name || user.email || 'Usuario';
+    if (chip) chip.style.display = 'flex';
+  }
+
+  function waitAndRender() {
+    if (window.__alasAuthReady && typeof window.__alasAuthReady.then === 'function') {
+      window.__alasAuthReady.then(function() {
+        var c = window.AlasAuthClient;
+        render((c && c.isAuthenticated) ? c.user : null);
+      });
+      return;
+    }
+    var start = Date.now();
+    (function check() {
+      if (window.__alasAuthReady && typeof window.__alasAuthReady.then === 'function') {
+        window.__alasAuthReady.then(function() {
+          var c = window.AlasAuthClient;
+          render((c && c.isAuthenticated) ? c.user : null);
+        });
+      } else if (Date.now() - start < 8000) {
+        setTimeout(check, 50);
+      }
+    }());
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', waitAndRender);
+  } else {
+    waitAndRender();
+  }
+}());
+</script>
+
+<!-- Bulk Action Bar -->
+<div id="bulkActionBar" class="bulk-bar" style="display:none" role="toolbar" aria-label="Acciones masivas">
+  <div class="bulk-bar__info">
+    <span class="bulk-bar__count-badge" id="bulkCount">0</span>
+    <span class="bulk-bar__count-text">seleccionados</span>
+  </div>
+  <div class="bulk-bar__sep-v"></div>
+  <div class="bulk-bar__actions" id="bulkBarActions">
+    <span class="bulk-bar__group-label">Estado:</span>
+    <button class="bb-estado-btn bb-pend" onclick="cvBulkChangeEstado('pendiente')" type="button">Pendiente</button>
+    <button class="bb-estado-btn bb-cont" onclick="cvBulkChangeEstado('en_transito')" type="button">Contabilizado</button>
+    <button class="bb-estado-btn bb-fact" onclick="cvBulkChangeEstado('entregado')" type="button">Facturado</button>
+    <button class="bb-estado-btn bb-anul" onclick="cvBulkChangeEstado('anulado')" type="button">Anulado</button>
+    <div class="bulk-bar__sep-v" style="margin:0 5px"></div>
+    <button class="bb-btn bb-delete" onclick="cvBulkEliminar()" type="button">
+      <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>
+      Eliminar
+    </button>
+    <button class="bb-btn bb-cancel" onclick="cvClearSelection()" type="button">
+      <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      Cancelar
+    </button>
+  </div>
+  <div class="bulk-bar__loading" id="bulkBarLoading" style="display:none">
+    <div class="bb-spinner"></div>
+    <span id="bulkLoadingLabel">Procesando…</span>
+  </div>
+</div>
+
+<!-- Modal Confirmación Eliminar -->
+<div id="deleteConfirmModal" class="del-modal-overlay" role="dialog" aria-modal="true">
+  <div class="del-modal-card">
+    <div class="del-modal-icon-wrap">
+      <div class="del-modal-icon">
+        <svg width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+          <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/>
+        </svg>
+      </div>
+    </div>
+    <h2 class="del-modal-title">Eliminar entregas</h2>
+    <p class="del-modal-msg" id="delModalMsg">Se eliminarán las entregas seleccionadas permanentemente.</p>
+    <div class="del-modal-warning">
+      <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      Esta acción es permanente y no se puede deshacer.
+    </div>
+    <div class="del-modal-actions">
+      <button class="del-modal-btn del-modal-btn--cancel" id="delModalCancel">Cancelar</button>
+      <button class="del-modal-btn del-modal-btn--confirm" id="delModalConfirm">
+        <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
+        Eliminar definitivamente
+      </button>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+

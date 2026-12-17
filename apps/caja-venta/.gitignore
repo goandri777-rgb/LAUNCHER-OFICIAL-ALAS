@@ -1,0 +1,24 @@
+# Dependencias
+node_modules/
+
+# Entorno
+.env
+.env.local
+.env.*.local
+
+# js/alas-sso-config.js se commitea con valores de producción
+
+# Logs
+*.log
+
+# Backups
+*.bak
+*.bak*
+
+# Servidor local de desarrollo
+tmp_*
+Thumbs.db
+.DS_Store
+*.swp
+*.swo
+*~
