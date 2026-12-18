@@ -162,6 +162,10 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
     run(system, [{ opacity: 0 }, { opacity: 1 }], 0.2, 0.9)
     run(glowRef.current, [{ opacity: 0, transform: 'scale(0.92)' }, { opacity: 1, transform: 'none' }], 0.25, 1.4)
     run(hubRef.current, [{ opacity: 0, transform: 'scale(0.9)' }, { opacity: 1, transform: 'none' }], 0.3, 1.1, WHEEL_EASE_CSS)
+    // GSAP guarda en caché la transformación que lee la primera vez. Si la lee
+    // a mitad de la entrada (giro y escala de Web Animations), el hover deja el
+    // segmento torcido: se inicializa en identidad antes de animar.
+    gsap.set(nodeRefs.current.filter(Boolean), { x: 0, y: 0, rotation: 0, scale: 1 })
     nodeRefs.current.forEach((node, i) => {
       run(node, [
         { opacity: 0, transform: 'rotate(-16deg) scale(0.8)' },
@@ -317,6 +321,7 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
     gsap.to(nodeEl, {
       x: on ? Math.cos(theta) * HOVER_PUSH : 0,
       y: on ? Math.sin(theta) * HOVER_PUSH : 0,
+      rotation: 0,
       scale: on ? 1.015 : 1,
       duration: on ? 0.5 : 0.42,
       ease: WHEEL_EASE,
@@ -456,10 +461,6 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
           const isActive   = state === 'active'
           const isDragging = editMode && dragVisual?.dragKey === m.key
           const isTarget   = editMode && dragVisual && dragVisual.targetSlot === i && !isDragging
-          const lowerHalf  = Math.sin(seg.theta) > 0.35
-          const tip = editMode || isBusy ? undefined
-            : isActive ? 'Abrir en una pestaña'
-            : state === 'blocked' ? 'Sin permiso de acceso' : 'En desarrollo'
 
           return (
             <div
@@ -494,8 +495,6 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
                 onPointerDown={editMode ? (e => handleEditDragStart(e, m.key)) : undefined}
                 aria-label={isActive ? `Abrir ${m.name} en una pestaña de ALAS` : `${m.name}: ${state === 'blocked' ? 'sin permiso' : 'en desarrollo'}`}
                 disabled={!editMode && (state === 'inactive' || isBusy)}
-                data-tip={tip}
-                data-tip-placement={lowerHalf ? 'bottom' : 'top'}
               >
                 {isActive && <span data-hover-overlay className="alas-wheel-seg-overlay" />}
                 {isActive && <span data-hover-glow className="alas-wheel-seg-glow" />}
