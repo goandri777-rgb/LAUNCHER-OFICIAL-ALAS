@@ -1,0 +1,238 @@
+/*
+ * alas-loader.css — loader redondo canónico de ALAS para los módulos.
+ *
+ * Es el MISMO loader que el launcher muestra en la pestaña mientras abre un
+ * módulo (ModuleLoader en apps/launcher/src/pages/Launcher.jsx, clases
+ * .launcher-module-loader y .alas-ring-loader en src/index.css): mismo fondo,
+ * mismo hub de 136 px, mismos textos y tiempos. Así el relevo launcher → módulo
+ * no se nota: lo que aparece debajo es idéntico a lo que se va.
+ *
+ * Fuente única: apps/launcher/public/alas-loader.css. Cada módulo lleva su copia
+ * (los módulos se publican en otro dominio y no pueden pedir archivos del
+ * launcher). Si cambiás algo acá, copialo a los módulos y al launcher.
+ *
+ * Uso: <link rel="stylesheet" href="alas-loader.css"> en el <head> y
+ *      alas-loader.js (ver ese archivo).
+ */
+
+.alas-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 2147480000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0 24px;
+  box-sizing: border-box;
+  color: #123b52;
+  background:
+    radial-gradient(circle, rgba(11, 95, 141, 0.055) 1px, transparent 1px) 0 0 / 44px 44px,
+    radial-gradient(ellipse 70% 55% at 50% 42%, rgba(11, 95, 141, 0.04), transparent 65%),
+    linear-gradient(145deg, #edf1f7 0%, #e6ecf5 55%, #edf2f8 100%);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  letter-spacing: normal;
+  text-align: center;
+  text-transform: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  will-change: opacity;
+}
+
+.alas-loader[hidden] { display: none !important; }
+.alas-loader *, .alas-loader *::before, .alas-loader *::after { box-sizing: border-box; }
+
+/* Variante en línea (React: carga de un apartado dentro del shell): sin fondo ni
+   textos. Aparece con un leve retraso: si el apartado baja rápido no parpadea. */
+.alas-loader.is-inline {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  min-height: 40vh;
+  background: none;
+  animation: alas-loader-inline-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) 0.25s both;
+}
+
+@keyframes alas-loader-inline-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.96); }
+}
+
+.alas-loader-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  will-change: transform, opacity;
+}
+
+/* Hub blanco con el logo, pista tenue y arco que gira mientras respira. */
+.alas-loader-ring {
+  position: relative;
+  display: grid;
+  flex: none;
+  width: 136px;
+  height: 136px;
+  margin: 0 0 14px;
+  place-items: center;
+}
+
+.alas-loader-ring > svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  overflow: visible;
+  fill: none;
+}
+
+.alas-loader-track {
+  stroke: rgba(11, 95, 141, 0.09);
+  stroke-width: 1.5;
+}
+
+.alas-loader-arc {
+  transform-box: view-box;
+  transform-origin: 68px 68px;
+  animation: alas-loader-spin 0.95s linear infinite;
+}
+
+.alas-loader-arc circle {
+  stroke: #0B5F8D;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 40;
+  animation: alas-loader-breathe 0.75s ease-in-out infinite alternate;
+}
+
+.alas-loader-hub {
+  position: relative;
+  display: grid;
+  width: 104px;
+  height: 104px;
+  place-items: center;
+  background: linear-gradient(145deg, #ffffff 0%, #f4f8ff 100%);
+  border: 1px solid rgba(203, 213, 225, 0.75);
+  border-radius: 50%;
+  box-shadow: 0 12px 30px rgba(12, 44, 60, 0.08);
+}
+
+.alas-loader-hub::before {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 55%;
+  height: 1px;
+  content: '';
+  background: linear-gradient(to right, transparent, #fff, transparent);
+  transform: translateX(-50%);
+}
+
+.alas-loader-hub img {
+  display: block;
+  width: 64px;
+  max-width: none;
+  height: auto;
+  margin: 0;
+  filter: grayscale(1) brightness(0);
+  user-select: none;
+  pointer-events: none;
+}
+
+.alas-loader-alert {
+  display: block;
+  width: 30px;
+  height: 30px;
+  color: #c2414c;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.alas-loader.is-error .alas-loader-hub { border-color: rgba(194, 65, 76, 0.22); }
+
+@keyframes alas-loader-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes alas-loader-breathe {
+  from { stroke-dashoffset: 40; }
+  to { stroke-dashoffset: 82; }
+}
+
+.alas-loader-title {
+  display: block;
+  margin: 0;
+  color: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.alas-loader-msg {
+  display: block;
+  max-width: 420px;
+  min-height: 18px;
+  margin: 0;
+  color: #5b7688;
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.alas-loader-title:empty { display: none; }
+
+.alas-loader-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 10px 0 0;
+  padding: 8px 14px;
+  color: #fff;
+  background: #11668f;
+  border: 0;
+  border-radius: 9px;
+  box-shadow: 0 4px 12px rgba(17, 102, 143, 0.22);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  line-height: 1.5;
+  text-decoration: none;
+  transition: background 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+}
+
+.alas-loader-btn:hover {
+  background: #0b567e;
+  box-shadow: 0 6px 16px rgba(17, 102, 143, 0.28);
+  transform: translateY(-1px);
+}
+
+.alas-loader-btn:active { transform: scale(0.97); }
+.alas-loader-btn:focus-visible { outline: 2px solid #0B5F8D; outline-offset: 2px; }
+
+.alas-loader-btn svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alas-loader-arc { animation-duration: 2.4s; }
+  .alas-loader-arc circle { animation: none; }
+  .alas-loader-btn { transition: none; }
+}

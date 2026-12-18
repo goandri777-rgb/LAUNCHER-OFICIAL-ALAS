@@ -43,11 +43,10 @@
     };
 
     // Ocultar loader y login, mostrar app
-    var loader       = document.getElementById('loader');
     var loginOverlay = document.getElementById('loginOverlay');
     var appMain      = document.getElementById('appMain');
 
-    if (loader)       { loader.classList.add('hide'); loader.style.opacity = '0'; loader.style.display = 'none'; }
+    if (window.ALASLoader) window.ALASLoader.hide();
     if (loginOverlay) loginOverlay.style.display = 'none';
     if (appMain)      appMain.style.display = 'flex';
 
@@ -98,8 +97,7 @@
       applyBypass(c.user);
     } else {
       // alas-client.js ya muestra el aviso o redirige; acá solo se deja el loader.
-      var t = document.getElementById('loaderTitle');
-      if (t) t.textContent = 'Sin sesión: volviendo al launcher...';
+      if (window.ALASLoader) window.ALASLoader.show('Sin sesión: volviendo al launcher…');
     }
   });
 })();

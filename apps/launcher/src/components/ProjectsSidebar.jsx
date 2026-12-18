@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatePresence, motion, Reorder, useReducedMotion } from 'framer-motion'
+import gsap from 'gsap'
 import {
   Check,
   ChevronLeft,
   ChevronRight,
-  FolderKanban,
+  FolderOpen,
   GripVertical,
   KeyRound,
   LayoutGrid,
@@ -29,6 +30,46 @@ const STATUS = [
 ]
 
 const statusData = (value) => STATUS.find((status) => status.value === value) || STATUS[0]
+
+// Contador de proyectos: sube desde el último valor mostrado. El número lo
+// escribe GSAP en un span que React no toca; el lector de pantalla lee el
+// valor final del texto oculto.
+function CountUp({ value, start, delay = 0, reduceMotion }) {
+  const numberRef = useRef(null)
+  const shown = useRef(0)
+
+  useLayoutEffect(() => {
+    const el = numberRef.current
+    if (!el) return undefined
+    if (value == null) { el.textContent = '…'; return undefined }
+    if (!start) { el.textContent = String(shown.current); return undefined }
+    if (reduceMotion || shown.current === value) {
+      shown.current = value
+      el.textContent = String(value)
+      return undefined
+    }
+    const counter = { v: shown.current }
+    const tween = gsap.to(counter, {
+      v: value,
+      duration: Math.min(1.2, 0.5 + Math.abs(value - shown.current) * 0.08),
+      delay,
+      ease: 'power2.out',
+      onUpdate: () => { el.textContent = String(Math.round(counter.v)) },
+    })
+    return () => {
+      tween.kill()
+      shown.current = value
+      el.textContent = String(value)
+    }
+  }, [value, start]) // eslint-disable-line
+
+  return (
+    <b>
+      <span ref={numberRef} aria-hidden="true" />
+      <span className="sr-only">{value == null ? 'Cargando' : `${value} proyectos`}</span>
+    </b>
+  )
+}
 
 export default function ProjectsSidebar({
   open,
@@ -55,6 +96,8 @@ export default function ProjectsSidebar({
   const [newName, setNewName] = useState('')
   const [newStatus, setNewStatus] = useState('trabajando')
   const [saveError, setSaveError] = useState('')
+  // Mientras el panel se desliza no lleva backdrop-filter (ver .is-moving).
+  const [moving, setMoving] = useState(false)
   const nameInputRef = useRef(null)
   const reorderTimer = useRef(null)
 
@@ -166,7 +209,8 @@ export default function ProjectsSidebar({
       <AnimatePresence>
         {open && (
           <motion.aside
-            className="launcher-side-panel"
+            className={`launcher-side-panel${moving ? ' is-moving' : ''}`}
+            onAnimationStart={() => { if (!reduceMotion) setMoving(true) }}
             initial={reduceMotion ? false : { transform: `translate3d(${introDone.current ? 370 : 32}px, 0, 0)`, opacity: 0 }}
             animate={ready ? { transform: 'translate3d(0px, 0, 0)', opacity: 1 } : { transform: 'translate3d(32px, 0, 0)', opacity: 0 }}
             exit={{ transform: 'translate3d(370px, 0, 0)', opacity: 0, transition: { duration: reduceMotion ? 0 : 0.42, ease: [0.4, 0, 0.6, 1] } }}
@@ -175,21 +219,14 @@ export default function ProjectsSidebar({
               : introDone.current
                 ? { duration: 0.55, ease: SOFT_EASE }
                 : { duration: 1.05, ease: SOFT_EASE, delay: 0.85 }}
-            onAnimationComplete={() => { if (ready) introDone.current = true }}
+            onAnimationComplete={() => {
+              setMoving(false)
+              if (ready) introDone.current = true
+            }}
             aria-label="Panel de operaciones"
           >
             <div className="side-panel-profile">
-              <button
-                type="button"
-                className="side-panel-close"
-                onClick={() => setOpen(false)}
-                aria-label="Cerrar panel"
-                data-tip="Ocultar panel"
-                data-tip-placement="left"
-              >
-                <ChevronRight aria-hidden />
-              </button>
-
+              <div className="side-panel-top">
               <AnimatePresence mode="wait" initial={false}>
                 {editMode ? (
                   <motion.div
@@ -216,6 +253,17 @@ export default function ProjectsSidebar({
                   </motion.button>
                 )}
               </AnimatePresence>
+              <button
+                type="button"
+                className="side-panel-close"
+                onClick={() => setOpen(false)}
+                aria-label="Cerrar panel"
+                data-tip="Ocultar panel"
+                data-tip-placement="left"
+              >
+                <ChevronRight aria-hidden />
+              </button>
+              </div>
 
               <div className="side-panel-account-actions">
                 {isAdmin && (
@@ -236,11 +284,21 @@ export default function ProjectsSidebar({
 
             <section className="side-panel-projects">
               <header>
-                <span><FolderKanban aria-hidden /> Proyectos</span>
-                <b>{loading ? '…' : projects.length}</b>
+                <span><FolderOpen aria-hidden /> Proyectos</span>
+                <CountUp
+                  value={loading ? null : projects.length}
+                  start={ready}
+                  delay={introDone.current ? 0 : 1.15}
+                  reduceMotion={reduceMotion}
+                />
               </header>
 
-              <div className="side-panel-project-list">
+              {/* Las tarjetas entran en cascada recién con el revelado (is-ready);
+                  en la entrada esperan a que el panel termine de llegar. */}
+              <div
+                className={`side-panel-project-list${ready ? ' is-ready' : ''}`}
+                style={{ '--card-delay': introDone.current ? '0ms' : '1000ms' }}
+              >
                 {!loading && projects.length === 0 && !adding && (
                   <div className="side-panel-empty">
                     <p>Sin proyectos aún.</p>
@@ -256,7 +314,7 @@ export default function ProjectsSidebar({
 
                 {!loading && projects.length > 0 && (
                   <Reorder.Group axis="y" values={projects} onReorder={handleReorder}>
-                    {projects.map((project) => {
+                    {projects.map((project, index) => {
                       const status = statusData(project.status)
                       return (
                         <Reorder.Item
@@ -265,7 +323,9 @@ export default function ProjectsSidebar({
                           dragListener={isAdmin}
                           className={`side-panel-project${isAdmin ? ' is-draggable' : ''}`}
                           whileDrag={isAdmin ? { scale: 1.025, zIndex: 20 } : undefined}
+                          style={{ '--i': Math.min(index, 8) }}
                         >
+                          <span className="side-panel-project-icon" aria-hidden="true"><FolderOpen /></span>
                           <div>
                             {isAdmin && <GripVertical aria-hidden />}
                             <strong>{project.name}</strong>

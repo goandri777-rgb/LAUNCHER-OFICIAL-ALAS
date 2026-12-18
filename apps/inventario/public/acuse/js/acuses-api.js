@@ -17,9 +17,6 @@
   let clienteSearchTimer = null;
   let articuloSearchTimer = null;
   let cantidadFormatTimer = null;
-  let loaderValue = 0;
-  let loaderTarget = 0;
-  let loaderFrame = null;
   const startupLoaderKey = 'acuse.startupLoaderShown';
   const legacyAcuseDraftKey = 'borrador_formulario_acuse';
   const acuseDraftKey = window.StorageUtils?.buildKey?.('draft', 'acuse.formulario') || 'alas.draft.acuse.formulario';
@@ -402,47 +399,24 @@
     }
   }
 
+  // Loader de arranque: el canónico de ALAS (alas-loader.js), igual al de la
+  // pestaña del launcher. En modo embebido no se muestra (antes lo ocultaba
+  // el CSS de embed-mode). Los pasos cambian el texto; el porcentaje ya no se dibuja.
   function showLoader() {
-    const loader = document.getElementById('catalogLoader');
-    if (!loader) return;
-    loader.classList.add('catalog-loader--active');
+    if (embedMode || !window.ALASLoader) return;
+    window.ALASLoader.show('Preparando pantalla…');
   }
 
   function setLoader(percent, title, text) {
-    const loader = document.getElementById('catalogLoader');
-    if (!loader) return;
-
-    loaderTarget = Math.max(0, Math.min(100, Number(percent) || 0));
-    startLoaderTween(loader);
-    setText('catalogLoaderTitle', title);
-    setText('catalogLoaderText', text);
-  }
-
-  function startLoaderTween(loader) {
-    if (loaderFrame) return;
-
-    const tick = () => {
-      loaderValue += (loaderTarget - loaderValue) * 0.075;
-      if (Math.abs(loaderTarget - loaderValue) < 0.12) loaderValue = loaderTarget;
-
-      const rounded = Math.round(loaderValue);
-      loader.style.setProperty('--loader-progress', `${loaderValue}`);
-      setText('catalogLoaderPercent', `${rounded}%`);
-
-      if (loaderValue !== loaderTarget) {
-        loaderFrame = requestAnimationFrame(tick);
-      } else {
-        loaderFrame = null;
-      }
-    };
-
-    loaderFrame = requestAnimationFrame(tick);
+    if (embedMode || !window.ALASLoader || !window.ALASLoader.isVisible()) return;
+    window.ALASLoader.show(text || title);
   }
 
   function hideLoader() {
-    const loader = document.getElementById('catalogLoader');
-    if (!loader) return;
-    setTimeout(() => loader.classList.remove('catalog-loader--active'), 700);
+    if (!window.ALASLoader) return;
+    setTimeout(() => {
+      window.ALASLoader.hide();
+    }, 700);
   }
 
   function loaderPause(ms) {

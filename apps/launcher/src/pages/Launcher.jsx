@@ -7,6 +7,8 @@ import { useAuth } from '../lib/AuthContext'
 import { useModules } from '../hooks/useModules'
 import { getModuleIcon } from '../data/icons'
 import CircularLauncher from '../components/CircularLauncher'
+import LauncherHello from '../components/LauncherHello'
+import { WaveBottom, WaveTop } from '../components/LauncherWaves'
 import CommandPalette from '../components/CommandPalette'
 import MobileHub from '../components/MobileHub'
 import ProjectsSidebar from '../components/ProjectsSidebar'
@@ -116,10 +118,56 @@ const TAB_STATUS_TEXT = {
   loading: 'Cargando módulo…',
 }
 
-function ModuleLoader({ tab, onRetry, reduceMotion }) {
+// Mismo loader redondo con el logo de ALAS que la entrada al launcher
+// (AlasTransitionLoader), en tamaño de pestaña. Entra el centro y después el
+// arco; al estar listo el módulo se aleja el centro y luego se disuelve el
+// fondo sobre el iframe, que ya está pintado debajo: sin cortes.
+const LOADER_VARIANTS = {
+  initial: { opacity: 1 },
+  enter: { opacity: 1 },
+  exit: { opacity: 0, transition: { duration: 0.55, delay: 0.12, ease: [0.37, 0, 0.63, 1] } },
+}
+const LOADER_STAGE_VARIANTS = {
+  initial: { opacity: 0, scale: 0.92, y: 10 },
+  enter: { opacity: 1, scale: 1, y: 0, transition: { duration: 0.6, ease: [0.16, 1, 0.3, 1] } },
+  exit: { opacity: 0, scale: 0.97, y: 0, transition: { duration: 0.4, ease: [0.37, 0, 0.63, 1] } },
+}
+// Relevo: el módulo ya muestra este mismo loader debajo (alas-loader.js, con el
+// arco en la misma fase). La pestaña solo se funde sobre él, sin salida propia:
+// si el centro se fuera y volviera a aparecer se notaría el corte.
+const LOADER_HANDOFF_VARIANTS = {
+  ...LOADER_VARIANTS,
+  exit: { opacity: 0, transition: { duration: 0.2, ease: 'linear' } },
+}
+const LOADER_STAGE_HANDOFF_VARIANTS = {
+  ...LOADER_STAGE_VARIANTS,
+  exit: { opacity: 1, scale: 1, y: 0, transition: { duration: 0 } },
+}
+
+// Fase del arco atada al reloj de pared (Date.now()). alas-loader.js hace lo
+// mismo dentro del módulo: los dos arcos giran a la par y el relevo no se ve.
+function syncRingClock(node) {
+  if (!node?.getAnimations) return
+  const now = Date.now()
+  for (const anim of node.getAnimations({ subtree: true })) {
+    const effect = anim.effect
+    const duration = Number(effect?.getComputedTiming?.().duration)
+    if (!(duration > 0) || !Number.isFinite(duration)) continue
+    const period = duration * (/alternate/.test(effect.getTiming().direction || '') ? 2 : 1)
+    try { anim.currentTime = now % period } catch { /* sin sincronizar */ }
+  }
+}
+
+function ModuleLoader({ tab, visible, onRetry, reduceMotion }) {
   const [slow, setSlow] = useState(false)
-  const Icon = getModuleIcon(tab.moduleKey)
+  const ringRef = useRef(null)
   const isError = tab.status === 'error'
+  const handoff = Boolean(tab.moduleLoader) && !isError
+
+  // display:none (pestaña en segundo plano) reinicia las animaciones CSS.
+  useLayoutEffect(() => {
+    if (visible) syncRingClock(ringRef.current)
+  }, [visible, isError])
 
   useEffect(() => {
     setSlow(false)
@@ -129,33 +177,67 @@ function ModuleLoader({ tab, onRetry, reduceMotion }) {
   }, [tab.status, isError])
 
   const canRetry = isError || (slow && tab.status === 'loading')
+  const message = isError
+    ? (tab.error || 'No se pudo abrir el módulo')
+    : slow ? 'Está tardando más de lo normal' : TAB_STATUS_TEXT[tab.status]
+  const still = reduceMotion ? { initial: false, transition: { duration: 0 } } : {}
+
   return (
     <motion.div
       className={`launcher-module-loader${isError ? ' is-error' : ''}`}
       role="status"
-      exit={{ opacity: 0, scale: 1.01 }}
-      transition={{ duration: reduceMotion ? 0 : 0.45, ease: SOFT_EASE }}
+      aria-live="polite"
+      variants={handoff ? LOADER_HANDOFF_VARIANTS : LOADER_VARIANTS}
+      initial="initial"
+      animate="enter"
+      exit="exit"
+      {...still}
     >
-      <div className="launcher-module-loader-mark">
-        {!isError && (
-          <svg className="launcher-module-loader-ring" viewBox="0 0 76 76" aria-hidden="true">
-            <circle cx="38" cy="38" r="35" />
+      <motion.div
+        className="launcher-module-loader-stage"
+        variants={handoff ? LOADER_STAGE_HANDOFF_VARIANTS : LOADER_STAGE_VARIANTS}
+        {...still}
+      >
+        <div className="alas-ring-loader" aria-hidden="true" ref={ringRef}>
+          <svg viewBox="0 0 136 136">
+            <circle className="alas-ring-loader-track" cx="68" cy="68" r="62" />
+            {!isError && (
+              <g className="alas-ring-loader-arc">
+                <circle cx="68" cy="68" r="62" pathLength="100" />
+              </g>
+            )}
           </svg>
+          <div className="alas-ring-loader-hub">
+            {isError
+              ? <AlertCircle className="alas-ring-loader-alert" />
+              : <img src="/logo-icon-256.png" alt="" draggable="false" />}
+          </div>
+        </div>
+        <strong>{tab.title}</strong>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.span
+            key={message}
+            initial={reduceMotion ? false : { opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduceMotion ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, y: -4 }}
+            transition={{ duration: 0.22, ease: [0.37, 0, 0.63, 1] }}
+          >
+            {message}
+          </motion.span>
+        </AnimatePresence>
+        {canRetry && (
+          <motion.button
+            type="button"
+            onClick={onRetry}
+            initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <RotateCw aria-hidden="true" />
+            Reintentar
+          </motion.button>
         )}
-        {isError ? <AlertCircle aria-hidden="true" /> : <Icon aria-hidden="true" />}
-      </div>
-      <strong>{tab.title}</strong>
-      <span>
-        {isError
-          ? (tab.error || 'No se pudo abrir el módulo')
-          : slow ? 'Está tardando más de lo normal' : TAB_STATUS_TEXT[tab.status]}
-      </span>
-      {canRetry && (
-        <button type="button" onClick={onRetry}>
-          <RotateCw aria-hidden="true" />
-          Reintentar
-        </button>
-      )}
+      </motion.div>
     </motion.div>
   )
 }
@@ -164,6 +246,8 @@ export default function Launcher() {
   const { profile, loading: authLoading, signOut, stopEntry } = useAuth()
   const { modules, loading: modulesLoading, openModule } = useModules()
   const isMobile = useIsMobile()
+  // Ventanas angostas: el panel lateral se angosta (index.css) y la rueda le deja ese lugar.
+  const isNarrow = useIsMobile(1280)
   const reduceMotion = useReducedMotion()
   // Señal única de revelado: la portada entra cuando el loader empieza a irse.
   const revealReady = useRevealReady()
@@ -621,6 +705,32 @@ export default function Launcher() {
     return () => window.removeEventListener('message', onMessage)
   }, [openModule])
 
+  // Los módulos con alas-loader.js avisan si su loader (idéntico al de la
+  // pestaña) está a la vista. Si lo está cuando el iframe termina de cargar, la
+  // pestaña solo se funde sobre él (ModuleLoader, relevo). Se le responde con el
+  // nombre del módulo para que muestre el mismo título. Mismas reglas que arriba:
+  // solo iframes de pestañas propias, desde el dominio abierto y hacia él.
+  useEffect(() => {
+    const onMessage = (event) => {
+      const data = event.data
+      if (!data || data.type !== 'alas-module:loader' || (data.state !== 'shown' && data.state !== 'hidden')) return
+      const frames = workspacePanelRef.current?.querySelectorAll('.launcher-module-pane[data-workspace-panel-id] iframe') || []
+      const frame = Array.from(frames).find((candidate) => candidate.contentWindow === event.source)
+      if (!frame) return
+      const panelId = frame.closest('[data-workspace-panel-id]')?.dataset.workspacePanelId
+      const tab = workspaceTabsRef.current.find((item) => item.id === panelId)
+      if (!tab?.src) return
+      let tabOrigin
+      try { tabOrigin = new URL(tab.src).origin } catch { return }
+      if (event.origin !== tabOrigin) return
+      const shown = data.state === 'shown'
+      updateTab(tab.id, { moduleLoader: shown })
+      if (shown) event.source?.postMessage({ type: 'alas-launcher:loader', title: tab.title }, tabOrigin)
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [updateTab])
+
   const handleOpenModule = useCallback(async (key) => {
     setCommandOpen(false)
     const existingTab = workspaceTabsRef.current.find((tab) => tab.moduleKey === key)
@@ -680,7 +790,7 @@ export default function Launcher() {
     const tab = workspaceTabsRef.current.find((item) => item.id === id)
     if (!tab || openingModules.current.has(tab.moduleKey)) return
     openingModules.current.add(tab.moduleKey)
-    updateTab(id, { src: null, status: 'preparing', error: null })
+    updateTab(id, { src: null, status: 'preparing', error: null, moduleLoader: false })
     try {
       const result = await requestModuleSource(tab.moduleKey)
       if (!isTabAlive(id)) return
@@ -912,6 +1022,7 @@ export default function Launcher() {
         <div className="launcher-vignette" />
         <div className="alas-aurora alas-aurora-1" />
         <div className="alas-aurora alas-aurora-2" />
+        <WaveTop />
       </div>
 
       <div
@@ -1041,6 +1152,7 @@ export default function Launcher() {
                   canAdmin={profile?.role === 'admin'}
                   roleLabel={roleLabel}
                   onAdminNav={stopEntry}
+                  saludo={saludo}
                 />
               ) : (
                 <div className={`launcher-desktop-shell${revealReady ? ' is-revealed' : ''}`}>
@@ -1049,17 +1161,13 @@ export default function Launcher() {
                   <div className="launcher-photo" aria-hidden>
                     <img src="/predio-alas.webp" alt="" decoding="async" />
                   </div>
+                  <WaveBottom />
 
                   <header className="launcher-brand launcher-reveal" style={{ '--reveal-y': '-6px', '--reveal-delay': '300ms' }}>
                     <img src="/alas_logo.png" alt="ALAS" />
                   </header>
 
-                  <div className="launcher-hello launcher-reveal" style={{ '--reveal-y': '6px', '--reveal-delay': '400ms' }}>
-                    <h1 className="launcher-hello-title">
-                      <span>{saludo},</span> <b>{nombreCorto}</b>
-                    </h1>
-                    <small className="launcher-hello-role"><i aria-hidden />{roleLabel}</small>
-                  </div>
+                  <LauncherHello saludo={saludo} nombre={nombreCorto} roleLabel={roleLabel} revealReady={revealReady} />
 
                   <main className="launcher-orbit-stage">
                     {modulesLoading ? null : modules.length === 0 ? (
@@ -1078,6 +1186,7 @@ export default function Launcher() {
                         onOpen={handleOpenModule}
                         editMode={hubEditMode}
                         onOrderChange={setPendingOrder}
+                        reserveX={sidebarOpen ? (isNarrow ? 336 : 372) : 32}
                       />
                     )}
                   </main>
@@ -1133,6 +1242,7 @@ export default function Launcher() {
                   <ModuleLoader
                     key="loader"
                     tab={tab}
+                    visible={activeWorkspaceTab === tab.id || outgoingWorkspaceTab === tab.id}
                     reduceMotion={reduceMotion}
                     onRetry={() => loadWorkspaceTab(tab.id)}
                   />

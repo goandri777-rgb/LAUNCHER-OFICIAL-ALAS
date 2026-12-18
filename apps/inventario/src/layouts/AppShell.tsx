@@ -12,6 +12,7 @@ import { useSession } from '@/store/session';
 import { soloCalendario } from '@/lib/vista';
 import { KeepAliveContext, KeepAliveFrames, type KeepAliveKey } from '@/layouts/KeepAliveFrames';
 import { publicUrl } from '@/lib/basePath';
+import { AlasRingInline, alasLoader } from '@/components/AlasLoader';
 
 export function AppShell() {
   const { user, loading, source, error, requireSso, goToLauncher } = useSession();
@@ -51,8 +52,10 @@ export function AppShell() {
     return () => ctx.revert();
   }, [location.pathname]);
 
-  if (loading) return <SessionLoading />;
-  if (requireSso && error) return <SessionRequired error={error} onLogin={goToLauncher} />;
+  // Mientras resuelve la sesión (y si hay que volver al launcher) se ve el loader
+  // canónico de arranque: lo maneja AlasBootLoaderSync (main.tsx).
+  if (loading) return null;
+  if (requireSso && error) return alasLoader() ? null : <SessionRequired error={error} onLogin={goToLauncher} />;
 
   return (
     <div className="alas-model-layout">
@@ -88,30 +91,12 @@ export function AppShell() {
   );
 }
 
-/** Mientras baja el apartado: el shell ya esta en pantalla, solo falta el centro. */
+/** Mientras baja el apartado: el shell ya esta en pantalla, solo falta el centro (mismo anillo ALAS). */
 function RouteLoading() {
-  return (
-    <div className="grid min-h-[40vh] place-items-center">
-      <span className="alas-boot" aria-label="Cargando" role="status" />
-    </div>
-  );
+  return <AlasRingInline />;
 }
 
-/**
- * Hold de arranque: mantiene el mismo fondo/shell que la app y solo muestra
- * un spinner sutil (sin texto). Así la entrada es limpia y la transición al
- * contenido es imperceptible (no hay cartel de "validando acceso").
- */
-function SessionLoading() {
-  return (
-    <div className="alas-model-layout">
-      <div className="alas-model-shell grid place-items-center">
-        <span className="alas-boot" aria-label="Cargando" role="status" />
-      </div>
-    </div>
-  );
-}
-
+/** Respaldo si alas-loader.js no cargó: el aviso de sesión en una tarjeta. */
 function SessionRequired({ error, onLogin }: { error: string; onLogin: () => void }) {
   const isPermissionError = error === 'NO_PERMISSION';
 

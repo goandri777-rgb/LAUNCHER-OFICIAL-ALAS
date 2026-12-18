@@ -4721,16 +4721,16 @@ function readExcelFile(l) {
 }(function() {
     async function l() {
         var g;
-        var h = document.getElementById("loader");
-        if (h) {
+        // Loader canónico (alas-loader.js); solo mientras sigue a la vista.
+        var h = window.ALASLoader;
+        if (h && h.isVisible()) {
             // La sesión la resuelve alas-client.js (launcher ALAS) y la app la
             // arranca alas-bypass.js; acá solo se avisa si el cliente no cargó.
             if (!getSupabase()) {
-                h.innerHTML = '<div style="color:#ef4444;text-align:center;padding:40px;font-family:sans-serif"><h2>Error</h2><p>No se pudo conectar con ALAS. Recargá la página.</p></div>';
+                h.error("No se pudo conectar con ALAS. Recargá la página.", { action: "Reintentar", onAction: function() { location.reload() } });
                 return
             }
-            var t = document.getElementById("loaderTitle");
-            if (t) t.textContent = "Verificando sesión...";
+            h.show("Verificando sesión…");
         }
     }
     document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", l) : l()

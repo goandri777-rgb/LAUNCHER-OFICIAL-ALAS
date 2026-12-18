@@ -4489,124 +4489,19 @@
   }
 
   /* ── Init ── */
-  /* Pantalla de inicio: logo + OTIF + "Pedidos en tiempo y forma" y una barra 0→100 %.
-     Precarga todos los meses; animaciones GSAP (entrada escalonada, barra con brillo, cierre). */
-  // Mapa de Paraguay en puntos (PY_MAPA) con arcos de reparto desde el depósito (Asunción)
-  var PIN = '<path d="M12 22s-7.5-7.1-7.5-12.6a7.5 7.5 0 0115 0C19.5 14.9 12 22 12 22z"/><circle cx="12" cy="9.4" r="2.8"/>';
-  var PY_DEST = ['Central', 'Cordillera', 'Paraguari', 'Neembucu', 'Misiones', 'Itapua', 'Caazapa', 'Guaira', 'Alto Parana', 'Caaguazu', 'Canindeyu', 'San Pedro', 'Amambay', 'Concepcion'];
-  function mapaFondo() {
-    var M = window.PY_MAPA; if (!M || !M.deptos) return '';
-    var dep = M.deptos.filter(function (d) { return d.k === 'Asuncion'; })[0] || { cx: 600, cy: 782 };
-    var O = [dep.cx, dep.cy], siluetas = M.deptos.map(function (d) { return '<path d="' + d.d + '"/>'; }).join('');
-    var dests = [];
-    PY_DEST.forEach(function (k) { var d = M.deptos.filter(function (x) { return x.k === k; })[0]; if (d) dests.push([d.cx, d.cy]); });
-    M.deptos.filter(function (x) { return x.k === 'Chaco'; }).forEach(function (d) { dests.push([d.cx, d.cy]); });
-    var arcos = dests.map(function (p) {
-      var dx = p[0] - O[0], dy = p[1] - O[1], L = Math.hypot(dx, dy) || 1, h = Math.min(120, L * .28);
-      var cx = (O[0] + p[0]) / 2 - dy / L * h, cy = (O[1] + p[1]) / 2 + dx / L * h * (dx < 0 ? -1 : 1);
-      if (cy > Math.min(O[1], p[1])) cy = Math.min(O[1], p[1]) - h * .6;   // siempre arqueado hacia arriba
-      return 'M' + O[0] + ' ' + O[1] + ' Q' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ' ' + p[0] + ' ' + p[1];
-    });
-    return '<div class="pl-py"><svg class="pl-py__svg" viewBox="-20 -20 1040 1120" aria-hidden="true">' +
-      '<defs><pattern id="plDots" width="11" height="11" patternUnits="userSpaceOnUse"><circle cx="5.5" cy="5.5" r="2.1"/></pattern>' +
-        '<clipPath id="plClip">' + siluetas + '</clipPath>' +
-        '<linearGradient id="plArc" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1466B0" stop-opacity=".25"/><stop offset="1" stop-color="#1466B0"/></linearGradient></defs>' +
-      '<g class="pl-py__land"><rect x="-20" y="-20" width="1040" height="1120" fill="url(#plDots)" clip-path="url(#plClip)"/></g>' +
-      '<g class="pl-py__deps">' + siluetas + '</g>' +
-      '<g class="pl-py__arcs">' + arcos.map(function (d) { return '<path d="' + d + '"/>'; }).join('') + '</g>' +
-      '<g class="pl-py__dest">' + dests.map(function (p) {
-        return '<g transform="translate(' + p[0] + ' ' + p[1] + ')"><circle class="pl-py__pulse" r="8"/><circle class="pl-py__dot" r="4"/><g class="pl-py__pin" transform="translate(-14.4 -31.5) scale(1.2)">' + PIN + '</g></g>';
-      }).join('') + '</g>' +
-      '<g class="pl-py__hub" transform="translate(' + O[0] + ' ' + O[1] + ')"><circle class="pl-py__hubring" r="34"/><circle class="pl-py__hubring pl-py__hubring--2" r="34"/>' +
-        '<circle class="pl-py__hubdot" r="34"/><image href="logo-icon.png" x="-20" y="-20" width="40" height="40" preserveAspectRatio="xMidYMid meet"/></g>' +
-      '</svg></div>';
-  }
-  // Arcos que salen del depósito uno tras otro; al llegar cae el pin y late. En bucle.
-  function animarRuta(ov) {
-    var py = q('.pl-py', ov); if (!py) return { kill: function () {} };
-    var arcs = qa('.pl-py__arcs path', ov), dest = qa('.pl-py__dest > g', ov), hub = qa('.pl-py__hubring', ov), hubG = q('.pl-py__hub', ov);
-    var lens = arcs.map(function (p) { return p.getTotalLength(); });
-    var pins = dest.map(function (g) { return q('.pl-py__pin', g); }), pul = dest.map(function (g) { return q('.pl-py__pulse', g); }), dots = dest.map(function (g) { return q('.pl-py__dot', g); });
-    gsap.from(py, { opacity: 0, x: 30, duration: .9, delay: .2, ease: 'power3.out', clearProps: 'transform' });
-    gsap.from(q('.pl-py__land', ov), { opacity: 0, scale: .96, transformOrigin: '50% 50%', duration: 1.1, delay: .25, ease: 'power2.out' });
-    gsap.from(hubG, { scale: 0, rotation: -30, transformOrigin: '50% 50%', duration: .8, delay: .5, ease: 'back.out(2)' });
-    var hubTw = gsap.fromTo(hub, { scale: 1, opacity: .5, transformOrigin: '50% 50%' }, { scale: 2.4, opacity: 0, duration: 2, ease: 'power2.out', repeat: -1, stagger: { each: 1, repeat: -1 } });
-    var tl = gsap.timeline({ repeat: -1, delay: .9, repeatDelay: .2 });
-    arcs.forEach(function (p, k) { tl.set(p, { strokeDasharray: lens[k], strokeDashoffset: lens[k], opacity: 1 }, 0); });
-    tl.set(pins, { opacity: 0, y: -12, transformOrigin: '50% 100%' }, 0).set(dots, { scale: 0, transformOrigin: '50% 50%', opacity: 1 }, 0).set(pul, { opacity: 0, transformOrigin: '50% 50%' }, 0);
-    arcs.forEach(function (p, k) {
-      var t = k * .32, dur = .55 + lens[k] / 900;
-      tl.to(p, { strokeDashoffset: 0, duration: dur, ease: 'power2.inOut' }, t)
-        .to(dots[k], { scale: 1, duration: .25, ease: 'back.out(3)' }, t + dur - .05)
-        .to(pins[k], { opacity: 1, y: 0, duration: .5, ease: 'bounce.out' }, t + dur - .05)
-        .fromTo(pul[k], { scale: .5, opacity: .6 }, { scale: 3, opacity: 0, duration: 1, ease: 'power2.out' }, t + dur - .05);
-    });
-    tl.to({}, { duration: 1.4 }).to(arcs.concat(pins, dots), { opacity: 0, duration: .6, ease: 'power1.inOut' });
-    return { kill: function () { tl.kill(); hubTw.kill(); } };
-  }
+  /* Precarga de inicio: sigue el loader canónico de ALAS (alas-loader.js), el mismo
+     que se vio desde que se abrió la pestaña; acá solo cambia el texto mientras se
+     traen los meses y se va (salida en dos tiempos) cuando están listos. */
   function precargaInicio() {
-    var t0 = Date.now(), host = q('#stage'), rc = host.getBoundingClientRect();
-    host.innerHTML = '';
-    var ov = el('<div class="pl-ov pl-ov--map pl-ov--py" role="status" aria-live="polite"><div class="pl-stage">' + mapaFondo() + '<div class="pl-card pl-hero">' +
-      '<h1 class="pl-h"><span class="pl-h__a">Preparando</span> <span class="pl-h__b">OTIF</span></h1>' +
-      '<div class="pl-tag"><i></i>Pedidos en tiempo y forma</div>' +
-      '<div class="pl-prog"><div class="pl-row"><span class="pl-sub" id="plSub">Conectando…</span><span class="pl-num"><b id="plPct">0</b><small>%</small></span></div>' +
-        '<div class="pl-bar"><i id="plBar"><b></b></i></div></div>' +
-      '</div></div></div>');
-    if (rc.width > 300) { ov.style.left = rc.left + 'px'; ov.style.top = rc.top + 'px'; ov.style.width = rc.width + 'px'; ov.style.height = rc.height + 'px'; }
-    document.body.appendChild(ov);
-    var card = q('.pl-card', ov), num = q('#plPct', ov), sub = q('#plSub', ov), bar = q('#plBar', ov);
-    var st = { v: 0 }, obj = 0, tw = null, loops = [];
-    var dibujar = function () { num.textContent = Math.round(st.v); bar.style.width = st.v.toFixed(2) + '%'; };
-    var ir = function (p, dur) {
-      obj = Math.max(obj, Math.min(100, p));
-      if (!GS) { st.v = obj; dibujar(); return; }
-      if (tw) tw.kill();
-      tw = gsap.to(st, { v: obj, duration: dur || .6, ease: 'power2.out', onUpdate: dibujar });
-    };
-    var texto = function (t) {
-      if (sub.textContent === t) return;
-      if (!GS) { sub.textContent = t; return; }
-      gsap.to(sub, { opacity: 0, y: -4, duration: .14, ease: 'power1.in', onComplete: function () { sub.textContent = t; gsap.fromTo(sub, { opacity: 0, y: 5 }, { opacity: 1, y: 0, duration: .24, ease: 'power2.out' }); } });
-    };
-    if (GS) {
-      gsap.fromTo(ov, { opacity: 0 }, { opacity: 1, duration: .3, ease: 'power1.out' });
-      gsap.set(card, { opacity: 1 });
-      gsap.from(q('.pl-h__a', ov), { opacity: 0, y: 26, duration: .8, delay: .1, ease: 'power3.out', clearProps: 'transform,opacity' });
-      gsap.from(q('.pl-h__b', ov), { opacity: 0, y: 26, duration: .8, delay: .22, ease: 'power3.out', clearProps: 'transform,opacity' });
-      gsap.from(q('.pl-tag', ov), { opacity: 0, x: -10, duration: .55, delay: .42, ease: 'power3.out', clearProps: 'transform,opacity' });
-      gsap.from(q('.pl-tag i', ov), { scale: 0, duration: .4, delay: .55, ease: 'back.out(3)', clearProps: 'transform' });
-      loops.push(gsap.to(q('.pl-tag i', ov), { boxShadow: '0 0 0 6px rgba(34,197,94,0)', duration: 1.4, ease: 'power1.out', repeat: -1, startAt: { boxShadow: '0 0 0 0 rgba(34,197,94,.45)' } }));
-      gsap.from(q('.pl-prog', ov), { opacity: 0, y: 12, duration: .6, delay: .6, ease: 'power3.out', clearProps: 'transform,opacity' });
-      gsap.from(q('.pl-bar', ov), { scaleX: 0, transformOrigin: '0 50%', duration: .8, delay: .65, ease: 'power3.inOut', clearProps: 'transform' });
-      loops.push(gsap.fromTo(q('.pl-bar b', ov), { xPercent: -120 }, { xPercent: 340, duration: 1.6, ease: 'power1.inOut', repeat: -1, repeatDelay: .25 }));
-      ir(4, 1.2);
-      loops.push(animarRuta(ov));
-    }
-    var cerrar = function (cb) {
-      if (!GS) { ov.remove(); if (cb) cb(); return; }
-      gsap.to(card, { opacity: 0, y: -14, duration: .34, ease: 'power2.in' });
-      gsap.to(ov, { opacity: 0, duration: .36, delay: .08, ease: 'power1.in', onComplete: function () { loops.forEach(function (l) { l.kill(); }); ov.remove(); if (cb) cb(); } });
-    };
+    var L = window.ALASLoader;
+    var texto = function (t) { if (L) L.show(t); };
+    q('#stage').innerHTML = '';
+    texto('Conectando…');
     return {
-      base: function () { ir(10); texto('Cargando pedidos…'); },
-      ir: function (fr, listos, n) { ir(10 + fr * 88); texto(n ? 'Cargando pedidos · ' + listos + ' de ' + n + ' meses' : 'Cargando pedidos…'); },
-      fin: function () {
-        return new Promise(function (ok) {
-          setTimeout(function () {
-            texto('Listo');
-            if (!GS) { st.v = 100; dibujar(); cerrar(ok); return; }
-            if (tw) tw.kill(); obj = 100;
-            gsap.to(st, { v: 100, duration: .45, ease: 'power2.inOut', onUpdate: dibujar, onComplete: function () {
-              card.classList.add('is-done');
-              gsap.timeline({ onComplete: function () { setTimeout(function () { cerrar(); ok(); }, 160); } })
-                .fromTo(q('.pl-num', ov), { scale: 1 }, { scale: 1.12, duration: .16, yoyo: true, repeat: 1, ease: 'power1.inOut' })
-                .fromTo(q('.pl-bar', ov), { boxShadow: '0 0 0 rgba(159,211,255,0)' }, { boxShadow: '0 0 18px rgba(159,211,255,.9)', duration: .25, yoyo: true, repeat: 1, ease: 'power1.inOut' }, 0);
-            } });
-          }, Math.max(0, 700 - (Date.now() - t0)));
-        });
-      },
-      cerrar: function () { cerrar(); }
+      base: function () { texto('Cargando pedidos…'); },
+      ir: function (fr, listos, n) { texto(n ? 'Cargando pedidos · ' + listos + ' de ' + n + ' meses' : 'Cargando pedidos…'); },
+      fin: function () { if (L) L.hide(); return Promise.resolve(); },
+      cerrar: function () { if (L) L.hide(); }
     };
   }
 
@@ -4614,7 +4509,7 @@
     var nc = q('#navCargar'); if (nc && !isAdmin()) nc.remove();
     qa('[data-nav]').forEach(function (b) { b.addEventListener('click', function () { ir(b.dataset.nav); }); });
     q('#fileBase').addEventListener('change', function (e) { var f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) subirExcel(f); });
-    if (!DB) { q('#stage').innerHTML = '<div class="empty">' + IC.empty + '<h3>Sin conexión</h3><p>No se pudo conectar con la base de datos.</p></div>'; return; }
+    if (!DB) { if (window.ALASLoader) ALASLoader.hide(); q('#stage').innerHTML = '<div class="empty">' + IC.empty + '<h3>Sin conexión</h3><p>No se pudo conectar con la base de datos.</p></div>'; return; }
     var pl = precargaInicio();
     try {
       await cargarBase();

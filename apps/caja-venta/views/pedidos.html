@@ -11,6 +11,7 @@
   <link href="../vendor/fontawesome-free/css/all.min.css" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link href="../css/alas-theme.css?v=20261211-1" rel="stylesheet">
+  <link href="../css/alas-loader.css" rel="stylesheet">
   <link href="../css/table-motion.css?v=20260512-1" rel="stylesheet">
   <link href="../css/date-picker-pro.css" rel="stylesheet">
   <style>
@@ -33,20 +34,8 @@
        oculta .app-container. El contenido que inyecta alas-layout.js hereda opacity:0. */
     if (window.ALASTransition) ALASTransition.init({ root: '#layout-root' });
   </script>
-  <div class="catalog-loader" id="catalogLoader" aria-live="polite">
-    <div class="catalog-loader__panel">
-      <img src="../assets/img/alas_logo.png" alt="Caja Ventas" class="catalog-loader__logo">
-      <div class="catalog-loader__ring">
-        <div class="catalog-loader__ring-base" aria-hidden="true"></div>
-        <div class="catalog-loader__ring-spin" aria-hidden="true"></div>
-        <div class="catalog-loader__core">
-          <span id="catalogLoaderPercent">0%</span>
-        </div>
-      </div>
-      <h2 id="catalogLoaderTitle">Cargando cat&aacute;logos</h2>
-      <p id="catalogLoaderText">Preparando clientes SAP y mercader&iacute;as...</p>
-    </div>
-  </div>
+  <!-- Loader de arranque: el canónico de ALAS (lo muestra acuses-api.js la primera vez de la sesión) -->
+  <script src="../js/alas-loader.js" data-title="Pedidos Caja Venta"></script>
 
   <div class="main-content__container main-content__container--compact main-content__container--table-page" style="display:none;">
     <header class="page-heading page-heading--compact">

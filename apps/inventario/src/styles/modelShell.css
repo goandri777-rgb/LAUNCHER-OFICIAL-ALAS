@@ -107,22 +107,6 @@
   box-shadow: 2px 0 18px rgb(8 72 106 / 18%);
 }
 
-/* Spinner de arranque (hold limpio mientras resuelve la sesión) */
-.alas-boot {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  border: 3px solid rgb(11 95 141 / 15%);
-  border-top-color: var(--model-primary);
-  animation: alas-boot-spin 0.7s linear infinite;
-}
-@keyframes alas-boot-spin {
-  to { transform: rotate(360deg); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .alas-boot { animation-duration: 1.5s; }
-}
-
 .sidebar-wave:hover {
   width: 248px;
 }

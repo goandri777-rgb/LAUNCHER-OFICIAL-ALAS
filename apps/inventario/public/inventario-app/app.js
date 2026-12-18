@@ -524,7 +524,7 @@
   }
 
   /* ── SSO gate ─────────────────────────────────────────────── */
-  function hideLoader(){ var l=q('#loader'); if(l) l.classList.add('loader--hidden'); if(window.ALASTransition) window.ALASTransition.enterProject(); }
+  function hideLoader(){ if(window.ALASLoader) window.ALASLoader.hide(); if(window.ALASTransition) window.ALASTransition.enterProject(); }
 
   // Bypass de PREVISUALIZACIÓN: solo en localhost / file:// para poder ver la UI sin el Launcher.
   function isLocalPreview(){

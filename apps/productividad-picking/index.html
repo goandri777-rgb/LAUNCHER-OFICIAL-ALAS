@@ -11,6 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="alas-loader.css" />
 
   <!-- Librerías (SheetJS se carga solo al subir un Excel) -->
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
@@ -31,20 +32,8 @@
 </head>
 <body>
 
-  <!-- Loader de entrada (circular canónico del launcher) -->
-  <div id="loader" class="loader" role="status" aria-label="Cargando">
-    <div class="loader__stage">
-      <svg class="loader__svg" width="272" height="272" viewBox="0 0 272 272" aria-hidden="true">
-        <circle cx="136" cy="136" r="114" fill="none" stroke="rgba(11,95,141,.09)" stroke-width="1.5"/>
-        <circle class="loader__arc" cx="136" cy="136" r="114" fill="none" stroke="#0B5F8D" stroke-width="2.5" stroke-linecap="round"/>
-      </svg>
-      <div class="loader__hub">
-        <span class="loader__ring"></span>
-        <span class="loader__surface"></span>
-        <img src="logo-icon.png" alt="" class="loader__logo" draggable="false"/>
-      </div>
-    </div>
-  </div>
+  <!-- Loader de entrada: el canónico de ALAS, igual al de la pestaña del launcher -->
+  <script src="alas-loader.js" data-auto data-title="Productividad Picking"></script>
 
   <div id="alas-root" class="layout">
     <div class="stage-shell">
@@ -110,9 +99,9 @@
   <script>
     if (window.ALASTransition) ALASTransition.init({ root: '#alas-root' });
 
+    /* El loader de entrada no se va acá: sigue a la vista mientras __initOtif
+       precarga los meses y lo saca él (precargaInicio en app.js). */
     function alasReveal() {
-      var l = document.getElementById('loader');
-      if (l) l.classList.add('loader--hidden');
       var root = document.getElementById('alas-root');
       if (window.ALASTransition) ALASTransition.enterProject();
       if (root) { root.style.opacity = '1'; root.style.transform = 'none'; root.style.filter = 'none'; }
@@ -133,6 +122,7 @@
         document.getElementById('userChip').hidden = false;
         alasReveal();
         if (window.__initOtif) window.__initOtif();
+        else if (window.ALASLoader) ALASLoader.hide();
       }).catch(function (e) { console.error('[OTIF] sesión', e); });
     });
   </script>

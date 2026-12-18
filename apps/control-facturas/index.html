@@ -11,6 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="alas-loader.css" />
 
   <!-- Sesión (launcher) y datos (alas-api + D1): antes que el código de la app -->
   <script src="alas-sso-config.js"></script>
@@ -30,20 +31,8 @@
 </head>
 <body>
 
-  <!-- Loader de entrada (circular canónico del launcher) -->
-  <div id="loader" class="loader" role="status" aria-label="Cargando">
-    <div class="loader__stage">
-      <svg class="loader__svg" width="272" height="272" viewBox="0 0 272 272" aria-hidden="true">
-        <circle cx="136" cy="136" r="114" fill="none" stroke="rgba(11,95,141,.09)" stroke-width="1.5"/>
-        <circle class="loader__arc" cx="136" cy="136" r="114" fill="none" stroke="#0B5F8D" stroke-width="2.5" stroke-linecap="round"/>
-      </svg>
-      <div class="loader__hub">
-        <span class="loader__ring"></span>
-        <span class="loader__surface"></span>
-        <img src="logo-icon.png" alt="" class="loader__logo" draggable="false"/>
-      </div>
-    </div>
-  </div>
+  <!-- Loader de entrada: el canónico de ALAS, igual al de la pestaña del launcher -->
+  <script src="alas-loader.js" data-auto data-title="Control de Facturas"></script>
 
   <div id="alas-root" class="layout">
     <div class="stage-shell">
@@ -109,8 +98,7 @@
 
     /* ── Revela el contenido y oculta el loader (idempotente) ── */
     function alasReveal() {
-      var l = document.getElementById('loader');
-      if (l) l.classList.add('loader--hidden');
+      if (window.ALASLoader) ALASLoader.hide();
       var root = document.getElementById('alas-root');
       if (window.ALASTransition) ALASTransition.enterProject();
       if (root) { root.style.opacity = '1'; root.style.transform = 'none'; root.style.filter = 'none'; }
@@ -120,7 +108,7 @@
        Sin sesión no se arranca el tablero: alas-client.js redirige al launcher
        o muestra su aviso de sesión vencida. */
     var _revealed = false;
-    function hideLoader() { var l = document.getElementById('loader'); if (l) l.classList.add('loader--hidden'); }
+    function hideLoader() { if (window.ALASLoader) ALASLoader.hide(); }
     function bootReveal() { if (_revealed) return; _revealed = true; alasReveal(); if (window.__initTablero) window.__initTablero(); }
     var authReady = (window.Alas && window.Alas.ready) || window.__alasAuthReady || Promise.resolve(false);
     window.__tableroAuthReady = authReady;

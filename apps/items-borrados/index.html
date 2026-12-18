@@ -15,29 +15,6 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;600;700;800;900&display=swap">
 
   <style>
-    #loader {
-      position: fixed; inset: 0;
-      background: #0b1120 !important;
-      display: flex !important;
-      align-items: center; justify-content: center;
-      z-index: 99999;
-      transition: opacity 0.4s ease;
-      pointer-events: auto;
-    }
-    #loader.hide { pointer-events: none; }
-    .custom-loader-box {
-      display: flex; flex-direction: column;
-      align-items: center; gap: 22px;
-    }
-    .custom-loader-icon {
-      width: 60px; height: 60px;
-      border-radius: 18px;
-      background: rgba(255,255,255,0.02);
-      border: 1px solid rgba(255,255,255,0.08);
-      display: flex; align-items: center; justify-content: center;
-      animation: custom-float 2.5s ease-in-out infinite;
-    }
-    .custom-loader-icon svg { width: 30px; height: 30px; }
     .custom-loader-line {
       width: 90px; height: 2px;
       background: rgba(255,255,255,0.08);
@@ -49,22 +26,10 @@
       border-radius: 999px;
       animation: custom-loading 1.2s ease infinite;
     }
-    .custom-loader-text {
-      color: rgba(255,255,255,0.55);
-      font-size: 13px; letter-spacing: 0.5px; font-weight: 500;
-      font-family: 'Inter', sans-serif;
-    }
-    .custom-loader-detail {
-      font-size: 11px; color: rgba(255,255,255,0.35);
-      text-align: center; margin-top: 2px; max-width: 260px;
-    }
     /* 60 fps: se mueve con transform (antes animaba left = layout en cada cuadro) */
     @keyframes custom-loading {
       0% { transform: translateX(0); } 100% { transform: translateX(400%); }
     }
-    /* Al ocultarse deja de pintarse y de animar (display:flex !important le ganaba al display:none inline) */
-    #loader.hide { visibility: hidden; transition: opacity 0.4s ease, visibility 0s linear 0.4s; }
-    #loader.hide .custom-loader-line::before, #loader.hide .custom-loader-icon { animation: none; }
     /* Sidebar estandarizado a partir de Facturación diaria */
 .sidebar__logo{display:flex;align-items:center;height:40px;padding:0 8px;margin-bottom:10px;flex-shrink:0}
 .sidebar__logo img{height:26px;width:auto;filter:brightness(0) invert(1);opacity:.95}
@@ -92,15 +57,12 @@
 .sidebar__user-txt #userName{font-size:12.5px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sidebar__user-role{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:rgba(255,255,255,.55);white-space:nowrap}
 .sidebar__user-role:empty{display:none}
-    @keyframes custom-float {
-      0%, 100% { transform: translateY(0px); }
-      50% { transform: translateY(-4px); }
-    }
   </style>
   <link rel="stylesheet" href="alas-motion.css">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="modelo-visual.css">
   <link rel="stylesheet" href="module-switch.css">
+  <link rel="stylesheet" href="alas-loader.css">
   <!-- Sesión (launcher ALAS) y datos (alas-api en Cloudflare). Sin login local:
        el formulario de login queda oculto siempre. -->
   <style id="alas-sso-preemptive">#loginOverlay{display:none!important}</style>
@@ -108,18 +70,8 @@
   <script src="https://alas-api.alas-api.workers.dev/client/alas-client.js" data-module="borrados" data-launcher="https://launcher-oficial-alas.vercel.app"></script>
 </head>
 <body>
-  <div id="loader">
-    <div class="custom-loader-box">
-      <div class="custom-loader-icon">
-        <svg fill="none" stroke="white" stroke-width="1.8" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
-        </svg>
-      </div>
-      <div class="custom-loader-line"></div>
-      <div class="custom-loader-text" id="loaderTitle">Iniciando sistema</div>
-      <div class="custom-loader-detail" id="loaderDetail"></div>
-    </div>
-  </div>
+  <!-- Loader de entrada: el canónico de ALAS, igual al de la pestaña del launcher -->
+  <script src="alas-loader.js" data-auto data-title="Items Borrados"></script>
 
   <div id="loginOverlay" class="login-overlay" style="display:none">
     <div class="login-card">
@@ -569,11 +521,8 @@
 
   <script>
     setTimeout(function() {
-      var l = document.getElementById('loader');
-      if (l && getComputedStyle(l).display !== 'none') {
-        l.style.setProperty('display', 'none', 'important');
-        l.style.visibility = 'hidden';
-        l.style.opacity = '0';
+      if (window.ALASLoader && ALASLoader.isVisible()) {
+        ALASLoader.hide();
         console.log('Failsafe: loader hidden after timeout');
       }
     }, 30000);

@@ -19,6 +19,7 @@
   <!-- ── CSS principal ─────────────────────────────────── -->
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="calendario-inventarios.css" />
+  <link rel="stylesheet" href="alas-loader.css" />
 
   <!-- ── SSO + Transición (SIN defer — antes del primer paint) ── -->
   <script src="alas-transition.js"></script>
@@ -29,20 +30,8 @@
 </head>
 <body>
 
-  <!-- Loader institucional -->
-  <div id="loader" class="loader" role="status" aria-label="Cargando">
-    <div class="loader__stage">
-      <svg class="loader__svg" width="272" height="272" viewBox="0 0 272 272" aria-hidden="true">
-        <circle cx="136" cy="136" r="114" fill="none" stroke="rgba(11,95,141,.09)" stroke-width="1.5"/>
-        <circle class="loader__arc" cx="136" cy="136" r="114" fill="none" stroke="#0B5F8D" stroke-width="2.5" stroke-linecap="round"/>
-      </svg>
-      <div class="loader__hub">
-        <span class="loader__ring"></span>
-        <span class="loader__surface"></span>
-        <img src="logo-icon.png" alt="" class="loader__logo" draggable="false"/>
-      </div>
-    </div>
-  </div>
+  <!-- Loader de entrada: el canónico de ALAS (alas-loader.js) -->
+  <script src="alas-loader.js" data-auto data-title="Inventario"></script>
 
   <!-- Contenedor raíz -->
   <div id="alas-root" class="layout">
@@ -117,8 +106,7 @@
   <script>
     if (window.ALASTransition) ALASTransition.init({ root: '#alas-root' });
     setTimeout(function () {
-      var l = document.getElementById('loader');
-      if (l && getComputedStyle(l).display !== 'none') { l.classList.add('loader--hidden'); }
+      if (window.ALASLoader && ALASLoader.isVisible()) ALASLoader.hide();
     }, 30000);
     function alasGoToLauncher(e) {
       if (e) e.preventDefault();
