@@ -35,10 +35,10 @@ export function ActionPill({ action }) {
 export function Card({ children, style, className }) {
   return (
     <div className={className} style={{
-      background: 'rgba(255, 255, 255, 0.9)',
-      border: `1px solid ${C.border}`,
+      background: 'rgba(255, 255, 255, 0.86)',
+      border: '1px solid rgba(11, 95, 141, 0.10)',
       borderRadius: 16,
-      boxShadow: '0 12px 32px 0 rgba(11, 95, 141, 0.04), 0 2px 8px rgba(0, 0, 0, 0.02), inset 0 1px 0 rgba(255,255,255,0.9)',
+      boxShadow: '0 14px 34px -6px rgba(11, 95, 141, 0.12), 0 2px 8px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255,255,255,0.95)',
       overflow: 'hidden',
       ...style,
     }}>

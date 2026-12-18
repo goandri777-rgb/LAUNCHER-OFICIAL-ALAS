@@ -6,6 +6,7 @@ import { adminApi } from '../lib/adminApi'
 import { useAuth } from '../lib/AuthContext'
 import { C, EASE, ROLES, normText } from './AdminPanel.styles'
 import { PrimaryBtn } from './admin/AdminUi'
+import { WaveBottom, WaveTop } from '../components/LauncherWaves'
 import AdminDirectoryView from './admin/AdminDirectoryView'
 import {
   PermissionsModal, EditModuleModal, CreateUserModal, EditUserModal,
@@ -133,17 +134,26 @@ export default function AdminPanel() {
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -5, transition: { duration: 0.18, ease: [0.4, 0, 1, 1] } }}
       transition={{ duration: 0.24, ease: EASE }}
-      style={{ minHeight: '100%', display: 'flex', flexDirection: 'column', fontFamily: '"Inter",system-ui,sans-serif', color: C.text1, background: C.bg }}
+      style={{ position: 'relative', minHeight: '100%', display: 'flex', flexDirection: 'column', fontFamily: '"Inter",system-ui,sans-serif', color: C.text1, isolation: 'isolate' }}
     >
+      {/* Mismo fondo que la portada del launcher: celeste claro, la aérea del
+          predio muy lavada y las ondas azules en las esquinas. Decorativo. */}
+      <div className="admin-backdrop" aria-hidden="true">
+        <div className="admin-backdrop-photo"><img src="/predio-alas.webp" alt="" decoding="async" /></div>
+        <WaveTop />
+        <WaveBottom />
+      </div>
+
       {/* ── Header ─────────────────────────────────────────────────────────── */}
       <motion.header
         initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.24, ease: EASE }}
         className="admin-header"
         style={{
-          background: 'rgba(255, 255, 255, 0.96)',
+          background: 'rgba(255, 255, 255, 0.72)',
+          backdropFilter: 'blur(14px) saturate(1.2)', WebkitBackdropFilter: 'blur(14px) saturate(1.2)',
           borderBottom: `1px solid ${C.border}`,
-          boxShadow: '0 4px 20px rgba(0, 0, 0, 0.08)',
+          boxShadow: '0 6px 24px rgba(11, 95, 141, 0.08)',
           display: 'grid', gridTemplateColumns: 'auto 1fr auto',
           alignItems: 'center', gap: 16,
           padding: '10px 28px',
@@ -167,7 +177,9 @@ export default function AdminPanel() {
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <img className="admin-header-logo" src="/alas_logo.png" alt="ALAS" draggable="false" />
+
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, minWidth: 150 }}>
           {isReadOnly ? (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 14px', borderRadius: 99, background: 'rgba(245,158,11,0.10)', border: '1px solid rgba(245,158,11,0.28)', color: '#b45309', fontSize: 11, fontWeight: 600, fontFamily: '"JetBrains Mono",monospace', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
               SOLO LECTURA
@@ -179,7 +191,7 @@ export default function AdminPanel() {
       </motion.header>
 
       {/* ── Content ────────────────────────────────────────────────────────── */}
-      <div className="admin-content" style={{ flex: 1, padding: '24px 28px', display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div className="admin-content" style={{ position: 'relative', zIndex: 1, flex: 1, padding: '24px 28px', display: 'flex', flexDirection: 'column', gap: 20 }}>
         <AdminDirectoryView {...shared} />
       </div>
 
