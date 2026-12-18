@@ -11,6 +11,11 @@
  * - Datos: Alas.db imita supabase-js → Alas.db.from('tabla').select().eq()...
  * - Compatibilidad: expone window.AlasAuthClient y alas.sso.session como el
  *   alas-auth-client.js anterior.
+ * - Pestaña activa: el launcher deja montados los iframes de las pestañas que no
+ *   se ven (display:none no cambia document.hidden). Avisa con postMessage
+ *   'alas-launcher:active'. Los sondeos deben preguntar antes de cada consulta:
+ *     if (window.Alas?.isActive?.() !== false) { ...consultar... }
+ *   y escuchar window 'alas:active' (detail.active) para refrescar al volver.
  */
 (function () {
   'use strict';
@@ -121,6 +126,36 @@
       refresh().then(function (ok) { if (!ok) askLauncher(); });
     }, wait);
   }
+
+  /* ── Pestaña activa (launcher) ──────────────────────────────── */
+  // Activo = el launcher no dijo que la pestaña está oculta y el documento se ve.
+  // Sin launcher (módulo abierto suelto) solo cuenta document.hidden.
+  var launcherActive = true;
+  var activeListeners = [];
+  function isActive() { return launcherActive && document.visibilityState !== 'hidden'; }
+  var lastActive = isActive();
+  function emitActive() {
+    var now = isActive();
+    if (now === lastActive) return;
+    lastActive = now;
+    activeListeners.slice().forEach(function (fn) {
+      try { fn(now); } catch (e) { console.error('[ALAS] onActiveChange', e); }
+    });
+    try { window.dispatchEvent(new CustomEvent('alas:active', { detail: { active: now } })); } catch (e) {}
+  }
+  function onActiveChange(fn) {
+    if (typeof fn !== 'function') return function () {};
+    activeListeners.push(fn);
+    return function () { activeListeners = activeListeners.filter(function (f) { return f !== fn; }); };
+  }
+  // Mismas reglas que el token: solo del launcher que contiene a este iframe.
+  window.addEventListener('message', function (e) {
+    if (!inFrame || !LAUNCHER_ORIGIN || e.source !== window.parent || e.origin !== LAUNCHER_ORIGIN) return;
+    if (!e.data || e.data.type !== 'alas-launcher:active' || typeof e.data.active !== 'boolean') return;
+    launcherActive = e.data.active;
+    emitActive();
+  });
+  document.addEventListener('visibilitychange', emitActive);
 
   /* ── Pedir token al launcher (módulo dentro del iframe) ────── */
   var pendingAsk = null;
@@ -375,7 +410,7 @@
   };
   Channel.prototype.poll = function () {
     var self = this;
-    if (document.visibilityState === 'hidden') return;
+    if (!isActive()) return;
     var tables = this.handlers.map(function (h) { return h.table; }).filter(function (t, i, a) { return a.indexOf(t) === i; });
     tables.forEach(function (table) {
       callModule('/data/' + encodeURIComponent(MODULE) + '/' + encodeURIComponent(table), { op: 'version' }).then(function (r) {
@@ -398,15 +433,15 @@
     if (!this.timer) {
       this.poll();
       this.timer = setInterval(function () { self.poll(); }, POLL_MS);
-      this.onVis = function () { if (document.visibilityState === 'visible') self.poll(); };
-      document.addEventListener('visibilitychange', this.onVis);
+      // Al volver a estar activa (pestaña del launcher o del navegador) consulta enseguida.
+      this.onVis = onActiveChange(function (active) { if (active) self.poll(); });
     }
     if (typeof statusCb === 'function') setTimeout(function () { statusCb('SUBSCRIBED'); }, 0);
     return this;
   };
   Channel.prototype.unsubscribe = function () {
     clearInterval(this.timer); this.timer = null;
-    if (this.onVis) document.removeEventListener('visibilitychange', this.onVis);
+    if (this.onVis) { this.onVis(); this.onVis = null; }
     channels = channels.filter(function (c) { return c !== this; }, this);
     return Promise.resolve('ok');
   };
@@ -481,6 +516,10 @@
     db: db,
     user: function () { return state.payload; },
     token: usableToken,
+    // false si la pestaña del launcher está oculta o el documento no se ve.
+    isActive: isActive,
+    // fn(active) en cada cambio; devuelve la función para dejar de escuchar.
+    onActiveChange: onActiveChange,
     // API propia del módulo (/m/<módulo>/...): fetch con token y reintento.
     api: function (path, options) {
       options = options || {};

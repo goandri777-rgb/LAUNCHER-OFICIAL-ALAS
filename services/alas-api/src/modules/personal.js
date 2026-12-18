@@ -11,6 +11,8 @@
 //                                              409 { ok:false, conflict:true, version, data, updated_by, updated_at }
 //   POST     /bg    { op, args }             → { ok, data }   (regla de negocio: 400 { ok:false, error })
 import { bgApi, Falla } from './personal/bg.js'
+import { upsertSql } from '../lib/db/dialect.js'
+import { isUniqueViolation, uniqueViolationTarget } from '../lib/db/errors.js'
 
 // Apps cuyo estado es un JSON entero (load/save). Estibadores BG usa tablas propias (/bg).
 const BLOB_APPS = ['fox', 'vacaciones', 'horarios']
@@ -78,9 +80,9 @@ async function save(db, app, body, who) {
   const at = new Date().toISOString()
   let ok
   if (version === 0) {
-    const r = await db.prepare(
-      `INSERT INTO modulo_estado (app, data, version, updated_at, updated_by) VALUES (?, ?, 1, ?, ?)
-       ON CONFLICT (app) DO NOTHING`).bind(app, text, at, who).run()
+    // Si ya existe la fila (otro guardó primero) no inserta nada: changes = 0 → conflicto.
+    const r = await db.prepare(upsertSql(db, 'modulo_estado', ['app', 'data', 'version', 'updated_at', 'updated_by'], ['app'], []))
+      .bind(app, text, 1, at, who).run()
     ok = r.meta.changes === 1
   } else {
     const r = await db.batch([
@@ -97,7 +99,7 @@ async function save(db, app, body, who) {
            SELECT id FROM (
              SELECT id, row_number() OVER w AS n, sum(length(data)) OVER w AS acc
                FROM modulo_estado_historial WHERE app = ?
-             WINDOW w AS (ORDER BY id DESC ROWS UNBOUNDED PRECEDING))
+             WINDOW w AS (ORDER BY id DESC ROWS UNBOUNDED PRECEDING)) AS h
             WHERE n > ${HISTORIAL} OR (n > 5 AND acc > ${HISTORIAL_BYTES}))`).bind(app),
     ])
     ok = r[1].meta.changes === 1
@@ -146,11 +148,23 @@ export async function handle(request, env, access, subpath) {
   } catch (err) {
     if (err instanceof Falla) return fail(err.status, err.message)
     const msg = String(err?.message || err)
+    const code = String(err?.code ?? '') // SQLSTATE de Postgres (lo conserva el adaptador)
     // check() de bg.js: algo cambió entre la validación y la escritura (el batch se deshizo).
-    if (msg.includes('malformed JSON')) return fail(409, 'Los datos cambiaron mientras tanto. Recargá e intentá de nuevo.')
-    if (/UNIQUE constraint failed: bg_persona\.cedula/.test(msg)) return fail(400, 'Ya existe una persona con esa C.I.')
-    if (/UNIQUE constraint failed/.test(msg)) return fail(400, 'Dato duplicado')
+    // SQLite: "malformed JSON"; Postgres: "invalid input syntax for type json".
+    if (/malformed JSON|invalid input syntax for type jsonb?\b/i.test(msg)) {
+      return fail(409, 'Los datos cambiaron mientras tanto. Recargá e intentá de nuevo.')
+    }
+    // bg_persona solo tiene una clave única además de la PK: la cédula ("bg_persona.cedula";
+    // en Postgres, si no se conocen las columnas, el nombre de la restricción).
+    if (isUniqueViolation(err)) {
+      return fail(400, /cedula/i.test(String(uniqueViolationTarget(err) || '')) ? 'Ya existe una persona con esa C.I.' : 'Dato duplicado')
+    }
+    // (El adaptador de Postgres antepone el mismo texto que SQLite a 23502/23503/23514.)
     if (/(CHECK|NOT NULL|FOREIGN KEY) constraint failed/.test(msg)) return fail(400, 'Dato inválido')
+    // Postgres, clase 22: el valor no entra en el tipo de la columna (sintaxis, rango, fecha).
+    // 22001 = texto demasiado largo para la columna; 54000 = límite del motor.
+    if (code === '22001' || code === '54000') return fail(413, 'Los datos superan el máximo que admite la base. Avisá a IT.')
+    if (/^22/.test(code)) return fail(400, 'Dato inválido')
     if (/too big|SQLITE_TOOBIG/i.test(msg)) return fail(413, 'Los datos superan el máximo que admite la base. Avisá a IT.')
     console.error('[personal]', method, route, err?.stack || err)
     return fail(500, 'Error del servidor. Intentá de nuevo.')

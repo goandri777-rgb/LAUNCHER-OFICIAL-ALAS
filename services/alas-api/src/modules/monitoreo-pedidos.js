@@ -1,7 +1,13 @@
 // Monitoreo de pedidos · API propia del módulo dentro de alas-api.
 // Portado de apps/monitoreo-pedidos/worker (misma lógica y mismas rutas /api/*).
 // La sesión y el permiso los valida alas-api antes de llegar acá; la base es DB_MP.
+// Corre sobre D1 o Postgres (ver ../lib/db/dialect.js): fechas en JS, upserts con upsertSql.
+import { isPostgres, nowIso, upsertSql } from '../lib/db/dialect.js';
+
 const IMPORT_CHUNK_SIZE = 1000;
+// Postgres: filas por INSERT masivo (jsonb_populate_recordset) al importar el Excel.
+// Fila a fila serían hasta 100.000 idas y vueltas a la base.
+const PG_BULK_ROWS = 2000;
 const GROUPS = ['ferreteria', 'hierros', 'otros'];
 const TARGET_GROUPS = ['ferreteria', 'hierros', 'total'];
 
@@ -20,58 +26,75 @@ async function runBatches(db, statements) {
   }
 }
 
+// Columnas INTEGER: entero (redondeado) o 0. Postgres rechaza '' y decimales en una
+// columna entera (los segundos que vienen del Excel pueden traer 36000.0000001).
+function int(value) {
+  const n = Number(value || 0);
+  return Number.isFinite(n) ? Math.round(n) : 0;
+}
+// Día/segundos opcionales: '' o basura → null; si no, entero.
+function intOrNull(value) {
+  if (value == null || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.round(n) : null;
+}
+// Columnas REAL: número o 0 (nunca NaN).
+function real(value) {
+  const n = Number(value || 0);
+  return Number.isFinite(n) ? n : 0;
+}
+
 function dictValue(model, key, index) {
   const value = model.dicts?.[key]?.[index];
   return value == null ? '' : String(value);
 }
 
+// Columnas de cada tabla de la importación (mismo orden que los valores de modelRows).
+const IMPORT_COLUMNS = {
+  mp_pedido_items: ['import_id', 'source_row', 'pedido', 'entrega', 'etapa', 'pendiente', 'fecha_factura_dia',
+    'hora_factura_seg', 'cliente_codigo', 'almacen', 'fecha_creacion_dia', 'hora_creacion_seg',
+    'clase_documento', 'condicion_expedicion', 'material', 'cantidad', 'importe_pyg',
+    'vendedor_externo', 'vendedor_interno', 'zona', 'peso', 'fecha_transporte_dia', 'repartidor'],
+  mp_clientes_snapshot: ['import_id', 'codigo', 'nombre', 'ciudad', 'departamento', 'vendedor_asignado'],
+  mp_materiales_snapshot: ['import_id', 'codigo', 'descripcion'],
+  mp_facturacion_diaria: ['import_id', 'dia', 'grupo_almacen', 'clase_factura', 'importe_pyg', 'cantidad_docs'],
+  mp_ventas_diarias: ['import_id', 'dia', 'grupo_almacen', 'importe_pyg'],
+  mp_metas_mensuales: ['import_id', 'anio', 'mes', 'grupo_almacen', 'importe_pyg'],
+};
+
+// Filas (arrays de valores) de cada tabla, en el orden de IMPORT_COLUMNS.
 function modelRows(model, importId) {
-  const rows = [];
+  const out = Object.fromEntries(Object.keys(IMPORT_COLUMNS).map((table) => [table, []]));
   const ped = model.ped || {};
   const count = ped.doc.length;
-  const db = model._db;
-  const lists = [];
 
   for (let i = 0; i < count; i++) {
-    lists.push(db.prepare(`INSERT INTO mp_pedido_items (
-      import_id, source_row, pedido, entrega, etapa, pendiente, fecha_factura_dia,
-      hora_factura_seg, cliente_codigo, almacen, fecha_creacion_dia, hora_creacion_seg,
-      clase_documento, condicion_expedicion, material, cantidad, importe_pyg,
-      vendedor_externo, vendedor_interno, zona, peso, fecha_transporte_dia, repartidor
-    ) VALUES (${Array(23).fill('?').join(',')})`).bind(
-      importId, i + 1, String(ped.doc[i] || ''), String(ped.ent[i] || ''), Number(ped.et[i] || 0),
-      Number(ped.pend[i] || 0), ped.fF[i] ?? null, ped.hF[i] ?? null,
+    out.mp_pedido_items.push([
+      importId, i + 1, String(ped.doc[i] || ''), String(ped.ent[i] || ''), int(ped.et[i]),
+      int(ped.pend[i]), intOrNull(ped.fF[i]), intOrNull(ped.hF[i]),
       dictValue(model, 'cli', ped.cli[i]), dictValue(model, 'alm', ped.alm[i]),
-      ped.fC[i] ?? null, ped.hC[i] ?? null, dictValue(model, 'clase', ped.clase[i]),
-      String(ped.ce[i] || ''), dictValue(model, 'mat', ped.mat[i]), Number(ped.cant[i] || 0),
-      Math.round(Number(ped.tot[i] || 0)), dictValue(model, 'vend', ped.vend[i]),
+      intOrNull(ped.fC[i]), intOrNull(ped.hC[i]), dictValue(model, 'clase', ped.clase[i]),
+      String(ped.ce[i] || ''), dictValue(model, 'mat', ped.mat[i]), real(ped.cant[i]),
+      int(ped.tot[i]), dictValue(model, 'vend', ped.vend[i]),
       dictValue(model, 'vint', ped.vint[i]), dictValue(model, 'zona', ped.zona[i]),
-      Number(ped.peso[i] || 0), ped.ft[i] ?? null, dictValue(model, 'rep', ped.rep[i]),
-    ));
+      real(ped.peso[i]), intOrNull(ped.ft[i]), dictValue(model, 'rep', ped.rep[i]),
+    ]);
   }
-  rows.push(...lists);
-
   for (const [code, data] of Object.entries(model.cli || {})) {
-    rows.push(db.prepare(`INSERT INTO mp_clientes_snapshot
-      (import_id, codigo, nombre, ciudad, departamento, vendedor_asignado)
-      VALUES (?, ?, ?, ?, ?, ?)`).bind(importId, code, data?.[0] || '', data?.[1] || '', data?.[2] || '', data?.[3] || ''));
+    out.mp_clientes_snapshot.push([importId, code, data?.[0] || '', data?.[1] || '', data?.[2] || '', data?.[3] || '']);
   }
   for (const [code, description] of Object.entries(model.matDesc || {})) {
-    rows.push(db.prepare(`INSERT INTO mp_materiales_snapshot (import_id, codigo, descripcion)
-      VALUES (?, ?, ?)`).bind(importId, code, description || ''));
+    out.mp_materiales_snapshot.push([importId, code, description || '']);
   }
   for (const row of model.fbl || []) {
     const group = GROUPS[Number(row[1])];
     if (!group) continue;
-    rows.push(db.prepare(`INSERT INTO mp_facturacion_diaria
-      (import_id, dia, grupo_almacen, clase_factura, importe_pyg, cantidad_docs)
-      VALUES (?, ?, ?, ?, ?, ?)`).bind(importId, Number(row[0]), group, String(row[2] || ''), Math.round(Number(row[3] || 0)), Number(row[4] || 0)));
+    out.mp_facturacion_diaria.push([importId, int(row[0]), group, String(row[2] || ''), int(row[3]), int(row[4])]);
   }
   for (const [day, values] of Object.entries(model.hist || {})) {
     for (let group = 0; group < GROUPS.length; group++) {
       if (!values?.[group]) continue;
-      rows.push(db.prepare(`INSERT INTO mp_ventas_diarias (import_id, dia, grupo_almacen, importe_pyg)
-        VALUES (?, ?, ?, ?)`).bind(importId, Number(day), GROUPS[group], Math.round(Number(values[group]))));
+      out.mp_ventas_diarias.push([importId, int(day), GROUPS[group], int(values[group])]);
     }
   }
   for (const [year, months] of Object.entries(model.metas || {})) {
@@ -79,13 +102,32 @@ function modelRows(model, importId) {
       const values = months?.[month];
       if (!values) continue;
       for (let group = 0; group < TARGET_GROUPS.length; group++) {
-        rows.push(db.prepare(`INSERT INTO mp_metas_mensuales
-          (import_id, anio, mes, grupo_almacen, importe_pyg) VALUES (?, ?, ?, ?, ?)`)
-          .bind(importId, Number(year), month + 1, TARGET_GROUPS[group], Math.round(Number(values[group] || 0))));
+        out.mp_metas_mensuales.push([importId, int(year), month + 1, TARGET_GROUPS[group], int(values[group])]);
       }
     }
   }
-  return rows;
+  return out;
+}
+
+// Sentencias de la importación. D1: un INSERT por fila (máx. 100 parámetros por sentencia).
+// Postgres: un INSERT por bloque de filas, leídas de un JSON con el tipo de fila de la tabla.
+function importStatements(db, tables) {
+  const statements = [];
+  for (const [table, rows] of Object.entries(tables)) {
+    const cols = IMPORT_COLUMNS[table];
+    const list = cols.join(', ');
+    if (isPostgres(db)) {
+      const sql = `INSERT INTO ${table} (${list}) SELECT ${list} FROM jsonb_populate_recordset(CAST(NULL AS ${table}), CAST(? AS jsonb))`;
+      for (let i = 0; i < rows.length; i += PG_BULK_ROWS) {
+        const chunk = rows.slice(i, i + PG_BULK_ROWS).map((r) => Object.fromEntries(cols.map((c, k) => [c, r[k]])));
+        statements.push(db.prepare(sql).bind(JSON.stringify(chunk)));
+      }
+    } else {
+      const sql = `INSERT INTO ${table} (${list}) VALUES (${cols.map(() => '?').join(', ')})`;
+      for (const r of rows) statements.push(db.prepare(sql).bind(...r));
+    }
+  }
+  return statements;
 }
 
 function validateModel(model) {
@@ -109,27 +151,30 @@ async function importModel(request, env, session) {
   const importId = crypto.randomUUID();
   const warnings = Array.isArray(model.warn) ? model.warn : [];
   await env.DB.prepare(`INSERT INTO mp_importaciones
-    (id, file_name, source_sha256, report_day, source_model_version, status, uploaded_by, source_row_count, warning_count)
-    VALUES (?, ?, ?, ?, 1, 'staging', ?, ?, ?)`)
+    (id, file_name, source_sha256, report_day, source_model_version, status, uploaded_by, source_row_count, warning_count, created_at)
+    VALUES (?, ?, ?, ?, 1, 'staging', ?, ?, ?, ?)`)
     .bind(importId, String(model.fileName || '').slice(0, 240), model.source_sha256 || null,
-      Number(model.reportDay), session.userId, model.ped.doc.length, warnings.length).run();
+      Number(model.reportDay), session.userId, model.ped.doc.length, warnings.length, nowIso()).run();
 
   try {
-    const statements = modelRows({ ...model, _db: env.DB }, importId);
-    await runBatches(env.DB, statements);
+    await runBatches(env.DB, importStatements(env.DB, modelRows(model, importId)));
     await env.DB.batch([
       env.DB.prepare(`UPDATE mp_importaciones SET status = 'superseded' WHERE status = 'active'`),
-      env.DB.prepare(`UPDATE mp_importaciones SET status = 'active', activated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ? AND status = 'staging'`).bind(importId),
+      env.DB.prepare(`UPDATE mp_importaciones SET status = 'active', activated_at = ? WHERE id = ? AND status = 'staging'`).bind(nowIso(), importId),
+      // Se conserva la última reemplazada. `activated_at IS NULL` primero: Postgres ordena
+      // los NULL arriba en DESC (SQLite, abajo).
       env.DB.prepare(`DELETE FROM mp_importaciones
         WHERE status = 'failed'
         OR (status = 'superseded' AND id NOT IN (
-          SELECT id FROM mp_importaciones WHERE status = 'superseded'
-          ORDER BY activated_at DESC LIMIT 1
+          SELECT id FROM (
+            SELECT id FROM mp_importaciones WHERE status = 'superseded'
+            ORDER BY activated_at IS NULL, activated_at DESC LIMIT 1
+          ) AS keep_last
         ))`),
     ]);
   } catch (error) {
     await env.DB.prepare(`UPDATE mp_importaciones SET status = 'failed' WHERE id = ? AND status = 'staging'`).bind(importId).run();
-    console.error('Falló la importación a D1:', error?.message || 'error desconocido');
+    console.error('Falló la importación a la base:', error?.message || 'error desconocido');
     return json({ error: 'No se pudo completar la importación. La versión anterior sigue activa.' }, 500);
   }
 
@@ -223,6 +268,13 @@ async function readState(db) {
   };
 }
 
+const DECISION_COLS = ['decision_key', 'cliente_codigo', 'fecha_carga_dia', 'carga_bucket', 'decision', 'actualizado_por', 'actualizado_en'];
+const PRODUCTION_COLS = ['pedido', 'material', 'fecha_compromiso_dia', 'actualizado_por', 'actualizado_en'];
+const HOLIDAY_COLS = ['dia', 'descripcion', 'actualizado_por', 'actualizado_en'];
+
+const decisionUpsert = (db) => db.prepare(upsertSql(db, 'mp_decisiones_envio', DECISION_COLS, ['decision_key']));
+const productionUpsert = (db) => db.prepare(upsertSql(db, 'mp_programacion_fabrica', PRODUCTION_COLS, ['pedido', 'material']));
+
 function decisionStatement(db, change, userId) {
   const composite = parseCompositeKey(change.key);
   const decision = String(change.value || '');
@@ -231,26 +283,14 @@ function decisionStatement(db, change, userId) {
   const loadDay = /^\d+$/.test(load) ? Number(load) : null;
   const bucket = loadDay == null ? load : null;
   if (loadDay == null && !/^[A-Z_]{1,24}$/.test(bucket)) throw new Error('Identificador de carga inválido.');
-  return db.prepare(`INSERT INTO mp_decisiones_envio
-    (decision_key, cliente_codigo, fecha_carga_dia, carga_bucket, decision, actualizado_por, actualizado_en)
-    VALUES (?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-    ON CONFLICT(decision_key) DO UPDATE SET cliente_codigo = excluded.cliente_codigo,
-    fecha_carga_dia = excluded.fecha_carga_dia, carga_bucket = excluded.carga_bucket,
-    decision = excluded.decision, actualizado_por = excluded.actualizado_por,
-    actualizado_en = excluded.actualizado_en`)
-    .bind(change.key, client, loadDay, bucket, decision, userId);
+  return decisionUpsert(db).bind(String(change.key), client, loadDay, bucket, decision, userId, nowIso());
 }
 
 function productionStatement(db, change, userId) {
   const composite = parseCompositeKey(change.key);
   const day = Number(change.value?.d);
   if (!composite || !Number.isInteger(day) || day < 1) throw new Error('Programación inválida.');
-  return db.prepare(`INSERT INTO mp_programacion_fabrica
-    (pedido, material, fecha_compromiso_dia, actualizado_por, actualizado_en)
-    VALUES (?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-    ON CONFLICT(pedido, material) DO UPDATE SET fecha_compromiso_dia = excluded.fecha_compromiso_dia,
-    actualizado_por = excluded.actualizado_por, actualizado_en = excluded.actualizado_en`)
-    .bind(composite[0], composite[1], day, userId);
+  return productionUpsert(db).bind(composite[0], composite[1], day, userId, nowIso());
 }
 
 function parseCompositeKey(key) {
@@ -301,14 +341,7 @@ async function handleApi(request, env, session, url) {
     const loadDay = /^\d+$/.test(load) ? Number(load) : null;
     const bucket = loadDay == null ? load : null;
     if (loadDay == null && !/^[A-Z_]{1,24}$/.test(bucket)) return json({ error: 'Identificador de carga inválido.' }, 400);
-    await env.DB.prepare(`INSERT INTO mp_decisiones_envio
-      (decision_key, cliente_codigo, fecha_carga_dia, carga_bucket, decision, actualizado_por, actualizado_en)
-      VALUES (?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-      ON CONFLICT(decision_key) DO UPDATE SET cliente_codigo = excluded.cliente_codigo,
-      fecha_carga_dia = excluded.fecha_carga_dia, carga_bucket = excluded.carga_bucket,
-      decision = excluded.decision, actualizado_por = excluded.actualizado_por,
-      actualizado_en = excluded.actualizado_en`)
-      .bind(body.key, client, loadDay, bucket, decision, session.userId).run();
+    await decisionUpsert(env.DB).bind(String(body.key), client, loadDay, bucket, decision, session.userId, nowIso()).run();
     return json({ ok: true });
   }
 
@@ -325,12 +358,7 @@ async function handleApi(request, env, session, url) {
     const day = Number(body.day);
     if (!composite || !Number.isInteger(day) || day < 1) return json({ error: 'Programación inválida.' }, 400);
     const [order, material] = composite;
-    await env.DB.prepare(`INSERT INTO mp_programacion_fabrica
-      (pedido, material, fecha_compromiso_dia, actualizado_por, actualizado_en)
-      VALUES (?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-      ON CONFLICT(pedido, material) DO UPDATE SET fecha_compromiso_dia = excluded.fecha_compromiso_dia,
-      actualizado_por = excluded.actualizado_por, actualizado_en = excluded.actualizado_en`)
-      .bind(order, material, day, session.userId).run();
+    await productionUpsert(env.DB).bind(order, material, day, session.userId, nowIso()).run();
     return json({ ok: true });
   }
 
@@ -346,23 +374,21 @@ async function handleApi(request, env, session, url) {
     try { body = await request.json(); } catch { return json({ error: 'JSON inválido.' }, 400); }
     if (Array.isArray(body.holidays)) {
       const statements = [env.DB.prepare(`DELETE FROM mp_feriados`)];
+      const at = nowIso();
       for (const holiday of body.holidays) {
         const day = String(holiday?.[0] || '');
         if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10) !== day) return json({ error: 'Fecha inválida.' }, 400);
         statements.push(env.DB.prepare(`INSERT INTO mp_feriados (dia, descripcion, actualizado_por, actualizado_en)
-          VALUES (?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`)
-          .bind(day, String(holiday?.[1] || '').slice(0, 240), session.userId));
+          VALUES (?, ?, ?, ?)`)
+          .bind(day, String(holiday?.[1] || '').slice(0, 240), session.userId, at));
       }
       await runBatches(env.DB, statements);
       return json({ ok: true, holidays: body.holidays.length });
     }
     const day = String(body.day || '');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10) !== day) return json({ error: 'Fecha inválida.' }, 400);
-    await env.DB.prepare(`INSERT INTO mp_feriados (dia, descripcion, actualizado_por, actualizado_en)
-      VALUES (?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-      ON CONFLICT(dia) DO UPDATE SET descripcion = excluded.descripcion,
-      actualizado_por = excluded.actualizado_por, actualizado_en = excluded.actualizado_en`)
-      .bind(day, String(body.description || '').slice(0, 240), session.userId).run();
+    await env.DB.prepare(upsertSql(env.DB, 'mp_feriados', HOLIDAY_COLS, ['dia']))
+      .bind(day, String(body.description || '').slice(0, 240), session.userId, nowIso()).run();
     return json({ ok: true });
   }
 
@@ -384,7 +410,7 @@ export async function handle(request, env, access, subpath) {
   try {
     return await handleApi(request, { DB: env.DB_MP }, session, url);
   } catch (error) {
-    console.error('[monitoreo-pedidos] error de D1:', error?.message || 'error desconocido');
+    console.error('[monitoreo-pedidos] error de base de datos:', error?.message || 'error desconocido');
     return json({ error: 'No se pudo completar la operación en la base de datos.' }, 500);
   }
 }

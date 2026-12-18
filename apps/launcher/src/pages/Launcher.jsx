@@ -731,6 +731,39 @@ export default function Launcher() {
     return () => window.removeEventListener('message', onMessage)
   }, [updateTab])
 
+  // Pestaña a la vista → módulo. Los iframes de pestañas ocultas siguen montados
+  // (display:none no cambia document.hidden adentro), así que se les avisa para
+  // que pausen sus sondeos (alas-client.js: Alas.isActive() y evento 'alas:active').
+  // Solo hacia el dominio que el launcher abrió en esa pestaña.
+  const postModuleActivity = useCallback((frame, tab) => {
+    if (!frame?.contentWindow || !tab?.src) return
+    let tabOrigin
+    try { tabOrigin = new URL(tab.src).origin } catch { return }
+    const active = !document.hidden && activeTabRef.current === tab.id
+    try {
+      frame.contentWindow.postMessage({ type: 'alas-launcher:active', active }, tabOrigin)
+    } catch {
+      // Iframe navegando o ya cerrado: el próximo aviso lo corrige.
+    }
+  }, [])
+
+  const broadcastModuleActivity = useCallback(() => {
+    const frames = workspacePanelRef.current?.querySelectorAll('.launcher-module-pane[data-workspace-panel-id] iframe') || []
+    frames.forEach((frame) => {
+      const panelId = frame.closest('[data-workspace-panel-id]')?.dataset.workspacePanelId
+      postModuleActivity(frame, workspaceTabsRef.current.find((item) => item.id === panelId))
+    })
+  }, [postModuleActivity])
+
+  useEffect(() => {
+    broadcastModuleActivity()
+  }, [activeWorkspaceTab, broadcastModuleActivity])
+
+  useEffect(() => {
+    document.addEventListener('visibilitychange', broadcastModuleActivity)
+    return () => document.removeEventListener('visibilitychange', broadcastModuleActivity)
+  }, [broadcastModuleActivity])
+
   const handleOpenModule = useCallback(async (key) => {
     setCommandOpen(false)
     const existingTab = workspaceTabsRef.current.find((tab) => tab.moduleKey === key)
@@ -979,6 +1012,8 @@ export default function Launcher() {
 
   const handleModuleFrameLoad = useCallback((event, id) => {
     updateTab(id, { status: 'ready', error: null })
+    // Estado inicial de pestaña activa/oculta para el documento recién cargado.
+    postModuleActivity(event.currentTarget, workspaceTabsRef.current.find((tab) => tab.id === id))
     // Los módulos ya envían de vuelta al Launcher al cerrar sesión. Si esa
     // navegación ocurre dentro del iframe, detectamos el retorno same-origin
     // y mostramos Inicio en la ventana principal.
@@ -988,7 +1023,7 @@ export default function Launcher() {
     } catch {
       // El documento del módulo es cross-origin durante su uso normal.
     }
-  }, [closeWorkspaceTab, updateTab])
+  }, [closeWorkspaceTab, postModuleActivity, updateTab])
 
   // Clic con la rueda del mouse cierra la pestaña, como en el navegador.
   const handleWorkspaceTabAuxClick = (event, id) => {

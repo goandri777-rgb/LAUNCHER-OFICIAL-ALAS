@@ -1946,21 +1946,50 @@
     }
   }
 
+  // ── Actividad: pestaña visible y módulo activo en el launcher ─────────────
+  // El launcher deja montados los módulos que no están a la vista; Alas.isActive()
+  // (si el cliente lo trae) dice si este es el que se está mirando. Sin él: activo.
+  function cvIsActive() {
+    if (document.visibilityState === 'hidden') return false;
+    try {
+      return !(window.Alas && typeof window.Alas.isActive === 'function' && window.Alas.isActive() === false);
+    } catch (_) { return true; }
+  }
+  // fn() al volver a estar activo (pestaña visible o módulo elegido en el launcher).
+  function cvOnResume(fn) {
+    document.addEventListener('visibilitychange', () => { if (cvIsActive()) fn(); });
+    window.addEventListener('alas:active', (e) => {
+      const active = e && e.detail ? e.detail.active : undefined;
+      if (active === false) return;
+      if (document.visibilityState !== 'hidden') fn();
+    });
+  }
+
   // ── Sincronización en tiempo real (polling + Page Visibility) ──────────────
   // Mantiene la vista actualizada para todos los usuarios sin recargar la página.
+  // Cada vuelta pregunta primero la versión de pedidos (y de auditoría si se ve el
+  // historial) y solo recalcula/recarga si cambió. Pausado si el módulo está inactivo.
   function startRealtimeSync() {
     const POLL_MS     = 30000; // refresco cada 30 s en tab activo
-    const STALE_MS    = 8000;  // si la tab estuvo oculta >8 s, refrescar al volver
+    const STALE_MS    = 8000;  // si estuvo inactivo >8 s, refrescar al volver
     let _timer        = null;
     let _lastPoll     = Date.now();
     let _running      = false;
 
     async function poll() {
       if (_running) return;           // evitar solapamiento si la respuesta tarda
-      if (document.visibilityState === 'hidden') { schedule(); return; }
+      if (!cvIsActive()) { schedule(); return; }
       _running = true;
       try {
-        await refreshDashboardData({ softPanel: true, backgroundPoll: true });
+        const sb = window.Supabase || {};
+        const histView = state.currentView === 'historial';
+        const pedChanged = typeof sb.pedidosSync === 'function' ? await sb.pedidosSync() : true;
+        const audChanged = histView
+          ? (typeof sb.versionChanged === 'function' ? await sb.versionChanged('auditoria') : true)
+          : false;
+        if (pedChanged || audChanged) {
+          await refreshDashboardData({ softPanel: true, backgroundPoll: true, history: histView ? audChanged : undefined });
+        }
       } catch (_) { /* silencioso — el usuario no ve errores de fondo */ }
       _lastPoll = Date.now();
       _running  = false;
@@ -1972,13 +2001,11 @@
       _timer = setTimeout(poll, POLL_MS);
     }
 
-    // Al volver a la pestaña, refrescar si los datos tienen más de STALE_MS
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') {
-        if (Date.now() - _lastPoll > STALE_MS) {
-          clearTimeout(_timer);
-          poll();
-        }
+    // Al volver (pestaña o módulo activo), refrescar si los datos tienen más de STALE_MS
+    cvOnResume(() => {
+      if (Date.now() - _lastPoll > STALE_MS) {
+        clearTimeout(_timer);
+        poll();
       }
     });
 
@@ -1987,7 +2014,9 @@
 
   async function refreshDashboardData(options = {}) {
     if (options.resetPeriod) await alignInitialPeriodsToData();
-    const refreshHistory = options.history === true || state.currentView === 'historial';
+    const refreshHistory = options.history === false
+      ? false
+      : (options.history === true || state.currentView === 'historial');
     const softPanel = options.softPanel !== false;
     // backgroundPoll: refresh liviano — omite calendario salvo que el usuario lo esté viendo
     const isBackground = Boolean(options.backgroundPoll);
@@ -5654,28 +5683,48 @@
     _cvNotifSound();
   }
 
-  // Notificaciones: consulta la auditoría cada 10 s (sin cliente realtime externo).
+  // Notificaciones: consulta la auditoría cada 30 s (sin cliente realtime externo).
+  // Solo trae id y fecha de las filas nuevas (posteriores a la última vista, con un
+  // margen de 2 min por si una fila confirmó tarde) y las acumula por id.
   function _cvStartRealtime() {
     _cvStartPollFallback();
   }
 
+  let _cvNotifSeen = new Set();   // ids de auditoría posteriores a _cvNotifLastCheck
+  let _cvNotifCursor = '';        // created_at más nuevo visto
+
   function _cvStartPollFallback() {
     if (_cvNotifPoll) return;
-    console.log('[Notif] Polling de auditoría cada 10s');
+    const NOTIF_MS = 30000;
+    console.log('[Notif] Polling de auditoría cada 30s');
+    let busy = false;
+    let lastRun = 0;
     async function check() {
-      if (document.hidden) return;
+      if (busy || !cvIsActive()) return;
       const sb = window.Supabase;
-      if (!sb || !sb.getAuditoria) return;
+      if (!sb || !sb.getAuditoriaDesde) return;
       if (!_cvNotifLastCheck) {
         _cvNotifLastCheck = new Date().toISOString();
         localStorage.setItem('cv.notifLastCheck', _cvNotifLastCheck);
         return;
       }
+      busy = true;
+      lastRun = Date.now();
       try {
-        const res = await sb.getAuditoria({ fechaDesde: _cvNotifLastCheck.slice(0, 10), limit: 50 });
-        const items = (res.items || []).filter(r => r.created_at > _cvNotifLastCheck);
-        if (items.length > _cvNotifCount) {
-          _cvNotifCount = items.length;
+        let desde = _cvNotifLastCheck;
+        const cur = Date.parse(_cvNotifCursor);
+        if (_cvNotifCursor && !isNaN(cur)) {
+          const margen = new Date(cur - 2 * 60000).toISOString();
+          if (margen > desde) desde = margen;
+        }
+        const rows = await sb.getAuditoriaDesde(desde, 50);
+        rows.forEach(r => {
+          if (r.created_at > _cvNotifLastCheck) _cvNotifSeen.add(r.id);
+          if (r.created_at > _cvNotifCursor) _cvNotifCursor = r.created_at;
+        });
+        const total = Math.min(_cvNotifSeen.size, 50);
+        if (total > _cvNotifCount) {
+          _cvNotifCount = total;
           const badge = document.getElementById('cvNotifBadge');
           if (badge) {
             badge.textContent = String(_cvNotifCount); badge.style.display = 'flex';
@@ -5684,9 +5733,12 @@
           _cvNotifSound();
         }
       } catch (_) {}
+      busy = false;
     }
     check();
-    _cvNotifPoll = setInterval(function () { if (!document.hidden) check(); }, 10000);
+    _cvNotifPoll = setInterval(function () { if (cvIsActive()) check(); }, NOTIF_MS);
+    // Al volver a estar activo: consulta enseguida (si pasó más de 5 s de la última).
+    cvOnResume(function () { if (Date.now() - lastRun > 5000) check(); });
   }
 
   window.toggleCvNotifDropdown = function () {
@@ -5707,6 +5759,8 @@
     if (badge) { badge.style.display = 'none'; badge.textContent = '0'; }
     _cvNotifLastCheck = new Date().toISOString();
     localStorage.setItem('cv.notifLastCheck', _cvNotifLastCheck);
+    _cvNotifSeen = new Set();
+    if (_cvNotifLastCheck > _cvNotifCursor) _cvNotifCursor = _cvNotifLastCheck;
 
     const body = document.getElementById('cvNotifBody');
     if (!body) return;

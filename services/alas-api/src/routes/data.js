@@ -1,11 +1,19 @@
-// POST /data/:module/:table — consultas tipo supabase-js sobre D1.
+// POST /data/:module/:table — consultas tipo supabase-js sobre D1 o Postgres.
 // POST /rpc/:module/:fn     — funciones propias de cada módulo.
 // Solo tablas y columnas registradas; identificadores validados contra el
 // esquema real; valores siempre como parámetros (nunca concatenados).
+//
+// Dos motores (src/lib/db/dialect.js): el SQL es común (comillas dobles,
+// RETURNING, ON CONFLICT); difieren el esquema (PRAGMA vs pg_catalog), las
+// listas JSON (json_each vs jsonb_array_elements_text, con cast al tipo de la
+// columna), ilike, `IS` y la detección de errores.
 import { foldCase } from '../lib/fold.js'
 import { HttpError, json, readJson } from '../lib/http.js'
 import { requireModuleAccess, moduleScope } from '../lib/sso.js'
 import { DATA_MODULES } from '../data/registry.js'
+import { isPostgres, nowIso } from '../lib/db/dialect.js'
+import { isUniqueViolation } from '../lib/db/errors.js'
+import { jsonListSql, pgCastType } from '../data/sql-json.js'
 
 const MAX_ROWS = 20000
 const MAX_WRITE_ROWS = 1000
@@ -14,19 +22,49 @@ const DATA_MAX_BYTES = 8 * 1024 * 1024
 const OPS = new Set(['select', 'insert', 'update', 'upsert', 'delete', 'version'])
 const FILTER_OPS = { eq: '=', neq: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=' }
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/
+// Condiciones constantes válidas en los dos motores (Postgres no acepta WHERE 0).
+const NEVER = '1 = 0'
+const ALWAYS = '1 = 1'
 
-// Columnas por tabla o vista (PRAGMA), cacheadas por instancia del Worker.
-const columnCache = new Map()
-async function tableColumns(db, cacheKey, table) {
-  if (columnCache.has(cacheKey)) return columnCache.get(cacheKey)
-  const { results } = await db.prepare(`PRAGMA table_info("${table}")`).all()
-  if (!results.length) throw new HttpError(500, `La tabla ${table} no existe en la base`)
-  const cols = new Set(results.map(r => r.name))
-  columnCache.set(cacheKey, cols)
-  return cols
+// Identificador entre comillas dobles (SQLite y Postgres). Los nombres ya
+// vienen validados contra el esquema real.
+const qi = (id) => `"${String(id).replace(/"/g, '""')}"`
+
+/* ── esquema: columnas y tipos ───────────────────────────────────────
+   SQLite: PRAGMA table_info. Postgres: pg_catalog, resolviendo la tabla o vista
+   con el search_path del módulo (como cualquier nombre sin schema).
+   Cacheado por instancia del Worker.                                      */
+export function columnsSql(db, table) {
+  if (!isPostgres(db)) return { sql: `PRAGMA table_info(${qi(table)})`, args: [] }
+  return {
+    sql: `SELECT a.attname AS name, format_type(a.atttypid, NULL) AS type
+            FROM pg_catalog.pg_attribute a
+            JOIN pg_catalog.pg_class c ON c.oid = a.attrelid
+           WHERE c.relname::text = ? AND pg_catalog.pg_table_is_visible(c.oid)
+             AND c.relkind IN ('r', 'v', 'm', 'p', 'f')
+             AND a.attnum > 0 AND NOT a.attisdropped
+           ORDER BY a.attnum`,
+    args: [table],
+  }
 }
 
-const q = (id) => `"${id}"`
+export function metaFromColumns(results) {
+  return {
+    cols: new Set(results.map(r => r.name)),
+    types: Object.fromEntries(results.map(r => [r.name, String(r.type || '').toLowerCase()])),
+  }
+}
+
+const metaCache = new Map()
+async function tableMeta(db, cacheKey, table) {
+  if (metaCache.has(cacheKey)) return metaCache.get(cacheKey)
+  const { sql, args } = columnsSql(db, table)
+  const { results } = await db.prepare(sql).bind(...args).all()
+  if (!results.length) throw new HttpError(500, `La tabla ${table} no existe en la base`)
+  const meta = metaFromColumns(results)
+  metaCache.set(cacheKey, meta)
+  return meta
+}
 
 function moduleOf(moduleKey) {
   const mod = DATA_MODULES[moduleKey]
@@ -92,7 +130,7 @@ function splitTop(s) {
   return out.map(x => x.trim()).filter(Boolean)
 }
 
-function parseColumns(spec, cols, opts) {
+export function parseColumns(spec, cols, opts) {
   const s = String(spec ?? '*').trim() || '*'
   const plain = []
   const embeds = []
@@ -121,46 +159,69 @@ function parseColumns(spec, cols, opts) {
   const star = plain.includes('*') || !plain.length
   const named = plain.filter(p => p !== '*')
   const sqlCols = star
-    ? '*' + named.filter(p => p.alias).map(p => `, ${q(p.col)} AS ${q(p.alias)}`).join('')
-    : named.map(p => p.alias ? `${q(p.col)} AS ${q(p.alias)}` : q(p.col)).join(', ')
+    ? '*' + named.filter(p => p.alias).map(p => `, ${qi(p.col)} AS ${qi(p.alias)}`).join('')
+    : named.map(p => p.alias ? `${qi(p.col)} AS ${qi(p.alias)}` : qi(p.col)).join(', ')
   return { sqlCols, star, named, embeds }
 }
 
 /* ── filtros ─────────────────────────────────────────────────────
    [{ col, op, value }] o [{ or: [...] }] — los IN viajan como un único
-   parámetro JSON (D1 admite pocas variables por consulta).              */
-function buildWhere(filters, cols, codec) {
+   parámetro JSON (D1 admite pocas variables por consulta).
+   types: tipo de cada columna (en Postgres: cast de la lista IN y de LIKE).
+   Diferencias entre motores:
+     ilike    SQLite: lower() + pliegue de acentos y LIKE · Postgres: ILIKE
+     like     SQLite: LIKE (no distingue mayúsculas ASCII) · Postgres: LIKE
+              (distingue, como PostgREST/supabase-js, para el que se escribieron las apps)
+     is       SQLite: `col IS 1` · Postgres: `col IS NOT DISTINCT FROM ?` (el
+              parámetro toma el tipo de la columna: sirve para 0/1 y boolean)
+   Los valores de eq/gt/… van como parámetro sin tipo: Postgres los convierte al
+   tipo de la columna ('5' contra bigint funciona; 'abc' contra bigint da 22P02 → 400). */
+export function buildWhere(db, filters, cols, codec, types = {}) {
+  const pg = isPostgres(db)
   const parts = []
   const args = []
   const inList = (col, values) => {
     if (!Array.isArray(values) || values.length > MAX_IN) throw new HttpError(400, `Filtro in inválido en ${col}`)
     args.push(JSON.stringify(values.map(v => codec.toDb(col, v))))
-    return `(SELECT value FROM json_each(?))`
+    return jsonListSql(db, types[col])
   }
   const one = (f) => {
     const { col, op } = f
     if (!cols.has(col)) throw new HttpError(400, `Columna desconocida: ${col}`)
+    const c = qi(col)
     if (FILTER_OPS[op]) {
-      if (f.value === null) return op === 'neq' ? `${q(col)} IS NOT NULL` : '0'
+      if (f.value === null) return op === 'neq' ? `${c} IS NOT NULL` : NEVER
       args.push(codec.toDb(col, f.value))
-      return `${q(col)} ${FILTER_OPS[op]} ?`
+      return `${c} ${FILTER_OPS[op]} ?`
     }
-    if (op === 'in') return Array.isArray(f.value) && !f.value.length ? '0' : `${q(col)} IN ${inList(col, f.value)}`
-    if (op === 'not_in') return Array.isArray(f.value) && !f.value.length ? '1' : `(${q(col)} IS NULL OR ${q(col)} NOT IN ${inList(col, f.value)})`
+    if (op === 'in') return Array.isArray(f.value) && !f.value.length ? NEVER : `${c} IN ${inList(col, f.value)}`
+    if (op === 'not_in') return Array.isArray(f.value) && !f.value.length ? ALWAYS : `(${c} IS NULL OR ${c} NOT IN ${inList(col, f.value)})`
     if (op === 'is' || op === 'not_is') {
       const not = op === 'not_is' ? 'NOT ' : ''
-      if (f.value === null) return `${q(col)} IS ${not}NULL`
-      if (f.value === true || f.value === false) return `${q(col)} IS ${not}${f.value ? 1 : 0}`
+      if (f.value === null) return `${c} IS ${not}NULL`
+      if (f.value === true || f.value === false) {
+        const b = f.value ? 1 : 0
+        if (!pg) return `${c} IS ${not}${b}`
+        args.push(b)
+        return `${c} IS ${op === 'not_is' ? '' : 'NOT '}DISTINCT FROM ?`
+      }
       throw new HttpError(400, 'is solo admite null, true o false')
     }
     if (op === 'like' || op === 'ilike' || op === 'not_like' || op === 'not_ilike') {
       const not = op.startsWith('not_') ? 'NOT ' : ''
-      if (op.endsWith('ilike')) {
+      const ci = op.endsWith('ilike')
+      if (pg) {
+        args.push(String(f.value ?? ''))
+        // LIKE no existe para números/fechas en Postgres: se compara su texto.
+        const target = pgCastType(types[col]) ? `CAST(${c} AS text)` : c
+        return `${target} ${not}${ci ? 'ILIKE' : 'LIKE'} ?`
+      }
+      if (ci) {
         args.push(String(f.value ?? '').toLowerCase())
-        return `${foldCase(q(col))} ${not}LIKE ?`
+        return `${foldCase(c)} ${not}LIKE ?`
       }
       args.push(String(f.value ?? ''))
-      return `${q(col)} ${not}LIKE ?`
+      return `${c} ${not}LIKE ?`
     }
     throw new HttpError(400, `Operador no soportado: ${op}`)
   }
@@ -175,15 +236,49 @@ function buildWhere(filters, cols, codec) {
   return { sql: parts.length ? ' WHERE ' + parts.join(' AND ') : '', args }
 }
 
-function buildOrder(order, cols) {
+// Sin nullsFirst cada motor usa su orden: SQLite pone NULL primero en ASC,
+// Postgres al final (lo mismo que hacía Supabase, para el que se escribieron
+// las apps). Con nullsFirst explícito el resultado es igual en los dos.
+export function buildOrder(order, cols) {
   if (!Array.isArray(order) || !order.length) return ''
   return ' ORDER BY ' + order.map(o => {
     if (!cols.has(o.col)) throw new HttpError(400, `Columna desconocida: ${o.col}`)
     const dir = o.ascending === false ? 'DESC' : 'ASC'
     const nulls = o.nullsFirst === true ? ' NULLS FIRST' : o.nullsFirst === false ? ' NULLS LAST' : ''
-    return `${q(o.col)} ${dir}${nulls}`
+    return `${qi(o.col)} ${dir}${nulls}`
   }).join(', ')
 }
+
+/* ── SQL de lectura y escritura (igual en los dos motores) ── */
+export const countSql = (table, where) => `SELECT COUNT(*) AS n FROM ${qi(table)}${where.sql}`
+
+export const selectSql = (table, sqlCols, where, orderSql = '') =>
+  `SELECT ${sqlCols} FROM ${qi(table)}${where.sql}${orderSql} LIMIT ? OFFSET ?`
+
+// INSERT simple, o upsert con conflict = { target, updates } (updates vacío → DO NOTHING).
+export function insertSql(table, keys, conflict = null, ret = '') {
+  let sql = `INSERT INTO ${qi(table)} (${keys.map(qi).join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`
+  if (conflict) {
+    sql += ` ON CONFLICT (${conflict.target.map(qi).join(', ')}) DO `
+    sql += conflict.updates.length
+      ? 'UPDATE SET ' + conflict.updates.map(k => `${qi(k)} = excluded.${qi(k)}`).join(', ')
+      : 'NOTHING'
+  }
+  return sql + ret
+}
+
+export const updateSql = (table, keys, whereSql, ret = '') =>
+  `UPDATE ${qi(table)} SET ${keys.map(k => `${qi(k)} = ?`).join(', ')}${whereSql}${ret}`
+
+export const deleteSql = (table, whereSql, ret = '') => `DELETE FROM ${qi(table)}${whereSql}${ret}`
+
+export function embedSql(db, { sqlCols, extra, table, foreign, foreignType, order }) {
+  return `SELECT ${sqlCols}${extra} FROM ${qi(table)} WHERE ${qi(foreign)} IN ${jsonListSql(db, foreignType)}${order ? ' ORDER BY ' + order : ''}`
+}
+
+// version + 1 calificado: en Postgres `version` solo sería ambiguo con excluded.
+export const BUMP_VERSION_SQL = `INSERT INTO data_versions (module, tbl, version, updated_at) VALUES (?, ?, 1, ?)
+       ON CONFLICT (module, tbl) DO UPDATE SET version = data_versions.version + 1, updated_at = excluded.updated_at`
 
 function rowsOf(values) {
   const rows = Array.isArray(values) ? values : [values]
@@ -199,12 +294,36 @@ function checkWriteCols(row, cols) {
   return keys
 }
 
+// SQLSTATE de Postgres (code) y mensajes de SQLite → error HTTP con el código
+// que devolvía PostgREST. Se mira también err.cause (adaptadores que envuelven).
+function pgCode(err) {
+  for (let e = err, i = 0; e && i < 5; e = e.cause, i++) {
+    const c = e?.code ?? e?.sqlState
+    if (typeof c === 'string' && /^[0-9A-Z]{5}$/.test(c)) return c
+  }
+  return null
+}
+
 export function friendlyDbError(err) {
   const msg = String(err?.message || err)
-  if (/UNIQUE constraint failed/i.test(msg)) return new HttpError(409, 'Ya existe un registro con ese valor', { code: '23505' })
-  if (/CHECK constraint failed/i.test(msg)) return new HttpError(400, 'Valor no permitido para esa columna', { code: '23514' })
-  if (/NOT NULL constraint failed/i.test(msg)) return new HttpError(400, 'Falta un dato obligatorio', { code: '23502' })
-  if (/FOREIGN KEY constraint failed/i.test(msg)) return new HttpError(409, 'El registro está relacionado con otro', { code: '23503' })
+  const code = pgCode(err)
+  if (code === '23505' || isUniqueViolation(err) || /UNIQUE constraint failed|duplicate key value violates unique constraint/i.test(msg)) {
+    return new HttpError(409, 'Ya existe un registro con ese valor', { code: '23505' })
+  }
+  if (code === '23514' || /CHECK constraint failed|violates check constraint/i.test(msg)) {
+    return new HttpError(400, 'Valor no permitido para esa columna', { code: '23514' })
+  }
+  if (code === '23502' || /NOT NULL constraint failed|violates not-null constraint/i.test(msg)) {
+    return new HttpError(400, 'Falta un dato obligatorio', { code: '23502' })
+  }
+  if (code === '23503' || /FOREIGN KEY constraint failed|violates foreign key constraint/i.test(msg)) {
+    return new HttpError(409, 'El registro está relacionado con otro', { code: '23503' })
+  }
+  // Postgres es estricto con los tipos (SQLite comparaba cualquier cosa): un
+  // texto que no es número/fecha contra una columna numérica/fecha → 400.
+  if (code === '22P02' || code === '22007' || code === '22008' || code === '22003') {
+    return new HttpError(400, 'Valor con formato inválido para esa columna', { code })
+  }
   return null
 }
 
@@ -215,7 +334,8 @@ async function attachEmbeds(env, mod, rows, embeds, parentCols) {
     const relOpts = mod.tables?.[table]
     if (!relOpts) throw new HttpError(500, `Relación hacia tabla no registrada: ${table}`)
     const db = env[mod.binding]
-    const relCols = await tableColumns(db, `${mod.key}.${table}`, table)
+    const relMeta = await tableMeta(db, `${mod.key}.${table}`, table)
+    const relCols = relMeta.cols
     const parsed = parseColumns(e.inner, relCols, relOpts)
     if (parsed.embeds.length) throw new HttpError(400, 'Relaciones anidadas no soportadas')
     if (!parentCols.has(local) || !relCols.has(foreign)) throw new HttpError(500, `Relación mal declarada: ${table}`)
@@ -223,8 +343,8 @@ async function attachEmbeds(env, mod, rows, embeds, parentCols) {
     const codec = makeCodec(relOpts)
     let found = []
     if (keys.length) {
-      const extra = parsed.star || parsed.named.some(p => p.col === foreign && !p.alias) ? '' : `, ${q(foreign)} AS "__fk"`
-      const sql = `SELECT ${parsed.sqlCols}${extra} FROM ${q(table)} WHERE ${q(foreign)} IN (SELECT value FROM json_each(?))${relOpts.order ? ' ORDER BY ' + relOpts.order : ''}`
+      const extra = parsed.star || parsed.named.some(p => p.col === foreign && !p.alias) ? '' : `, ${qi(foreign)} AS ${qi('__fk')}`
+      const sql = embedSql(db, { sqlCols: parsed.sqlCols, extra, table, foreign, foreignType: relMeta.types[foreign], order: relOpts.order })
       const res = await db.prepare(sql).bind(JSON.stringify(keys)).all()
       found = res.results.map(codec.fromDb)
     }
@@ -252,10 +372,9 @@ export async function bumpVersion(env, moduleKey, ...tables) {
   moduleKey = versionKey(moduleKey)
   if (!tables.length) return
   try {
-    await env.DB.batch(tables.map(t => env.DB.prepare(
-      `INSERT INTO data_versions (module, tbl, version, updated_at) VALUES (?, ?, 1, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-       ON CONFLICT (module, tbl) DO UPDATE SET version = version + 1, updated_at = excluded.updated_at`,
-    ).bind(moduleKey, t)))
+    const db = env.DB
+    const now = nowIso()
+    await db.batch(tables.map(t => db.prepare(BUMP_VERSION_SQL).bind(moduleKey, t, now)))
   } catch (err) {
     console.error('[alas-api] bumpVersion', err?.message || err)
   }
@@ -294,45 +413,51 @@ export async function rpc(request, env, { module: moduleKey, fn }) {
 
 export async function query(request, env, { module: moduleKey, table }) {
   const access = await requireModuleAccess(request, env, moduleKey)
-  const { mod, db, opts, cacheKey } = resolveTarget(env, moduleKey, table)
+  const target = resolveTarget(env, moduleKey, table)
   const body = await readJson(request, DATA_MAX_BYTES)
+  return json(200, await execData(env, { ...target, moduleKey, table, body, access }))
+}
+
+/* ── ejecución (sin HTTP): exportada para probarla con una base falsa ── */
+export async function execData(env, { mod, db, opts, cacheKey, moduleKey, table, body, access }) {
   const op = String(body.op || 'select')
   if (!OPS.has(op)) throw new HttpError(400, 'Operación inválida')
 
   if (op === 'version') {
     const row = await env.DB.prepare('SELECT version FROM data_versions WHERE module = ? AND tbl = ?').bind(versionKey(moduleKey), table).first()
-    return json(200, { ok: true, data: { version: row?.version ?? 0 } })
+    return { ok: true, data: { version: Number(row?.version ?? 0) } }
   }
   if (op !== 'select') assertCanWrite(opts, access, table)
 
-  const cols = await tableColumns(db, cacheKey, table)
+  const meta = await tableMeta(db, cacheKey, table)
+  const cols = meta.cols
   const codec = makeCodec(opts)
   const modInfo = { ...mod, key: moduleKey }
 
   try {
     if (op === 'select') {
       const parsed = parseColumns(body.columns, cols, opts)
-      const where = buildWhere(body.filters, cols, codec)
+      const where = buildWhere(db, body.filters, cols, codec, meta.types)
       const limit = Math.min(Number.isInteger(body.limit) && body.limit >= 0 ? body.limit : MAX_ROWS, MAX_ROWS)
       const offset = Number.isInteger(body.offset) && body.offset > 0 ? body.offset : 0
       // count: 'exact' → total que cumple el filtro; head → solo el total.
       let count = null
       if (body.count === 'exact' || body.count === 'planned' || body.count === 'estimated') {
-        const row = await db.prepare(`SELECT COUNT(*) AS n FROM ${q(table)}${where.sql}`).bind(...where.args).first()
-        count = row?.n ?? 0
+        const row = await db.prepare(countSql(table, where)).bind(...where.args).first()
+        count = Number(row?.n ?? 0)
       }
-      if (body.head === true) return json(200, { ok: true, data: null, count })
+      if (body.head === true) return { ok: true, data: null, count }
       // Para embeber hace falta la clave local aunque no se haya pedido.
       const hidden = parsed.star ? [] : parsed.embeds
         .map(e => e.rel.local)
         .filter((c, i, a) => a.indexOf(c) === i && !parsed.named.some(p => p.col === c && !p.alias))
-      const sqlCols = parsed.sqlCols + hidden.map(c => `, ${q(c)}`).join('')
-      const sql = `SELECT ${sqlCols} FROM ${q(table)}${where.sql}${buildOrder(body.order, cols)} LIMIT ? OFFSET ?`
+      const sqlCols = parsed.sqlCols + hidden.map(c => `, ${qi(c)}`).join('')
+      const sql = selectSql(table, sqlCols, where, buildOrder(body.order, cols))
       const { results } = await db.prepare(sql).bind(...where.args, limit, offset).all()
       const rows = results.map(codec.fromDb)
       if (parsed.embeds.length) await attachEmbeds(env, modInfo, rows, parsed.embeds, cols)
       for (const r of rows) for (const c of hidden) delete r[c]
-      return json(200, { ok: true, data: rows, count })
+      return { ok: true, data: rows, count }
     }
 
     const returning = body.returning === true
@@ -346,26 +471,22 @@ export async function query(request, env, { module: moduleKey, table }) {
     let data = null
     if (op === 'insert' || op === 'upsert') {
       const rows = rowsOf(body.values)
-      let conflict = null
+      let target = null
       if (op === 'upsert') {
-        const target = String(body.onConflict || opts.pk || 'id').split(',').map(s => s.trim())
+        target = String(body.onConflict || opts.pk || 'id').split(',').map(s => s.trim())
         for (const c of target) if (!cols.has(c)) throw new HttpError(400, `Columna desconocida: ${c}`)
-        conflict = { target }
       }
       const defaults = typeof opts.defaults === 'function' ? onlyCols(opts.defaults(access), cols) : {}
       const forced = typeof opts.force === 'function' ? onlyCols(opts.force(access), cols) : {}
       const stmts = rows.map(raw => {
         const row = { ...defaults, ...raw, ...forced }
         const keys = checkWriteCols(row, cols)
-        let sql = `INSERT INTO ${q(table)} (${keys.map(q).join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`
-        if (conflict) {
-          const updates = keys.filter(k => !conflict.target.includes(k))
-          sql += ` ON CONFLICT (${conflict.target.map(q).join(', ')}) DO `
-          sql += body.ignoreDuplicates || !updates.length
-            ? 'NOTHING'
-            : 'UPDATE SET ' + updates.map(k => `${q(k)} = excluded.${q(k)}`).join(', ')
+        let conflict = null
+        if (target) {
+          const updates = body.ignoreDuplicates ? [] : keys.filter(k => !target.includes(k))
+          conflict = { target, updates }
         }
-        return db.prepare(sql + ret).bind(...keys.map(k => codec.toDb(k, row[k])))
+        return db.prepare(insertSql(table, keys, conflict, ret)).bind(...keys.map(k => codec.toDb(k, row[k])))
       })
       const results = await db.batch(stmts)
       data = returning ? results.flatMap(r => r.results || []).map(codec.fromDb) : null
@@ -374,7 +495,7 @@ export async function query(request, env, { module: moduleKey, table }) {
       if (!Array.isArray(body.filters) || !body.filters.length) {
         throw new HttpError(400, `${op} requiere al menos un filtro`)
       }
-      const where = buildWhere(body.filters, cols, codec)
+      const where = buildWhere(db, body.filters, cols, codec, meta.types)
       if (op === 'update') {
         if (!body.values || typeof body.values !== 'object' || Array.isArray(body.values)) throw new HttpError(400, 'Valores inválidos')
         // Las columnas "force" las fija el servidor al insertar: no se pueden reescribir.
@@ -382,16 +503,15 @@ export async function query(request, env, { module: moduleKey, table }) {
         const values = Object.fromEntries(Object.entries(body.values).filter(([k]) => !forcedKeys.includes(k)))
         if (!Object.keys(values).length) throw new HttpError(400, 'Nada para actualizar')
         const keys = checkWriteCols(values, cols)
-        const sql = `UPDATE ${q(table)} SET ${keys.map(k => `${q(k)} = ?`).join(', ')}${where.sql}${ret}`
-        const res = await db.prepare(sql).bind(...keys.map(k => codec.toDb(k, values[k])), ...where.args).all()
+        const res = await db.prepare(updateSql(table, keys, where.sql, ret)).bind(...keys.map(k => codec.toDb(k, values[k])), ...where.args).all()
         data = returning ? res.results.map(codec.fromDb) : null
       } else {
-        const res = await db.prepare(`DELETE FROM ${q(table)}${where.sql}${ret}`).bind(...where.args).all()
+        const res = await db.prepare(deleteSql(table, where.sql, ret)).bind(...where.args).all()
         data = returning ? res.results.map(codec.fromDb) : null
       }
     }
     if (opts.live) await bumpVersion(env, moduleKey, table)
-    return json(200, { ok: true, data })
+    return { ok: true, data }
   } catch (err) {
     if (err instanceof HttpError) throw err
     const friendly = friendlyDbError(err)

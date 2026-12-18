@@ -95,7 +95,7 @@
   var MT = {};   // 'anio-mes' -> {t,f,h}: total de cada mes según su propio snapshot
   function cargarMT() {
     if (!(window.TableroDB && TableroDB.ready && TableroDB.monthTotals)) return Promise.resolve();
-    return TableroDB.monthTotals().then(function (rows) { MT = {}; rows.forEach(function (r) { MT[r.anio + '-' + r.mes] = r; }); }).catch(function () {});
+    return TableroDB.monthTotals().then(function (rows) { MT = {}; rows.forEach(function (r) { MT[r.anio + '-' + r.mes] = r; }); }).catch(function () { _mtFirma = null; });
   }
   // Facturación 2026 por mes: histórico del Excel + meses cerrados guardados en la nube
   function v26Completo(arr, campo) {
@@ -579,11 +579,25 @@
      está mirando un mes histórico, simulando una fecha de referencia, cargando o editando. */
   var AUTO_REFRESH_MS = 5 * 60 * 1000;
   var _viewingHistorical = false, _lastDayKey = null, _autoReloadAt = 0, _autoStarted = false, _autoBusy = false;
+  // Firma de listMonths (anio, mes, updated_at de cada snapshot): si no cambió, los
+  // totales por mes (month_totals) tampoco, y el snapshot sale de la caché de TableroDB.
+  var _mtFirma = null;
+  function firmaMeses(months) {
+    return (months || []).map(function (m) { return m.anio + '-' + m.mes + '@' + m.updated_at; }).join(',');
+  }
   function autoReload() {
     if (_autoBusy) return;
     if (!(window.TableroDB && TableroDB.ready)) { if (D) renderShell(); return; }   // offline: al menos re-evaluar "hoy"
     _autoBusy = true;
-    Promise.all([TableroDB.pullFeriados(), TableroDB.pullSnapshot(), TableroDB.listMonths(), cargarMT()])
+    // Primero la lista de meses (liviana, ya trae updated_at): el snapshot (~400 KB) solo se
+    // baja si cambió; si no, TableroDB lo devuelve de su caché (mismo contenido).
+    TableroDB.listMonths()
+      .then(function (months) {
+        var firma = firmaMeses(months);
+        var mtP = (firma && firma === _mtFirma) ? Promise.resolve() : cargarMT().then(function () { _mtFirma = firma; });
+        var snapP = TableroDB.latestOf ? TableroDB.pullSnapshot(TableroDB.latestOf(months)) : TableroDB.pullSnapshot();
+        return Promise.all([TableroDB.pullFeriados(), snapP, months, mtP]);
+      })
       .then(function (res) {
         holidays = (res[0] || []).map(function (r) { return { date: r.fecha, name: r.descripcion || '' }; });
         availableMonths = res[2] || [];
@@ -601,6 +615,7 @@
   function autoMaintain() {
     if (!D) return;
     if (document.hidden) return;
+    if (window.TableroDB && TableroDB.isActive && !TableroDB.isActive()) return;   // módulo no activo en el launcher
     if (hoyOverride) return;                    // no interrumpir una simulación de fecha
     if (_viewingHistorical) return;             // no sacar al usuario de un mes histórico que eligió
     if (currentView !== 'principal') return;    // solo el tablero principal
@@ -620,6 +635,7 @@
     setInterval(autoMaintain, 60 * 1000);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) autoMaintain(); });
     window.addEventListener('focus', autoMaintain);
+    window.addEventListener('alas:active', function (e) { if (!(e && e.detail && e.detail.active === false)) autoMaintain(); });
   }
 
   /* ── Chip de última actualización (última carga del Excel) ── */
@@ -1776,6 +1792,7 @@
     ]).then(function (res) {
       holidays = (res[0] || []).map(function (r) { return { date: r.fecha, name: r.descripcion || '' }; });
       availableMonths = res[2] || [];
+      _mtFirma = firmaMeses(availableMonths);   // cargarMT corre a continuación con estos meses
       var snap = res[1];
       if (snap && snap.snapshot) { D = snap.snapshot; dataOrigin = 'nube'; updatedInfo = { updated_at: snap.updated_at, updated_by: snap.updated_by }; }
       else { var c = cacheLoad(); if (c) { D = c; dataOrigin = 'guardado'; } }

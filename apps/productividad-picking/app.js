@@ -278,9 +278,87 @@
   var COLS_PRI = true;   // se apaga solo si la vista no trae ts_entrega_primera
   // Caché por mes: { rows, mot, evs }. Se llena en la precarga inicial; cargarBase la vacía.
   var MCACHE = {}, INFL = {}, GEN = 0;
+
+  /* ── Caché de meses en el navegador (IndexedDB) ──
+     Los pedidos de un mes solo cambian cuando se importa un Excel que cubre ese mes
+     (carga_desde..carga_hasta). La clave ("sello") de cada mes es la última importación
+     que lo cubre + cuántas lo cubren: si llega una importación nueva, el sello cambia y
+     el mes se vuelve a pedir a la base. Los demás meses se leen del navegador. */
+  var IDBC = (function () {
+    var NOMBRE = 'alas-otif-cache', TABLA = 'meses', abierta = null;
+    function abrir() {
+      if (abierta) return abierta;
+      abierta = new Promise(function (ok) {
+        try {
+          if (!window.indexedDB) return ok(null);
+          var r = indexedDB.open(NOMBRE, 1);
+          r.onupgradeneeded = function () { if (!r.result.objectStoreNames.contains(TABLA)) r.result.createObjectStore(TABLA); };
+          r.onsuccess = function () { ok(r.result); };
+          r.onerror = function () { ok(null); };
+          r.onblocked = function () { ok(null); };
+        } catch (e) { ok(null); }
+      });
+      return abierta;
+    }
+    function op(modo, fn) {
+      return abrir().then(function (db) {
+        if (!db) return null;
+        return new Promise(function (ok) {
+          try {
+            var tx = db.transaction(TABLA, modo), req = fn(tx.objectStore(TABLA));
+            tx.oncomplete = function () { ok(req ? req.result : null); };
+            tx.onerror = tx.onabort = function () { ok(null); };
+          } catch (e) { ok(null); }
+        });
+      });
+    }
+    return {
+      get: function (k) { return op('readonly', function (st) { return st.get(k); }); },
+      put: function (k, v) { return op('readwrite', function (st) { st.put(v, k); return null; }); }
+    };
+  })();
+  var IDB_TTL = 30 * 86400000;        // un mes guardado se vuelve a pedir pasado este plazo
+  var IDB_RECIENTE = 30 * 60000;      // importación en curso (otra persona): no se guarda todavía
+  function selloMes(ym) {
+    var max = '', n = 0;
+    IMPORTS.forEach(function (i) {
+      if (!i.carga_desde || !i.carga_hasta) return;
+      if (i.carga_desde.slice(0, 7) > ym || i.carga_hasta.slice(0, 7) < ym) return;
+      n++; if (String(i.cargado_en || '') > max) max = String(i.cargado_en || '');
+    });
+    return n ? ['v1', max, n, COLS_PRI ? 1 : 0].join('|') : null;
+  }
+  function selloReciente(ym) {
+    var t = Date.parse((selloMes(ym) || '').split('|')[1] || '');
+    return !isNaN(t) && Date.now() - t < IDB_RECIENTE;
+  }
+  async function traerMesCache(ym, alProg) {
+    var sello = selloMes(ym);
+    if (sello) {
+      var g = await IDBC.get(ym);
+      if (g && g.sello === sello && Array.isArray(g.rows) && Date.now() - (g.at || 0) < IDB_TTL) {
+        if (alProg) alProg(.99);
+        return { rows: g.rows, mot: g.mot || [], evs: g.rows.map(CALC.evaluar).filter(Boolean) };
+      }
+    }
+    var c = await traerMesRed(ym, alProg);
+    // COLS_PRI puede apagarse durante la consulta: el sello se recalcula con el valor final.
+    var selloFin = selloMes(ym);
+    if (selloFin && selloFin === sello && !selloReciente(ym)) IDBC.put(ym, { sello: selloFin, at: Date.now(), rows: c.rows, mot: c.mot });
+    return c;
+  }
+  // Meses del año que se está mirando (la evolución mensual del Resumen los usa todos).
+  function mesesDelAnio(ym) {
+    if (!ym) return [];
+    return MONTHS.filter(function (m) { return m.slice(0, 4) === ym.slice(0, 4); });
+  }
+
   async function cargarMes(alProg) {
     if (!CUR) { ROWS = []; MOTIVOS = []; EVS = []; return; }
     if (TODOS) { await precargarTodo(alProg ? function (fr) { alProg(fr); } : null); armarTodos(); return; }
+    // El período que se muestra: el mes elegido y los demás meses de su año (no toda la historia).
+    var anio = mesesDelAnio(CUR);
+    if (anio.some(function (m) { return !MCACHE[m]; })) await precargarTodo(alProg ? function (fr) { alProg(fr); } : null, anio);
     var c = await traerMes(CUR, alProg);
     ROWS = c.rows; MOTIVOS = c.mot; EVS = c.evs;
   }
@@ -289,7 +367,7 @@
     if (INFL[ym]) { if (alProg) INFL[ym].subs.push(alProg); return INFL[ym].p; }
     var subs = alProg ? [alProg] : [], gen = GEN;
     var avisa = function (x) { subs.forEach(function (fn) { try { fn(x); } catch (e) {} }); };
-    var p = traerMesRed(ym, avisa).then(function (c) {
+    var p = traerMesCache(ym, avisa).then(function (c) {
       if (gen === GEN) { MCACHE[ym] = c; TCACHE[ym] = c.evs; delete INFL[ym]; }
       avisa(1); return c;
     }, function (e) { if (gen === GEN) delete INFL[ym]; throw e; });
@@ -321,13 +399,14 @@
     }
     return { rows: peds, mot: [].concat.apply([], mot), evs: peds.map(CALC.evaluar).filter(Boolean) };
   }
-  // Precarga de todos los meses (el elegido primero), 2 a la vez. alProg(fracción, meses listos, total)
+  // Precarga de meses (el elegido primero), 3 a la vez. alProg(fracción, meses listos, total).
+  // Sin lista: todos los meses (opción "Todos"). En segundo plano solo el año que se mira.
   function precargarFondo() {
     var g = GEN;
-    setTimeout(function () { if (g === GEN) precargarTodo().catch(function (e) { console.warn('[OTIF] precarga de fondo incompleta', e); }); }, 600);
+    setTimeout(function () { if (g === GEN) precargarTodo(null, mesesDelAnio(CUR)).catch(function (e) { console.warn('[OTIF] precarga de fondo incompleta', e); }); }, 600);
   }
-  async function precargarTodo(alProg) {
-    var lista = MONTHS.filter(function (m) { return !MCACHE[m]; }).sort(function (a, b) { return a === CUR ? -1 : b === CUR ? 1 : a < b ? 1 : -1; });
+  async function precargarTodo(alProg, meses) {
+    var lista = (meses || MONTHS).filter(function (m) { return !MCACHE[m]; }).sort(function (a, b) { return a === CUR ? -1 : b === CUR ? 1 : a < b ? 1 : -1; });
     var N = lista.length, fr = {}, listos = 0;
     var avisar = function () { var t = 0; lista.forEach(function (m) { t += fr[m] || 0; }); if (alProg) alProg(N ? t / N : 1, listos, N); };
     var cola = lista.slice(), fallos = [];
@@ -4514,7 +4593,8 @@
     try {
       await cargarBase();
       pl.base();
-      var fallos = await precargarTodo(function (fr, listos, n) { pl.ir(fr, listos, n); });
+      // Al abrir: solo el año del mes elegido (el resto se trae al pedirlo: otro año, "Todos").
+      var fallos = await precargarTodo(function (fr, listos, n) { pl.ir(fr, listos, n); }, mesesDelAnio(CUR));
       await cargarMes();                       // el mes elegido ya está en memoria (si falló, se reintenta acá)
       await pl.fin();
       renderShell();

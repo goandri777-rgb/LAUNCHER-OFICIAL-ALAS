@@ -5,11 +5,13 @@ import * as modules from './routes/modules.js'
 import * as admin from './routes/admin.js'
 import * as sidebar from './routes/sidebar.js'
 import * as data from './routes/data.js'
-import CLIENT_JS from './client/alas-client.js'
+import CLIENT_JS from './generated/alas-client-text.js'
 import * as files from './routes/files.js'
 import { checkModuleToken, moduleScope, moduleUrl } from './lib/sso.js'
 import * as monitoreoPedidos from './modules/monitoreo-pedidos.js'
 import * as personal from './modules/personal.js'
+import { withDatabases, releaseDatabases } from './lib/db/index.js'
+import { loadModules } from './lib/auth.js'
 
 // Módulos con API propia (rutas a medida), montados en /m/<módulo>/...
 // accessKeys: permisos de módulo que habilitan la API (alcanza con uno).
@@ -91,11 +93,13 @@ function serveClient(request, env) {
 }
 
 // CORS de rutas de datos: el origen de la URL configurada para el módulo.
+// Sale del catálogo en caché (lib/auth-cache.js, 30 s): los OPTIONS y cada
+// request de módulo ya no consultan la base.
 async function moduleOrigin(env, moduleKey, requestOrigin) {
   if (!moduleKey) return null
   const keys = moduleScope(moduleKey)
   try {
-    const { results } = await env.DB.prepare(`SELECT key, url FROM modules WHERE key IN (${keys.map(() => '?').join(', ')})`).bind(...keys).all()
+    const results = (await loadModules(env)).filter(m => keys.includes(m.key))
     const origins = results.map(r => { try { return new URL(moduleUrl(env, r)).origin } catch { return null } }).filter(Boolean)
     return origins.find(o => o === requestOrigin) || origins[0] || null
   } catch {
@@ -126,30 +130,41 @@ function match(method, path) {
 }
 
 export default {
-  async fetch(request, env) {
-    const path = new URL(request.url).pathname.replace(/\/+$/, '') || '/'
-    const method = request.method === 'HEAD' ? 'GET' : request.method
-
-    if (method === 'OPTIONS') {
-      const found = match('OPTIONS', path)
-      return new Response(null, { status: 204, headers: await corsFor(request, env, found) })
-    }
-
-    const found = match(method, path)
-    const cors = await corsFor(request, env, found)
-    const withCors = (res) => { for (const [k, v] of Object.entries(cors)) res.headers.set(k, v); return res }
-
-    if (!found) return withCors(json(404, { ok: false, reason: 'Ruta no encontrada' }))
-    if (found.wrongMethod) return withCors(json(405, { ok: false, reason: 'Método no permitido' }))
-
+  // DB_ENGINE=postgres|pglite: los bindings de base pasan al adaptador Postgres (ver lib/db/index.js).
+  async fetch(request, env, ctx) {
+    const dbEnv = withDatabases(env, ctx)
+    if (dbEnv === env) return handle(request, env)
     try {
-      return withCors(await found.route.handler(request, env, found.params))
-    } catch (err) {
-      if (err instanceof HttpError) {
-        return withCors(json(err.status, { ok: false, reason: err.reason, ...err.extra }))
-      }
-      console.error('[alas-api]', method, path, err?.stack || err)
-      return withCors(json(500, { ok: false, reason: 'Error interno. Intentá de nuevo.' }))
+      return await handle(request, dbEnv)
+    } finally {
+      releaseDatabases(dbEnv, ctx)
     }
   },
+}
+
+async function handle(request, env) {
+  const path = new URL(request.url).pathname.replace(/\/+$/, '') || '/'
+  const method = request.method === 'HEAD' ? 'GET' : request.method
+
+  if (method === 'OPTIONS') {
+    const found = match('OPTIONS', path)
+    return new Response(null, { status: 204, headers: await corsFor(request, env, found) })
+  }
+
+  const found = match(method, path)
+  const cors = await corsFor(request, env, found)
+  const withCors = (res) => { for (const [k, v] of Object.entries(cors)) res.headers.set(k, v); return res }
+
+  if (!found) return withCors(json(404, { ok: false, reason: 'Ruta no encontrada' }))
+  if (found.wrongMethod) return withCors(json(405, { ok: false, reason: 'Método no permitido' }))
+
+  try {
+    return withCors(await found.route.handler(request, env, found.params))
+  } catch (err) {
+    if (err instanceof HttpError) {
+      return withCors(json(err.status, { ok: false, reason: err.reason, ...err.extra }))
+    }
+    console.error('[alas-api]', method, path, err?.stack || err)
+    return withCors(json(500, { ok: false, reason: 'Error interno. Intentá de nuevo.' }))
+  }
 }

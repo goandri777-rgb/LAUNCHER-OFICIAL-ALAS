@@ -31,6 +31,10 @@
     "test": "node --test --test-concurrency=1 test/*.test.mjs"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "wrangler": "^4.175.0"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
   }
 }

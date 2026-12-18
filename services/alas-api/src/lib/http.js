@@ -66,4 +66,5 @@ export function clientIp(request) {
   return request.headers.get('CF-Connecting-IP') || null
 }
 
-export const bool = (v) => v === 1 || v === true
+// 1 en D1 y en columnas INTEGER de Postgres; true si la columna es boolean; '1'/1n por las dudas.
+export const bool = (v) => v === true || v === 1 || v === '1' || (typeof v === 'bigint' && v === 1n)

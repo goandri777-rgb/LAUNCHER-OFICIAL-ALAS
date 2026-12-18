@@ -1,0 +1,11 @@
+# No subir a Vercel (deploy con CLI): secretos y datos locales.
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+data/
+.wrangler/
+.vercel/
+mysql/
+supabase-anon.json
+*.sql.tmp

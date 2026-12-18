@@ -1,9 +1,12 @@
 // Qué expone cada módulo por /data/:module/:table, /rpc/:module/:fn y
-// /files/:module/:bucket/*, y en qué base D1. Reemplaza las políticas RLS:
+// /files/:module/:bucket/*, y en qué base. Reemplaza las políticas RLS:
 // una tabla o función que no está acá no se puede tocar.
+// El SQL de /data y de las rpc vale en D1 (SQLite) y en Postgres (src/lib/db/dialect.js).
+// Los "actualizado en" y números automáticos (p. ej. nro_acuse) los ponen los
+// triggers del schema en los dos motores, no este registro.
 //
 // Por módulo (src/data/modules/<módulo>.js):
-//   binding   binding D1 en wrangler.jsonc
+//   binding   binding de base (D1 en wrangler.jsonc; en Postgres, el schema del módulo)
 //   tables    nombre → opciones:
 //     json        columnas guardadas como texto JSON (se serializan/parsean solas)
 //     bool        columnas 0/1 que se devuelven como true/false
@@ -16,6 +19,7 @@
 //     defaults    (access) => valores por defecto al insertar (el cliente puede pisarlos)
 //     force       (access) => valores que fija el servidor al insertar (p. ej. quién
 //                 registró); el cliente no los puede pisar ni cambiar con update
+//     order       ORDER BY (SQL literal, columnas sin comillas) al embeber la tabla
 //   rpc       nombre → async ({ db, env, access, user, args, bump }) => resultado
 //   buckets   nombre → { maxBytes, types: RegExp } (archivos en KV)
 import flete from './modules/flete.js'

@@ -55,11 +55,18 @@
   }
 
   // Funciones del módulo en el servidor (importar, cambiar estado, borrar...).
+  // Las que escriben invalidan la caché de pedidos: la próxima lectura pregunta la versión.
+  var RPC_LECTURA = { resumen: 1, valores_unicos: 1 };
   async function rpc(fn, args) {
     if (window.Alas && window.Alas.ready) await window.Alas.ready;
-    var r = await db().rpc(fn, args || {});
-    if (r.error) throw toError(r.error, fn);
-    return r.data;
+    if (!RPC_LECTURA[fn]) pcInvalidar();
+    try {
+      var r = await db().rpc(fn, args || {});
+      if (r.error) throw toError(r.error, fn);
+      return r.data;
+    } finally {
+      if (!RPC_LECTURA[fn]) pcInvalidar();
+    }
   }
 
   // Trae TODAS las filas paginando (el servidor entrega hasta 20000 por consulta).
@@ -73,6 +80,147 @@
       if (page.length < PAGE) break;
     }
     return all;
+  }
+
+  /* ---- CACHÉ DE PEDIDOS (egreso mínimo) ----
+     La tabla pedidos se baja entera UNA vez y después se sincroniza por diferencia:
+       1) se pregunta la versión de la tabla (op 'version' de alas-api: la suben las
+          rpc de caja en cada escritura). Si no cambió, se usa lo que está en memoria.
+       2) Si cambió, se piden solo las filas con fecha_actualizacion >= la última vista
+          (menos un margen) y se mezclan por entrega. Un COUNT detecta los borrados
+          definitivos: si no coincide, recarga completa.
+     Panel, resumen, KPIs, comparación y calendario se calculan sobre esta misma lista
+     (antes eran 3-4 descargas completas de la tabla por refresco). */
+  var PC = { rows: null, byId: null, version: null, maxTs: '', checkedAt: 0, loadedAt: 0, sync: null, inval: 0, syncInval: 0 };
+  var PC_FRESH_MS = 4000;            // lecturas seguidas comparten una sola consulta de versión
+  var PC_OVERLAP_MS = 2 * 60000;     // margen para transacciones que confirmaron tarde
+  var PC_FULL_MS = 6 * 3600000;      // recarga completa de seguridad
+  var ISO_TS = /^\d{4}-\d{2}-\d{2}T/;
+
+  function pcInvalidar() { PC.inval++; PC.checkedAt = 0; }
+
+  // Versión de una tabla 'live' del módulo (número) o null si no se pudo leer.
+  async function tableVersion(table) {
+    try {
+      var A = window.Alas;
+      if (!A || typeof A.api !== 'function') return null;
+      if (A.ready) await A.ready;
+      var r = await A.api('/data/' + encodeURIComponent(A.module || 'pedidos') + '/' + encodeURIComponent(table), { method: 'POST', body: { op: 'version' } });
+      var d = r && r.ok && r.data && r.data.ok !== false ? r.data.data : null;
+      return d && typeof d.version === 'number' ? d.version : null;
+    } catch (_) { return null; }
+  }
+
+  // Firma de la tabla: versión del servidor o, si no se pudo leer, la última
+  // fecha_actualizacion + COUNT (dos consultas de una fila).
+  async function pcFirma() {
+    var v = await tableVersion('pedidos');
+    if (v !== null) return 'v' + v;
+    try {
+      var u = await rows(db().from('pedidos').select('fecha_actualizacion')
+        .order('fecha_actualizacion', { ascending: false, nullsFirst: false }).limit(1), 'pedidos.firma');
+      var c = await run(db().from('pedidos').select('entrega', { count: 'exact', head: true }), 'pedidos.count');
+      return 'p' + ((u[0] && u[0].fecha_actualizacion) || '') + '|' + c.count;
+    } catch (_) { return null; }
+  }
+
+  function porEntregaAsc(a, b) {
+    var x = a.entrega, y = b.entrega;
+    return x < y ? -1 : x > y ? 1 : 0;
+  }
+
+  function pcSet(lista) {
+    lista.sort(porEntregaAsc);
+    var byId = {}, maxTs = '';
+    lista.forEach(function (r) {
+      byId[r.entrega] = r;
+      var t = r.fecha_actualizacion;
+      if (typeof t === 'string' && ISO_TS.test(t) && t > maxTs) maxTs = t;
+    });
+    PC.rows = lista; PC.byId = byId; PC.maxTs = maxTs;
+  }
+
+  async function pcCompleta(firma) {
+    var lista = await getAllRows(function () {
+      return db().from('pedidos').select('*').order('entrega', { ascending: true, nullsFirst: false });
+    }, 'pedidos');
+    pcSet(lista);
+    PC.version = firma;
+    PC.loadedAt = Date.now();
+  }
+
+  async function pcDiferencia(firma) {
+    var base = Date.parse(PC.maxTs);
+    if (!PC.maxTs || isNaN(base)) return pcCompleta(firma);
+    var desde = new Date(base - PC_OVERLAP_MS).toISOString();
+    var cambios = await getAllRows(function () {
+      return db().from('pedidos').select('*').gte('fecha_actualizacion', desde)
+        .order('entrega', { ascending: true, nullsFirst: false });
+    }, 'pedidos.cambios');
+    var byId = Object.assign({}, PC.byId);
+    cambios.forEach(function (r) { byId[r.entrega] = r; });
+    var lista = Object.keys(byId).map(function (k) { return byId[k]; });
+    var c = await run(db().from('pedidos').select('entrega', { count: 'exact', head: true }), 'pedidos.count');
+    if (typeof c.count === 'number' && c.count !== lista.length) return pcCompleta(firma); // hubo borrados
+    pcSet(lista);
+    PC.version = firma;
+  }
+
+  // Deja la caché al día. Devuelve true si los datos pudieron cambiar.
+  function pedidosSync(force) {
+    if (PC.sync) {
+      // Una escritura hecha mientras corría la sincronización obliga a otra vuelta.
+      return PC.sync.then(function (ch) {
+        if (PC.inval === PC.syncInval) return ch;
+        return pedidosSync(true).then(function (ch2) { return ch || ch2; });
+      });
+    }
+    if (PC.rows && !force && Date.now() - PC.checkedAt < PC_FRESH_MS) return Promise.resolve(false);
+    PC.syncInval = PC.inval;
+    var p = (async function () {
+      var habia = !!PC.rows, previa = PC.version;
+      var firma = await pcFirma();
+      try {
+        if (!PC.rows || Date.now() - PC.loadedAt > PC_FULL_MS) await pcCompleta(firma);
+        else if (firma === null || firma !== previa) await pcDiferencia(firma);
+      } catch (e) {
+        if (!habia) throw e;
+        logErr('pedidosSync', e);      // sin conexión: se sigue con lo que hay en memoria
+        PC.checkedAt = Date.now();
+        return false;
+      }
+      PC.checkedAt = Date.now();
+      return !habia || firma === null || firma !== previa;
+    })();
+    PC.sync = p.finally(function () { PC.sync = null; });
+    return PC.sync;
+  }
+
+  async function pedidosCache() {
+    await pedidosSync(false);
+    return PC.rows || [];
+  }
+
+  // LIKE/ILIKE de SQL (% y _) en el navegador, sin distinguir mayúsculas.
+  function likeRe(pattern) {
+    var s = String(pattern).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '[\\s\\S]*').replace(/_/g, '[\\s\\S]');
+    return new RegExp('^' + s + '$', 'i');
+  }
+  function ilikeTest(value, re) { return value !== null && value !== undefined && re.test(String(value)); }
+  // ORDER BY col DESC NULLS LAST
+  function descNullsLast(x, y) {
+    var xn = x === null || x === undefined, yn = y === null || y === undefined;
+    if (xn || yn) return xn === yn ? 0 : (xn ? 1 : -1);
+    return x < y ? 1 : x > y ? -1 : 0;
+  }
+
+  // Versiones vistas por tabla (para saber si conviene volver a consultar).
+  var VERS = {};
+  async function notarVersion(table) { VERS[table] = await tableVersion(table); }
+  async function versionChanged(table) {
+    var v = await tableVersion(table), prev = VERS[table];
+    VERS[table] = v;
+    return v === null || prev === undefined || prev === null || v !== prev;
   }
 
   // Texto libre para filtros or(...): sin comas, paréntesis ni comillas (rompen la sintaxis).
@@ -391,23 +539,30 @@
     return { importados: importados, actualizados: actualizados, total: entregas.length };
   };
 
-  Pedidos.getAll = async function (filters) {
-    function build() {
-      var q = db().from('pedidos').select('*')
-        .order('fecha', { ascending: false, nullsFirst: false })
-        .order('entrega', { ascending: false, nullsFirst: false });
-      if (filters) {
-        if (filters.estado) q = q.eq('estado', filters.estado);
-        if (filters.cliente) q = q.ilike('cliente', like(filters.cliente));
-        var texto = orSafe(filters.q);
-        if (texto) q = q.or('entrega.ilike.*' + texto + '*,pedido.ilike.*' + texto + '*,cliente.ilike.*' + texto + '*');
-        if (filters.vendedor) q = q.ilike('vendedor', like(filters.vendedor));
-        // Las fechas se filtran en el cliente por la fecha EFECTIVA del estado.
+  // Mismos filtros y orden que la consulta original (eq estado, ilike cliente/vendedor,
+  // or(entrega|pedido|cliente ilike *q*), ORDER BY fecha DESC, entrega DESC NULLS LAST),
+  // aplicados sobre la caché de pedidos en lugar de bajar la tabla otra vez.
+  function filtrarPedidos(lista, filters) {
+    var out = lista;
+    if (filters) {
+      if (filters.estado) out = out.filter(function (p) { return p.estado === filters.estado; });
+      if (filters.cliente) { var reC = likeRe(like(filters.cliente)); out = out.filter(function (p) { return ilikeTest(p.cliente, reC); }); }
+      var texto = orSafe(filters.q);
+      if (texto) {
+        var reQ = likeRe('%' + texto.replace(/\*/g, '%') + '%');
+        out = out.filter(function (p) { return ilikeTest(p.entrega, reQ) || ilikeTest(p.pedido, reQ) || ilikeTest(p.cliente, reQ); });
       }
-      return q;
+      if (filters.vendedor) { var reV = likeRe(like(filters.vendedor)); out = out.filter(function (p) { return ilikeTest(p.vendedor, reV); }); }
+      // Las fechas se filtran más abajo por la fecha EFECTIVA del estado.
     }
+    return out.slice().sort(function (a, b) {
+      return descNullsLast(a.fecha, b.fecha) || descNullsLast(a.entrega, b.entrega);
+    });
+  }
+
+  Pedidos.getAll = async function (filters) {
     try {
-      var data = await getAllRows(build, 'getAll');
+      var data = filtrarPedidos(await pedidosCache(), filters);
       if (filters && (filters.fecha || filters.fechaDesde || filters.fechaHasta)) {
         data = (data || []).filter(function (p) {
           // Filtra por la fecha EFECTIVA del estado (acción para contabilizado/facturado/anulado)
@@ -535,17 +690,15 @@
         fin = mesFiltro ? (mesFiltro + '-' + String(new Date(Y, M, 0).getDate()).padStart(2, '0')) : null;
       }
 
-      // Always fetch ALL data — dates may be stored in non-ISO formats (DD.MM.YYYY, etc.)
-      // so we normalize client-side via formatearFecha before any filtering.
-      var results = await Promise.all([
-        getAllRows(function () {
-          return db().from('pedidos')
-            .select('entrega,estado,fecha,cliente,vendedor,almacen,monto,fecha_contabilizado,fecha_facturado,fecha_anulado')
-            .order('entrega', { ascending: true, nullsFirst: false });
-        }, 'getSummary'),
-        Promise.resolve(null)
-      ]);
-      var data     = results[0] || [];
+      // Toda la tabla (las fechas pueden venir en formatos no ISO y se normalizan acá),
+      // tomada de la caché de pedidos: copia de las 10 columnas, ordenada por entrega.
+      var data = (await pedidosCache()).map(function (p) {
+        return {
+          entrega: p.entrega, estado: p.estado, fecha: p.fecha, cliente: p.cliente, vendedor: p.vendedor,
+          almacen: p.almacen, monto: p.monto, fecha_contabilizado: p.fecha_contabilizado,
+          fecha_facturado: p.fecha_facturado, fecha_anulado: p.fecha_anulado
+        };
+      });
       var trendRaw = data;
 
       // Normalizar fechas (handles ISO, DD/MM/YYYY, DD.MM.YYYY, Excel serials)
@@ -678,7 +831,10 @@
     var ultimoDia = new Date(Y, M, 0).getDate();
     var fin = Y + '-' + String(M).padStart(2, '0') + '-' + String(ultimoDia).padStart(2, '0');
     try {
-      var data = await rows(db().from('pedidos').select('entrega,fecha,cliente,estado').gte('fecha', inicio).lte('fecha', fin), 'calendario');
+      // fecha BETWEEN inicio AND fin sobre la caché (antes: consulta aparte a pedidos).
+      var data = (await pedidosCache()).filter(function (p) {
+        return typeof p.fecha === 'string' && p.fecha >= inicio && p.fecha <= fin;
+      });
       var days = {};
       (data || []).forEach(function (p) {
         if (!p.fecha) return;
@@ -714,6 +870,8 @@
       if (filters.cliente) q = q.ilike('cliente', like(filters.cliente));
     }
     try {
+      // Versión de auditoría antes de leer: el sondeo de fondo solo recarga el historial si cambió.
+      await notarVersion('auditoria');
       var items = await rows(q, 'historial');
       return {
         items: items || [],
@@ -787,6 +945,16 @@
     } catch (e) { logErr('getAuditoria', e); return { items: [], total: 0 }; }
   }
 
+  // Notificaciones: solo id y fecha de las filas de auditoría posteriores a desdeIso
+  // (antes: 50 filas completas + COUNT cada 10 s).
+  async function getAuditoriaDesde(desdeIso, limit) {
+    var q = db().from('auditoria').select('id,created_at')
+      .gt('created_at', desdeIso)
+      .order('created_at', { ascending: false })
+      .limit(Math.min(Number(limit) || 50, 200));
+    return rows(q, 'getAuditoriaDesde');
+  }
+
   /* ---- HELPERS ---- */
   function excelTimeToHHMM(v) {
     var n = Number(v);
@@ -831,13 +999,15 @@
     return formatearFecha(String(p.fecha || ''));
   }
 
+  // MAX(fecha_importacion) tomado de la caché de pedidos.
   async function getLastImportDate() {
     try {
-      var data = await rows(db().from('pedidos').select('fecha_importacion')
-        .not('fecha_importacion', 'is', null)
-        .order('fecha_importacion', { ascending: false }).limit(1), 'getLastImportDate');
-      if (data && data.length && data[0].fecha_importacion) return data[0].fecha_importacion;
-      return null;
+      var max = null;
+      (await pedidosCache()).forEach(function (p) {
+        var f = p.fecha_importacion;
+        if (f !== null && f !== undefined && f !== '' && (max === null || f > max)) max = f;
+      });
+      return max;
     } catch (_) { return null; }
   }
 
@@ -847,7 +1017,11 @@
     Historial: Historial, Repartidores: Repartidores, Catalogos: Catalogos,
     registrarAuditoria: registrarAuditoria,
     getAuditoria: getAuditoria,
-    getLastImportDate: getLastImportDate
+    getAuditoriaDesde: getAuditoriaDesde,
+    getLastImportDate: getLastImportDate,
+    // Sondeo barato: true si pedidos pudo cambiar desde la última lectura (deja la caché al día).
+    pedidosSync: function () { return pedidosSync(false); },
+    versionChanged: versionChanged
   };
 
   async function getRepartidoresApi() {

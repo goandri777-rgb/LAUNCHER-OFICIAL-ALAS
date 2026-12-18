@@ -1,7 +1,8 @@
 import { HttpError, json, readJson, clientIp, bool } from '../lib/http.js'
 import { verifyPassword, hashPassword, DUMMY_HASH } from '../lib/crypto.js'
 import { checkPassword } from './admin.js'
-import { createSession, requireUser, publicUser, logAction, nowIso } from '../lib/auth.js'
+import { createSession, requireUser, publicUser, logAction, nowIso, AUTH_USER_COLS } from '../lib/auth.js'
+import { invalidateSession, invalidateUser } from '../lib/auth-cache.js'
 
 const WINDOW_MS = 15 * 60 * 1000
 const MAX_FAILS_PER_USER = 5
@@ -15,6 +16,8 @@ export async function login(request, env) {
     throw new HttpError(400, 'Ingresá usuario y contraseña')
   }
 
+  // Ventanas de tiempo calculadas en JS (ISO UTC con ms, mismo formato que created_at):
+  // la comparación de texto funciona igual en D1 y Postgres.
   const ip = clientIp(request)
   const since = new Date(Date.now() - WINDOW_MS).toISOString()
   const fails = await env.DB.prepare(
@@ -26,11 +29,11 @@ export async function login(request, env) {
     throw new HttpError(429, 'Demasiados intentos. Esperá 15 minutos e intentá de nuevo.')
   }
 
-  const user = await env.DB.prepare('SELECT * FROM users WHERE username = ?').bind(username).first()
+  const user = await env.DB.prepare(`SELECT ${AUTH_USER_COLS}, password_hash FROM users WHERE username = ?`).bind(username).first()
   const valid = await verifyPassword(password, user ? user.password_hash : DUMMY_HASH)
   if (!user || !valid) {
     await env.DB.batch([
-      env.DB.prepare('INSERT INTO login_attempts (username, ip) VALUES (?, ?)').bind(username, ip),
+      env.DB.prepare('INSERT INTO login_attempts (username, ip, created_at) VALUES (?, ?, ?)').bind(username, ip, nowIso()),
       env.DB.prepare('DELETE FROM login_attempts WHERE created_at < ?').bind(new Date(Date.now() - 86400000).toISOString()),
     ])
     throw new HttpError(401, 'Usuario o contraseña incorrectos')
@@ -44,7 +47,7 @@ export async function login(request, env) {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM login_attempts WHERE username = ?').bind(username),
     env.DB.prepare('UPDATE users SET last_login = ? WHERE id = ?').bind(at, user.id),
-    env.DB.prepare("INSERT INTO access_logs (user_id, action, ip) VALUES (?, 'login', ?)").bind(user.id, ip),
+    env.DB.prepare("INSERT INTO access_logs (user_id, action, ip, created_at) VALUES (?, 'login', ?, ?)").bind(user.id, ip, at),
   ])
   const session = await createSession(env, user, request)
   return json(200, { ok: true, ...session, profile: publicUser({ ...user, last_login: at }) })
@@ -52,10 +55,13 @@ export async function login(request, env) {
 
 export async function logout(request, env) {
   const user = await requireUser(request, env)
+  const at = nowIso()
   await env.DB.batch([
-    env.DB.prepare('UPDATE sessions SET revoked_at = ? WHERE id = ?').bind(nowIso(), user.sid),
-    env.DB.prepare("INSERT INTO access_logs (user_id, action, ip) VALUES (?, 'logout', ?)").bind(user.id, clientIp(request)),
+    env.DB.prepare('UPDATE sessions SET revoked_at = ? WHERE id = ?').bind(at, user.sid),
+    env.DB.prepare("INSERT INTO access_logs (user_id, action, ip, created_at) VALUES (?, 'logout', ?, ?)").bind(user.id, clientIp(request), at),
   ])
+  // Caché de sesiones: corte inmediato en esta instancia (en otras, <= 30 s).
+  invalidateSession(user.sid)
   return json(200, { ok: true })
 }
 
@@ -79,8 +85,10 @@ export async function changePassword(request, env) {
     .bind(user.username.toLowerCase(), since).first()
   if (fails.n >= MAX_FAILS_PER_USER) throw new HttpError(429, 'Demasiados intentos. Esperá 15 minutos e intentá de nuevo.')
 
-  if (!(await verifyPassword(current, user.password_hash))) {
-    await env.DB.prepare('INSERT INTO login_attempts (username, ip) VALUES (?, ?)').bind(user.username.toLowerCase(), ip).run()
+  // requireUser no trae el hash: se lee solo acá.
+  const stored = await env.DB.prepare('SELECT password_hash FROM users WHERE id = ?').bind(user.id).first()
+  if (!stored || !(await verifyPassword(current, stored.password_hash))) {
+    await env.DB.prepare('INSERT INTO login_attempts (username, ip, created_at) VALUES (?, ?, ?)').bind(user.username.toLowerCase(), ip, nowIso()).run()
     throw new HttpError(400, 'La contraseña actual no es correcta')
   }
   if (next === current) throw new HttpError(400, 'La contraseña nueva tiene que ser distinta de la actual')
@@ -91,7 +99,9 @@ export async function changePassword(request, env) {
     env.DB.prepare('UPDATE users SET password_hash = ?, must_change_password = 0, updated_at = ? WHERE id = ?').bind(await hashPassword(next), at, user.id),
     env.DB.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND id <> ? AND revoked_at IS NULL').bind(at, user.id, user.sid),
     env.DB.prepare('DELETE FROM login_attempts WHERE username = ?').bind(user.username.toLowerCase()),
-    env.DB.prepare("INSERT INTO access_logs (user_id, action, ip) VALUES (?, 'change_password', ?)").bind(user.id, ip),
+    env.DB.prepare("INSERT INTO access_logs (user_id, action, ip, created_at) VALUES (?, 'change_password', ?, ?)").bind(user.id, ip, at),
   ])
+  // Las otras sesiones quedaron revocadas: se limpian de la caché de esta instancia.
+  invalidateUser(user.id)
   return json(200, { ok: true, profile: publicUser({ ...user, must_change_password: 0 }) })
 }

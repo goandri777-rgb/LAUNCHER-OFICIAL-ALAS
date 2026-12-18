@@ -3,12 +3,15 @@
 // - feriados: compartidos; solo admin/supervisor los cargan o quitan.
 // - registro_entregas: escaneo de entregas; cualquier usuario del módulo registra.
 //   Quién registró lo pone el servidor desde el token (no se confía en el cliente).
+import { jsonText } from '../../lib/db/dialect.js'
+
 const ADMIN_ROLES = ['admin', 'supervisor']
 
 // Series del snapshot con el total de cada mes (claves fijas del tablero).
-const SERIES = { t: '$.v2026', f: '$.v2026_fer', h: '$.v2026_hie' }
+const SERIES = { t: 'v2026', f: 'v2026_fer', h: 'v2026_hie' }
 
 function parseArr(v) {
+  if (Array.isArray(v)) return v
   if (typeof v !== 'string') return []
   try {
     const a = JSON.parse(v)
@@ -38,12 +41,14 @@ export default {
   rpc: {
     // Totales por mes leídos de cada snapshot sin bajar el JSON entero (~400 KB c/u).
     // Devuelve [{ anio, mes, t: [12], f: [12], h: [12] }] como el select viejo con ->.
+    // jsonText: json_extract (SQLite) o #>> (Postgres) devuelven el array como texto JSON
+    // (parseArr acepta también un array ya parseado).
     month_totals: async ({ db }) => {
       const { results } = await db.prepare(
         `SELECT anio, mes,
-                json_extract(snapshot, '${SERIES.t}') AS t,
-                json_extract(snapshot, '${SERIES.f}') AS f,
-                json_extract(snapshot, '${SERIES.h}') AS h
+                ${jsonText(db, 'snapshot', SERIES.t)} AS t,
+                ${jsonText(db, 'snapshot', SERIES.f)} AS f,
+                ${jsonText(db, 'snapshot', SERIES.h)} AS h
            FROM tablero_snapshot
           ORDER BY anio, mes`,
       ).all()

@@ -3,6 +3,8 @@
   "name": "alas-api",
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
+  // nodejs_compat: necesario para pg (src/lib/db/postgres.js va en el bundle aunque producción use D1)
+  "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
   // El cliente de los módulos se sirve como texto desde /client/alas-client.js
   "rules": [{ "type": "Text", "globs": ["**/client/*.js"], "fallthrough": false }],
@@ -30,6 +32,7 @@
     "ALLOW_LOCAL_MODULES": "false",
     // Dominio donde Vercel publica los módulos (un solo proyecto, ver apps/launcher/vercel.json)
     "MODULES_BASE_URL": "https://alas-modulos.vercel.app"
+    // Motor de base: sin definir = D1. Destino: Supabase (API en Vercel, DB_ENGINE=postgres + DATABASE_URL).
   }
   // Secretos (NO van acá): wrangler secret put AUTH_SECRET / wrangler secret put SSO_SECRET
 }

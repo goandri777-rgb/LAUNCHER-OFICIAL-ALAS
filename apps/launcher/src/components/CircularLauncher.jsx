@@ -414,10 +414,8 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
       <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true" focusable="false">
         <defs>
           <radialGradient id="alas-wheel-fill" gradientUnits="userSpaceOnUse" cx={CX} cy={CY} r={R_OUT}>
-            <stop offset={R_IN / R_OUT} stopColor="#062B4B" />
-            <stop offset="0.7" stopColor="#093F6C" />
-            <stop offset="0.93" stopColor="#0B5287" />
-            <stop offset="1" stopColor="#0F65A0" />
+            <stop offset={R_IN / R_OUT} stopColor="#0A527B" />
+            <stop offset="1" stopColor="#0B5F8D" />
           </radialGradient>
           <linearGradient id="alas-wheel-sheen" gradientUnits="userSpaceOnUse" x1="0" y1={CY - R_OUT} x2="0" y2={CY + R_OUT}>
             <stop offset="0" stopColor="#ffffff" stopOpacity="0.17" />
@@ -481,8 +479,6 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
                 aria-hidden="true"
               >
                 <path d={seg.d} className="alas-wheel-seg-fill" />
-                {isActive && <path d={seg.d} fill="url(#alas-wheel-rim)" />}
-                {isActive && <path d={seg.d} fill="url(#alas-wheel-sheen)" />}
                 <path d={seg.d} className="alas-wheel-seg-edge" />
                 <path d={seg.d} className="alas-wheel-seg-mark" />
               </svg>
@@ -536,8 +532,9 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
         <div ref={hubRef} className="alas-wheel-hub" style={{ width: HUB_R * 2, height: HUB_R * 2 }}>
           <span className="alas-wheel-hub-breath" aria-hidden="true" />
           <span className="alas-wheel-hub-face" aria-hidden="true" />
+          {/* Logo como en la versión anterior: marca de agua del triángulo ALAS */}
+          <img className="alas-wheel-hub-mark" src="/logo-icon-256.png" alt="" aria-hidden="true" draggable="false" />
           <div className="alas-wheel-hub-copy">
-            <img src="/alas_logo.png" alt="" aria-hidden="true" draggable="false" />
             <div className="alas-wheel-hub-status">
               <AnimatePresence mode="wait" initial={false}>
                 {editMode ? (

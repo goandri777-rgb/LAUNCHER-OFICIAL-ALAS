@@ -2,10 +2,20 @@
 // Port de las funciones SECURITY DEFINER de Supabase (apps/inventario/db).
 // El actor es SIEMPRE el usuario del token (user.id): se ignoran p_actor,
 // p_rol, p_usuario y p_perm que mande el cliente.
+//
+// Corre sobre D1 (SQLite) y Postgres (ver lib/db/dialect.js). Los triggers de SQLite
+// (updated_at de incidents/tareas/inventarios y nro_acuse de acuses) no se portan a
+// Postgres: acá se setean explícitamente en cada UPDATE / INSERT.
 import { HttpError } from '../../lib/http.js'
+import { isPostgres, jsonEachSql, newId, nowIso as now, upsertSql } from '../../lib/db/dialect.js'
 
-const now = () => new Date().toISOString()
-const newId = () => crypto.randomUUID().replace(/-/g, '')
+// prefix || número con ceros a la izquierda (printf('%0Nd') de SQLite). lpad de Postgres
+// recorta si el número es más largo que el ancho: por eso el GREATEST.
+const padSql = (db, prefix, expr, width) => isPostgres(db)
+  ? `(${prefix} || lpad((${expr})::text, GREATEST(${width}, length((${expr})::text)), '0'))`
+  : `(${prefix} || printf('%0${width}d', ${expr}))`
+// Valores (texto) de un array JSON bindeado, como subconsulta: `col IN (${jsonValues(db)})`.
+const jsonValues = (db) => `SELECT j.value FROM ${jsonEachSql(db)}`
 const actorName = (user) => String(user?.full_name || user?.username || 'Usuario ALAS').trim()
 const str = (v) => (v === null || v === undefined ? '' : String(v)).trim()
 const orNull = (v) => { const s = str(v); return s ? s : null }
@@ -28,10 +38,10 @@ export function appRole(launcherRole) {
 }
 
 function upsertUserStmt(db, user) {
+  // auth_uid (UNIQUE) = id: el conflicto se resuelve por la PK.
   return db.prepare(
-    `INSERT INTO users (id, auth_uid, nombre, rol, activo) VALUES (?, ?, ?, ?, 1)
-     ON CONFLICT (id) DO UPDATE SET nombre = excluded.nombre, rol = excluded.rol, activo = 1`,
-  ).bind(String(user.id), String(user.id), actorName(user), appRole(user.role))
+    upsertSql(db, 'users', ['id', 'auth_uid', 'nombre', 'rol', 'activo'], ['id'], ['nombre', 'rol', 'activo']),
+  ).bind(String(user.id), String(user.id), actorName(user), appRole(user.role), 1)
 }
 
 // Garantiza la fila del actor (id = id del launcher) y devuelve su id.
@@ -100,13 +110,10 @@ async function changeStatus(db, user, { incident, to, comment, perm, extra = () 
     }),
     historyStmt(db, { incident: inc.id, to: target, actor, comment }),
     db.prepare(
-      `UPDATE incidents SET status = ?,
-         verified_at = CASE WHEN ? = 'VERIFICADO' THEN ? ELSE verified_at END,
-         resolved_at = CASE WHEN ? = 'EN_RESOLUCION' AND resolved_at IS NULL THEN ? ELSE resolved_at END,
-         closed_at   = CASE WHEN ? = 'TERMINADO' THEN ? ELSE closed_at END,
-         updated_at  = ?
-       WHERE id = ?`,
-    ).bind(target, target, ts, target, ts, target, ts, ts, inc.id),
+      `UPDATE incidents SET status = ?${
+        target === 'VERIFICADO' ? ', verified_at = ?' : target === 'EN_RESOLUCION' ? ', resolved_at = COALESCE(resolved_at, ?)' : target === 'TERMINADO' ? ', closed_at = ?' : ''
+      }, updated_at = ? WHERE id = ?`,
+    ).bind(...(['VERIFICADO', 'EN_RESOLUCION', 'TERMINADO'].includes(target) ? [target, ts] : [target]), ts, inc.id),
     ...extra(actor, inc),
   ])
   return getIncidentRow(db, inc.id)
@@ -150,17 +157,20 @@ async function createIncident({ db, user, args }) {
   }
 
   await db.batch([
-    // Correlativo por año (dentro de la misma transacción que la incidencia).
+    // Correlativo por año (dentro de la misma transacción que la incidencia). En Postgres la
+    // fila del contador queda bloqueada hasta el COMMIT: dos altas simultáneas se serializan
+    // y el SELECT siguiente ve el valor que dejó esta misma transacción. La columna del SET
+    // va calificada: sin tabla, Postgres la considera ambigua (tabla / excluded).
     db.prepare(
-      `INSERT INTO incident_counters (year, last_number) VALUES (?, 1)
-       ON CONFLICT (year) DO UPDATE SET last_number = last_number + 1`,
+      `INSERT INTO incident_counters ("year", last_number) VALUES (?, 1)
+       ON CONFLICT ("year") DO UPDATE SET last_number = incident_counters.last_number + 1`,
     ).bind(year),
     db.prepare(
       `INSERT INTO incidents (id, incident_number, document_number, invoice_number, supplier_id, warehouse_id,
          reason, status, priority, description, created_by, emission_date, created_at, updated_at)
-       VALUES (?, (SELECT 'INC-' || year || '-' || printf('%06d', last_number) FROM incident_counters WHERE year = ?),
+       VALUES (?, (SELECT ${padSql(db, 'CAST(? AS TEXT)', 'last_number', 6)} FROM incident_counters WHERE "year" = ?),
          ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).bind(id, year, row.document_number, row.invoice_number, row.supplier_id, row.warehouse_id,
+    ).bind(id, `INC-${year}-`, year, row.document_number, row.invoice_number, row.supplier_id, row.warehouse_id,
       reason, status, priority, description, actor, emission, ts, ts),
     ...items.map(it => db.prepare(
       `INSERT INTO incident_items (id, incident_id, product_id, codigo, descripcion, expected_qty, received_qty,
@@ -176,7 +186,9 @@ async function createIncident({ db, user, args }) {
     db.prepare(
       `INSERT INTO audit_logs (audit_id, created_at, user_id, user_nombre, rol, action, module, incident_id, record, new_value)
        SELECT ?, ?, u.id, u.nombre, u.rol, 'CREATE', 'incidents', i.id, i.incident_number,
-              json_set(?, '$.incident_number', i.incident_number)
+              ${isPostgres(db)
+                ? "(jsonb_set((?)::jsonb, '{incident_number}', to_jsonb(i.incident_number)))::text"
+                : "json_set(?, '$.incident_number', i.incident_number)"}
          FROM incidents i JOIN users u ON u.id = ? WHERE i.id = ?`,
     ).bind(newId(), ts, JSON.stringify(row), actor, id),
   ])
@@ -306,7 +318,10 @@ async function guardarAcuseAtomico({ db, user, args }) {
 
   let rep = null
   if (args.p_repartidor_id !== null && args.p_repartidor_id !== undefined && args.p_repartidor_id !== '') {
-    rep = await db.prepare('SELECT * FROM repartidores WHERE id = ? AND activo = 1').bind(Number(args.p_repartidor_id)).first()
+    const repId = Number(args.p_repartidor_id)
+    rep = Number.isSafeInteger(repId)
+      ? await db.prepare('SELECT * FROM repartidores WHERE id = ? AND activo = 1').bind(repId).first()
+      : null
     if (!rep) throw new HttpError(400, 'El repartidor seleccionado no existe o está inactivo.', { code: '23503' })
   }
 
@@ -322,7 +337,7 @@ async function guardarAcuseAtomico({ db, user, args }) {
   })
   const codes = [...new Set(lines.map(l => l.codigo))]
   const { results: found } = await db.prepare(
-    'SELECT material FROM articulos WHERE material IN (SELECT value FROM json_each(?))',
+    `SELECT material FROM articulos WHERE material IN (${jsonValues(db)})`,
   ).bind(JSON.stringify(codes)).all()
   const known = new Set(found.map(r => r.material))
   const missing = codes.find(c => !known.has(c))
@@ -331,14 +346,19 @@ async function guardarAcuseAtomico({ db, user, args }) {
   const estado = normEstadoAcuse(args.p_estado)
   const observacion = orNull(args.p_observacion)
   const editId = args.p_acuse_id === null || args.p_acuse_id === undefined || args.p_acuse_id === '' ? null : Number(args.p_acuse_id)
+  if (editId !== null && !Number.isInteger(editId)) throw bad('Acuse inválido.')
 
-  // Con un INSERT previo en el mismo batch, el id del acuse nuevo es el MAX(id):
-  // D1 ejecuta el batch como una sola transacción, sin escrituras intercaladas.
-  const acuseIdSql = editId === null ? '(SELECT MAX(id) FROM acuses)' : '?'
-  const acuseIdArgs = editId === null ? [] : [editId]
+  // Acuse nuevo: se inserta con un nro_acuse provisorio y único; dentro del mismo batch
+  // las demás filas encuentran su id por ese nro, y al final se le pone el definitivo
+  // AC-0001 (lo que hacía el trigger de SQLite; en Postgres no está). El provisorio no se
+  // ve desde afuera: el batch es una sola transacción en los dos motores.
+  const tmpNro = editId === null ? `TMP-${newId()}` : null
+  const acuseIdSql = editId === null ? '(SELECT id FROM acuses WHERE nro_acuse = ?)' : '?'
+  const acuseIdArgs = editId === null ? [tmpNro] : [editId]
   const detalleStmts = lines.map(l => db.prepare(
     `INSERT INTO acuse_detalle (acuse_id, cod_mercaderia, descripcion, cantidad, um, nota)
-     SELECT ${acuseIdSql}, a.material, a.descripcion, ?, COALESCE(?, a.um), ? FROM articulos a WHERE a.material = ?`,
+     SELECT ${acuseIdSql}, a.material, a.descripcion, CAST(? AS DOUBLE PRECISION), COALESCE(CAST(? AS TEXT), a.um), CAST(? AS TEXT)
+       FROM articulos a WHERE a.material = ?`,
   ).bind(...acuseIdArgs, l.cantidad, l.um, l.nota, l.codigo))
 
   const snap = [cliente.cod_cliente, cliente.nombre, cliente.ruc, cliente.direccion, cliente.ciudad, cliente.telefono, cliente.zona]
@@ -346,19 +366,21 @@ async function guardarAcuseAtomico({ db, user, args }) {
   if (editId === null) {
     const res = await db.batch([
       db.prepare(
-        `INSERT INTO acuses (cod_cliente, cliente_nombre, cliente_ruc, cliente_direccion, cliente_ciudad, cliente_telefono, zona,
+        `INSERT INTO acuses (nro_acuse, cod_cliente, cliente_nombre, cliente_ruc, cliente_direccion, cliente_ciudad, cliente_telefono, zona,
            estado, fecha_emision, fecha_entrega, repartidor_id, repartidor_nombre, repartidor_codigo, observacion, usuario, activo)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1) RETURNING id`,
-      ).bind(...snap, estado, fechaEmision, fechaEntrega, rep?.id ?? null, rep?.nombre ?? null, rep?.codigo ?? null, observacion, usuario),
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+      ).bind(tmpNro, ...snap, estado, fechaEmision, fechaEntrega, rep?.id ?? null, rep?.nombre ?? null, rep?.codigo ?? null, observacion, usuario),
       ...detalleStmts,
       db.prepare(
-        `INSERT INTO acuse_historial (acuse_id, estado, usuario, observacion) VALUES ((SELECT MAX(id) FROM acuses), ?, ?, 'Creación del acuse')`,
-      ).bind(estado, usuario),
+        `INSERT INTO acuse_historial (acuse_id, estado, usuario, observacion) VALUES (${acuseIdSql}, ?, ?, 'Creación del acuse')`,
+      ).bind(tmpNro, estado, usuario),
       db.prepare(
-        `INSERT INTO acuse_log (acuse_id, accion, usuario, observacion) VALUES ((SELECT MAX(id) FROM acuses), 'CREAR', ?, 'Acuse creado desde módulo web')`,
-      ).bind(usuario),
+        `INSERT INTO acuse_log (acuse_id, accion, usuario, observacion) VALUES (${acuseIdSql}, 'CREAR', ?, 'Acuse creado desde módulo web')`,
+      ).bind(tmpNro, usuario),
+      db.prepare(`SELECT id FROM acuses WHERE nro_acuse = ?`).bind(tmpNro),
+      db.prepare(`UPDATE acuses SET nro_acuse = ${padSql(db, "'AC-'", 'id', 4)} WHERE nro_acuse = ?`).bind(tmpNro),
     ])
-    id = res[0]?.results?.[0]?.id
+    id = res.at(-2)?.results?.[0]?.id ?? res[0]?.meta?.last_row_id
   } else {
     if (!Number.isInteger(editId)) throw bad('Acuse inválido.')
     const cur = await db.prepare('SELECT * FROM acuses WHERE id = ? AND activo = 1').bind(editId).first()
@@ -429,10 +451,12 @@ async function reorderTareas({ db, args, bump }) {
   if (ids.length !== ordenes.length) throw bad('reorder_tareas: los arrays deben tener el mismo largo')
   if (ids.length > 1000) throw bad('reorder_tareas: demasiadas tareas')
   if (!ids.length) return null
+  const ts = now()
   const stmts = ids.map((id, i) => {
     const tid = Number(id), ord = Number(ordenes[i])
     if (!Number.isInteger(tid) || !Number.isInteger(ord)) throw bad('reorder_tareas: valores inválidos')
-    return db.prepare('UPDATE tareas SET orden = ? WHERE id = ?').bind(ord, tid)
+    // updated_at explícito: el trigger que lo tocaba solo existe en SQLite.
+    return db.prepare('UPDATE tareas SET orden = ?, updated_at = ? WHERE id = ?').bind(ord, ts, tid)
   })
   await db.batch(stmts)
   await bump('tareas')

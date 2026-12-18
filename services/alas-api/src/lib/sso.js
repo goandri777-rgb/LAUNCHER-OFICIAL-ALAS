@@ -1,6 +1,7 @@
 // Tokens SSO de módulo: emisión, verificación y renovación.
 import { signToken, verifyTokenSignature, assertSecret } from './crypto.js'
-import { loadModuleAccess } from './auth.js'
+import { loadModuleAccess, AUTH_USER_COLS } from './auth.js'
+import { cachedUser } from './auth-cache.js'
 import { HttpError, bool } from './http.js'
 
 export const SSO_TTL_MS = 60 * 60 * 1000
@@ -49,7 +50,9 @@ export async function issueModuleToken(env, user, usable, moduleKey) {
   }, env.SSO_SECRET)
 }
 
-// Valida firma y vigencia, y relee usuario y permisos desde D1.
+// Valida firma y vigencia, y relee usuario y permisos de la base. Usuario, permisos
+// y catálogo quedan en caché por instancia hasta 30 s (lib/auth-cache.js): los
+// cambios del admin la invalidan en esta instancia; en otras se ven en <= 30 s.
 // Devuelve null si el token no sirve (nunca lanza por un token malo).
 export async function checkModuleToken(env, token) {
   assertSecret('SSO_SECRET', env.SSO_SECRET)
@@ -63,7 +66,8 @@ export async function checkModuleToken(env, token) {
   ) {
     return null
   }
-  const user = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(payload.userId).first()
+  const user = await cachedUser(payload.userId, () => env.DB.prepare(`SELECT ${AUTH_USER_COLS} FROM users WHERE id = ?`)
+    .bind(payload.userId).first())
   if (!user || !bool(user.is_active) || bool(user.is_blocked)) return null
   const { usable } = await loadModuleAccess(env, user)
   return { payload, user, usable, scope: moduleScope(payload.mod) }

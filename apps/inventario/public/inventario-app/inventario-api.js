@@ -168,11 +168,18 @@
       return Promise.resolve(it);
     },
 
-    listAuditoria: function (usoId) {
+    listAuditoria: function (usoId, opts) {
       var s = this._load();
       var out = s.audit.filter(function (a) { return !usoId || a.uso_id === usoId; });
       out.sort(function (a, b) { return (b.created_at || '').localeCompare(a.created_at || '') || (b.id - a.id); });
+      if (!usoId) out = out.slice(0, (opts && opts.limit) || 50);
       return Promise.resolve(out);
+    },
+    listAuditoriaNuevas: function (lastId, limit) {
+      var s = this._load(), n = limit || 50;
+      var out = s.audit.filter(function (a) { return lastId == null || a.id > lastId; });
+      out.sort(function (a, b) { return lastId == null ? b.id - a.id : a.id - b.id; });
+      return Promise.resolve(out.slice(0, n).map(function (a) { return { id: a.id, created_at: a.created_at }; }));
     },
 
     updateItem: function (usoId, itemId, fields) {
@@ -336,10 +343,20 @@
           }
         });
     },
-    listAuditoria: function (usoId) {
+    // Sin usoId (campana de notificaciones) se acota: antes bajaba la tabla entera.
+    listAuditoria: function (usoId, opts) {
       var q = DB.from('uso_auditoria').select('*').order('created_at', { ascending: false });
       if (usoId) q = q.eq('uso_id', usoId);
+      else q = q.limit((opts && opts.limit) || 50);
       return q.then(function (r) { return r.data || []; });
+    },
+    // Sondeo de notificaciones: solo id y fecha. lastId null → las últimas `limit`;
+    // si no, las posteriores a lastId (de la más vieja a la más nueva).
+    listAuditoriaNuevas: function (lastId, limit) {
+      var q = DB.from('uso_auditoria').select('id,created_at');
+      if (lastId == null) q = q.order('id', { ascending: false });
+      else q = q.gt('id', lastId).order('id', { ascending: true });
+      return q.limit(limit || 50).then(function (r) { if (r.error) throw r.error; return r.data || []; });
     },
     updateItem: function (usoId, itemId, fields) {
       var self = this;
@@ -405,7 +422,8 @@
     marcarEntregado: function (itemIds)        { return impl.marcarEntregado(itemIds); },
     cargarSAPBulk:   function (items, reserva) { return impl.cargarSAPBulk(items, reserva); },
     deleteItem:      function (usoId, it)      { return impl.deleteItem(usoId, it); },
-    listAuditoria:   function (usoId)          { return impl.listAuditoria(usoId); }
+    listAuditoria:   function (usoId, opts)    { return impl.listAuditoria(usoId, opts); },
+    listAuditoriaNuevas: function (lastId, n)  { return impl.listAuditoriaNuevas(lastId, n); }
   };
 
   // Rehidratar áreas CECO personalizadas guardadas en modo demo

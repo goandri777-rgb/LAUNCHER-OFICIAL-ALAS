@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "node scripts/build-client-text.mjs --public public",
+  "outputDirectory": "public",
+  "functions": {
+    "api/index.mjs": {
+      "maxDuration": 60,
+      "includeFiles": "src/client/**"
+    }
+  },
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/api?__alas_path=/$1" }
+  ]
+}

@@ -6,8 +6,16 @@
 //
 // OJO estados (heredado, no corregir): en la base 'facturado' se muestra como
 // "Contabilizado" y 'contabilizado' como "Facturado".
+//
+// D1 y Postgres: el mismo SQL salvo listas/filas JSON (src/data/sql-json.js) y
+// la búsqueda sin mayúsculas. Los UPDATE de pedidos ponen fecha_actualizacion
+// explícitamente (el trigger del schema solo actúa si no cambió: mismo resultado),
+// y los ids de texto (pedido_items, pedidos_historial, auditoria) se generan con
+// newId() en lugar de depender del DEFAULT de cada motor.
 import { HttpError } from '../../lib/http.js'
 import { foldCase } from '../../lib/fold.js'
+import { isPostgres, newId, likeCi } from '../../lib/db/dialect.js'
+import { jsonListSql, jsonRowsSql } from '../sql-json.js'
 
 const ESTADOS = ['pendiente', 'contabilizado', 'facturado', 'anulado']
 const ETIQUETA = { pendiente: 'Pendiente', facturado: 'Contabilizado', contabilizado: 'Facturado', anulado: 'Anulado' }
@@ -75,8 +83,26 @@ function jsonChunks(rows) {
 }
 
 function auditoria(db, { accion, usuario, cliente = null, entrega = null, detalle = '' }) {
-  return db.prepare('INSERT INTO auditoria (accion, usuario, cliente, entrega, detalle) VALUES (?, ?, ?, ?, ?)')
-    .bind(accion, usuario, cliente, entrega, detalle)
+  return db.prepare('INSERT INTO auditoria (id, accion, usuario, cliente, entrega, detalle) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(newId(), accion, usuario, cliente, entrega, detalle)
+}
+
+// "IN (lista JSON de entregas)" en los dos motores (entrega es texto).
+const entregasIn = (db) => jsonListSql(db, 'text')
+
+// INSERT … SELECT de filas posicionales (todas las columnas van en el JSON: en
+// Postgres un parámetro suelto en la lista del SELECT no tiene tipo).
+function insertRows(db, table, cols, rows, extraSql = '') {
+  const t = jsonRowsSql(db, table, cols)
+  return jsonChunks(rows.map(t.shape)).map(chunk => db.prepare(
+    `INSERT INTO ${table} (${cols.join(', ')}) SELECT ${t.exprs.join(', ')} FROM ${t.from}${extraSql}`,
+  ).bind(chunk))
+}
+
+// Historial de varias entregas → [sentencias] (una por tramo de JSON).
+function insertHistorial(db, entregas, { estado, usuario, observacion, fecha }) {
+  const rows = entregas.map(e => [newId(), e, estado, usuario, observacion, fecha])
+  return insertRows(db, 'pedidos_historial', ['id', 'entrega', 'estado', 'usuario', 'observacion', 'fecha'], rows)
 }
 
 // Ítems como arrays compactos: [entrega, material, denominacion, cantidad, unidad, cont_entr, cont_art]
@@ -92,19 +118,32 @@ function itemRows(entrega, items) {
     num(it?.contArt ?? it?.cont_art),
   ])
 }
-function insertItems(db, rows) {
-  return jsonChunks(rows).map(chunk => db.prepare(
-    `INSERT INTO pedido_items (pedido_entrega, material, denominacion, cantidad, unidad, cont_entr, cont_art)
-     SELECT json_extract(value,'$[0]'), json_extract(value,'$[1]'), json_extract(value,'$[2]'),
-            json_extract(value,'$[3]'), json_extract(value,'$[4]'), json_extract(value,'$[5]'), json_extract(value,'$[6]')
-       FROM json_each(?)`,
+const ITEM_COLS = ['id', 'pedido_entrega', 'material', 'denominacion', 'cantidad', 'unidad', 'cont_entr', 'cont_art']
+const insertItems = (db, rows) => insertRows(db, 'pedido_items', ITEM_COLS, rows.map(r => [newId(), ...r]))
+
+// Upsert de cabeceras de importar_pedidos. Respeta el traspaso manual (almacen_origen)
+// y el estado de las que ya existían; fecha_actualizacion la renueva el trigger.
+// WHERE true: SQLite lo exige para no confundir ON CONFLICT con un JOIN del SELECT.
+const PEDIDO_COLS = ['entrega', 'pedido', 'solicitud', 'cliente', 'vendedor', 'fecha', 'usuario_empaque', 'cond_exp', 'almacen', 'almacen_origen']
+function upsertPedidos(db, rows) {
+  const t = jsonRowsSql(db, 'pedidos', PEDIDO_COLS)
+  return jsonChunks(rows.map(t.shape)).map(chunk => db.prepare(
+    `INSERT INTO pedidos (${PEDIDO_COLS.join(', ')}, estado)
+     SELECT ${t.exprs.join(', ')}, 'pendiente'
+       FROM ${t.from} WHERE true
+     ON CONFLICT (entrega) DO UPDATE SET
+       pedido = excluded.pedido, solicitud = excluded.solicitud, cliente = excluded.cliente,
+       vendedor = excluded.vendedor, fecha = excluded.fecha, usuario_empaque = excluded.usuario_empaque,
+       cond_exp = excluded.cond_exp,
+       almacen = CASE WHEN pedidos.almacen_origen IS NOT NULL THEN pedidos.almacen ELSE excluded.almacen END,
+       almacen_origen = COALESCE(pedidos.almacen_origen, excluded.almacen_origen)`,
   ).bind(chunk))
 }
 
 async function existentes(db, entregas) {
   const found = new Set()
   for (const chunk of jsonChunks(entregas)) {
-    const { results } = await db.prepare('SELECT entrega FROM pedidos WHERE entrega IN (SELECT value FROM json_each(?))').bind(chunk).all()
+    const { results } = await db.prepare(`SELECT entrega FROM pedidos WHERE entrega IN ${entregasIn(db)}`).bind(chunk).all()
     for (const r of results) found.add(r.entrega)
   }
   return found
@@ -114,7 +153,9 @@ async function existentes(db, entregas) {
 export default {
   binding: 'DB_CAJA',
   tables: {
-    pedidos:           { readOnly: true, pk: 'entrega', ts: PEDIDO_TS, live: true },
+    // touch: declarado por consistencia (la tabla es de solo lectura por /data;
+    // las rpc de abajo ponen fecha_actualizacion en cada UPDATE).
+    pedidos:           { readOnly: true, pk: 'entrega', ts: PEDIDO_TS, live: true, touch: 'fecha_actualizacion' },
     pedido_items:      { readOnly: true },
     pedidos_historial: { readOnly: true, ts: ['fecha'] },
     auditoria:         { readOnly: true, ts: ['fecha', 'created_at'], live: true },
@@ -157,23 +198,9 @@ export default {
             strOrNull(p.condExp ?? p.cond_exp, 20), str(p.almacen, 40), strOrNull(p.almacenOrigen ?? p.almacen_origen, 40),
           ]
         })
-        for (const chunk of jsonChunks(pedidosRows)) {
-          stmts.push(db.prepare(
-            `INSERT INTO pedidos (entrega, pedido, solicitud, cliente, vendedor, fecha, usuario_empaque, cond_exp, almacen, almacen_origen, estado)
-             SELECT json_extract(value,'$[0]'), json_extract(value,'$[1]'), json_extract(value,'$[2]'), json_extract(value,'$[3]'),
-                    json_extract(value,'$[4]'), json_extract(value,'$[5]'), json_extract(value,'$[6]'), json_extract(value,'$[7]'),
-                    json_extract(value,'$[8]'), json_extract(value,'$[9]'), 'pendiente'
-               FROM json_each(?) WHERE true
-             ON CONFLICT (entrega) DO UPDATE SET
-               pedido = excluded.pedido, solicitud = excluded.solicitud, cliente = excluded.cliente,
-               vendedor = excluded.vendedor, fecha = excluded.fecha, usuario_empaque = excluded.usuario_empaque,
-               cond_exp = excluded.cond_exp,
-               almacen = CASE WHEN pedidos.almacen_origen IS NOT NULL THEN pedidos.almacen ELSE excluded.almacen END,
-               almacen_origen = COALESCE(pedidos.almacen_origen, excluded.almacen_origen)`,
-          ).bind(chunk))
-        }
+        stmts.push(...upsertPedidos(db, pedidosRows))
         for (const chunk of jsonChunks(entregas)) {
-          stmts.push(db.prepare('DELETE FROM pedido_items WHERE pedido_entrega IN (SELECT value FROM json_each(?))').bind(chunk))
+          stmts.push(db.prepare(`DELETE FROM pedido_items WHERE pedido_entrega IN ${entregasIn(db)}`).bind(chunk))
         }
         const items = entregas.flatMap(e => itemRows(e, porEntrega.get(e).items))
         stmts.push(...insertItems(db, items))
@@ -205,8 +232,8 @@ export default {
       const ids = JSON.stringify([...ya])
       const now = nowIso()
 
-      const sets = ['estado = ?']
-      const vals = [estado]
+      const sets = ['estado = ?', 'fecha_actualizacion = ?']
+      const vals = [estado, now]
       // DB 'facturado' = UI "Contabilizado" | DB 'contabilizado' = UI "Facturado"
       if (estado === 'facturado') { sets.push('fecha_contabilizado = ?'); vals.push(now) }
       else if (estado === 'contabilizado') { sets.push('fecha_facturado = ?'); vals.push(now) }
@@ -214,12 +241,11 @@ export default {
         sets.push('fecha_anulado = ?'); vals.push(now)
         if (observacion) { sets.push('observacion = ?'); vals.push(observacion) }
       }
+      const auditoriaRows = [...ya].map(e => [newId(), 'cambio_estado', usuario, e, 'Pasado a ' + ETIQUETA[estado], now, now])
       await db.batch([
-        db.prepare(`UPDATE pedidos SET ${sets.join(', ')} WHERE entrega IN (SELECT value FROM json_each(?))`).bind(...vals, ids),
-        db.prepare(`INSERT INTO pedidos_historial (entrega, estado, usuario, observacion, fecha)
-                    SELECT value, ?, ?, ?, ? FROM json_each(?)`).bind(estado, usuario, observacion, now, ids),
-        db.prepare(`INSERT INTO auditoria (accion, usuario, entrega, detalle, fecha, created_at)
-                    SELECT 'cambio_estado', ?, value, ?, ?, ? FROM json_each(?)`).bind(usuario, 'Pasado a ' + ETIQUETA[estado], now, now, ids),
+        db.prepare(`UPDATE pedidos SET ${sets.join(', ')} WHERE entrega IN ${entregasIn(db)}`).bind(...vals, ids),
+        ...insertHistorial(db, [...ya], { estado, usuario, observacion, fecha: now }),
+        ...insertRows(db, 'auditoria', ['id', 'accion', 'usuario', 'entrega', 'detalle', 'fecha', 'created_at'], auditoriaRows),
       ])
       await bump('pedidos', 'auditoria')
       return { actualizados: ya.size }
@@ -233,10 +259,9 @@ export default {
       if (!(await existentes(db, [entrega])).size) throw new HttpError(404, 'Pedido no encontrado')
       const now = nowIso()
       await db.batch([
-        db.prepare('INSERT INTO pedidos_historial (entrega, estado, usuario, observacion, fecha) VALUES (?, ?, ?, ?, ?)')
-          .bind(entrega, 'anulado', usuario, motivo, now),
-        db.prepare("UPDATE pedidos SET estado = 'anulado', fecha_anulado = ?, observacion = ? WHERE entrega = ?")
-          .bind(now, motivo, entrega),
+        ...insertHistorial(db, [entrega], { estado: 'anulado', usuario, observacion: motivo, fecha: now }),
+        db.prepare("UPDATE pedidos SET estado = 'anulado', fecha_anulado = ?, observacion = ?, fecha_actualizacion = ? WHERE entrega = ?")
+          .bind(now, motivo, now, entrega),
         auditoria(db, { accion: 'anulacion', usuario, entrega, detalle: motivo }),
       ])
       await bump('pedidos', 'auditoria')
@@ -248,10 +273,10 @@ export default {
       const entrega = entregaDe(args.entrega)
       const usuario = usuarioDe(user)
       if (!(await existentes(db, [entrega])).size) throw new HttpError(404, 'Pedido no encontrado')
+      const now = nowIso()
       await db.batch([
-        db.prepare("UPDATE pedidos SET almacen = 'DEPOSITO', almacen_origen = 'FABRICA' WHERE entrega = ?").bind(entrega),
-        db.prepare('INSERT INTO pedidos_historial (entrega, estado, usuario, observacion) VALUES (?, ?, ?, ?)')
-          .bind(entrega, 'traspaso', usuario, 'Traspasado de Fábrica a Depósito'),
+        db.prepare("UPDATE pedidos SET almacen = 'DEPOSITO', almacen_origen = 'FABRICA', fecha_actualizacion = ? WHERE entrega = ?").bind(now, entrega),
+        ...insertHistorial(db, [entrega], { estado: 'traspaso', usuario, observacion: 'Traspasado de Fábrica a Depósito', fecha: now }),
         auditoria(db, { accion: 'traspaso_almacen', usuario, entrega, detalle: 'Traspaso FABRICA → DEPOSITO' }),
       ])
       await bump('pedidos', 'auditoria')
@@ -262,13 +287,19 @@ export default {
     // args: { entrega | entregas[] } → { borrados }
     async borrar({ db, args, user, bump }) {
       if (user?.role !== 'admin') throw new HttpError(403, 'Solo administradores pueden eliminar pedidos', { code: '42501' })
-      const ids = JSON.stringify(listaEntregas(args))
+      const lista = listaEntregas(args)
+      const ids = JSON.stringify(lista)
       const usuario = usuarioDe(user)
+      // Un id por entrega pedida; el JOIN deja solo las que existen.
+      const cols = ['id', 'accion', 'usuario', 'entrega', 'detalle']
+      const t = jsonRowsSql(db, 'auditoria', cols)
+      const filas = lista.map(e => t.shape([newId(), 'eliminacion', usuario, e, 'Pedido eliminado permanentemente']))
+      const registro = db.prepare(`INSERT INTO auditoria (${cols.join(', ')})
+                    SELECT ${t.exprs[0]}, ${t.exprs[1]}, ${t.exprs[2]}, p.entrega, ${t.exprs[4]}
+                      FROM ${t.from} JOIN pedidos p ON p.entrega = ${t.exprs[3]}`).bind(JSON.stringify(filas))
       const res = await db.batch([
-        db.prepare(`INSERT INTO auditoria (accion, usuario, entrega, detalle)
-                    SELECT 'eliminacion', ?, entrega, 'Pedido eliminado permanentemente'
-                      FROM pedidos WHERE entrega IN (SELECT value FROM json_each(?))`).bind(usuario, ids),
-        db.prepare('DELETE FROM pedidos WHERE entrega IN (SELECT value FROM json_each(?))').bind(ids),
+        registro,
+        db.prepare(`DELETE FROM pedidos WHERE entrega IN ${entregasIn(db)}`).bind(ids),
       ])
       await bump('pedidos', 'auditoria')
       // changes del DELETE incluye las filas en cascada: se cuenta por la auditoría.
@@ -311,7 +342,11 @@ export default {
         vals.push(map[k](c[k]))
       }
       const stmts = []
-      if (sets.length) stmts.push(db.prepare(`UPDATE pedidos SET ${sets.join(', ')} WHERE entrega = ?`).bind(...vals, entrega))
+      if (sets.length) {
+        sets.push('fecha_actualizacion = ?')
+        vals.push(nowIso())
+        stmts.push(db.prepare(`UPDATE pedidos SET ${sets.join(', ')} WHERE entrega = ?`).bind(...vals, entrega))
+      }
       if (Array.isArray(args.items)) {
         stmts.push(db.prepare('DELETE FROM pedido_items WHERE pedido_entrega = ?').bind(entrega))
         stmts.push(...insertItems(db, itemRows(entrega, args.items)))
@@ -353,8 +388,9 @@ export default {
       const r = { pendientes: 0, contabilizados: 0, facturados: 0, anulados: 0, total: 0 }
       const key = { pendiente: 'pendientes', contabilizado: 'contabilizados', facturado: 'facturados', anulado: 'anulados' }
       for (const row of results) {
-        r.total += row.n
-        if (key[row.estado]) r[key[row.estado]] += row.n
+        const n = Number(row.n) || 0 // COUNT(*) es bigint en Postgres
+        r.total += n
+        if (key[row.estado]) r[key[row.estado]] += n
       }
       return r
     },
@@ -366,8 +402,13 @@ export default {
       const q = str(args.q, 100)
       let sql = `SELECT DISTINCT ${columna} AS v FROM pedidos WHERE ${columna} IS NOT NULL AND ${columna} <> ''`
       const binds = []
-      if (q) { sql += ` AND ${foldCase(columna)} LIKE ?`; binds.push('%' + q.toLowerCase() + '%') }
-      sql += ` ORDER BY ${columna} LIMIT 5000`
+      if (q) {
+        // Sin distinguir mayúsculas (SQLite: lower() + acentos en mayúscula; Postgres: ILIKE).
+        sql += isPostgres(db) ? ` AND ${likeCi(db, columna)}` : ` AND ${foldCase(columna)} LIKE ?`
+        binds.push('%' + q.toLowerCase() + '%')
+      }
+      // ORDER BY por el alias: con DISTINCT Postgres exige ordenar por lo seleccionado.
+      sql += ' ORDER BY v LIMIT 5000'
       const { results } = await db.prepare(sql).bind(...binds).all()
       return results.map(r => r.v)
     },

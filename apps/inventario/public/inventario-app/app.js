@@ -467,7 +467,7 @@
   }
 
   /* ── Notificaciones (campana + auditoría, patrón CajaVenta) ── */
-  var NOTIF = { lastCheck: localStorage.getItem('inv.notifLastCheck')||'', count:0, open:false, poll:null };
+  var NOTIF = { lastCheck: localStorage.getItem('inv.notifLastCheck')||'', count:0, open:false, poll:null, lastId:null, seen:{} };
   var NOTIF_COLOR = {
     crear:        {dot:'#64748b', bg:'#f1f5f9', color:'#475569', label:'Creó'},
     autorizar:    {dot:'#6366f1', bg:'#eef2ff', color:'#4338ca', label:'Autorizó'},
@@ -494,28 +494,56 @@
     var dd=q('#notifDD'); if(!dd) return;
     if(NOTIF.open){ dd.classList.remove('is-open'); NOTIF.open=false; return; }
     dd.classList.add('is-open'); NOTIF.open=true;
-    NOTIF.count=0; var b=q('#notifBadge'); if(b){ b.hidden=true; b.textContent='0'; }
+    NOTIF.count=0; NOTIF.seen={}; var b=q('#notifBadge'); if(b){ b.hidden=true; b.textContent='0'; }
     NOTIF.lastCheck=new Date().toISOString(); localStorage.setItem('inv.notifLastCheck',NOTIF.lastCheck);
     var body=q('#notifBody'); if(!body) return;
     body.innerHTML='<div class="notif-empty">Cargando…</div>';
-    API.listAuditoria().then(function(list){
+    API.listAuditoria(null, { limit: 20 }).then(function(list){
       var items=(list||[]).slice(0,20);
       body.innerHTML = items.length ? items.map(notifItemHTML).join('') : '<div class="notif-empty">Sin actividad reciente</div>';
       // Entrada en cascada de los items (patrón Control de Facturas)
       if(items.length && window.gsap) window.gsap.from(body.querySelectorAll('.notif-item'),{ opacity:0, x:-10, duration:.26, stagger:.03, ease:'power2.out', clearProps:'all' });
     }).catch(function(){ body.innerHTML='<div class="notif-empty">Error al cargar</div>'; });
   }
+  /* Actividad: este iframe está a la vista y el módulo activo en el launcher.
+     Inventario corre dentro de la app React (que a su vez está en el launcher): se mira
+     Alas.isActive() propio y el del padre, y si el iframe está oculto (KeepAlive de la app
+     React lo deja montado con visibility:hidden al cambiar de sección). Sin Alas.isActive(): activo. */
+  function invActivo(){
+    if(document.hidden) return false;
+    try{ if(window.Alas && typeof window.Alas.isActive==='function' && window.Alas.isActive()===false) return false; }catch(_){}
+    try{ var p=window.parent; if(p && p!==window && p.Alas && typeof p.Alas.isActive==='function' && p.Alas.isActive()===false) return false; }catch(_){}
+    try{ var fe=window.frameElement; if(fe){ if(!fe.getClientRects().length) return false; var cs=fe.ownerDocument.defaultView.getComputedStyle(fe); if(cs && cs.visibility==='hidden') return false; } }catch(_){}
+    return true;
+  }
+  // Sondeo de la campana: cada 60 s y solo activo. Trae id y fecha de las filas nuevas
+  // (id > último visto), no la tabla entera. Al volver a estar activo consulta enseguida.
   function pollNotif(){
+    var NOTIF_MS=60000, last=0, busy=false, eraActivo=invActivo();
     function check(){
-      API.listAuditoria().then(function(list){
+      if(busy) return; busy=true; last=Date.now();
+      API.listAuditoriaNuevas(NOTIF.lastId, 50).then(function(list){
+        busy=false;
         list=list||[];
+        list.forEach(function(a){ if(NOTIF.lastId==null || a.id>NOTIF.lastId) NOTIF.lastId=a.id; });
+        if(NOTIF.lastId==null) NOTIF.lastId=0;
         if(!NOTIF.lastCheck){ NOTIF.lastCheck=new Date().toISOString(); localStorage.setItem('inv.notifLastCheck',NOTIF.lastCheck); return; }
-        var nuevos=list.filter(function(a){ return a.created_at && a.created_at>NOTIF.lastCheck; }).length;
+        list.forEach(function(a){ if(a.created_at && a.created_at>NOTIF.lastCheck) NOTIF.seen[a.id]=1; });
+        var nuevos=Object.keys(NOTIF.seen).length;
         if(nuevos>NOTIF.count){ if(!NOTIF.open) notifBeep(); NOTIF.count=nuevos; var b=q('#notifBadge'); if(b){ b.textContent=nuevos>9?'9+':String(nuevos); b.hidden=false; if(window.gsap) window.gsap.fromTo(b,{ scale:.4 },{ scale:1, duration:.45, ease:'back.out(2.6)', clearProps:'transform' }); } }
-      }).catch(function(){});
+      }).catch(function(){ busy=false; });
     }
-    check();
-    if(!NOTIF.poll) NOTIF.poll=setInterval(function(){ if(!document.hidden) check(); }, 15000);
+    function tick(){
+      var act=invActivo(), volvio=act && !eraActivo; eraActivo=act;
+      if(!act) return;
+      if(volvio || Date.now()-last>=NOTIF_MS) check();
+    }
+    if(invActivo()) check();
+    // Reloj local de 5 s (sin red): detecta la vuelta a activo aunque el aviso no llegue a este iframe.
+    if(!NOTIF.poll) NOTIF.poll=setInterval(tick, 5000);
+    document.addEventListener('visibilitychange', tick);
+    window.addEventListener('alas:active', tick);
+    try{ if(window.parent && window.parent!==window) window.parent.addEventListener('alas:active', tick); }catch(_){}
   }
   function initNotifications(){
     var btn=q('#btnNotif'); if(btn) btn.addEventListener('click',function(e){ e.stopPropagation(); toggleNotif(); });

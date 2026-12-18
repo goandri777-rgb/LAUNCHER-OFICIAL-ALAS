@@ -1,6 +1,6 @@
 // Proyectos de la barra lateral: lectura para usuarios con sesión, escritura solo admin.
 import { HttpError, json, readJson } from '../lib/http.js'
-import { requireUser, requireAdmin } from '../lib/auth.js'
+import { requireUser, requireAdmin, nowIso } from '../lib/auth.js'
 
 const cleanName = (v) => {
   const name = String(v ?? '').trim()
@@ -25,8 +25,8 @@ export async function create(request, env) {
   const id = crypto.randomUUID()
   const position = Number.isInteger(body.position) ? body.position
     : ((await env.DB.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM sidebar_projects').first()).p)
-  await env.DB.prepare('INSERT INTO sidebar_projects (id, name, status, position) VALUES (?, ?, ?, ?)')
-    .bind(id, cleanName(body.name), cleanStatus(body.status), position).run()
+  await env.DB.prepare('INSERT INTO sidebar_projects (id, name, status, position, created_at) VALUES (?, ?, ?, ?, ?)')
+    .bind(id, cleanName(body.name), cleanStatus(body.status), Number(position), nowIso()).run()
   const row = await env.DB.prepare('SELECT * FROM sidebar_projects WHERE id = ?').bind(id).first()
   return json(201, { ok: true, data: [row] })
 }

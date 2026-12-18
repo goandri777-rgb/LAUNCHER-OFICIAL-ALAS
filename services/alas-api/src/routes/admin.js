@@ -2,6 +2,9 @@
 import { HttpError, json, readJson, clientIp, bool } from '../lib/http.js'
 import { hashPassword } from '../lib/crypto.js'
 import { requireAdmin, publicUser, logAction, ROLES, USERNAME_RX, nowIso } from '../lib/auth.js'
+import { invalidateUser, invalidateModules } from '../lib/auth-cache.js'
+import { insertIgnoreSql } from '../lib/db/dialect.js'
+import { isUniqueViolation } from '../lib/db/errors.js'
 
 function normalizeUsername(value) {
   const u = String(value ?? '').trim().toLowerCase()
@@ -18,19 +21,22 @@ function checkRole(value) {
   if (!ROLES.includes(value)) throw new HttpError(400, 'Rol inválido')
   return value
 }
+// Cada cambio sobre un usuario invalida su caché de autenticación en esta instancia
+// (lib/auth-cache.js): acá el efecto es inmediato; en otras instancias, <= 30 s.
 async function findUser(env, id) {
-  const row = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(id).first()
+  const row = await env.DB.prepare('SELECT id, role FROM users WHERE id = ?').bind(id).first()
   if (!row) throw new HttpError(404, 'Usuario no encontrado')
   return row
 }
-const isUniqueError = (e) => /UNIQUE constraint failed/i.test(String(e?.message || e))
 
 // `email` se mantiene por compatibilidad con el panel: ahora es el username.
 const adminUser = (row) => ({ ...publicUser(row), email: row.username })
 
 export async function listUsers(request, env) {
   await requireAdmin(request, env)
-  const { results } = await env.DB.prepare('SELECT * FROM users ORDER BY created_at').all()
+  const { results } = await env.DB.prepare(
+    'SELECT id, username, full_name, role, is_active, is_blocked, last_login, must_change_password FROM users ORDER BY created_at',
+  ).all()
   return json(200, { ok: true, data: results.map(adminUser) })
 }
 
@@ -42,11 +48,12 @@ export async function createUser(request, env) {
   const role = checkRole(body.role || 'operador')
   const fullName = String(body.fullName ?? body.full_name ?? '').trim().slice(0, 120) || null
   const id = crypto.randomUUID()
+  const at = nowIso()
   try {
-    await env.DB.prepare('INSERT INTO users (id, username, full_name, role, password_hash, must_change_password) VALUES (?, ?, ?, ?, ?, 1)')
-      .bind(id, username, fullName, role, await hashPassword(password)).run()
+    await env.DB.prepare('INSERT INTO users (id, username, full_name, role, password_hash, must_change_password, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 1, ?, ?)')
+      .bind(id, username, fullName, role, await hashPassword(password), at, at).run()
   } catch (e) {
-    if (isUniqueError(e)) throw new HttpError(409, 'Ese usuario ya existe')
+    if (isUniqueViolation(e)) throw new HttpError(409, 'Ese usuario ya existe')
     throw e
   }
   await logAction(env, admin.id, `admin_create_user:${id}`, null, clientIp(request))
@@ -71,9 +78,10 @@ export async function editUser(request, env, { id }) {
   try {
     await env.DB.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).bind(...args, id).run()
   } catch (e) {
-    if (isUniqueError(e)) throw new HttpError(409, 'Ese usuario ya existe')
+    if (isUniqueViolation(e)) throw new HttpError(409, 'Ese usuario ya existe')
     throw e
   }
+  invalidateUser(id)
   await logAction(env, admin.id, `admin_edit_user:${id}`, null, clientIp(request))
   return json(200, { ok: true })
 }
@@ -91,6 +99,7 @@ async function setFlag(request, env, id, column, onAction, offAction) {
   const disabling = (column === 'is_active' && !body.value) || (column === 'is_blocked' && body.value)
   if (disabling) stmts.push(env.DB.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').bind(nowIso(), id))
   await env.DB.batch(stmts)
+  invalidateUser(id)
   await logAction(env, admin.id, `${body.value ? onAction : offAction}:${id}`, null, clientIp(request))
   return json(200, { ok: true })
 }
@@ -108,6 +117,7 @@ export async function setPassword(request, env, { id }) {
       .bind(await hashPassword(password), id === admin.id ? 0 : 1, nowIso(), id),
     env.DB.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').bind(nowIso(), id),
   ])
+  invalidateUser(id)
   await logAction(env, admin.id, `admin_reset_password:${id}`, null, clientIp(request))
   return json(200, { ok: true })
 }
@@ -124,6 +134,7 @@ export async function deleteUser(request, env, { id }) {
     env.DB.prepare('UPDATE access_logs SET user_id = NULL WHERE user_id = ?').bind(id),
     env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id),
   ])
+  invalidateUser(id)
   return json(200, { ok: true })
 }
 
@@ -139,16 +150,22 @@ export async function setPermission(request, env, { id, moduleId }) {
   const mod = await env.DB.prepare('SELECT id FROM modules WHERE id = ?').bind(moduleId).first()
   if (!mod) throw new HttpError(404, 'Módulo no encontrado')
   const grant = request.method === 'PUT'
-  await env.DB.prepare(grant
-    ? 'INSERT OR IGNORE INTO permissions (user_id, module_id) VALUES (?, ?)'
-    : 'DELETE FROM permissions WHERE user_id = ? AND module_id = ?').bind(id, moduleId).run()
+  if (grant) {
+    await env.DB.prepare(insertIgnoreSql(env.DB, 'permissions', ['user_id', 'module_id', 'granted_at'])).bind(id, moduleId, nowIso()).run()
+  } else {
+    await env.DB.prepare('DELETE FROM permissions WHERE user_id = ? AND module_id = ?').bind(id, moduleId).run()
+  }
+  invalidateUser(id)
   await logAction(env, admin.id, `${grant ? 'admin_grant_permission' : 'admin_revoke_permission'}:${id}`, moduleId, clientIp(request))
   return json(200, { ok: true })
 }
 
+// "key" entre comillas: es palabra clave de SQL (se acepta igual en SQLite y Postgres).
+const MODULE_COLS = 'id, "key", name, url, is_active, is_blocked, sort_order'
+
 export async function listModules(request, env) {
   await requireAdmin(request, env)
-  const { results } = await env.DB.prepare('SELECT id, key, name, url, is_active, is_blocked, sort_order FROM modules ORDER BY sort_order').all()
+  const { results } = await env.DB.prepare(`SELECT ${MODULE_COLS} FROM modules ORDER BY sort_order`).all()
   return json(200, { ok: true, data: results.map(m => ({ ...m, is_active: bool(m.is_active), is_blocked: bool(m.is_blocked) })) })
 }
 
@@ -184,22 +201,25 @@ export async function updateModule(request, env, { id }) {
     sets.push('sort_order = ?'); args.push(body.sort_order)
   }
   if (!sets.length) throw new HttpError(400, 'Nada para actualizar')
+  // meta.changes cuenta las filas que cumplen el WHERE (aunque los valores no cambien).
   const res = await env.DB.prepare(`UPDATE modules SET ${sets.join(', ')} WHERE id = ?`).bind(...args, id).run()
-  if (!res.meta.changes) throw new HttpError(404, 'Módulo no encontrado')
+  if (!res?.meta?.changes) throw new HttpError(404, 'Módulo no encontrado')
+  invalidateModules()
   await logAction(env, admin.id, 'admin_update_module', id, clientIp(request))
-  const row = await env.DB.prepare('SELECT id, key, name, url, is_active, is_blocked, sort_order FROM modules WHERE id = ?').bind(id).first()
+  const row = await env.DB.prepare(`SELECT ${MODULE_COLS} FROM modules WHERE id = ?`).bind(id).first()
   return json(200, { ok: true, data: [{ ...row, is_active: bool(row.is_active), is_blocked: bool(row.is_blocked) }] })
 }
 
 export async function listLogs(request, env) {
   await requireAdmin(request, env)
   const limit = Math.min(Math.max(parseInt(new URL(request.url).searchParams.get('limit') || '100', 10) || 100, 1), 500)
+  // LIMIT como literal (entero ya acotado arriba).
   const { results } = await env.DB.prepare(
     `SELECT l.id, u.username AS email, l.action, m.name AS module_name, l.created_at
      FROM access_logs l
      LEFT JOIN users u ON u.id = l.user_id
      LEFT JOIN modules m ON m.id = l.module_id
-     ORDER BY l.id DESC LIMIT ?`,
-  ).bind(limit).all()
+     ORDER BY l.id DESC LIMIT ${limit}`,
+  ).all()
   return json(200, { ok: true, data: results })
 }

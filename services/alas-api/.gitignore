@@ -5,3 +5,12 @@ node_modules/
 # claves para scripts/importar-supabase.mjs
 supabase-anon.json
 *.sql.tmp
+
+# servidor Node: datos locales (archivos, SQLite de prueba) y configuración con secretos
+/data/
+.env
+
+# Vercel: vínculo local del proyecto, variables bajadas con `vercel env pull` y salida estática generada
+.vercel/
+.env*.local
+/public/

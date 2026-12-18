@@ -11,6 +11,12 @@
 // Cada operación que escribe va en un solo db.batch (una transacción). Las validaciones
 // se leen antes y se vuelven a exigir dentro del batch con check(): si algo cambió en el
 // medio, el batch falla entero (ver CAMBIO) y no queda nada a medias.
+//
+// Corre igual sobre D1 (SQLite) y Postgres (ver lib/db/dialect.js), sin changes() ni
+// last_insert_rowid() en SQL. Para saber DENTRO del batch si una escritura tocó las filas
+// esperadas, cada operación graba su marca (at + usuario) y un check() posterior cuenta
+// las filas que la tienen (en Postgres esas filas quedan bloqueadas hasta el COMMIT).
+import { isPostgres, jsonEachSql, nowIso, upsertSql } from '../../lib/db/dialect.js'
 
 // Error para el usuario: se responde 400 { error }.
 export class Falla extends Error {
@@ -25,7 +31,6 @@ const MAX_IDS = 300
 const PARTES = ['alas', 'bg']
 
 /* ── Utilidades ───────────────────────────────────────────────────────────── */
-const nowIso = () => new Date().toISOString()
 // "Hoy" en Paraguay (America/Asuncion, UTC-3 fijo).
 const hoyPY = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)
 const addDays = (ymd, n) => { const d = new Date(ymd + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
@@ -33,6 +38,8 @@ const diffDays = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse
 const txt = (v) => (v == null ? null : typeof v === 'object' ? JSON.stringify(v) : String(v))
 const trimOrNull = (v) => { const s = txt(v); const t = s == null ? '' : s.trim(); return t === '' ? null : t }
 const porNombre = (a, b) => String(a ?? '').localeCompare(String(b ?? ''), 'es')
+// Columna JSON guardada como texto (si algún motor la devolviera ya parseada, se usa tal cual).
+const parseJson = (v) => (typeof v === 'string' ? JSON.parse(v) : v)
 
 // Fecha 'YYYY-MM-DD' o null si falta. Formato inválido → "Dato inválido" (como el cast ::date).
 function fecha(v) {
@@ -82,10 +89,34 @@ function num(v) {
 // Día dentro de un período cerrado (expr = columna o parámetro con la fecha).
 const BLOQ = (expr) => `EXISTS (SELECT 1 FROM bg_periodo p WHERE p.estado = 'cerrado' AND ${expr} BETWEEN p.desde AND p.hasta)`
 
-// Sentencia que hace fallar el batch (rollback) si la condición no se cumple.
-const check = (db, cond, ...binds) => db.prepare(`SELECT json(CASE WHEN (${cond}) THEN '1' ELSE '${CAMBIO}' END) AS ok`).bind(...binds)
-// …y su caso más común: la sentencia anterior tocó exactamente n filas.
-const changed = (db, n) => check(db, 'changes() = ?', n)
+/* ── SQL para los dos motores ─────────────────────────────────────────────── */
+// Texto JSON → valor JSON (para anidarlo en jsonObj).
+const jsonVal = (db, expr) => (isPostgres(db) ? `CAST(${expr} AS jsonb)` : `json(${expr})`)
+// Objeto JSON como TEXT a partir de pares [clave, expresión SQL]. Un ? suelto como valor
+// necesita tipo (T / N): Postgres no puede deducirlo dentro de json_build_object.
+const jsonObj = (db, pares) => {
+  const args = pares.map(([k, v]) => `'${k}', ${v}`).join(', ')
+  return isPostgres(db) ? `json_build_object(${args})::text` : `json_object(${args})`
+}
+const T = 'CAST(? AS TEXT)', N = 'CAST(? AS NUMERIC)'
+// Valores de un array JSON (texto bindeado) como subconsulta: `col IN (${valores(db, NUM)})`.
+// (D1 admite hasta 100 parámetros por sentencia: por eso se pasa la lista como un JSON.)
+// En Postgres los elementos salen como texto: los ids numéricos se castean a bigint.
+const NUM = 'num', TXT = 'txt'
+const valores = (db, tipo) => (isPostgres(db) && tipo === NUM
+  ? `SELECT CAST(j.value AS bigint) FROM ${jsonEachSql(db)}`
+  : `SELECT j.value FROM ${jsonEachSql(db)}`)
+// a "es distinto de" b, con NULL como un valor más (IS NOT de SQLite).
+const distinto = (db, a, b) => (isPostgres(db) ? `${a} IS DISTINCT FROM ${b}` : `${a} IS NOT ${b}`)
+
+// Sentencia que hace fallar el batch (rollback) si la condición no se cumple: el JSON
+// inválido da error en los dos motores ("malformed JSON" / "invalid input syntax for type json").
+const check = (db, cond, ...binds) =>
+  db.prepare(`SELECT ${jsonVal(db, `CASE WHEN (${cond}) THEN '1' ELSE '${CAMBIO}' END`)} AS ok`).bind(...binds)
+// …y su caso más común (reemplaza a changes() = n): la escritura anterior dejó su marca
+// (colAt = at, colPor = por) en exactamente n filas de las que cumplen `where`.
+const marcadas = (db, tabla, colAt, colPor, at, por, n, where, ...binds) =>
+  check(db, `(SELECT count(*) FROM ${tabla} WHERE ${colAt} = ? AND ${colPor} = ? AND ${where}) = ?`, at, por, ...binds, n)
 
 const evento = (db, at, por, parte, accion, f, detalle) =>
   db.prepare('INSERT INTO bg_evento (at, por, parte, accion, fecha, detalle) VALUES (?, ?, ?, ?, ?, ?)')
@@ -94,17 +125,17 @@ const evento = (db, at, por, parte, accion, f, detalle) =>
 /* ── Salidas (mismas formas que devolvía Postgres) ────────────────────────── */
 const turnoOut = (r) => r && { ...r, activo: !!r.activo }
 const personaOut = (r) => r && { ...r, activo: !!r.activo }
-const eventoOut = (r) => ({ ...r, detalle: r.detalle == null ? null : JSON.parse(r.detalle) })
+const eventoOut = (r) => ({ ...r, detalle: r.detalle == null ? null : parseJson(r.detalle) })
 function periodoOut(r, conLiq) {
   if (!r) return r
   const { liquidacion, ...rest } = r
-  return conLiq ? { ...rest, liquidacion: JSON.parse(liquidacion) } : rest
+  return conLiq ? { ...rest, liquidacion: parseJson(liquidacion) } : rest
 }
 
 async function parcialPct(db) {
   const r = await db.prepare("SELECT valor FROM bg_param WHERE clave = 'parcial_pct'").first()
   let n = null
-  try { n = r ? Number(JSON.parse(r.valor)) : null } catch {}
+  try { n = r ? Number(parseJson(r.valor)) : null } catch {}
   return n == null || !Number.isFinite(n) ? 50 : n
 }
 async function bloqueada(db, f) {
@@ -123,7 +154,7 @@ export async function liquidacion(db, d1, d2) {
     `SELECT j.fecha, j.turno, j.estado, j.conformidad, j.persona_id,
             t.nombre AS tnombre, t.tarifa, t.orden, pe.nombre AS pnombre, pe.cedula
        FROM bg_jornada j
-       JOIN bg_turno t    ON t.key = j.turno
+       JOIN bg_turno t    ON t."key" = j.turno
        JOIN bg_persona pe ON pe.id = j.persona_id
       WHERE j.fecha BETWEEN ? AND ?`).bind(d1, d2).all()
 
@@ -199,7 +230,7 @@ async function jornadas(db, lista) {
   const { results } = await db.prepare(
     `SELECT j.*, pe.nombre, ${BLOQ('j.fecha')} AS bloq
        FROM bg_jornada j JOIN bg_persona pe ON pe.id = j.persona_id
-      WHERE j.id IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(lista)).all()
+      WHERE j.id IN (${valores(db, NUM)})`).bind(JSON.stringify(lista)).all()
   return results
 }
 
@@ -219,7 +250,7 @@ const OPS = {
       personas: p.results.map(personaOut).sort((a, b) => porNombre(a.nombre, b.nombre)),
       periodos: pr.results.map(r => {
         let total = null
-        try { total = JSON.parse(r.liquidacion).total ?? null } catch {}
+        try { total = parseJson(r.liquidacion).total ?? null } catch {}
         return { ...periodoOut(r, false), total }
       }),
     }
@@ -232,7 +263,7 @@ const OPS = {
       db.prepare(`SELECT ${BLOQ('?')} AS b`).bind(f),
       db.prepare(
         `SELECT j.*, pe.nombre, pe.cedula, t.orden AS _orden
-           FROM bg_jornada j JOIN bg_persona pe ON pe.id = j.persona_id JOIN bg_turno t ON t.key = j.turno
+           FROM bg_jornada j JOIN bg_persona pe ON pe.id = j.persona_id JOIN bg_turno t ON t."key" = j.turno
           WHERE j.fecha = ?`).bind(f),
       db.prepare('SELECT * FROM bg_evento WHERE fecha = ? ORDER BY id DESC LIMIT 100').bind(f),
     ])
@@ -286,32 +317,37 @@ const OPS = {
     if (f > addDays(hoyPY(), 14)) falla('Solo se puede cargar hasta 14 días adelante')
     if (await bloqueada(db, f)) falla('Ese día pertenece a un período cerrado')
     const tk = a.turno == null ? '' : String(a.turno)
-    const t = await db.prepare('SELECT key FROM bg_turno WHERE key = ? AND activo = 1').bind(tk).first()
+    const t = await db.prepare('SELECT "key" FROM bg_turno WHERE "key" = ? AND activo = 1').bind(tk).first()
     if (!t) falla('Turno inválido')
     if (!Array.isArray(a.personas) || !a.personas.length) falla('Elegí al menos una persona')
     const pids = [...new Set(a.personas.map(txt))]
     if (pids.length > MAX_IDS) falla(`Se pueden enviar hasta ${MAX_IDS} personas por vez`)
     const lista = JSON.stringify(pids)
     const { results: ok } = await db.prepare(
-      'SELECT id, nombre FROM bg_persona WHERE activo = 1 AND id IN (SELECT value FROM json_each(?))').bind(lista).all()
+      `SELECT id, nombre FROM bg_persona WHERE activo = 1 AND id IN (${valores(db, TXT)})`).bind(lista).all()
     if (ok.length !== pids.length) falla('Hay personas inexistentes o dadas de baja')
     const nombres = ok.map(p => p.nombre).sort(porNombre)
     const at = nowIso()
+    // Las repetidas (misma persona, turno y día) se saltean sin error.
+    // (WHERE true: sin él SQLite confunde el ON CONFLICT con un JOIN … ON.)
+    const insertar = `INSERT INTO bg_jornada (fecha, turno, persona_id, enviado_por, enviado_parte, enviado_at)
+         SELECT ?, ?, j.value, ?, ?, ? FROM ${jsonEachSql(db)} WHERE true
+         ON CONFLICT (fecha, turno, persona_id) DO NOTHING`
+    // Filas que agregó ESTE envío (llevan su marca enviado_at/por); reemplaza a changes().
+    const nuevas = 'SELECT count(*) FROM bg_jornada WHERE fecha = ? AND turno = ? AND enviado_at = ? AND enviado_por = ? AND enviado_parte = ?'
+    const marca = [f, tk, at, ctx.usuario, ctx.parte]
     const res = await db.batch([
-      check(db, `NOT ${BLOQ('?')} AND EXISTS (SELECT 1 FROM bg_turno WHERE key = ? AND activo = 1)
-                 AND (SELECT count(*) FROM bg_persona WHERE activo = 1 AND id IN (SELECT value FROM json_each(?))) = ?`,
+      check(db, `NOT ${BLOQ('?')} AND EXISTS (SELECT 1 FROM bg_turno WHERE "key" = ? AND activo = 1)
+                 AND (SELECT count(*) FROM bg_persona WHERE activo = 1 AND id IN (${valores(db, TXT)})) = ?`,
         f, tk, lista, pids.length),
-      db.prepare(
-        `INSERT INTO bg_jornada (fecha, turno, persona_id, enviado_por, enviado_parte, enviado_at)
-         SELECT ?, ?, value, ?, ?, ? FROM json_each(?) WHERE true
-         ON CONFLICT (fecha, turno, persona_id) DO NOTHING`).bind(f, tk, ctx.usuario, ctx.parte, at, lista),
-      // changes() = filas que agregó el INSERT anterior (las repetidas no cuentan).
+      db.prepare(insertar).bind(f, tk, ctx.usuario, ctx.parte, at, lista),
       db.prepare(
         `INSERT INTO bg_evento (at, por, parte, accion, fecha, detalle)
-         VALUES (?, ?, ?, 'enviar', ?, json_object('turno', ?, 'n', changes(), 'nombres', json(?)))
-         RETURNING json_extract(detalle, '$.n') AS n`).bind(at, ctx.usuario, ctx.parte, f, tk, JSON.stringify(nombres)),
+         VALUES (?, ?, ?, 'enviar', ?, ${jsonObj(db, [['turno', T], ['n', `(${nuevas})`], ['nombres', jsonVal(db, '?')]])})`)
+        .bind(at, ctx.usuario, ctx.parte, f, tk, ...marca, JSON.stringify(nombres)),
+      db.prepare(`${nuevas.replace('count(*)', 'count(*) AS n')}`).bind(...marca),
     ])
-    return { agregadas: Number(res[2].results[0]?.n ?? res[1].meta.changes ?? 0) }
+    return { agregadas: Number(res[3].results[0]?.n ?? 0) }
   },
 
   async quitar(db, ctx, a) {
@@ -321,9 +357,12 @@ const OPS = {
     if (r.bloq) falla('Ese día pertenece a un período cerrado')
     if (r.estado !== 'enviado') falla('Ya fue controlada: no se puede quitar')
     if (r.enviado_parte !== ctx.parte) falla('Solo la puede quitar quien la cargó')
+    const cond = `id = ? AND estado = 'enviado' AND enviado_parte = ? AND NOT ${BLOQ('fecha')}`
+    // Antes: la fila sigue en condiciones; después: ya no está (= changes() = 1).
     await db.batch([
-      db.prepare(`DELETE FROM bg_jornada WHERE id = ? AND estado = 'enviado' AND enviado_parte = ? AND NOT ${BLOQ('fecha')}`).bind(id, ctx.parte),
-      changed(db, 1),
+      check(db, `EXISTS (SELECT 1 FROM bg_jornada WHERE ${cond})`, id, ctx.parte),
+      db.prepare(`DELETE FROM bg_jornada WHERE ${cond}`).bind(id, ctx.parte),
+      check(db, 'NOT EXISTS (SELECT 1 FROM bg_jornada WHERE id = ?)', id),
       evento(db, nowIso(), ctx.usuario, ctx.parte, 'quitar', r.fecha, { turno: r.turno, nombre: r.nombre }),
     ])
     return { ok: true }
@@ -347,31 +386,43 @@ const OPS = {
     if (rows.length !== lista.length) falla('Jornada inexistente')
     if (rows.some(r => r.bloq)) falla('Ese día pertenece a un período cerrado')
 
-    // En el SET de SQLite las columnas valen lo ANTERIOR: si cambió el estado o los
-    // horarios, la conformidad anterior ya no vale y BG vuelve a confirmar.
-    const NI = "(CASE WHEN ?1 = 'ausente' THEN NULL WHEN ?2 THEN ?3 ELSE ingreso END)"
-    const NS = "(CASE WHEN ?1 = 'ausente' THEN NULL WHEN ?4 THEN ?5 ELSE salida END)"
-    const CH = `(estado IS NOT ?1 OR ingreso IS NOT ${NI} OR salida IS NOT ${NS})`
-    const reset = ['conformidad', 'conf_obs', 'conf_por', 'conf_at', 'respuesta', 'resp_por', 'resp_at']
-      .map(c => `${c} = CASE WHEN ${CH} THEN NULL ELSE ${c} END`).join(',\n        ')
+    // Nuevos horarios: ausente → sin horarios; si vino el dato, el dato; si no, el actual.
+    const NI = est === 'ausente' ? ['NULL'] : hasIng ? ['?', ing] : null
+    const NS = est === 'ausente' ? ['NULL'] : hasSal ? ['?', sal] : null
+    // Si cambió el estado o los horarios, la conformidad anterior ya no vale y BG vuelve a
+    // confirmar. CH compara con los valores ANTERIORES de la fila (SQLite y Postgres los
+    // usan en todo el SET).
+    const ch = [[distinto(db, 'estado', '?'), est]]
+    if (NI) ch.push([distinto(db, 'ingreso', NI[0]), ...NI.slice(1)])
+    if (NS) ch.push([distinto(db, 'salida', NS[0]), ...NS.slice(1)])
+    const CH = `(${ch.map(c => c[0]).join(' OR ')})`
+    const chBinds = ch.flatMap(c => c.slice(1))
+    const set = [], binds = []
+    const asignar = (sql, ...b) => { set.push(sql); binds.push(...b) }
+    for (const c of ['conformidad', 'conf_obs', 'conf_por', 'conf_at', 'respuesta', 'resp_por', 'resp_at']) {
+      asignar(`${c} = CASE WHEN ${CH} THEN NULL ELSE ${c} END`, ...chBinds)
+    }
+    asignar('estado = ?', est)
+    if (NI) asignar(`ingreso = ${NI[0]}`, ...NI.slice(1))
+    if (NS) asignar(`salida = ${NS[0]}`, ...NS.slice(1))
+    if (hasObs) asignar('obs = ?', obs)
     const at = nowIso()
+    asignar('controlado_por = ?', ctx.usuario)
+    asignar('controlado_at = ?', at)
     const lj = JSON.stringify(lista)
     await db.batch([
       db.prepare(
         `UPDATE bg_jornada SET
-           estado = ?1, ingreso = ${NI}, salida = ${NS},
-           obs = CASE WHEN ?6 THEN ?7 ELSE obs END,
-           controlado_por = ?8, controlado_at = ?9,
-           ${reset}
-         WHERE id IN (SELECT value FROM json_each(?10)) AND NOT ${BLOQ('fecha')}`)
-        .bind(est, hasIng ? 1 : 0, ing, hasSal ? 1 : 0, sal, hasObs ? 1 : 0, obs, ctx.usuario, at, lj),
-      changed(db, lista.length),
+           ${set.join(',\n           ')}
+         WHERE id IN (${valores(db, NUM)}) AND NOT ${BLOQ('fecha')}`)
+        .bind(...binds, lj),
+      marcadas(db, 'bg_jornada', 'controlado_at', 'controlado_por', at, ctx.usuario, lista.length, `id IN (${valores(db, NUM)})`, lj),
       db.prepare(
         `INSERT INTO bg_evento (at, por, parte, accion, fecha, detalle)
          SELECT ?, ?, ?, 'controlar', j.fecha,
-                json_object('turno', j.turno, 'nombre', pe.nombre, 'estado', ?, 'salida', ?, 'obs', ?)
+                ${jsonObj(db, [['turno', 'j.turno'], ['nombre', 'pe.nombre'], ['estado', T], ['salida', T], ['obs', T]])}
            FROM bg_jornada j JOIN bg_persona pe ON pe.id = j.persona_id
-          WHERE j.id IN (SELECT value FROM json_each(?)) ORDER BY j.id`)
+          WHERE j.id IN (${valores(db, NUM)}) ORDER BY j.id`)
         .bind(at, ctx.usuario, ctx.parte, est, txt(a.salida), txt(a.obs), lj),
     ])
     return { controladas: lista.length }
@@ -391,7 +442,7 @@ const OPS = {
       db.prepare(
         `UPDATE bg_jornada SET conformidad = 'respondido', respuesta = ?, resp_por = ?, resp_at = ?
           WHERE id = ? AND conformidad = 'observado' AND NOT ${BLOQ('fecha')}`).bind(resp, ctx.usuario, at, id),
-      changed(db, 1),
+      marcadas(db, 'bg_jornada', 'resp_at', 'resp_por', at, ctx.usuario, 1, "id = ? AND conformidad = 'respondido'", id),
       evento(db, at, ctx.usuario, ctx.parte, 'responder', r.fecha, { turno: r.turno, nombre: r.nombre, respuesta: resp }),
     ])
     return { ok: true }
@@ -415,14 +466,14 @@ const OPS = {
     await db.batch([
       db.prepare(
         `UPDATE bg_jornada SET conformidad = ?, conf_obs = ?, conf_por = ?, conf_at = ?
-          WHERE id IN (SELECT value FROM json_each(?)) AND estado <> 'enviado' AND NOT ${BLOQ('fecha')}`)
+          WHERE id IN (${valores(db, NUM)}) AND estado <> 'enviado' AND NOT ${BLOQ('fecha')}`)
         .bind(v, v === 'observado' ? obs : null, ctx.usuario, at, lj),
-      changed(db, lista.length),
+      marcadas(db, 'bg_jornada', 'conf_at', 'conf_por', at, ctx.usuario, lista.length, `id IN (${valores(db, NUM)})`, lj),
       db.prepare(
         `INSERT INTO bg_evento (at, por, parte, accion, fecha, detalle)
-         SELECT ?, ?, ?, ?, j.fecha, json_object('turno', j.turno, 'nombre', pe.nombre, 'obs', ?)
+         SELECT ?, ?, ?, ?, j.fecha, ${jsonObj(db, [['turno', 'j.turno'], ['nombre', 'pe.nombre'], ['obs', T]])}
            FROM bg_jornada j JOIN bg_persona pe ON pe.id = j.persona_id
-          WHERE j.id IN (SELECT value FROM json_each(?)) ORDER BY j.id`)
+          WHERE j.id IN (${valores(db, NUM)}) ORDER BY j.id`)
         .bind(at, ctx.usuario, ctx.parte, v, obs, lj),
     ])
     return { ok: true, n: lista.length }
@@ -436,39 +487,43 @@ const OPS = {
     if (nombre.length > 120) falla('El nombre es demasiado largo')
     if (ci !== '' && !/^[0-9]{4,12}$/.test(ci)) falla('C.I. inválida')
     const tk = trimOrNull(a.turno)
-    if (tk && !(await db.prepare('SELECT 1 AS x FROM bg_turno WHERE key = ?').bind(tk).first())) falla('Turno inválido')
+    if (tk && !(await db.prepare('SELECT 1 AS x FROM bg_turno WHERE "key" = ?').bind(tk).first())) falla('Turno inválido')
     const id = trimOrNull(a.id)
-    if (ci && await db.prepare('SELECT 1 AS x FROM bg_persona WHERE cedula = ? AND id IS NOT ?').bind(ci, id).first()) {
+    if (ci && await db.prepare(`SELECT 1 AS x FROM bg_persona WHERE cedula = ? AND ${distinto(db, 'id', '?')}`).bind(ci, id).first()) {
       falla('Ya existe una persona con esa C.I.')
     }
     const at = nowIso()
     const activo = bool(a.activo, null)
+    // La fila guardada se lee al final del mismo batch (en lugar de RETURNING *).
+    const leer = (pid) => db.prepare('SELECT * FROM bg_persona WHERE id = ?').bind(pid)
     let res
     if (!id) {
       const nid = crypto.randomUUID()
       res = await db.batch([
         db.prepare(
           `INSERT INTO bg_persona (id, nombre, cedula, turno, activo, creado_por, created_at, updated_by, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
           .bind(nid, nombre, ci || null, tk, activo === false ? 0 : 1, ctx.usuario, at, ctx.usuario, at),
         evento(db, at, ctx.usuario, ctx.parte, 'persona', null, { nombre, activo: activo !== false, nueva: true }),
+        leer(nid),
       ])
     } else {
       if (!(await db.prepare('SELECT 1 AS x FROM bg_persona WHERE id = ?').bind(id).first())) falla('Persona inexistente')
       res = await db.batch([
         db.prepare(
           `UPDATE bg_persona SET nombre = ?, cedula = ?, turno = ?, activo = COALESCE(?, activo), updated_by = ?, updated_at = ?
-            WHERE id = ? RETURNING *`)
+            WHERE id = ?`)
           .bind(nombre, ci || null, tk, activo == null ? null : activo ? 1 : 0, ctx.usuario, at, id),
-        changed(db, 1),
+        marcadas(db, 'bg_persona', 'updated_at', 'updated_by', at, ctx.usuario, 1, 'id = ?', id),
         db.prepare(
           `INSERT INTO bg_evento (at, por, parte, accion, fecha, detalle)
            SELECT ?, ?, ?, 'persona', NULL,
-                  json_object('nombre', nombre, 'activo', json(CASE WHEN activo THEN 'true' ELSE 'false' END), 'nueva', json('false'))
+                  ${jsonObj(db, [['nombre', 'nombre'], ['activo', jsonVal(db, "CASE WHEN activo <> 0 THEN 'true' ELSE 'false' END")], ['nueva', jsonVal(db, "'false'")]])}
              FROM bg_persona WHERE id = ?`).bind(at, ctx.usuario, ctx.parte, id),
+        leer(id),
       ])
     }
-    return personaOut(res[0].results[0])
+    return personaOut(res.at(-1).results[0])
   },
 
   // ── Configuración (solo ALAS) ──
@@ -488,17 +543,15 @@ const OPS = {
     const orden = ordenN ?? 99
     const activo = bool(a.activo, true)
     const ing = hora(a.ingreso), sal = hora(a.salida)
-    const prev = await db.prepare('SELECT tarifa FROM bg_turno WHERE key = ?').bind(key).first()
+    const prev = await db.prepare('SELECT tarifa FROM bg_turno WHERE "key" = ?').bind(key).first()
     const res = await db.batch([
-      db.prepare(
-        `INSERT INTO bg_turno (key, nombre, ingreso, salida, tarifa, orden, activo) VALUES (?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (key) DO UPDATE SET nombre = excluded.nombre, ingreso = excluded.ingreso, salida = excluded.salida,
-           tarifa = excluded.tarifa, orden = excluded.orden, activo = excluded.activo
-         RETURNING *`).bind(key, nombre, ing, sal, tarifa, orden, activo ? 1 : 0),
+      db.prepare(upsertSql(db, 'bg_turno', ['key', 'nombre', 'ingreso', 'salida', 'tarifa', 'orden', 'activo'], ['key']))
+        .bind(key, nombre, ing, sal, tarifa, orden, activo ? 1 : 0),
       evento(db, nowIso(), ctx.usuario, ctx.parte, 'turno', null,
         { turno: nombre, tarifa, tarifa_anterior: prev ? Number(prev.tarifa) : null }),
+      db.prepare('SELECT * FROM bg_turno WHERE "key" = ?').bind(key),
     ])
-    return turnoOut(res[0].results[0])
+    return turnoOut(res[2].results[0])
   },
 
   async param_guardar(db, ctx, a) {
@@ -507,8 +560,7 @@ const OPS = {
     try { pct = num(a.parcial_pct) } catch { pct = null }
     if (pct == null || pct < 0 || pct > 100) falla('Porcentaje inválido')
     await db.batch([
-      db.prepare(`INSERT INTO bg_param (clave, valor) VALUES ('parcial_pct', ?)
-                  ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor`).bind(JSON.stringify(pct)),
+      db.prepare(upsertSql(db, 'bg_param', ['clave', 'valor'], ['clave'])).bind('parcial_pct', JSON.stringify(pct)),
       evento(db, nowIso(), ctx.usuario, ctx.parte, 'parcial_pct', null, { pct }),
     ])
     return { ok: true }
@@ -522,7 +574,8 @@ const OPS = {
     const sup = await db.prepare("SELECT 1 AS x FROM bg_periodo WHERE estado = 'cerrado' AND desde <= ? AND hasta >= ?").bind(d2, d1).first()
     if (sup) falla('Se superpone con un período ya cerrado')
     const c = await db.prepare(
-      `SELECT count(*) AS n, sum(estado = 'enviado') AS sc, sum(conformidad = 'observado') AS obs
+      `SELECT count(*) AS n, sum(CASE WHEN estado = 'enviado' THEN 1 ELSE 0 END) AS sc,
+              sum(CASE WHEN conformidad = 'observado' THEN 1 ELSE 0 END) AS obs
          FROM bg_jornada WHERE fecha BETWEEN ? AND ?`).bind(d1, d2).first()
     const n = Number(c?.n || 0), sc = Number(c?.sc || 0), obs = Number(c?.obs || 0)
     if (!n) falla('No hay jornadas en ese período')
@@ -531,23 +584,30 @@ const OPS = {
     const leido = nowIso()
     const liq = await liquidacion(db, d1, d2)
     const at = nowIso()
+    // El período nuevo se identifica por su rango y su marca (en lugar de last_insert_rowid()):
+    // el check garantiza que no hay otro cerrado que se superponga.
+    const nuevo = "FROM bg_periodo p WHERE p.estado = 'cerrado' AND p.desde = ? AND p.hasta = ? AND p.cerrado_at = ? AND p.cerrado_por = ?"
+    const marca = [d1, d2, at, ctx.usuario]
     // El cierre se graba solo si nada cambió desde que se calculó la liquidación.
     const res = await db.batch([
       check(db,
-        `NOT EXISTS (SELECT 1 FROM bg_periodo WHERE estado = 'cerrado' AND desde <= ?1 AND hasta >= ?2)
-         AND (SELECT count(*) FROM bg_jornada WHERE fecha BETWEEN ?2 AND ?1) = ?3
-         AND NOT EXISTS (SELECT 1 FROM bg_jornada WHERE fecha BETWEEN ?2 AND ?1
-                          AND (estado = 'enviado' OR conformidad = 'observado' OR controlado_at >= ?4 OR enviado_at >= ?4))`,
-        d2, d1, n, leido),
+        `NOT EXISTS (SELECT 1 FROM bg_periodo WHERE estado = 'cerrado' AND desde <= ? AND hasta >= ?)
+         AND (SELECT count(*) FROM bg_jornada WHERE fecha BETWEEN ? AND ?) = ?
+         AND NOT EXISTS (SELECT 1 FROM bg_jornada WHERE fecha BETWEEN ? AND ?
+                          AND (estado = 'enviado' OR conformidad = 'observado' OR controlado_at >= ? OR enviado_at >= ?))`,
+        d2, d1, d1, d2, n, d1, d2, leido, leido),
       db.prepare(
-        'INSERT INTO bg_periodo (desde, hasta, liquidacion, cerrado_por, cerrado_at) VALUES (?, ?, ?, ?, ?) RETURNING *')
+        'INSERT INTO bg_periodo (desde, hasta, liquidacion, cerrado_por, cerrado_at) VALUES (?, ?, ?, ?, ?)')
         .bind(d1, d2, JSON.stringify(liq), ctx.usuario, at),
       db.prepare(
         `INSERT INTO bg_evento (at, por, parte, accion, fecha, detalle)
-         VALUES (?, ?, ?, 'periodo_cerrar', NULL, json_object('id', last_insert_rowid(), 'desde', ?, 'hasta', ?, 'corresponde', ?))`)
-        .bind(at, ctx.usuario, ctx.parte, d1, d2, liq.total.corresponde),
+         SELECT ?, ?, ?, 'periodo_cerrar', NULL, ${jsonObj(db, [['id', 'p.id'], ['desde', T], ['hasta', T], ['corresponde', N]])}
+         ${nuevo}`)
+        .bind(at, ctx.usuario, ctx.parte, d1, d2, liq.total.corresponde, ...marca),
+      check(db, `(SELECT count(*) ${nuevo}) = 1`, ...marca),
+      db.prepare(`SELECT p.* ${nuevo}`).bind(...marca),
     ])
-    return periodoOut(res[1].results[0], false)
+    return periodoOut(res[4].results[0], false)
   },
 
   async periodo_aceptar(db, ctx, a) {
@@ -559,11 +619,12 @@ const OPS = {
     const res = await db.batch([
       db.prepare(
         `UPDATE bg_periodo SET aceptado_por = ?, aceptado_at = ?
-          WHERE id = ? AND estado = 'cerrado' AND aceptado_at IS NULL RETURNING *`).bind(ctx.usuario, at, id),
-      changed(db, 1),
+          WHERE id = ? AND estado = 'cerrado' AND aceptado_at IS NULL`).bind(ctx.usuario, at, id),
+      marcadas(db, 'bg_periodo', 'aceptado_at', 'aceptado_por', at, ctx.usuario, 1, "id = ? AND estado = 'cerrado'", id),
       evento(db, at, ctx.usuario, ctx.parte, 'periodo_aceptar', null, { id, desde: p.desde, hasta: p.hasta }),
+      db.prepare('SELECT * FROM bg_periodo WHERE id = ?').bind(id),
     ])
-    return periodoOut(res[0].results[0], false)
+    return periodoOut(res[3].results[0], false)
   },
 
   async periodo_anular(db, ctx, a) {
@@ -577,11 +638,12 @@ const OPS = {
     const res = await db.batch([
       db.prepare(
         `UPDATE bg_periodo SET estado = 'anulado', anulado_por = ?, anulado_at = ?, anulado_motivo = ?
-          WHERE id = ? AND estado = 'cerrado' RETURNING *`).bind(ctx.usuario, at, motivo, id),
-      changed(db, 1),
+          WHERE id = ? AND estado = 'cerrado'`).bind(ctx.usuario, at, motivo, id),
+      marcadas(db, 'bg_periodo', 'anulado_at', 'anulado_por', at, ctx.usuario, 1, "id = ? AND estado = 'anulado'", id),
       evento(db, at, ctx.usuario, ctx.parte, 'periodo_anular', null, { id, desde: p.desde, hasta: p.hasta, motivo }),
+      db.prepare('SELECT * FROM bg_periodo WHERE id = ?').bind(id),
     ])
-    return periodoOut(res[0].results[0], false)
+    return periodoOut(res[3].results[0], false)
   },
 }
 

@@ -215,11 +215,16 @@ test('cambio de contraseña por el propio usuario', async () => {
 test('calendario abre la app de inventario en modo solo calendario', async () => {
   // Con la dirección vacía se usa la entrada por defecto (MODULES_BASE_URL/modulos/...).
   const mods = (await api('GET', '/admin/modules', { token: admin })).data.data
+  // El admin de la prueba puede no tener permiso sobre estos módulos (base nueva):
+  // se le da y al final se deja como estaba.
+  const me = (await api('GET', '/auth/me', { token: admin })).data.profile
+  const tenia = new Set((await api('GET', `/admin/users/${me.id}/permissions`, { token: admin })).data.data.map(p => p.module_id))
   const prev = {}
   for (const key of ['calendario', 'inventario']) {
     const m = mods.find(x => x.key === key)
     prev[key] = m
     await api('PATCH', `/admin/modules/${m.id}`, { token: admin, body: { url: '', is_active: true } })
+    if (!tenia.has(m.id)) await api('PUT', `/admin/users/${me.id}/permissions/${m.id}`, { token: admin })
   }
   try {
     const cal = await api('POST', '/modules/open', { token: admin, body: { moduleKey: 'calendario' } })
@@ -231,6 +236,7 @@ test('calendario abre la app de inventario en modo solo calendario', async () =>
   } finally {
     for (const m of Object.values(prev)) {
       await api('PATCH', `/admin/modules/${m.id}`, { token: admin, body: { url: m.url || '', is_active: m.is_active } })
+      if (!tenia.has(m.id)) await api('DELETE', `/admin/users/${me.id}/permissions/${m.id}`, { token: admin })
     }
   }
 })
