@@ -1,6 +1,7 @@
 -- =====================================================================
 -- ALAS · mp (Monitoreo de pedidos) → Postgres (Supabase) · schema mp
--- Esquema final de migrations-mp/0001_initial.sql (D1/SQLite).
+-- Esquema final de migrations-mp/0001_initial.sql + 0002_mp_v2.sql (D1/SQLite).
+-- Base ya creada: aplicar supabase/migraciones/2026-12-18_mp_v2.sql (idempotente).
 -- Días = número de día (bigint); importes PYG enteros (bigint).
 -- =====================================================================
 
@@ -18,7 +19,10 @@ CREATE TABLE IF NOT EXISTS mp.mp_importaciones (
   source_row_count     bigint NOT NULL DEFAULT 0 CHECK (source_row_count >= 0),
   warning_count        bigint NOT NULL DEFAULT 0 CHECK (warning_count >= 0),
   created_at           text NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')),
-  activated_at         text
+  activated_at         text,
+  -- v2 (migrations-mp/0002): conteos esperados de la importación por partes
+  blk_row_count        bigint NOT NULL DEFAULT 0 CHECK (blk_row_count >= 0),
+  entregas_count       bigint NOT NULL DEFAULT 0 CHECK (entregas_count >= 0)
 );
 
 -- Una sola importación activa (índice único parcial, igual que en SQLite).
@@ -53,6 +57,15 @@ CREATE TABLE IF NOT EXISTS mp.mp_pedido_items (
   peso                  double precision NOT NULL DEFAULT 0,
   fecha_transporte_dia  bigint,
   repartidor            text NOT NULL DEFAULT '',
+  -- v2 (migrations-mp/0002). conjunto 'blk' = pendiente de autorizar
+  -- (bloqueo: 1 crédito, 2 descuento, 3 ambos); sus filas usan source_row = 1.000.000 + posición.
+  cantidad_contabilizada double precision,
+  factura               text NOT NULL DEFAULT '',
+  conjunto              text NOT NULL DEFAULT 'ped' CHECK (conjunto IN ('ped', 'blk')),
+  bloqueo               bigint NOT NULL DEFAULT 0 CHECK (bloqueo BETWEEN 0 AND 3),
+  motivo_rechazo        text NOT NULL DEFAULT '',
+  -- fecha de etapa (día): et 4/5/6 transporte ?? empaque ?? factura; et 2/3 empaque ?? entrega ?? factura; resto entrega ?? creación
+  fecha_etapa_dia       bigint,
   PRIMARY KEY (import_id, source_row)
 );
 
@@ -64,6 +77,41 @@ CREATE INDEX IF NOT EXISTS mp_pedido_items_import_pendiente
   ON mp.mp_pedido_items (import_id, pendiente, almacen);
 CREATE INDEX IF NOT EXISTS mp_pedido_items_import_transporte
   ON mp.mp_pedido_items (import_id, fecha_transporte_dia, repartidor);
+CREATE INDEX IF NOT EXISTS mp_pedido_items_import_conjunto
+  ON mp.mp_pedido_items (import_id, conjunto, source_row);
+
+-- Entregas ya entregadas hace más de 7 días (escáner). Solo se leen las de la carga activa.
+CREATE TABLE IF NOT EXISTS mp.mp_entregas_historicas (
+  import_id             text NOT NULL REFERENCES mp.mp_importaciones(id) ON DELETE CASCADE,
+  entrega               text NOT NULL,
+  pedido                text NOT NULL DEFAULT '',
+  cliente_codigo        text NOT NULL DEFAULT '',
+  vendedor_externo      text NOT NULL DEFAULT '',
+  almacen               text NOT NULL DEFAULT '',
+  clase_documento       text NOT NULL DEFAULT '',
+  condicion_expedicion  text NOT NULL DEFAULT '',
+  fecha_factura_dia     bigint,
+  hora_factura_seg      bigint,
+  fecha_transporte_dia  bigint,
+  repartidor            text NOT NULL DEFAULT '',
+  fecha_creacion_dia    bigint,
+  hora_creacion_seg     bigint,
+  factura               text NOT NULL DEFAULT '',
+  PRIMARY KEY (import_id, entrega)
+);
+
+CREATE TABLE IF NOT EXISTS mp.mp_entregas_historicas_items (
+  import_id              text NOT NULL,
+  entrega                text NOT NULL,
+  linea                  bigint NOT NULL CHECK (linea > 0),
+  material               text NOT NULL DEFAULT '',
+  cantidad               double precision NOT NULL DEFAULT 0,
+  cantidad_contabilizada double precision,
+  importe_pyg            bigint NOT NULL DEFAULT 0,
+  peso                   double precision NOT NULL DEFAULT 0,
+  PRIMARY KEY (import_id, entrega, linea),
+  FOREIGN KEY (import_id, entrega) REFERENCES mp.mp_entregas_historicas (import_id, entrega) ON DELETE CASCADE
+);
 
 CREATE TABLE IF NOT EXISTS mp.mp_clientes_snapshot (
   import_id          text NOT NULL REFERENCES mp.mp_importaciones(id) ON DELETE CASCADE,
@@ -153,6 +201,8 @@ ALTER TABLE mp.mp_metas_mensuales      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE mp.mp_decisiones_envio     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE mp.mp_programacion_fabrica ENABLE ROW LEVEL SECURITY;
 ALTER TABLE mp.mp_feriados             ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mp.mp_entregas_historicas       ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mp.mp_entregas_historicas_items ENABLE ROW LEVEL SECURITY;
 
 DO $$
 DECLARE r text;

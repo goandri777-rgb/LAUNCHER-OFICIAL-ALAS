@@ -177,7 +177,7 @@ test('monitoreo: importación (activa la nueva y purga las viejas)', async (t) =
   assert.equal(current.status, 200, JSON.stringify(current.data))
   const active = current.data.model?.fileName
   // No pisar una importación real si la base tiene datos.
-  if (active && !String(active).startsWith(QA_FILE)) return t.skip('hay una importación real activa')
+  if (active && !/^qa-/.test(String(active))) return t.skip('hay una importación real activa') // qa-* = de los tests
   for (let n = 1; n <= 3; n++) {
     const r = await mp('POST', '/api/imports', qaModel(n))
     assert.equal(r.status, 200, JSON.stringify(r.data))

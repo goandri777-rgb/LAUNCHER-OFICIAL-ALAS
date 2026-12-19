@@ -2,8 +2,9 @@
 // y tests. Misma traducción de SQL, tipos y errores que ./postgres.js.
 //
 // Una instancia PGlite (en memoria, o en disco si hay dataDir / PGLITE_DIR) para todos
-// los schemas. Al abrirla se aplican, en orden alfabético, los .sql de supabase/schema/ y
-// después los de supabase/seed/ que todavía no se hayan aplicado (quedan anotados en
+// los schemas. Al abrirla se aplican, en orden alfabético, los .sql de supabase/schema/,
+// después los de supabase/migraciones/ (cambios para bases ya creadas, idempotentes) y
+// por último los de supabase/seed/ que todavía no se hayan aplicado (quedan anotados en
 // public._alas_pglite_aplicados, así una base en disco no se re-aplica).
 //
 // PGlite es una sola conexión: un candado serializa las operaciones, y antes de cada
@@ -27,6 +28,7 @@ async function defaultDirs() {
   return {
     schemaDir: fileURLToPath(new URL('../../../supabase/schema/', import.meta.url)),
     seedDir: fileURLToPath(new URL('../../../supabase/seed/', import.meta.url)),
+    migracionesDir: fileURLToPath(new URL('../../../supabase/migraciones/', import.meta.url)),
   }
 }
 
@@ -71,8 +73,9 @@ export class PgliteHandle {
   }
 }
 
-// opciones: { dataDir?, schemaDir?, seedDir?, setupSql? (texto o lista, se corre después) }
-// schemaDir/seedDir: undefined = supabase/schema y supabase/seed del servicio; null = ninguno.
+// opciones: { dataDir?, schemaDir?, migracionesDir?, seedDir?, setupSql? (texto o lista, se corre después) }
+// schemaDir/migracionesDir/seedDir: undefined = supabase/schema, supabase/migraciones y supabase/seed
+// del servicio; null = ninguno. Sin schemaDir (null), migracionesDir por defecto también es null.
 export async function openPglite(options = {}) {
   const { PGlite } = await load('@electric-sql/pglite')
   const db = options.dataDir ? new PGlite(options.dataDir) : new PGlite()
@@ -81,6 +84,8 @@ export async function openPglite(options = {}) {
   const dirs = (options.schemaDir === undefined || options.seedDir === undefined) ? await defaultDirs() : {}
   const schemaDir = options.schemaDir === undefined ? dirs.schemaDir : options.schemaDir
   const seedDir = options.seedDir === undefined ? dirs.seedDir : options.seedDir
+  const migracionesDir = options.migracionesDir !== undefined ? options.migracionesDir
+    : schemaDir === null ? null : (dirs.migracionesDir ?? (await defaultDirs()).migracionesDir)
   const fs = await load('node:fs/promises')
   const path = await load('node:path')
 
@@ -92,7 +97,7 @@ export async function openPglite(options = {}) {
       END LOOP;
     END $$;`)
   const done = new Set((await db.query('SELECT archivo FROM public._alas_pglite_aplicados')).rows.map(r => r.archivo))
-  for (const [kind, dir] of [['schema', schemaDir], ['seed', seedDir]]) {
+  for (const [kind, dir] of [['schema', schemaDir], ['migracion', migracionesDir], ['seed', seedDir]]) {
     for (const file of await sqlFiles(dir)) {
       const key = `${kind}/${path.basename(file)}`
       if (done.has(key)) continue
