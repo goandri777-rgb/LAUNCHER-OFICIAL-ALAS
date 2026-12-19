@@ -2367,12 +2367,29 @@ body::before {
 }
 
 .launcher-workspace-tab-item .launcher-workspace-tab {
-  max-width: min(260px, 28vw);
+  flex: 1 1 auto;
+  justify-content: flex-start;
   padding-right: 6px;
   padding-left: 14px;
   color: inherit;
   cursor: grab;
   touch-action: pan-y;
+}
+
+/* Todas las pestañas de módulo miden lo mismo, como en un navegador: un
+   nombre largo se corta con «…» y el tooltip lo muestra completo. Inicio queda
+   compacta (fija, siempre primera). */
+.launcher-workspace-tab-item {
+  width: var(--launcher-tab-width);
+}
+.launcher-workspace-tabs {
+  --launcher-tab-width: clamp(168px, 16vw, 240px);
+}
+.launcher-workspace-tab-item .launcher-workspace-tab span {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
+  text-align: left;
 }
 
 /* Al abrir y al cerrar se anima el ancho del contenedor; el contenido mantiene
