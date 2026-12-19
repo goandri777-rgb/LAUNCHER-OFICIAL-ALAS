@@ -4,10 +4,8 @@ import {
   CalendarDays,
   ClipboardList,
   FileText,
-  UserCircle,
   type LucideIcon,
 } from 'lucide-react';
-import { ROLE_LABELS } from '@/config/constants';
 import type { SessionSource } from '@/lib/alasSso';
 import { publicUrl } from '@/lib/basePath';
 import { cn } from '@/lib/utils';
@@ -45,11 +43,7 @@ const CALENDAR_ONLY: SidebarItem[] = [
   { label: 'Calendario de tareas', to: '/calendario', icon: CalendarDays, match: ['/calendario'] },
 ];
 
-function sourceLabel(source: SessionSource): string {
-  return source === 'launcher' ? 'Launcher ALAS' : 'Modo demo';
-}
-
-export function Sidebar({ user, sessionSource }: SidebarProps) {
+export function Sidebar({ user }: SidebarProps) {
   const { pathname } = useLocation();
   // Roles de un solo apartado: CALENDARIO solo ve el calendario y ACUSES solo acuses.
   const visibleItems = soloCalendario(user)
@@ -86,24 +80,6 @@ export function Sidebar({ user, sessionSource }: SidebarProps) {
         })}
 
         <div className="sidebar-spacer" />
-      </div>
-
-      {/* Chip de usuario: sección inferior con separador, etiquetas que solo
-          aparecen al expandir el sidebar. */}
-      <div className="sidebar__bottom">
-        <button
-          type="button"
-          className="sidebar__user"
-          title={`${user.nombre} - ${ROLE_LABELS[user.rol]}`}
-        >
-          <span className="sidebar__user-ico">
-            <UserCircle aria-hidden="true" />
-          </span>
-          <span className="sidebar-user-label">
-            <span>{user.nombre}</span>
-            <small>{ROLE_LABELS[user.rol]} - {sourceLabel(sessionSource)}</small>
-          </span>
-        </button>
       </div>
     </nav>
   );
