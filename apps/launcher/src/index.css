@@ -2383,7 +2383,7 @@ body::before {
   width: var(--launcher-tab-width);
 }
 .launcher-workspace-tabs {
-  --launcher-tab-width: clamp(168px, 16vw, 240px);
+  --launcher-tab-width: clamp(168px, 15vw, 224px);
 }
 .launcher-workspace-tab-item .launcher-workspace-tab span {
   flex: 1 1 auto;
