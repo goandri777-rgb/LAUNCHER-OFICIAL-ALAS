@@ -10,10 +10,12 @@
  *    los dos loaders están en la misma fase y se pueden fundir sin que se note.
  *  - Embebido en el launcher (padre de otro origen), la primera aparición no
  *    anima la entrada: el launcher ya la mostró y este queda debajo, quieto.
- *  - Avisa al launcher ('alas-module:loader', shown | hidden) para que, si el
- *    módulo sigue cargando cuando termina el iframe, el launcher solo se funda
- *    sobre este en vez de hacer su salida; y toma el nombre del módulo que el
- *    launcher le responde ('alas-launcher:loader').
+ *  - Avisa al launcher ('alas-module:loader', shown | hidden | error, con el
+ *    texto actual) para que la pestaña del launcher siga a la vista, con su
+ *    fondo, mientras el módulo carga, y se vaya junto con este. Con error la
+ *    pestaña se aparta y queda a la vista el aviso del módulo. Al salir de la
+ *    página avisa hidden, para que la pestaña no quede tapando. Toma el nombre
+ *    del módulo que el launcher le responde ('alas-launcher:loader').
  *
  * Uso (lo antes posible, primera línea del <body>):
  *   <link rel="stylesheet" href="alas-loader.css">            (en el <head>)
@@ -79,9 +81,10 @@
     try { return !global.parent.document } catch (e) { return true }
   }
 
-  function notifyParent (value) {
+  function notifyParent (value, message) {
     if (global.parent === global) return
-    try { global.parent.postMessage({ type: 'alas-module:loader', state: value }, '*') } catch (e) { /* sin padre */ }
+    var text = message != null ? String(message) : (msgEl ? (msgNext || msgEl.textContent || '') : '')
+    try { global.parent.postMessage({ type: 'alas-module:loader', state: value, message: text.slice(0, 120) }, '*') } catch (e) { /* sin padre */ }
   }
 
   function build () {
@@ -153,6 +156,8 @@
 
   function setMessage (text, animate) {
     var next = text == null || text === '' ? DEFAULT_MESSAGE : String(text)
+    // El launcher muestra el mismo texto en su pestaña mientras tapa al módulo.
+    if (state === 'shown' && !isError) notifyParent('shown', next)
     if (!animate || !canAnimate(msgEl)) {
       if (msgOut) { msgOut.cancel(); msgOut = null }
       msgNext = null
@@ -209,7 +214,8 @@
     finishWaiters()
   }
 
-  function appear () {
+  // quiet: no avisar "shown" al launcher (error() avisa "error" enseguida).
+  function appear (quiet) {
     if (state === 'shown') return false
     var wasLeaving = state === 'leaving'
     clearExit()
@@ -228,7 +234,7 @@
       )
     }
     syncRing()
-    notifyParent('shown')
+    if (!quiet) notifyParent('shown')
     return true
   }
 
@@ -267,6 +273,7 @@
       titleEl.textContent = moduleTitle
     }
     setMessage(message || 'No se pudo abrir el módulo', visible)
+    if (visible) notifyParent('error')
     if (btnEl) { btnEl.remove(); btnEl = null }
     if (opts.action) {
       btnEl = doc.createElement('button')
@@ -289,7 +296,8 @@
         )
       }
     }
-    appear()
+    if (!appear(true)) return api
+    notifyParent('error')
     return api
   }
 
@@ -327,6 +335,12 @@
     if (event.source !== global.parent || !msg) return
     if (msg.type === 'alas-launcher:loader' && typeof msg.title === 'string') setTitle(msg.title)
     else if (msg.type === 'alas-launcher:tab-activated' && state === 'shown') syncRing()
+  })
+
+  // Si el módulo navega a otra página con el loader a la vista, la pestaña del
+  // launcher no tiene que quedar esperando un aviso que no va a llegar.
+  global.addEventListener('pagehide', function () {
+    if (state === 'shown') notifyParent('hidden')
   })
 
   var api = {

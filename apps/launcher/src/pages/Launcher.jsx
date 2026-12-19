@@ -125,24 +125,19 @@ const TAB_STATUS_TEXT = {
 const LOADER_VARIANTS = {
   initial: { opacity: 1 },
   enter: { opacity: 1 },
-  exit: { opacity: 0, transition: { duration: 0.55, delay: 0.12, ease: [0.37, 0, 0.63, 1] } },
+  // Sale un poco después que el loader del módulo (que corre en el iframe y
+  // arranca algo más tarde): así el fondo del módulo nunca queda a la vista.
+  exit: { opacity: 0, transition: { duration: 0.55, delay: 0.3, ease: [0.37, 0, 0.63, 1] } },
 }
 const LOADER_STAGE_VARIANTS = {
   initial: { opacity: 0, scale: 0.92, y: 10 },
   enter: { opacity: 1, scale: 1, y: 0, transition: { duration: 0.6, ease: [0.16, 1, 0.3, 1] } },
   exit: { opacity: 0, scale: 0.97, y: 0, transition: { duration: 0.4, ease: [0.37, 0, 0.63, 1] } },
 }
-// Relevo: el módulo ya muestra este mismo loader debajo (alas-loader.js, con el
-// arco en la misma fase). La pestaña solo se funde sobre él, sin salida propia:
-// si el centro se fuera y volviera a aparecer se notaría el corte.
-const LOADER_HANDOFF_VARIANTS = {
-  ...LOADER_VARIANTS,
-  exit: { opacity: 0, transition: { duration: 0.2, ease: 'linear' } },
-}
-const LOADER_STAGE_HANDOFF_VARIANTS = {
-  ...LOADER_STAGE_VARIANTS,
-  exit: { opacity: 1, scale: 1, y: 0, transition: { duration: 0 } },
-}
+// Módulos con alas-loader.js: su loader (igual a este, con el arco en la misma
+// fase) carga debajo. La pestaña se queda arriba, con su fondo, mostrando el
+// texto del módulo, hasta que este avisa que terminó (hidden) o falló (error):
+// ahí los dos salen juntos y no se ve el fondo del módulo a mitad de camino.
 
 // Fase del arco atada al reloj de pared (Date.now()). alas-loader.js hace lo
 // mismo dentro del módulo: los dos arcos giran a la par y el relevo no se ve.
@@ -164,7 +159,8 @@ function ModuleLoader({ tab, visible, onRetry, reduceMotion }) {
   // Ids propios para los degradados de la onda (puede haber varios cargadores a la vez).
   const waveId = `-loader-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   const isError = tab.status === 'error'
-  const handoff = Boolean(tab.moduleLoader) && !isError
+  // Iframe cargado pero el módulo sigue con su loader: se muestra su texto.
+  const waitingModule = tab.status === 'ready' && Boolean(tab.moduleLoader)
 
   // display:none (pestaña en segundo plano) reinicia las animaciones CSS.
   useLayoutEffect(() => {
@@ -181,7 +177,8 @@ function ModuleLoader({ tab, visible, onRetry, reduceMotion }) {
   const canRetry = isError || (slow && tab.status === 'loading')
   const message = isError
     ? (tab.error || 'No se pudo abrir el módulo')
-    : slow ? 'Está tardando más de lo normal' : TAB_STATUS_TEXT[tab.status]
+    : waitingModule ? (tab.moduleMessage || TAB_STATUS_TEXT.loading)
+      : slow ? 'Está tardando más de lo normal' : (TAB_STATUS_TEXT[tab.status] || TAB_STATUS_TEXT.loading)
   const still = reduceMotion ? { initial: false, transition: { duration: 0 } } : {}
 
   return (
@@ -189,7 +186,7 @@ function ModuleLoader({ tab, visible, onRetry, reduceMotion }) {
       className={`launcher-module-loader${isError ? ' is-error' : ''}`}
       role="status"
       aria-live="polite"
-      variants={handoff ? LOADER_HANDOFF_VARIANTS : LOADER_VARIANTS}
+      variants={LOADER_VARIANTS}
       initial="initial"
       animate="enter"
       exit="exit"
@@ -202,7 +199,7 @@ function ModuleLoader({ tab, visible, onRetry, reduceMotion }) {
       </div>
       <motion.div
         className="launcher-module-loader-stage"
-        variants={handoff ? LOADER_STAGE_HANDOFF_VARIANTS : LOADER_STAGE_VARIANTS}
+        variants={LOADER_STAGE_VARIANTS}
         {...still}
       >
         <div className="alas-ring-loader" aria-hidden="true" ref={ringRef}>
@@ -720,7 +717,7 @@ export default function Launcher() {
   useEffect(() => {
     const onMessage = (event) => {
       const data = event.data
-      if (!data || data.type !== 'alas-module:loader' || (data.state !== 'shown' && data.state !== 'hidden')) return
+      if (!data || data.type !== 'alas-module:loader' || !['shown', 'hidden', 'error'].includes(data.state)) return
       const frames = workspacePanelRef.current?.querySelectorAll('.launcher-module-pane[data-workspace-panel-id] iframe') || []
       const frame = Array.from(frames).find((candidate) => candidate.contentWindow === event.source)
       if (!frame) return
@@ -731,7 +728,8 @@ export default function Launcher() {
       try { tabOrigin = new URL(tab.src).origin } catch { return }
       if (event.origin !== tabOrigin) return
       const shown = data.state === 'shown'
-      updateTab(tab.id, { moduleLoader: shown })
+      const moduleMessage = shown && typeof data.message === 'string' ? data.message.trim().slice(0, 120) || null : null
+      updateTab(tab.id, { moduleLoader: shown, moduleMessage })
       if (shown) event.source?.postMessage({ type: 'alas-launcher:loader', title: tab.title }, tabOrigin)
     }
     window.addEventListener('message', onMessage)
@@ -830,7 +828,7 @@ export default function Launcher() {
     const tab = workspaceTabsRef.current.find((item) => item.id === id)
     if (!tab || openingModules.current.has(tab.moduleKey)) return
     openingModules.current.add(tab.moduleKey)
-    updateTab(id, { src: null, status: 'preparing', error: null, moduleLoader: false })
+    updateTab(id, { src: null, status: 'preparing', error: null, moduleLoader: false, moduleMessage: null })
     try {
       const result = await requestModuleSource(tab.moduleKey)
       if (!isTabAlive(id)) return
@@ -1280,7 +1278,7 @@ export default function Launcher() {
                 />
               )}
               <AnimatePresence initial={false}>
-                {tab.status !== 'ready' && (
+                {(tab.status !== 'ready' || tab.moduleLoader) && (
                   <ModuleLoader
                     key="loader"
                     tab={tab}

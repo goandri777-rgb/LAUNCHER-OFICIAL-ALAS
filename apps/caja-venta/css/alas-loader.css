@@ -28,10 +28,10 @@
   padding: 0 24px;
   box-sizing: border-box;
   color: #123b52;
+  /* Mismo cielo claro que la portada y la pestaña del launcher. */
   background:
-    radial-gradient(circle, rgba(11, 95, 141, 0.055) 1px, transparent 1px) 0 0 / 44px 44px,
-    radial-gradient(ellipse 70% 55% at 50% 42%, rgba(11, 95, 141, 0.04), transparent 65%),
-    linear-gradient(145deg, #edf1f7 0%, #e6ecf5 55%, #edf2f8 100%);
+    radial-gradient(ellipse 62% 58% at 50% 50%, rgba(255,255,255,0.92), transparent 72%),
+    linear-gradient(160deg, #f5f9fd 0%, #eaf3fb 46%, #e2eef8 100%);
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   font-size: 16px;
   line-height: 1.5;
