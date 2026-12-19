@@ -318,15 +318,19 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
     if (!nodeEl) return
     const theta = segments[moduleIndex]?.theta ?? 0
     gsap.set(nodeEl, { zIndex: on ? 32 : 20 })
+    // Neón de la rayita (CSS [data-hover]; atributo propio: React no lo pisa).
+    nodeEl.toggleAttribute('data-hover', on)
+    // Solo se desplaza (sin escala) y a píxel entero; force3D 'auto' usa la GPU
+    // durante el movimiento y al terminar vuelve a 2D: el texto queda nítido.
     gsap.to(nodeEl, {
-      x: on ? Math.cos(theta) * HOVER_PUSH : 0,
-      y: on ? Math.sin(theta) * HOVER_PUSH : 0,
+      x: on ? Math.round(Math.cos(theta) * HOVER_PUSH) : 0,
+      y: on ? Math.round(Math.sin(theta) * HOVER_PUSH) : 0,
       rotation: 0,
-      scale: on ? 1.015 : 1,
+      scale: 1,
       duration: on ? 0.5 : 0.42,
       ease: WHEEL_EASE,
       overwrite: 'auto',
-      force3D: true,
+      force3D: 'auto',
     })
     const overlayEl = nodeEl.querySelector('[data-hover-overlay]')
     const glowEl = nodeEl.querySelector('[data-hover-glow]')
@@ -372,8 +376,8 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
     const nodeEl = nodeRefs.current[idx]
     if (nodeEl) {
       gsap.timeline()
-        .to(nodeEl, { scale: 0.985, duration: 0.12, ease: 'power1.out' })
-        .to(nodeEl, { scale: 1.015, duration: 0.45, ease: WHEEL_EASE })
+        .to(nodeEl, { scale: 0.985, duration: 0.12, ease: 'power1.out', force3D: 'auto' })
+        .to(nodeEl, { scale: 1, duration: 0.45, ease: WHEEL_EASE, force3D: 'auto' })
     }
     setBusyKey(m.key)
     try {
@@ -533,6 +537,8 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
           <span className="alas-wheel-hub-face" aria-hidden="true" />
           {/* Logo como en la versión anterior: marca de agua del triángulo ALAS */}
           <img className="alas-wheel-hub-mark" src="/logo-icon-256.png" alt="" aria-hidden="true" draggable="false" />
+          {/* Resplandor que cruza el centro cada 7 s (CSS, solo transform/opacity). */}
+          <span className="alas-wheel-hub-shine" aria-hidden="true"><i /></span>
           <div className="alas-wheel-hub-copy">
             <div className="alas-wheel-hub-status">
               <AnimatePresence mode="wait" initial={false}>
