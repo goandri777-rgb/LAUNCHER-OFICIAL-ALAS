@@ -102,9 +102,8 @@ aside:hover .nav-btn__lbl{opacity:1;transform:translateX(0)}
 .dp button:hover{background:rgba(255,255,255,.10);color:#fff}
 .dp button:hover .nav-btn__ico svg{transform:scale(1.08)}
 .dp button.on{background:rgba(255,255,255,.16);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
-.sf,.sbx{display:none}
+.sf{display:none}
 aside:hover .sf{display:grid}
-aside:hover .sbx{display:block}
 .mainc{grid-column:2;min-width:0;min-height:calc(100vh - 32px);padding:0 clamp(18px,3vw,42px);background:var(--card)}
 
 header{padding:24px 0 14px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
@@ -350,7 +349,6 @@ body.tv .rp{grid-auto-columns:minmax(260px,1fr)}
 .sb-upd .nav-btn__ico svg{transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
 .sb-upd .nav-btn__lbl{display:flex;flex-direction:column;line-height:1.15}
 .sb-upd .nav-btn__lbl small{font-size:10px;font-weight:600;color:rgba(255,255,255,.66);letter-spacing:.2px}
-.sbf .sbx{margin:0;padding:0 4px;border:0}
 /* ── Encabezado: Almacén unido + Filtros ───────────────────────────── */
 .hseg{display:inline-flex;align-items:center;gap:2px;padding:3px 3px 3px 12px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 2px rgba(19,36,55,.05)}
 .hseg__lbl{display:inline-flex;align-items:center;gap:6px;padding-right:8px;margin-right:2px;border-right:1px solid var(--line);color:var(--mute);font:700 11px Inter,system-ui,sans-serif;letter-spacing:.5px;text-transform:uppercase}
@@ -370,6 +368,19 @@ body.tv .rp{grid-auto-columns:minmax(260px,1fr)}
 .almx .seg button.on .almx-v{color:#fff}
 .almx .seg button+button{box-shadow:inset 1px 0 0 var(--line)}
 .almx .seg button.on,.almx .seg button.on+button{box-shadow:none}
+/* Almacén destacado: fila propia, centrado y más grande */
+.almw{flex:1 0 100%;display:flex;justify-content:center;padding:4px 0 2px}
+.hseg.almx{padding:6px;border-radius:20px;border-color:color-mix(in srgb,var(--pri) 14%,var(--line));box-shadow:0 14px 34px -18px color-mix(in srgb,var(--pri) 45%,transparent),0 2px 6px rgba(19,36,55,.05)}
+.almx .seg{gap:6px}
+.almx .seg button{gap:14px;height:70px;min-height:70px;min-width:218px;padding:0 30px 0 14px;border-radius:14px}
+.almx .seg button+button{box-shadow:none}
+.almx .seg button:not(.on):hover{background:color-mix(in srgb,var(--pri) 5%,var(--card))}
+.almx-ico{width:44px;height:44px;border-radius:13px}
+.almx-ico svg{width:22px;height:22px}
+.almx-l{font-size:11px;letter-spacing:.8px}
+.almx-v{margin-top:4px;font-size:27px;letter-spacing:-.5px}
+.hseg.almx .seg-ink{border-radius:14px}
+@media (max-width:760px){.almx .seg button{min-width:0;flex:1;height:60px;min-height:60px;padding:0 10px;gap:8px}.almx-ico{width:34px;height:34px}.almx-v{font-size:21px}.almw .hseg.almx{width:100%}.almx .seg{width:100%}}
 /* Mes de ingreso */
 .mesx{position:relative}
 .mesb{gap:9px;height:46px;min-height:46px;padding:0 12px 0 13px}
@@ -518,8 +529,6 @@ header .meta b{color:var(--alas-brand);font-weight:700}
 .sf .seg button{color:rgba(255,255,255,.70)}
 .sf .seg button.on{background:rgba(255,255,255,.18);color:#fff;box-shadow:none}
 .sf .ck{color:rgba(255,255,255,.78)}
-.sbx{margin-top:10px;padding:12px 10px 0;border-top:1px solid rgba(255,255,255,.14);font-size:10px;color:rgba(255,255,255,.62)}
-.sbx b{color:#fff;font-weight:700}
 .tvbar{border-color:var(--line)}
 .tvt{font-size:21px;font-weight:800;color:var(--alas-brand)}
 .clk{font-weight:800;color:var(--alas-brand)}
@@ -540,7 +549,6 @@ header .meta b{color:var(--alas-brand);font-weight:700}
   .dp button{width:auto;flex:0 0 auto;padding:0 10px}
   .sf,aside:hover .sf{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-top:8px;padding:8px 0 0;border-top:1px solid rgba(255,255,255,.14)}
   .sf>label:not(.ck){width:auto}
-  .sbx,aside:hover .sbx{display:none}
   .sbf{margin-top:8px;padding-top:8px}
   .sb-upd{width:auto;height:42px;min-height:42px}
   .mainc{grid-column:1;min-height:calc(100vh - 190px);padding:0 14px 24px}
@@ -682,20 +690,12 @@ table.pxd td{white-space:nowrap}table.pxd .ds2{display:block;white-space:normal;
   </nav>
   <div class="sbf">
     <button type="button" class="sb-upd" id="btnUpd" title="Actualizar datos (Excel o JSON)"><span class="nav-btn__ico"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></span><span class="nav-btn__lbl">Actualizar<small>Excel o JSON</small></span></button>
-    <div class="sbx" id="sbx"></div>
   </div>
 </aside>
 <div class="mainc">
 <header>
   <div class="hl"><button class="sbt" id="bSb" title="Ocultar / mostrar menú" aria-label="Ocultar o mostrar menú"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button><div><h1>Pendientes de envío · <span>Distribución</span></h1><div class="meta" id="hdrMeta"></div></div></div>
   <div class="acts">
-    <div class="hseg almx" role="group" aria-label="Almacén">
-      <div class="seg" id="segU">
-        <button data-g="ambos" class="on" title="Depósito y fábrica juntos"><span class="almx-ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg></span><span class="almx-b"><span class="almx-l">Ambos</span><span class="almx-v" id="almN-ambos">–</span></span></button>
-        <button data-g="ferr" title="Depósito (LDAL)"><span class="almx-ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 3l9 6.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-9h6v9"/></svg></span><span class="almx-b"><span class="almx-l">Depósito</span><span class="almx-v" id="almN-ferr">–</span></span></button>
-        <button data-g="hie" title="Fábrica (LDFA)"><span class="almx-ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h20"/><path d="M4 20V10l5 3v-3l5 3V7h4v13"/><path d="M14 12h2m-2 4h2"/></svg></span><span class="almx-b"><span class="almx-l">Fábrica</span><span class="almx-v" id="almN-hie">–</span></span></button>
-      </div>
-    </div>
     <div class="mesx" id="mesX">
       <button type="button" class="btn mesb" id="mesB" aria-haspopup="listbox" aria-expanded="false" aria-controls="mesP"><svg aria-hidden="true" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span class="mesb-t"><small>Mes de ingreso</small><b id="mesT">Todos</b></span><svg class="mesb-ch" aria-hidden="true" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
       <div class="mesp" id="mesP" role="listbox" aria-label="Mes de ingreso del pedido" hidden></div>
@@ -704,6 +704,15 @@ table.pxd td{white-space:nowrap}table.pxd .ds2{display:block;white-space:normal;
     <button class="btn" id="btnTv">Modo TV</button>
     <button id="bTheme" aria-label="Cambiar modo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span id="bThemeT">Modo oscuro</span></button>
     <input type="file" id="file" accept=".xlsx,.xlsm,.xls,.json" hidden>
+  </div>
+  <div class="almw">
+    <div class="hseg almx" role="group" aria-label="Almacén">
+      <div class="seg" id="segU">
+        <button data-g="ambos" class="on" title="Depósito y fábrica juntos"><span class="almx-ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg></span><span class="almx-b"><span class="almx-l">Ambos</span><span class="almx-v" id="almN-ambos">–</span></span></button>
+        <button data-g="ferr" title="Depósito (LDAL)"><span class="almx-ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 3l9 6.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-9h6v9"/></svg></span><span class="almx-b"><span class="almx-l">Depósito</span><span class="almx-v" id="almN-ferr">–</span></span></button>
+        <button data-g="hie" title="Fábrica (LDFA)"><span class="almx-ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h20"/><path d="M4 20V10l5 3v-3l5 3V7h4v13"/><path d="M14 12h2m-2 4h2"/></svg></span><span class="almx-b"><span class="almx-l">Fábrica</span><span class="almx-v" id="almN-hie">–</span></span></button>
+      </div>
+    </div>
   </div>
 </header>
 <main>
@@ -2498,7 +2507,6 @@ function renderAll() {
   build(); try { paintMes(); } catch (e) { console.warn('[monitoreo] meses', e); } try { paintAlm(); } catch (e) { console.warn('[monitoreo] contador de almacén', e); } setupCl(); setupSp(); setupVe(); setupPr(); setupRe(); setupRp(); setupBl(); setupPx('pc'); setupPx('pm');
   const R = M.reportDay;
   $('#hdrMeta').innerHTML = `Datos al <b>${fDs(R)}/${ymd(R)[0]}</b> · procesado ${new Date(M.generated).toLocaleString('es-PY')}`;
-  $('#sbx').innerHTML = `Archivo cargado<br><b>${esc(M.fileName || '—')}</b>`;
   Object.keys(RENDER).forEach(k => dirty.add(k)); dirty.delete(TAB); RENDER[TAB](); fadeIn($('#t-' + TAB));
 }
 $('#segU').onclick = e => { const b = e.target.closest('button'); if (!b) return; CFG.g = b.dataset.g; saveCfg(); $$('#segU button').forEach(x => x.classList.toggle('on', x === b)); renderAll(); };
