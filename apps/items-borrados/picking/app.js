@@ -148,7 +148,7 @@ async function initApp() {
   // espera el SSO real; si no hay sesión, redirige al Launcher.
   var ssoUser = await waitForAlasAuth();
   if (!ssoUser) {
-    var url = (window.ALAS_SSO_CONFIG || {}).launcherUrl || 'https://launcher-oficial-alas.vercel.app';
+    var url = (window.Alas && window.Alas.launcherUrl && window.Alas.launcherUrl()) || (window.ALAS_SSO_CONFIG || {}).launcherUrl || 'https://launcher-oficial-alas.vercel.app';
     if (window.__pickingTopReplace) window.__pickingTopReplace(url); else window.location.replace(url);
     return;
   }

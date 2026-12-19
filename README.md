@@ -5,6 +5,13 @@ infraestructura con la versión en producción** (`launcher-tawny.vercel.app`):
 tiene su propio repositorio, sus propios proyectos de Vercel y su propio
 backend en Cloudflare (Workers + D1 + R2).
 
+Hoy el launcher nuevo se publica en `launcher-oficial-alas.vercel.app`. El día
+del corte, el dominio `launcher-tawny.vercel.app` pasa a este mismo proyecto de
+Vercel y los dos funcionan a la vez: los módulos aceptan ambos launchers
+(`data-launcher` en cada HTML, ver `services/alas-api/src/client/alas-client.js`),
+la API los tiene en `ALLOWED_ORIGINS` y `apps/launcher/vercel.json` manda
+`/modulos/*` de cualquiera de los dos a `alas-modulos.vercel.app`.
+
 ## Estructura
 
 | Carpeta | Qué es |

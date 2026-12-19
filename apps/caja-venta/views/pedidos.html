@@ -6,7 +6,7 @@
   <title>Caja Ventas | Pedidos</title>
   <link rel="icon" type="image/png" sizes="192x192" href="../assets/icon-192.png">
   <!-- Sesión y datos: alas-api (Cloudflare). Va antes que todo el código de la app. -->
-  <script src="https://alas-api.vercel.app/client/alas-client.js" data-module="pedidos" data-launcher="https://launcher-oficial-alas.vercel.app"></script>
+  <script src="https://alas-api.vercel.app/client/alas-client.js" data-module="pedidos" data-launcher="https://launcher-tawny.vercel.app,https://launcher-oficial-alas.vercel.app"></script>
   <script src="../js/ui-protection.js?v=20260428-1" defer></script>
   <link href="../vendor/fontawesome-free/css/all.min.css" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -583,7 +583,7 @@
   <script>
     /* ALASMotionBridge — igual que Calendario Tareas */
     function alasGoToLauncher() {
-      var url = 'https://launcher-oficial-alas.vercel.app';
+      var url = (window.Alas && window.Alas.launcherUrl && window.Alas.launcherUrl()) || 'https://launcher-oficial-alas.vercel.app';
       if (window.ALASTransition) {
         ALASTransition.exitToLauncher(url);
       } else {

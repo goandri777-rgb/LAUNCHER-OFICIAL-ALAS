@@ -4,7 +4,16 @@
  *
  *   <script src="https://<alas-api>/client/alas-client.js"
  *           data-module="flete"
- *           data-launcher="https://launcher-oficial-alas.vercel.app"></script>
+ *           data-launcher="https://launcher-tawny.vercel.app,https://launcher-oficial-alas.vercel.app"></script>
+ *
+ * - data-launcher: uno o más launchers permitidos (separados por comas o
+ *   espacios; con uno solo funciona como antes). Dentro del iframe solo se
+ *   aceptan mensajes del launcher padre si su origen está en la lista, y el
+ *   pedido de token solo se entrega a orígenes de la lista.
+ * - "Volver al launcher" (Alas.launcherUrl()): el launcher que abrió el módulo
+ *   (padre del iframe o referrer, si está en la lista); si no se sabe, el último
+ *   que lo abrió en este navegador; si tampoco, DEFAULT_LAUNCHER (abajo) si está
+ *   en la lista; y si no, el primero de la lista.
  *
  * - Sesión: toma ?alas_token= del launcher, lo verifica, lo guarda, lo renueva
  *   antes de que venza y, si venció, se lo pide al launcher (iframe).
@@ -27,14 +36,62 @@
   // abre desde varios botones del launcher usa la clave que el usuario tenga.
   var MODULES = (script.dataset.module || '').split(',').map(function (m) { return m.trim(); }).filter(Boolean);
   var MODULE = MODULES[0] || '';
-  var LAUNCHER = (script.dataset.launcher || '').trim();
-  var LAUNCHER_ORIGIN = LAUNCHER ? new URL(LAUNCHER).origin : null;
+  // Launcher por defecto para links y redirecciones cuando no se sabe desde cuál
+  // se abrió el módulo. launcher-oficial-alas sirve antes y después del corte
+  // (el proyecto nuevo conserva ese dominio); launcher-tawny es el launcher viejo
+  // hasta el corte. Después del corte se puede cambiar por
+  // 'https://launcher-tawny.vercel.app' (no hace falta el mismo día).
+  var DEFAULT_LAUNCHER = 'https://launcher-oficial-alas.vercel.app';
+  var LAST_LAUNCHER_KEY = 'alas.launcher.origin';
+  function originOf(u) { try { return new URL(u).origin; } catch (e) { return null; } }
+  var LAUNCHERS = [];
+  (script.dataset.launcher || '').split(/[\s,]+/).forEach(function (u) {
+    var o = u && originOf(u);
+    if (o && o !== 'null' && !LAUNCHERS.some(function (l) { return l.origin === o; })) LAUNCHERS.push({ url: u, origin: o });
+  });
+  function listed(origin) {
+    for (var i = 0; i < LAUNCHERS.length; i++) if (LAUNCHERS[i].origin === origin) return LAUNCHERS[i];
+    return null;
+  }
   var STORE_KEY = 'alas.module.' + MODULE;
   var REFRESH_MARGIN_MS = 15 * 60 * 1000;
   var REQUEST_TIMEOUT_MS = 15000;
   var inFrame = window.parent !== window;
 
   if (!MODULE) console.error('[ALAS] Falta data-module en el <script> de alas-client.js');
+
+  /* ── Launcher que abrió el módulo ───────────────────────────── */
+  // Origen del launcher padre (iframe). Se conoce por ancestorOrigins (Chrome,
+  // Edge, Safari) o por el primer mensaje válido del padre; hasta entonces el
+  // pedido de token se manda a cada origen de la lista (postMessage solo lo
+  // entrega al que coincide con el padre real).
+  var parentOrigin = null;
+  function rememberLauncher(origin) {
+    if (!listed(origin)) return;
+    if (inFrame) parentOrigin = origin;
+    try { localStorage.setItem(LAST_LAUNCHER_KEY, origin); } catch (e) {}
+  }
+  (function detectOpener() {
+    var candidates = [];
+    try { if (inFrame && window.location.ancestorOrigins && window.location.ancestorOrigins.length) candidates.push(window.location.ancestorOrigins[0]); } catch (e) {}
+    try { if (document.referrer) candidates.push(originOf(document.referrer)); } catch (e) {}
+    for (var i = 0; i < candidates.length; i++) {
+      if (candidates[i] && listed(candidates[i])) { rememberLauncher(candidates[i]); return; }
+    }
+  })();
+  // Mensaje del launcher padre: del iframe padre y desde un origen permitido.
+  function fromLauncher(e) {
+    if (!inFrame || e.source !== window.parent || !listed(e.origin)) return false;
+    if (parentOrigin && e.origin !== parentOrigin) return false;
+    return true;
+  }
+  function launcherUrl() {
+    var hit = (parentOrigin && listed(parentOrigin)) || null;
+    if (!hit) { try { hit = listed(localStorage.getItem(LAST_LAUNCHER_KEY)); } catch (e) {} }
+    if (!hit) hit = listed(originOf(DEFAULT_LAUNCHER));
+    if (!hit) hit = LAUNCHERS[0] || null;
+    return hit ? hit.url : '';
+  }
 
   var state = { token: null, payload: null };
   var refreshTimer = null;
@@ -68,8 +125,9 @@
 
   /* ── Compatibilidad con alas-auth-client.js ─────────────────── */
   function goLauncher() {
-    if (!LAUNCHER) return;
-    try { (inFrame ? window.top : window).location.href = LAUNCHER; } catch (e) { window.location.href = LAUNCHER; }
+    var url = launcherUrl();
+    if (!url) return;
+    try { (inFrame ? window.top : window).location.href = url; } catch (e) { window.location.href = url; }
   }
   function exposeLegacy(p) {
     try {
@@ -150,8 +208,9 @@
   }
   // Mismas reglas que el token: solo del launcher que contiene a este iframe.
   window.addEventListener('message', function (e) {
-    if (!inFrame || !LAUNCHER_ORIGIN || e.source !== window.parent || e.origin !== LAUNCHER_ORIGIN) return;
+    if (!fromLauncher(e)) return;
     if (!e.data || e.data.type !== 'alas-launcher:active' || typeof e.data.active !== 'boolean') return;
+    rememberLauncher(e.origin);
     launcherActive = e.data.active;
     emitActive();
   });
@@ -160,13 +219,14 @@
   /* ── Pedir token al launcher (módulo dentro del iframe) ────── */
   var pendingAsk = null;
   function askLauncher() {
-    if (!inFrame || !LAUNCHER_ORIGIN) return Promise.resolve(false);
+    if (!inFrame || !LAUNCHERS.length) return Promise.resolve(false);
     if (pendingAsk) return pendingAsk;
     pendingAsk = new Promise(function (resolve) {
       var finished = false;
       function onMessage(e) {
-        if (e.source !== window.parent || e.origin !== LAUNCHER_ORIGIN) return;
+        if (!fromLauncher(e)) return;
         if (!e.data || e.data.type !== 'alas-launcher:token' || typeof e.data.token !== 'string') return;
+        rememberLauncher(e.origin);
         finished = true;
         window.removeEventListener('message', onMessage);
         verify(e.data.token).then(function (p) {
@@ -174,7 +234,10 @@
         });
       }
       window.addEventListener('message', onMessage);
-      window.parent.postMessage({ type: 'alas-module:need-token', module: MODULES }, LAUNCHER_ORIGIN);
+      // Solo a orígenes de la lista: si el padre es otro, el navegador no lo entrega.
+      (parentOrigin ? [parentOrigin] : LAUNCHERS.map(function (l) { return l.origin; })).forEach(function (origin) {
+        try { window.parent.postMessage({ type: 'alas-module:need-token', module: MODULES }, origin); } catch (e) {}
+      });
       setTimeout(function () {
         if (!finished) { window.removeEventListener('message', onMessage); resolve(false); }
       }, 10000);
@@ -183,7 +246,7 @@
   }
 
   function showNoSession() {
-    if (!inFrame && LAUNCHER) { window.location.replace(LAUNCHER); return; }
+    if (!inFrame && launcherUrl()) { window.location.replace(launcherUrl()); return; }
     var show = function () {
       if (document.getElementById('alas-no-session')) return;
       var d = document.createElement('div');
@@ -516,6 +579,8 @@
     db: db,
     user: function () { return state.payload; },
     token: usableToken,
+    // Dirección del launcher para "volver" o redirigir (ver data-launcher arriba).
+    launcherUrl: launcherUrl,
     // false si la pestaña del launcher está oculta o el documento no se ve.
     isActive: isActive,
     // fn(active) en cada cambio; devuelve la función para dejar de escuchar.

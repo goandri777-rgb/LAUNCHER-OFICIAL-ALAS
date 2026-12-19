@@ -29,7 +29,7 @@ Módulo del Launcher **"Reporte de pedidos en tiempo y forma"**. Mide el cumplim
 - **Sesión y datos**: `index.html` carga `alas-client.js` desde alas-api
   (`data-module="productividad-picking"`). Expone `window.Alas.db` (mismo API que supabase-js)
   y `AlasAuthClient`; sin sesión muestra el aviso y vuelve al Launcher
-  (`https://launcher-oficial-alas.vercel.app`). `app.js` usa `Alas.db` como `DB`.
+  (el que lo abrió: `launcher-tawny` o `launcher-oficial-alas`, ver `data-launcher`). `app.js` usa `Alas.db` como `DB`.
 - **Base**: Cloudflare D1 `alas-otif` (binding `DB_OTIF`). Tablas y vista `otif_v_pedidos` en
   `services/alas-api/migrations-otif/` (`0001_schema.sql`, `0002_seed.sql` con config y 190 regiones).
 - **Permisos** (`services/alas-api/src/data/modules/otif.js`): todos los que tienen el módulo leen;

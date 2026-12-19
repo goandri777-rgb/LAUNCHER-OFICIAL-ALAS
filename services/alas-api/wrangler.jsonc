@@ -27,7 +27,7 @@
   "vars": {
     // Orígenes que pueden llamar a la API del launcher. Separados por coma; admite *.
     // Las rutas de módulo aceptan además el dominio cargado como URL del módulo en el panel admin.
-    "ALLOWED_ORIGINS": "https://launcher-oficial-alas.vercel.app,https://launcher-oficial-alas-*-goandri777-9571s-projects.vercel.app,http://localhost:5173",
+    "ALLOWED_ORIGINS": "https://launcher-tawny.vercel.app,https://launcher-oficial-alas.vercel.app,https://launcher-oficial-alas-*-goandri777-9571s-projects.vercel.app,http://localhost:5173",
     // true solo para pruebas locales: permite módulos en http://localhost
     "ALLOW_LOCAL_MODULES": "false",
     // Dominio donde Vercel publica los módulos (un solo proyecto, ver apps/launcher/vercel.json)

@@ -3718,7 +3718,7 @@ async function renderUsersView() {
     if (!u || (u.rol !== "admin" && u.rol !== "supervisor")) { renderDashboard(); return }
     const l = document.getElementById("vwUsers");
     document.querySelectorAll(".vw").forEach(h => h.classList.remove("on")), l.classList.add("on"), document.querySelectorAll(".sidebar-nav .tab").forEach(h => h.classList.remove("on")), document.getElementById("btnAdminUsers").classList.add("on"), updateTopBrand("Usuarios");
-    var launcherUrl = (window.ALAS_SSO_CONFIG || {}).launcherUrl || "https://launcher-oficial-alas.vercel.app";
+    var launcherUrl = (window.Alas && window.Alas.launcherUrl && window.Alas.launcherUrl()) || (window.ALAS_SSO_CONFIG || {}).launcherUrl || "https://launcher-oficial-alas.vercel.app";
     window._allUsers = [];
     l.innerHTML = '<div class="empty-state" style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:48px 20px;text-align:center">' +
         '<h3 style="margin:0">Usuarios gestionados en ALAS</h3>' +

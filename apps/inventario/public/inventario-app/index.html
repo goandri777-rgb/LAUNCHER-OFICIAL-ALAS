@@ -25,7 +25,7 @@
   <script src="alas-transition.js"></script>
   <script src="alas-sso-config.js"></script>
   <!-- Plataforma ALAS: sesión del launcher + datos (window.Alas). Comparte el token con la app React. -->
-  <script src="https://alas-api.vercel.app/client/alas-client.js" data-module="inventario,calendario" data-launcher="https://launcher-oficial-alas.vercel.app"></script>
+  <script src="https://alas-api.vercel.app/client/alas-client.js" data-module="inventario,calendario" data-launcher="https://launcher-tawny.vercel.app,https://launcher-oficial-alas.vercel.app"></script>
   <script src="ui-protection.js" defer></script>
 </head>
 <body>
@@ -110,7 +110,7 @@
     }, 30000);
     function alasGoToLauncher(e) {
       if (e) e.preventDefault();
-      var url = (window.ALAS_SSO_CONFIG && window.ALAS_SSO_CONFIG.launcherUrl) ? window.ALAS_SSO_CONFIG.launcherUrl : 'https://launcher-oficial-alas.vercel.app';
+      var url = (window.Alas && window.Alas.launcherUrl && window.Alas.launcherUrl()) || (window.ALAS_SSO_CONFIG && window.ALAS_SSO_CONFIG.launcherUrl) || 'https://launcher-oficial-alas.vercel.app';
       if (window.ALASTransition) ALASTransition.exitToLauncher(url); else window.location.href = url;
     }
   </script>

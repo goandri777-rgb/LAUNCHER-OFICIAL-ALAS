@@ -28,6 +28,16 @@ const DEFAULT_LAUNCHER_URL = 'https://launcher-oficial-alas.vercel.app';
 export const MODULE_KEY = import.meta.env.VITE_ALAS_MODULE_KEY ?? 'inventario';
 export const LAUNCHER_URL = import.meta.env.VITE_LAUNCHER_URL ?? DEFAULT_LAUNCHER_URL;
 
+/**
+ * Launcher al que se vuelve: el que abrió el módulo según alas-client.js
+ * (padre del iframe o el último usado; ver data-launcher en index.html) y,
+ * si alas-client.js no cargó, VITE_LAUNCHER_URL o el launcher nuevo.
+ */
+export function launcherUrl(): string {
+  const fromClient = typeof window !== 'undefined' ? window.Alas?.launcherUrl?.() : '';
+  return fromClient || LAUNCHER_URL;
+}
+
 function currentModuleKey(): string {
   if (typeof window === 'undefined') return MODULE_KEY;
   // Sin la subcarpeta: en /modulos/inventario/acuses lo que cuenta es /acuses.
@@ -125,7 +135,7 @@ export function hasModulePermission(payload: AlasSsoPayload, moduleKey = current
 
 export function buildLauncherUrl(): string {
   const next = `${window.location.pathname}${window.location.search}`;
-  const url = new URL(LAUNCHER_URL, window.location.origin);
+  const url = new URL(launcherUrl(), window.location.origin);
   if (next && next !== '/') url.searchParams.set('next', next);
   return url.toString();
 }

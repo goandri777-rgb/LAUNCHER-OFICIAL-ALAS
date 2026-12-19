@@ -337,6 +337,9 @@
           body: JSON.stringify({ holidays }),
         })).catch(reportError);
     },
-    launcherUrl,
+    // Launcher que abrió el módulo (alas-client.js); si no cargó, el de worker-config.js.
+    get launcherUrl() {
+      return (window.Alas && window.Alas.launcherUrl && window.Alas.launcherUrl()) || launcherUrl;
+    },
   };
 })();

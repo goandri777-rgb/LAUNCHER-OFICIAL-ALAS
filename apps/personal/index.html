@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="alas-loader.css">
 <link rel="icon" type="image/png" href="logo-icon.png">
-<script src="https://alas-api.vercel.app/client/alas-client.js" data-module="personal,estibadores-bg" data-launcher="https://launcher-oficial-alas.vercel.app"></script>
+<script src="https://alas-api.vercel.app/client/alas-client.js" data-module="personal,estibadores-bg" data-launcher="https://launcher-tawny.vercel.app,https://launcher-oficial-alas.vercel.app"></script>
 <style>
 :root{--brand:#0B5F8D;--brand-2:#0e6fa8;--ink:#0f172a;--ink-2:#475569;--line:#e2e8f0;--bg:#eef2f7;--ok:#0f766e;--warn:#b45309;--err:#b91c1c;--ease:cubic-bezier(.22,1,.36,1)}
 *{box-sizing:border-box}html,body{margin:0;height:100%}
@@ -41,7 +41,8 @@ body{font-family:Inter,"Segoe UI",system-ui,sans-serif;background:var(--bg);colo
 'use strict';
 /* Datos: alas-api (/m/personal/*) → base D1 alas-personal. La sesión la maneja
    alas-client.js (token del launcher, renovación y reintento ante un 401). */
-var LAUNCHER='https://launcher-oficial-alas.vercel.app';
+/* Launcher que abrió el módulo (alas-client.js); si no cargó, el nuevo. */
+function launcherUrl(){return (window.Alas && window.Alas.launcherUrl && window.Alas.launcherUrl())||'https://launcher-oficial-alas.vercel.app';}
 var BASE='/m/personal';
 /* Orden = orden de la barra lateral. key = JSON en localStorage (apps "blob");
    las apps con api:true (Estibadores BG) no usan localStorage: piden cada dato al servidor. */
@@ -76,7 +77,7 @@ function callKeep(path,body){
 }
 function gate(title,msg,btn){
   /* Aviso sobre el loader canónico (alas-loader.js): mismo hub, ícono de alerta en lugar del logo. */
-  window.ALASLoader.error(msg,{title:title,action:btn||'',actionId:'gateBtn',onAction:function(){window.location.href=LAUNCHER;}});
+  window.ALASLoader.error(msg,{title:title,action:btn||'',actionId:'gateBtn',onAction:function(){window.location.href=launcherUrl();}});
 }
 function clearLocal(keep){ALL_KEYS.forEach(function(k){if(!keep||keep.indexOf(k)<0){localStorage.removeItem(k);localStorage.removeItem(k+'-anterior');}});}
 /* Estado de guardado: lo muestra cada app en su botón "Launcher" (barra lateral). */
@@ -89,11 +90,11 @@ function sync(){
   Array.prototype.forEach.call(document.querySelectorAll('.stage iframe'),function(f){try{if(f.contentWindow.__alasModPaint)f.contentWindow.__alasModPaint(state(f.id.slice(2)));}catch(e){}});
 }
 function banner(txt,btn,fn){$('#bannerTxt').textContent=txt;$('#bannerBtn').textContent=btn;$('#bannerBtn').onclick=fn;$('#banner').hidden=false;}
-function sessionLost(){banner('La sesión venció. Volvé a entrar desde el launcher para seguir guardando.','Ir al launcher',function(){location.href=LAUNCHER;});}
+function sessionLost(){banner('La sesión venció. Volvé a entrar desde el launcher para seguir guardando.','Ir al launcher',function(){location.href=launcherUrl();});}
 window.__alasModState=state;
 window.__alasModOpen=function(a){if(APPS[a])open(a);};
 window.__alasModApps=function(){return Object.keys(APPS);};
-window.__alasModBack=function(){flushAll(true);window.location.href=LAUNCHER;};
+window.__alasModBack=function(){flushAll(true);window.location.href=launcherUrl();};
 /* Usuario y parte (alas | bg) para las apps; la autorización real la hace el servidor en cada pedido. */
 window.__alasModUser=function(){return st.user?{name:st.user.name,role:st.user.role,parte:st.user.parte||'alas'}:null;};
 /* Pedido a una app "api" (hoy Estibadores BG): resuelve con el dato o rechaza con {status,error}. */

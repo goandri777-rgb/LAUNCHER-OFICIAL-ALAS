@@ -14,6 +14,17 @@
       "permanent": false
     },
     {
+      "source": "/modulos/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "launcher-tawny.vercel.app"
+        }
+      ],
+      "destination": "https://alas-modulos.vercel.app/modulos/$1",
+      "permanent": false
+    },
+    {
       "source": "/((?!modulos/).*)",
       "has": [
         {

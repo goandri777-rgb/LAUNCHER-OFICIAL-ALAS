@@ -6,7 +6,8 @@
 (function () {
   'use strict';
 
-  var LAUNCHER_URL = (window.ALAS_SSO_CONFIG && window.ALAS_SSO_CONFIG.launcherUrl) || 'https://launcher-oficial-alas.vercel.app';
+  // Launcher que abrió el módulo (alas-client.js); si no cargó, el de la config.
+  function launcherUrl(){ return (window.Alas && window.Alas.launcherUrl && window.Alas.launcherUrl()) || (window.ALAS_SSO_CONFIG && window.ALAS_SSO_CONFIG.launcherUrl) || 'https://launcher-oficial-alas.vercel.app'; }
   var API = window.InventarioAPI;
 
   /* ── Modo embebido (apartado Inventario dentro de la app Recepción) ──
@@ -15,7 +16,7 @@
   var EMBED = new URLSearchParams(location.search).get('embed')==='1' && window.parent!==window;
   if(EMBED) document.documentElement.classList.add('inv-embedded');
   function toParent(msg){ if(!EMBED) return; msg.source='alas-inventario'; try{ window.parent.postMessage(msg, location.origin); }catch(e){} }
-  function goLauncher(){ try{ (EMBED?window.top:window).location.replace(LAUNCHER_URL); }catch(e){ window.location.replace(LAUNCHER_URL); } }
+  function goLauncher(){ try{ (EMBED?window.top:window).location.replace(launcherUrl()); }catch(e){ window.location.replace(launcherUrl()); } }
 
   var SECTOR_CARDS = [
     { key:'ALMACENAMIENTO-DEPOSITO', label:'Depósito',       icon:'warehouse' },
@@ -562,7 +563,7 @@
   function installDemoSession(){
     window.AlasAuthClient={ isAuthenticated:true, user:{ name:'Vista Local', role:'operador' },
       getCurrentUser:function(){ return 'Vista Local'; }, getRole:function(){ return 'operador'; },
-      hasPermission:function(){ return true; }, logout:function(){ window.location.replace(LAUNCHER_URL); } };
+      hasPermission:function(){ return true; }, logout:function(){ window.location.replace(launcherUrl()); } };
     console.info('[Inventario] localhost → sesión demo de previsualización (sin SSO).');
   }
 

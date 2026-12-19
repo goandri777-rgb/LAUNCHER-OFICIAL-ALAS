@@ -9,7 +9,9 @@
 (function () {
   'use strict';
 
-  var LAUNCHER_URL = (window.ALAS_SSO_CONFIG || {}).launcherUrl || 'https://launcher-oficial-alas.vercel.app';
+  function launcherUrl() {
+    return (window.Alas && window.Alas.launcherUrl && window.Alas.launcherUrl()) || (window.ALAS_SSO_CONFIG || {}).launcherUrl || 'https://launcher-oficial-alas.vercel.app';
+  }
 
   /* Roles del launcher → etiqueta visible */
   var ROLE_LABELS = {
@@ -29,7 +31,7 @@
     if (window.AlasAuthClient && typeof window.AlasAuthClient.logout === 'function') {
       window.AlasAuthClient.logout();
     } else {
-      window.location.replace(LAUNCHER_URL);
+      window.location.replace(launcherUrl());
     }
   }
 

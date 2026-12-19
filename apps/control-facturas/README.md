@@ -3,7 +3,7 @@
 App estática (Vercel, `outputDirectory: "."`). Clave del launcher: `control-facturas`.
 
 ## Sesión y datos
-- Se entra **solo desde el launcher** (`https://launcher-oficial-alas.vercel.app`). No hay login propio.
+- Se entra **solo desde el launcher** (`https://launcher-tawny.vercel.app` o `https://launcher-oficial-alas.vercel.app`, ver `data-launcher` en `index.html`). No hay login propio.
 - `alas-client.js` (servido por alas-api) toma el token, lo renueva y expone `window.Alas.db`
   (subconjunto de supabase-js) y `window.AlasAuthClient`.
 - `db-api.js` arma `window.TableroDB` sobre `Alas.db`. Base: D1 `alas-facturas`

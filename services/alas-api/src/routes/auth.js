@@ -1,5 +1,5 @@
 import { HttpError, json, readJson, clientIp, bool } from '../lib/http.js'
-import { verifyPassword, hashPassword, DUMMY_HASH } from '../lib/crypto.js'
+import { verifyPassword, hashPassword, isBcryptHash, DUMMY_HASH } from '../lib/crypto.js'
 import { checkPassword } from './admin.js'
 import { createSession, requireUser, publicUser, logAction, nowIso, AUTH_USER_COLS } from '../lib/auth.js'
 import { invalidateSession, invalidateUser } from '../lib/auth-cache.js'
@@ -49,8 +49,24 @@ export async function login(request, env) {
     env.DB.prepare('UPDATE users SET last_login = ? WHERE id = ?').bind(at, user.id),
     env.DB.prepare("INSERT INTO access_logs (user_id, action, ip, created_at) VALUES (?, 'login', ?, ?)").bind(user.id, ip, at),
   ])
+  const mustChange = isBcryptHash(user.password_hash) && await upgradeBcrypt(env, user, password) ? 0 : user.must_change_password
   const session = await createSession(env, user, request)
-  return json(200, { ok: true, ...session, profile: publicUser({ ...user, last_login: at }) })
+  return json(200, { ok: true, ...session, profile: publicUser({ ...user, last_login: at, must_change_password: mustChange }) })
+}
+
+// Entró con la contraseña del launcher viejo (bcrypt): se re-guarda en PBKDF2 y ya no
+// hace falta cambiarla (la clave provisoria quedó reemplazada). Si falla, el login
+// sigue igual (el bcrypt sigue sirviendo y se reintenta en el próximo ingreso).
+// WHERE password_hash = anterior: no pisa un cambio de clave hecho en paralelo.
+async function upgradeBcrypt(env, user, password) {
+  try {
+    const r = await env.DB.prepare('UPDATE users SET password_hash = ?, must_change_password = 0, updated_at = ? WHERE id = ? AND password_hash = ?')
+      .bind(await hashPassword(password), nowIso(), user.id, user.password_hash).run()
+    return (r?.meta?.changes ?? 0) > 0
+  } catch {
+    console.error('[auth] no se pudo actualizar el formato de la contraseña')
+    return false
+  }
 }
 
 export async function logout(request, env) {

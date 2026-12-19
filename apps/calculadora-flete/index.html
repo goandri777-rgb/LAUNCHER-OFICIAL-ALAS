@@ -8,7 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="alas-loader.css">
 <script src="alas-sso-config.js"></script>
-<script src="https://alas-api.vercel.app/client/alas-client.js" data-module="flete" data-launcher="https://launcher-oficial-alas.vercel.app"></script>
+<script src="https://alas-api.vercel.app/client/alas-client.js" data-module="flete" data-launcher="https://launcher-tawny.vercel.app,https://launcher-oficial-alas.vercel.app"></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
 <script>/* 60 fps: los escalonados GSAP de filas animan como mucho las primeras 16 (las visibles) */window._capRows=function(x,n){var a=typeof x==='string'?document.querySelectorAll(x):x;return Array.prototype.slice.call(a||[],0,n||16)};</script>
 <script>
@@ -6011,7 +6011,7 @@ async function initApp(){
   const ready=await Promise.allSettled([loadData(),waitForAlasAuth()]);
   const ssoUser=ready[1].status==='fulfilled'?ready[1].value:null;
   if(!ssoUser){
-    if(window.parent===window)window.location.replace((window.ALAS_SSO_CONFIG||{}).launcherUrl);
+    if(window.parent===window)window.location.replace((window.Alas && window.Alas.launcherUrl && window.Alas.launcherUrl())||(window.ALAS_SSO_CONFIG||{}).launcherUrl);
     return;
   }
   if(ready[0].status==='rejected'){
@@ -6221,7 +6221,7 @@ function showSaveAnim(text){
   ALASTransition.init({ root: '#alas-root' });
   setTimeout(function(){
     if(!window._alasEntered&&window.parent===window){
-      window.location.replace((window.ALAS_SSO_CONFIG||{}).launcherUrl);
+      window.location.replace((window.Alas && window.Alas.launcherUrl && window.Alas.launcherUrl())||(window.ALAS_SSO_CONFIG||{}).launcherUrl);
     }
   },15000);
 </script>

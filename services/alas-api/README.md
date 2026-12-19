@@ -51,11 +51,12 @@ Cada módulo carga un solo script y usa `Alas.db` igual que antes usaba `sb` de 
 
 ```html
 <script src="https://alas-api.alas-api.workers.dev/client/alas-client.js"
-        data-module="flete" data-launcher="https://launcher-oficial-alas.vercel.app"></script>
+        data-module="flete" data-launcher="https://launcher-tawny.vercel.app,https://launcher-oficial-alas.vercel.app"></script>
 <script> const sb = Alas.db; /* sb.from(tabla).select().eq()... */ </script>
 ```
 
 - **Sesión**: toma `?alas_token=` del launcher, lo verifica, lo renueva antes de que venza (`/sso/refresh`) y, si venció, se lo pide al launcher por `postMessage` (el launcher solo responde al iframe de ese módulo y a su dominio).
+- **Launcher**: `data-launcher` admite varios orígenes (comas o espacios). Dentro del iframe solo se aceptan mensajes del padre si su origen está en la lista, y el pedido de token solo se entrega a esos orígenes. `Alas.launcherUrl()` da la dirección para volver: el launcher que abrió el módulo o, si no se sabe, el último usado en ese navegador, y si no `DEFAULT_LAUNCHER` de [src/client/alas-client.js](src/client/alas-client.js) (hoy `launcher-oficial-alas`, que funciona antes y después del corte de `launcher-tawny`).
 - **Datos**: `POST /data/<módulo>/<tabla>` con el token del módulo. Solo tablas listadas en [src/data/registry.js](src/data/registry.js); columnas validadas contra el esquema real; valores siempre como parámetros. Quitar el permiso o bloquear al usuario corta el acceso al instante.
 - **CORS**: las rutas `/data/<módulo>` aceptan el dominio cargado como URL del módulo en el panel admin.
 - **Soportado**: `select/insert/update/upsert/delete`, `eq neq gt gte lt lte like ilike is in not(is null) or match`, `order`, `limit`, `range`, `single`, `maybeSingle`. No hay `rpc` ni tiempo real.
@@ -86,6 +87,8 @@ usuario ya existe, lo vuelve admin y le cambia la contraseña.
 
 ## Orígenes permitidos (CORS)
 
-`ALLOWED_ORIGINS` en `wrangler.jsonc`. Al publicar cada módulo nuevo en Vercel,
+`ALLOWED_ORIGINS` en `wrangler.jsonc` (en Vercel, la variable del proyecto). Tiene que
+incluir los dos dominios del launcher: `launcher-tawny.vercel.app` y
+`launcher-oficial-alas.vercel.app`. Al publicar cada módulo nuevo en Vercel,
 agregar su dominio y volver a desplegar. `/sso/verify` acepta cualquier origen
 porque solo confirma tokens firmados.

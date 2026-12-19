@@ -1,4 +1,4 @@
-// Hash de contraseñas (PBKDF2-SHA256) y firma HMAC de tokens, solo con WebCrypto.
+// Hash de contraseñas (PBKDF2-SHA256; verifica además bcrypt importado) y firma HMAC de tokens, con WebCrypto.
 
 const enc = new TextEncoder()
 const dec = new TextDecoder()
@@ -39,7 +39,29 @@ export async function hashPassword(password) {
   return `pbkdf2_sha256$${PBKDF2_ITERATIONS}$${toBase64Url(salt)}$${toBase64Url(hash)}`
 }
 
+// bcrypt del launcher viejo (Supabase Auth, auth.users.encrypted_password), importado
+// con scripts/importar-claves-bcrypt.mjs para que cada usuario siga entrando con su
+// contraseña de siempre. Formato estricto: $2a$/$2b$/$2y$, costo 04-14, 22+31 caracteres.
+// Costo máximo 14: Supabase usa 10; uno mayor dejaría colgado el login.
+export const BCRYPT_RX = /^\$2[aby]\$(0[4-9]|1[0-4])\$[./A-Za-z0-9]{53}$/
+export const isBcryptHash = (stored) => typeof stored === 'string' && BCRYPT_RX.test(stored)
+
+// bcryptjs (JS puro) se carga solo la primera vez que aparece un hash bcrypt.
+let bcryptLib = null
+const loadBcrypt = () => (bcryptLib ??= import('bcryptjs').then(m => m.default ?? m))
+
+async function verifyBcrypt(password, stored) {
+  if (!isBcryptHash(stored)) return false
+  const bcrypt = await loadBcrypt()
+  // bcrypt.hash con el hash guardado como sal (sus primeros 29 caracteres) recalcula el
+  // hash completo; la comparación es en tiempo constante, igual que con PBKDF2.
+  const computed = await bcrypt.hash(password, stored.slice(0, 29))
+  return timingSafeEqual(enc.encode(computed), enc.encode(stored))
+}
+
+// true si la contraseña coincide. Acepta el formato propio (PBKDF2) y bcrypt (ver arriba).
 export async function verifyPassword(password, stored) {
+  if (typeof stored === 'string' && stored.startsWith('$2')) return verifyBcrypt(password, stored)
   const parts = String(stored || '').split('$')
   if (parts.length !== 4 || parts[0] !== 'pbkdf2_sha256') return false
   const iterations = Number(parts[1])

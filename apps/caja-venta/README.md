@@ -7,7 +7,7 @@ App web para importar pedidos desde Excel, ver el dashboard operativo y administ
 - Frontend estático: `index.html`, `views/`, `js/`, `css/`, `assets/` y `vendor/` (deploy en Vercel).
 - Sesión y datos: `alas-client.js`, servido por alas-api (Cloudflare Worker), se carga en cada vista antes del código de la app:
   ```html
-  <script src="https://alas-api.alas-api.workers.dev/client/alas-client.js" data-module="pedidos" data-launcher="https://launcher-oficial-alas.vercel.app"></script>
+  <script src="https://alas-api.alas-api.workers.dev/client/alas-client.js" data-module="pedidos" data-launcher="https://launcher-tawny.vercel.app,https://launcher-oficial-alas.vercel.app"></script>
   ```
   Toma el token del launcher, lo renueva y expone `window.Alas` y `window.AlasAuthClient`.
 - Base de datos: Cloudflare D1 `alas-caja` (binding `DB_CAJA`).

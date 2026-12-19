@@ -95,6 +95,8 @@ export interface AlasGlobal {
   db: AlasDb;
   user(): AlasPayload | null;
   token(): Promise<string | null>;
+  /** Launcher para volver o redirigir (el que abrió el módulo, si se sabe). */
+  launcherUrl?(): string;
   logout(): void;
 }
 
