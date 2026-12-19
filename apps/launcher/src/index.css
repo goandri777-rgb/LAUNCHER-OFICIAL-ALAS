@@ -1032,8 +1032,10 @@ body::before {
   user-select: none;
 }
 
-/* Resplandor blanco que cruza el centro cada 7 s. Recortado al círculo y
-   encima del texto; solo transform y opacity (compositor). */
+/* Resplandor blanco que cruza el centro cada 6 s. Recortado al círculo y
+   encima del texto; solo transform y opacity (compositor). El cruce va al
+   principio del ciclo: al volver a Inicio la animación arranca de cero y el
+   destello se ve enseguida, en vez de esperar la pausa que quedó a medias. */
 .alas-wheel-hub-shine {
   position: absolute;
   inset: 0;
@@ -1052,14 +1054,15 @@ body::before {
   background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.58) 50%, rgba(255,255,255,0) 100%);
   opacity: 0;
   transform: translateX(-160%) rotate(25deg);
-  animation: alas-hub-sheen 7s ease-in-out infinite;
+  animation: alas-hub-sheen 6s ease-in-out 0.4s infinite;
 }
 @keyframes alas-hub-sheen {
-  0%, 72%   { opacity: 0; transform: translateX(-160%) rotate(25deg); }
-  80%       { opacity: 1; }
-  92%, 100% { opacity: 0; transform: translateX(270%) rotate(25deg); }
+  0%        { opacity: 0; transform: translateX(-160%) rotate(25deg); }
+  9%        { opacity: 1; }
+  23%, 100% { opacity: 0; transform: translateX(270%) rotate(25deg); }
 }
-[data-workspace-active="false"] .alas-wheel-hub-shine > i { animation-play-state: paused; }
+/* Con un módulo a la vista no corre; al volver a Inicio empieza de nuevo. */
+[data-workspace-active="false"] .alas-wheel-hub-shine > i { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .alas-wheel-hub-shine { display: none; }
 }
