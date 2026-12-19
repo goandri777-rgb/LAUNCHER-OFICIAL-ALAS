@@ -1104,6 +1104,7 @@ export default function Launcher() {
                     aria-busy={isBusy || undefined}
                     className={`launcher-workspace-tab${isActive ? ' is-active' : ''}`}
                     data-tip={`${tab.title}${statusText}`}
+                    data-tip-tone={tab.status === 'error' ? 'danger' : 'neutral'}
                     data-tip-sub="Arrastrá para mover · Rueda del mouse para cerrar"
                     data-tip-placement="bottom"
                     draggable={false}
@@ -1151,6 +1152,7 @@ export default function Launcher() {
             type="button"
             className="launcher-workspace-new"
             data-tip="Abrir otro módulo"
+            data-tip-tone="brand"
             data-tip-placement="bottom"
             aria-label="Elegir otro módulo"
             onClick={handleChooseModule}

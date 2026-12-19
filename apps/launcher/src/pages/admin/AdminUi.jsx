@@ -72,10 +72,14 @@ export function Th({ children, right }) {
   )
 }
 
+// El tooltip toma el color de la acción: rojo si borra o bloquea, verde si activa.
+const TIP_TONE = { danger: 'danger', success: 'success' }
+
 export function IconBtn({ title, onClick, icon: Icon, variant = 'default', disabled = false }) {
   return (
     <button type="button" className="admin-icon-btn" data-variant={variant}
-      data-tip={title} aria-label={title} onClick={onClick} disabled={disabled}
+      data-tip={title} data-tip-tone={disabled ? 'neutral' : TIP_TONE[variant] || 'neutral'}
+      aria-label={title} onClick={onClick} disabled={disabled}
     >
       <Icon style={{ width: 16, height: 16 }} />
     </button>

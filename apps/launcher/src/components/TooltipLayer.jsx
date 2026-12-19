@@ -5,6 +5,10 @@ import { useEffect } from 'react'
  *
  * Cualquier elemento con data-tip="Texto" lo muestra (data-tip-sub agrega una
  * segunda línea tenue; data-tip-placement elige top | bottom | left | right).
+ * data-tip-tone le da el color de la acción, como en Caja Venta:
+ *   neutral (por defecto, sobrio) · brand (abrir/crear) · success (activar,
+ *   confirmar) · danger (eliminar, bloquear) · warning (pausar, advertir).
+ * Píldora con flecha que apunta al elemento y entrada con un rebote corto.
  * Se monta una vez: escucha eventos delegados, posiciona con transform y anima
  * con WAAPI (compositor). En reposo no corre nada.
  *
@@ -17,13 +21,15 @@ import { useEffect } from 'react'
 const SHOW_DELAY = 420
 const WARM_WINDOW = 360
 const HIDE_GRACE = 70
-const GAP = 8
+const GAP = 10
 const MARGIN = 8
 const GLIDE_MAX = 420
 const EASE_OUT = 'cubic-bezier(0.16, 1, 0.3, 1)'
 const EASE_IN = 'cubic-bezier(0.4, 0, 1, 1)'
 
-const OFFSETS = { top: [0, 5], bottom: [0, -5], left: [5, 0], right: [-5, 0] }
+const OFFSETS = { top: [0, 6], bottom: [0, -6], left: [6, 0], right: [-6, 0] }
+const TONES = new Set(['neutral', 'brand', 'success', 'danger', 'warning'])
+const ARROW_PAD = 14
 const ORIGINS = { top: '50% 100%', bottom: '50% 0%', left: '100% 50%', right: '0% 50%' }
 
 export default function TooltipLayer() {
@@ -32,11 +38,11 @@ export default function TooltipLayer() {
     root.className = 'alas-tip'
     root.id = 'alas-tip'
     root.setAttribute('role', 'tooltip')
-    root.innerHTML = '<div class="alas-tip__box"><div class="alas-tip__title"></div><div class="alas-tip__sub"></div></div>'
+    root.innerHTML = '<div class="alas-tip__box"><span class="alas-tip__arrow" aria-hidden="true"></span><div class="alas-tip__title"></div><div class="alas-tip__sub"></div></div>'
     document.body.appendChild(root)
     const box = root.firstChild
-    const titleEl = box.firstChild
-    const subEl = box.lastChild
+    const titleEl = box.children[1]
+    const subEl = box.children[2]
     const reduceQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
 
     let anchor = null          // elemento cuyo tooltip está visible (o por mostrarse)
@@ -65,8 +71,12 @@ export default function TooltipLayer() {
     }
 
     const fill = (el) => {
+      const sub = el.getAttribute('data-tip-sub') || ''
+      const tone = el.getAttribute('data-tip-tone')
       titleEl.textContent = el.getAttribute('data-tip') || ''
-      subEl.textContent = el.getAttribute('data-tip-sub') || ''
+      subEl.textContent = sub
+      root.dataset.tone = TONES.has(tone) ? tone : 'neutral'
+      root.toggleAttribute('data-multiline', Boolean(sub))
     }
 
     const measure = (el) => {
@@ -92,12 +102,21 @@ export default function TooltipLayer() {
       }
       x = Math.round(Math.min(Math.max(x, MARGIN), vw - w - MARGIN))
       y = Math.round(Math.min(Math.max(y, MARGIN), vh - h - MARGIN))
-      return { x, y, side }
+      // La flecha apunta al centro del elemento aunque la caja se haya corrido
+      // para no salirse de la pantalla.
+      const arrow = side === 'top' || side === 'bottom'
+        ? Math.min(Math.max(r.left + r.width / 2 - x, ARROW_PAD), w - ARROW_PAD)
+        : Math.min(Math.max(r.top + r.height / 2 - y, ARROW_PAD * 0.7), h - ARROW_PAD * 0.7)
+      return { x, y, side, arrow: Math.round(arrow) }
     }
 
     const setPos = (p) => {
       root.style.transform = `translate3d(${p.x}px, ${p.y}px, 0)`
-      box.style.transformOrigin = ORIGINS[p.side]
+      root.dataset.side = p.side
+      root.style.setProperty('--alas-tip-arrow', `${p.arrow}px`)
+      box.style.transformOrigin = p.side === 'top' || p.side === 'bottom'
+        ? `${p.arrow}px ${p.side === 'top' ? '100%' : '0%'}`
+        : ORIGINS[p.side]
       pos = p
     }
 
@@ -142,11 +161,18 @@ export default function TooltipLayer() {
       boxAnim = box.animate(
         reduce
           ? [{ opacity: 0 }, { opacity: 1 }]
-          : [
-              { opacity: 0, transform: `translate3d(${dx}px, ${dy}px, 0) scale(0.96)` },
-              { opacity: 1, transform: 'none' },
-            ],
-        { duration: reduce ? 90 : warm ? 130 : 190, easing: EASE_OUT },
+          : warm
+            ? [
+                { opacity: 0, transform: `translate3d(${dx * 0.5}px, ${dy * 0.5}px, 0) scale(0.97)` },
+                { opacity: 1, transform: 'none' },
+              ]
+            // Primera aparición: rebote corto (como Caja Venta), sin exagerar.
+            : [
+                { opacity: 0, transform: `translate3d(${dx}px, ${dy}px, 0) scale(0.86)`, easing: EASE_OUT },
+                { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1.04)', offset: 0.6, easing: 'ease-in-out' },
+                { opacity: 1, transform: 'none' },
+              ],
+        { duration: reduce ? 90 : warm ? 140 : 300, easing: warm ? EASE_OUT : 'linear' },
       )
     }
 

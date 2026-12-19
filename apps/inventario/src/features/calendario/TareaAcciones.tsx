@@ -36,7 +36,7 @@ export function TareaAcciones({ tarea, size, onTerminada, onNoTerminada }: Props
 
   return (
     <div className={cn('flex items-center', lg ? 'flex-1 gap-2' : 'gap-1.5')} onClick={(e) => e.stopPropagation()}>
-      <Tip label={hecha ? 'Terminada' : 'Terminado'} hint={hecha ? 'Clic para volver a pendiente' : 'Marcar la tarea como hecha'} disabled={lg}>
+      <Tip tone="success" label={hecha ? 'Terminada' : 'Terminado'} hint={hecha ? 'Clic para volver a pendiente' : 'Marcar la tarea como hecha'} disabled={lg}>
         <button
           type="button"
           aria-pressed={hecha}
@@ -54,7 +54,7 @@ export function TareaAcciones({ tarea, size, onTerminada, onNoTerminada }: Props
         </button>
       </Tip>
 
-      <Tip label="No terminado" hint={`Pasa al ${manana}`} disabled={lg}>
+      <Tip tone="danger" label="No terminado" hint={`Pasa al ${manana}`} disabled={lg}>
         <button
           type="button"
           aria-label={`${tarea.titulo}: no terminada, pasar al ${manana}`}
@@ -72,8 +72,12 @@ export function TareaAcciones({ tarea, size, onTerminada, onNoTerminada }: Props
   );
 }
 
+/* Mismos tonos que los tooltips del launcher y de Caja Venta. */
+const TIP_BG = { success: '#16A34A', danger: '#DC2626' } as const;
+const TIP_GLOW = { success: 'rgba(22,163,74,0.36)', danger: 'rgba(220,38,38,0.36)' } as const;
+
 /** Tooltip propio: en portal (la fila recorta lo que sobresale), con flecha. */
-function Tip({ label, hint, disabled, children }: { label: string; hint: string; disabled?: boolean; children: React.ReactElement }) {
+function Tip({ label, hint, tone, disabled, children }: { label: string; hint: string; tone: keyof typeof TIP_BG; disabled?: boolean; children: React.ReactElement }) {
   const [rect, setRect] = useState<DOMRect | null>(null);
   const wrap = useRef<HTMLSpanElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
@@ -84,7 +88,7 @@ function Tip({ label, hint, disabled, children }: { label: string; hint: string;
     setRect(el.getBoundingClientRect());
     requestAnimationFrame(() => {
       if (tipRef.current && !reduceMotion()) {
-        gsap.fromTo(tipRef.current, { opacity: 0, y: 4 }, { opacity: 1, y: 0, duration: 0.16, ease: 'power2.out' });
+        gsap.fromTo(tipRef.current, { opacity: 0, y: 6, scale: 0.86 }, { opacity: 1, y: 0, scale: 1, duration: 0.3, ease: 'back.out(2.4)' });
       }
     });
   };
@@ -104,16 +108,18 @@ function Tip({ label, hint, disabled, children }: { label: string; hint: string;
           role="tooltip"
           style={{
             position: 'fixed', left, width: W, zIndex: 2147483000, pointerEvents: 'none',
+            background: TIP_BG[tone], boxShadow: `0 8px 22px -6px ${TIP_GLOW[tone]}, 0 2px 6px rgba(3,22,35,0.14)`,
+            transformOrigin: `${arrowLeft}px ${above ? '100%' : '0%'}`,
             ...(above ? { bottom: window.innerHeight - rect.top + 9 } : { top: rect.bottom + 9 }),
           }}
-          className="rounded-xl bg-[#0f2440] px-3 py-2 text-center text-white shadow-[0_12px_30px_rgba(15,36,64,0.35)]"
+          className="rounded-xl px-3.5 py-2 text-center text-white"
         >
           <div className="text-xs font-extrabold leading-tight">{label}</div>
-          <div className="mt-0.5 text-[10.5px] font-semibold leading-tight text-white/70">{hint}</div>
+          <div className="mt-0.5 text-[10.5px] font-medium leading-tight text-white/85">{hint}</div>
           <span
             aria-hidden
-            style={{ left: arrowLeft - 5, ...(above ? { bottom: -5 } : { top: -5 }) }}
-            className="absolute h-2.5 w-2.5 rotate-45 bg-[#0f2440]"
+            style={{ left: arrowLeft - 5, background: TIP_BG[tone], ...(above ? { bottom: -4 } : { top: -4 }) }}
+            className="absolute h-2.5 w-2.5 rotate-45 rounded-[2px]"
           />
         </div>,
         document.body,

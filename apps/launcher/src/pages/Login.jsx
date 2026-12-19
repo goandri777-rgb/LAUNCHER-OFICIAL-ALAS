@@ -307,7 +307,7 @@ export default function Login() {
                   {/* Botón para olvidar usuario */}
                   <button
                     onClick={(e) => handleRemoveUser(e, u.username)}
-                    data-tip="Olvidar cuenta" aria-label="Olvidar cuenta"
+                    data-tip="Olvidar cuenta" data-tip-tone="danger" aria-label="Olvidar cuenta"
                     style={{
                       position: 'absolute', top: -4, right: -4,
                       background: '#ffffff', border: '1px solid rgba(239, 68, 68, 0.15)',

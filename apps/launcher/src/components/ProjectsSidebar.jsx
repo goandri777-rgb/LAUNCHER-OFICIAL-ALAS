@@ -271,7 +271,7 @@ export default function ProjectsSidebar({
                     <Settings2 aria-hidden /> Admin
                   </Link>
                 )}
-                <button type="button" onClick={openPasswordDialog} title="Cambiar mi contraseña">
+                <button type="button" onClick={openPasswordDialog} data-tip="Cambiar mi contraseña">
                   <KeyRound aria-hidden /> Clave
                 </button>
                 <button type="button" onClick={onSignOut}>
@@ -339,6 +339,7 @@ export default function ProjectsSidebar({
                                 }}
                                 aria-label={`Eliminar ${project.name}`}
                                 data-tip="Eliminar proyecto"
+                                data-tip-tone="danger"
                               >
                                 <X aria-hidden />
                               </button>
