@@ -1,5 +1,5 @@
-// API del módulo: alas-api (Cloudflare Workers + D1), montada en /m/monitoreo-pedidos.
+// API del módulo: alas-api (Vercel + Supabase), montada en /m/monitoreo-pedidos.
 window.ALAS_MP_CONFIG = {
-  apiBaseUrl: 'https://alas-api.alas-api.workers.dev/m/monitoreo-pedidos',
+  apiBaseUrl: 'https://alas-api.vercel.app/m/monitoreo-pedidos',
   launcherUrl: 'https://launcher-oficial-alas.vercel.app',
 };
