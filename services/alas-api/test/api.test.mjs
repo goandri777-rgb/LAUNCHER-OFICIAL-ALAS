@@ -68,7 +68,7 @@ test('flujo completo: crear usuario, permiso, abrir módulo, SSO, bloqueo', asyn
   const userId = created.data.id
   assert.equal((await api('POST', '/admin/users', { token: admin, body: { username, password, role: 'operador' } })).status, 409)
   assert.equal((await api('POST', '/admin/users', { token: admin, body: { username: 'A B', password, role: 'operador' } })).status, 400)
-  assert.equal((await api('POST', '/admin/users', { token: admin, body: { username: 'x-' + run, password: 'corta', role: 'operador' } })).status, 400)
+  assert.equal((await api('POST', '/admin/users', { token: admin, body: { username: 'x-' + run, password: 'abc', role: 'operador' } })).status, 400)
 
   const mods = await api('GET', '/admin/modules', { token: admin })
   const flete = mods.data.data.find(m => m.key === 'flete')
@@ -191,7 +191,7 @@ test('cambio de contraseña por el propio usuario', async () => {
   const wrong = await api('POST', '/auth/password', { token: t1, body: { current_password: 'otra-cosa-1', new_password: 'nueva-clave-99' } })
   assert.equal(wrong.status, 400)
   assert.match(wrong.data.reason, /actual/)
-  assert.equal((await api('POST', '/auth/password', { token: t1, body: { current_password: temp, new_password: 'corta' } })).status, 400)
+  assert.equal((await api('POST', '/auth/password', { token: t1, body: { current_password: temp, new_password: 'abc' } })).status, 400)
   assert.equal((await api('POST', '/auth/password', { token: t1, body: { current_password: temp, new_password: temp } })).status, 400)
   assert.equal((await api('POST', '/auth/password', { token: t1, body: { current_password: temp, new_password: `x-${username}-1` } })).status, 400)
 

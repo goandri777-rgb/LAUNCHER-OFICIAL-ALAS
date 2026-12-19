@@ -7,7 +7,7 @@ import { useAuth } from '../lib/AuthContext'
 // - Desde el menú: se puede cerrar.
 // - Con clave provisoria (must_change_password): no se cierra; solo cambiarla o salir.
 const EASE = [0.16, 1, 0.3, 1]
-const MIN = 8
+const MIN = 4
 const T = {
   brand: '#0B5F8D', brandDark: '#08486A',
   border: 'rgba(226,232,240,0.9)', borderFocus: 'rgba(11,95,141,0.40)',

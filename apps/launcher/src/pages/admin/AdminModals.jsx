@@ -6,7 +6,7 @@ import { getModuleIcon } from '../../data/icons'
 import { C, EASE, SPRING, ROLES, normalizeUsernameInput } from '../AdminPanel.styles'
 import { Overlay, ModalCard, ModalHead, ModalBody, Field, Input, PrimaryBtn, GhostBtn, ErrorNote, RolePill, StatusPill, Avatar } from './AdminUi'
 
-const MIN_PASSWORD = 8
+const MIN_PASSWORD = 4
 const userStatusOf = u => u.is_blocked ? 'blocked' : u.is_active ? 'active' : 'inactive'
 
 function UserStrip({ user }) {

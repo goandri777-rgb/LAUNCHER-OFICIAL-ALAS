@@ -14,7 +14,7 @@ function normalizeUsername(value) {
 }
 export function checkPassword(value) {
   const p = String(value ?? '')
-  if (p.length < 8 || p.length > 128) throw new HttpError(400, 'La contraseña debe tener entre 8 y 128 caracteres')
+  if (p.length < 4 || p.length > 128) throw new HttpError(400, 'La contraseña debe tener entre 4 y 128 caracteres')
   return p
 }
 function checkRole(value) {
