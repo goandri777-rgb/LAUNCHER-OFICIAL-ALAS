@@ -1,0 +1,181 @@
+{
+  "_descripcion": "Plan de la copia final Supabase viejos (launcher-tawny, SOLO LECTURA por REST con clave anon) -> Supabase nuevo (un schema por modulo). Lo usa scripts/copiar-supabase-viejo.mjs. Sin claves: van en supabase-anon.json (no versionado) como { \"<ref>\": \"<anon key>\" }.",
+  "destino_ref": "ejoaxguhowdjijdhylan",
+  "reglas": {
+    "fechas_a_iso_utc": true,
+    "hora_hhmm": [
+      "hora",
+      "ingreso",
+      "salida"
+    ],
+    "tamano_pagina": 1000
+  },
+  "modulos": {
+    "caja": {
+      "schema": "caja",
+      "fuentes": [
+        {
+          "ref": "bihtbhulcqvlwadatxbk",
+          "app": "cajaventa",
+          "tablas": [
+            "pedidos",
+            "pedido_items",
+            "pedidos_historial",
+            "repartidores",
+            "clientes",
+            "articulos",
+            "auditoria"
+          ]
+        }
+      ]
+    },
+    "flete": {
+      "schema": "flete",
+      "fuentes": [
+        {
+          "ref": "wooihkyzpexxqkwwnylt",
+          "app": "Calculadora de flete",
+          "tablas": [
+            "transportistas",
+            "camiones",
+            "repartos",
+            {
+              "origen": "repartidores",
+              "omitir": [
+                "foto_url"
+              ]
+            },
+            "fact_facturas",
+            "fact_audit",
+            "fact_reporte"
+          ]
+        }
+      ],
+      "_nota": "flete.clientes y flete.servicios_catalogo no estan en el Supabase viejo (clientes salen de clientes.json / seed; servicios_catalogo cae a localStorage en la app vieja): no se tocan."
+    },
+    "facturas": {
+      "schema": "facturas",
+      "fuentes": [
+        {
+          "ref": "peusrhpqatobkjwwgmub",
+          "app": "Control de facturas",
+          "tablas": [
+            "tablero_snapshot",
+            "feriados",
+            "registro_entregas"
+          ]
+        }
+      ]
+    },
+    "calendario": {
+      "schema": "calendario",
+      "fuentes": [
+        {
+          "ref": "fdcumrdbnrjpbfbrxqiw",
+          "app": "Calendario tareas Alas / Inventario (incidencias, acuses, tareas)",
+          "tablas": [
+            "incident_reasons",
+            "incident_statuses",
+            "roles",
+            "permissions",
+            "role_permissions",
+            "users",
+            "suppliers",
+            "products",
+            "warehouses",
+            "incidents",
+            "incident_items",
+            "incident_status_history",
+            "incident_comments",
+            "incident_evidences",
+            "incident_assignments",
+            "incident_resolutions",
+            "audit_logs",
+            "clientes",
+            "articulos",
+            "repartidores",
+            "acuses",
+            "acuse_detalle",
+            "acuse_historial",
+            "acuse_log",
+            "tareas"
+          ]
+        },
+        {
+          "ref": "ztzmhkjvfoutoprtttha",
+          "app": "Inventario (mercaderias, usos internos, inventarios)",
+          "tablas": [
+            "mercaderias",
+            "casos_ceco",
+            "usos_internos",
+            "uso_items",
+            "uso_auditoria",
+            "inventarios",
+            "inventario_items"
+          ]
+        }
+      ],
+      "calculadas": {
+        "incident_counters": "INSERT INTO calendario.incident_counters (year, last_number) SELECT CAST(substr(incident_number, 5, 4) AS bigint), MAX(CAST(substr(incident_number, 10) AS bigint)) FROM calendario.incidents WHERE incident_number ~ '^INC-[0-9]{4}-[0-9]+$' GROUP BY 1 ON CONFLICT (year) DO UPDATE SET last_number = EXCLUDED.last_number"
+      }
+    },
+    "otif": {
+      "schema": "otif",
+      "fuentes": [
+        {
+          "ref": "yvwslygebxuiivlzscpq",
+          "app": "productividad_picking (OTIF)",
+          "tablas": [
+            "otif_importaciones",
+            "otif_regiones",
+            "otif_pedidos",
+            "otif_entregas",
+            {
+              "origen": "otif_materiales",
+              "omitir": [
+                "es_produccion"
+              ]
+            },
+            "otif_lineas",
+            "otif_config"
+          ]
+        }
+      ]
+    },
+    "personal": {
+      "schema": "personal",
+      "solo_archivo": true,
+      "_nota": "RLS sin políticas ni GRANT a anon en el proyecto viejo: se exporta desde su SQL Editor y se corre con --archivo.",
+      "fuentes": [
+        {
+          "ref": "fdcumrdbnrjpbfbrxqiw",
+          "app": "Modulo Personal (FOX, vacaciones, horarios, estibadores BG)",
+          "tablas": [
+            "bg_turno",
+            "bg_param",
+            "bg_persona",
+            "bg_jornada",
+            "bg_periodo",
+            "bg_evento",
+            "modulo_estado",
+            "modulo_estado_historial"
+          ]
+        }
+      ]
+    }
+  },
+  "sin_destino": {
+    "fdcumrdbnrjpbfbrxqiw.usuarios": "tabla vieja sin equivalente en calendario (los usuarios estan en core.users)",
+    "fdcumrdbnrjpbfbrxqiw.notifications": "sin equivalente; 0 filas legibles",
+    "ztzmhkjvfoutoprtttha.(incidencias duplicadas: users, roles, permissions, role_permissions, incident_*, warehouses)": "copia vieja del esquema de incidencias; la fuente vigente es fdcumrdbnrjpbfbrxqiw",
+    "bihtbhulcqvlwadatxbk.usuarios": "sin equivalente (usuarios en core)",
+    "wooihkyzpexxqkwwnylt.repartidores.foto_url": "columna sin destino en flete.repartidores",
+    "yvwslygebxuiivlzscpq.otif_materiales.es_produccion": "columna sin destino en otif.otif_materiales"
+  },
+  "otra_via": {
+    "personal": "fdcumrdbnrjpbfbrxqiw: modulo_estado, modulo_estado_historial, bg_turno, bg_param, bg_persona, bg_jornada, bg_periodo, bg_evento. RLS sin politicas y sin GRANT a anon (HTTP 401); la app las lee por la Edge Function modulos-datos con service_role. Export desde SQL Editor.",
+    "borrados": "zglcxunmohgtnwhwuhoq: el proyecto no resuelve DNS (pausado o eliminado). Fuente alternativa: D1 alas-borrados con scripts/copiar-d1-a-supabase.mjs, o re-importar Excel.",
+    "mp": "No esta en Supabase: el monitoreo de pedidos viejo usa la D1 de Cloudflare alas-monitoreo-pedidos (worker alas-monitoreo-pedidos-api). Copiar con export D1 / copiar-d1-a-supabase.mjs.",
+    "core": "Launcher viejo xkgumqztscqcwamtimuh (profiles, modules, permissions, access_logs, sidebar_projects): no se copia; anon ve 0 filas por RLS."
+  }
+}
