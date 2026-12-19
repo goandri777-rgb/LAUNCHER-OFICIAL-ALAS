@@ -1,26 +1,23 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import gsap from 'gsap';
 import { Clock, User, GripVertical } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { estadoKey, type Tarea } from './types';
-import {
-  BAR, CHIP, EST_BADGE, EST_ICON, EST_RING, ESTADO_LABEL, MESES_CORTO, NEXT_ESTADO,
-  dateOf, reduceMotion, type EstadoKey,
-} from './estados';
+import { BAR, EST_BADGE, MESES_CORTO, dateOf } from './estados';
+import { TareaAcciones } from './TareaAcciones';
 
 interface Props {
   tarea: Tarea;
   index: number;
   reorderable: boolean;
   onOpen: (t: Tarea) => void;
-  onEstado: (t: Tarea, estado: EstadoKey) => void;
+  onTerminada: (t: Tarea) => void;
+  onNoTerminada: (t: Tarea) => void;
 }
 
 /** Fila compacta para escritorio: una línea, arrastrable por el asa. */
-export function TareaRowDesktop({ tarea, index, reorderable, onOpen, onEstado }: Props) {
+export function TareaRowDesktop({ tarea, index, reorderable, onOpen, onTerminada, onNoTerminada }: Props) {
   const k = estadoKey(tarea.estado);
-  const EstIcon = EST_ICON[k];
   const d = dateOf(tarea.fecha);
 
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
@@ -74,7 +71,7 @@ export function TareaRowDesktop({ tarea, index, reorderable, onOpen, onEstado }:
 
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5 truncate text-sm font-bold text-ink">
-          <span className="truncate">{tarea.titulo}</span>
+          <span className={cn('truncate transition-colors', k === 'hecho' && 'text-ink-3 line-through decoration-ink-3/50')}>{tarea.titulo}</span>
           {tarea.descripcion && (
             <>
               <span className="shrink-0 text-border-strong">·</span>
@@ -94,25 +91,7 @@ export function TareaRowDesktop({ tarea, index, reorderable, onOpen, onEstado }:
         </div>
       </div>
 
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          onEstado(tarea, NEXT_ESTADO[k]);
-          if (reduceMotion()) return;
-          gsap.fromTo(e.currentTarget, { scale: 0.72, transition: 'none' }, { scale: 1, duration: 0.42, ease: 'back.out(3.5)', clearProps: 'transform,transition' });
-          const ic = e.currentTarget.querySelector('svg');
-          if (ic) gsap.fromTo(ic, { rotate: -45, scale: 0.5 }, { rotate: 0, scale: 1, duration: 0.42, ease: 'back.out(4)' });
-        }}
-        title="Clic para cambiar el estado"
-        className={cn(
-          'inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full pl-2.5 pr-3 text-2xs font-extrabold ring-1 transition-transform hover:scale-105 active:scale-95',
-          CHIP[k], EST_RING[k],
-        )}
-      >
-        <EstIcon className="h-3.5 w-3.5" strokeWidth={2.4} />
-        {ESTADO_LABEL[k]}
-      </button>
+      <TareaAcciones tarea={tarea} size="sm" onTerminada={onTerminada} onNoTerminada={onNoTerminada} />
     </div>
   );
 }

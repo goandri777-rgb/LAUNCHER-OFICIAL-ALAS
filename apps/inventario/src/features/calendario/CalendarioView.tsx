@@ -29,7 +29,7 @@ import { estadoKey, DEPOSITOS, type Tarea } from './types';
 import { soloCalendario } from '@/lib/vista';
 import {
   BAR, CHIP, DEP_CORTO, DEP_ICON, ESTADO_LABEL, DIAS, DIAS_CORTO, MESES,
-  fmtDay, isoOf, norm, reduceMotion, todayISO, type EstadoKey,
+  diaSiguiente, fmtDay, fmtDiaNombre, isoOf, norm, reduceMotion, todayISO, type EstadoKey,
 } from './estados';
 
 const EST_FILTERS: { k: string; label: string }[] = [
@@ -49,6 +49,20 @@ const isWeekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6;
 const DAY_PREFIX = 'day:';
 const CHIP_PREFIX = 'chip:';
 const MIN_LIST_LOADER_MS = 350;
+
+/* Última lista vista de cada mes, para mostrarla al instante al volver a
+   abrir el Calendario (sessionStorage: se borra al cerrar la pestaña). La
+   consulta igual corre y actualiza por detrás, sin cartel de carga. */
+const CACHE_PREFIX = 'alas.cal.tareas.v1:';
+function leerCache(key: string): Tarea[] | null {
+  try {
+    const raw = sessionStorage.getItem(CACHE_PREFIX + key);
+    return raw ? (JSON.parse(raw) as Tarea[]) : null;
+  } catch { return null; }
+}
+function guardarCache(key: string, rows: Tarea[]) {
+  try { sessionStorage.setItem(CACHE_PREFIX + key, JSON.stringify(rows)); } catch { /* sin espacio: no pasa nada */ }
+}
 /** Mismo array para los días sin tareas: no rompe el memo de DayCell. */
 const EMPTY_TAREAS: Tarea[] = [];
 
@@ -100,22 +114,48 @@ export function CalendarioView() {
      en el depósito el operario podía volver a cargar algo que ya existía.
      Se traen los tres depósitos en una sola consulta porque el segmentado
      muestra el contador de cada uno; filtrar en el servidor obligaría a tres. */
+  /* Solo se muestra «Cargando tareas» la primera vez que se ve un mes. Las
+     recargas (cambios en vivo, después de guardar) y los meses ya vistos
+     actualizan por detrás: la lista no parpadea. */
+  const shownRange = useRef<string | null>(null);
   useEffect(() => {
     if (cells.length === 0) return;
+    const from = isoOf(cells[0]!);
+    const to = isoOf(cells[cells.length - 1]!);
+    const rangeKey = `${from}_${to}`;
     let alive = true;
     let finishTimer: ReturnType<typeof setTimeout> | undefined;
     const startedAt = performance.now();
-    setLoading(true);
-    listTareas(isoOf(cells[0]!), isoOf(cells[cells.length - 1]!))
+    let quiet = shownRange.current === rangeKey;
+    if (!quiet) {
+      const cached = leerCache(rangeKey);
+      if (cached) {
+        setTareas(cached);
+        setLoadError(null);
+        setLoading(false);
+        shownRange.current = rangeKey;
+        quiet = true;
+      } else {
+        setLoading(true);
+      }
+    }
+    listTareas(from, to)
       .then((res) => {
         if (!alive) return;
+        // Con error y algo ya en pantalla, se deja lo que hay y se avisa.
+        if (res.error && quiet) { toast('No se pudo actualizar la lista. Se muestra la última cargada.', 'err'); return; }
         setTareas(res.rows);
         setLoadError(res.error);
         setLive(res.live);
+        if (!res.error) { shownRange.current = rangeKey; if (res.live) guardarCache(rangeKey, res.rows); }
       })
-      .catch((e: Error) => { if (alive) setLoadError(e.message || 'No se pudieron cargar las tareas.'); })
-      .finally(() => {
+      .catch((e: Error) => {
         if (!alive) return;
+        if (quiet) toast('No se pudo actualizar la lista. Se muestra la última cargada.', 'err');
+        else setLoadError(e.message || 'No se pudieron cargar las tareas.');
+      })
+      .finally(() => {
+        if (!alive || quiet) return;
         const remaining = Math.max(0, MIN_LIST_LOADER_MS - (performance.now() - startedAt));
         finishTimer = setTimeout(() => { if (alive) setLoading(false); }, remaining);
       });
@@ -286,6 +326,30 @@ export function CalendarioView() {
       reload();
     }
   }, [tareas, reload]);
+
+  /** ✓ Terminado: la marca hecha; si ya estaba hecha, vuelve a pendiente. */
+  const terminada = useCallback((t: Tarea) => {
+    void setEstado(t, estadoKey(t.estado) === 'hecho' ? 'pendiente' : 'hecho');
+  }, [setEstado]);
+
+  /** ✗ No terminado: queda pendiente y pasa al día siguiente. */
+  const noTerminada = useCallback(async (t: Tarea) => {
+    const fecha = diaSiguiente(t.fecha);
+    const estado = ESTADO_LABEL.pendiente;
+    flipCapture();
+    setTareas((prev) => prev.map((x) => (x.id === t.id ? { ...x, fecha, estado, orden: null } : x)));
+    if (!reduceMotion()) requestAnimationFrame(() => {
+      const el = gridRef.current?.querySelector(`[data-iso="${fecha}"]`) ?? railRef.current?.querySelector(`[data-iso="${fecha}"]`);
+      if (el) gsap.fromTo(el, { scale: 0.9 }, { scale: 1, duration: 0.4, ease: 'back.out(2.2)' });
+    });
+    try {
+      await updateTarea(t.id, { fecha, estado, orden: null });
+      toast(`No terminada: pasó al ${fmtDiaNombre(fecha)}.`, 'info');
+    } catch (e) {
+      toast((e as Error).message || 'No se pudo pasar la tarea al día siguiente.', 'err');
+      reload();
+    }
+  }, [reload]);
 
   const removeTarea = useCallback(async (t: Tarea) => {
     setTareas((prev) => prev.filter((x) => x.id !== t.id));
@@ -668,6 +732,8 @@ export function CalendarioView() {
                           onOpen={openEdit}
                           onEstado={setEstado}
                           onMenu={setMenuTarea}
+                          onTerminada={terminada}
+                          onNoTerminada={noTerminada}
                         />
                       ))}
                     </ul>
@@ -680,7 +746,8 @@ export function CalendarioView() {
                             index={i}
                             reorderable={reorderEnabled}
                             onOpen={openEdit}
-                            onEstado={setEstado}
+                            onTerminada={terminada}
+                            onNoTerminada={noTerminada}
                           />
                         </div>
                       ))}

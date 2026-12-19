@@ -5,9 +5,10 @@ import { Clock, User, MoreHorizontal, GripVertical } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { estadoKey, type Tarea } from './types';
 import {
-  BAR, CHIP, EST_ICON, ESTADO_LABEL, NEXT_ESTADO, PREV_ESTADO, SOLID,
+  BAR, EST_ICON, ESTADO_LABEL, NEXT_ESTADO, PREV_ESTADO, SOLID,
   dateOf, MESES_CORTO, reduceMotion, type EstadoKey,
 } from './estados';
+import { TareaAcciones } from './TareaAcciones';
 
 /** Desplazamiento mínimo para que el swipe cuente como acción. */
 const SWIPE_TRIGGER = 68;
@@ -24,6 +25,8 @@ interface Props {
   onOpen: (t: Tarea) => void;
   onEstado: (t: Tarea, estado: EstadoKey) => void;
   onMenu: (t: Tarea) => void;
+  onTerminada: (t: Tarea) => void;
+  onNoTerminada: (t: Tarea) => void;
 }
 
 /**
@@ -33,9 +36,8 @@ interface Props {
  * Tres formas de cambiar el estado, porque un gesto nunca puede ser el único
  * camino: tocar el chip, deslizar la tarjeta, o el menú «···».
  */
-export function TareaCardMobile({ tarea, index, showDate, reorderable, onOpen, onEstado, onMenu }: Props) {
+export function TareaCardMobile({ tarea, index, showDate, reorderable, onOpen, onEstado, onMenu, onTerminada, onNoTerminada }: Props) {
   const k = estadoKey(tarea.estado);
-  const EstIcon = EST_ICON[k];
 
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id: tarea.id, disabled: !reorderable });
@@ -167,7 +169,7 @@ export function TareaCardMobile({ tarea, index, showDate, reorderable, onOpen, o
             >
               {index + 1}
             </span>
-            <h3 className="min-w-0 flex-1 text-base font-extrabold leading-snug text-ink line-clamp-3">{tarea.titulo}</h3>
+            <h3 className={cn('min-w-0 flex-1 text-base font-extrabold leading-snug text-ink line-clamp-3', k === 'hecho' && 'text-ink-3 line-through decoration-ink-3/50')}>{tarea.titulo}</h3>
           </div>
 
           {tarea.descripcion && (
@@ -191,20 +193,9 @@ export function TareaCardMobile({ tarea, index, showDate, reorderable, onOpen, o
             )}
           </div>
 
-          {/* Acciones: chip de estado grande + menú */}
+          {/* Acciones: ✓ Terminado, ✗ No terminado (pasa al día siguiente) + menú */}
           <div className="mt-3 flex items-center gap-2">
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); onEstado(tarea, NEXT_ESTADO[k]); }}
-              className={cn(
-                'inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl px-3 text-sm font-extrabold ring-1 active:scale-[0.97] transition-transform',
-                CHIP[k],
-                k === 'pendiente' ? 'ring-amber-300/60' : k === 'en_curso' ? 'ring-blue-300/60' : 'ring-emerald-300/60',
-              )}
-            >
-              <EstIcon className="h-4 w-4" strokeWidth={2.4} />
-              {ESTADO_LABEL[k]}
-            </button>
+            <TareaAcciones tarea={tarea} size="lg" onTerminada={onTerminada} onNoTerminada={onNoTerminada} />
 
             <button
               type="button"

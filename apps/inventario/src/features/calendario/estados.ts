@@ -101,6 +101,19 @@ export const fmtDay = (iso: string) =>
 export const fmtDayShort = (iso: string) =>
   dateOf(iso).toLocaleDateString('es-PY', { weekday: 'short', day: '2-digit', month: 'short' });
 
+/** «No terminado»: el día siguiente a la tarea; si eso ya pasó (tarea
+ *  atrasada), mañana. Así nunca queda reprogramada para un día vencido. */
+export function diaSiguiente(fecha: string): string {
+  const d = dateOf(fecha);
+  d.setDate(d.getDate() + 1);
+  const manana = dateOf(todayISO());
+  manana.setDate(manana.getDate() + 1);
+  return isoOf(d < manana ? manana : d);
+}
+/** «domingo 20 de diciembre» → para avisos y tooltips. */
+export const fmtDiaNombre = (iso: string) =>
+  dateOf(iso).toLocaleDateString('es-PY', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
+
 export const reduceMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /** Normaliza para búsqueda: sin tildes, minúsculas. */
