@@ -1048,8 +1048,8 @@ body::before {
   left: 0;
   width: 50%;
   height: 220%;
-  /* Sobre la cara blanca un brillo blanco puro no se ve: borde celeste y centro blanco. */
-  background: linear-gradient(90deg, rgba(150,205,245,0) 0%, rgba(150,205,245,0.32) 30%, rgba(255,255,255,0.95) 50%, rgba(150,205,245,0.32) 70%, rgba(150,205,245,0) 100%);
+  /* Blanco suave, como el diseño de referencia: se nota sobre el logo y el texto. */
+  background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.58) 50%, rgba(255,255,255,0) 100%);
   opacity: 0;
   transform: translateX(-160%) rotate(25deg);
   animation: alas-hub-sheen 7s ease-in-out infinite;
