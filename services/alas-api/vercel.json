@@ -1,6 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
+  "regions": [
+    "cle1"
+  ],
   "buildCommand": "node scripts/build-client-text.mjs --public public",
   "outputDirectory": "public",
   "functions": {
@@ -10,6 +13,9 @@
     }
   },
   "rewrites": [
-    { "source": "/(.*)", "destination": "/api?__alas_path=/$1" }
+    {
+      "source": "/(.*)",
+      "destination": "/api?__alas_path=/$1"
+    }
   ]
 }
