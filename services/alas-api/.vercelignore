@@ -3,9 +3,9 @@
 .dev.vars.*
 .env
 .env.*
-data/
+/data/
 .wrangler/
 .vercel/
-mysql/
+/mysql/
 supabase-anon.json
 *.sql.tmp
