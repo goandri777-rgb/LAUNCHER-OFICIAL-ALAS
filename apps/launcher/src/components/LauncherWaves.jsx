@@ -22,21 +22,25 @@ export function WaveTop() {
   )
 }
 
-export function WaveBottom() {
+// idSuffix: hace únicos los ids de los degradados cuando hay más de una onda en la
+// página a la vez (portada + cargadores de pestañas); sin sufijo, ids de siempre.
+export function WaveBottom({ idSuffix = '' }) {
+  const a = `alas-wave-bottom-a${idSuffix}`
+  const b = `alas-wave-bottom-b${idSuffix}`
   return (
     <svg className="launcher-wave launcher-wave-bottom" viewBox="0 0 900 420" preserveAspectRatio="xMinYMax meet" aria-hidden="true" focusable="false">
       <defs>
-        <linearGradient id="alas-wave-bottom-a" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id={a} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#7db6e6" stopOpacity="0.35" />
           <stop offset="1" stopColor="#2a74b8" stopOpacity="0.7" />
         </linearGradient>
-        <linearGradient id="alas-wave-bottom-b" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id={b} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#2f7fc4" stopOpacity="0.75" />
           <stop offset="1" stopColor="#0d4f8a" stopOpacity="0.85" />
         </linearGradient>
       </defs>
-      <path d="M0 420V140C120 196 210 300 380 330C540 358 680 344 900 420Z" fill="url(#alas-wave-bottom-a)" />
-      <path d="M0 420V262C140 300 236 372 430 392C570 406 680 404 780 420Z" fill="url(#alas-wave-bottom-b)" />
+      <path d="M0 420V140C120 196 210 300 380 330C540 358 680 344 900 420Z" fill={`url(#${a})`} />
+      <path d="M0 420V262C140 300 236 372 430 392C570 406 680 404 780 420Z" fill={`url(#${b})`} />
       <path d="M0 140C120 196 210 300 380 330C540 358 680 344 900 420" fill="none" stroke="#ffffff" strokeOpacity="0.65" strokeWidth="2" />
     </svg>
   )

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import gsap from 'gsap'
 import { Flip } from 'gsap/Flip'
@@ -161,6 +161,8 @@ function syncRingClock(node) {
 function ModuleLoader({ tab, visible, onRetry, reduceMotion }) {
   const [slow, setSlow] = useState(false)
   const ringRef = useRef(null)
+  // Ids propios para los degradados de la onda (puede haber varios cargadores a la vez).
+  const waveId = `-loader-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   const isError = tab.status === 'error'
   const handoff = Boolean(tab.moduleLoader) && !isError
 
@@ -193,6 +195,11 @@ function ModuleLoader({ tab, visible, onRetry, reduceMotion }) {
       exit="exit"
       {...still}
     >
+      {/* Mismo fondo que la portada: foto aérea del predio y onda azul. Decorativo. */}
+      <div className="launcher-module-loader-bg" aria-hidden="true">
+        <div className="launcher-module-loader-photo"><img src="/predio-alas.webp" alt="" decoding="async" /></div>
+        <WaveBottom idSuffix={waveId} />
+      </div>
       <motion.div
         className="launcher-module-loader-stage"
         variants={handoff ? LOADER_STAGE_HANDOFF_VARIANTS : LOADER_STAGE_VARIANTS}

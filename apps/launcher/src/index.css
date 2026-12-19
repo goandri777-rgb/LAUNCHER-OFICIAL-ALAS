@@ -2523,15 +2523,53 @@ body.launcher-workspace-reordering {
   justify-content: center;
   gap: 6px;
   color: #123b52;
+  overflow: hidden;
+  /* Mismo cielo claro que la portada; la foto y la onda van en .launcher-module-loader-bg. */
   background:
-    radial-gradient(circle, rgba(11, 95, 141, 0.055) 1px, transparent 1px) 0 0 / 44px 44px,
-    radial-gradient(ellipse 70% 55% at 50% 42%, rgba(11, 95, 141, 0.04), transparent 65%),
-    linear-gradient(145deg, #edf1f7 0%, #e6ecf5 55%, #edf2f8 100%);
+    radial-gradient(ellipse 62% 58% at 50% 50%, rgba(255,255,255,0.92), transparent 72%),
+    linear-gradient(160deg, #f5f9fd 0%, #eaf3fb 46%, #e2eef8 100%);
   text-align: center;
   will-change: opacity;
 }
 
+.launcher-module-loader-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.launcher-module-loader-photo {
+  position: absolute;
+  inset: 0;
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0.42) 0%, rgba(0,0,0,0.8) 42%, #000 100%);
+          mask-image: linear-gradient(to bottom, rgba(0,0,0,0.42) 0%, rgba(0,0,0,0.8) 42%, #000 100%);
+}
+.launcher-module-loader-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 28% 72%;
+  opacity: 0.4;
+  filter: saturate(0.5) brightness(1.08) contrast(0.98);
+}
+/* Velo claro al centro: el logo y el texto se leen bien sobre la foto. */
+.launcher-module-loader-photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 34% 40% at 50% 50%, rgba(246,251,255,0.85), transparent 78%),
+    linear-gradient(180deg, rgba(240,247,253,0.55), rgba(228,240,250,0.22) 62%, rgba(214,232,247,0.3));
+}
+.launcher-module-loader-bg .launcher-wave-bottom { width: min(40vw, 720px); opacity: 0.85; }
+@media (max-width: 980px) {
+  .launcher-module-loader-photo { display: none; }
+}
+
 .launcher-module-loader-stage {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
