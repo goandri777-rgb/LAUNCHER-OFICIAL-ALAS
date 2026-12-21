@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Check, Trash2, PackageOpen, PackagePlus, Wrench, Recycle, PenLine, ChevronDown, Tag,
+  Check, Trash2, ChevronDown, Tag,
   AlertTriangle, Pencil, Plus, CalendarClock, type LucideIcon,
 } from 'lucide-react';
 import gsap from 'gsap';
@@ -11,15 +11,9 @@ import { useSession } from '@/store/session';
 import { cn } from '@/lib/utils';
 import { createTarea, updateTarea, deleteTarea } from './calendarioApi';
 import { DEPOSITOS, type Tarea } from './types';
+import { TAREA_TIPOS, TIPO_ICONS } from './tipos';
 import { DEP_CORTO, DEP_ICON, ESTADO_KEYS, ESTADO_LABEL, EST_ICON, SOLID, todayISO, reduceMotion, type EstadoKey } from './estados';
 
-
-// Tipos de tarea: el tipo elegido es el título. Con "OTROS" se explica en la descripción.
-const TAREA_TIPOS = ['DESCARGA', 'REPOSICIÓN', 'ARREGLO', 'CARGA DE BASURA', 'CARGA DE CHATARRA', 'OTROS'];
-const TIPO_ICONS: Record<string, LucideIcon> = {
-  'DESCARGA': PackageOpen, 'REPOSICIÓN': PackagePlus, 'ARREGLO': Wrench,
-  'CARGA DE BASURA': Trash2, 'CARGA DE CHATARRA': Recycle, 'OTROS': PenLine,
-};
 
 interface Props {
   open: boolean;

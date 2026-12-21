@@ -119,10 +119,15 @@ export function TareaAcciones({ tarea, size, onTerminada, onNoTerminada, onEnCur
   );
 }
 
-/* ── Tooltip oscuro, con punto de color según la acción ── */
-const TIP_DOT = { success: 'bg-emerald-400', danger: 'bg-rose-400', info: 'bg-sky-400' } as const;
+/* ── Tooltip del color de su acción: azul En curso, verde Terminada, rojo No terminada ── */
+const TIP_BG = { success: 'bg-emerald-600', danger: 'bg-rose-600', info: 'bg-blue-600' } as const;
+const TIP_GLOW = {
+  success: 'shadow-[0_10px_24px_-8px_rgba(5,150,105,0.65)]',
+  danger: 'shadow-[0_10px_24px_-8px_rgba(225,29,72,0.65)]',
+  info: 'shadow-[0_10px_24px_-8px_rgba(37,99,235,0.65)]',
+} as const;
 
-function Tip({ label, hint, tone, children }: { label: string; hint: string; tone: keyof typeof TIP_DOT; children: React.ReactElement }) {
+function Tip({ label, hint, tone, children }: { label: string; hint: string; tone: keyof typeof TIP_BG; children: React.ReactElement }) {
   const [rect, setRect] = useState<DOMRect | null>(null);
   const wrap = useRef<HTMLSpanElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
@@ -162,16 +167,14 @@ function Tip({ label, hint, tone, children }: { label: string; hint: string; ton
           }}
           className="flex justify-center"
         >
-          <div className="relative max-w-full rounded-lg bg-slate-900 px-3 py-2 text-left shadow-[0_10px_28px_-6px_rgba(2,6,23,0.45)] ring-1 ring-white/10">
-            <div className="flex items-center gap-1.5 text-[12px] font-bold leading-tight text-white">
-              <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', TIP_DOT[tone])} />{label}
-            </div>
-            <div className="mt-0.5 text-[11px] font-medium leading-tight text-slate-300">{hint}</div>
+          <div className={cn('relative max-w-full rounded-lg px-3 py-2 text-left ring-1 ring-white/15', TIP_BG[tone], TIP_GLOW[tone])}>
+            <div className="text-[12px] font-bold leading-tight text-white">{label}</div>
+            <div className="mt-0.5 text-[11px] font-medium leading-tight text-white/85">{hint}</div>
           </div>
           <span
             aria-hidden
             style={{ left: arrowLeft - 5, ...(above ? { bottom: -4 } : { top: -4 }) }}
-            className="absolute h-2.5 w-2.5 rotate-45 rounded-[2px] bg-slate-900"
+            className={cn('absolute h-2.5 w-2.5 rotate-45 rounded-[2px]', TIP_BG[tone])}
           />
         </div>,
         document.body,
