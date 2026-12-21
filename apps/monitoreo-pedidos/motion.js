@@ -11,14 +11,17 @@
  * achica lo justo (nunca se corta ni se abrevia). Funciona aunque GSAP no cargue. */
 (function () {
   'use strict';
-  function fit(el) {
-    el.style.fontSize = '';
-    var cw = el.clientWidth;
-    if (!cw || el.scrollWidth <= cw) return;
-    var fs = parseFloat(getComputedStyle(el).fontSize) || 24;
-    el.style.fontSize = Math.max(13, Math.floor(fs * cw / el.scrollWidth * 10) / 10) + 'px';
+  // Solo el apartado visible, y en tres pasadas (borrar, medir, ajustar) para que el
+  // navegador recalcule la página una sola vez y no una por cada KPI.
+  function fitAll() {
+    var els = Array.prototype.slice.call(document.querySelectorAll('section.tab.on .kpi .v'));
+    els.forEach(function (el) { if (el.style.fontSize) el.style.fontSize = ''; });
+    var m = els.map(function (el) {
+      var cw = el.clientWidth, sw = el.scrollWidth;
+      return cw && sw > cw ? { el: el, k: cw / sw, fs: parseFloat(getComputedStyle(el).fontSize) || 24 } : null;
+    });
+    m.forEach(function (x) { if (x) x.el.style.fontSize = Math.max(13, Math.floor(x.fs * x.k * 10) / 10) + 'px'; });
   }
-  function fitAll() { Array.prototype.forEach.call(document.querySelectorAll('.kpi .v'), fit); }
   var raf = 0;
   function later() { if (!raf) raf = requestAnimationFrame(function () { raf = 0; fitAll(); }); }
   window.alasFitKpis = fitAll;
@@ -60,11 +63,22 @@
   var BAR_SEL = '.big, .rpb, .vbar, .pb';
   var MAX_BARS = 24;
   function onScreen(el) { var r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight && r.width > 0; }
-  function animateBars(list, delay, force) {
+  var shownEl = function (el) { return !!el && !el.closest('section.tab:not(.on)') && el.offsetParent !== null; };
+  // Fluidez: primero se MIDE todo (qué se ve) y recién después se ANIMA. Si se
+  // alterna medir y mover elemento por elemento, el navegador recalcula la página
+  // entera cada vez, y con tablas grandes eso traba el cambio de apartado.
+  function visibleBars(list) {
+    var out = [];
+    for (var i = 0; i < list.length && out.length < MAX_BARS * 2; i++) {
+      var bar = list[i];
+      if (shownEl(bar) && onScreen(bar)) out.push(bar);
+    }
+    return out;
+  }
+  function animateBars(list, delay, force, checked) {
     var n = 0;
-    list.forEach(function (bar) {
-      // Solo las barras que están a la vista: las demás ya quedan en su valor.
-      if (!bar || bar.offsetParent === null || !onScreen(bar)) return;
+    // Solo las barras que están a la vista: las demás ya quedan en su valor.
+    (checked ? list : visibleBars(list)).forEach(function (bar) {
       // Cada juego de tramos se anima una vez (los tramos son nuevos en cada cálculo);
       // al volver a un apartado (force) se repite.
       var segs = $$(':scope > i', bar);
@@ -72,14 +86,15 @@
       segs[0]._anim = true;
       if (++n > MAX_BARS) return;
       var d = (delay || 0) + Math.min(n, 12) * 0.03;
-      if (bar.classList.contains('big')) {
-        // La barra grande se revela de izquierda a derecha, tramo tras tramo.
-        gsap.fromTo(bar, { clipPath: 'inset(0% 100% 0% 0% round 999px)' }, { clipPath: 'inset(0% 0% 0% 0% round 999px)', duration: 1.15, ease: 'power3.out', delay: d, overwrite: true, clearProps: 'clipPath' });
-      } else {
-        // Las chicas crecen enteras con scaleX (lo resuelve la placa de video, sin recalcular la página).
-        gsap.fromTo(bar, { scaleX: 0 }, { scaleX: 1, transformOrigin: '0% 50%', duration: 0.85, ease: 'expo.out', delay: d, overwrite: true, clearProps: 'transform' });
-      }
-      if (bar.classList.contains('big')) {
+      // Cada barra se destapa de izquierda a derecha con un recorte (clip-path): solo se
+      // vuelve a dibujar la barra. Estirarla (scaleX) dentro de una lista con scroll
+      // obligaba a recalcular la lista entera.
+      var big = bar.classList.contains('big');
+      gsap.fromTo(bar, { clipPath: 'inset(0% 100% 0% 0% round 999px)' }, {
+        clipPath: 'inset(0% 0% 0% 0% round 999px)', duration: big ? 1.15 : 0.85, ease: big ? 'power3.out' : 'expo.out',
+        delay: d, overwrite: true, clearProps: 'clipPath',
+      });
+      if (big) {
         var sh = bar.querySelector(':scope > .bar-shine');
         if (!sh) { sh = document.createElement('span'); sh.className = 'bar-shine'; sh.setAttribute('aria-hidden', 'true'); bar.appendChild(sh); }
         gsap.fromTo(sh, { xPercent: -110, autoAlpha: 0 }, {
@@ -111,42 +126,49 @@
   }
 
   /* Pantalla TV: paneles por ruta en cascada y sus primeras filas de clientes. */
-  function animatePanels(box, delay) {
-    if (!box || box.offsetParent === null) return;
+  function animatePanels(box, delay, checked) {
+    if (!box || (!checked && !shownEl(box))) return;
     box._animAt = performance.now();
     var panels = $$(':scope > .rpn', box);
     if (!panels.length) return;
-    gsap.fromTo(panels, { autoAlpha: 0, y: 12 }, {
-      autoAlpha: 1, y: 0, duration: 0.45, ease: EASE, delay: delay || 0, stagger: 0.05, overwrite: true,
-      clearProps: 'opacity,visibility,transform',
+    gsap.fromTo(panels, { opacity: 0, y: 12 }, {
+      opacity: 1, y: 0, duration: 0.45, ease: EASE, delay: delay || 0, stagger: 0.05, overwrite: true,
+      clearProps: 'opacity,transform',
     });
     panels.forEach(function (pn, i) {
       var rows = $$('.rpl > .cr', pn).slice(0, 6);
-      if (rows.length) gsap.fromTo(rows, { autoAlpha: 0, x: -8 }, {
-        autoAlpha: 1, x: 0, duration: 0.35, ease: EASE, delay: (delay || 0) + 0.12 + i * 0.04, stagger: 0.03,
-        clearProps: 'opacity,visibility,transform',
+      // Solo opacidad: mover filas dentro de una lista con scroll la obliga a recalcularse.
+      if (rows.length) gsap.fromTo(rows, { opacity: 0 }, {
+        opacity: 1, duration: 0.35, ease: 'power2.out', delay: (delay || 0) + 0.12 + i * 0.04, stagger: 0.035,
+        clearProps: 'opacity',
       });
     });
   }
 
   /* ── 1. Entrada de apartado (reemplaza al fade de CSS) ─────────────────── */
   var MAX_ROWS = 18;
-  // Filas de una tabla: entran desde la izquierda con un leve desenfoque, de a una.
-  function animateRows(tb, delay, withHead) {
-    if (!tb || tb.offsetParent === null) return;
+  // Filas de una tabla. Cualquier cambio de estilo en una fila (tr) obliga al navegador
+  // a reacomodar la tabla entera en cada cuadro: en tablas chicas no se nota y las
+  // filas entran de a una; en las grandes se anima el contenedor de la tabla como un
+  // solo bloque, que lo mueve la placa de video sin recalcular nada.
+  var BIG_TABLE = 40;
+  function animateRows(tb, delay, withHead, checked) {
+    if (!tb || (!checked && !shownEl(tb))) return;
     tb._animAt = performance.now();
+    if (tb.rows.length > BIG_TABLE) {
+      var tw = tb.closest('.tw');
+      if (tw) gsap.fromTo(tw, { opacity: 0.25, y: 8 }, { opacity: 1, y: 0, duration: 0.4, ease: EASE, delay: delay || 0, overwrite: true, force3D: true, clearProps: 'opacity,transform' });
+      return;
+    }
     var rows = $$(':scope > tr:not(.sub-row)', tb).slice(0, MAX_ROWS);
     if (rows.length) {
-      gsap.fromTo(rows, { autoAlpha: 0, x: -10 }, {
-        autoAlpha: 1, x: 0, duration: 0.4, ease: EASE, delay: delay || 0, stagger: 0.02, overwrite: true,
-        clearProps: 'opacity,visibility,transform',
+      gsap.fromTo(rows, { opacity: 0 }, {
+        opacity: 1, duration: 0.38, ease: 'power2.out', delay: delay || 0, stagger: 0.022, overwrite: true,
+        clearProps: 'opacity',
       });
     }
     var head = withHead && tb.parentElement && tb.parentElement.tHead;
-    if (head) {
-      var ths = $$(':scope > tr > th', head);
-      gsap.fromTo(ths, { autoAlpha: 0, y: -6 }, { autoAlpha: 1, y: 0, duration: 0.36, ease: EASE, delay: Math.max(0, (delay || 0) - 0.06), stagger: 0.012, clearProps: 'opacity,visibility,transform' });
-    }
+    if (head) gsap.fromTo(head, { opacity: 0 }, { opacity: 1, duration: 0.3, ease: 'power2.out', delay: Math.max(0, (delay || 0) - 0.06), clearProps: 'opacity' });
   }
   var shown = null;
   function enter(root) {
@@ -155,14 +177,20 @@
     // datos, como hacía el fade de antes; la barra de filtros queda quieta.
     var full = root !== shown;
     shown = root;
+    // 1) Medir (una sola vez): qué paneles, barras, tablas y selectores se ven.
+    var boxes = $$('.rp', root).filter(shownEl);
+    var bars = visibleBars(barsIn(root));
+    var tbs = $$('.tw table > tbody', root).filter(shownEl);
+    var inks = readInks(root);
     if (!full) {
-      $$('.rp', root).forEach(function (bx) { animatePanels(bx, 0); });
-      animateBars(barsIn(root), 0.05);
-      var data = $$('.kpis > *', root).filter(function (el) { return el.offsetParent !== null; });
-      if (data.length) gsap.fromTo(data, { autoAlpha: 0.35, y: 6 }, { autoAlpha: 1, y: 0, duration: 0.35, ease: 'power2.out', stagger: 0.02, overwrite: true, clearProps: 'opacity,visibility,transform' });
+      var data = $$('.kpis > *', root).filter(shownEl);
+      // 2) Animar.
+      applyInks(inks);
+      boxes.forEach(function (bx) { animatePanels(bx, 0, true); });
+      animateBars(bars, 0.05, false, true);
+      if (data.length) gsap.fromTo(data, { opacity: 0.35, y: 6 }, { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out', stagger: 0.02, overwrite: true, clearProps: 'opacity,transform' });
       // Las tablas no parpadean enteras: solo sus filas vuelven a entrar en cascada.
-      $$('.tw table > tbody', root).forEach(function (tb) { animateRows(tb, 0, false); });
-      syncInks(root);
+      tbs.forEach(function (tb) { animateRows(tb, 0, false, true); });
       return;
     }
     var blocks = $$(':scope > *', root).reduce(function (acc, el) {
@@ -173,18 +201,19 @@
       }
       acc.push(el);
       return acc;
-    }, []).filter(function (el) { return el.offsetParent !== null; });
+    }, []).filter(shownEl);
+    // 2) Animar.
+    applyInks(inks);
     if (!blocks.length) return;
     gsap.killTweensOf(blocks);
-    gsap.fromTo(blocks, { autoAlpha: 0, y: 16 }, {
-      autoAlpha: 1, y: 0, duration: 0.5, ease: EASE, stagger: { each: 0.04, from: 'start' },
-      clearProps: 'opacity,visibility,transform',
+    gsap.fromTo(blocks, { opacity: 0, y: 12 }, {
+      opacity: 1, y: 0, duration: 0.42, ease: EASE, stagger: { each: 0.03, from: 'start' },
+      clearProps: 'opacity,transform',
     });
-    $$('.rp', root).forEach(function (bx) { animatePanels(bx, 0.15); });
-    animateBars(barsIn(root), 0.2, true);
+    boxes.forEach(function (bx) { animatePanels(bx, 0.12, true); });
+    animateBars(bars, 0.16, true, true);
     // Cabecera azul y primeras filas de cada tabla visible, en cascada corta.
-    $$('.tw table > tbody', root).forEach(function (tb) { animateRows(tb, 0.12, true); });
-    syncInks(root);
+    tbs.forEach(function (tb) { animateRows(tb, 0.1, true, true); });
   }
   // fadeIn() del módulo se llama al cambiar de apartado y al recalcular.
   window.fadeIn = function (root) { enter(root || document.querySelector('section.tab.on')); };
@@ -238,7 +267,21 @@
     else gsap.set(ink, props);
     ink._placed = true;
   }
-  function syncInks(root) { $$('.seg', root || document).forEach(function (s) { placeInk(s, false); }); }
+  // Igual que placeInk(.., false) pero en dos pasadas: medir todos los selectores y después ubicar.
+  function readInks(root) {
+    return $$('.seg', root || document).map(function (seg) {
+      var on = seg.querySelector('button.on');
+      return { ink: inkFor(seg), on: !!(on && on.offsetWidth), x: on && on.offsetLeft, y: on && on.offsetTop, w: on && on.offsetWidth, h: on && on.offsetHeight };
+    });
+  }
+  function applyInks(list) {
+    list.forEach(function (s) {
+      if (!s.on) { gsap.set(s.ink, { autoAlpha: 0 }); return; }
+      gsap.set(s.ink, { x: s.x, y: s.y, width: s.w, height: s.h, autoAlpha: 1 });
+      s.ink._placed = true;
+    });
+  }
+  function syncInks(root) { applyInks(readInks(root)); }
   $$('.seg').forEach(function (seg) {
     placeInk(seg, false);
     new MutationObserver(function () { placeInk(seg, true); })
@@ -269,25 +312,26 @@
       });
       if (!flush) flush = requestAnimationFrame(function () {
         flush = 0;
+        // Medir primero (qué tablas, paneles y barras se ven) y animar después.
+        var tbV = [], bxV = [], now = performance.now();
+        bodies.forEach(function (tb) { if (!(tb._animAt && now - tb._animAt < 400) && shownEl(tb)) tbV.push(tb); });
+        boxes.forEach(function (bx) { if (!(bx._animAt && now - bx._animAt < 400) && shownEl(bx)) bxV.push(bx); });
+        var barV = calm() ? [] : visibleBars(Array.from(bars));
+        bodies.clear(); boxes.clear(); bars.clear();
         pending.forEach(function (n) {
           if (n.classList.contains('kpis')) countKpis(n);
           else if (!calm()) {
             var inner = $$(':scope > td > *', n);
-            gsap.fromTo(inner, { autoAlpha: 0, y: -6 }, { autoAlpha: 1, y: 0, duration: 0.32, ease: EASE, clearProps: 'opacity,visibility,transform' });
+            gsap.fromTo(inner, { opacity: 0, y: -6 }, { opacity: 1, y: 0, duration: 0.32, ease: EASE, clearProps: 'opacity,transform' });
           }
         });
         pending.clear();
-        bodies.forEach(function (tb) {
-          // Si la entrada del apartado ya la animó recién, no se repite.
-          if (!calm() && !(tb._animAt && performance.now() - tb._animAt < 400)) animateRows(tb, 0, false);
-        });
-        bodies.clear();
-        boxes.forEach(function (bx) {
-          if (!calm() && !(bx._animAt && performance.now() - bx._animAt < 400)) animatePanels(bx, 0);
-        });
-        boxes.clear();
-        if (!calm()) animateBars(Array.from(bars), 0.05);
-        bars.clear();
+        // Si la entrada del apartado ya las animó recién, no se repite.
+        if (!calm()) {
+          tbV.forEach(function (tb) { animateRows(tb, 0, false, true); });
+          bxV.forEach(function (bx) { animatePanels(bx, 0, true); });
+          animateBars(barV, 0.05, false, true);
+        }
         txts.forEach(countText);
         txts.clear();
       });
@@ -308,7 +352,7 @@
   onClassAdded(mdl, 'on', function () {
     if (calm()) return;
     gsap.fromTo(mdl, { backgroundColor: 'rgba(0,0,0,0)' }, { backgroundColor: 'rgba(0,0,0,0.6)', duration: 0.25, ease: 'power1.out', clearProps: 'backgroundColor' });
-    gsap.fromTo(mdl.querySelector('.mbox'), { autoAlpha: 0, y: 20, scale: 0.975 }, { autoAlpha: 1, y: 0, scale: 1, duration: 0.42, ease: EASE, clearProps: 'opacity,visibility,transform' });
+    gsap.fromTo(mdl.querySelector('.mbox'), { opacity: 0, y: 20, scale: 0.975 }, { opacity: 1, y: 0, scale: 1, duration: 0.42, ease: EASE, clearProps: 'opacity,transform' });
   });
   var toast = document.getElementById('toast');
   onClassAdded(toast, 'on', function () {
@@ -337,10 +381,10 @@
     var tl = gsap.timeline({ defaults: { ease: EASE } });
     var aside = document.querySelector('aside');
     var header = document.querySelector('.mainc > header');
-    if (aside) tl.fromTo(aside, { autoAlpha: 0, x: -18 }, { autoAlpha: 1, x: 0, duration: 0.5, clearProps: 'opacity,visibility,transform' }, 0);
-    if (aside) tl.fromTo($$('#nav .dp button', aside), { autoAlpha: 0, x: -8 }, { autoAlpha: 1, x: 0, duration: 0.35, stagger: 0.025, clearProps: 'opacity,visibility,transform' }, 0.12);
+    if (aside) tl.fromTo(aside, { opacity: 0, x: -18 }, { opacity: 1, x: 0, duration: 0.5, clearProps: 'opacity,transform' }, 0);
+    if (aside) tl.fromTo($$('#nav .dp button', aside), { opacity: 0, x: -8 }, { opacity: 1, x: 0, duration: 0.35, stagger: 0.025, clearProps: 'opacity,transform' }, 0.12);
     if (header) tl.fromTo($$(':scope > *, .acts > *', header).filter(function (el) { return !el.classList.contains('acts') && el.type !== 'file'; }),
-      { autoAlpha: 0, y: -8 }, { autoAlpha: 1, y: 0, duration: 0.4, stagger: 0.04, clearProps: 'opacity,visibility,transform' }, 0.08);
+      { opacity: 0, y: -8 }, { opacity: 1, y: 0, duration: 0.4, stagger: 0.04, clearProps: 'opacity,transform' }, 0.08);
     tl.add(function () { enter(document.querySelector('section.tab.on')); }, 0.18);
   }
   if (document.readyState === 'complete') intro();

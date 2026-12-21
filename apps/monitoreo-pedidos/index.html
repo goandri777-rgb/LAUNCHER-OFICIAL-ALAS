@@ -111,7 +111,10 @@ header .meta{color:var(--mute);font-size:13px;margin-top:4px}
 header .meta b{color:var(--ink);font-weight:600}
 header .acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 main{padding:6px 0 48px}
-.tab{display:none}.tab.on{display:grid;gap:12px}
+.tab{display:grid;gap:12px}
+/* Apartado oculto: no se dibuja ni ocupa lugar, pero el navegador guarda cómo estaba
+   acomodado; al volver aparece al instante en vez de rearmar tablas grandes desde cero. */
+.tab:not(.on){content-visibility:hidden;contain-intrinsic-size:none;height:0;overflow:hidden;pointer-events:none}
 
 /* ===== Botones y controles ===== */
 .btn,#bTheme{font:600 14px Inter,system-ui,sans-serif;min-height:40px;padding:0 18px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
@@ -454,6 +457,7 @@ input.fsw[type=checkbox]:focus-visible{outline:2px solid var(--alas-brand);outli
 .ldx-bar{position:relative;flex:1;height:4px;border-radius:999px;background:color-mix(in srgb,var(--pri) 12%,var(--card));overflow:hidden}
 .ldx-bar i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:inherit;background:var(--pri);transition:width .45s cubic-bezier(.16,1,.3,1)}
 .ldx:not(.det) .ldx-bar i{width:32%;animation:ldxSlide 1.15s cubic-bezier(.45,0,.25,1) infinite}
+.loading:not(.on) .ldx-bar i{animation:none}
 @keyframes ldxSlide{0%{left:-32%}100%{left:100%}}
 .ldx-pct{min-width:34px;text-align:right;font:700 12px Inter,system-ui,sans-serif;color:var(--pri);font-variant-numeric:tabular-nums}
 .ldx:not(.det) .ldx-pct{visibility:hidden}
@@ -468,7 +472,11 @@ body.nosb .app{grid-template-columns:1fr;background:none}
 /* KPI con detalle */
 .kpi.ck2{cursor:pointer;transition:border-color .15s,transform .15s}
 .kpi.ck2:hover{border-color:var(--pri);transform:translateY(-1px)}
-.kpi.ck2 .s::after{content:" · ver detalle";color:var(--pri);font-weight:600}
+.kpi.ck2::after{content:"";position:absolute;top:12px;right:12px;width:15px;height:15px;background:var(--pri);opacity:0;transform:translate(-3px,3px);transition:opacity .18s ease,transform .18s ease;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 17 17 7M9 7h8v8'/%3E%3C/svg%3E") center/contain no-repeat;
+          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 17 17 7M9 7h8v8'/%3E%3C/svg%3E") center/contain no-repeat}
+.kpi.ck2:hover::after,.kpi.ck2:focus-visible::after{opacity:.85;transform:none}
+.kpi.ck2 .l{padding-right:16px}
 /* ventana de detalle */
 .modal .mbox{width:min(1320px,96vw);max-height:92vh;display:flex;flex-direction:column;padding:16px 18px}
 .mh{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
@@ -1487,7 +1495,7 @@ function cgH(c) {
   const col = ZCOL[c.s.macro], strong = c.k === 'HOY' || c.k === 'MAN';
   return `<span class="cg" style="border-color:${col};color:${strong ? '#fff' : col};background:${strong ? col : 'var(--card)'}">${esc(c.label)}</span>`;
 }
-const kpiK = (k, l, v, s, cls) => `<div class="kpi ck2 ${cls || ''}" data-k="${k}" role="button" tabindex="0"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s || ''}</div></div>`;
+const kpiK = (k, l, v, s, cls) => `<div class="kpi ck2 ${cls || ''}" data-k="${k}" role="button" tabindex="0" aria-label="${esc(l)} · ver detalle" data-tip="Ver detalle" data-tip-sub="Abre la lista de pedidos de este grupo" data-tip-placement="top"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s || ''}</div></div>`;
 const kpi = (l, v, s, cls) => `<div class="kpi ${cls || ''}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s || ''}</div></div>`;
 const owH = o => `<span class="ow ${OWN[o]}">${esc(o)}</span>`;
 const stH = s => `<span class="tag s-${s}">${STE[s]}</span>`;
@@ -1645,7 +1653,7 @@ setInterval(() => { const n = new Date(); $('#clk').textContent = pad(n.getHours
 let ROT = false, SCR = [], ROTT0 = 0, RAF = 0, LASTF = 0; const SPOS = {};
 const ROTSEQ = ['HOY', 'MAN', 'OTRO'];
 /* alto de las columnas: hasta el borde inferior de la pantalla */
-function fitPanels() { const el = $('#tvP'); if (!el || !el.offsetParent) return; const top = el.getBoundingClientRect().top; const h = Math.max(380, window.innerHeight - Math.max(top, 0) - 16); el.style.setProperty('--rph', h + 'px'); }
+function fitPanels() { const el = $('#tvP'); if (!el || el.closest('.tab:not(.on)') || !el.offsetParent) return; const top = el.getBoundingClientRect().top; const h = Math.max(380, window.innerHeight - Math.max(top, 0) - 16); el.style.setProperty('--rph', h + 'px'); }
 window.addEventListener('resize', () => { if (TAB === 'tv') fitPanels(); });
 /* cada lista sube despacio; al llegar al final espera y vuelve arriba. Cuando todas dieron la vuelta (y pasó el tiempo mínimo), cambia de día de carga */
 function step(ts) {
@@ -2614,7 +2622,18 @@ function goTab(t) {
   $$('#nav .ar').forEach(g => g.classList.toggle('on', !!g.querySelector('button.on')));
   if (dirty.has(t)) { dirty.delete(t); RENDER[t](); } fadeIn($('#t-' + t)); if (t === 'tv') setTimeout(fitPanels, 30);
 }
-$('#nav').onclick = e => { const b = e.target.closest('button'); if (b) goTab(b.dataset.t); };
+/* El botón del menú se marca en el acto (se dibuja en el próximo cuadro) y el apartado
+   cambia justo después: el clic siempre responde al instante, aunque el apartado sea grande.
+   Si se tocan varios seguidos, solo se abre el último. */
+let NAVQ = null;
+$('#nav').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const t = b.dataset.t; if (t === TAB && !NAVQ) { goTab(t); return; }
+  $$('#nav button').forEach(x => x.classList.toggle('on', x === b));
+  $$('#nav .ar').forEach(g => g.classList.toggle('on', !!g.querySelector('button.on')));
+  NAVQ = t;
+  requestAnimationFrame(() => setTimeout(() => { if (NAVQ !== t) return; NAVQ = null; goTab(t); }, 0));
+};
 /* Pedidos con algo pendiente en cada almacén, para las tarjetas de arriba.
    Solo cuenta: no cambia ningún cálculo. Respeta "Incluir retira en salón". */
 function paintAlm() {
