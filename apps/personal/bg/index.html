@@ -674,7 +674,7 @@ html body .alas-seg button .bdg{margin-left:2px;box-shadow:0 0 0 2px #fff;animat
       <div class="sidebar__logo"><img src="../logo-icon.png" alt="ALAS"></div>
       <div class="sidebar-icons">
         <button class="sidebar-icon active" type="button" data-view="dia" aria-label="Planilla del día"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M9 15l2 2 4-4"/></svg><span class="tooltip">Planilla del día</span></button>
-        <button class="sidebar-icon" type="button" data-view="liq" aria-label="Liquidación"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 1 .7V2l-1 .7-3-2-3 2-3-2-3 2-3-2z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span class="tooltip">Liquidación</span></button>
+        <button class="sidebar-icon" type="button" data-view="liq" aria-label="Pagos"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 1 .7V2l-1 .7-3-2-3 2-3-2-3 2-3-2z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span class="tooltip">Pagos</span></button>
         <button class="sidebar-icon" type="button" data-view="nom" aria-label="Personal"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg><span class="tooltip">Personal</span></button>
         <button class="sidebar-icon" type="button" data-view="cfg" aria-label="Configuración"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg><span class="tooltip">Configuración</span></button>
         <div class="sidebar-spacer"></div>
@@ -689,8 +689,7 @@ html body .alas-seg button .bdg{margin-left:2px;box-shadow:0 0 0 2px #fff;animat
             <span class="cv-x" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7 7l10 10M17 7L7 17"/></svg></span>
             <img class="cv-bg" src="logo-bg.svg" alt="BG Transportes y Logística">
           </div>
-          <div class="brand-t"><b>Estibadores BG</b><small>Convenio ALAS S.A. · BG Transportes y Logística</small></div>
-          <span class="party" id="party"></span>
+          <div class="brand-t"><b>Estibadores BG</b></div>
         </div>
         <div class="top-actions" id="acts"></div>
       </div></header>
@@ -1490,7 +1489,6 @@ function noParent(){
 }
 async function boot(){
   if(!PAR){noParent();return;}
-  $('#party').textContent=BG?'BG · Proveedor':'ALAS · Control';$('#party').classList.toggle('bg',BG);
   $('#note').textContent=BG?'BG carga a quién envía; ALAS controla si completó el turno; BG da conformidad.':'BG carga a quién envía; ALAS controla si completó el turno o se retiró antes; BG da conformidad.';
   $('#dFecha').value=S.fecha;$('#dTit').textContent=fLarga(S.fecha);
   try{const r=await api('inicio');S.turnos=r.turnos;S.personas=r.personas;S.params=r.params;S.periodos=r.periodos;}
@@ -1498,7 +1496,7 @@ async function boot(){
   go('dia');refreshBadge();
   if(window.gsap&&!RMOT){const g=window.gsap;
     g.fromTo('.cv > *',{opacity:0,scale:.6,y:6},{opacity:1,scale:1,y:0,duration:.7,stagger:.1,ease:'back.out(2.2)',clearProps:'opacity,transform'});
-    g.fromTo('.brand-t > *, .party',{opacity:0,x:-10},{opacity:1,x:0,duration:.55,stagger:.07,delay:.18,ease:'power3.out',clearProps:'opacity,transform'});
+    g.fromTo('.brand-t > *',{opacity:0,x:-10},{opacity:1,x:0,duration:.55,stagger:.07,delay:.18,ease:'power3.out',clearProps:'opacity,transform'});
     g.fromTo('.alas-seg button',{opacity:0,y:-8},{opacity:1,y:0,duration:.5,stagger:.06,delay:.1,ease:'power3.out',clearProps:'opacity,transform',onComplete:()=>segInd(false)});}
   /* Las dos partes trabajan a la vez: cada minuto se refresca lo que está a la vista. */
   setInterval(()=>{if(document.hidden||M)return;if(U.view==='dia')loadDia(true);refreshBadge();},60000);
