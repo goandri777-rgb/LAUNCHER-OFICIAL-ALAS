@@ -772,6 +772,23 @@ body.tv .ztile-tx b{font-size:18px}body.tv .ztile-tx small{font-size:13.5px}
 .m-dec{--mi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")}
 .bd{gap:3px;max-width:170px}
 .cr:hover .mini{transform:translateY(-1px)}
+/* ===== "Todas": separada del resto y oculta en el Modo TV ===== */
+#segB button[data-b=ALL]{position:relative;margin-left:9px;overflow:visible}
+#segB button[data-b=ALL]::before{content:"";position:absolute;left:-6px;top:9px;bottom:9px;width:1px;background:var(--line)}
+body.tv #segB button[data-b=ALL]{display:none}
+/* ===== Modo TV: rotación suave ===== */
+body.rot .rpl{overflow:hidden;-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 12px,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(180deg,transparent 0,#000 12px,#000 calc(100% - 34px),transparent)}
+body.rot .rpi{will-change:transform}
+.tvbar{position:relative}
+.rotp{position:absolute;left:20px;right:20px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:color-mix(in srgb,var(--pri) 10%,transparent);overflow:hidden;opacity:0;transition:opacity .4s ease;pointer-events:none}
+body.rot .rotp{opacity:1}
+.rotp i{position:absolute;inset:0;background:linear-gradient(90deg,var(--pri),color-mix(in srgb,var(--pri) 55%,#38bdf8));transform-origin:0 50%;transform:scaleX(0);border-radius:inherit}
+.rotnx{font-size:12.5px;font-weight:700;color:var(--mute);white-space:nowrap;letter-spacing:.01em}
+body.tv .rotnx{font-size:14px}
+.rotnx:empty{display:none}
+.clk i{font-style:normal;display:inline-block;animation:clkB 2s ease-in-out infinite}
+@keyframes clkB{0%,100%{opacity:1}50%{opacity:.28}}
+@media (prefers-reduced-motion:reduce){.clk i{animation:none}}
 /* ===== Ventana de detalle: casi toda la pantalla, cabecera y herramientas ordenadas ===== */
 .modal .mbox{width:calc(100vw - 40px);height:calc(100vh - 40px);max-height:none;padding:0;overflow:hidden;border-radius:18px;display:flex;flex-direction:column;gap:0}
 .mbox .mh{flex:none;margin:0;padding:18px 22px 14px;gap:18px;align-items:flex-start;flex-wrap:nowrap;border-bottom:1px solid var(--line);background:linear-gradient(180deg,color-mix(in srgb,var(--pri) 6%,var(--card)),var(--card))}
@@ -880,7 +897,8 @@ body.tv .ztile-tx b{font-size:18px}body.tv .ztile-tx small{font-size:13.5px}
   <div class="box tvbar">
     <div><div class="tvt" id="tvT">Pendientes de envío</div><div class="note" id="tvMeta" style="margin:2px 0 0"></div></div>
     <div class="seg" id="segB"><button data-b="HOY" class="on">Hoy</button><button data-b="MAN">Mañana</button><button data-b="OTRO">Próximas cargas</button><button data-b="ALL">Todas</button></div>
-    <div class="tvr"><span class="clk" id="clk"></span><button class="btn" id="bRot" data-tip="Rotación automática" data-tip-sub="Pasa Hoy → Mañana → Próximas y desplaza las listas solas · ideal para la TV">▶ Rotar</button><button class="btn tvonly" id="bTvExit">Salir</button></div>
+    <div class="tvr"><span class="rotnx" id="rotNx" aria-live="polite"></span><span class="clk" id="clk"></span><button class="btn" id="bRot" data-tip="Rotación automática" data-tip-sub="Pasa Hoy → Mañana → Próximas y desplaza las listas solas · ideal para la TV">▶ Rotar</button><button class="btn tvonly" id="bTvExit">Salir</button></div>
+    <div class="rotp" id="rotP" aria-hidden="true"><i></i></div>
   </div>
   <div class="kpis" id="tvK"></div>
   <div class="box" style="padding:14px 18px">
@@ -1628,13 +1646,13 @@ function renderTV() {
     return `<div class="rpn"><div class="rph">${zTile(p.s, p.bk, days)}
       <div class="rpc"><span class="rpk"><b>${cs.length}</b> clientes</span><span class="rpk ok"><b>${ok}</b> completos</span>${bad.length ? `<span class="rpk wa"><b>${bad.length}</b> por resolver</span>` : '<span class="rpk ok">todo listo</span>'}</div></div>
       <div class="rpb"><i style="width:${pr / t * 100}%;background:var(--ok)" data-tip="Listo · ${pct(pr / t)}" data-tip-sub="${mm(pr)} Gs facturados en esta ruta" data-tip-tone="success"></i><i style="width:${pa / t * 100}%;background:var(--pri)" data-tip="Falta preparar · ${pct(pa / t)}" data-tip-sub="${mm(pa)} Gs por preparar (LDAL)"></i><i style="width:${pf / t * 100}%;background:var(--ob)" data-tip="Falta fábrica · ${pct(pf / t)}" data-tip-sub="${mm(pf)} Gs esperando fábrica (LDFA)"></i></div>
-      <div class="rpl">${show.map(c => {
+      <div class="rpl"><div class="rpi">${show.map(c => {
         const d = decOf(c);
         return `<div class="cr st-${c.st}" data-code="${esc(c.code)}" title="${esc(STE[c.st] + ' · ' + c.sug + ' · clic para ver los pedidos')}"><div class="nm"><b>${esc(c.name || c.code)}</b><small>${esc(c.city)} · ${c.ords.length} ped.${c.age != null && c.st !== 'OK' ? (c.age ? ' · hace ' + c.age + ' d' : ' · de hoy') : ''}</small></div>
         <div class="bd">${c.oAL ? `<span class="mini m-al">${c.oAL} por preparar</span>` : ''}${c.oFA ? `<span class="mini m-fa${c.fp && (c.fp.st === 'late' || c.fp.st === 'same') ? ' late' : ''}">${c.fp && c.fp.st !== 'nd' ? 'Fábrica ' + dm(c.fMax) + (c.fNd ? ' y sin fecha' : '') : c.oFA + ' de fábrica sin fecha'}</span>` : ''}${c.nS ? `<span class="mini m-sp">${c.nS} ${c.nS === 1 ? 'partido' : 'partidos'}</span>` : ''}${c.blkC ? '<span class="mini m-cr">Bloqueado por crédito</span>' : ''}${c.blkD ? '<span class="mini m-sp m-bd">Bloqueado por descuento</span>' : ''}${d ? `<span class="mini m-dec">${DECS[d]}</span>` : ''}${c.st === 'OK' ? '<span class="mini m-dec">Listo</span>' : ''}</div>
         <div class="pb" title="Listo ${pct(c.pr)}"><i style="width:${c.pr * 100}%"></i></div></div>`;
       }).join('')}
-      ${!CFG.ok && ok ? `<div class="okl">✔ ${ok} cliente${ok > 1 ? 's' : ''} completo${ok > 1 ? 's' : ''}, listo${ok > 1 ? 's' : ''} para rutear</div>` : ''}</div></div>`;
+      ${!CFG.ok && ok ? `<div class="okl">✔ ${ok} cliente${ok > 1 ? 's' : ''} completo${ok > 1 ? 's' : ''}, listo${ok > 1 ? 's' : ''} para rutear</div>` : ''}</div></div></div>`;
   }).join('') || '<div class="box">No hay clientes con carga en este período.</div>';
   fitPanels(); SCR.forEach(x => x.done = false); SCR = [];
 }
@@ -1649,43 +1667,97 @@ function zTile(s, bk, days) {
   return `<div class="ztile" style="background:${s ? zBg(s) : 'var(--ob)'}"${tip}><span class="ztile-tx"><b>${esc(name)}</b>${when ? `<small>${esc(when)}</small>` : ''}</span></div>`;
 }
 /* reloj y rotación */
-setInterval(() => { const n = new Date(); $('#clk').textContent = pad(n.getHours()) + ':' + pad(n.getMinutes()); }, 1000);
-let ROT = false, SCR = [], ROTT0 = 0, RAF = 0, LASTF = 0; const SPOS = {};
-const ROTSEQ = ['HOY', 'MAN', 'OTRO'];
+const CLK = $('#clk');
+// El reloj se reescribe solo cuando cambia el minuto (así los dos puntos laten sin cortes).
+setInterval(() => { const n = new Date(), s = pad(n.getHours()) + ':' + pad(n.getMinutes()); if (CLK.dataset.t !== s) { CLK.dataset.t = s; CLK.innerHTML = pad(n.getHours()) + '<i>:</i>' + pad(n.getMinutes()); } }, 1000);
+let ROT = false, SCR = [], ROTT0 = 0, RAF = 0, LASTF = 0, SWAP = false; const SPOS = {};
+const ROTSEQ = ['HOY', 'MAN', 'OTRO'], BNAME = { HOY: 'Hoy', MAN: 'Mañana', OTRO: 'Próximas cargas', ALL: 'Todas' };
+const RMOT = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 /* alto de las columnas: hasta el borde inferior de la pantalla */
-function fitPanels() { const el = $('#tvP'); if (!el || el.closest('.tab:not(.on)') || !el.offsetParent) return; const top = el.getBoundingClientRect().top; const h = Math.max(380, window.innerHeight - Math.max(top, 0) - 16); el.style.setProperty('--rph', h + 'px'); }
+function fitPanels() { const el = $('#tvP'); if (!el || el.closest('.tab:not(.on)') || !el.offsetParent) return; const top = el.getBoundingClientRect().top; const h = Math.max(380, window.innerHeight - Math.max(top, 0) - 16); el.style.setProperty('--rph', h + 'px'); SCR.forEach(o => { o.max = -1; }); }
 window.addEventListener('resize', () => { if (TAB === 'tv') fitPanels(); });
-/* cada lista sube despacio; al llegar al final espera y vuelve arriba. Cuando todas dieron la vuelta (y pasó el tiempo mínimo), cambia de día de carga */
+/* Desplazamiento de las listas en la rotación. Se mueve el contenido con transform (la placa
+   de video, con fracciones de píxel): avanza parejo y sin saltitos. Cada lista arranca y frena
+   suave, espera al final y vuelve arriba deslizándose. */
+const SPEED = 0.03; // px por ms (~30 px por segundo)
+const easeIO = p => p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+function scrollers() { return $$('#tvP .rpl').map((el, k) => ({ el, inner: el.firstElementChild, k, y: 0, v: 0, max: -1, ph: 'wait', wait: 1800, from: 0, t: 0, dur: 1200 })); }
+function measure(o) { o.max = o.inner ? Math.max(0, o.inner.offsetHeight - o.el.clientHeight) : 0; }
+function put(o) { if (o.inner) o.inner.style.transform = 'translate3d(0,' + (-o.y).toFixed(2) + 'px,0)'; }
+function tick(o, dt) {
+  if (o.max < 0) { measure(o); o.y = Math.min(o.y, o.max); }
+  if (o.max <= 2) { if (o.y) { o.y = 0; put(o); } return; }
+  if (o.ph === 'wait') {
+    o.wait -= dt;
+    if (o.wait <= 0) { if (o.y >= o.max - 0.5) { o.ph = 'up'; o.from = o.y; o.t = 0; o.dur = Math.min(1800, 700 + o.max * 1.2); } else { o.ph = 'down'; o.v = 0; } }
+    return;
+  }
+  if (o.ph === 'down') {
+    const rest = o.max - o.y;
+    const target = Math.min(SPEED, rest * 0.0016 + 0.002); // frena al acercarse al final
+    o.v += (target - o.v) * Math.min(1, dt / 450); // y arranca de a poco
+    o.y = Math.min(o.max, o.y + o.v * dt);
+    if (o.max - o.y < 0.4) { o.y = o.max; o.v = 0; o.ph = 'wait'; o.wait = 3000; }
+  } else {
+    o.t += dt; const p = Math.min(1, o.t / o.dur);
+    o.y = o.from * (1 - easeIO(p));
+    if (p >= 1) { o.y = 0; o.ph = 'wait'; o.wait = 2200; }
+  }
+  put(o);
+}
 function step(ts) {
   if (!ROT) return;
-  const dt = LASTF ? Math.min(100, ts - LASTF) : 16; LASTF = ts;
-  const ls = $$('#tvP .rpl');
-  if (!SCR.length || SCR.length !== ls.length) SCR = ls.map((el, k) => { const y = Math.min((SPOS[CFG.b] || [])[k] || 0, Math.max(0, el.scrollHeight - el.clientHeight)); el.scrollTop = y; return { el, y, wait: 1500, ph: 'down' }; });
-  SCR.forEach(o => {
-    const max = o.el.scrollHeight - o.el.clientHeight; if (max <= 2) { o.done = true; return; }
-    if (o.wait > 0) { o.wait -= dt; if (o.wait <= 0 && o.ph === 'end') { o.y = 0; o.el.scrollTop = 0; o.ph = 'down'; o.wait = 2500; } return; }
-    o.y += dt * 0.028; // ~28 px por segundo
-    if (o.y >= max) { o.y = max; o.ph = 'end'; o.wait = 3000; }
-    o.el.scrollTop = o.y;
-  });
+  const dt = LASTF ? Math.min(64, ts - LASTF) : 16; LASTF = ts;
+  if (!SCR.length) { SCR = scrollers(); const sp = SPOS[CFG.b] || []; SCR.forEach(o => { measure(o); o.y = Math.min(sp[o.k] || 0, o.max); put(o); }); }
+  if (!SWAP) SCR.forEach(o => tick(o, dt));
   /* cada 20 s (o lo configurado) pasa al siguiente día de carga, sin esperar a que terminen las listas; la posición de cada zona se guarda para seguir desde ahí en la próxima vuelta */
-  if ((ts - ROTT0) / 1000 >= CFG.rot) {
-    SPOS[CFG.b] = SCR.map(o => o.ph === 'end' ? 0 : o.y);
-    const seq = ROTSEQ.filter(b => bucketList(b).length);
-    if (seq.length > 1) { CFG.b = seq[(seq.indexOf(CFG.b) + 1) % seq.length]; renderTV(); fadeIn($('#t-tv')); }
-    ROTT0 = ts;
-  }
+  if (!SWAP && (ts - ROTT0) / 1000 >= CFG.rot) { ROTT0 = ts; nextDay(); }
   RAF = requestAnimationFrame(step);
 }
+const rotSeq = () => ROTSEQ.filter(b => bucketList(b).length);
+function nextDay() {
+  SPOS[CFG.b] = SCR.map(o => (o.ph === 'up' || o.y >= o.max - 0.5) ? 0 : o.y);
+  const seq = rotSeq(); if (seq.length < 2) { rotBar(); return; }
+  swapDay(seq[(seq.indexOf(CFG.b) + 1) % seq.length]);
+}
+/* Cambio de día: los paneles salen hacia arriba en cascada, se dibuja el día siguiente y entra. */
+function swapDay(nx) {
+  const g = window.gsap, ps = $$('#tvP > .rpn');
+  const go = () => {
+    CFG.b = nx; renderTV(); fadeIn($('#t-tv')); SWAP = false; ROTT0 = performance.now(); rotBar();
+    if (g && !RMOT()) g.fromTo('#tvT', { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.55, ease: 'power3.out', clearProps: 'opacity,transform' });
+  };
+  if (!g || RMOT() || !ps.length) { go(); return; }
+  SWAP = true;
+  g.to('#tvT', { opacity: 0, y: -8, duration: 0.26, ease: 'power2.in' });
+  g.to(ps, { opacity: 0, y: -16, scale: 0.985, duration: 0.34, ease: 'power2.in', stagger: 0.04, overwrite: true, onComplete: go });
+}
+/* Barra fina bajo el título: se llena hasta el próximo cambio de día. */
+function rotBar() {
+  const i = $('#rotP i'); if (!i) return;
+  if (i._a) { i._a.cancel(); i._a = null; }
+  const seq = rotSeq(), nx = seq.length > 1 ? seq[(seq.indexOf(CFG.b) + 1) % seq.length] : null;
+  $('#rotNx').textContent = ROT && nx ? 'Sigue: ' + BNAME[nx] : '';
+  if (!ROT || !nx || !i.animate) return;
+  i._a = i.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: CFG.rot * 1000, easing: 'linear', fill: 'forwards' });
+}
 function setRot(on) {
-  ROT = on; cancelAnimationFrame(RAF); $('#bRot').textContent = on ? '❚❚ Pausar' : '▶ Rotar';
-  SCR = []; LASTF = 0;
-  if (on) { ROTT0 = performance.now(); RAF = requestAnimationFrame(step); }
+  // Al empezar sigue desde donde estaba cada lista; al pausar las deja donde iban (con scroll normal).
+  if (on) SPOS[CFG.b] = $$('#tvP .rpl').map(el => el.scrollTop);
+  cancelAnimationFrame(RAF);
+  const prev = SCR; ROT = on; SCR = []; LASTF = 0; SWAP = false;
+  document.body.classList.toggle('rot', on);
+  $('#bRot').textContent = on ? '❚❚ Pausar' : '▶ Rotar';
+  if (on) { $$('#tvP .rpl').forEach(el => { el.scrollTop = 0; }); ROTT0 = performance.now(); RAF = requestAnimationFrame(step); }
+  else prev.forEach(o => { if (o.inner) o.inner.style.transform = ''; o.el.scrollTop = o.y; });
+  rotBar();
 }
 $('#bRot').onclick = () => setRot(!ROT);
-$('#segB').onclick = e => { const b = e.target.closest('button'); if (!b) return; CFG.b = b.dataset.b; saveCfg(); renderTV(); };
+$('#segB').onclick = e => { const b = e.target.closest('button'); if (!b) return; CFG.b = b.dataset.b; saveCfg(); renderTV(); if (ROT) { ROTT0 = performance.now(); rotBar(); } };
 function setTv(on) {
   document.body.classList.toggle('tv', on);
+  // "Todas" no está en el Modo TV (la rotación pasa por Hoy, Mañana y Próximas): si estaba elegida, arranca en Hoy.
+  if (on && CFG.b === 'ALL') { CFG.b = 'HOY'; saveCfg(); }
   if (on) { goTab('tv'); try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => { }); } catch (e) { } setRot(true); }
   else { try { document.fullscreenElement && document.exitFullscreen(); } catch (e) { } setRot(false); }
   renderTV(); setTimeout(fitPanels, 300);

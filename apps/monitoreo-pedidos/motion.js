@@ -131,12 +131,12 @@
     box._animAt = performance.now();
     var panels = $$(':scope > .rpn', box);
     if (!panels.length) return;
-    gsap.fromTo(panels, { opacity: 0, y: 12 }, {
-      opacity: 1, y: 0, duration: 0.45, ease: EASE, delay: delay || 0, stagger: 0.05, overwrite: true,
+    gsap.fromTo(panels, { opacity: 0, y: 22, scale: 0.985 }, {
+      opacity: 1, y: 0, scale: 1, duration: 0.7, ease: 'expo.out', delay: delay || 0, stagger: 0.06, overwrite: true,
       clearProps: 'opacity,transform',
     });
     panels.forEach(function (pn, i) {
-      var rows = $$('.rpl > .cr', pn).slice(0, 6);
+      var rows = $$('.rpl .cr', pn).slice(0, 6);
       // Solo opacidad: mover filas dentro de una lista con scroll la obliga a recalcularse.
       if (rows.length) gsap.fromTo(rows, { opacity: 0 }, {
         opacity: 1, duration: 0.35, ease: 'power2.out', delay: (delay || 0) + 0.12 + i * 0.04, stagger: 0.035,
@@ -353,6 +353,12 @@
     if (calm()) return;
     gsap.fromTo(mdl, { backgroundColor: 'rgba(0,0,0,0)' }, { backgroundColor: 'rgba(0,0,0,0.6)', duration: 0.25, ease: 'power1.out', clearProps: 'backgroundColor' });
     gsap.fromTo(mdl.querySelector('.mbox'), { opacity: 0, y: 20, scale: 0.975 }, { opacity: 1, y: 0, scale: 1, duration: 0.42, ease: EASE, clearProps: 'opacity,transform' });
+  });
+  // Al activar el Modo TV (pantalla completa) todo el tablero entra de nuevo, en cascada.
+  onClassAdded(document.body, 'tv', function () {
+    if (calm()) return;
+    shown = null;
+    setTimeout(function () { enter(document.getElementById('t-tv')); }, 80);
   });
   var toast = document.getElementById('toast');
   onClassAdded(toast, 'on', function () {
