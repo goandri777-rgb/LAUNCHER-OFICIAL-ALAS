@@ -11,7 +11,7 @@ import {
 } from '@dnd-kit/sortable';
 import {
   ChevronLeft, ChevronRight, Plus, CalendarDays, Warehouse, X, ListTodo, Search,
-  User, Users, ChevronDown, CalendarX2, LogOut, AlertTriangle, RefreshCw, Lock,
+  User, Users, ChevronDown, CalendarX2, LogOut, AlertTriangle, RefreshCw, Lock, Clock, MousePointerClick,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useMediaQuery, TOUCH_QUERY } from '@/lib/useMediaQuery';
@@ -28,9 +28,10 @@ import { CalendarLoader } from './CalendarLoader';
 import { estadoKey, DEPOSITOS, type Tarea } from './types';
 import { soloCalendario } from '@/lib/vista';
 import {
-  BAR, CHIP, DEP_CORTO, DEP_ICON, ESTADO_LABEL, DIAS, DIAS_CORTO, MESES,
-  diaSiguiente, fmtDay, fmtDiaNombre, isoOf, norm, reduceMotion, todayISO, type EstadoKey,
+  BAR, CHIP, DEP_CORTO, DEP_ICON, ESTADO_LABEL, DIAS, DIAS_CORTO, MESES, EST_ICON, EST_SOFT, EST_TEXT,
+  diaRelativo, diaSiguiente, fmtDay, fmtDiaNombre, fmtDiaTitulo, isoOf, norm, reduceMotion, todayISO, type EstadoKey,
 } from './estados';
+import { EstadoPill } from './EstadoPill';
 
 const EST_FILTERS: { k: string; label: string }[] = [
   { k: 'all', label: 'Todas' },
@@ -341,6 +342,11 @@ export function CalendarioView() {
   /** ✓ Terminado: la marca hecha; si ya estaba hecha, vuelve a pendiente. */
   const terminada = useCallback((t: Tarea) => {
     void setEstado(t, estadoKey(t.estado) === 'hecho' ? 'pendiente' : 'hecho');
+  }, [setEstado]);
+
+  /** ▶ En curso: la marca en curso; si ya lo estaba, vuelve a pendiente. */
+  const enCurso = useCallback((t: Tarea) => {
+    void setEstado(t, estadoKey(t.estado) === 'en_curso' ? 'pendiente' : 'en_curso');
   }, [setEstado]);
 
   /** ✗ No terminado: queda pendiente y pasa al día siguiente. */
@@ -751,6 +757,7 @@ export function CalendarioView() {
                           onMenu={setMenuTarea}
                           onTerminada={terminada}
                           onNoTerminada={noTerminada}
+                          onEnCurso={enCurso}
                         />
                       ))}
                     </ul>
@@ -761,10 +768,12 @@ export function CalendarioView() {
                           <TareaRowDesktop
                             tarea={t}
                             index={i}
+                            showDate={!selectedDay}
                             reorderable={reorderEnabled}
                             onOpen={openEdit}
                             onTerminada={terminada}
                             onNoTerminada={noTerminada}
+                            onEnCurso={enCurso}
                           />
                         </div>
                       ))}
@@ -1025,48 +1034,128 @@ function EmptyList({
   );
 }
 
-/** Tooltip de escritorio al pasar el cursor por un día. */
+/** Colores de la barra de avance sobre el encabezado azul. */
+const TIP_BAR: Record<EstadoKey, string> = { hecho: 'bg-emerald-400', en_curso: 'bg-sky-300', pendiente: 'bg-amber-300' };
+const TIP_LEYENDA: Record<EstadoKey, [string, string]> = {
+  pendiente: ['pendiente', 'pendientes'], en_curso: ['en curso', 'en curso'], hecho: ['hecha', 'hechas'],
+};
+
+/**
+ * Tooltip del día (escritorio): fecha legible, avance del día por estado y las
+ * tareas con título completo (hasta 2 líneas), hora y responsable. Se ubica
+ * arriba o abajo según el lugar que haya, midiendo su alto real.
+ */
 function DayTooltip({ iso, rect, tasks }: { iso: string; rect: DOMRect; tasks: Tarea[] }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!ref.current || reduceMotion()) return;
-    gsap.fromTo(ref.current, { opacity: 0, y: 10, scale: 0.94 }, { opacity: 1, y: 0, scale: 1, duration: 0.24, ease: 'back.out(2.2)' });
-  }, [iso]);
+  const [pos, setPos] = useState<{ left: number; top: number; below: boolean; arrow: number } | null>(null);
+  const W = 312;
 
-  const W = 268;
-  const left = Math.max(8, Math.min(rect.left + rect.width / 2 - W / 2, window.innerWidth - W - 8));
-  const below = rect.top < 240;
-  const pos: { top?: number; bottom?: number } = below ? { top: rect.bottom + 10 } : { bottom: window.innerHeight - rect.top + 10 };
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const h = el.offsetHeight;
+    const left = Math.max(8, Math.min(rect.left + rect.width / 2 - W / 2, window.innerWidth - W - 8));
+    const spaceAbove = rect.top - 14;
+    const spaceBelow = window.innerHeight - rect.bottom - 14;
+    const below = spaceAbove < h && spaceBelow > spaceAbove;
+    const raw = below ? rect.bottom + 10 : rect.top - h - 10;
+    const top = Math.max(8, Math.min(raw, window.innerHeight - h - 8));
+    const arrow = Math.max(18, Math.min(rect.left + rect.width / 2 - left, W - 18));
+    setPos({ left, top, below, arrow });
+    if (!reduceMotion()) {
+      gsap.fromTo(el, { opacity: 0, y: below ? -6 : 6, scale: 0.97 }, { opacity: 1, y: 0, scale: 1, duration: 0.22, ease: 'power3.out' });
+    }
+  }, [iso, rect, tasks.length]);
 
-  const shown = tasks.slice(0, 6);
-  const counts = tasks.reduce((a, t) => { const k = estadoKey(t.estado); a[k] = (a[k] ?? 0) + 1; return a; }, {} as Record<string, number>);
+  const total = tasks.length;
+  const shown = tasks.slice(0, 5);
+  const more = total - shown.length;
+  const counts = tasks.reduce((a, t) => { const k = estadoKey(t.estado); a[k] = (a[k] ?? 0) + 1; return a; }, {} as Partial<Record<EstadoKey, number>>);
+  const rel = diaRelativo(iso);
+  const orden: EstadoKey[] = ['hecho', 'en_curso', 'pendiente'];
 
   return createPortal(
-    <div ref={ref} style={{ position: 'fixed', left, width: W, zIndex: 2147483000, pointerEvents: 'none', ...pos }}
-      className="overflow-hidden rounded-2xl border border-border bg-surface shadow-[0_18px_48px_rgba(15,36,64,0.22)]">
-      <div className="flex items-center justify-between gap-2 bg-gradient-to-r from-[#1478b8] to-brand px-3.5 py-2.5 text-white">
-        <span className="truncate text-2xs font-extrabold uppercase capitalize tracking-wide">{fmtDay(iso)}</span>
-        <span className="grid h-5 min-w-[22px] shrink-0 place-items-center rounded-full bg-white/20 px-1.5 text-2xs font-extrabold text-white">{tasks.length}</span>
-      </div>
-      <div className="flex items-center gap-2 px-3.5 pt-2">
-        {(['pendiente', 'en_curso', 'hecho'] as EstadoKey[]).filter((k) => counts[k]).map((k) => (
-          <span key={k} className={cn('inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-bold', CHIP[k])}>
-            <span className={cn('h-1.5 w-1.5 rounded-full', BAR[k])} />{counts[k]} {ESTADO_LABEL[k]}
-          </span>
-        ))}
-      </div>
-      <div className="space-y-1 px-2 py-2">
-        {shown.map((t) => {
-          const k = estadoKey(t.estado);
-          return (
-            <div key={t.id} className="flex items-center gap-2 rounded-lg px-1.5 py-1">
-              <span className={cn('h-6 w-1 shrink-0 rounded-full', BAR[k])} />
-              {t.hora && <span className="shrink-0 text-2xs font-bold tabular-nums text-ink-3">{t.hora.slice(0, 5)}</span>}
-              <span className="flex-1 truncate text-xs font-semibold text-ink">{t.titulo}</span>
+    <div
+      ref={ref}
+      role="tooltip"
+      style={{
+        position: 'fixed', left: pos?.left ?? 0, top: pos?.top ?? 0, width: W, zIndex: 2147483000, pointerEvents: 'none',
+        visibility: pos ? 'visible' : 'hidden',
+        transformOrigin: pos ? `${pos.arrow}px ${pos.below ? '0%' : '100%'}` : 'center',
+      }}
+      className="rounded-2xl border border-border bg-surface shadow-[0_22px_50px_-12px_rgba(15,36,64,0.35),0_4px_12px_rgba(15,36,64,0.08)]"
+    >
+      {/* Flecha hacia el día */}
+      {pos && (
+        <span
+          aria-hidden
+          style={{ left: pos.arrow - 6, ...(pos.below ? { top: -6 } : { bottom: -6 }) }}
+          className={cn(
+            'absolute h-3 w-3 rotate-45 rounded-[3px]',
+            pos.below ? 'bg-[#1478b8]' : 'border-b border-r border-border bg-surface-2',
+          )}
+        />
+      )}
+
+      <div className="relative overflow-hidden rounded-2xl">
+        {/* Encabezado: día y avance */}
+        <div className="bg-gradient-to-br from-[#1478b8] to-brand px-4 pb-3 pt-3 text-white">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              {rel && <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/65">{rel}</div>}
+              <div className="text-[14px] font-extrabold leading-tight">{fmtDiaTitulo(iso)}</div>
             </div>
-          );
-        })}
-        {tasks.length > shown.length && <div className="pt-0.5 text-center text-2xs font-bold text-brand">+{tasks.length - shown.length} más</div>}
+            <div className="shrink-0 text-right">
+              <div className="text-xl font-extrabold leading-none tabular-nums">{total}</div>
+              <div className="mt-0.5 text-[10px] font-semibold text-white/70">{total === 1 ? 'tarea' : 'tareas'}</div>
+            </div>
+          </div>
+          <div className="mt-2.5 flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-white/20">
+            {orden.map((k) => (counts[k] ? (
+              <span key={k} style={{ width: `${((counts[k] ?? 0) / total) * 100}%` }} className={cn('h-full first:rounded-l-full last:rounded-r-full', TIP_BAR[k])} />
+            ) : null))}
+          </div>
+          <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[10.5px] font-semibold text-white/85">
+            {(['pendiente', 'en_curso', 'hecho'] as EstadoKey[]).filter((k) => counts[k]).map((k) => (
+              <span key={k} className="inline-flex items-center gap-1">
+                <span className={cn('h-1.5 w-1.5 rounded-full', TIP_BAR[k])} />
+                {counts[k]} {TIP_LEYENDA[k][(counts[k] ?? 0) === 1 ? 0 : 1]}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {/* Tareas */}
+        <ul className="divide-y divide-border/70 px-1.5 py-1">
+          {shown.map((t) => {
+            const k = estadoKey(t.estado);
+            const Icon = EST_ICON[k];
+            return (
+              <li key={t.id} className="flex items-start gap-2.5 px-2 py-2">
+                <span className={cn('mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg ring-1', EST_SOFT[k])}>
+                  <Icon className={cn('h-3.5 w-3.5', EST_TEXT[k])} strokeWidth={2.4} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className={cn('line-clamp-2 text-[12.5px] font-bold leading-snug text-ink', k === 'hecho' && 'text-ink-3 line-through decoration-ink-3/40')}>
+                    {t.titulo}
+                  </div>
+                  <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[10.5px] font-medium text-ink-3">
+                    {t.hora && <span className="inline-flex shrink-0 items-center gap-0.5 tabular-nums"><Clock className="h-3 w-3" />{t.hora.slice(0, 5)}</span>}
+                    {t.hora && t.responsable && <span className="text-border-strong">·</span>}
+                    {t.responsable && <span className="truncate">{t.responsable}</span>}
+                    {!t.hora && !t.responsable && <span>Sin hora ni responsable</span>}
+                  </div>
+                </div>
+                {k === 'en_curso' && <EstadoPill k={k} className="mt-0.5" />}
+              </li>
+            );
+          })}
+        </ul>
+
+        <div className="flex items-center justify-between gap-2 border-t border-border bg-surface-2 px-3.5 py-2 text-[10.5px] font-semibold text-ink-3">
+          <span className="truncate">{more > 0 ? `+${more} tarea${more === 1 ? '' : 's'} más` : `${counts.hecho ?? 0} de ${total} hecha${total === 1 ? '' : 's'}`}</span>
+          <span className="inline-flex shrink-0 items-center gap-1 text-brand"><MousePointerClick className="h-3 w-3" />Clic para ver el día</span>
+        </div>
       </div>
     </div>,
     document.body,

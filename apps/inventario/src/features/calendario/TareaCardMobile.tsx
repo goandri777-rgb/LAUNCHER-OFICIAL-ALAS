@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Clock, User, MoreHorizontal, GripVertical } from 'lucide-react';
+import { Clock, User, MoreHorizontal, GripVertical, Play } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { estadoKey, type Tarea } from './types';
 import {
@@ -9,6 +9,7 @@ import {
   dateOf, MESES_CORTO, reduceMotion, type EstadoKey,
 } from './estados';
 import { TareaAcciones } from './TareaAcciones';
+import { EstadoPill, PuntoEnCurso } from './EstadoPill';
 
 /** Desplazamiento mínimo para que el swipe cuente como acción. */
 const SWIPE_TRIGGER = 68;
@@ -27,6 +28,7 @@ interface Props {
   onMenu: (t: Tarea) => void;
   onTerminada: (t: Tarea) => void;
   onNoTerminada: (t: Tarea) => void;
+  onEnCurso: (t: Tarea) => void;
 }
 
 /**
@@ -36,7 +38,7 @@ interface Props {
  * Tres formas de cambiar el estado, porque un gesto nunca puede ser el único
  * camino: tocar el chip, deslizar la tarjeta, o el menú «···».
  */
-export function TareaCardMobile({ tarea, index, showDate, reorderable, onOpen, onEstado, onMenu, onTerminada, onNoTerminada }: Props) {
+export function TareaCardMobile({ tarea, index, showDate, reorderable, onOpen, onEstado, onMenu, onTerminada, onNoTerminada, onEnCurso }: Props) {
   const k = estadoKey(tarea.estado);
 
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
@@ -155,7 +157,7 @@ export function TareaCardMobile({ tarea, index, showDate, reorderable, onOpen, o
           touchAction: 'pan-y',
           transition: swiping || reduceMotion() ? 'none' : 'transform 260ms cubic-bezier(0.16,1,0.3,1)',
         }}
-        className="relative flex gap-3 rounded-2xl border border-border bg-surface p-3.5 pl-4 active:bg-surface-2"
+        className={cn('relative flex gap-3 rounded-2xl border p-3.5 pl-4 active:bg-surface-2', k === 'en_curso' ? 'border-blue-200 bg-gradient-to-br from-blue-50 to-surface' : 'border-border bg-surface')}
       >
         {/* Franja de estado */}
         <span className={cn('absolute left-0 top-0 bottom-0 w-1.5 rounded-l-2xl', BAR[k])} />
@@ -180,6 +182,27 @@ export function TareaCardMobile({ tarea, index, showDate, reorderable, onOpen, o
 
           {/* Metadatos: chips que envuelven, ninguno truncado */}
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            {/* Estado: «▶ Empezar» la pasa a En curso; tocar «En curso» la vuelve a pendiente. */}
+            {k === 'hecho' ? (
+              <EstadoPill k="hecho" className="px-2 py-1 text-[11px]" />
+            ) : (
+              <button
+                type="button"
+                aria-pressed={k === 'en_curso'}
+                aria-label={k === 'en_curso' ? `${tarea.titulo}: en curso. Volver a pendiente` : `Empezar ${tarea.titulo}`}
+                onClick={(e) => { e.stopPropagation(); onEnCurso(tarea); }}
+                className={cn(
+                  'inline-flex min-h-[30px] items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-extrabold transition-colors',
+                  k === 'en_curso'
+                    ? 'border-blue-200 bg-blue-50 text-blue-700'
+                    : 'border-blue-200 bg-surface text-blue-600 active:bg-blue-50',
+                )}
+              >
+                {k === 'en_curso'
+                  ? <><PuntoEnCurso />En curso</>
+                  : <><Play className="h-3 w-3" strokeWidth={2.6} fill="currentColor" />Empezar</>}
+              </button>
+            )}
             {showDate && (
               <Meta>
                 {dateOf(tarea.fecha).getDate()} {MESES_CORTO[dateOf(tarea.fecha).getMonth()]}

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import gsap from 'gsap';
-import { Check, X } from 'lucide-react';
+import { Check, Pause, Play, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { estadoKey, type Tarea } from './types';
 import { diaSiguiente, fmtDiaNombre, reduceMotion } from './estados';
@@ -12,14 +12,18 @@ interface Props {
   size: 'sm' | 'lg';
   onTerminada: (t: Tarea) => void;
   onNoTerminada: (t: Tarea) => void;
+  /** ▶ En curso (solo escritorio: en el teléfono va como chip en la tarjeta). */
+  onEnCurso?: (t: Tarea) => void;
 }
 
 /**
- * Dos acciones directas por tarea: ✓ Terminado y ✗ No terminado.
+ * Acciones directas por tarea: ▶ En curso (escritorio), ✓ Terminado y ✗ No terminado.
  * «No terminado» la deja pendiente y la pasa al día siguiente.
  */
-export function TareaAcciones({ tarea, size, onTerminada, onNoTerminada }: Props) {
-  const hecha = estadoKey(tarea.estado) === 'hecho';
+export function TareaAcciones({ tarea, size, onTerminada, onNoTerminada, onEnCurso }: Props) {
+  const k = estadoKey(tarea.estado);
+  const hecha = k === 'hecho';
+  const enCurso = k === 'en_curso';
   const manana = fmtDiaNombre(diaSiguiente(tarea.fecha));
 
   const pop = (el: HTMLElement) => {
@@ -36,6 +40,26 @@ export function TareaAcciones({ tarea, size, onTerminada, onNoTerminada }: Props
 
   return (
     <div className={cn('flex items-center', lg ? 'flex-1 gap-2' : 'gap-1.5')} onClick={(e) => e.stopPropagation()}>
+      {onEnCurso && !lg && !hecha && (
+        <Tip tone="info" label={enCurso ? 'En curso' : 'Empezar'} hint={enCurso ? 'Clic para volver a pendiente' : 'Marcar que ya se está haciendo'}>
+          <button
+            type="button"
+            aria-pressed={enCurso}
+            aria-label={enCurso ? `${tarea.titulo}: en curso. Volver a pendiente` : `Marcar ${tarea.titulo} en curso`}
+            onClick={(e) => { onEnCurso(tarea); pop(e.currentTarget); }}
+            className={cn(
+              base,
+              enCurso
+                ? 'bg-blue-500 text-white ring-blue-500 shadow-[0_6px_16px_rgba(59,130,246,0.35)] hover:bg-blue-600 focus-visible:ring-blue-300'
+                : 'bg-blue-50 text-blue-600 ring-blue-200 hover:bg-blue-500 hover:text-white hover:ring-blue-500 focus-visible:ring-blue-400',
+            )}
+          >
+            {enCurso
+              ? <Pause className="h-4 w-4 shrink-0" strokeWidth={2.8} fill="currentColor" />
+              : <Play className="ml-0.5 h-4 w-4 shrink-0" strokeWidth={2.6} fill="currentColor" />}
+          </button>
+        </Tip>
+      )}
       <Tip tone="success" label={hecha ? 'Terminada' : 'Terminado'} hint={hecha ? 'Clic para volver a pendiente' : 'Marcar la tarea como hecha'} disabled={lg}>
         <button
           type="button"
@@ -73,8 +97,8 @@ export function TareaAcciones({ tarea, size, onTerminada, onNoTerminada }: Props
 }
 
 /* Mismos tonos que los tooltips del launcher y de Caja Venta. */
-const TIP_BG = { success: '#16A34A', danger: '#DC2626' } as const;
-const TIP_GLOW = { success: 'rgba(22,163,74,0.36)', danger: 'rgba(220,38,38,0.36)' } as const;
+const TIP_BG = { success: '#16A34A', danger: '#DC2626', info: '#2563EB' } as const;
+const TIP_GLOW = { success: 'rgba(22,163,74,0.36)', danger: 'rgba(220,38,38,0.36)', info: 'rgba(37,99,235,0.36)' } as const;
 
 /** Tooltip propio: en portal (la fila recorta lo que sobresale), con flecha. */
 function Tip({ label, hint, tone, disabled, children }: { label: string; hint: string; tone: keyof typeof TIP_BG; disabled?: boolean; children: React.ReactElement }) {

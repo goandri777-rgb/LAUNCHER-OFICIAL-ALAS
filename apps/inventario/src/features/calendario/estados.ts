@@ -114,6 +114,35 @@ export function diaSiguiente(fecha: string): string {
 export const fmtDiaNombre = (iso: string) =>
   dateOf(iso).toLocaleDateString('es-PY', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
 
+/** «Lunes 21 de diciembre»: solo la primera letra en mayúscula. */
+export const fmtDiaTitulo = (iso: string) => {
+  const s = fmtDiaNombre(iso);
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
+
+/** «Hoy», «Mañana» o «Ayer»; null para cualquier otro día. */
+export function diaRelativo(iso: string): string | null {
+  const d = dateOf(todayISO());
+  if (iso === isoOf(d)) return 'Hoy';
+  d.setDate(d.getDate() + 1);
+  if (iso === isoOf(d)) return 'Mañana';
+  d.setDate(d.getDate() - 2);
+  if (iso === isoOf(d)) return 'Ayer';
+  return null;
+}
+
+/** Ícono de estado: color del ícono y su recuadro suave. */
+export const EST_TEXT: Record<EstadoKey, string> = {
+  pendiente: 'text-amber-600',
+  en_curso: 'text-blue-600',
+  hecho: 'text-emerald-600',
+};
+export const EST_SOFT: Record<EstadoKey, string> = {
+  pendiente: 'bg-amber-50 ring-amber-200',
+  en_curso: 'bg-blue-50 ring-blue-200',
+  hecho: 'bg-emerald-50 ring-emerald-200',
+};
+
 export const reduceMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /** Normaliza para búsqueda: sin tildes, minúsculas. */
