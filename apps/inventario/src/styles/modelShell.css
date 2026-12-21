@@ -101,21 +101,41 @@
   transform: translateZ(0);
   background: linear-gradient(180deg, #0B5F8D 0%, #08486A 100%);
   display: flex;
+  flex-direction: column;
   align-items: stretch;
-  padding: 20px 10px;
+  padding: 14px 10px;
   z-index: 20;
   box-shadow: 2px 0 18px rgb(8 72 106 / 18%);
 }
 
 .sidebar-wave:hover {
-  width: 248px;
+  width: 214px;
+}
+
+/* Marca arriba (igual que el resto del ecosistema): ícono ALAS blanco, 40px de alto. */
+.sidebar__logo {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 8px;
+  margin-bottom: 10px;
+  flex-shrink: 0;
+}
+
+.sidebar__logo img {
+  height: 26px;
+  width: auto;
+  filter: brightness(0) invert(1);
+  opacity: 0.95;
 }
 
 .sidebar-icons {
   width: 100%;
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 5px;
 }
 
 .sidebar-spacer {
