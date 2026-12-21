@@ -96,6 +96,15 @@ export async function cachedGrants(userId, load) {
   return new Set(ids)
 }
 
+// Alcances por usuario (lib/scopes.js): userId → { alcance: [valores] }.
+const scopesCache = new TtlCache({ max: 2000 })
+export async function cachedScopes(userId, load) {
+  const key = String(userId)
+  let v = scopesCache.get(key)
+  if (!v) v = scopesCache.set(key, await load())
+  return JSON.parse(JSON.stringify(v))
+}
+
 // ---- Invalidación (misma instancia; en las demás aplica el TTL) ----
 
 export function invalidateSession(sid) {
@@ -107,6 +116,7 @@ export function invalidateUser(userId) {
   const id = String(userId)
   userCache.delete(id)
   grantsCache.delete(id)
+  scopesCache.delete(id)
   sessionCache.deleteWhere(row => String(row.id) === id)
 }
 
@@ -119,4 +129,5 @@ export function clearAuthCache() {
   sessionCache.clear()
   userCache.clear()
   grantsCache.clear()
+  scopesCache.clear()
 }

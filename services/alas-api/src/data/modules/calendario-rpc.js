@@ -8,6 +8,7 @@
 // Postgres: acá se setean explícitamente en cada UPDATE / INSERT.
 import { HttpError } from '../../lib/http.js'
 import { isPostgres, jsonEachSql, newId, nowIso as now, upsertSql } from '../../lib/db/dialect.js'
+import { allowedFor, SCOPES } from '../../lib/scopes.js'
 
 // prefix || número con ceros a la izquierda (printf('%0Nd') de SQLite). lpad de Postgres
 // recorta si el número es más largo que el ancho: por eso el GREATEST.
@@ -444,18 +445,21 @@ async function crearArticuloAcuse({ db, args }) {
 
 /* ── Calendario de tareas ────────────────────────────────────────── */
 
-async function reorderTareas({ db, args, bump }) {
+async function reorderTareas({ db, env, access, args, bump }) {
   const ids = args.p_ids
   const ordenes = args.p_ordenes
   if (!Array.isArray(ids) || !Array.isArray(ordenes)) throw new HttpError(400, 'reorder_tareas: parámetros nulos', { code: '22004' })
   if (ids.length !== ordenes.length) throw bad('reorder_tareas: los arrays deben tener el mismo largo')
   if (ids.length > 1000) throw bad('reorder_tareas: demasiadas tareas')
   if (!ids.length) return null
+  const allowed = await allowedFor(env, access, 'calendario-almacenes')
   const ts = now()
   const stmts = ids.map((id, i) => {
     const tid = Number(id), ord = Number(ordenes[i])
     if (!Number.isInteger(tid) || !Number.isInteger(ord)) throw bad('reorder_tareas: valores inválidos')
     // updated_at explícito: el trigger que lo tocaba solo existe en SQLite.
+    // Con almacenes restringidos solo reordena tareas de esos almacenes.
+    if (allowed) return db.prepare(`UPDATE tareas SET orden = ?, updated_at = ? WHERE id = ? AND deposito IN (${allowed.map(() => '?').join(', ')})`).bind(ord, ts, tid, ...allowed)
     return db.prepare('UPDATE tareas SET orden = ?, updated_at = ? WHERE id = ?').bind(ord, ts, tid)
   })
   await db.batch(stmts)
@@ -502,6 +506,12 @@ export const rpc = {
   add_evidence: addEvidence,
   delete_evidence: deleteEvidence,
   reorder_tareas: reorderTareas,
+  // Almacenes del Calendario de tareas que puede usar el usuario (los fija el panel admin).
+  mis_almacenes: async ({ env, access }) => {
+    const todos = SCOPES['calendario-almacenes'].values
+    const allowed = await allowedFor(env, access, 'calendario-almacenes')
+    return { todos, permitidos: allowed || todos, restringido: !!allowed }
+  },
   guardar_acuse_atomico: guardarAcuseAtomico,
   crear_cliente_acuse: crearClienteAcuse,
   crear_articulo_acuse: crearArticuloAcuse,

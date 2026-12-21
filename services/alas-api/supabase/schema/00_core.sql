@@ -101,6 +101,17 @@ CREATE TABLE IF NOT EXISTS core.data_versions (
   PRIMARY KEY (module, tbl)
 );
 
+-- 0005_user_scopes.sql · alcances por usuario dentro de un módulo (src/lib/scopes.js).
+-- 'calendario-almacenes' = almacenes del Calendario de tareas que puede usar.
+-- value: lista JSON de los habilitados. Sin fila = sin restricción (ve todo).
+CREATE TABLE IF NOT EXISTS core.user_scopes (
+  user_id    text NOT NULL REFERENCES core.users(id) ON DELETE CASCADE,
+  scope      text NOT NULL,
+  value      text NOT NULL,
+  updated_at text NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')),
+  PRIMARY KEY (user_id, scope)
+);
+
 -- ── Seguridad Supabase ────────────────────────────────────────────────
 -- RLS activo SIN políticas: anon/authenticated (API REST de Supabase) no ven nada.
 -- La API de ALAS entra como postgres (dueño de las tablas: no le aplica RLS).
@@ -112,6 +123,7 @@ ALTER TABLE core.access_logs      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE core.login_attempts   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE core.sidebar_projects ENABLE ROW LEVEL SECURITY;
 ALTER TABLE core.data_versions    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE core.user_scopes      ENABLE ROW LEVEL SECURITY;
 
 -- Sin permisos para los roles de la API REST (si existen: en PGlite/local no).
 DO $$

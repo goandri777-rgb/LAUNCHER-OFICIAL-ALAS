@@ -46,6 +46,9 @@ export function PermissionsModal({ user, modules, onClose, notify }) {
   const [loadError, setLoadError] = useState('')
   const [saving, setSaving] = useState(null)
   const [filter, setFilter] = useState('')
+  const [scopeCatalog, setScopeCatalog] = useState([])
+  const [userScopes, setUserScopes] = useState({})
+  const [savingScope, setSavingScope] = useState(null)
   const exclusiveModuleKey = { calendario: 'calendario', acuses: 'calendario', 'proveedor-bg': 'estibadores-bg' }[user.role] || null
   const visibleModules = exclusiveModuleKey ? modules.filter(m => m.key === exclusiveModuleKey) : modules
   const isOn = m => exclusiveModuleKey === m.key || granted.has(m.id)
@@ -53,11 +56,30 @@ export function PermissionsModal({ user, modules, onClose, notify }) {
 
   const load = () => {
     setLoading(true); setLoadError('')
-    adminApi.getUserPermissions(user.id).then(({ data, error }) => {
-      if (error) { setLoadError(error.message || 'No se pudieron cargar los permisos'); setLoading(false); return }
-      setGranted(new Set((data || []).map(p => p.module_id)))
+    Promise.all([adminApi.getUserPermissions(user.id), adminApi.listScopes(), adminApi.getUserScopes(user.id)]).then(([perms, cat, sc]) => {
+      if (perms.error) { setLoadError(perms.error.message || 'No se pudieron cargar los permisos'); setLoading(false); return }
+      setGranted(new Set((perms.data || []).map(p => p.module_id)))
+      // Si el servidor todavía no tiene alcances, simplemente no se muestran.
+      setScopeCatalog(cat.error ? [] : (cat.data || []))
+      setUserScopes(sc.error ? {} : (sc.data || {}))
       setLoading(false)
     })
+  }
+
+  // Tildar / destildar un valor del alcance (ej. un almacén). Se guarda al instante.
+  const toggleScopeValue = async (def, value) => {
+    if (savingScope) return
+    const current = userScopes[def.scope] || def.values
+    const next = current.includes(value) ? current.filter(v => v !== value) : [...current, value]
+    if (next.length === 0) { notify('Tiene que quedar al menos un almacén habilitado', 'error'); return }
+    const ordered = def.values.filter(v => next.includes(v))
+    const all = ordered.length === def.values.length
+    setSavingScope(def.scope + '|' + value)
+    const { error } = await adminApi.setUserScope(user.id, def.scope, all ? null : ordered)
+    setSavingScope(null)
+    if (error) { notify(error.message || 'No se pudo guardar', 'error'); return }
+    setUserScopes(prev => { const n = { ...prev }; if (all) delete n[def.scope]; else n[def.scope] = ordered; return n })
+    notify(current.includes(value) ? `"${value}" deshabilitado` : `"${value}" habilitado`)
   }
   useEffect(load, [user.id])
 
@@ -123,8 +145,10 @@ export function PermissionsModal({ user, modules, onClose, notify }) {
                 const busy = saving === m.id
                 const locked = !!exclusiveModuleKey
                 const Icon = getModuleIcon(m.key)
+                const scopeDefs = on ? scopeCatalog.filter(s => s.module === m.key) : []
                 return (
-                  <motion.button type="button" key={m.id}
+                  <div key={m.id} style={{ display: 'flex', flexDirection: 'column', gap: 6, flexShrink: 0 }}>
+                  <motion.button type="button"
                     disabled={locked}
                     variants={{ h: { opacity: 0, y: 8 }, s: { opacity: 1, y: 0, transition: { duration: 0.24, ease: EASE } } }}
                     whileHover={locked ? {} : { y: -1 }} whileTap={locked ? {} : { scale: 0.985 }} transition={SPRING}
@@ -151,6 +175,43 @@ export function PermissionsModal({ user, modules, onClose, notify }) {
                       <span style={{ position: 'absolute', top: 3, left: on ? 23 : 3, width: 18, height: 18, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 4px rgba(0,0,0,0.22)', transition: 'left 240ms cubic-bezier(0.16,1,0.3,1)', display: 'block' }} />
                     </span>
                   </motion.button>
+                  {scopeDefs.map(def => {
+                    const sel = userScopes[def.scope] || def.values
+                    return (
+                      <motion.div key={def.scope}
+                        initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: EASE }}
+                        style={{ marginLeft: 22, padding: '10px 12px', borderRadius: 11, background: '#f8fbfe', border: `1px dashed rgba(11,95,141,0.25)` }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
+                          <span style={{ fontSize: 11.5, fontWeight: 600, color: C.text2 }}>Almacenes que puede usar</span>
+                          <span style={{ fontSize: 10.5, fontWeight: 600, color: sel.length === def.values.length ? C.brand : '#b45309' }}>
+                            {sel.length === def.values.length ? 'Todos' : `${sel.length} de ${def.values.length}`}
+                          </span>
+                        </div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                          {def.values.map(v => {
+                            const checked = sel.includes(v)
+                            const vBusy = savingScope === def.scope + '|' + v
+                            return (
+                              <button type="button" key={v} role="checkbox" aria-checked={checked}
+                                onClick={() => toggleScopeValue(def, v)} disabled={!!savingScope}
+                                style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '6px 11px 6px 8px', borderRadius: 9,
+                                  background: checked ? '#ffffff' : 'transparent', border: `1px solid ${checked ? 'rgba(11,95,141,0.35)' : C.border}`,
+                                  boxShadow: checked ? '0 1px 3px rgba(11,95,141,0.10)' : 'none',
+                                  color: checked ? C.text1 : C.text4, fontSize: 12, fontWeight: checked ? 600 : 500, fontFamily: 'inherit',
+                                  cursor: savingScope ? 'wait' : 'pointer', opacity: vBusy ? 0.55 : 1, transition: 'all 160ms ease' }}>
+                                <span style={{ width: 15, height: 15, borderRadius: 4, display: 'grid', placeItems: 'center', flexShrink: 0,
+                                  background: checked ? C.brand : '#fff', border: `1.5px solid ${checked ? C.brand : 'rgba(148,163,184,0.7)'}`, transition: 'all 160ms ease' }}>
+                                  {checked && <Check style={{ width: 11, height: 11, color: '#fff', strokeWidth: 3 }} />}
+                                </span>
+                                {v}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </motion.div>
+                    )
+                  })}
+                  </div>
                 )
               })}
             </motion.div>

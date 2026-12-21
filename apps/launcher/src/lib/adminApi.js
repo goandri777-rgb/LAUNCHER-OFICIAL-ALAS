@@ -31,6 +31,16 @@ export const adminApi = {
   togglePermission: (userId, moduleId, grant) =>
     unwrap(api(`/admin/users/${userId}/permissions/${moduleId}`, { method: grant ? 'PUT' : 'DELETE' })),
 
+  // Alcances dentro de un módulo (hoy: almacenes del Calendario de tareas).
+  listScopes: () => unwrap(api('/admin/scopes'), []),
+
+  // { "<alcance>": [valores] } solo de los restringidos; sin clave = puede usar todo.
+  getUserScopes: (userId) => unwrap(api(`/admin/users/${userId}/scopes`), {}),
+
+  // value: lista de valores, o null para quitar la restricción (todos).
+  setUserScope: (userId, scope, value) =>
+    unwrap(api(`/admin/users/${userId}/scopes/${encodeURIComponent(scope)}`, { method: 'PUT', body: { value } })),
+
   deleteUser: (userId) => unwrap(api(`/admin/users/${userId}`, { method: 'DELETE' })),
 
   editUser: (userId, updates) =>

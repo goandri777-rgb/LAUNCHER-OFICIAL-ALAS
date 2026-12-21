@@ -27,11 +27,12 @@ interface Props {
   tarea: Tarea | null;         // null = nueva
   defaultFecha: string;        // YYYY-MM-DD para nueva
   defaultDeposito: string;     // depósito seleccionado
+  almacenes?: readonly string[];        // almacenes habilitados para el usuario
   onClose: () => void;
   onSaved: () => void;
 }
 
-export function TareaFormModal({ open, tarea, defaultFecha, defaultDeposito, onClose, onSaved }: Props) {
+export function TareaFormModal({ open, tarea, defaultFecha, defaultDeposito, almacenes = DEPOSITOS, onClose, onSaved }: Props) {
   const { user } = useSession();
   const [titulo, setTitulo] = useState('');
   const [fecha, setFecha] = useState(defaultFecha);
@@ -155,7 +156,7 @@ export function TareaFormModal({ open, tarea, defaultFecha, defaultDeposito, onC
 
         {tarea && (
           <Field label="Almacén">
-            <DepositoButtons value={deposito} onChange={setDeposito} />
+            <DepositoButtons value={deposito} onChange={setDeposito} opciones={almacenes} />
           </Field>
         )}
 
@@ -317,7 +318,7 @@ function TipoSelect({ value, onPick }: { value: string; onPick: (v: string) => v
 
 /** Almacenes: una columna en el teléfono — en `grid-cols-3` "Depósito Luque
  *  Sanber" a 11px se partía en tres líneas dentro de una columna de ~105px. */
-function DepositoButtons({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+function DepositoButtons({ value, onChange, opciones = DEPOSITOS }: { value: string; onChange: (v: string) => void; opciones?: readonly string[] }) {
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   function pick(v: string) {
@@ -330,8 +331,8 @@ function DepositoButtons({ value, onChange }: { value: string; onChange: (v: str
   }
 
   return (
-    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-      {DEPOSITOS.map((d) => {
+    <div className={cn('grid grid-cols-1 gap-2', opciones.length === 1 ? 'sm:grid-cols-1' : opciones.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3')}>
+      {opciones.map((d) => {
         const on = d === value;
         const Icon = DEP_ICON[d] ?? Tag;
         return (

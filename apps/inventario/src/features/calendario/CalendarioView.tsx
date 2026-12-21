@@ -19,7 +19,7 @@ import { useSession } from '@/store/session';
 import { SegStrip } from '@/components/SegStrip';
 import { Popover } from '@/components/ui/Popover';
 import { toast } from '@/components/ui/toast';
-import { listTareas, changeEstadoTarea, updateTarea, deleteTarea, reorderTareas, subscribeTareas } from './calendarioApi';
+import { listTareas, misAlmacenes, changeEstadoTarea, updateTarea, deleteTarea, reorderTareas, subscribeTareas } from './calendarioApi';
 import { TareaFormModal } from './TareaFormModal';
 import { TareaCardMobile } from './TareaCardMobile';
 import { TareaRowDesktop } from './TareaRowDesktop';
@@ -72,6 +72,17 @@ export function CalendarioView() {
 
   const [cursor, setCursor] = useState(() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() }; });
   const [deposito, setDeposito] = useState<string>(DEPOSITOS[0]);
+  // Almacenes que este usuario puede usar (Permisos del panel admin).
+  const [almacenes, setAlmacenes] = useState<readonly string[]>(DEPOSITOS);
+  useEffect(() => {
+    let vivo = true;
+    misAlmacenes().then((lista) => {
+      if (!vivo) return;
+      setAlmacenes(lista);
+      setDeposito((actual) => (lista.includes(actual) ? actual : (lista[0] ?? actual)));
+    });
+    return () => { vivo = false; };
+  }, []);
   const [tareas, setTareas] = useState<Tarea[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -184,10 +195,10 @@ export function CalendarioView() {
   const depTareas = useMemo(() => tareas.filter((t) => t.deposito === deposito), [tareas, deposito]);
   const depCounts = useMemo(() => {
     const c: Record<string, number> = {};
-    DEPOSITOS.forEach((d) => { c[d] = 0; });
+    almacenes.forEach((d) => { c[d] = 0; });
     tareas.forEach((t) => { const d = t.deposito; if (d && d in c) c[d] = (c[d] ?? 0) + 1; });
     return c;
-  }, [tareas]);
+  }, [tareas, almacenes]);
 
   const byDate = useMemo(() => {
     const m = new Map<string, Tarea[]>();
@@ -466,7 +477,8 @@ export function CalendarioView() {
       </header>
 
       {/* Cabecera completa de escritorio. */}
-      <div className="hidden shrink-0 items-center gap-3 md:flex">
+      <div className="hidden shrink-0 items-center gap-4 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+        <div className="flex min-w-0 items-center gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#1478b8] to-brand text-white shadow-[0_6px_16px_rgba(20,120,184,0.35)]">
           <CalendarDays className="h-5 w-5" strokeWidth={2.2} />
         </span>
@@ -477,23 +489,28 @@ export function CalendarioView() {
           </p>
         </div>
 
-        {/* Segmentado de depósitos: en escritorio va centrado y grande */}
-        <div className="dep-seg hidden min-w-0 flex-1 justify-center md:flex">
+        </div>
+
+        {/* Segmentado de depósitos: centrado respecto de la página, no del espacio libre */}
+        {/* El ancho va en un contenedor interno: la animación de entrada limpia los estilos de .dep-seg. */}
+        <div className="dep-seg hidden min-w-0 justify-center md:flex">
+          <div style={{ width: `min(${almacenes.length * 210}px, 48vw)` }}>
           <SegStrip
             equal
-            className="w-full max-w-[620px]"
-            items={DEPOSITOS.map((d) => ({ value: d, label: d, icon: DEP_ICON[d] ?? Warehouse, count: depCounts[d] ?? 0 }))}
+            className="w-full"
+            items={almacenes.map((d) => ({ value: d, label: d, icon: DEP_ICON[d] ?? Warehouse, count: depCounts[d] ?? 0 }))}
             value={deposito}
             onChange={setDeposito}
           />
+          </div>
         </div>
-
+        <div aria-hidden />
       </div>
 
       {/* En móvil cada depósito tiene un bloque amplio: nombre, ícono y cantidad. */}
       <section className="dep-seg shrink-0 rounded-2xl border border-border bg-surface p-2 shadow-[0_4px_18px_rgba(15,36,64,0.06)] md:hidden" aria-label="Elegir depósito">
-        <div className="grid grid-cols-3 gap-1.5">
-          {DEPOSITOS.map((d) => {
+        <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${almacenes.length}, minmax(0, 1fr))` }}>
+          {almacenes.map((d) => {
             const Icon = DEP_ICON[d] ?? Warehouse;
             const on = d === deposito;
             return (
@@ -792,6 +809,7 @@ export function CalendarioView() {
         tarea={editing}
         defaultFecha={formFecha}
         defaultDeposito={deposito}
+        almacenes={almacenes}
         onClose={() => setFormOpen(false)}
         onSaved={() => { setFormOpen(false); reload(); }}
       />

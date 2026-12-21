@@ -5,6 +5,7 @@ import { requireAdmin, publicUser, logAction, ROLES, USERNAME_RX, nowIso } from 
 import { invalidateUser, invalidateModules } from '../lib/auth-cache.js'
 import { insertIgnoreSql } from '../lib/db/dialect.js'
 import { isUniqueViolation } from '../lib/db/errors.js'
+import { SCOPES, normalizeScopeValue, isMissingScopesTable } from '../lib/scopes.js'
 
 function normalizeUsername(value) {
   const u = String(value ?? '').trim().toLowerCase()
@@ -128,6 +129,8 @@ export async function deleteUser(request, env, { id }) {
   const target = await findUser(env, id)
   if (target.role === 'admin') throw new HttpError(400, 'No se puede eliminar a otro administrador')
   await logAction(env, admin.id, `admin_delete_user:${id}`, null, clientIp(request))
+  // Aparte del lote: antes de aplicar la migración la tabla no existe (y la FK ya borra en cascada).
+  try { await env.DB.prepare('DELETE FROM user_scopes WHERE user_id = ?').bind(id).run() } catch (e) { if (!isMissingScopesTable(e)) throw e }
   await env.DB.batch([
     env.DB.prepare('DELETE FROM permissions WHERE user_id = ?').bind(id),
     env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id),
@@ -158,6 +161,47 @@ export async function setPermission(request, env, { id, moduleId }) {
   invalidateUser(id)
   await logAction(env, admin.id, `${grant ? 'admin_grant_permission' : 'admin_revoke_permission'}:${id}`, moduleId, clientIp(request))
   return json(200, { ok: true })
+}
+
+/* ── Alcances por usuario (lib/scopes.js): p. ej. almacenes del Calendario de tareas ── */
+export async function listScopes(request, env) {
+  await requireAdmin(request, env)
+  return json(200, { ok: true, data: Object.entries(SCOPES).map(([scope, d]) => ({ scope, module: d.module, label: d.label, values: d.values })) })
+}
+
+// { "<alcance>": [valores] } solo de los que tienen restricción (sin fila = todo).
+export async function getScopes(request, env, { id }) {
+  await requireAdmin(request, env)
+  let rows = []
+  try {
+    rows = (await env.DB.prepare('SELECT scope, value FROM user_scopes WHERE user_id = ?').bind(id).all()).results || []
+  } catch (e) { if (!isMissingScopesTable(e)) throw e }
+  const data = {}
+  for (const r of rows) { try { const v = JSON.parse(r.value); if (Array.isArray(v) && SCOPES[r.scope]) data[r.scope] = v } catch { /* fila rota: se ignora */ } }
+  return json(200, { ok: true, data })
+}
+
+// body { value: [valores] }: la lista completa (o null) quita la restricción.
+export async function setScope(request, env, { id, scope }) {
+  const admin = await requireAdmin(request, env)
+  await findUser(env, id)
+  const body = await readJson(request)
+  const value = normalizeScopeValue(scope, body.value)
+  try {
+    if (value === null) {
+      await env.DB.prepare('DELETE FROM user_scopes WHERE user_id = ? AND scope = ?').bind(id, scope).run()
+    } else {
+      await env.DB.prepare(
+        'INSERT INTO user_scopes (user_id, scope, value, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT (user_id, scope) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+      ).bind(id, scope, JSON.stringify(value), nowIso()).run()
+    }
+  } catch (e) {
+    if (isMissingScopesTable(e)) throw new HttpError(503, 'Falta aplicar la actualización de la base (tabla user_scopes). Avisá a IT.')
+    throw e
+  }
+  invalidateUser(id)
+  await logAction(env, admin.id, `admin_set_scope:${id}:${scope}=${value ? value.join('|') : 'todos'}`.slice(0, 300), null, clientIp(request))
+  return json(200, { ok: true, data: value })
 }
 
 // "key" entre comillas: es palabra clave de SQL (se acepta igual en SQLite y Postgres).

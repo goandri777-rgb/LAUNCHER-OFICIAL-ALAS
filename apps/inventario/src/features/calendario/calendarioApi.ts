@@ -1,5 +1,5 @@
 import { supabaseCal, isCalReady } from '@/lib/supabaseCalendario';
-import type { Tarea, NuevaTarea } from './types';
+import { DEPOSITOS, type Tarea, type NuevaTarea } from './types';
 
 /* ─────────────────────────── DEMO (mock) ─────────────────────────── */
 let MOCK: Tarea[] = (() => {
@@ -23,6 +23,22 @@ export interface ListResult {
   /** null = la lectura salió bien. Con texto = hubo error y NO hay que mostrar
    *  "sin tareas": el operario podría volver a cargar algo que ya existe. */
   error: string | null;
+}
+
+/* ─────────────────────────── Almacenes habilitados ─────────────────────────── */
+/** Almacenes que el usuario puede usar (los define el admin en Permisos).
+ *  Si el servidor todavía no lo soporta o falla, se muestran todos: el
+ *  servidor igual rechaza lo que no corresponde. */
+export async function misAlmacenes(): Promise<string[]> {
+  if (!isCalReady || !supabaseCal) return [...DEPOSITOS];
+  try {
+    const { data, error } = await supabaseCal.rpc<{ permitidos?: string[] }>('mis_almacenes');
+    if (error || !Array.isArray(data?.permitidos) || data.permitidos.length === 0) return [...DEPOSITOS];
+    const ok = DEPOSITOS.filter((d) => data.permitidos!.includes(d));
+    return ok.length ? ok : [...DEPOSITOS];
+  } catch {
+    return [...DEPOSITOS];
+  }
 }
 
 /* ─────────────────────────── Lecturas ─────────────────────────── */

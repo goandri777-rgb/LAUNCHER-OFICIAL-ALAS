@@ -79,7 +79,9 @@ export default {
     },
 
     /* ── Calendario de tareas ── */
-    tareas: { live: true, ts: ['created_at', 'updated_at'], force: byUser('usuario') },
+    // rowScope: cada usuario ve y toca solo las tareas de sus almacenes habilitados
+    // (panel admin → Permisos → Calendario de tareas). Sin restricción: todos.
+    tareas: { live: true, ts: ['created_at', 'updated_at'], force: byUser('usuario'), rowScope: { col: 'deposito', scope: 'calendario-almacenes' } },
 
     /* ── Inventario · usos internos ── */
     mercaderias: { pk: 'codigo', bool: ['activo'], ts: ['created_at'] },

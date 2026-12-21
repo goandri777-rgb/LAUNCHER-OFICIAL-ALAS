@@ -14,6 +14,7 @@ import { DATA_MODULES } from '../data/registry.js'
 import { isPostgres, nowIso } from '../lib/db/dialect.js'
 import { isUniqueViolation } from '../lib/db/errors.js'
 import { jsonListSql, pgCastType } from '../data/sql-json.js'
+import { allowedFor } from '../lib/scopes.js'
 
 const MAX_ROWS = 20000
 const MAX_WRITE_ROWS = 1000
@@ -434,10 +435,21 @@ export async function execData(env, { mod, db, opts, cacheKey, moduleKey, table,
   const codec = makeCodec(opts)
   const modInfo = { ...mod, key: moduleKey }
 
+  // rowScope { col, scope }: el usuario solo ve y toca las filas cuyo valor en `col`
+  // está entre los habilitados para él (lib/scopes.js). Sin restricción: null.
+  const rs = opts.rowScope
+  const allowed = rs ? await allowedFor(env, access, rs.scope) : null
+  const scopeFilter = allowed ? [{ col: rs.col, op: 'in', value: allowed }] : []
+  const denyValue = (v) => {
+    if (allowed && !allowed.includes(v)) {
+      throw new HttpError(403, `No tenés habilitado ${v == null || v === '' ? 'ese almacén' : '«' + v + '»'}`, { code: '42501' })
+    }
+  }
+
   try {
     if (op === 'select') {
       const parsed = parseColumns(body.columns, cols, opts)
-      const where = buildWhere(db, body.filters, cols, codec, meta.types)
+      const where = buildWhere(db, [...(body.filters || []), ...scopeFilter], cols, codec, meta.types)
       const limit = Math.min(Number.isInteger(body.limit) && body.limit >= 0 ? body.limit : MAX_ROWS, MAX_ROWS)
       const offset = Number.isInteger(body.offset) && body.offset > 0 ? body.offset : 0
       // count: 'exact' → total que cumple el filtro; head → solo el total.
@@ -470,6 +482,8 @@ export async function execData(env, { mod, db, opts, cacheKey, moduleKey, table,
 
     let data = null
     if (op === 'insert' || op === 'upsert') {
+      // Un upsert podría pisar una fila de otro almacén por su clave: con restricción, no.
+      if (allowed && op === 'upsert') throw new HttpError(403, 'Operación no permitida con almacenes restringidos', { code: '42501' })
       const rows = rowsOf(body.values)
       let target = null
       if (op === 'upsert') {
@@ -480,6 +494,7 @@ export async function execData(env, { mod, db, opts, cacheKey, moduleKey, table,
       const forced = typeof opts.force === 'function' ? onlyCols(opts.force(access), cols) : {}
       const stmts = rows.map(raw => {
         const row = { ...defaults, ...raw, ...forced }
+        if (allowed) denyValue(row[rs.col])
         const keys = checkWriteCols(row, cols)
         let conflict = null
         if (target) {
@@ -495,13 +510,14 @@ export async function execData(env, { mod, db, opts, cacheKey, moduleKey, table,
       if (!Array.isArray(body.filters) || !body.filters.length) {
         throw new HttpError(400, `${op} requiere al menos un filtro`)
       }
-      const where = buildWhere(db, body.filters, cols, codec, meta.types)
+      const where = buildWhere(db, [...body.filters, ...scopeFilter], cols, codec, meta.types)
       if (op === 'update') {
         if (!body.values || typeof body.values !== 'object' || Array.isArray(body.values)) throw new HttpError(400, 'Valores inválidos')
         // Las columnas "force" las fija el servidor al insertar: no se pueden reescribir.
         const forcedKeys = typeof opts.force === 'function' ? Object.keys(opts.force(access)) : []
         const values = Object.fromEntries(Object.entries(body.values).filter(([k]) => !forcedKeys.includes(k)))
         if (!Object.keys(values).length) throw new HttpError(400, 'Nada para actualizar')
+        if (allowed && Object.prototype.hasOwnProperty.call(values, rs.col)) denyValue(values[rs.col])
         const keys = checkWriteCols(values, cols)
         const res = await db.prepare(updateSql(table, keys, where.sql, ret)).bind(...keys.map(k => codec.toDb(k, values[k])), ...where.args).all()
         data = returning ? res.results.map(codec.fromDb) : null
