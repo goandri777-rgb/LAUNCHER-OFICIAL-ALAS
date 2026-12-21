@@ -28,6 +28,7 @@ const ROUTES = [
   ['POST', '/auth/login', auth.login],
   ['POST', '/auth/logout', auth.logout],
   ['GET', '/auth/me', auth.me],
+  ['POST', '/auth/heartbeat', auth.heartbeat],
   ['POST', '/auth/password', auth.changePassword],
 
   ['GET', '/modules', modules.list],
@@ -58,6 +59,10 @@ const ROUTES = [
   ['GET', '/admin/modules', admin.listModules],
   ['PATCH', '/admin/modules/:id', admin.updateModule],
   ['GET', '/admin/logs', admin.listLogs],
+  ['GET', '/admin/connections', admin.listConnections],
+  ['POST', '/admin/reload-all', admin.forceReloadAll],
+  ['POST', '/admin/users/:id/reload', admin.forceReloadUser],
+  ['POST', '/admin/users/:id/logout', admin.logoutUser],
 
   ['GET', '/sidebar-projects', sidebar.list],
   ['POST', '/sidebar-projects', sidebar.create],

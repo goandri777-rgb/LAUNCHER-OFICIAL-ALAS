@@ -112,6 +112,24 @@ CREATE TABLE IF NOT EXISTS core.user_scopes (
   PRIMARY KEY (user_id, scope)
 );
 
+-- 0006_conexiones.sql · conexiones del launcher (panel admin → Conexiones, src/lib/presence.js).
+-- client_presence: último aviso de cada sesión abierta y la versión que tiene cargada.
+CREATE TABLE IF NOT EXISTS core.client_presence (
+  session_id   text PRIMARY KEY REFERENCES core.sessions(id) ON DELETE CASCADE,
+  user_id      text NOT NULL REFERENCES core.users(id) ON DELETE CASCADE,
+  last_seen_at text NOT NULL,
+  client_build text,
+  user_agent   text
+);
+CREATE INDEX IF NOT EXISTS client_presence_user_idx ON core.client_presence (user_id);
+
+-- reload_requests: pedido del admin para que el launcher se actualice (target = id de usuario, o '*' = todos).
+CREATE TABLE IF NOT EXISTS core.reload_requests (
+  target       text PRIMARY KEY,
+  requested_at text NOT NULL,
+  requested_by text
+);
+
 -- ── Seguridad Supabase ────────────────────────────────────────────────
 -- RLS activo SIN políticas: anon/authenticated (API REST de Supabase) no ven nada.
 -- La API de ALAS entra como postgres (dueño de las tablas: no le aplica RLS).
@@ -124,6 +142,8 @@ ALTER TABLE core.login_attempts   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE core.sidebar_projects ENABLE ROW LEVEL SECURITY;
 ALTER TABLE core.data_versions    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE core.user_scopes      ENABLE ROW LEVEL SECURITY;
+ALTER TABLE core.client_presence  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE core.reload_requests  ENABLE ROW LEVEL SECURITY;
 
 -- Sin permisos para los roles de la API REST (si existen: en PGlite/local no).
 DO $$

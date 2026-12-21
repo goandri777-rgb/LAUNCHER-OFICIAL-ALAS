@@ -56,4 +56,13 @@ export const adminApi = {
   updateModule: (id, updates) => unwrap(api(`/admin/modules/${id}`, { method: 'PATCH', body: updates })),
 
   listLogs: (limit = 100) => unwrap(api(`/admin/logs?limit=${encodeURIComponent(limit)}`), []),
+
+  // Conexiones: devuelve el cuerpo entero ({ data, server_now, reload_all_at, needs_migration }).
+  listConnections: async () => {
+    const { data, error } = await api('/admin/connections')
+    return error ? { data: null, error } : { data, error: null }
+  },
+  forceReload: (userId) => unwrap(api(`/admin/users/${userId}/reload`, { method: 'POST' })),
+  forceReloadAll: () => unwrap(api('/admin/reload-all', { method: 'POST' })),
+  logoutUser: (userId) => unwrap(api(`/admin/users/${userId}/logout`, { method: 'POST' })),
 }

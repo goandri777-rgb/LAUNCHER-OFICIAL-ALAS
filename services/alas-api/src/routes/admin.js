@@ -6,6 +6,7 @@ import { invalidateUser, invalidateModules } from '../lib/auth-cache.js'
 import { insertIgnoreSql } from '../lib/db/dialect.js'
 import { isUniqueViolation } from '../lib/db/errors.js'
 import { SCOPES, normalizeScopeValue, isMissingScopesTable } from '../lib/scopes.js'
+import { isMissingPresenceTable } from '../lib/presence.js'
 
 function normalizeUsername(value) {
   const u = String(value ?? '').trim().toLowerCase()
@@ -131,6 +132,7 @@ export async function deleteUser(request, env, { id }) {
   await logAction(env, admin.id, `admin_delete_user:${id}`, null, clientIp(request))
   // Aparte del lote: antes de aplicar la migración la tabla no existe (y la FK ya borra en cascada).
   try { await env.DB.prepare('DELETE FROM user_scopes WHERE user_id = ?').bind(id).run() } catch (e) { if (!isMissingScopesTable(e)) throw e }
+  try { await env.DB.prepare('DELETE FROM reload_requests WHERE target = ?').bind(String(id)).run() } catch (e) { if (!isMissingPresenceTable(e)) throw e }
   await env.DB.batch([
     env.DB.prepare('DELETE FROM permissions WHERE user_id = ?').bind(id),
     env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id),
@@ -266,4 +268,94 @@ export async function listLogs(request, env) {
      ORDER BY l.id DESC LIMIT ${limit}`,
   ).all()
   return json(200, { ok: true, data: results })
+}
+
+// ---- Conexiones: quién tiene el launcher abierto, con qué versión, y acciones ----
+
+// Una fila por usuario: último aviso del launcher (de sus sesiones vigentes), versión
+// cargada y sesiones abiertas. `needs_migration` = faltan las tablas de presencia.
+export async function listConnections(request, env) {
+  await requireAdmin(request, env)
+  const now = nowIso()
+  const { results: users } = await env.DB.prepare(
+    'SELECT id, username, full_name, role, is_active, is_blocked, last_login FROM users ORDER BY created_at',
+  ).all()
+  const { results: sessions } = await env.DB.prepare(
+    'SELECT id, user_id, created_at FROM sessions WHERE revoked_at IS NULL AND expires_at > ?',
+  ).bind(now).all()
+  let presence = []
+  let reloads = []
+  let needsMigration = false
+  try {
+    presence = (await env.DB.prepare(
+      `SELECT p.session_id, p.user_id, p.last_seen_at, p.client_build, p.user_agent
+       FROM client_presence p JOIN sessions s ON s.id = p.session_id
+       WHERE s.revoked_at IS NULL AND s.expires_at > ?`,
+    ).bind(now).all()).results
+    reloads = (await env.DB.prepare('SELECT target, requested_at FROM reload_requests').all()).results
+  } catch (e) {
+    if (!isMissingPresenceTable(e)) throw e
+    needsMigration = true
+  }
+  const openByUser = {}
+  for (const s of sessions) openByUser[s.user_id] = (openByUser[s.user_id] || 0) + 1
+  const lastByUser = {}
+  for (const p of presence) {
+    const cur = lastByUser[p.user_id]
+    if (!cur || p.last_seen_at > cur.last_seen_at) lastByUser[p.user_id] = p
+  }
+  const reloadBy = Object.fromEntries(reloads.map(r => [r.target, r.requested_at]))
+  const data = users.map(u => {
+    const p = lastByUser[u.id]
+    return {
+      id: u.id, username: u.username, full_name: u.full_name, role: u.role,
+      is_active: bool(u.is_active), is_blocked: bool(u.is_blocked), last_login: u.last_login,
+      open_sessions: openByUser[u.id] || 0,
+      last_seen_at: p?.last_seen_at || null,
+      client_build: p?.client_build || null,
+      user_agent: p?.user_agent || null,
+      reload_requested_at: reloadBy[u.id] || null,
+    }
+  })
+  return json(200, { ok: true, data, server_now: now, reload_all_at: reloadBy['*'] || null, needs_migration: needsMigration })
+}
+
+async function requestReload(env, target, adminId) {
+  try {
+    await env.DB.prepare(
+      `INSERT INTO reload_requests (target, requested_at, requested_by) VALUES (?, ?, ?)
+       ON CONFLICT (target) DO UPDATE SET requested_at = excluded.requested_at, requested_by = excluded.requested_by`,
+    ).bind(target, nowIso(), adminId).run()
+  } catch (e) {
+    if (isMissingPresenceTable(e)) throw new HttpError(503, 'Falta aplicar la migración de Conexiones en la base')
+    throw e
+  }
+}
+
+// El launcher de ese usuario se recarga en su próximo aviso (≤ 2 min).
+export async function forceReloadUser(request, env, { id }) {
+  const admin = await requireAdmin(request, env)
+  await findUser(env, id)
+  await requestReload(env, String(id), admin.id)
+  await logAction(env, admin.id, `admin_force_reload:${id}`, null, clientIp(request))
+  return json(200, { ok: true })
+}
+
+export async function forceReloadAll(request, env) {
+  const admin = await requireAdmin(request, env)
+  await requestReload(env, '*', admin.id)
+  await logAction(env, admin.id, 'admin_force_reload:*', null, clientIp(request))
+  return json(200, { ok: true })
+}
+
+// Cierra todas las sesiones del usuario: en su launcher aparece "Sesión cerrada".
+export async function logoutUser(request, env, { id }) {
+  const admin = await requireAdmin(request, env)
+  if (id === admin.id) throw new HttpError(400, 'Para cerrar tu propia sesión usá "Cerrar sesión" en el launcher')
+  await findUser(env, id)
+  const res = await env.DB.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL')
+    .bind(nowIso(), id).run()
+  invalidateUser(id)
+  await logAction(env, admin.id, `admin_logout_user:${id}`, null, clientIp(request))
+  return json(200, { ok: true, closed: res?.meta?.changes ?? null })
 }

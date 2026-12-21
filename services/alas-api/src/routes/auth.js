@@ -3,6 +3,7 @@ import { verifyPassword, hashPassword, isBcryptHash, DUMMY_HASH } from '../lib/c
 import { checkPassword } from './admin.js'
 import { createSession, requireUser, publicUser, logAction, nowIso, AUTH_USER_COLS } from '../lib/auth.js'
 import { invalidateSession, invalidateUser } from '../lib/auth-cache.js'
+import { ISO_RX, isMissingPresenceTable, latestReloadFor } from '../lib/presence.js'
 
 const WINDOW_MS = 15 * 60 * 1000
 const MAX_FAILS_PER_USER = 5
@@ -79,6 +80,32 @@ export async function logout(request, env) {
   // Caché de sesiones: corte inmediato en esta instancia (en otras, <= 30 s).
   invalidateSession(user.sid)
   return json(200, { ok: true })
+}
+
+// El launcher avisa cada ~2 min que sigue abierto y qué versión tiene cargada
+// (panel admin → Conexiones). Responde si el admin pidió actualizar después de
+// `since` (hora del servidor que el launcher recibió en su primer aviso).
+export async function heartbeat(request, env) {
+  const user = await requireUser(request, env)
+  const body = await readJson(request)
+  const build = String(body.build ?? '').trim().slice(0, 64) || null
+  const since = typeof body.since === 'string' && ISO_RX.test(body.since) ? body.since : null
+  const ua = String(request.headers.get('User-Agent') || '').slice(0, 300) || null
+  const at = nowIso()
+  let reload = false
+  try {
+    await env.DB.prepare(
+      `INSERT INTO client_presence (session_id, user_id, last_seen_at, client_build, user_agent) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (session_id) DO UPDATE SET last_seen_at = excluded.last_seen_at, client_build = excluded.client_build, user_agent = excluded.user_agent`,
+    ).bind(user.sid, user.id, at, build, ua).run()
+    if (since) {
+      const requested = await latestReloadFor(env, user.id)
+      reload = !!(requested && requested > since)
+    }
+  } catch (e) {
+    if (!isMissingPresenceTable(e)) throw e
+  }
+  return json(200, { ok: true, now: at, reload })
 }
 
 export async function me(request, env) {

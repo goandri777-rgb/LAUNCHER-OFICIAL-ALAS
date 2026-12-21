@@ -1,13 +1,14 @@
 import { useEffect, useState, useCallback, useRef, useDeferredValue } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ArrowLeft, UserPlus, AlertTriangle } from 'lucide-react'
+import { ArrowLeft, UserPlus, AlertTriangle, Users, Activity } from 'lucide-react'
 import { adminApi } from '../lib/adminApi'
 import { useAuth } from '../lib/AuthContext'
 import { C, EASE, ROLES, normText } from './AdminPanel.styles'
 import { PrimaryBtn } from './admin/AdminUi'
 import { WaveBottom, WaveTop } from '../components/LauncherWaves'
 import AdminDirectoryView from './admin/AdminDirectoryView'
+import AdminConnectionsView from './admin/AdminConnectionsView'
 import {
   PermissionsModal, EditModuleModal, CreateUserModal, EditUserModal,
   DeleteUserModal, ResetPasswordModal,
@@ -35,6 +36,7 @@ export default function AdminPanel() {
   const [fEst, setFEst] = useState(null)   // null | 'activos' | 'inactivos' | 'bloqueados'
   const [fRol, setFRol] = useState(null)   // null | rol
   const [busyIds, setBusyIds] = useState(() => new Set())
+  const [vista, setVista] = useState('usuarios') // 'usuarios' | 'conexiones'
 
   const [toast, setToast] = useState(null) // { msg, type: 'ok' | 'error' }
   const toastTimer = useRef(null)
@@ -192,7 +194,20 @@ export default function AdminPanel() {
 
       {/* ── Content ────────────────────────────────────────────────────────── */}
       <div className="admin-content" style={{ position: 'relative', zIndex: 1, flex: 1, padding: '24px 28px', display: 'flex', flexDirection: 'column', gap: 20 }}>
-        <AdminDirectoryView {...shared} />
+        <div role="tablist" aria-label="Secciones del panel" style={{ display: 'inline-flex', alignSelf: 'flex-start', padding: 4, borderRadius: 12, background: 'rgba(255,255,255,0.78)', border: `1px solid ${C.border}`, boxShadow: '0 6px 18px rgba(11,95,141,0.08)' }}>
+          {[{ id: 'usuarios', label: 'Usuarios', icon: Users }, { id: 'conexiones', label: 'Conexiones', icon: Activity }].map(({ id, label, icon: Icon }) => {
+            const on = vista === id
+            return (
+              <button type="button" role="tab" key={id} aria-selected={on} onClick={() => setVista(id)}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 7, height: 34, padding: '0 16px', borderRadius: 9, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 600, fontFamily: 'inherit', background: on ? `linear-gradient(135deg,${C.brand},${C.brandDark})` : 'transparent', color: on ? '#fff' : C.text3, boxShadow: on ? '0 4px 12px rgba(11,95,141,0.25)' : 'none', transition: 'all 160ms ease' }}>
+                <Icon style={{ width: 14, height: 14 }} />{label}
+              </button>
+            )
+          })}
+        </div>
+        {vista === 'usuarios'
+          ? <AdminDirectoryView {...shared} />
+          : <AdminConnectionsView isReadOnly={isReadOnly} currentUserId={currentUserId} notify={notify} />}
       </div>
 
       {/* Modals */}
