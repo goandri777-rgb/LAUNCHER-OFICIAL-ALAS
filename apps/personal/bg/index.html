@@ -644,13 +644,20 @@ html body .alas-seg button .bdg{margin-left:2px;box-shadow:0 0 0 2px #fff;animat
 .vmot:hover{transform:translateY(-1px);box-shadow:0 10px 20px -8px rgba(234,122,12,.8),inset 0 1px 0 rgba(255,255,255,.3);filter:saturate(1.1)}
 .vmot:active{transform:scale(.95)}
 .vmot i{position:absolute;top:-4px;right:-4px;width:11px;height:11px;border-radius:50%;background:#E11D48;border:2px solid #fff;animation:turnRing 2.2s ease-out infinite}
-.mopop{position:fixed;z-index:9000;width:360px;max-width:calc(100vw - 16px);padding:0;border-radius:18px;background:#fff;border:1px solid #E2E8F0;box-shadow:0 28px 56px -18px rgba(15,23,42,.38),0 2px 6px rgba(15,23,42,.06);opacity:0;pointer-events:none;transform:translateY(-6px) scale(.97);transform-origin:50% 0;transition:opacity .18s ease,transform .26s cubic-bezier(.34,1.45,.64,1)}
+.mopop{position:fixed;z-index:9000;width:max-content;min-width:180px;max-width:min(340px,calc(100vw - 16px));max-width:calc(100vw - 16px);padding:0;border-radius:18px;background:#fff;border:1px solid #E2E8F0;box-shadow:0 28px 56px -18px rgba(15,23,42,.38),0 2px 6px rgba(15,23,42,.06);opacity:0;pointer-events:none;transform:translateY(-6px) scale(.97);transform-origin:50% 0;transition:opacity .18s ease,transform .26s cubic-bezier(.34,1.45,.64,1)}
 .mopop.up{transform:translateY(6px) scale(.97);transform-origin:50% 100%}
 .mopop.on{opacity:1;pointer-events:auto;transform:none}
 .mopop.pin{box-shadow:0 0 0 3px rgba(234,122,12,.18),0 28px 56px -18px rgba(15,23,42,.38)}
 .mo-arr{position:absolute;top:-7px;width:12px;height:12px;margin-left:-6px;background:#fff;border-left:1px solid #E2E8F0;border-top:1px solid #E2E8F0;transform:rotate(45deg)}
 .mopop.up .mo-arr{top:auto;bottom:-7px;transform:rotate(225deg)}
-.mo-in{position:relative;display:flex;flex-direction:column;gap:10px;padding:12px;max-height:min(62vh,460px);overflow:auto;scrollbar-width:thin}
+.mo-in{position:relative;display:flex;flex-direction:column;gap:8px;padding:11px 14px;max-height:min(62vh,460px);overflow:auto;scrollbar-width:thin}
+.mo-l{display:flex;flex-direction:column;gap:3px}
+.mo-l+.mo-l{padding-top:8px;border-top:1px solid #F1F5F9}
+.mo-l em{align-self:flex-start;font-style:normal;font-size:9.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:6px;background:#FFF1E2;color:#C2410C}
+.mo-l.bg em{background:#FFE4E6;color:#BE123C}.mo-l.resp em{background:#EEF5FB;color:#0B5F8D}
+.mo-l p{font-size:13.5px;font-weight:600;line-height:1.45;color:#0F172A;white-space:pre-wrap;overflow-wrap:anywhere}
+.mopop .mo-none{font-size:12.5px;color:#94A3B8;font-style:italic}
+.mopop.pin{box-shadow:0 0 0 3px rgba(234,122,12,.16),0 20px 40px -16px rgba(15,23,42,.35)}
 .mo-hd{--c:#64748B;display:flex;align-items:center;gap:10px}
 .mo-hd.c{--c:#16A34A}.mo-hd.p{--c:#D97706}.mo-hd.a{--c:#DC2626}
 .mo-hd .mo-st{width:34px;height:34px;border-radius:11px}
@@ -1399,7 +1406,7 @@ function pagaCell(j){
   return `<span class="pg">${gs(Math.round(ta*p/100))}</span><em class="pgp${j.pago_pct!=null?' own':''}" data-tip="${j.pago_pct!=null?'% elegido al controlar':'% general de las parciales'}">${p} %</em>`;
 }
 function notaCell(j){
-  const hay=j.obs||j.conf_obs||j.respuesta||j.estado==='parcial';
+  const hay=j.obs||j.conf_obs||j.respuesta;
   if(!hay)return '<span class="c-mut">—</span>';
   const bg=j.conf_obs&&j.conformidad!=='conforme';
   return `<button type="button" class="vmot${bg?' bgm':''}" data-act="mot" data-id="${j.id}" aria-haspopup="dialog" aria-expanded="false">${ICO.chat}<span>Ver motivo</span>${bg?'<i aria-label="BG escribió"></i>':''}</button>`;
@@ -1678,27 +1685,9 @@ function controlModal(j,est){
 /* Motivo de una jornada: globo anclado al botón "Ver motivo".
    Al pasar el mouse se muestra; con un clic queda fijo (con sus acciones). */
 function motivoHtml(j){
-  const t=turno(j.turno),ta=+t.tarifa||0,lock=S.dia&&S.dia.bloqueada;
-  const pp=j.estado==='parcial'?ppct(j):j.estado==='completo'?100:0,paga=Math.round(ta*pp/100);
-  const EST={completo:['c',ICO.check,'Completó el turno'],parcial:['p',ICO.clock,'Se retiró antes'],ausente:['a',ICO.x,'No vino'],enviado:['e',ICO.clock,'Sin controlar']};
-  const [k,ic,tt]=EST[j.estado]||EST.enviado;
-  const dato=(l,v,cls)=>`<div class="mo-k${cls?' '+cls:''}"><span>${l}</span><b class="tn">${v}</b></div>`;
-  const datos=[j.ingreso&&j.estado!=='ausente'&&j.estado!=='enviado'?dato('Entró',hm(j.ingreso)):'',
-    j.estado==='parcial'?dato('Salió',j.salida?hm(j.salida):'—','warn'):'',
-    j.estado!=='enviado'?dato('Se paga',gs(paga)+(j.estado==='parcial'?` <em class="mo-pp${j.pago_pct!=null?' own':''}">${pp} %</em>`:''),j.estado==='ausente'?'bad':''):''].join('');
-  const msg=(quien,parte,cuandoTxt,txt,tono,titulo)=>`<div class="mo-m ${tono}"><span class="mo-av ${parte}">${parte==='bg'?'BG':'ALAS'}</span><div class="mo-b"><div class="mo-mh"><b>${esc(titulo)}</b><span>${esc(quien||'')}${cuandoTxt?' · '+cuandoTxt:''}</span></div>${txt?`<p>${esc(txt)}</p>`:'<p class="mo-none">Sin observación escrita.</p>'}</div></div>`;
-  let tl='';
-  if(j.estado!=='enviado')tl+=msg(j.controlado_por,'alas',cuando(j.controlado_at),j.obs,'alas','Control de ALAS');
-  if(j.conf_obs)tl+=msg(j.conf_por,'bg',cuando(j.conf_at),j.conf_obs,'bg','BG observó');
-  if(j.respuesta)tl+=msg(j.resp_por,'alas',cuando(j.resp_at),j.respuesta,'resp','Respuesta de ALAS');
-  if(j.conformidad==='conforme')tl+=`<div class="mo-ok">${ICO.check}<span><b>BG dio conformidad</b>${j.conf_por?' · '+esc(j.conf_por):''}</span></div>`;
-  else if(j.estado!=='enviado'&&!j.conformidad)tl+=`<div class="mo-wait">${ICO.clock}<span>Falta la conformidad de BG</span></div>`;
-  const obsAct=j.conformidad==='observado'&&ALAS&&!lock,canEd=ALAS&&!lock&&j.estado!=='enviado';
-  const acts=(obsAct?`<button type="button" class="mo-btn pri" data-mo="resp">${ICO.chat}Responder a BG</button>`:'')+(canEd?`<button type="button" class="mo-btn" data-mo="edit">${ICO.edit}Editar control</button>`:'');
-  return `<div class="mo-hd ${k}"><span class="mo-st">${ic}</span><div class="mo-hdt"><b>${esc(j.nombre)}</b><small>${tt} · ${esc(t.nombre)}</small></div></div>
-    ${datos?`<div class="mo-ks">${datos}</div>`:''}
-    <div class="mo-tl">${tl||'<div class="mo-wait">Todavía no hay observaciones.</div>'}</div>
-    ${acts?`<div class="mo-acts">${acts}<span class="mo-hint"></span></div>`:''}`;
+  const ln=(tag,cls,txt)=>`<div class="mo-l ${cls}"><em>${tag}</em><p>${esc(txt)}</p></div>`;
+  return [j.obs?ln('Motivo','alas',j.obs):'',j.conf_obs?ln('BG','bg',j.conf_obs):'',j.respuesta?ln('Respuesta','resp',j.respuesta):''].join('')
+    ||'<p class="mo-none">Sin motivo escrito.</p>';
 }
 const MO={el:null,btn:null,j:null,pin:false,tIn:0,tOut:0};
 function moEl(){
@@ -1729,7 +1718,7 @@ function moShow(btn,j,pin){
   d.classList.toggle('pin',MO.pin);btn.setAttribute('aria-expanded',MO.pin?'true':'false');
   if(!same){d.querySelector('.mo-in').innerHTML=motivoHtml(j);d.classList.remove('on');}
   moPlace();void d.offsetWidth;d.classList.add('on');
-  if(!same&&window.gsap&&!RMOT)window.gsap.fromTo(d.querySelectorAll('.mo-m,.mo-ok,.mo-wait,.mo-k'),{opacity:0,y:6},{opacity:1,y:0,duration:.32,stagger:.05,delay:.06,ease:'power3.out',clearProps:'opacity,transform'});
+  if(!same&&window.gsap&&!RMOT)window.gsap.fromTo(d.querySelectorAll('.mo-l'),{opacity:0,y:6},{opacity:1,y:0,duration:.32,stagger:.05,delay:.06,ease:'power3.out',clearProps:'opacity,transform'});
 }
 function moHide(force){
   if(MO.pin&&!force)return;
