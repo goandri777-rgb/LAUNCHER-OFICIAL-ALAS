@@ -50,6 +50,53 @@
   var EASE = 'power3.out';
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
 
+  /* Barras de avance: cada tramo crece desde 0 hasta su valor, uno tras otro;
+   * la barra grande termina con un brillo que la recorre. */
+  var BAR_SEL = '.big, .rpb, .vbar, .pb';
+  var MAX_BARS = 80;
+  function animateBars(list, delay, force) {
+    var n = 0;
+    list.forEach(function (bar) {
+      if (!bar || bar.offsetParent === null) return;
+      // Cada juego de tramos se anima una vez (los tramos son nuevos en cada cálculo);
+      // al volver a un apartado (force) se repite.
+      var segs = $$(':scope > i', bar);
+      if (!segs.length || (segs[0]._anim && !force)) return;
+      segs[0]._anim = true;
+      if (++n > MAX_BARS) return;
+      var d = (delay || 0) + Math.min(n, 12) * 0.03;
+      gsap.from(segs, { width: 0, duration: 1.05, ease: 'expo.out', stagger: 0.14, delay: d, overwrite: true });
+      if (bar.classList.contains('big')) {
+        var sh = bar.querySelector(':scope > .bar-shine');
+        if (!sh) { sh = document.createElement('span'); sh.className = 'bar-shine'; sh.setAttribute('aria-hidden', 'true'); bar.appendChild(sh); }
+        gsap.fromTo(sh, { left: '-25%', autoAlpha: 0 }, {
+          keyframes: [{ autoAlpha: 1, duration: 0.2 }, { left: '105%', duration: 1.1, ease: 'power2.inOut' }, { autoAlpha: 0, duration: 0.2 }],
+          delay: d + 0.75,
+        });
+      }
+    });
+  }
+  function barsIn(root) { return $$(BAR_SEL, root); }
+
+  /* Texto con un importe (ej. "Importe de la carga: 18.016.455.170 Gs"): cuenta hasta el valor. */
+  var lastTxt = {};
+  var NUM1 = /(\d{1,3}(?:\.\d{3})+|\d+)/;
+  function countText(el) {
+    if (!el || el._counting || calm()) return;
+    var txt = el.textContent, m = NUM1.exec(txt);
+    if (!m) return;
+    var to = Number(m[1].replace(/\./g, '')), from = lastTxt[el.id] == null ? 0 : lastTxt[el.id];
+    lastTxt[el.id] = to;
+    if (from === to) return;
+    var pre = txt.slice(0, m.index), post = txt.slice(m.index + m[1].length), o = { v: from };
+    el._counting = true; // sus propios cambios de texto no vuelven a disparar el conteo
+    gsap.to(o, {
+      v: to, duration: 1.1, ease: 'power2.out', overwrite: true,
+      onUpdate: function () { el.textContent = pre + String(Math.round(o.v)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + post; },
+      onComplete: function () { el.textContent = txt; setTimeout(function () { el._counting = false; }, 0); },
+    });
+  }
+
   /* Pantalla TV: paneles por ruta en cascada y sus primeras filas de clientes. */
   function animatePanels(box, delay) {
     if (!box || box.offsetParent === null) return;
@@ -97,6 +144,7 @@
     shown = root;
     if (!full) {
       $$('.rp', root).forEach(function (bx) { animatePanels(bx, 0); });
+      animateBars(barsIn(root), 0.05);
       var data = $$('.kpis > *', root).filter(function (el) { return el.offsetParent !== null; });
       if (data.length) gsap.fromTo(data, { autoAlpha: 0.35, y: 6 }, { autoAlpha: 1, y: 0, duration: 0.35, ease: 'power2.out', stagger: 0.02, overwrite: true, clearProps: 'opacity,visibility,transform' });
       // Las tablas no parpadean enteras: solo sus filas vuelven a entrar en cascada.
@@ -120,6 +168,7 @@
       clearProps: 'opacity,visibility,transform',
     });
     $$('.rp', root).forEach(function (bx) { animatePanels(bx, 0.15); });
+    animateBars(barsIn(root), 0.2, true);
     // Cabecera azul y primeras filas de cada tabla visible, en cascada corta.
     $$('.tw table > tbody', root).forEach(function (tb) { animateRows(tb, 0.12, true); });
     syncInks(root);
@@ -190,12 +239,15 @@
   if (main) {
     var pending = new Set();
     var flush = 0;
-    var bodies = new Set(), boxes = new Set();
+    var bodies = new Set(), boxes = new Set(), bars = new Set(), txts = new Set();
     new MutationObserver(function (list) {
       list.forEach(function (m) {
         if (m.target.classList && m.target.classList.contains('kpis')) pending.add(m.target);
+        if (m.target.id === 'tvBarT') txts.add(m.target);
         m.addedNodes.forEach(function (n) {
           if (n.nodeType !== 1) return;
+          if (n.tagName === 'I' && n.parentElement && n.parentElement.matches(BAR_SEL)) bars.add(n.parentElement);
+          else if (n.querySelectorAll) $$(BAR_SEL, n).forEach(function (b) { bars.add(b); });
           if (n.classList.contains('sub-row')) { pending.add(n); return; }
           if (n.classList.contains('rpn') && n.parentElement) { boxes.add(n.parentElement); return; }
           var tbs = n.tagName === 'TBODY' ? [n] : n.tagName === 'TR' ? [n.parentElement] : $$('tbody', n);
@@ -221,6 +273,10 @@
           if (!calm() && !(bx._animAt && performance.now() - bx._animAt < 400)) animatePanels(bx, 0);
         });
         boxes.clear();
+        if (!calm()) animateBars(Array.from(bars), 0.05);
+        bars.clear();
+        txts.forEach(countText);
+        txts.clear();
       });
     }).observe(main, { childList: true, subtree: true });
   }
