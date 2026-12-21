@@ -495,8 +495,8 @@ html body .alas-seg button .bdg{margin-left:2px;box-shadow:0 0 0 2px #fff;animat
 }
 /* ══ Tabla de la planilla: filas tipo tarjeta ══ */
 .ktwrap{padding:0 10px 8px;border-radius:18px;background:linear-gradient(180deg,#F7FAFD 0,#fff 140px)}
-.ktable{min-width:1300px;border-spacing:0 6px;font-size:12.5px}
-.col-ci{width:86px}.col-ar{width:112px}.col-es{width:162px}.col-or{width:170px}.col-ct{width:300px}.col-cf{width:214px}.col-ac{width:48px}
+.ktable{min-width:1110px;border-spacing:0 6px;font-size:12.5px}
+.col-ar{width:112px}.col-es{width:160px}.col-or{width:140px}.col-ct{width:318px}.col-cf{width:186px}.col-ac{width:40px}.c-nm .ci-s{font-size:11px;font-weight:600;color:var(--gray-500);margin-top:2px;font-variant-numeric:tabular-nums}.ktable .c-nm .pc-id b{white-space:normal;overflow-wrap:anywhere;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .trow td{text-align:left}.trow td.c-act{text-align:right}
 .ktable thead th{top:0;padding:13px 12px 7px;background:rgba(247,250,253,.96);backdrop-filter:blur(6px);border-bottom:0;font-size:10px;color:#7A8BA0}
 .trow{transition:filter .25s}
@@ -567,7 +567,18 @@ html body .alas-seg button .bdg{margin-left:2px;box-shadow:0 0 0 2px #fff;animat
 .cfs.pend{background:#F8FAFC;color:#64748B;box-shadow:inset 0 0 0 1px #E2E8F0}.cfs.pend .cfs-ic{background:#E2E8F0;color:#64748B}
 .cfs.wait{background:#EEF6FC;color:#0B5F8D;box-shadow:inset 0 0 0 1px #D3E6F4}.cfs.wait .cfs-ic{background:#fff;color:#1C8AD0;animation:turnRing 2.2s ease-out infinite}
 .c-conf .cf{gap:8px}
-.c-conf .sub{margin-top:5px}
+.cfs.need{background:linear-gradient(135deg,#F0F9FF 0%,#D6EEFC 55%,#BFE3F8 100%);color:#075985;box-shadow:inset 0 0 0 1px #A5D8F5,0 3px 10px rgba(14,165,233,.16);padding-right:13px}
+.cfs.need .cfs-ic{background:#fff;color:#0284C7;box-shadow:0 1px 3px rgba(2,132,199,.25);animation:turnRing 2.2s ease-out infinite}
+.cfs.done{background:linear-gradient(135deg,#2A9BE0 0%,#1478B8 50%,#0B5F8D 100%);color:#fff;box-shadow:0 4px 12px rgba(11,95,141,.28),inset 0 1px 0 rgba(255,255,255,.22);padding-right:13px;position:relative;overflow:hidden}
+.cfs.done .cfs-ic{background:#fff;color:#0B5F8D}
+.cfs.done .cfs-ic svg{stroke-width:3.2}
+.cfs.done::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%);transform:translateX(-120%);animation:cfShine 3.6s ease-in-out infinite 1s}
+@keyframes cfShine{0%,70%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+.c-conf .sub.cf-bg{display:flex;align-items:center;gap:5px;margin-top:6px;font-size:10.5px;font-weight:700;color:#94A3B8}
+.c-conf .sub.cf-bg svg{width:12px;height:12px;flex:none}
+.c-conf .sub.cf-bg.ok{color:#15803D}
+.st-t small.st-n{margin-top:3px;font-style:italic;color:#64748B;max-width:210px;cursor:help}
+.c-conf .sub{margin-top:5px;white-space:normal;overflow-wrap:anywhere;line-height:1.3}.c-conf .sub i{white-space:normal}
 /* Quitar / editar: aparecen al pasar por la fila */
 .c-act .ed{width:32px;height:32px;border-radius:10px;border:1px solid transparent;transition:opacity .2s,background .2s,color .2s,border-color .2s,transform .25s cubic-bezier(.34,1.56,.64,1)}
 .c-act .ed:hover:not(:disabled){border-color:var(--gray-200);transform:scale(1.08)}
@@ -649,7 +660,7 @@ html body .alas-seg button .bdg{margin-left:2px;box-shadow:0 0 0 2px #fff;animat
 .f.need #cOl{color:var(--bad)}.f.need textarea{border-color:#FCA5A5}
 
 /* ══ Avisos de la planilla de pagos: tarjetas compactas en fila ══ */
-.ncards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;margin-bottom:14px}
+.ncards{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-bottom:14px}.ncards>.ncard{flex:0 1 340px;min-width:250px}
 .ncard{--c:#64748B;--cb:#F8FAFC;--bd:#E2E8F0;position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;min-width:0;padding:11px 14px 11px 16px;
   border:1px solid var(--bd);border-radius:14px;background:linear-gradient(135deg,var(--cb) 0%,#fff 75%);box-shadow:0 10px 24px -22px var(--c);
   transition:transform .3s cubic-bezier(.34,1.56,.64,1),box-shadow .3s}
@@ -691,52 +702,73 @@ html body .alas-seg button .bdg{margin-left:2px;box-shadow:0 0 0 2px #fff;animat
 .panel tbody tr:hover td{background:#F7FBFE}
 .panel tfoot td{background:linear-gradient(180deg,#F3F8FC,#EDF4FA);color:#0B3F5F;font-size:13px;border-top:1.5px solid #D3E3F0}
 /* Modal de detalle */
-.modal.wide{width:min(900px,100%)}
-.kd-ttl{display:inline-flex;align-items:center;gap:10px}
+.modal.wide{width:min(1200px,100%)}
+.modal.wide .m-body{padding-top:4px;grid-template-columns:minmax(0,1fr)}.kd-sec,#kdEv{min-width:0}
+.kd-ttl{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}
 .kd-tic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:none;color:#fff;background:var(--primary)}
 .kd-tic svg{width:17px;height:17px}
 .kd-ttl.main .kd-tic{background:linear-gradient(135deg,#1C8AD0,#0B5F8D)}.kd-ttl.bad .kd-tic{background:linear-gradient(135deg,#F87171,#DC2626)}
-.kd-top{--kc:#0B5F8D;--kb:#EEF6FC;--kbd:#D3E6F4;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:14px 16px;border-radius:15px;border:1px solid var(--kbd);background:linear-gradient(135deg,var(--kb),#fff 80%)}
-.kd-top.bad{--kc:#DC2626;--kb:#FEF2F2;--kbd:#FBD0D0}
-.kd-top b{font-size:28px;font-weight:800;letter-spacing:-.6px;color:var(--kc)}
-.kd-chips{display:flex;gap:6px;flex-wrap:wrap}
-.kd-chip{display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:8px;font-size:11.5px;font-weight:800;background:#fff;color:var(--gray-600);border:1px solid var(--gray-200)}
+.kd-chips{display:inline-flex;gap:6px;flex-wrap:wrap;margin-left:4px}
+.kd-chip{display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:8px;font-size:11.5px;font-weight:800;background:#fff;color:var(--gray-600);border:1px solid var(--gray-200)}
 .kd-chip.c{color:#15803D;border-color:#BBF7D0;background:#F0FDF4}.kd-chip.p{color:#B45309;border-color:#FED7AA;background:#FFF7ED}
 .kd-chip.a{color:#DC2626;border-color:#FECACA;background:#FEF2F2}.kd-chip.e{color:#64748B;background:#F8FAFC}
-.kd-sec h4{font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#7A8BA0;margin:6px 2px 7px}
-.kd-rows{display:flex;flex-direction:column;border:1px solid var(--gray-200);border-radius:13px;overflow:hidden;background:#fff}
-.kd-scroll{max-height:min(34vh,300px);overflow:auto;scrollbar-width:thin}
-.kd-row{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(70px,1fr) 118px 18px;gap:14px;align-items:center;width:100%;padding:9px 12px;border-top:1px solid var(--gray-100);text-align:left;font:inherit;color:inherit;background:#fff;transition:background .15s}
-.kd-row:first-child{border-top:0}
-.kd-row.go{cursor:pointer}.kd-row.go:hover{background:#F6FAFD}
-.kd-n{min-width:0;line-height:1.2}
-.kd-n b{display:block;font-size:13px;font-weight:700;color:var(--gray-900);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kd-n b::first-letter{text-transform:uppercase}
-.kd-n small{display:block;margin-top:2px;font-size:11px;font-weight:600;color:var(--gray-500);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* La cuenta: BG envió = corresponde + diferencia + sin controlar */
+.kd-eq{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap;padding:10px;border-radius:16px;background:#F6F9FC;border:1px solid #E5EDF5}
+.kd-eq>i{display:grid;place-items:center;font-style:normal;font-size:20px;font-weight:800;color:#94A3B8;padding:0 2px}
+.kd-eqb{flex:1 1 170px;padding:10px 14px;border-radius:12px;background:#fff;border:1px solid #E2E8F0;opacity:.72;transition:opacity .2s}
+.kd-eqb span{display:block;font-size:11px;font-weight:800;color:#64748B;letter-spacing:.02em}
+.kd-eqb b{display:block;margin-top:2px;font-size:19px;font-weight:800;letter-spacing:-.4px;color:#0F172A}
+.kd-eqb.on{opacity:1;box-shadow:0 8px 22px rgba(15,23,42,.10);transform:translateY(-1px)}
+.kd-eqb.env.on{border-color:#9CCBEA;background:linear-gradient(135deg,#EEF6FC,#fff)}.kd-eqb.env b{color:#0B5F8D}
+.kd-eqb.cor.on{border-color:#0B5F8D;background:linear-gradient(135deg,#1C8AD0,#0B5F8D)}.kd-eqb.cor.on span,.kd-eqb.cor.on b{color:#fff}
+.kd-eqb.dif b{color:#DC2626}.kd-eqb.dif.on{border-color:#FBD0D0;background:linear-gradient(135deg,#FEF2F2,#fff)}
+.kd-eqb.sc b{color:#64748B}
+.kd-help{display:flex;gap:10px;align-items:flex-start;margin:12px 2px 4px;font-size:13px;line-height:1.5;color:#475569}
+.kd-help>svg{width:17px;height:17px;flex:none;margin-top:2px;color:var(--primary)}
+.kd-help b{color:#0F172A}
+.kd-sec{margin-top:14px}
+.kd-sh{display:flex;align-items:baseline;gap:10px;margin:0 2px 7px}
+.kd-sh h4{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#0B3F5F;margin:0}
+.kd-sh span{font-size:11.5px;color:#94A3B8;font-weight:600}
+.kd-tw{border:1px solid var(--gray-200);border-radius:13px;overflow:auto;background:#fff}
+.kd-scroll{max-height:min(42vh,380px)}
+.kd-t{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;min-width:640px}
+.kd-t th{position:sticky;top:0;z-index:2;background:#F6F9FC;color:#64748B;font-size:10.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;text-align:left;padding:9px 12px;border-bottom:1px solid #E2E8F0;white-space:nowrap}
+.kd-t td{text-align:left;padding:9px 12px;border-top:1px solid var(--gray-100);vertical-align:middle;color:#334155}
+.kd-t tbody tr:first-child td{border-top:0}
+.kd-t .r{text-align:right;white-space:nowrap}
+.kd-t .ch{width:18px;color:var(--gray-300)}.kd-t .ch svg{width:15px;height:15px;display:block}
+.kd-t td:has(.kd-bar){width:18%;min-width:90px}
+.kd-t tr.go{cursor:pointer}.kd-t tr.go:hover td{background:#F6FAFD}.kd-t tr.go:hover .ch{color:var(--primary)}
+.kd-t tfoot td{background:#F3F8FC;border-top:1.5px solid #D3E3F0;font-weight:800;color:#0B3F5F}
+.kd-t b{color:#0F172A}.kd-t .cap{display:inline-block}.kd-t .cap::first-letter{text-transform:uppercase}
+.kd-gh td{background:#F1F6FB!important;border-top:1px solid #E2E8F0!important;cursor:pointer;padding:8px 12px}
+.kd-gh td{display:table-cell}
+.kd-gh td>b{font-size:13px}.kd-gh td>span{margin-left:12px;font-size:12px;font-weight:700;color:#DC2626}
+.kd-go{float:right;display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:800;color:var(--primary)}
+.kd-go svg{width:14px;height:14px;transition:transform .2s}.kd-gh:hover .kd-go svg{transform:translateX(3px)}
 .kd-bar{display:block;height:7px;border-radius:99px;background:var(--gray-100);overflow:hidden}
 .kd-bar i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#7DD3FC,#0B5F8D);transition:width .9s cubic-bezier(.22,1,.36,1)}
-.kd-top.bad~.kd-sec .kd-bar i{background:linear-gradient(90deg,#FCA5A5,#DC2626)}
-.kd-amt{font-weight:800;color:var(--gray-900);text-align:right;white-space:nowrap}
-.kd-amt.neg{color:var(--bad)}.kd-amt.kd-zero{font-size:11.5px;color:var(--gray-400)}
-.kd-chev{color:var(--gray-300);display:grid;place-items:center}.kd-chev svg{width:15px;height:15px}
-.kd-row.go:hover .kd-chev{color:var(--primary)}
+.kd-ttl.bad~* .kd-bar i,#mBox:has(.kd-ttl.bad) .kd-bar i{background:linear-gradient(90deg,#FCA5A5,#DC2626)}
+.kd-p{display:inline-flex;align-items:center;gap:9px;white-space:nowrap}
+.kd-p small{display:block;font-size:11px;font-weight:600;color:#94A3B8;margin-top:1px}
+.kd-p .av{width:28px;height:28px;font-size:10.5px;flex:none}
+.kd-neg{color:#DC2626!important;font-weight:800}
+.kd-zero{font-size:12px;font-weight:700;color:#94A3B8}
+.kd-0{color:#CBD5E1}
+.kd-sc{display:inline-block;padding:1px 8px;border-radius:7px;background:#F1F5F9;color:#64748B;font-weight:800;font-size:12px}
+.kd-pp{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:6px;background:#F1F5F9;color:#64748B;font-weight:800;font-size:10.5px}
+.kd-pp.own{background:#FFF7ED;color:#B45309}
+.kd-ob{display:flex;gap:6px;align-items:baseline;font-size:12px;line-height:1.35;color:#475569;max-width:280px}
+.kd-ob+.kd-ob{margin-top:3px}
+.kd-ob em{font-style:normal;font-size:9.5px;font-weight:800;letter-spacing:.04em;padding:1px 5px;border-radius:5px;background:#EEF5FB;color:#0B5F8D;flex:none}
+.kd-ob.bg em{background:#FFE4E6;color:#BE123C}
 .kd-empty{padding:16px;text-align:center;color:var(--gray-400);font-size:12.5px;font-weight:600}
-.kd-evs{border:1px solid var(--gray-200);border-radius:13px;background:#fff}
-.kd-dg+.kd-dg{border-top:1px solid var(--gray-200)}
-.kd-dh{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;background:#F8FAFC;border-bottom:1px solid var(--gray-100);text-align:left;font:inherit;cursor:pointer}
-.kd-dh b{font-size:12.5px;font-weight:800;color:var(--gray-900)}.kd-dh b::first-letter{text-transform:uppercase}
-.kd-dh span{margin-left:auto;font-size:11.5px;font-weight:700;color:var(--bad)}
-.kd-dh svg{width:15px;height:15px;color:var(--gray-400)}.kd-dh:hover{background:#F1F6FB}.kd-dh:hover svg{color:var(--primary)}
-.kd-ev{display:grid;grid-template-columns:32px minmax(0,1fr) auto 108px;gap:11px;align-items:center;padding:9px 12px;border-top:1px solid var(--gray-100)}
-.kd-ev .av{width:32px;height:32px;font-size:11px}
-.kd-evt{min-width:0;line-height:1.25}
-.kd-evt b{display:block;font-size:13px;color:var(--gray-900)}
-.kd-evt small{display:block;font-size:11px;color:var(--gray-500);font-weight:600}
-.kd-evt i{display:block;margin-top:3px;font-size:11.5px;color:var(--gray-600)}
-.kd-evt i.bgo{color:#BE123C}
+.kd-load{border:1px dashed var(--gray-200);border-radius:13px}
 .cfs.bad{background:#FEF2F2;color:#DC2626}.cfs.bad .cfs-ic{background:#DC2626;color:#fff}
 .cfs.warnp{background:#FFF7ED;color:#B45309}.cfs.warnp .cfs-ic{background:#D97706;color:#fff}
-@media (max-width:640px){.kd-row{grid-template-columns:minmax(0,1fr) 100px 14px}.kd-row .kd-bar{display:none}.kd-ev{grid-template-columns:32px minmax(0,1fr) auto}.kd-ev .av{grid-row:1;align-self:start}.kd-ev .kd-amt{grid-column:3;grid-row:1;align-self:start}.kd-ev .cfs{grid-column:2/-1;grid-row:2;justify-self:start}.kd-dh span{white-space:nowrap}}
+.kd-t .cfs{white-space:nowrap}
+@media (max-width:640px){.kd-eq>i{display:none}.kd-eqb{flex-basis:calc(50% - 4px)}.kd-chips{margin-left:0}}
 @media print{
   .hero{display:grid!important;grid-template-columns:repeat(3,1fr)!important}
   .hero .hc-ic,.hero .hc-go{display:none!important}
@@ -1070,17 +1102,15 @@ async function loadDia(quiet){
   catch(e){if(!quiet){$('#dia').innerHTML=`<div class="empty"><h3>No se pudo cargar el día</h3><p>${esc(e.error||'')}</p></div>`;}}
 }
 function ctlCell(j,lock){
-  const extra=[j.estado!=='ausente'&&j.ingreso?'Entró '+hm(j.ingreso):'',j.obs?'<i>“'+esc(j.obs)+'”</i>':''].filter(Boolean).join(' · ');
-  const extraSub=extra?`<span class="sub">${extra}</span>`:'';
   if(ALAS&&!lock){
     const b=(act,v,k,ic,txt,tip)=>{const on=j.estado===v;return `<button type="button" class="ab ${k}${on?' on':''}" data-act="${act}" data-id="${j.id}" aria-pressed="${on}" aria-label="${txt}" data-tone="${k}" data-tip="${on?'Marcado: '+tip:tip}">${ic}<span>${txt}</span></button>`;};
     return `<div class="acts3${j.estado==='enviado'?' fresh':''}" role="group" aria-label="Control de ${esc(j.nombre)}">
       ${b('ok','completo','c',ICO.check,'Completó','Completó el turno · paga 100 %')}
       ${b('par','parcial','p',ICO.clock,'Se retiró','Se retiró antes · elegís cuánto se paga')}
-      ${b('aus','ausente','a',ICO.x,'No vino','No vino · no se paga')}</div>${extraSub}`;
+      ${b('aus','ausente','a',ICO.x,'No vino','No vino · no se paga')}</div>`;
   }
   if(j.estado==='enviado')return `<span class="byl mut">${ICO.clock}<span><b>Sin controlar</b><small>Espera a ALAS</small></span></span>`;
-  return `<div class="byl">${ptag('alas')}<span><b>${esc(j.controlado_por||'')}</b><small>${cuando(j.controlado_at)}</small></span></div>${extraSub}`;
+  return `<div class="byl">${ptag('alas')}<span><b>${esc(j.controlado_por||'')}</b><small>${cuando(j.controlado_at)}</small></span></div>`;
 }
 function estadoCell(j){
   const ta=+turno(j.turno).tarifa||0;
@@ -1089,11 +1119,12 @@ function estadoCell(j){
     parcial:['p',ICO.clock,'Se retiró'+(j.salida?' '+hm(j.salida):''),(j.pago_pct!=null?ppct(j)+' % · '+gs(Math.round(ta*ppct(j)/100)):'Paga '+gs(Math.round(ta*ppct(j)/100)))],
     ausente:['a',ICO.x,'No vino','No se paga']};
   const [k,ic,tt,sb]=M[j.estado]||M.enviado;
-  return `<span class="st ${k}"><span class="st-ic">${ic}</span><span class="st-t"><b>${tt}</b><small>${sb}</small></span></span>`;
+  const nota=[j.estado!=='ausente'&&j.estado!=='enviado'&&j.ingreso?'Entró '+hm(j.ingreso):'',j.obs?'“'+j.obs+'”':''].filter(Boolean).join(' · ');
+  return `<span class="st ${k}"><span class="st-ic">${ic}</span><span class="st-t"><b>${tt}</b><small>${sb}</small>${nota?`<small class="st-n" data-tip="${esc(nota)}">${esc(nota)}</small>`:''}</span></span>`;
 }
 const cfPill=(k,ic,txt)=>`<span class="cfs ${k}"><span class="cfs-ic">${ic}</span>${txt}</span>`;
 function confCell(j,lock){
-  if(j.estado==='enviado')return cfPill('wait',ICO.clock,'Espera control ALAS');
+  if(j.estado==='enviado')return cfPill('need',ICO.clock,'Falta control');
   const who=j.conf_por?`<span class="sub">${esc(j.conf_por)} · ${cuando(j.conf_at)}</span>`:'';
   const obs=j.conf_obs?`<span class="sub">BG: <i>“${esc(j.conf_obs)}”</i></span>`:'';
   const resp=j.respuesta?`<span class="sub">ALAS: <i>“${esc(j.respuesta)}”</i> · ${esc(j.resp_por||'')}</span>`:'';
@@ -1104,10 +1135,10 @@ function confCell(j,lock){
       <button class="ab c" type="button" data-act="conf" data-id="${j.id}" data-tone="c" data-tip="Estoy de acuerdo con el control de ALAS">${ICO.check}<span>Conforme</span></button>
       <button class="ab o" type="button" data-act="obs" data-id="${j.id}" data-tone="o" data-tip="No coincide: contale a ALAS por qué">${ICO.chat}<span>Observar</span></button></div>${j.conformidad==='respondido'?obs+resp:''}`;
   }
-  if(j.conformidad==='conforme')return cfPill('ok',ICO.check,'Conforme BG')+who;
+  if(j.conformidad==='conforme')return cfPill('done',ICO.check,'Controlado')+`<span class="sub cf-bg ok">${ICO.check}BG conforme${j.conf_por?' · '+esc(j.conf_por):''}</span>`;
   if(j.conformidad==='observado')return `<div class="cf">${cfPill('obs',ICO.chat,'Observado por BG')}${ALAS&&!lock?`<button class="ab i solo" type="button" data-act="resp" data-id="${j.id}" data-tone="i" data-tip="Responder a BG o corregir el control">${ICO.chat}<span>Responder</span></button>`:''}</div>${obs}`;
   if(j.conformidad==='respondido')return cfPill('resp',ICO.chat,'Respondido · espera BG')+obs+resp;
-  return cfPill('pend',ICO.clock,'Pendiente de BG');
+  return cfPill('done',ICO.check,'Controlado')+`<span class="sub cf-bg">${ICO.clock}Falta conformidad de BG</span>`;
 }
 function renderDia(){
   const d=S.dia,lock=d.bloqueada,J=d.jornadas;
@@ -1149,13 +1180,13 @@ function renderDia(){
     h+=`</div>`;
   }
   h+=`<div class="ktwrap"><table class="ktable">
-    <colgroup><col class="col-nm"><col class="col-ci"><col class="col-ar"><col class="col-es"><col class="col-or"><col class="col-ct"><col class="col-cf"><col class="col-ac"></colgroup>
+    <colgroup><col class="col-nm"><col class="col-ar"><col class="col-es"><col class="col-or"><col class="col-ct"><col class="col-cf"><col class="col-ac"></colgroup>
     <thead><tr>
-    <th class="th-name">Estibador</th><th class="th-ci">C.I.</th><th class="th-area">Área</th><th class="th-es">Estado</th><th class="th-ori">Enviado</th>
-    <th class="th-ctl">${ALAS?'Control · ALAS':'Control'}</th><th class="th-conf">Conformidad BG</th><th class="th-act" aria-label="Acciones"></th></tr></thead><tbody>`;
+    <th class="th-name">Estibador</th><th class="th-area">Área</th><th class="th-es">Estado</th><th class="th-ori">Enviado</th>
+    <th class="th-ctl">${ALAS?'Control · ALAS':'Control'}</th><th class="th-conf">Estado del control</th><th class="th-act" aria-label="Acciones"></th></tr></thead><tbody>`;
   const sorted=J.slice().sort((a,b)=>((cix[a.turno]??9)-(cix[b.turno]??9))||a.nombre.localeCompare(b.nombre));
   h+=sorted.length?sorted.map(j=>personRow(j,lock,colOf(j.turno))).join('')
-    :`<tr class="trow"><td colspan="8" class="tbl-empty">${lock?'Sin personal en este día.':'Todavía nadie enviado. Arrastrá nombres a las casillas de arriba.'}</td></tr>`;
+    :`<tr class="trow"><td colspan="7" class="tbl-empty">${lock?'Sin personal en este día.':'Todavía nadie enviado. Arrastrá nombres a las casillas de arriba.'}</td></tr>`;
   h+='</tbody></table></div></div></div></div>';
   $('#dia').innerHTML=h;
   renderFlow(U.anim);renderPstrip();
@@ -1181,8 +1212,7 @@ function personRow(j,lock,col){
     :canEd?`<button class="ed" type="button" data-act="edit" data-id="${j.id}" title="Editar control" aria-label="Editar control de ${esc(j.nombre)}">${ICO.edit}</button>`:'';
   const t=turno(j.turno),ctl=ctlCell(j,lock),conf=confCell(j,lock),done=j.estado!=='enviado';
   return `<tr class="trow${done?' done':''}" data-pid="${j.persona_id}" data-jid="${j.id}" data-tk="${esc(j.turno)}" style="--rc:${col.fg}">
-    <td class="c-name"><div class="c-nm"><span class="av">${esc(ini(j.nombre))}</span><div class="pc-id"><b title="${esc(j.nombre)}">${esc(j.nombre)}</b></div></div></td>
-    <td class="c-ci">${esc(ciF(j.cedula))}</td>
+    <td class="c-name"><div class="c-nm"><span class="av">${esc(ini(j.nombre))}</span><div class="pc-id"><b title="${esc(j.nombre)}">${esc(j.nombre)}</b><small class="ci-s">C.I. ${esc(ciF(j.cedula))}</small></div></div></td>
     <td class="c-area"><span class="achip" style="--cf:${col.fg};--cb:${col.bg}"><i></i>${esc(t.nombre)}</span></td>
     <td class="c-es">${estadoCell(j)}</td>
     <td class="c-ori">${pcOrigin(j)}</td>
@@ -1519,49 +1549,70 @@ function renderLiq(){
   playIn('#liq');
 }
 /* ── Detalle de cada KPI de la planilla de pagos ── */
-const kdSec=(tit,rows,scroll)=>`<div class="kd-sec"><h4>${tit}</h4><div class="kd-rows${scroll?' kd-scroll':''}">${rows||'<div class="kd-empty">Sin datos.</div>'}</div></div>`;
 const kdBar=(v,max)=>`<span class="kd-bar"><i data-w="${max>0?Math.max(2,Math.round((+v||0)/max*100)):0}"></i></span>`;
-const kdRow=(name,sub,bar,amt,fecha)=>{const tag=fecha?'button':'div';
-  return `<${tag} ${fecha?`type="button" data-f="${fecha}"`:''} class="kd-row${fecha?' go':''}"><span class="kd-n"><b>${esc(name)}</b><small>${esc(sub)}</small></span>${bar}<span class="kd-amt tn">${amt}</span><span class="kd-chev">${fecha?ICO.chev:''}</span></${tag}>`;};
 const kdChip=(c,txt)=>`<span class="kd-chip ${c}">${txt}</span>`;
 const kdMax=arr=>arr.reduce((m,v)=>Math.max(m,+v||0),0);
+const kdN=(n,txt)=>+n?`<b>${num(n)}</b> ${txt}`:'<span class="kd-0">—</span>';
+/* Tabla del detalle: cols = [[título, 'r' si va a la derecha]], filas = {c:[celdas], f: fecha que abre ese día} */
+const kdTab=(cols,rows,o={})=>`<div class="kd-tw${o.scroll?' kd-scroll':''}"><table class="kd-t"><thead><tr>${cols.map(c=>`<th class="${c[1]||''}">${c[0]}</th>`).join('')}</tr></thead><tbody>${
+  rows.length?rows.map(r=>r.head?`<tr class="kd-gh"${r.f?` data-f="${r.f}"`:''}><td colspan="${cols.length}">${r.head}</td></tr>`
+    :`<tr${r.f?` class="go" data-f="${r.f}" title="Abrir la planilla de ese día"`:''}${r.cls?` class="${r.cls}"`:''}>${r.c.map((x,i)=>`<td class="${cols[i][1]||''}">${x}</td>`).join('')}</tr>`).join('')
+  :`<tr><td colspan="${cols.length}" class="kd-empty">${o.empty||'Sin datos.'}</td></tr>`}</tbody>${o.foot?`<tfoot><tr>${o.foot.map((x,i)=>`<td class="${cols[i][1]||''}">${x}</td>`).join('')}</tr></tfoot>`:''}</table></div>`;
+const kdSec=(tit,sub,inner)=>`<div class="kd-sec"><div class="kd-sh"><h4>${tit}</h4>${sub?`<span>${sub}</span>`:''}</div>${inner}</div>`;
+const kdGo=`<span class="kd-go">Ver planilla del día ${ICO.chev}</span>`;
 function kpiModal(k){
   const L=S.liq;if(!L)return;const T=L.total,A=L.areas;
   const per='Del '+fCorta(L.desde)+' al '+fCorta(L.hasta)+(S.snap?' · período cerrado':' · liquidación provisoria');
-  let tit,ic,tone,big,chips,body='';
+  const scg=(+T.enviado||0)-(+T.corresponde||0)-(+T.descuento||0);
+  /* La cuenta que une los tres números */
+  const box=(key,lbl,v,cls)=>`<div class="kd-eqb ${cls}${key===k?' on':''}"><span>${lbl}</span><b class="tn">${gs(v)}</b></div>`;
+  const eq=`<div class="kd-eq">${box('env','BG envió',T.enviado,'env')}<i>=</i>${box('cor','Corresponde pagar',T.corresponde,'cor')}<i>+</i>${box('dif','Diferencia a descontar',T.descuento,'dif')}${scg>0?`<i>+</i>${box('sc','Sin controlar todavía',scg,'sc')}`:''}</div>`;
+  const parts=a=>a.filter(Boolean).join(' · ');
+  let tit,ic,tone,help,body='';
   if(k==='env'){
-    tit='BG envió';ic=ICO.send;tone='blue';big=gs(T.enviado);
-    chips=[kdChip('',plural(T.enviadas,'jornada')),T.completas?kdChip('c',plural(T.completas,'completa')):'',T.parciales?kdChip('p',plural(T.parciales,'parcial','parciales')):'',T.ausencias?kdChip('a',plural(T.ausencias,'ausencia')):'',T.sin_control?kdChip('e',num(T.sin_control)+' sin controlar'):''].join('');
+    tit='BG envió';ic=ICO.send;tone='blue';
+    help=`Es lo que BG factura por <b>dotación completa</b>: cada persona que envió × la tarifa de su turno, haya venido o no. Abajo se ve cuánto de eso <b>corresponde pagar</b> y cuánto <b>se descuenta</b>.`;
     const mx=kdMax(A.map(a=>a.enviado));
-    body+=kdSec('Por área',A.map(a=>kdRow(a.nombre,plural(a.enviadas,'jornada')+' × '+gs(a.tarifa),kdBar(a.enviado,mx),gs(a.enviado))).join(''));
+    body+=kdSec('Por área','',kdTab([['Área'],['Jornadas enviadas','r'],['Tarifa','r'],['',''],['Total enviado','r']],
+      A.map(a=>({c:[`<b>${esc(a.nombre)}</b>`,num(a.enviadas),gs(a.tarifa),kdBar(a.enviado,mx),`<b>${gs(a.enviado)}</b>`]})),
+      {foot:['Total',num(T.enviadas),'','',gs(T.enviado)]}));
     const md=kdMax(L.dias.map(d=>d.enviado));
-    body+=kdSec('Por día · tocá un día para abrir su planilla',L.dias.map(d=>kdRow(fLarga(d.fecha),plural(d.enviadas,'jornada')+(d.sin_control?' · '+num(d.sin_control)+' sin controlar':''),kdBar(d.enviado,md),gs(d.enviado),d.fecha)).join(''),true);
+    body+=kdSec('Por día','Tocá un día para abrir su planilla',kdTab([['Día'],['Jornadas','r'],['Sin controlar','r'],['',''],['Enviado','r'],['','ch']],
+      L.dias.map(d=>({f:d.fecha,c:[`<b class="cap">${esc(fLarga(d.fecha))}</b>`,num(d.enviadas),d.sin_control?`<span class="kd-sc">${num(d.sin_control)}</span>`:'<span class="kd-0">—</span>',kdBar(d.enviado,md),`<b>${gs(d.enviado)}</b>`,ICO.chev]})),{scroll:true}));
   }else if(k==='cor'){
-    tit='Corresponde pagar';ic=ICO.check;tone='main';big=gs(T.corresponde);
-    const cg=A.reduce((s,a)=>s+(+a.completas_gs||0),0),pg=A.reduce((s,a)=>s+(+a.parciales_gs||0),0);
-    chips=kdChip('c',plural(T.completas,'completa')+' · '+gs(cg))+kdChip('p',plural(T.parciales,'parcial','parciales')+' · '+gs(pg));
+    tit='Corresponde pagar';ic=ICO.check;tone='main';
+    help=`Es lo que ALAS le paga a BG. <b>Jornada completa</b> = tarifa entera. <b>Se retiró antes</b> = el ${pct()} % de la tarifa (o el % que se eligió al controlar, por ejemplo un permiso pagado entero). <b>No vino</b> = no se paga.`;
     const mx=kdMax(A.map(a=>a.corresponde));
-    body+=kdSec('Por área',A.map(a=>kdRow(a.nombre,plural(a.completas,'completa')+(a.parciales?' + '+plural(a.parciales,'parcial','parciales'):''),kdBar(a.corresponde,mx),gs(a.corresponde))).join(''));
+    body+=kdSec('Por área','',kdTab([['Área'],['Completas','r'],['Pagado por completas','r'],['Retiros antes','r'],['Pagado por retiros','r'],['',''],['Corresponde','r']],
+      A.map(a=>({c:[`<b>${esc(a.nombre)}</b>`,kdN(a.completas,'× '+gs(a.tarifa)),gs(a.completas_gs),kdN(a.parciales,''),a.parciales?gs(a.parciales_gs):'<span class="kd-0">—</span>',kdBar(a.corresponde,mx),`<b>${gs(a.corresponde)}</b>`]})),
+      {foot:['Total',num(T.completas),gs(A.reduce((s,a)=>s+(+a.completas_gs||0),0)),num(T.parciales),gs(A.reduce((s,a)=>s+(+a.parciales_gs||0),0)),'',gs(T.corresponde)]}));
     const P=L.personas.slice().sort((a,b)=>(+b.corresponde||0)-(+a.corresponde||0)),mp=kdMax(P.map(p=>p.corresponde));
-    body+=kdSec('Por persona',P.map(p=>kdRow(p.nombre,[p.completas?plural(p.completas,'completa'):'',p.parciales?plural(p.parciales,'parcial','parciales'):'',p.ausencias?plural(p.ausencias,'ausencia'):'',p.sin_control?num(p.sin_control)+' sin controlar':''].filter(Boolean).join(' · ')||'—',kdBar(p.corresponde,mp),gs(p.corresponde))).join(''),true);
+    body+=kdSec('Por persona','De mayor a menor',kdTab([['Persona'],['Completas','r'],['Retiros antes','r'],['No vino','r'],['Sin controlar','r'],['',''],['Corresponde','r']],
+      P.map(p=>({c:[`<span class="kd-p"><span class="av">${esc(ini(p.nombre))}</span><b>${esc(p.nombre)}</b></span>`,kdN(p.completas,''),kdN(p.parciales,''),p.ausencias?`<span class="kd-neg">${num(p.ausencias)}</span>`:'<span class="kd-0">—</span>',p.sin_control?`<span class="kd-sc">${num(p.sin_control)}</span>`:'<span class="kd-0">—</span>',kdBar(p.corresponde,mp),`<b>${gs(p.corresponde)}</b>`]})),{scroll:true}));
   }else{
-    tit='Diferencia a descontar';ic=ICO.warn;tone='bad';big=gs(T.descuento);
-    const ag=A.reduce((s,a)=>s+(+a.ausencias_gs||0),0),pd=Math.max(0,(+T.descuento||0)-ag);
-    chips=kdChip('a',plural(T.ausencias,'ausencia')+' · '+gs(ag))+kdChip('p',plural(T.parciales,'retiro anticipado','retiros anticipados')+' · '+gs(pd));
-    const ad=a=>+a.descuento||0,mx=kdMax(A.map(ad));
-    body+=kdSec('Por área',A.filter(a=>ad(a)>0).map(a=>kdRow(a.nombre,[a.ausencias?plural(a.ausencias,'ausencia'):'',a.parciales?plural(a.parciales,'retiro','retiros'):''].filter(Boolean).join(' · '),kdBar(ad(a),mx),'− '+gs(ad(a)))).join('')||'<div class="kd-empty">Sin descuentos en el período.</div>');
-    body+=`<div class="kd-sec"><h4>Qué pasó, día por día</h4><div class="kd-scroll kd-evs" id="kdEv"><div class="kd-empty">Cargando el detalle…</div></div></div>`;
+    tit='Diferencia a descontar';ic=ICO.warn;tone='bad';
+    help=`Es lo que BG envió pero <b>no se paga</b>. <b>No vino</b>: se descuenta la jornada entera. <b>Se retiró antes</b>: se descuenta la parte que no se paga (normalmente el ${100-pct()} %). Si ALAS decidió pagarle el 100 % (por ejemplo, un permiso), no se descuenta nada.`;
+    const aus=a=>+a.ausencias_gs||0,ret=a=>Math.max(0,(+a.descuento||0)-aus(a)),ag=A.reduce((s,a)=>s+aus(a),0),rg=A.reduce((s,a)=>s+ret(a),0);
+    const mx=kdMax(A.map(a=>a.descuento));
+    const money=(n,v)=>!n?'<span class="kd-0">—</span>':v?`<span class="kd-neg">− ${gs(v)}</span>`:'<span class="kd-zero">sin descuento</span>';
+    body+=kdSec('Por área','',kdTab([['Área'],['No vinieron','r'],['Descuento','r'],['Se retiraron antes','r'],['Descuento','r'],['',''],['Total a descontar','r']],
+      A.filter(a=>a.ausencias||a.parciales).map(a=>({c:[`<b>${esc(a.nombre)}</b>`,kdN(a.ausencias,''),money(a.ausencias,aus(a)),kdN(a.parciales,''),money(a.parciales,ret(a)),kdBar(a.descuento,mx),`<b class="kd-neg">${+a.descuento?'− '+gs(a.descuento):gs(0)}</b>`]})),
+      {empty:'Nadie faltó ni se retiró antes en el período.',foot:['Total',num(T.ausencias),ag?'− '+gs(ag):gs(0),num(T.parciales),rg?'− '+gs(rg):gs(0),'',(+T.descuento?'− ':'')+gs(T.descuento)]}));
+    body+=kdSec('Caso por caso','Tocá la fecha para abrir la planilla de ese día',`<div id="kdEv"><div class="kd-empty kd-load">Cargando los casos…</div></div>`);
   }
-  openM({title:`<span class="kd-ttl ${tone}"><span class="kd-tic">${ic}</span>${tit}</span>`,sub:per,one:true,wide:true,closeTxt:'Cerrar',
-    body:`<div class="kd-top ${tone}"><b class="tn">${big}</b><div class="kd-chips">${chips}</div></div>${body}`,
+  const chips=k==='env'?([kdChip('',plural(T.enviadas,'jornada')),T.completas&&kdChip('c',plural(T.completas,'completa')),T.parciales&&kdChip('p',plural(T.parciales,'retiro antes','retiros antes')),T.ausencias&&kdChip('a',plural(T.ausencias,'ausencia')),T.sin_control&&kdChip('e',num(T.sin_control)+' sin controlar')].filter(Boolean).join(''))
+    :k==='cor'?[T.completas&&kdChip('c',plural(T.completas,'completa')),T.parciales&&kdChip('p',plural(T.parciales,'retiro antes','retiros antes'))].filter(Boolean).join('')
+    :[T.ausencias&&kdChip('a',plural(T.ausencias,'ausencia')),T.parciales&&kdChip('p',plural(T.parciales,'retiro antes','retiros antes'))].filter(Boolean).join('');
+  openM({title:`<span class="kd-ttl ${tone}"><span class="kd-tic">${ic}</span>${tit}<span class="kd-chips">${chips}</span></span>`,sub:per,one:true,wide:true,closeTxt:'Cerrar',
+    body:`${eq}<p class="kd-help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg><span>${help}</span></p>${body}`,
     onOpen(){
       requestAnimationFrame(()=>requestAnimationFrame(()=>$$('#mBox .kd-bar i').forEach((b,i)=>{b.style.transitionDelay=Math.min(i*.035,.7)+'s';b.style.width=b.dataset.w+'%';})));
-      $$('#mBox [data-f]').forEach(b=>b.onclick=()=>{closeM();S.fecha=b.dataset.f;go('dia');});
-      const bigEl=$('#mBox .kd-top b');if(bigEl)countUp(bigEl);
+      kdWire();const bigEl=$('#mBox .kd-eqb.on b');if(bigEl)countUp(bigEl);
       if(k==='dif')difDetalle();
     }});
 }
-/* Ausencias y retiros del período, con el motivo: se leen los días que tienen casos. */
+function kdWire(){$$('#mBox [data-f]').forEach(b=>b.onclick=()=>{closeM();S.fecha=b.dataset.f;go('dia');});}
+/* Ausencias y retiros del período, caso por caso: se leen los días que tienen casos. */
 async function difDetalle(){
   const L=S.liq,box=$('#kdEv');if(!box)return;
   const ds=L.dias.filter(d=>d.ausencias||d.parciales).map(d=>d.fecha).sort().reverse(),MAX=31,use=ds.slice(0,MAX);
@@ -1569,19 +1620,24 @@ async function difDetalle(){
   try{
     const res=await Promise.all(use.map(f=>api('dia',{fecha:f})));
     if(!document.body.contains(box))return;
-    let h='';
+    const rows=[];
     res.forEach(r=>{
       const js=r.jornadas.filter(j=>j.estado==='ausente'||j.estado==='parcial');if(!js.length)return;
-      const tot=js.reduce((s,j)=>{const ta=+turno(j.turno).tarifa||0;return s+ta-(j.estado==='parcial'?Math.round(ta*ppct(j)/100):0);},0);
-      h+=`<div class="kd-dg"><button type="button" class="kd-dh" data-f="${r.fecha}"><b>${esc(fLarga(r.fecha))}</b><span>${plural(js.length,'caso')} · − ${gs(tot)}</span>${ICO.chev}</button>`+
-        js.map(j=>{const t=turno(j.turno),ta=+t.tarifa||0,paga=j.estado==='parcial'?Math.round(ta*ppct(j)/100):0,desc=ta-paga;
-          const st=j.estado==='ausente'?`<span class="cfs bad"><span class="cfs-ic">${ICO.x}</span>No vino</span>`
-            :`<span class="cfs warnp"><span class="cfs-ic">${ICO.clock}</span>Se retiró${j.salida?' '+hm(j.salida):''} · paga ${ppct(j)} %</span>`;
-          return `<div class="kd-ev"><span class="av">${esc(ini(j.nombre))}</span><div class="kd-evt"><b>${esc(j.nombre)}</b><small>${esc(t.nombre)}${j.controlado_por?' · controló '+esc(j.controlado_por):''}</small>${j.obs?`<i>“${esc(j.obs)}”</i>`:''}${j.conf_obs?`<i class="bgo">BG: “${esc(j.conf_obs)}”</i>`:''}</div>${st}${desc?`<span class="kd-amt tn neg">− ${gs(desc)}</span>`:'<span class="kd-amt kd-zero">Sin descuento</span>'}</div>`;}).join('')+'</div>';
+      const cs=js.map(j=>{const t=turno(j.turno),ta=+t.tarifa||0,pp=j.estado==='parcial'?ppct(j):0,paga=Math.round(ta*pp/100);return {j,t,ta,pp,paga,desc:ta-paga};});
+      const tot=cs.reduce((s,c)=>s+c.desc,0);
+      rows.push({f:r.fecha,head:`<b class="cap">${esc(fLarga(r.fecha))}</b><span>${plural(cs.length,'caso')} · ${tot?'se descuenta − '+gs(tot):'sin descuento'}</span>${kdGo}`});
+      cs.forEach(({j,t,ta,pp,paga,desc})=>{
+        const st=j.estado==='ausente'?`<span class="cfs bad"><span class="cfs-ic">${ICO.x}</span>No vino</span>`
+          :`<span class="cfs warnp"><span class="cfs-ic">${ICO.clock}</span>Se retiró${j.salida?' a las '+hm(j.salida):' antes'}</span>`;
+        const mot=[j.obs?`<span class="kd-ob"><em>ALAS</em>${esc(j.obs)}</span>`:'',j.conf_obs?`<span class="kd-ob bg"><em>BG</em>${esc(j.conf_obs)}</span>`:''].join('')||'<span class="kd-0">—</span>';
+        rows.push({c:[`<span class="kd-p"><span class="av">${esc(ini(j.nombre))}</span><span><b>${esc(j.nombre)}</b><small>${esc(t.nombre)}</small></span></span>`,st,mot,esc(j.controlado_por||'—'),gs(ta),
+          j.estado==='ausente'?'<span class="kd-0">₲ 0</span>':`${gs(paga)} <small class="kd-pp${pp!==pct()?' own':''}">${pp} %</small>`,
+          desc?`<b class="kd-neg">− ${gs(desc)}</b>`:'<span class="kd-zero">Sin descuento</span>']});
+      });
     });
-    box.innerHTML=(h||'<div class="kd-empty">Sin casos.</div>')+(ds.length>MAX?`<div class="kd-empty">Se muestran los últimos ${MAX} días con casos.</div>`:'');
-    $$('#kdEv [data-f]').forEach(b=>b.onclick=()=>{closeM();S.fecha=b.dataset.f;go('dia');});
-    if(window.gsap&&!RMOT)window.gsap.fromTo('#kdEv .kd-dh, #kdEv .kd-ev',{opacity:0,y:8},{opacity:1,y:0,duration:.35,stagger:.025,ease:'power2.out',clearProps:'opacity,transform'});
+    box.innerHTML=kdTab([['Persona'],['Qué pasó'],['Motivo / observación'],['Controló'],['Tarifa','r'],['Se paga','r'],['Se descuenta','r']],rows,{empty:'Sin casos.'})+(ds.length>MAX?`<div class="kd-empty">Se muestran los últimos ${MAX} días con casos.</div>`:'');
+    kdWire();
+    if(window.gsap&&!RMOT)window.gsap.fromTo('#kdEv tr',{opacity:0,y:6},{opacity:1,y:0,duration:.3,stagger:.02,ease:'power2.out',clearProps:'opacity,transform'});
   }catch(e){if(document.body.contains(box))box.innerHTML=`<div class="kd-empty">No se pudo cargar el detalle. ${esc(e.error||'')}</div>`;}
 }
 function cerrarModal(){
