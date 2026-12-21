@@ -6,8 +6,8 @@
  *    (brand | success | warning | danger);
  *  - elementos con title: el globo reemplaza al cartel gris del navegador
  *    ("A · B · C" se muestra como título A y detalle B, C);
- *  - chips y botones conocidos (Prep, Fáb, Partido, Bloq., Copiar…), con textos
- *    que explican qué significan.
+ *  - chips abreviados (Prep, Fáb, Partido, Bloq.…), con lo que significan.
+ * Solo donde aporta algo que no se ve en pantalla.
  * En pantallas táctiles no aparece. Con "reducir movimiento" no anima.
  */
 (function () {
@@ -17,14 +17,15 @@
   var num = function (el) { var m = /(\d+)/.exec(el.textContent || ''); return m ? +m[1] : 0; };
   var plural = function (n, s, p) { return n === 1 ? s : p; };
 
-  /* Textos informativos para chips y botones que no traen su propio tooltip. */
+  /* Qué significa cada chip abreviado. */
   var AUTO = [
     ['.mini.m-al', function (el) { var n = num(el); return ['Falta preparar · depósito (LDAL)', n + ' ' + plural(n, 'pedido con ítems', 'pedidos con ítems') + ' por preparar y facturar', 'brand']; }],
     ['.mini.m-fa', function (el) {
       var t = (el.textContent || '').trim();
       var late = el.classList.contains('late');
-      var sub = /s\/f/.test(t) ? num(el) + ' ' + plural(num(el), 'pedido', 'pedidos') + ' de fábrica sin fecha de producción cargada'
-        : 'Fecha estimada de producción: ' + t.replace(/^F[aá]b\s*/i, '') + (/\+$/.test(t) ? ' (y hay ítems sin fecha)' : '');
+      var fecha = /(\d{1,2}\/\d{1,2})/.exec(t);
+      var sub = fecha ? 'Fecha estimada de producción: ' + fecha[1] + (/sin fecha/.test(t) ? '\nAlgunos ítems todavía no tienen fecha' : '')
+        : num(el) + ' ' + plural(num(el), 'pedido', 'pedidos') + ' de fábrica sin fecha de producción cargada';
       return ['Fábrica (LDFA)', sub + (late ? '\nLlega el mismo día de la carga o después' : ''), late ? 'danger' : 'brand'];
     }],
     ['.mini.m-bd', function () { return ['Bloqueado por descuento', 'Lo tiene que autorizar Comercial antes de facturar', 'warning']; }],
@@ -34,16 +35,6 @@
       var t = (el.textContent || '').trim();
       return t === 'Listo' ? ['Cliente completo', 'Todo facturado: listo para rutear', 'success'] : ['Decisión registrada', t, 'success'];
     }],
-    ['.rpk.wa', function () { return ['Por resolver', 'Clientes incompletos, con una parte ya salida o sin nada listo', 'warning']; }],
-    ['.rpk.ok', function () { return ['Completos', 'Todo facturado: listos para rutear', 'success']; }],
-    ['.rpk', function () { return ['Clientes de esta ruta', 'Con carga en el período elegido (Hoy, Mañana…)']; }],
-    ['.btn.chip[data-ic=copy]', function () { return ['Copiar para Excel', 'Copia lo que se ve, con los filtros aplicados, listo para pegar en Excel']; }],
-    ['#prExp', function () { return ['Exportar programación', 'Descarga las fechas de producción cargadas, para respaldo o para compartir']; }],
-    ['#prImpB', function () { return ['Importar programación', 'Carga un archivo exportado antes y completa las fechas de producción']; }],
-    ['#veOpen', function () { return ['Abrir vendedores', 'Despliega el primer nivel de cada vendedor']; }],
-    ['#veOpen2', function () { return ['Abrir hasta zonas', 'Despliega vendedores y sus zonas']; }],
-    ['#veClose', function () { return ['Cerrar todo', 'Vuelve a la lista de vendedores plegada']; }],
-    ['.btn.more', function () { return ['Mostrar más', 'Agrega más filas a la tabla']; }],
   ];
   var AUTO_SEL = AUTO.map(function (a) { return a[0]; }).join(',');
   var SEL = '[data-tip],[title],' + AUTO_SEL;
@@ -153,7 +144,7 @@
     hide();
     adoptTitle(el);
     cur = el;
-    var wait = immediate || performance.now() - lastHide < 280 ? 0 : 380;
+    var wait = immediate || performance.now() - lastHide < 280 ? 0 : 450;
     showT = setTimeout(function () { if (cur === el && el.isConnected) show(el); }, wait);
   }
 

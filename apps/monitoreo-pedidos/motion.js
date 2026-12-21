@@ -26,11 +26,16 @@
     var main = document.querySelector('main') || document.body;
     // Solo cambios de estructura o de pestaña visible; el conteo animado del número
     // (que cambia el texto de .v) no vuelve a medir, así la letra no salta.
+    // Cambios de texto (números que cuentan, relojes) no cuentan: solo elementos nuevos
+    // o el cambio de apartado / de KPI visible.
     new MutationObserver(function (list) {
       for (var i = 0; i < list.length; i++) {
-        var tg = list[i].target;
-        if (tg.nodeType === 1 && tg.classList.contains('v') && tg.parentElement && tg.parentElement.classList.contains('kpi')) continue;
-        later(); return;
+        var mu = list[i], tg = mu.target;
+        if (mu.type === 'attributes') {
+          if (tg.classList && (tg.classList.contains('tab') || tg.classList.contains('kpis'))) { later(); return; }
+          continue;
+        }
+        for (var k = 0; k < mu.addedNodes.length; k++) if (mu.addedNodes[k].nodeType === 1) { later(); return; }
       }
     }).observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
     window.addEventListener('resize', later);
@@ -53,11 +58,13 @@
   /* Barras de avance: cada tramo crece desde 0 hasta su valor, uno tras otro;
    * la barra grande termina con un brillo que la recorre. */
   var BAR_SEL = '.big, .rpb, .vbar, .pb';
-  var MAX_BARS = 80;
+  var MAX_BARS = 24;
+  function onScreen(el) { var r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight && r.width > 0; }
   function animateBars(list, delay, force) {
     var n = 0;
     list.forEach(function (bar) {
-      if (!bar || bar.offsetParent === null) return;
+      // Solo las barras que están a la vista: las demás ya quedan en su valor.
+      if (!bar || bar.offsetParent === null || !onScreen(bar)) return;
       // Cada juego de tramos se anima una vez (los tramos son nuevos en cada cálculo);
       // al volver a un apartado (force) se repite.
       var segs = $$(':scope > i', bar);
@@ -65,13 +72,19 @@
       segs[0]._anim = true;
       if (++n > MAX_BARS) return;
       var d = (delay || 0) + Math.min(n, 12) * 0.03;
-      gsap.from(segs, { width: 0, duration: 1.05, ease: 'expo.out', stagger: 0.14, delay: d, overwrite: true });
+      if (bar.classList.contains('big')) {
+        // La barra grande se revela de izquierda a derecha, tramo tras tramo.
+        gsap.fromTo(bar, { clipPath: 'inset(0% 100% 0% 0% round 999px)' }, { clipPath: 'inset(0% 0% 0% 0% round 999px)', duration: 1.15, ease: 'power3.out', delay: d, overwrite: true, clearProps: 'clipPath' });
+      } else {
+        // Las chicas crecen enteras con scaleX (lo resuelve la placa de video, sin recalcular la página).
+        gsap.fromTo(bar, { scaleX: 0 }, { scaleX: 1, transformOrigin: '0% 50%', duration: 0.85, ease: 'expo.out', delay: d, overwrite: true, clearProps: 'transform' });
+      }
       if (bar.classList.contains('big')) {
         var sh = bar.querySelector(':scope > .bar-shine');
         if (!sh) { sh = document.createElement('span'); sh.className = 'bar-shine'; sh.setAttribute('aria-hidden', 'true'); bar.appendChild(sh); }
-        gsap.fromTo(sh, { left: '-25%', autoAlpha: 0 }, {
-          keyframes: [{ autoAlpha: 1, duration: 0.2 }, { left: '105%', duration: 1.1, ease: 'power2.inOut' }, { autoAlpha: 0, duration: 0.2 }],
-          delay: d + 0.75,
+        gsap.fromTo(sh, { xPercent: -110, autoAlpha: 0 }, {
+          keyframes: [{ autoAlpha: 1, duration: 0.2 }, { xPercent: 470, duration: 1.1, ease: 'power2.inOut' }, { autoAlpha: 0, duration: 0.2 }],
+          delay: d + 0.8,
         });
       }
     });
@@ -103,14 +116,14 @@
     box._animAt = performance.now();
     var panels = $$(':scope > .rpn', box);
     if (!panels.length) return;
-    gsap.fromTo(panels, { autoAlpha: 0, y: 14, scale: 0.985 }, {
-      autoAlpha: 1, y: 0, scale: 1, duration: 0.5, ease: EASE, delay: delay || 0, stagger: 0.05, overwrite: true,
+    gsap.fromTo(panels, { autoAlpha: 0, y: 12 }, {
+      autoAlpha: 1, y: 0, duration: 0.45, ease: EASE, delay: delay || 0, stagger: 0.05, overwrite: true,
       clearProps: 'opacity,visibility,transform',
     });
     panels.forEach(function (pn, i) {
-      var rows = $$('.rpl > .cr', pn).slice(0, 9);
-      if (rows.length) gsap.fromTo(rows, { autoAlpha: 0, x: -10 }, {
-        autoAlpha: 1, x: 0, duration: 0.4, ease: EASE, delay: (delay || 0) + 0.12 + i * 0.05, stagger: 0.035,
+      var rows = $$('.rpl > .cr', pn).slice(0, 6);
+      if (rows.length) gsap.fromTo(rows, { autoAlpha: 0, x: -8 }, {
+        autoAlpha: 1, x: 0, duration: 0.35, ease: EASE, delay: (delay || 0) + 0.12 + i * 0.04, stagger: 0.03,
         clearProps: 'opacity,visibility,transform',
       });
     });
@@ -124,9 +137,9 @@
     tb._animAt = performance.now();
     var rows = $$(':scope > tr:not(.sub-row)', tb).slice(0, MAX_ROWS);
     if (rows.length) {
-      gsap.fromTo(rows, { autoAlpha: 0, x: -10, filter: 'blur(2px)' }, {
-        autoAlpha: 1, x: 0, filter: 'blur(0px)', duration: 0.42, ease: EASE, delay: delay || 0, stagger: 0.022, overwrite: true,
-        clearProps: 'opacity,visibility,transform,filter',
+      gsap.fromTo(rows, { autoAlpha: 0, x: -10 }, {
+        autoAlpha: 1, x: 0, duration: 0.4, ease: EASE, delay: delay || 0, stagger: 0.02, overwrite: true,
+        clearProps: 'opacity,visibility,transform',
       });
     }
     var head = withHead && tb.parentElement && tb.parentElement.tHead;

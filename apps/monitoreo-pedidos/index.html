@@ -416,7 +416,7 @@ body.tv .rp{grid-auto-columns:minmax(260px,1fr)}
 .fbtn.on{border-color:var(--alas-brand);color:var(--alas-brand);background:color-mix(in srgb,var(--alas-brand) 7%,var(--card))}
 .fbadge{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;margin-left:2px;border-radius:999px;background:var(--alas-brand);color:#fff;font-size:10.5px;font-weight:800}
 /* ── Ventana de filtros ─────────────────────────────────────────────── */
-.fmodal{background:rgba(8,26,40,.42);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;transition:opacity .18s ease}
+.fmodal{background:rgba(8,26,40,.48);opacity:0;transition:opacity .18s ease}
 .fmodal.in{opacity:1}
 .fbox{width:min(460px,100%);background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:0 30px 70px -20px rgba(8,26,40,.45),0 8px 22px rgba(8,26,40,.12);overflow:hidden;transform:translateY(10px) scale(.97);transition:transform .26s cubic-bezier(.16,1,.3,1)}
 .fmodal.in .fbox{transform:none}
@@ -441,7 +441,7 @@ input.fsw[type=checkbox]:focus-visible{outline:2px solid var(--alas-brand);outli
 .ffoot{display:flex;justify-content:flex-end;gap:8px;padding:14px 20px 18px;border-top:1px solid var(--line);background:var(--soft)}
 @media (prefers-reduced-motion:reduce){.fmodal,.fbox,.fsw,.fsw::after{transition:none}}
 /* ── Pantalla de carga (Excel / datos) ─────────────────────────────── */
-.loading{display:flex;opacity:0;visibility:hidden;background:color-mix(in srgb,var(--bg) 80%,transparent);backdrop-filter:blur(10px) saturate(1.1);-webkit-backdrop-filter:blur(10px) saturate(1.1);transition:opacity .3s ease,visibility .3s ease}
+.loading{display:flex;opacity:0;visibility:hidden;background:color-mix(in srgb,var(--bg) 88%,transparent);transition:opacity .3s ease,visibility .3s ease}
 .loading.on{opacity:1;visibility:visible}
 /* Carga minimalista: logo chico, título, barra fina con porcentaje y mensaje */
 .ldx{width:min(360px,calc(100vw - 40px));padding:20px 22px 18px;background:var(--card);border:1px solid color-mix(in srgb,var(--pri) 12%,var(--line));border-radius:16px;box-shadow:0 24px 60px -28px rgba(8,40,70,.42),0 2px 8px rgba(8,40,70,.06);transform:translateY(8px);opacity:.6;transition:transform .4s cubic-bezier(.16,1,.3,1),opacity .3s ease}
@@ -683,7 +683,6 @@ th{padding-top:10px;padding-bottom:10px;letter-spacing:.15px}
 .tw{border-color:color-mix(in srgb,var(--pri) 16%,var(--line));box-shadow:0 12px 30px -22px rgba(11,95,141,.55)}
 .tw.fit{box-shadow:none}
 /* filas: resalte suave con barra azul al pasar el mouse */
-tbody > tr > td{transition:box-shadow .18s ease,color .18s ease}
 tbody > tr:not(.sub-row):not(.tot):not(.lin-row):hover > td{box-shadow:inset 0 0 0 9999px var(--row-hov)}
 tbody > tr:not(.sub-row):not(.tot):not(.lin-row):hover > td:first-child{box-shadow:inset 3px 0 0 var(--pri),inset 0 0 0 9999px var(--row-hov)}
 tr.tot > td{background:color-mix(in srgb,var(--pri) 8%,var(--card));border-top:2px solid color-mix(in srgb,var(--pri) 30%,var(--line))}
@@ -725,6 +724,19 @@ tr.mo.open > td,tr.mo2.open > td{background-color:color-mix(in srgb,var(--pri) 5
 .rpk.wa{background:var(--warnbg);color:var(--warnc)}.rph .rpc .rpk.wa b{color:var(--warnc)}
 .rpb{height:5px}
 @keyframes barGrow{from{transform:scaleX(0)}}
+/* tarjeta de zona */
+.rph{align-items:stretch}
+.ztile{position:relative;display:flex;align-items:center;gap:10px;flex:1 1 auto;min-width:0;min-height:62px;padding:9px 14px 9px 10px;border-radius:14px;color:#fff;overflow:hidden;box-shadow:0 10px 22px -12px rgba(0,0,0,.55),inset 0 -2px 0 rgba(0,0,0,.12)}
+.ztile::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,0) 55%);pointer-events:none}
+.ztile-ic{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:10px;background:rgba(255,255,255,.18);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
+.ztile-ic svg{width:19px;height:19px}
+.ztile-tx{display:grid;gap:2px;min-width:0}
+.ztile-tx b{font:800 15.5px/1.1 Sora,Inter,sans-serif;letter-spacing:.3px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ztile-tx small{font-size:11.5px;font-weight:600;opacity:.88;line-height:1.25}
+body.tv .ztile-tx b{font-size:18px}
+/* paneles angostos: sin ícono y letra un poco menor, para que el nombre entre entero */
+.rpn{container-type:inline-size}
+@container (max-width:300px){.ztile-ic{display:none}.ztile{padding:9px 12px}.ztile-tx b{font-size:14px;letter-spacing:.1px}}
 /* filas de clientes */
 .st-OK{--dotc:var(--ok)}.st-INC{--dotc:var(--warnc)}.st-YA{--dotc:var(--C)}.st-PEN{--dotc:var(--ob)}
 .cr{position:relative;padding:9px 14px 9px 12px;transition:background-color .18s ease}
@@ -732,10 +744,18 @@ tr.mo.open > td,tr.mo2.open > td{background-color:color-mix(in srgb,var(--pri) 5
 .cr:hover{background:color-mix(in srgb,var(--pri) 5%,var(--card))}
 .cr:hover::before{opacity:1;transform:none}
 .cr .nm b{transition:color .18s ease}
+/* nombre del cliente más chico y hasta en 2 líneas, para que se lea completo */
+.cr .nm b{font-size:12.5px;line-height:1.25;letter-spacing:-.1px;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:break-word}
+.cr .nm small{font-size:11px;margin-top:1px}
 .cr:hover .nm b{color:var(--pri)}
-.cr .dot{width:9px;height:9px;box-shadow:0 0 0 3px color-mix(in srgb,var(--dotc,var(--ob)) 20%,transparent)}
-.st-YA .dot{animation:dotPulse 2s ease-out infinite}
-@keyframes dotPulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--C) 45%,transparent)}70%,100%{box-shadow:0 0 0 7px color-mix(in srgb,var(--C) 0%,transparent)}}
+/* sin punto: la barrita de estado a la izquierda queda siempre visible */
+.cr{grid-template-columns:minmax(0,1fr);gap:5px 8px;padding-left:13px}
+.cr .bd{justify-content:flex-start;max-width:none}
+.cr .pb{grid-column:1/-1}
+.cr::before{opacity:.9;transform:none}
+.cr:hover::before{opacity:1;width:4px}
+.st-YA::before{animation:barPulse 2s ease-in-out infinite}
+@keyframes barPulse{50%{opacity:.45}}
 .cr .pb{height:4px;margin-top:2px}
 .cr .pb i{background:linear-gradient(90deg,color-mix(in srgb,var(--ok) 70%,#fff),var(--ok))}
 .okl{display:flex;align-items:center;gap:8px;background:color-mix(in srgb,var(--ok) 6%,var(--card))}
@@ -748,7 +768,7 @@ tr.mo.open > td,tr.mo2.open > td{background-color:color-mix(in srgb,var(--pri) 5
 .m-bd{--mi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 5 5 19'/%3E%3Ccircle cx='6.5' cy='6.5' r='2.5'/%3E%3Ccircle cx='17.5' cy='17.5' r='2.5'/%3E%3C/svg%3E")}
 .m-cr{--mi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='11' width='16' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E")}
 .m-dec{--mi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")}
-.bd{gap:3px;max-width:122px}
+.bd{gap:3px;max-width:170px}
 .cr:hover .mini{transform:translateY(-1px)}
 /* ===== Tooltip del módulo (tips.js) ===== */
 .mtip{position:fixed;left:0;top:0;z-index:300;max-width:290px;pointer-events:none;opacity:0;visibility:hidden;--tb:linear-gradient(180deg,#1272a8 0%,#0B5F8D 100%);--ta:#0B5F8D;--tat:#1272a8;--ts:rgba(222,240,252,.84)}
@@ -772,7 +792,7 @@ tr.mo.open > td,tr.mo2.open > td{background-color:color-mix(in srgb,var(--pri) 5
 .rpb{position:relative;gap:1px}
 .big i,.rpb i,.vbar i{transition:filter .2s ease}
 .big i:hover,.rpb i:hover{filter:brightness(1.12) saturate(1.1)}
-.bar-shine{position:absolute;top:0;bottom:0;left:0;width:22%;border-radius:inherit;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.55),rgba(255,255,255,0));pointer-events:none;opacity:0;mix-blend-mode:overlay}
+.bar-shine{position:absolute;top:0;bottom:0;left:0;width:22%;border-radius:inherit;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.55),rgba(255,255,255,0));pointer-events:none;opacity:0;will-change:transform}
 .cr .pb{position:relative}
 .vbar{gap:1px}
 /* barra de la Pantalla TV: título a la izquierda, Hoy/Mañana… exactamente al centro, reloj a la derecha */
@@ -783,7 +803,7 @@ tr.mo.open > td,tr.mo2.open > td{background-color:color-mix(in srgb,var(--pri) 5
 /* foco del selector: anillo fino por dentro, no un borde grueso alrededor */
 .seg button:focus-visible{outline:2px solid color-mix(in srgb,var(--pri) 55%,transparent);outline-offset:-3px}
 .seg button.on:focus-visible{outline-color:rgba(255,255,255,.75)}
-@media (prefers-reduced-motion:reduce){.st-YA .dot{animation:none}.cr,.cr::before,.mini{transition:none}}
+@media (prefers-reduced-motion:reduce){.st-YA::before{animation:none}.cr,.cr::before,.mini{transition:none}}
 @media (prefers-reduced-motion:reduce){.kpi,.btn.chip,.btn.chip::before,tbody>tr>td{transition:none}.kpi:hover,.btn.chip:hover{translate:none}}
 </style>
 </head>
@@ -817,20 +837,20 @@ tr.mo.open > td,tr.mo2.open > td{background-color:color-mix(in srgb,var(--pri) 5
   <div class="hl"><button class="sbt" id="bSb" title="Ocultar / mostrar menú" aria-label="Ocultar o mostrar menú"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button><div><h1>Pendientes de envío · <span>Distribución</span></h1><div class="meta" id="hdrMeta"></div></div></div>
   <div class="acts">
     <div class="mesx" id="mesX">
-      <button type="button" class="btn mesb" id="mesB" data-tip="Mes de ingreso" data-tip-sub="Filtra todas las vistas por el mes en que se creó el pedido" data-tip-placement="bottom" aria-haspopup="listbox" aria-expanded="false" aria-controls="mesP"><svg aria-hidden="true" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span class="mesb-t"><small>Mes de ingreso</small><b id="mesT">Todos</b></span><svg class="mesb-ch" aria-hidden="true" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+      <button type="button" class="btn mesb" id="mesB" aria-haspopup="listbox" aria-expanded="false" aria-controls="mesP"><svg aria-hidden="true" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span class="mesb-t"><small>Mes de ingreso</small><b id="mesT">Todos</b></span><svg class="mesb-ch" aria-hidden="true" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
       <div class="mesp" id="mesP" role="listbox" aria-label="Mes de ingreso del pedido" hidden></div>
     </div>
-    <button class="btn fbtn" id="btnF" data-tip="Filtros" data-tip-sub="Retiros en salón y clientes completos · se guardan en este equipo" data-tip-placement="bottom" aria-haspopup="dialog" aria-controls="mdlF"><svg aria-hidden="true" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>Filtros<span class="fbadge" id="fBadge" hidden></span></button>
-    <button class="btn" id="btnTv" data-tip="Modo TV" data-tip-sub="Pantalla completa para la TV del depósito · para volver, botón Salir" data-tip-placement="bottom">Modo TV</button>
-    <button id="bTheme" aria-label="Cambiar modo" data-tip="Modo claro / oscuro" data-tip-sub="Queda guardado en este equipo" data-tip-placement="bottom"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span id="bThemeT">Modo oscuro</span></button>
+    <button class="btn fbtn" id="btnF" aria-haspopup="dialog" aria-controls="mdlF"><svg aria-hidden="true" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>Filtros<span class="fbadge" id="fBadge" hidden></span></button>
+    <button class="btn" id="btnTv">Modo TV</button>
+    <button id="bTheme" aria-label="Cambiar modo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span id="bThemeT">Modo oscuro</span></button>
     <input type="file" id="file" accept=".xlsx,.xlsm,.xls,.json" hidden>
   </div>
   <div class="almw">
     <div class="hseg almx" role="group" aria-label="Almacén">
       <div class="seg" id="segU">
-        <button data-g="ambos" class="on" data-tip="Depósito y fábrica juntos" data-tip-sub="El número es la cantidad de pedidos con ítems pendientes" data-tip-placement="bottom"><span class="almx-ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg></span><span class="almx-b"><span class="almx-l">Ambos</span><span class="almx-v" id="almN-ambos">–</span></span></button>
-        <button data-g="ferr" data-tip="Depósito (LDAL)" data-tip-sub="Solo lo que se prepara en el depósito · pedidos con ítems pendientes" data-tip-placement="bottom"><span class="almx-ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 3l9 6.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-9h6v9"/></svg></span><span class="almx-b"><span class="almx-l">Depósito</span><span class="almx-v" id="almN-ferr">–</span></span></button>
-        <button data-g="hie" data-tip="Fábrica (LDFA)" data-tip-sub="Solo lo que viene de fábrica · pedidos con ítems pendientes" data-tip-placement="bottom"><span class="almx-ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h20"/><path d="M4 20V10l5 3v-3l5 3V7h4v13"/><path d="M14 12h2m-2 4h2"/></svg></span><span class="almx-b"><span class="almx-l">Fábrica</span><span class="almx-v" id="almN-hie">–</span></span></button>
+        <button data-g="ambos" class="on"><span class="almx-ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg></span><span class="almx-b"><span class="almx-l">Ambos</span><span class="almx-v" id="almN-ambos">–</span></span></button>
+        <button data-g="ferr"><span class="almx-ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 3l9 6.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-9h6v9"/></svg></span><span class="almx-b"><span class="almx-l">Depósito</span><span class="almx-v" id="almN-ferr">–</span></span></button>
+        <button data-g="hie"><span class="almx-ico"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h20"/><path d="M4 20V10l5 3v-3l5 3V7h4v13"/><path d="M14 12h2m-2 4h2"/></svg></span><span class="almx-b"><span class="almx-l">Fábrica</span><span class="almx-v" id="almN-hie">–</span></span></button>
       </div>
     </div>
   </div>
@@ -840,7 +860,7 @@ tr.mo.open > td,tr.mo2.open > td{background-color:color-mix(in srgb,var(--pri) 5
 <section class="tab on" id="t-tv">
   <div class="box tvbar">
     <div><div class="tvt" id="tvT">Pendientes de envío</div><div class="note" id="tvMeta" style="margin:2px 0 0"></div></div>
-    <div class="seg" id="segB"><button data-b="HOY" class="on" data-tip="Carga de hoy" data-tip-sub="Clientes cuya ruta carga hoy">Hoy</button><button data-b="MAN" data-tip="Carga de mañana" data-tip-sub="Siguiente día hábil de carga">Mañana</button><button data-b="OTRO" data-tip="Próximas cargas" data-tip-sub="Cargas programadas después de mañana">Próximas cargas</button><button data-b="ALL" data-tip="Todas las cargas" data-tip-sub="Todo lo programado, por ruta">Todas</button></div>
+    <div class="seg" id="segB"><button data-b="HOY" class="on">Hoy</button><button data-b="MAN">Mañana</button><button data-b="OTRO">Próximas cargas</button><button data-b="ALL">Todas</button></div>
     <div class="tvr"><span class="clk" id="clk"></span><button class="btn" id="bRot" data-tip="Rotación automática" data-tip-sub="Pasa Hoy → Mañana → Próximas y desplaza las listas solas · ideal para la TV">▶ Rotar</button><button class="btn tvonly" id="bTvExit">Salir</button></div>
   </div>
   <div class="kpis" id="tvK"></div>
@@ -1452,8 +1472,7 @@ function cgH(c) {
   const col = ZCOL[c.s.macro], strong = c.k === 'HOY' || c.k === 'MAN';
   return `<span class="cg" style="border-color:${col};color:${strong ? '#fff' : col};background:${strong ? col : 'var(--card)'}">${esc(c.label)}</span>`;
 }
-const KTIP = { all: 'Clientes con carga en el período elegido (Hoy, Mañana…)', OK: 'Todo facturado: se pueden rutear ya', INC: 'Parte facturada y parte pendiente: decidir consolidar o enviar parcial', YA: 'Ya salió una parte en camión; el resto sigue pendiente', PEN: 'Todavía no hay nada facturado', AL: 'Pedidos con ítems por preparar y facturar en el depósito', FA: 'Pedidos con ítems que esperan producción de fábrica', SP: 'Pedidos con una parte facturada y otra pendiente' };
-const kpiK = (k, l, v, s, cls) => `<div class="kpi ck2 ${cls || ''}" data-k="${k}" role="button" tabindex="0" data-tip="${l}" data-tip-sub="${KTIP[k] ? KTIP[k] + '\n' : ''}Clic para ver el detalle"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s || ''}</div></div>`;
+const kpiK = (k, l, v, s, cls) => `<div class="kpi ck2 ${cls || ''}" data-k="${k}" role="button" tabindex="0"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s || ''}</div></div>`;
 const kpi = (l, v, s, cls) => `<div class="kpi ${cls || ''}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s || ''}</div></div>`;
 const owH = o => `<span class="ow ${OWN[o]}">${esc(o)}</span>`;
 const stH = s => `<span class="tag s-${s}">${STE[s]}</span>`;
@@ -1583,18 +1602,26 @@ function renderTV() {
     const bad = cs.filter(c => c.st !== 'OK'), ok = cs.length - bad.length, show = CFG.ok ? cs : bad;
     const pr = cs.reduce((a, c) => a + Math.max(0, c.impR), 0), pa = cs.reduce((a, c) => a + c.impPA, 0), pf = cs.reduce((a, c) => a + c.impPF, 0), t = pr + pa + pf || 1;
     const days = [...new Set(cs.map(c => c.carga && c.carga.d).filter(d => d != null))].sort((a, b) => a - b);
-    return `<div class="rpn"><div class="rph"><div>${p.s ? zoneH(p.s) : `<span class="zb" style="background:var(--ob)">${esc(BK[p.bk])}</span>`}${b === 'OTRO' || b === 'ALL' ? `<div class="note" style="margin:4px 0 0">${days.map(fDs).join(' · ')}</div>` : ''}</div>
+    return `<div class="rpn"><div class="rph">${zTile(p.s, p.bk, days)}
       <div class="rpc"><span class="rpk"><b>${cs.length}</b> clientes</span><span class="rpk ok"><b>${ok}</b> completos</span>${bad.length ? `<span class="rpk wa"><b>${bad.length}</b> por resolver</span>` : '<span class="rpk ok">todo listo</span>'}</div></div>
       <div class="rpb"><i style="width:${pr / t * 100}%;background:var(--ok)" data-tip="Listo · ${pct(pr / t)}" data-tip-sub="${mm(pr)} Gs facturados en esta ruta" data-tip-tone="success"></i><i style="width:${pa / t * 100}%;background:var(--pri)" data-tip="Falta preparar · ${pct(pa / t)}" data-tip-sub="${mm(pa)} Gs por preparar (LDAL)"></i><i style="width:${pf / t * 100}%;background:var(--ob)" data-tip="Falta fábrica · ${pct(pf / t)}" data-tip-sub="${mm(pf)} Gs esperando fábrica (LDFA)"></i></div>
       <div class="rpl">${show.map(c => {
         const d = decOf(c);
-        return `<div class="cr st-${c.st}" data-code="${esc(c.code)}" title="${esc(STE[c.st] + ' · ' + c.sug + ' · clic para ver los pedidos')}"><i class="dot"></i><div class="nm"><b>${esc(c.name || c.code)}</b><small>${esc(c.city)} · ${c.ords.length} ped.${c.age != null && c.st !== 'OK' ? (c.age ? ' · hace ' + c.age + ' d' : ' · de hoy') : ''}</small></div>
-        <div class="bd">${c.oAL ? `<span class="mini m-al">Prep ${c.oAL}</span>` : ''}${c.oFA ? `<span class="mini m-fa${c.fp && (c.fp.st === 'late' || c.fp.st === 'same') ? ' late' : ''}">Fáb ${c.fp && c.fp.st !== 'nd' ? dm(c.fMax) + (c.fNd ? '+' : '') : c.oFA + ' s/f'}</span>` : ''}${c.nS ? `<span class="mini m-sp">Partido ${c.nS}</span>` : ''}${c.blkC ? '<span class="mini m-cr">Bloq. crédito</span>' : ''}${c.blkD ? '<span class="mini m-sp m-bd">Bloq. desc.</span>' : ''}${d ? `<span class="mini m-dec">${DECS[d]}</span>` : ''}${c.st === 'OK' ? '<span class="mini m-dec">Listo</span>' : ''}</div>
+        return `<div class="cr st-${c.st}" data-code="${esc(c.code)}" title="${esc(STE[c.st] + ' · ' + c.sug + ' · clic para ver los pedidos')}"><div class="nm"><b>${esc(c.name || c.code)}</b><small>${esc(c.city)} · ${c.ords.length} ped.${c.age != null && c.st !== 'OK' ? (c.age ? ' · hace ' + c.age + ' d' : ' · de hoy') : ''}</small></div>
+        <div class="bd">${c.oAL ? `<span class="mini m-al">${c.oAL} por preparar</span>` : ''}${c.oFA ? `<span class="mini m-fa${c.fp && (c.fp.st === 'late' || c.fp.st === 'same') ? ' late' : ''}">${c.fp && c.fp.st !== 'nd' ? 'Fábrica ' + dm(c.fMax) + (c.fNd ? ' y sin fecha' : '') : c.oFA + ' de fábrica sin fecha'}</span>` : ''}${c.nS ? `<span class="mini m-sp">${c.nS} ${c.nS === 1 ? 'partido' : 'partidos'}</span>` : ''}${c.blkC ? '<span class="mini m-cr">Bloqueado por crédito</span>' : ''}${c.blkD ? '<span class="mini m-sp m-bd">Bloqueado por descuento</span>' : ''}${d ? `<span class="mini m-dec">${DECS[d]}</span>` : ''}${c.st === 'OK' ? '<span class="mini m-dec">Listo</span>' : ''}</div>
         <div class="pb" title="Listo ${pct(c.pr)}"><i style="width:${c.pr * 100}%"></i></div></div>`;
       }).join('')}
       ${!CFG.ok && ok ? `<div class="okl">✔ ${ok} cliente${ok > 1 ? 's' : ''} completo${ok > 1 ? 's' : ''}, listo${ok > 1 ? 's' : ''} para rutear</div>` : ''}</div></div>`;
   }).join('') || '<div class="box">No hay clientes con carga en este período.</div>';
   fitPanels(); SCR.forEach(x => x.done = false); SCR = [];
+}
+/* Tarjeta de zona del panel: color de la ruta, nombre grande y día(s) de carga. */
+const Z_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62L18.3 9.38a1 1 0 0 0-.78-.38H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>';
+function zTile(s, bk, days) {
+  const name = s ? zLabel(s) : BK[bk];
+  const when = days && days.length ? days.map(fDs).join(' · ') : (s && s.salLabel ? 'Sale ' + s.salLabel : '');
+  const tip = s ? ` data-tip="${esc(name)}${s.salLabel ? ' · sale ' + esc(s.salLabel) : ''}" data-tip-sub="${esc(s.desc || '')}"` : '';
+  return `<div class="ztile" style="background:${s ? zBg(s) : 'var(--ob)'}"${tip}><span class="ztile-ic">${Z_IC}</span><span class="ztile-tx"><b>${esc(name)}</b>${when ? `<small>${esc(when)}</small>` : ''}</span></div>`;
 }
 /* reloj y rotación */
 setInterval(() => { const n = new Date(); $('#clk').textContent = pad(n.getHours()) + ':' + pad(n.getMinutes()); }, 1000);
@@ -2001,7 +2028,7 @@ function fabPlan(code, fMax, fNd, nFA, carga) {
   const st = part ? 'part' : fMax < carga.d ? 'ok' : fMax === carga.d ? 'same' : 'late';
   return { st, fin: fMax, next, txt: `fábrica entrega ${dm(fMax)}` };
 }
-const fabMini = r => !r.pFA ? '' : r.pFAnd === r.pFA ? '<span class="mini m-fa">Fábrica · sin fecha</span>' : `<span class="mini m-fa${r.pFAmax != null && r.o && r.o.carga && r.o.carga.d != null && r.pFAmax >= r.o.carga.d ? ' late' : ''}">Fábrica · ${dm(r.pFAmax)}${r.pFAnd ? ' (+' + r.pFAnd + ' s/f)' : ''}</span>`;
+const fabMini = r => !r.pFA ? '' : r.pFAnd === r.pFA ? '<span class="mini m-fa">Fábrica · sin fecha</span>' : `<span class="mini m-fa${r.pFAmax != null && r.o && r.o.carga && r.o.carga.d != null && r.pFAmax >= r.o.carga.d ? ' late' : ''}">Fábrica · ${dm(r.pFAmax)}${r.pFAnd ? ' (+' + r.pFAnd + ' sin fecha)' : ''}</span>`;
 const pdTag = (d, carga) => d == null ? '<span class="tag t-g">Sin fecha</span>' : !carga || carga.d == null ? `<span class="tag t-b">${fDs(d)}</span>` : d < carga.d ? `<span class="tag t-ok">${fDs(d)} · a tiempo</span>` : d === carga.d ? `<span class="tag t-warn">${fDs(d)} · mismo día</span>` : `<span class="tag t-bad">${fDs(d)} · después de la carga</span>`;
 
 let FPr = null, prRows = [], prShow = 150; const PROPEN = new Set();
