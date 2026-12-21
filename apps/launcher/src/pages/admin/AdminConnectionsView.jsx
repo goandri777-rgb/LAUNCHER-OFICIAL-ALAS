@@ -80,8 +80,10 @@ export default function AdminConnectionsView({ isReadOnly, currentUserId, notify
     const estado = !u.last_login ? 'never' : (visto && nowMs - visto <= ONLINE_MS) ? 'online' : u.open_sessions > 0 ? 'open' : 'closed'
     const version = !u.client_build ? null : (build && u.client_build === build ? 'ok' : (build ? 'old' : null))
     const pedido = [u.reload_requested_at, res?.reload_all_at].filter(Boolean).sort().pop() || null
-    const pendiente = !!(pedido && u.open_sessions > 0 && (!u.last_seen_at || u.last_seen_at < pedido))
-    return { ...u, estado, version, pendiente }
+    // Solo un launcher que ya avisa (versión con Conexiones) recibe el pedido.
+    const pendiente = !!(pedido && u.client_build && u.open_sessions > 0 && u.last_seen_at < pedido)
+    const sinAviso = u.open_sessions > 0 && !u.client_build
+    return { ...u, estado, version, pendiente, sinAviso }
   }), [res, build, nowMs])
 
   const cuenta = k => filas.filter(f => (k === 'old' ? f.version === 'old' : f.estado === k)).length
@@ -197,8 +199,11 @@ export default function AdminConnectionsView({ isReadOnly, currentUserId, notify
                   <td style={{ padding: '10px 8px', color: C.text2, whiteSpace: 'nowrap' }}>{hace(u.last_seen_at, nowMs)}</td>
                   <td style={{ padding: '10px 8px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                      {u.version ? <Pill s={VERSION[u.version]} dot={false} /> : <span style={{ color: C.text4 }}>—</span>}
-                      {u.pendiente && <span data-tip="Se actualiza en su próximo aviso (máx. 2 min)" style={{ fontSize: 10.5, fontWeight: 600, color: C.brand }}>actualización pedida</span>}
+                      {u.version ? <Pill s={VERSION[u.version]} dot={false} />
+                        : u.sinAviso ? <Pill s={{ label: 'Versión anterior', fg: '#b45309', bg: 'rgba(245,158,11,0.09)', border: 'rgba(245,158,11,0.28)' }} dot={false} />
+                        : <span style={{ color: C.text4 }}>—</span>}
+                      {u.sinAviso && <span data-tip="Su launcher es anterior a Conexiones: no recibe la orden. Pedile que apriete Ctrl + F5 una vez." style={{ fontSize: 10.5, fontWeight: 600, color: '#b45309', whiteSpace: 'nowrap' }}>pedile Ctrl + F5</span>}
+                      {u.pendiente && <span data-tip="En su pantalla aparece 'Actualizando el sistema' con 15 s de aviso, en su próximo aviso (máx. 2 min)" style={{ fontSize: 10.5, fontWeight: 600, color: C.brand, whiteSpace: 'nowrap' }}>actualización en camino</span>}
                     </div>
                   </td>
                   <td style={{ padding: '10px 8px', color: C.text3, whiteSpace: 'nowrap' }}>{u.last_login ? formatDate(u.last_login) : 'Nunca'}</td>
@@ -223,7 +228,7 @@ export default function AdminConnectionsView({ isReadOnly, currentUserId, notify
         </div>
         <p style={{ margin: 0, padding: '10px 18px 14px', fontSize: 11, color: C.text4, lineHeight: 1.5 }}>
           "Nunca entró al sistema nuevo" = todavía no inició sesión en el launcher nuevo: si trabaja, lo hace en el sistema viejo.
-          "Sin señal" = tiene sesión pero su launcher no avisó en los últimos 5 min (ventana cerrada, PC apagada o versión anterior a este panel).
+          "Sin señal" = tiene sesión pero su launcher no avisó en los últimos 5 min (ventana cerrada o PC apagada). "Versión anterior" = su launcher es de antes de Conexiones: no recibe "Actualizar a todos" hasta que recargue una vez (Ctrl + F5).
         </p>
       </Card>
 
