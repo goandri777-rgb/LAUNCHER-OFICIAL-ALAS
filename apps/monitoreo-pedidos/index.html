@@ -443,33 +443,23 @@ input.fsw[type=checkbox]:focus-visible{outline:2px solid var(--alas-brand);outli
 /* ── Pantalla de carga (Excel / datos) ─────────────────────────────── */
 .loading{display:flex;opacity:0;visibility:hidden;background:color-mix(in srgb,var(--bg) 80%,transparent);backdrop-filter:blur(10px) saturate(1.1);-webkit-backdrop-filter:blur(10px) saturate(1.1);transition:opacity .3s ease,visibility .3s ease}
 .loading.on{opacity:1;visibility:visible}
-.ldx{display:grid;justify-items:center;width:min(380px,calc(100vw - 40px));padding:30px 28px 24px;background:var(--card);border:1px solid color-mix(in srgb,var(--pri) 14%,var(--line));border-radius:24px;box-shadow:0 30px 70px -24px rgba(8,40,70,.38),0 8px 24px rgba(8,40,70,.08);transform:translateY(12px) scale(.97);transition:transform .45s cubic-bezier(.16,1,.3,1)}
-.loading.on .ldx{transform:none}
-.ldx-stage{position:relative;width:118px;height:118px;display:grid;place-items:center;margin-bottom:16px}
-.ldx-ring{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
-.ldx-track{fill:none;stroke:color-mix(in srgb,var(--pri) 12%,var(--card));stroke-width:5}
-.ldx-arc{fill:none;stroke:var(--pri);stroke-width:5;stroke-linecap:round;stroke-dasharray:339.3;stroke-dashoffset:254;transition:stroke-dashoffset .4s cubic-bezier(.16,1,.3,1)}
-.ldx:not(.det) .ldx-ring{animation:ldxSpin 1.1s linear infinite}
-.ldx.det .ldx-ring{animation:none}
-@keyframes ldxSpin{to{transform:rotate(270deg)}}
-.ldx-hub{width:84px;height:84px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(160deg,#1272a8 0%,#0B5F8D 60%,#08486A 100%);box-shadow:0 12px 28px -8px rgba(11,95,141,.55),inset 0 1px 0 rgba(255,255,255,.25);animation:ldxBreath 2.4s ease-in-out infinite alternate}
-.ldx-hub img{width:46px;height:auto;user-select:none}
-@keyframes ldxBreath{from{transform:scale(1)}to{transform:scale(1.045)}}
-.ldx-title{font:800 17px Sora,Inter,sans-serif;color:var(--ink);letter-spacing:-.2px}
-.ldx-msg{min-height:20px;margin-top:4px;font-size:13px;font-weight:600;color:var(--mute);text-align:center;font-variant-numeric:tabular-nums}
-.ldx-bar{position:relative;width:100%;height:6px;margin-top:16px;border-radius:999px;background:color-mix(in srgb,var(--pri) 10%,var(--card));overflow:hidden}
-.ldx-bar i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:inherit;background:linear-gradient(90deg,color-mix(in srgb,var(--pri) 70%,#fff),var(--pri));transition:width .4s cubic-bezier(.16,1,.3,1)}
-.ldx:not(.det) .ldx-bar i{width:35%;animation:ldxSlide 1.2s cubic-bezier(.4,0,.2,1) infinite}
-@keyframes ldxSlide{0%{left:-35%}100%{left:100%}}
-.ldx-steps{display:flex;gap:6px;margin:16px 0 0;padding:0;list-style:none}
-.ldx-steps[hidden]{display:none}
-.ldx-steps li{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;background:var(--soft);color:var(--mute);font-size:11.5px;font-weight:700;transition:background .25s,color .25s}
-.ldx-steps li::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.45;transition:opacity .25s,transform .25s}
-.ldx-steps li.act{background:color-mix(in srgb,var(--pri) 12%,var(--card));color:var(--pri)}
-.ldx-steps li.act::before{opacity:1;animation:ldxDot 1s ease-in-out infinite alternate}
-.ldx-steps li.ok{color:var(--ok,#16a34a);background:color-mix(in srgb,var(--ok,#16a34a) 10%,var(--card))}
-.ldx-steps li.ok::before{opacity:1}
-@keyframes ldxDot{from{transform:scale(.8)}to{transform:scale(1.25)}}
+/* Carga minimalista: logo chico, título, barra fina con porcentaje y mensaje */
+.ldx{width:min(360px,calc(100vw - 40px));padding:20px 22px 18px;background:var(--card);border:1px solid color-mix(in srgb,var(--pri) 12%,var(--line));border-radius:16px;box-shadow:0 24px 60px -28px rgba(8,40,70,.42),0 2px 8px rgba(8,40,70,.06);transform:translateY(8px);opacity:.6;transition:transform .4s cubic-bezier(.16,1,.3,1),opacity .3s ease}
+.loading.on .ldx{transform:none;opacity:1}
+.ldx-top{display:flex;align-items:center;gap:11px;margin-bottom:16px}
+.ldx-logo{display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:9px;background:linear-gradient(160deg,#1272a8,#0B5F8D)}
+.ldx-logo img{width:17px;height:auto;user-select:none}
+.ldx-title{font:700 14.5px Inter,system-ui,sans-serif;color:var(--ink);letter-spacing:-.1px}
+.ldx-row{display:flex;align-items:center;gap:12px}
+.ldx-bar{position:relative;flex:1;height:4px;border-radius:999px;background:color-mix(in srgb,var(--pri) 12%,var(--card));overflow:hidden}
+.ldx-bar i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:inherit;background:var(--pri);transition:width .45s cubic-bezier(.16,1,.3,1)}
+.ldx:not(.det) .ldx-bar i{width:32%;animation:ldxSlide 1.15s cubic-bezier(.45,0,.25,1) infinite}
+@keyframes ldxSlide{0%{left:-32%}100%{left:100%}}
+.ldx-pct{min-width:34px;text-align:right;font:700 12px Inter,system-ui,sans-serif;color:var(--pri);font-variant-numeric:tabular-nums}
+.ldx:not(.det) .ldx-pct{visibility:hidden}
+.ldx-msg{display:none}
+.ldx-txt{min-height:17px;margin-top:10px;font-size:12px;font-weight:500;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (prefers-reduced-motion:reduce){.ldx:not(.det) .ldx-bar i{animation:none;width:100%;opacity:.5}}
 /* menú lateral plegable */
 .sbt{min-height:40px;width:40px;padding:0;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:999px;cursor:pointer;display:inline-grid;place-items:center;flex:none}
 .hl{display:flex;gap:12px;align-items:center}
@@ -891,14 +881,10 @@ tr.mo.open > td,tr.mo2.open > td{background-color:color-mix(in srgb,var(--pri) 5
 
 <div class="loading" id="load" role="status" aria-live="polite">
   <div class="ldx">
-    <div class="ldx-stage">
-      <svg class="ldx-ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="ldx-track" cx="60" cy="60" r="54"/><circle class="ldx-arc" id="loadArc" cx="60" cy="60" r="54"/></svg>
-      <div class="ldx-hub"><img src="logo-icon.png" alt="ALAS" draggable="false"></div>
-    </div>
-    <div class="ldx-title" id="loadTitle">Actualizando datos</div>
+    <div class="ldx-top"><span class="ldx-logo"><img src="logo-icon.png" alt="" draggable="false"></span><div class="ldx-title" id="loadTitle">Cargando Monitoreo</div></div>
+    <div class="ldx-row"><div class="ldx-bar" id="loadBarW"><i id="loadBar"></i></div><span class="ldx-pct" id="loadPct">0%</span></div>
+    <div class="ldx-txt" id="loadTxt"></div>
     <div class="ldx-msg" id="loadMsg">Procesando el Excel…</div>
-    <div class="ldx-bar" id="loadBarW"><i id="loadBar"></i></div>
-    <ol class="ldx-steps" id="loadSteps"><li data-s="leer">Leer Excel</li><li data-s="calc">Calcular</li><li data-s="guardar">Guardar</li></ol>
   </div>
 </div>
 <div class="toast" id="toast"></div>
@@ -2663,26 +2649,22 @@ $('#file').onchange = async e => {
 (function () {
   var msg = document.getElementById('loadMsg'), box = document.querySelector('#load .ldx');
   if (!msg || !box) return;
-  var arc = document.getElementById('loadArc'), bar = document.getElementById('loadBar');
-  var title = document.getElementById('loadTitle'), steps = document.getElementById('loadSteps');
-  var C = 339.3;
+  var bar = document.getElementById('loadBar'), pct = document.getElementById('loadPct');
+  var title = document.getElementById('loadTitle'), txt = document.getElementById('loadTxt');
   function paint() {
     var t = msg.textContent || '';
     var m = /(\d{1,3})\s*%/.exec(t);
     var upd = /excel|procesando|calculando|guardando|página/i.test(t);
     title.textContent = upd ? 'Actualizando datos' : 'Cargando Monitoreo';
-    steps.hidden = !upd;
-    var s = /guardando/i.test(t) ? 'guardar' : /calculando/i.test(t) ? 'calc' : 'leer';
-    var order = ['leer', 'calc', 'guardar'], k = order.indexOf(s);
-    Array.prototype.forEach.call(steps.children, function (li, i) { li.classList.toggle('ok', i < k); li.classList.toggle('act', i === k); });
+    // El porcentaje va al lado de la barra; abajo queda el mensaje limpio.
+    txt.textContent = t.replace(/\s*\d{1,3}\s*%\s*$/, '').trim();
     if (m) {
       var p = Math.max(0, Math.min(100, +m[1]));
       box.classList.add('det');
-      arc.style.strokeDashoffset = String(C * (1 - p / 100));
       bar.style.width = p + '%';
+      pct.textContent = p + '%';
     } else {
       box.classList.remove('det');
-      arc.style.strokeDashoffset = '';
       bar.style.width = '';
     }
   }
