@@ -713,6 +713,55 @@ tr.mo.open > td,tr.mo2.open > td{background-color:color-mix(in srgb,var(--pri) 5
 .btn.chip[data-ic=list]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'/%3E%3C/svg%3E")}
 .btn.chip[data-ic=more]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
 .btn.chip[data-ic=truck]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2'/%3E%3Cpath d='M15 18H9'/%3E%3Cpath d='M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62L18.3 9.38a1 1 0 0 0-.78-.38H14'/%3E%3Ccircle cx='17' cy='18' r='2'/%3E%3Ccircle cx='7' cy='18' r='2'/%3E%3C/svg%3E")}
+/* ===== Pantalla TV: paneles por ruta, chips y animaciones (solo presentación) ===== */
+.rpn{border-color:color-mix(in srgb,var(--pri) 12%,var(--line));box-shadow:0 14px 34px -26px rgba(11,95,141,.6),0 1px 2px rgba(19,36,55,.04)}
+.rph{padding:12px 14px 10px;background:linear-gradient(180deg,color-mix(in srgb,var(--pri) 5%,var(--card)),var(--card))}
+.rph .zb{display:inline-flex;align-items:center;gap:7px;min-width:0;padding:4px 12px 4px 9px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;box-shadow:0 6px 14px -8px rgba(0,0,0,.55),inset 0 -1px 0 rgba(0,0,0,.14)}
+.rph .zb::before{content:"";width:6px;height:6px;flex:none;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.25)}
+.rph .rpc{display:flex;flex-direction:column;align-items:flex-end;gap:3px;line-height:1}
+.rpk{display:inline-flex;align-items:baseline;gap:3px;padding:3px 8px;border-radius:999px;background:var(--soft);color:var(--mute);font-size:11px;font-weight:600;white-space:nowrap}
+.rph .rpc .rpk b{color:var(--ink);font-weight:800;font-variant-numeric:tabular-nums}
+.rpk.ok{background:var(--okbg);color:var(--ok)}.rph .rpc .rpk.ok b{color:var(--ok)}
+.rpk.wa{background:var(--warnbg);color:var(--warnc)}.rph .rpc .rpk.wa b{color:var(--warnc)}
+.rpb{height:5px}
+.rpb i,.big i{transform-origin:left center;animation:barGrow .9s cubic-bezier(.16,1,.3,1) both}
+.rpb i:nth-child(2),.big i:nth-child(2){animation-delay:.12s}
+.rpb i:nth-child(3),.big i:nth-child(3){animation-delay:.24s}
+@keyframes barGrow{from{transform:scaleX(0)}}
+/* filas de clientes */
+.st-OK{--dotc:var(--ok)}.st-INC{--dotc:var(--warnc)}.st-YA{--dotc:var(--C)}.st-PEN{--dotc:var(--ob)}
+.cr{position:relative;padding:9px 14px 9px 12px;transition:background-color .18s ease}
+.cr::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:var(--dotc,var(--ob));opacity:0;transform:scaleY(.4);transition:opacity .2s ease,transform .28s cubic-bezier(.16,1,.3,1)}
+.cr:hover{background:color-mix(in srgb,var(--pri) 5%,var(--card))}
+.cr:hover::before{opacity:1;transform:none}
+.cr .nm b{transition:color .18s ease}
+.cr:hover .nm b{color:var(--pri)}
+.cr .dot{width:9px;height:9px;box-shadow:0 0 0 3px color-mix(in srgb,var(--dotc,var(--ob)) 20%,transparent)}
+.st-YA .dot{animation:dotPulse 2s ease-out infinite}
+@keyframes dotPulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--C) 45%,transparent)}70%,100%{box-shadow:0 0 0 7px color-mix(in srgb,var(--C) 0%,transparent)}}
+.cr .pb{height:4px;margin-top:2px}
+.cr .pb i{background:linear-gradient(90deg,color-mix(in srgb,var(--ok) 70%,#fff),var(--ok));transform-origin:left center;animation:barGrow .8s cubic-bezier(.16,1,.3,1) .15s both}
+.okl{display:flex;align-items:center;gap:8px;background:color-mix(in srgb,var(--ok) 6%,var(--card))}
+/* chips de estado (Prep, Fáb, Partido, Bloqueos, Decisión) */
+.mini{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 8px 0 6px;border-radius:999px;font-size:10.5px;font-weight:700;letter-spacing:.1px;border:1px solid color-mix(in srgb,currentColor 24%,transparent);transition:transform .2s cubic-bezier(.16,1,.3,1)}
+.mini::before{content:"";width:11px;height:11px;flex:none;background:currentColor;-webkit-mask:var(--mi) center/contain no-repeat;mask:var(--mi) center/contain no-repeat}
+.m-al{--mi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 8 12 3 3 8v8l9 5 9-5z'/%3E%3Cpath d='m3 8 9 5 9-5M12 13v8'/%3E%3C/svg%3E")}
+.m-fa{--mi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 20h20'/%3E%3Cpath d='M4 20V10l5 3V10l5 3V6l6 4v10'/%3E%3C/svg%3E")}
+.m-sp{--mi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 3h5v5M8 3H3v5'/%3E%3Cpath d='m21 3-7 7M3 3l7 7M12 22v-8'/%3E%3C/svg%3E")}
+.m-bd{--mi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 5 5 19'/%3E%3Ccircle cx='6.5' cy='6.5' r='2.5'/%3E%3Ccircle cx='17.5' cy='17.5' r='2.5'/%3E%3C/svg%3E")}
+.m-cr{--mi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='11' width='16' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E")}
+.m-dec{--mi:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")}
+.bd{gap:3px;max-width:122px}
+.cr:hover .mini{transform:translateY(-1px)}
+/* barra de la Pantalla TV: título a la izquierda, Hoy/Mañana… exactamente al centro, reloj a la derecha */
+.tvbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px 18px}
+.tvbar>.tvr{justify-self:end;flex-wrap:nowrap}
+.tvbar>#segB{justify-self:center}
+@media (max-width:1100px){.tvbar{grid-template-columns:minmax(0,1fr) auto}.tvbar>#segB{grid-column:1/-1;grid-row:2}}
+/* foco del selector: anillo fino por dentro, no un borde grueso alrededor */
+.seg button:focus-visible{outline:2px solid color-mix(in srgb,var(--pri) 55%,transparent);outline-offset:-3px}
+.seg button.on:focus-visible{outline-color:rgba(255,255,255,.75)}
+@media (prefers-reduced-motion:reduce){.rpb i,.big i,.cr .pb i,.st-YA .dot{animation:none}.cr,.cr::before,.mini{transition:none}}
 @media (prefers-reduced-motion:reduce){.kpi,.btn.chip,.btn.chip::before,tbody>tr>td{transition:none}.kpi:hover,.btn.chip:hover{translate:none}}
 </style>
 </head>
@@ -1512,12 +1561,12 @@ function renderTV() {
     const pr = cs.reduce((a, c) => a + Math.max(0, c.impR), 0), pa = cs.reduce((a, c) => a + c.impPA, 0), pf = cs.reduce((a, c) => a + c.impPF, 0), t = pr + pa + pf || 1;
     const days = [...new Set(cs.map(c => c.carga && c.carga.d).filter(d => d != null))].sort((a, b) => a - b);
     return `<div class="rpn"><div class="rph"><div>${p.s ? zoneH(p.s) : `<span class="zb" style="background:var(--ob)">${esc(BK[p.bk])}</span>`}${b === 'OTRO' || b === 'ALL' ? `<div class="note" style="margin:4px 0 0">${days.map(fDs).join(' · ')}</div>` : ''}</div>
-      <div class="rpc"><b>${cs.length}</b> clientes · <b style="color:var(--ok)">${ok}</b> completos<br>${bad.length ? `<b style="color:var(--warnc)">${bad.length}</b> por resolver` : 'todo listo'}</div></div>
+      <div class="rpc"><span class="rpk"><b>${cs.length}</b> clientes</span><span class="rpk ok"><b>${ok}</b> completos</span>${bad.length ? `<span class="rpk wa"><b>${bad.length}</b> por resolver</span>` : '<span class="rpk ok">todo listo</span>'}</div></div>
       <div class="rpb"><i style="width:${pr / t * 100}%;background:var(--ok)"></i><i style="width:${pa / t * 100}%;background:var(--pri)"></i><i style="width:${pf / t * 100}%;background:var(--ob)"></i></div>
       <div class="rpl">${show.map(c => {
         const d = decOf(c);
         return `<div class="cr st-${c.st}" data-code="${esc(c.code)}" title="${esc(STE[c.st] + ' · ' + c.sug + ' · clic para ver los pedidos')}"><i class="dot"></i><div class="nm"><b>${esc(c.name || c.code)}</b><small>${esc(c.city)} · ${c.ords.length} ped.${c.age != null && c.st !== 'OK' ? (c.age ? ' · hace ' + c.age + ' d' : ' · de hoy') : ''}</small></div>
-        <div class="bd">${c.oAL ? `<span class="mini m-al">Prep ${c.oAL}</span>` : ''}${c.oFA ? `<span class="mini m-fa${c.fp && (c.fp.st === 'late' || c.fp.st === 'same') ? ' late' : ''}">Fáb ${c.fp && c.fp.st !== 'nd' ? dm(c.fMax) + (c.fNd ? '+' : '') : c.oFA + ' s/f'}</span>` : ''}${c.nS ? `<span class="mini m-sp">Partido ${c.nS}</span>` : ''}${c.blkC ? '<span class="mini m-cr">Bloq. crédito</span>' : ''}${c.blkD ? '<span class="mini m-sp">Bloq. desc.</span>' : ''}${d ? `<span class="mini m-dec">✔ ${DECS[d]}</span>` : ''}${c.st === 'OK' ? '<span class="mini m-dec">Listo</span>' : ''}</div>
+        <div class="bd">${c.oAL ? `<span class="mini m-al">Prep ${c.oAL}</span>` : ''}${c.oFA ? `<span class="mini m-fa${c.fp && (c.fp.st === 'late' || c.fp.st === 'same') ? ' late' : ''}">Fáb ${c.fp && c.fp.st !== 'nd' ? dm(c.fMax) + (c.fNd ? '+' : '') : c.oFA + ' s/f'}</span>` : ''}${c.nS ? `<span class="mini m-sp">Partido ${c.nS}</span>` : ''}${c.blkC ? '<span class="mini m-cr">Bloq. crédito</span>' : ''}${c.blkD ? '<span class="mini m-sp m-bd">Bloq. desc.</span>' : ''}${d ? `<span class="mini m-dec">${DECS[d]}</span>` : ''}${c.st === 'OK' ? '<span class="mini m-dec">Listo</span>' : ''}</div>
         <div class="pb" title="Listo ${pct(c.pr)}"><i style="width:${c.pr * 100}%"></i></div></div>`;
       }).join('')}
       ${!CFG.ok && ok ? `<div class="okl">✔ ${ok} cliente${ok > 1 ? 's' : ''} completo${ok > 1 ? 's' : ''}, listo${ok > 1 ? 's' : ''} para rutear</div>` : ''}</div></div>`;

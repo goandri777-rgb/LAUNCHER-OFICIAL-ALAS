@@ -50,6 +50,25 @@
   var EASE = 'power3.out';
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
 
+  /* Pantalla TV: paneles por ruta en cascada y sus primeras filas de clientes. */
+  function animatePanels(box, delay) {
+    if (!box || box.offsetParent === null) return;
+    box._animAt = performance.now();
+    var panels = $$(':scope > .rpn', box);
+    if (!panels.length) return;
+    gsap.fromTo(panels, { autoAlpha: 0, y: 14, scale: 0.985 }, {
+      autoAlpha: 1, y: 0, scale: 1, duration: 0.5, ease: EASE, delay: delay || 0, stagger: 0.05, overwrite: true,
+      clearProps: 'opacity,visibility,transform',
+    });
+    panels.forEach(function (pn, i) {
+      var rows = $$('.rpl > .cr', pn).slice(0, 9);
+      if (rows.length) gsap.fromTo(rows, { autoAlpha: 0, x: -10 }, {
+        autoAlpha: 1, x: 0, duration: 0.4, ease: EASE, delay: (delay || 0) + 0.12 + i * 0.05, stagger: 0.035,
+        clearProps: 'opacity,visibility,transform',
+      });
+    });
+  }
+
   /* ── 1. Entrada de apartado (reemplaza al fade de CSS) ─────────────────── */
   var MAX_ROWS = 18;
   // Filas de una tabla: entran desde la izquierda con un leve desenfoque, de a una.
@@ -77,7 +96,8 @@
     var full = root !== shown;
     shown = root;
     if (!full) {
-      var data = $$('.kpis > *, .rp > *', root).filter(function (el) { return el.offsetParent !== null; });
+      $$('.rp', root).forEach(function (bx) { animatePanels(bx, 0); });
+      var data = $$('.kpis > *', root).filter(function (el) { return el.offsetParent !== null; });
       if (data.length) gsap.fromTo(data, { autoAlpha: 0.35, y: 6 }, { autoAlpha: 1, y: 0, duration: 0.35, ease: 'power2.out', stagger: 0.02, overwrite: true, clearProps: 'opacity,visibility,transform' });
       // Las tablas no parpadean enteras: solo sus filas vuelven a entrar en cascada.
       $$('.tw table > tbody', root).forEach(function (tb) { animateRows(tb, 0, false); });
@@ -86,7 +106,8 @@
     }
     var blocks = $$(':scope > *', root).reduce(function (acc, el) {
       // Las filas de KPI y los paneles de la pantalla TV entran de a uno.
-      if (el.classList.contains('kpis') || el.classList.contains('rp') || el.classList.contains('grid2') || el.classList.contains('grid3')) {
+      if (el.classList.contains('rp')) return acc;
+      if (el.classList.contains('kpis') || el.classList.contains('grid2') || el.classList.contains('grid3')) {
         return acc.concat($$(':scope > *', el));
       }
       acc.push(el);
@@ -98,6 +119,7 @@
       autoAlpha: 1, y: 0, duration: 0.5, ease: EASE, stagger: { each: 0.04, from: 'start' },
       clearProps: 'opacity,visibility,transform',
     });
+    $$('.rp', root).forEach(function (bx) { animatePanels(bx, 0.15); });
     // Cabecera azul y primeras filas de cada tabla visible, en cascada corta.
     $$('.tw table > tbody', root).forEach(function (tb) { animateRows(tb, 0.12, true); });
     syncInks(root);
@@ -168,13 +190,14 @@
   if (main) {
     var pending = new Set();
     var flush = 0;
-    var bodies = new Set();
+    var bodies = new Set(), boxes = new Set();
     new MutationObserver(function (list) {
       list.forEach(function (m) {
         if (m.target.classList && m.target.classList.contains('kpis')) pending.add(m.target);
         m.addedNodes.forEach(function (n) {
           if (n.nodeType !== 1) return;
           if (n.classList.contains('sub-row')) { pending.add(n); return; }
+          if (n.classList.contains('rpn') && n.parentElement) { boxes.add(n.parentElement); return; }
           var tbs = n.tagName === 'TBODY' ? [n] : n.tagName === 'TR' ? [n.parentElement] : $$('tbody', n);
           tbs.forEach(function (tb) { if (tb && tb.closest('.tw') && !tb.closest('.sub-row')) bodies.add(tb); });
         });
@@ -194,6 +217,10 @@
           if (!calm() && !(tb._animAt && performance.now() - tb._animAt < 400)) animateRows(tb, 0, false);
         });
         bodies.clear();
+        boxes.forEach(function (bx) {
+          if (!calm() && !(bx._animAt && performance.now() - bx._animAt < 400)) animatePanels(bx, 0);
+        });
+        boxes.clear();
       });
     }).observe(main, { childList: true, subtree: true });
   }
