@@ -14,7 +14,7 @@ import { DEPOSITOS, type Tarea } from './types';
 import { DEP_CORTO, DEP_ICON, ESTADO_KEYS, ESTADO_LABEL, EST_ICON, SOLID, todayISO, reduceMotion, type EstadoKey } from './estados';
 
 
-// Tipos de tarea (seleccionador). "OTROS" deja escribir un título libre.
+// Tipos de tarea: el tipo elegido es el título. Con "OTROS" se explica en la descripción.
 const TAREA_TIPOS = ['DESCARGA', 'REPOSICIÓN', 'ARREGLO', 'CARGA DE BASURA', 'CARGA DE CHATARRA', 'OTROS'];
 const TIPO_ICONS: Record<string, LucideIcon> = {
   'DESCARGA': PackageOpen, 'REPOSICIÓN': PackagePlus, 'ARREGLO': Wrench,
@@ -60,7 +60,8 @@ export function TareaFormModal({ open, tarea, defaultFecha, defaultDeposito, alm
   }, [open, tarea, defaultFecha, defaultDeposito]);
 
   async function save() {
-    if (!titulo.trim()) { toast('Poné un título.', 'err'); return; }
+    if (!titulo.trim()) { toast('Elegí el tipo de tarea.', 'err'); return; }
+    if (titulo.trim().toUpperCase() === 'OTROS' && !descripcion.trim()) { toast('Con OTROS, contá en la descripción qué hay que hacer.', 'err'); return; }
     if (!fecha) { toast('Elegí una fecha.', 'err'); return; }
     setSaving(true);
     const payload = {
@@ -130,22 +131,10 @@ export function TareaFormModal({ open, tarea, defaultFecha, defaultDeposito, alm
         {/* Columna izquierda: qué hay que hacer */}
         <div className="min-w-0 space-y-4">
         <Field label="¿Qué tarea hay que hacer? *">
-          <div className="grid gap-2 sm:grid-cols-[200px_minmax(0,1fr)]">
           <TipoSelect value={titulo} onPick={setTitulo} />
-          <input
-            className="input min-h-[48px]"
-            value={titulo}
-            onChange={(e) => setTitulo(e.target.value)}
-            placeholder="Elegí un tipo arriba o escribí…"
-            aria-label="Título de la tarea"
-            autoCapitalize="characters"
-            autoComplete="off"
-            enterKeyHint="next"
-          />
-          </div>
         </Field>
 
-        <Field label="Descripción (opcional)">
+        <Field label={titulo.trim().toUpperCase() === 'OTROS' ? 'Descripción * (contá qué hay que hacer)' : 'Descripción (opcional)'}>
           <textarea
             className="input min-h-[88px] resize-y py-2.5 md:min-h-[140px]"
             value={descripcion}
@@ -255,7 +244,9 @@ function EstadoButtons({ value, onChange }: { value: string; onChange: (v: strin
 function TipoSelect({ value, onPick }: { value: string; onPick: (v: string) => void }) {
   const [open, setOpen] = useState(false);
   const btnRef = useRef<HTMLButtonElement>(null);
-  const sel = TAREA_TIPOS.find((t) => t !== 'OTROS' && t === value.trim().toUpperCase()) || '';
+  const sel = TAREA_TIPOS.find((t) => t === value.trim().toUpperCase()) || '';
+  // Tareas viejas con título libre: se muestra tal cual hasta que se elija un tipo.
+  const libre = !sel && value.trim() ? value.trim() : '';
   const SelIcon = sel ? (TIPO_ICONS[sel] ?? Tag) : Tag;
 
   return (
@@ -266,7 +257,7 @@ function TipoSelect({ value, onPick }: { value: string; onPick: (v: string) => v
         onClick={() => setOpen((o) => !o)}
         className={cn(
           'flex min-h-[48px] w-full items-center justify-between gap-2 rounded-xl border px-3 text-sm font-bold transition-colors',
-          sel ? 'border-brand bg-brand-soft/40 text-brand' : 'border-border bg-surface text-ink-2',
+          sel || libre ? 'border-brand bg-brand-soft/40 text-brand' : 'border-border bg-surface text-ink-2',
           open && 'border-brand ring-2 ring-brand/30',
         )}
       >
@@ -274,7 +265,7 @@ function TipoSelect({ value, onPick }: { value: string; onPick: (v: string) => v
           <span className={cn('grid h-7 w-7 shrink-0 place-items-center rounded-lg', sel ? 'bg-gradient-to-br from-[#1478b8] to-brand text-white' : 'bg-surface-3 text-ink-3')}>
             <SelIcon className="h-4 w-4" />
           </span>
-          <span className="truncate">{sel || 'Tipo de tarea'}</span>
+          <span className="truncate">{sel || libre || 'Elegí el tipo de tarea'}</span>
         </span>
         <ChevronDown className={cn('h-4 w-4 shrink-0 transition-transform', open && 'rotate-180')} />
       </button>
@@ -289,7 +280,7 @@ function TipoSelect({ value, onPick }: { value: string; onPick: (v: string) => v
                 key={tp}
                 type="button"
                 aria-pressed={on}
-                onClick={() => { onPick(tp === 'OTROS' ? '' : tp); setOpen(false); }}
+                onClick={() => { onPick(tp); setOpen(false); }}
                 className={cn(
                   'relative flex min-h-[84px] min-w-0 flex-col items-start justify-between gap-2 rounded-xl border p-3 text-left text-xs font-extrabold leading-tight transition-all active:scale-[0.97]',
                   on
@@ -303,7 +294,7 @@ function TipoSelect({ value, onPick }: { value: string; onPick: (v: string) => v
                 )}>
                   <Icon className="h-5 w-5" strokeWidth={2.1} />
                 </span>
-                <span className="max-w-full break-words">{tp === 'OTROS' ? 'OTROS (ESCRIBIR)' : tp}</span>
+                <span className="max-w-full break-words">{tp}</span>
                 {on && (
                   <span className="absolute right-2.5 top-2.5 grid h-5 w-5 place-items-center rounded-full bg-white text-brand shadow-sm">
                     <Check className="h-3.5 w-3.5" strokeWidth={3} />
