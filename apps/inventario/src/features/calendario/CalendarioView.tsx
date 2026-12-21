@@ -31,7 +31,6 @@ import {
   BAR, CHIP, DEP_CORTO, DEP_ICON, ESTADO_LABEL, DIAS, DIAS_CORTO, MESES, EST_ICON, EST_SOFT, EST_TEXT,
   diaRelativo, diaSiguiente, fmtDay, fmtDiaNombre, fmtDiaTitulo, isoOf, norm, reduceMotion, todayISO, type EstadoKey,
 } from './estados';
-import { EstadoPill } from './EstadoPill';
 
 const EST_FILTERS: { k: string; label: string }[] = [
   { k: 'all', label: 'Todas' },
@@ -1146,7 +1145,6 @@ function DayTooltip({ iso, rect, tasks }: { iso: string; rect: DOMRect; tasks: T
                     {!t.hora && !t.responsable && <span>Sin hora ni responsable</span>}
                   </div>
                 </div>
-                {k === 'en_curso' && <EstadoPill k={k} className="mt-0.5" />}
               </li>
             );
           })}

@@ -473,6 +473,18 @@
   flex-shrink: 0;
 }
 
+.alas-modal__icon {
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  color: #fff;
+  background: linear-gradient(135deg, #1478b8, var(--model-accent));
+  box-shadow: 0 8px 20px rgb(20 120 184 / 28%);
+}
+
 .alas-modal__title {
   margin: 0;
   color: var(--model-accent);

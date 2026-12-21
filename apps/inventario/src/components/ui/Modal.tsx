@@ -12,6 +12,10 @@ interface ModalProps {
   footer?: ReactNode;
   size?: 'sm' | 'md' | 'lg';
   dismissable?: boolean;
+  /** false: no se cierra tocando afuera ni con Escape; solo con la X (o un botón propio). */
+  closeOnOutside?: boolean;
+  /** Ícono opcional a la izquierda del título. */
+  icon?: ReactNode;
   eyebrow?: ReactNode;
   subtitle?: string;
   className?: string;
@@ -28,6 +32,8 @@ export function Modal({
   footer,
   size = 'md',
   dismissable = true,
+  closeOnOutside = true,
+  icon,
   eyebrow,
   subtitle,
   className,
@@ -35,8 +41,8 @@ export function Modal({
   const titleId = useId();
   const boxRef = useRef<HTMLElement>(null);
   const bdRef = useRef<HTMLDivElement>(null);
-  const latest = useRef({ onClose, dismissable });
-  latest.current = { onClose, dismissable };
+  const latest = useRef({ onClose, dismissable, closeOnOutside });
+  latest.current = { onClose, dismissable, closeOnOutside };
 
   useEffect(() => {
     const box = boxRef.current;
@@ -81,7 +87,7 @@ export function Modal({
 
     const onKey = (e: KeyboardEvent) => {
       if (modalStack.at(-1) !== box || e.defaultPrevented) return;
-      if (e.key === 'Escape' && latest.current.dismissable) {
+      if (e.key === 'Escape' && latest.current.dismissable && latest.current.closeOnOutside) {
         e.preventDefault();
         latest.current.onClose();
       }
@@ -118,7 +124,7 @@ export function Modal({
       ref={bdRef}
       className="alas-modal-backdrop"
       role="presentation"
-      onClick={dismissable ? onClose : undefined}
+      onClick={dismissable && closeOnOutside ? onClose : undefined}
     >
       <section
         ref={boxRef}
@@ -130,7 +136,8 @@ export function Modal({
         onClick={(event) => event.stopPropagation()}
       >
         <div className="alas-modal__header">
-          <div className="min-w-0">
+          {icon && <div className="alas-modal__icon" aria-hidden>{icon}</div>}
+          <div className="min-w-0 flex-1">
             {eyebrow && <p className="alas-modal__eyebrow">{eyebrow}</p>}
             <h2 id={titleId} className="alas-modal__title">{title}</h2>
             {subtitle && <p className="alas-modal__subtitle">{subtitle}</p>}

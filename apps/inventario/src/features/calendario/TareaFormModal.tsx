@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Check, Trash2, PackageOpen, PackagePlus, Wrench, Recycle, PenLine, ChevronDown, Tag,
-  AlertTriangle, type LucideIcon,
+  AlertTriangle, Pencil, Plus, CalendarClock, type LucideIcon,
 } from 'lucide-react';
 import gsap from 'gsap';
 import { Modal } from '@/components/ui/Modal';
@@ -87,16 +87,10 @@ export function TareaFormModal({ open, tarea, defaultFecha, defaultDeposito, alm
       open={open}
       onClose={onClose}
       title={tarea ? 'Editar tarea' : 'Nueva tarea'}
-      eyebrow={tarea ? undefined : (
-        <span
-          className="inline-flex max-w-full items-center gap-2 rounded-full bg-gradient-to-r from-[#1478b8] to-brand px-3 py-1.5 text-[11px] font-extrabold normal-case tracking-normal text-white shadow-[0_6px_16px_rgba(20,120,184,0.28)] ring-1 ring-white/30"
-          aria-label={`Almacén seleccionado: ${deposito}`}
-        >
-          <DepositoIcon className="h-4 w-4 shrink-0" strokeWidth={2.2} />
-          <span className="truncate">Almacén · {deposito}</span>
-        </span>
-      )}
-      size="md"
+      subtitle={tarea ? (tarea.usuario ? `Cargada por ${tarea.usuario}` : undefined) : undefined}
+      icon={tarea ? <Pencil className="h-5 w-5" strokeWidth={2.3} /> : <Plus className="h-6 w-6" strokeWidth={2.5} />}
+      closeOnOutside={false}
+      size="lg"
       footer={
         /* Solo Cancelar y Guardar. "Eliminar" estaba acá al lado de Guardar,
            los tres estirados al mismo ancho en móvil y sin confirmación: un
@@ -109,7 +103,9 @@ export function TareaFormModal({ open, tarea, defaultFecha, defaultDeposito, alm
         </>
       }
     >
-      <div className="space-y-4">
+      <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_360px] md:gap-6">
+        {/* Columna izquierda: qué hay que hacer */}
+        <div className="min-w-0 space-y-4">
         <Field label="¿Qué tarea hay que hacer? *">
           <TipoSelect value={titulo} onPick={setTitulo} />
           <input
@@ -126,7 +122,7 @@ export function TareaFormModal({ open, tarea, defaultFecha, defaultDeposito, alm
 
         <Field label="Descripción (opcional)">
           <textarea
-            className="input min-h-[88px] resize-y py-2.5"
+            className="input min-h-[88px] resize-y py-2.5 md:min-h-[140px]"
             value={descripcion}
             onChange={(e) => setDescripcion(e.target.value)}
             placeholder="Agregá instrucciones o detalles importantes…"
@@ -137,6 +133,25 @@ export function TareaFormModal({ open, tarea, defaultFecha, defaultDeposito, alm
           <p className="mt-1.5 text-[11px] font-medium text-ink-3">Se mostrará debajo del título en la tarjeta.</p>
         </Field>
 
+        <Field label="Responsable">
+          <input
+            className="input min-h-[48px]"
+            value={responsable}
+            onChange={(e) => setResponsable(e.target.value)}
+            placeholder="Nombre del responsable"
+            aria-label="Responsable"
+            autoCapitalize="words"
+            autoComplete="off"
+            enterKeyHint="next"
+          />
+        </Field>
+        </div>
+
+        {/* Columna derecha: cuándo, estado y almacén */}
+        <aside className="min-w-0 space-y-4 self-start rounded-2xl border border-border bg-surface-2/70 p-4">
+          <div className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-3">
+            <CalendarClock className="h-4 w-4 text-brand" /> Programación
+          </div>
         {/* Fecha y hora juntas también en móvil para leer la programación
             completa de un vistazo. */}
         <div className="grid grid-cols-2 gap-3 sm:gap-4">
@@ -160,22 +175,19 @@ export function TareaFormModal({ open, tarea, defaultFecha, defaultDeposito, alm
           </Field>
         )}
 
-        <Field label="Responsable">
-          <input
-            className="input min-h-[48px]"
-            value={responsable}
-            onChange={(e) => setResponsable(e.target.value)}
-            placeholder="Nombre del responsable"
-            aria-label="Responsable"
-            autoCapitalize="words"
-            autoComplete="off"
-            enterKeyHint="next"
-          />
-        </Field>
+
+        {/* Nueva tarea: el almacén sale de la pestaña elegida y arranca pendiente. */}
+        {!tarea && (
+          <div className="grid gap-2">
+            <InfoDato icon={DepositoIcon} label="Almacén" value={deposito} />
+            <InfoDato icon={EST_ICON.pendiente} label="Estado inicial" value="Pendiente" />
+          </div>
+        )}
+        </aside>
 
         {/* Zona destructiva: al final, separada, y en dos pasos */}
         {tarea && (
-          <section className="border-t border-border pt-4">
+          <section className="border-t border-border pt-4 md:col-span-2">
             {!confirmDelete ? (
               <button
                 type="button"
@@ -354,6 +366,18 @@ function DepositoButtons({ value, onChange, opciones = DEPOSITOS }: { value: str
           </button>
         );
       })}
+    </div>
+  );
+}
+
+function InfoDato({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2.5 rounded-xl border border-border bg-surface px-3 py-2.5">
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand"><Icon className="h-4 w-4" strokeWidth={2.2} /></span>
+      <span className="min-w-0">
+        <span className="block text-[10px] font-bold uppercase tracking-wide text-ink-3">{label}</span>
+        <span className="block truncate text-xs font-extrabold text-ink" title={value}>{value}</span>
+      </span>
     </div>
   );
 }

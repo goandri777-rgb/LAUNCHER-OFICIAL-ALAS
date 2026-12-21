@@ -3,14 +3,14 @@ import { CSS } from '@dnd-kit/utilities';
 import { Clock, User, GripVertical } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { estadoKey, type Tarea } from './types';
-import { BAR, EST_BADGE, EST_ICON, EST_SOFT, EST_TEXT, MESES_CORTO, dateOf } from './estados';
+import { BAR, MESES_CORTO, dateOf } from './estados';
 import { TareaAcciones } from './TareaAcciones';
 import { EstadoPill } from './EstadoPill';
 
 interface Props {
   tarea: Tarea;
   index: number;
-  /** Vista mes: muestra la fecha. Con un día elegido muestra el ícono de estado. */
+  /** Vista mes: muestra la fecha. Con un día elegido no hace falta. */
   showDate: boolean;
   reorderable: boolean;
   onOpen: (t: Tarea) => void;
@@ -23,7 +23,6 @@ interface Props {
 export function TareaRowDesktop({ tarea, index, showDate, reorderable, onOpen, onTerminada, onNoTerminada, onEnCurso }: Props) {
   const k = estadoKey(tarea.estado);
   const d = dateOf(tarea.fecha);
-  const Icon = EST_ICON[k];
 
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id: tarea.id, disabled: !reorderable });
@@ -74,17 +73,11 @@ export function TareaRowDesktop({ tarea, index, showDate, reorderable, onOpen, o
         {index + 1}
       </span>
 
-      {showDate ? (
-        <div className={cn('flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl border', EST_BADGE[k])}>
+      {/* Vista mes: la fecha. Con un día elegido sobra (el estado lo dice la etiqueta). */}
+      {showDate && (
+        <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl border border-border bg-surface-2 text-ink">
           <span className="text-base font-extrabold leading-none tabular-nums">{d.getDate()}</span>
-          <span className="mt-0.5 text-[9px] font-bold uppercase tracking-wide opacity-80">{MESES_CORTO[d.getMonth()]}</span>
-        </div>
-      ) : (
-        <div className={cn('grid h-11 w-11 shrink-0 place-items-center rounded-xl ring-1', EST_SOFT[k])} aria-hidden>
-          <Icon
-            className={cn('h-5 w-5', EST_TEXT[k], k === 'en_curso' && 'motion-safe:animate-[spin_3s_linear_infinite]')}
-            strokeWidth={2.3}
-          />
+          <span className="mt-0.5 text-[9px] font-bold uppercase tracking-wide text-ink-3">{MESES_CORTO[d.getMonth()]}</span>
         </div>
       )}
 
