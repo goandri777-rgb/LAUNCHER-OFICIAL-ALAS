@@ -7,6 +7,40 @@
  * Con "reducir movimiento" del sistema no anima nada. Si GSAP no cargó, el
  * módulo sigue igual que antes.
  */
+/* KPI con importes completos: si el número no entra en la tarjeta, la letra se
+ * achica lo justo (nunca se corta ni se abrevia). Funciona aunque GSAP no cargue. */
+(function () {
+  'use strict';
+  function fit(el) {
+    el.style.fontSize = '';
+    var cw = el.clientWidth;
+    if (!cw || el.scrollWidth <= cw) return;
+    var fs = parseFloat(getComputedStyle(el).fontSize) || 24;
+    el.style.fontSize = Math.max(13, Math.floor(fs * cw / el.scrollWidth * 10) / 10) + 'px';
+  }
+  function fitAll() { Array.prototype.forEach.call(document.querySelectorAll('.kpi .v'), fit); }
+  var raf = 0;
+  function later() { if (!raf) raf = requestAnimationFrame(function () { raf = 0; fitAll(); }); }
+  window.alasFitKpis = fitAll;
+  function start() {
+    var main = document.querySelector('main') || document.body;
+    // Solo cambios de estructura o de pestaña visible; el conteo animado del número
+    // (que cambia el texto de .v) no vuelve a medir, así la letra no salta.
+    new MutationObserver(function (list) {
+      for (var i = 0; i < list.length; i++) {
+        var tg = list[i].target;
+        if (tg.nodeType === 1 && tg.classList.contains('v') && tg.parentElement && tg.parentElement.classList.contains('kpi')) continue;
+        later(); return;
+      }
+    }).observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    window.addEventListener('resize', later);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(later);
+    later();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
+  else start();
+})();
+
 (function () {
   'use strict';
   var gsap = window.gsap;
@@ -18,6 +52,23 @@
 
   /* ── 1. Entrada de apartado (reemplaza al fade de CSS) ─────────────────── */
   var MAX_ROWS = 18;
+  // Filas de una tabla: entran desde la izquierda con un leve desenfoque, de a una.
+  function animateRows(tb, delay, withHead) {
+    if (!tb || tb.offsetParent === null) return;
+    tb._animAt = performance.now();
+    var rows = $$(':scope > tr:not(.sub-row)', tb).slice(0, MAX_ROWS);
+    if (rows.length) {
+      gsap.fromTo(rows, { autoAlpha: 0, x: -10, filter: 'blur(2px)' }, {
+        autoAlpha: 1, x: 0, filter: 'blur(0px)', duration: 0.42, ease: EASE, delay: delay || 0, stagger: 0.022, overwrite: true,
+        clearProps: 'opacity,visibility,transform,filter',
+      });
+    }
+    var head = withHead && tb.parentElement && tb.parentElement.tHead;
+    if (head) {
+      var ths = $$(':scope > tr > th', head);
+      gsap.fromTo(ths, { autoAlpha: 0, y: -6 }, { autoAlpha: 1, y: 0, duration: 0.36, ease: EASE, delay: Math.max(0, (delay || 0) - 0.06), stagger: 0.012, clearProps: 'opacity,visibility,transform' });
+    }
+  }
   var shown = null;
   function enter(root) {
     if (!root || calm()) return;
@@ -26,8 +77,10 @@
     var full = root !== shown;
     shown = root;
     if (!full) {
-      var data = $$('.tw, .kpis > *, .rp > *', root).filter(function (el) { return el.offsetParent !== null; });
+      var data = $$('.kpis > *, .rp > *', root).filter(function (el) { return el.offsetParent !== null; });
       if (data.length) gsap.fromTo(data, { autoAlpha: 0.35, y: 6 }, { autoAlpha: 1, y: 0, duration: 0.35, ease: 'power2.out', stagger: 0.02, overwrite: true, clearProps: 'opacity,visibility,transform' });
+      // Las tablas no parpadean enteras: solo sus filas vuelven a entrar en cascada.
+      $$('.tw table > tbody', root).forEach(function (tb) { animateRows(tb, 0, false); });
       syncInks(root);
       return;
     }
@@ -45,15 +98,8 @@
       autoAlpha: 1, y: 0, duration: 0.5, ease: EASE, stagger: { each: 0.04, from: 'start' },
       clearProps: 'opacity,visibility,transform',
     });
-    // Primeras filas de cada tabla visible, en cascada corta.
-    $$('.tw table > tbody', root).forEach(function (tb) {
-      var rows = $$(':scope > tr:not(.sub-row)', tb).slice(0, MAX_ROWS);
-      if (!rows.length) return;
-      gsap.fromTo(rows, { autoAlpha: 0, y: 6 }, {
-        autoAlpha: 1, y: 0, duration: 0.35, ease: 'power2.out', delay: 0.12, stagger: 0.018,
-        clearProps: 'opacity,visibility,transform',
-      });
-    });
+    // Cabecera azul y primeras filas de cada tabla visible, en cascada corta.
+    $$('.tw table > tbody', root).forEach(function (tb) { animateRows(tb, 0.12, true); });
     syncInks(root);
   }
   // fadeIn() del módulo se llama al cambiar de apartado y al recalcular.
@@ -122,11 +168,15 @@
   if (main) {
     var pending = new Set();
     var flush = 0;
+    var bodies = new Set();
     new MutationObserver(function (list) {
       list.forEach(function (m) {
         if (m.target.classList && m.target.classList.contains('kpis')) pending.add(m.target);
         m.addedNodes.forEach(function (n) {
-          if (n.nodeType === 1 && n.classList.contains('sub-row')) pending.add(n);
+          if (n.nodeType !== 1) return;
+          if (n.classList.contains('sub-row')) { pending.add(n); return; }
+          var tbs = n.tagName === 'TBODY' ? [n] : n.tagName === 'TR' ? [n.parentElement] : $$('tbody', n);
+          tbs.forEach(function (tb) { if (tb && tb.closest('.tw') && !tb.closest('.sub-row')) bodies.add(tb); });
         });
       });
       if (!flush) flush = requestAnimationFrame(function () {
@@ -139,6 +189,11 @@
           }
         });
         pending.clear();
+        bodies.forEach(function (tb) {
+          // Si la entrada del apartado ya la animó recién, no se repite.
+          if (!calm() && !(tb._animAt && performance.now() - tb._animAt < 400)) animateRows(tb, 0, false);
+        });
+        bodies.clear();
       });
     }).observe(main, { childList: true, subtree: true });
   }
