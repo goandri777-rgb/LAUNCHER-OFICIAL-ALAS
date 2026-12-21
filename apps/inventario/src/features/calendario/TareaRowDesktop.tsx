@@ -10,7 +10,7 @@ import { EstadoPill } from './EstadoPill';
 interface Props {
   tarea: Tarea;
   index: number;
-  /** Vista mes: suma la fecha al bloque de la hora. */
+  /** Vista mes: el bloque de la izquierda muestra la fecha en vez del orden. */
   showDate: boolean;
   reorderable: boolean;
   onOpen: (t: Tarea) => void;
@@ -20,7 +20,7 @@ interface Props {
 }
 
 /**
- * Tarjeta de escritorio: bloque de hora y orden a la izquierda, título con su
+ * Tarjeta de escritorio: bloque de orden (o fecha, en la vista mes) a la izquierda, título con su
  * estado, descripción y responsable, y la barra de acciones a la derecha.
  * Se arrastra desde el asa (aparece al pasar el mouse).
  */
@@ -71,18 +71,22 @@ export function TareaRowDesktop({ tarea, index, showDate, reorderable, onOpen, o
         <GripVertical className="h-4 w-4" />
       </button>
 
-      {/* Hora y orden */}
+      {/* Orden del día (o la fecha en la vista mes) */}
       <div className={cn(
-        'flex w-[62px] shrink-0 flex-col items-center justify-center rounded-xl border py-2',
+        'flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl border',
         k === 'en_curso' ? 'border-blue-200 bg-white' : 'border-border bg-surface-2/70',
       )}>
-        {showDate && (
-          <span className="text-[9.5px] font-bold uppercase tracking-wide text-ink-3">{d.getDate()} {MESES_CORTO[d.getMonth()]}</span>
+        {showDate ? (
+          <>
+            <span className="text-[16px] font-extrabold leading-none tabular-nums text-ink">{d.getDate()}</span>
+            <span className="mt-0.5 text-[9.5px] font-bold uppercase tracking-wide text-ink-3">{MESES_CORTO[d.getMonth()]}</span>
+          </>
+        ) : (
+          <>
+            <span className="text-[9px] font-bold uppercase tracking-wider text-ink-3">Orden</span>
+            <span className="text-[17px] font-extrabold leading-none tabular-nums text-ink" aria-label={`Tarea número ${index + 1}`}>{index + 1}</span>
+          </>
         )}
-        {tarea.hora
-          ? <span className="text-[15px] font-extrabold leading-tight tabular-nums text-ink">{tarea.hora.slice(0, 5)}</span>
-          : <span className="text-[11px] font-bold leading-tight text-ink-3">Sin hora</span>}
-        <span className="mt-0.5 text-[10px] font-bold tabular-nums text-ink-3" aria-label={`Tarea número ${index + 1}`}>#{index + 1}</span>
       </div>
 
       <div className="min-w-0 flex-1">

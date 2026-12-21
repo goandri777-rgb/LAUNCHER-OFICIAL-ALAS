@@ -57,7 +57,6 @@ export async function listTareas(fromISO: string, toISO: string, deposito?: stri
   const { data, error } = await q
     .order('fecha')
     .order('orden', { nullsFirst: false })
-    .order('hora', { nullsFirst: true })
     .order('id');
 
   if (error) {

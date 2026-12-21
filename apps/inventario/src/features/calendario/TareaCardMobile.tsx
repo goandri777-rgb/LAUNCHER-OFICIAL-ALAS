@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Clock, User, MoreHorizontal, GripVertical, Play } from 'lucide-react';
+import { User, MoreHorizontal, GripVertical, Play } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { estadoKey, type Tarea } from './types';
 import {
@@ -207,9 +207,6 @@ export function TareaCardMobile({ tarea, index, showDate, reorderable, onOpen, o
               <Meta>
                 {dateOf(tarea.fecha).getDate()} {MESES_CORTO[dateOf(tarea.fecha).getMonth()]}
               </Meta>
-            )}
-            {tarea.hora && (
-              <Meta><Clock className="h-3 w-3 shrink-0" />{tarea.hora.slice(0, 5)}</Meta>
             )}
             {tarea.responsable && (
               <Meta><User className="h-3 w-3 shrink-0" />{tarea.responsable}</Meta>

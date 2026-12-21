@@ -13,7 +13,6 @@ import { createTarea, updateTarea, deleteTarea } from './calendarioApi';
 import { DEPOSITOS, type Tarea } from './types';
 import { DEP_CORTO, DEP_ICON, ESTADO_KEYS, ESTADO_LABEL, EST_ICON, SOLID, todayISO, reduceMotion, type EstadoKey } from './estados';
 
-const nowHM = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 // Tipos de tarea (seleccionador). "OTROS" deja escribir un título libre.
 const TAREA_TIPOS = ['DESCARGA', 'REPOSICIÓN', 'ARREGLO', 'CARGA DE BASURA', 'CARGA DE CHATARRA', 'OTROS'];
@@ -36,6 +35,8 @@ export function TareaFormModal({ open, tarea, defaultFecha, defaultDeposito, alm
   const { user } = useSession();
   const [titulo, setTitulo] = useState('');
   const [fecha, setFecha] = useState(defaultFecha);
+  // La hora ya no se usa: no se muestra ni se pide. Se conserva la que tenga una
+  // tarea vieja para no borrarla al editar; las nuevas se guardan sin hora.
   const [hora, setHora] = useState('');
   const [responsable, setResponsable] = useState('');
   const [deposito, setDeposito] = useState(defaultDeposito);
@@ -53,7 +54,7 @@ export function TareaFormModal({ open, tarea, defaultFecha, defaultDeposito, alm
       setResponsable(tarea.responsable ?? ''); setDeposito(tarea.deposito ?? defaultDeposito);
       setEstado(tarea.estado); setDescripcion(tarea.descripcion ?? '');
     } else {
-      setTitulo(''); setFecha(defaultFecha || todayISO()); setHora(nowHM()); setResponsable('');
+      setTitulo(''); setFecha(defaultFecha || todayISO()); setHora(''); setResponsable('');
       setDeposito(defaultDeposito); setEstado('Pendiente'); setDescripcion('');
     }
   }, [open, tarea, defaultFecha, defaultDeposito]);
@@ -176,16 +177,9 @@ export function TareaFormModal({ open, tarea, defaultFecha, defaultDeposito, alm
           <div className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-3">
             <CalendarClock className="h-4 w-4 text-brand" /> Programación
           </div>
-        {/* Fecha y hora juntas también en móvil para leer la programación
-            completa de un vistazo. */}
-        <div className="grid grid-cols-2 gap-3 sm:gap-4">
-          <Field label="Fecha *">
-            <input type="date" aria-label="Fecha de la tarea" className="input min-h-[48px] min-w-0" value={fecha} onChange={(e) => setFecha(e.target.value)} />
-          </Field>
-          <Field label="Hora">
-            <input type="time" aria-label="Hora de la tarea" className="input min-h-[48px] min-w-0" value={hora} onChange={(e) => setHora(e.target.value)} />
-          </Field>
-        </div>
+        <Field label="Fecha *">
+          <input type="date" aria-label="Fecha de la tarea" className="input min-h-[48px] min-w-0" value={fecha} onChange={(e) => setFecha(e.target.value)} />
+        </Field>
 
         {tarea && (
           <Field label="Estado">

@@ -11,7 +11,7 @@ import {
 } from '@dnd-kit/sortable';
 import {
   ChevronLeft, ChevronRight, Plus, CalendarDays, Warehouse, X, ListTodo, Search,
-  User, Users, ChevronDown, CalendarX2, LogOut, AlertTriangle, RefreshCw, Lock, Clock, MousePointerClick,
+  User, Users, ChevronDown, CalendarX2, LogOut, AlertTriangle, RefreshCw, Lock, MousePointerClick,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useMediaQuery, TOUCH_QUERY } from '@/lib/useMediaQuery';
@@ -226,7 +226,6 @@ export function CalendarioView() {
     if (a.fecha !== b.fecha) return a.fecha.localeCompare(b.fecha);
     const oa = a.orden ?? 1e9, ob = b.orden ?? 1e9;
     if (oa !== ob) return oa - ob;
-    if ((a.hora ?? '99') !== (b.hora ?? '99')) return (a.hora ?? '99').localeCompare(b.hora ?? '99');
     return a.id - b.id;
   }), []);
 
@@ -905,7 +904,6 @@ function CellChip({ tarea, onEdit }: { tarea: Tarea; onEdit: (t: Tarea) => void 
       )}
     >
       <span className={cn('h-2.5 w-1 shrink-0 rounded-full', BAR[k])} />
-      {tarea.hora && <span className="shrink-0 opacity-70">{tarea.hora.slice(0, 5)}</span>}
       <span className="truncate">{tarea.titulo}</span>
     </div>
   );
@@ -1041,7 +1039,7 @@ const TIP_LEYENDA: Record<EstadoKey, [string, string]> = {
 
 /**
  * Tooltip del día (escritorio): fecha legible, avance del día por estado y las
- * tareas con título completo (hasta 2 líneas), hora y responsable. Se ubica
+ * tareas con título completo (hasta 2 líneas) y responsable. Se ubica
  * arriba o abajo según el lugar que haya, midiendo su alto real.
  */
 function DayTooltip({ iso, rect, tasks }: { iso: string; rect: DOMRect; tasks: Tarea[] }) {
@@ -1139,10 +1137,8 @@ function DayTooltip({ iso, rect, tasks }: { iso: string; rect: DOMRect; tasks: T
                     {t.titulo}
                   </div>
                   <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[10.5px] font-medium text-ink-3">
-                    {t.hora && <span className="inline-flex shrink-0 items-center gap-0.5 tabular-nums"><Clock className="h-3 w-3" />{t.hora.slice(0, 5)}</span>}
-                    {t.hora && t.responsable && <span className="text-border-strong">·</span>}
-                    {t.responsable && <span className="truncate">{t.responsable}</span>}
-                    {!t.hora && !t.responsable && <span>Sin hora ni responsable</span>}
+                    <User className="h-3 w-3 shrink-0" />
+                    {t.responsable ? <span className="truncate">{t.responsable}</span> : <span className="italic">Sin responsable</span>}
                   </div>
                 </div>
               </li>
