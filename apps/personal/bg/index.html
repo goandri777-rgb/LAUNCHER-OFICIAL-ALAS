@@ -496,8 +496,8 @@ html body .alas-seg button .bdg{margin-left:2px;box-shadow:0 0 0 2px #fff;animat
 /* ══ Tabla de la planilla: filas tipo tarjeta ══ */
 .ktwrap{padding:0 10px 8px;border-radius:18px;background:linear-gradient(180deg,#F7FAFD 0,#fff 140px)}
 .ktable{min-width:1380px;border-spacing:0 6px;font-size:12.5px}
-.ktable.ro{min-width:1230px}.ktable.ro .col-ct{width:160px}
-.col-ci{width:92px}.col-ar{width:120px}.col-ct{width:316px}.col-pg{width:118px}.col-ec{width:154px}.col-cf{width:252px}.col-ac{width:40px}
+.ktable.ro{min-width:1290px}.ktable.ro .col-ct{width:160px}.ktable.ro .col-cf{width:232px}
+.col-nm{width:200px}.col-ci{width:90px}.col-ar{width:104px}.col-ct{width:316px}.col-pg{width:124px}.col-ec{width:146px}.col-cf{width:176px}.col-ac{width:40px}
 .ktable .c-nm .pc-id b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 .trow td{white-space:nowrap}
 .c-ci{color:#475569;font-weight:600}
@@ -1158,7 +1158,7 @@ function confCell(j,lock){
       <button class="ab o" type="button" data-act="obs" data-id="${j.id}" data-tone="o" data-tip="${j.conformidad==='respondido'?esc('Respuesta de ALAS — '+tipObs):'No coincide: contale a ALAS por qué'}">${ICO.chat}<span>Observar</span></button></div>`;
   }
   if(j.conformidad==='conforme')return cfPill('ok',ICO.check,'Conforme',j.conf_por?'Dio conformidad '+j.conf_por+' · '+cuando(j.conf_at):'');
-  if(j.conformidad==='observado')return `<div class="cf">${cfPill('obs',ICO.chat,'Observado',tipObs)}${ALAS&&!lock?`<button class="ab i solo" type="button" data-act="resp" data-id="${j.id}" data-tone="i" data-tip="Responder a BG o corregir el control">${ICO.chat}<span>Responder</span></button>`:''}</div>`;
+  if(j.conformidad==='observado')return `<div class="cf">${cfPill('obs',ICO.chat,'Observado',tipObs)}${ALAS&&!lock?`<button class="ab i" type="button" data-act="resp" data-id="${j.id}" data-tone="i" data-tip="Responder a BG o corregir el control">${ICO.chat}<span>Responder</span></button>`:''}</div>`;
   if(j.conformidad==='respondido')return cfPill('resp',ICO.chat,'Respondido',tipObs+' · espera a BG');
   return cfPill('pend',ICO.clock,'Pendiente','BG todavía no dio conformidad');
 }
@@ -1231,8 +1231,8 @@ function personRow(j,lock,col){
   const t=turno(j.turno),ctl=ctlCell(j,lock),conf=confCell(j,lock),done=j.estado!=='enviado';
   return `<tr class="trow${done?' done':''}" data-pid="${j.persona_id}" data-jid="${j.id}" data-tk="${esc(j.turno)}" style="--rc:${col.fg}">
     <td class="c-name"><div class="c-nm"><span class="av">${esc(ini(j.nombre))}</span><div class="pc-id"><b data-tip="${esc(j.nombre+' · enviado por '+(j.enviado_por||'')+' ('+(j.enviado_parte==='bg'?'BG':'ALAS')+') · '+cuando(j.enviado_at))}">${esc(j.nombre)}</b></div></div></td>
-    <td class="c-area"><span class="achip" style="--cf:${col.fg};--cb:${col.bg}"><i></i>${esc(t.nombre)}</span></td>
     <td class="c-ci">${esc(ciF(j.cedula))}</td>
+    <td class="c-area"><span class="achip" style="--cf:${col.fg};--cb:${col.bg}"><i></i>${esc(t.nombre)}</span></td>
     <td class="c-ctl">${ctl}</td>
     <td class="c-pg">${pagaCell(j)}</td>
     <td class="c-ob">${notaCell(j)}</td>
