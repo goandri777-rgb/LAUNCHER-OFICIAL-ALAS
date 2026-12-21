@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="BG Transportes Logística">
+  <!-- Redibujo provisorio a partir de una foto del logo de BG. Reemplazar por el archivo oficial si BG lo pasa. -->
+  <defs>
+    <clipPath id="in"><circle cx="120" cy="120" r="103"/></clipPath>
+    <path id="arc" d="M 36,118 A 84 84 0 0 0 204,118"/>
+  </defs>
+  <circle cx="120" cy="120" r="110" fill="#fff"/>
+  <circle cx="120" cy="120" r="106" fill="none" stroke="#8A9099" stroke-width="8"/>
+  <g clip-path="url(#in)">
+    <path d="M110 52 H130 L166 240 H74 Z" fill="#3F444B"/>
+    <path d="M120 56 V240" stroke="#fff" stroke-width="3.2" stroke-dasharray="10 8"/>
+  </g>
+  <g font-family="'Arial Black','Segoe UI Black',Arial,Helvetica,sans-serif" font-weight="900" text-anchor="middle">
+    <text x="73" y="131" font-size="84" fill="#4B5058">B</text>
+    <text x="170" y="131" font-size="84" fill="#4B5058">G</text>
+    <text x="70" y="128" font-size="84" fill="#7C818A" stroke="#fff" stroke-width="1.6" paint-order="stroke">B</text>
+    <text x="167" y="128" font-size="84" fill="#7C818A" stroke="#fff" stroke-width="1.6" paint-order="stroke">G</text>
+    <text x="124" y="165" font-size="21" textLength="166" lengthAdjust="spacingAndGlyphs" fill="#6B7079" stroke="#fff" stroke-width="4" paint-order="stroke">TRANSPORTES</text>
+    <text font-size="20" letter-spacing="3" fill="#5F646C" stroke="#fff" stroke-width="4" paint-order="stroke"><textPath href="#arc" startOffset="50%">LOGÍSTICA</textPath></text>
+  </g>
+</svg>

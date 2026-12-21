@@ -96,6 +96,7 @@ bg = inject(bg, 'Estibadores BG');
 mkdirSync(join(ROOT, 'bg'), { recursive: true });
 writeFileSync(join(ROOT, 'bg', 'index.html'), bg);
 copyFileSync(join(ROOT, 'logo-alas-s.a.png'), join(ROOT, 'bg', 'logo-alas-s.a.png'));
+copyFileSync(join(ROOT, 'fuentes', 'estibadores-bg', 'logo-bg.svg'), join(ROOT, 'bg', 'logo-bg.svg'));
 console.log('bg/index.html', (bg.length / 1024).toFixed(0) + ' KB');
 if (reinyectar) {
   for (const app of ['fox', 'vacaciones', 'horarios']) {
