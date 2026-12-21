@@ -183,6 +183,57 @@ test('BG: enviar (repetidas no cuentan), quitar, control, observación, respuest
   assert.deepEqual([j.estado, j.ingreso, j.salida], ['ausente', null, null])
 })
 
+test('BG: % propio de un parcial (permiso pagado entero), motivo obligatorio y liquidación', async () => {
+  const alas = tokens.personal
+  const ini = (await bg('inicio', {}, alas)).data.data
+  const turno = ini.turnos.find(t => t.activo)
+  const tarifa = Number(turno.tarifa), pct = Number(ini.params.parcial_pct)
+  const p = (await bg('persona_guardar', { nombre: 'Permiso ' + run }, bgTok)).data.data
+  assert.equal((await bg('enviar', { fecha: DIA, turno: turno.key, personas: [p.id] }, bgTok)).status, 200)
+  const jor = async () => (await bg('dia', { fecha: DIA }, alas)).data.data.jornadas.find(x => x.persona_id === p.id)
+  const liq = async () => (await bg('liquidacion', { desde: DIA, hasta: DIA }, alas)).data.data
+  const paga = async () => (await liq()).personas.find(x => x.id === p.id).corresponde
+  const id = (await jor()).id
+  const ctl = (args) => bg('controlar', { ids: [id], estado: 'parcial', salida: '16:30', ...args }, alas)
+
+  // Un % distinto del general pide el motivo; fuera de 0–100 o con decimales no va.
+  let r = await ctl({ pago_pct: 100 })
+  assert.equal(r.status, 400)
+  assert.match(r.data.error, /observación/)
+  assert.equal((await ctl({ pago_pct: 101, obs: 'permiso' })).status, 400)
+  assert.equal((await ctl({ pago_pct: 50.5, obs: 'permiso' })).status, 400)
+  assert.equal((await bg('controlar', { ids: [id], estado: 'parcial', salida: '16:30', pago_pct: 100, obs: 'x' }, bgTok)).status, 400)
+
+  // 100 %: se paga entero y queda en el historial.
+  r = await ctl({ pago_pct: 100, obs: 'Permiso de salida' })
+  assert.equal(r.status, 200, JSON.stringify(r.data))
+  assert.equal(Number((await jor()).pago_pct), 100)
+  assert.equal(await paga(), tarifa)
+  assert.ok((await liq()).total.parciales_propias >= 1)
+  const ev = (await bg('dia', { fecha: DIA }, alas)).data.data.eventos.find(e => e.accion === 'controlar' && e.detalle?.nombre === 'Permiso ' + run)
+  assert.equal(Number(ev?.detalle?.pct), 100)
+
+  // Cambiar el % pide de nuevo la conformidad de BG.
+  assert.equal((await bg('conformidad', { ids: [id], valor: 'conforme' }, bgTok)).status, 200)
+  assert.equal((await ctl({ pago_pct: 100, obs: 'Permiso de salida' })).status, 200)
+  assert.equal((await jor()).conformidad, 'conforme', 'mismo % → se conserva')
+  assert.equal((await ctl({ pago_pct: 75, obs: 'Permiso parcial' })).status, 200)
+  let j = await jor()
+  assert.deepEqual([Number(j.pago_pct), j.conformidad], [75, null])
+  assert.equal(await paga(), Math.round(tarifa * 75 / 100))
+
+  // El % general (o sin dato) vuelve a NULL: sigue al parámetro, sin pedir motivo.
+  assert.equal((await ctl({ pago_pct: pct, obs: '' })).status, 200)
+  j = await jor()
+  assert.equal(j.pago_pct, null)
+  assert.equal(await paga(), Math.round(tarifa * pct / 100))
+
+  // Otro estado borra el % propio.
+  assert.equal((await ctl({ pago_pct: 100, obs: 'Permiso' })).status, 200)
+  assert.equal((await bg('controlar', { ids: [id], estado: 'completo' }, alas)).status, 200)
+  assert.equal((await jor()).pago_pct, null)
+})
+
 test('BG: turno y parámetro con upsert (se re-graban con sus mismos valores)', async () => {
   const alas = tokens.personal
   const ini = (await bg('inicio', {}, alas)).data.data

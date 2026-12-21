@@ -634,6 +634,20 @@ html body .alas-seg button .bdg{margin-left:2px;box-shadow:0 0 0 2px #fff;animat
 .pchip.r b{background:linear-gradient(135deg,#FB7185,#E11D48);color:#fff;box-shadow:0 6px 12px -6px rgba(225,29,72,.8)}
 .pmore{padding:0 4px}
 
+/* ══ ¿Cuánto se le paga? (se retiró antes) ══ */
+.pctsel{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.pcto{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:56px;border:1.5px solid var(--gray-200);border-radius:12px;background:#fff;cursor:pointer;
+  transition:border-color .2s,background .2s,box-shadow .2s,transform .25s cubic-bezier(.34,1.56,.64,1)}
+.pcto b{font-size:16px;font-weight:800;color:var(--gray-900);letter-spacing:-.3px}
+.pcto small{font-size:10.5px;font-weight:700;color:var(--gray-500)}
+.pcto:hover{border-color:#F3C178;transform:translateY(-1px)}
+.pcto.on{border-color:#D97706;background:linear-gradient(180deg,#FFFBF2,#FFF3E0);box-shadow:0 0 0 3px rgba(217,119,6,.15)}
+.pcto.on b{color:#B45309}
+.pcto.otro{flex-direction:row;gap:4px;padding:0 10px}
+.pcto.otro input{width:100%;min-width:0;height:34px;border:0;outline:none;background:transparent;text-align:center;font-size:16px;font-weight:800;color:var(--gray-900)}
+.pcto.otro input::placeholder{font-size:13px;font-weight:700;color:var(--gray-400)}
+.f.need #cOl{color:var(--bad)}.f.need textarea{border-color:#FCA5A5}
+
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media print{
   @page{size:A4;margin:14mm}
@@ -814,6 +828,8 @@ const api=(op,args)=>PAR.__alasModApi(op,args||{});
 const turno=k=>S.turnos.find(t=>t.key===k)||{key:k,nombre:k,tarifa:0};
 const persona=id=>S.personas.find(p=>p.id===id);
 const pct=()=>+S.params.parcial_pct||0;
+/* % que se paga de una jornada parcial: el elegido para esa jornada o el general. */
+const ppct=j=>j&&j.pago_pct!=null?+j.pago_pct:pct();
 const horario=t=>t.ingreso&&t.salida?hm(t.ingreso)+' a '+hm(t.salida):'';
 
 /* ── Capa de animación (GSAP) ──────────────────────────────────────────────
@@ -964,7 +980,7 @@ function ctlCell(j,lock){
     const b=(act,v,k,ic,txt,tip)=>{const on=j.estado===v;return `<button type="button" class="ab ${k}${on?' on':''}" data-act="${act}" data-id="${j.id}" aria-pressed="${on}" aria-label="${txt}" data-tone="${k}" data-tip="${on?'Marcado: '+tip:tip}">${ic}<span>${txt}</span></button>`;};
     return `<div class="acts3${j.estado==='enviado'?' fresh':''}" role="group" aria-label="Control de ${esc(j.nombre)}">
       ${b('ok','completo','c',ICO.check,'Completó','Completó el turno · paga 100 %')}
-      ${b('par','parcial','p',ICO.clock,'Se retiró','Se retiró antes · paga '+pct()+' %')}
+      ${b('par','parcial','p',ICO.clock,'Se retiró','Se retiró antes · elegís cuánto se paga')}
       ${b('aus','ausente','a',ICO.x,'No vino','No vino · no se paga')}</div>${extraSub}`;
   }
   if(j.estado==='enviado')return `<span class="byl mut">${ICO.clock}<span><b>Sin controlar</b><small>Espera a ALAS</small></span></span>`;
@@ -974,7 +990,7 @@ function estadoCell(j){
   const ta=+turno(j.turno).tarifa||0;
   const M={enviado:['e',ICO.clock,'Sin controlar','Espera a ALAS'],
     completo:['c',ICO.check,'Completó','Paga '+gs(ta)],
-    parcial:['p',ICO.clock,'Se retiró'+(j.salida?' '+hm(j.salida):''),'Paga '+gs(Math.round(ta*pct()/100))],
+    parcial:['p',ICO.clock,'Se retiró'+(j.salida?' '+hm(j.salida):''),(j.pago_pct!=null?ppct(j)+' % · '+gs(Math.round(ta*ppct(j)/100)):'Paga '+gs(Math.round(ta*ppct(j)/100)))],
     ausente:['a',ICO.x,'No vino','No se paga']};
   const [k,ic,tt,sb]=M[j.estado]||M.enviado;
   return `<span class="st ${k}"><span class="st-ic">${ic}</span><span class="st-t"><b>${tt}</b><small>${sb}</small></span></span>`;
@@ -1000,7 +1016,7 @@ function confCell(j,lock){
 function renderDia(){
   const d=S.dia,lock=d.bloqueada,J=d.jornadas;
   const c={env:J.length,com:0,par:0,aus:0,sin:0,gs:0,max:0};
-  J.forEach(j=>{const t=turno(j.turno);c.max+=t.tarifa;if(j.estado==='completo'){c.com++;c.gs+=t.tarifa;}else if(j.estado==='parcial'){c.par++;c.gs+=Math.round(t.tarifa*pct()/100);}else if(j.estado==='ausente')c.aus++;else c.sin++;});
+  J.forEach(j=>{const t=turno(j.turno);c.max+=t.tarifa;if(j.estado==='completo'){c.com++;c.gs+=t.tarifa;}else if(j.estado==='parcial'){c.par++;c.gs+=Math.round(t.tarifa*ppct(j)/100);}else if(j.estado==='ausente')c.aus++;else c.sin++;});
   $('#dSub').innerHTML=J.length?`<span class="dmoney tn">${gs(c.gs)} de ${gs(c.max)}</span>`+
     `<span class="dchip tn">${num(c.env)} enviados</span>${c.com?`<span class="dchip ok tn">${num(c.com)} completaron</span>`:''}${c.par?`<span class="dchip warn tn">${num(c.par)} se retiraron</span>`:''}${c.aus?`<span class="dchip bad tn">${num(c.aus)} no vinieron</span>`:''}${c.sin?`<span class="dchip tn">${num(c.sin)} sin controlar</span>`:''}`:'';
   let h='';
@@ -1133,7 +1149,7 @@ function evTxt(e){
   switch(e.accion){
     case 'enviar':return `envió ${plural(+x.n||0,'persona')} a ${T}`+(x.nombres&&x.nombres.length?`: <span title="${esc(x.nombres.join(', '))}">${esc(x.nombres.slice(0,4).join(', '))}${x.nombres.length>4?'…':''}</span>`:'');
     case 'quitar':return `quitó a ${esc(x.nombre)} de ${T}`;
-    case 'controlar':return `marcó a <b>${esc(x.nombre)}</b> (${T}): ${EST[x.estado]?EST[x.estado][1].toLowerCase():esc(x.estado)}${x.salida?' a las '+esc(hm(x.salida)):''}${x.obs?' · “'+esc(x.obs)+'”':''}`;
+    case 'controlar':return `marcó a <b>${esc(x.nombre)}</b> (${T}): ${EST[x.estado]?EST[x.estado][1].toLowerCase():esc(x.estado)}${x.salida?' a las '+esc(hm(x.salida)):''}${x.pct!=null?' · paga '+esc(x.pct)+' %':''}${x.obs?' · “'+esc(x.obs)+'”':''}`;
     case 'conforme':return `dio conformidad: ${esc(x.nombre)} (${T})`;
     case 'observado':return `observó a <b>${esc(x.nombre)}</b> (${T}): “${esc(x.obs)}”`;
     case 'responder':return `respondió sobre <b>${esc(x.nombre)}</b>: “${esc(x.respuesta)}”`;
@@ -1199,20 +1215,37 @@ function controlModal(j,est){
     body:`<div class="f w"><label>Resultado</label>
         <div class="rsel" role="radiogroup" aria-label="Resultado del turno">
           ${opt('completo',ICO.check,'Completó el turno','Paga 100 %')}
-          ${opt('parcial',ICO.clock,'Se retiró antes','Paga '+pct()+' %')}
+          ${opt('parcial',ICO.clock,'Se retiró antes','Paga '+pct()+' % o lo que elijas (ej.: permiso)')}
           ${opt('ausente',ICO.x,'No vino','No se paga')}
         </div><input type="hidden" id="cE" value="${esc(est)}"></div>
       <div class="frow">
         <div class="f"><label for="cI">Hora de entrada</label><input id="cI" type="time" value="${hm(j.ingreso)}"><small>Opcional</small></div>
         <div class="f" id="cSf"><label for="cS">Hora de salida</label><input id="cS" type="time" value="${hm(j.salida)}"><small id="cSh">Obligatoria si se retiró antes</small></div>
       </div>
-      <div class="f w"><label for="cO">Observación</label><textarea id="cO" maxlength="300" placeholder="Ej.: se retiró por indisposición, avisó al supervisor">${esc(j.obs||'')}</textarea></div>
+      <div class="f w" id="cPf"><label>¿Cuánto se le paga?</label>
+        <div class="pctsel" role="radiogroup" aria-label="Porcentaje a pagar">
+          ${[...new Set([pct(),75,100])].map(v=>`<button type="button" class="pcto" data-p="${v}" role="radio" aria-checked="false"><b>${v} %</b><small>${v===pct()?'Lo normal':v===100?'Entero':'Parte'}</small></button>`).join('')}
+          <label class="pcto otro"><input id="cPo" type="number" min="0" max="100" step="1" inputmode="numeric" placeholder="Otro" aria-label="Otro porcentaje"><small>%</small></label>
+        </div><input type="hidden" id="cP">
+        <small id="cPh">Si no es el ${pct()} % normal, contá el motivo en Observación (ej.: permiso de salida).</small></div>
+      <div class="f w" id="cOf"><label for="cO" id="cOl">Observación</label><textarea id="cO" maxlength="300" placeholder="Ej.: se retiró por indisposición, avisó al supervisor">${esc(j.obs||'')}</textarea></div>
       ${j.conformidad&&j.conformidad!=='observado'?'<div class="f w"><small class="warnline">Si cambiás el resultado o los horarios, BG tiene que volver a dar conformidad.</small></div>':''}`,
     ok:'Guardar',
     onOpen(){
-      const H=$('#cE');
+      const H=$('#cE'),P=$('#cP');
+      const paintP=()=>{const p=P.value===''?NaN:+P.value,esp=H.value==='parcial'&&p!==pct();
+        $$('#cPf .pcto[data-p]').forEach(b=>{const on=+b.dataset.p===p;b.classList.toggle('on',on);b.setAttribute('aria-checked',on);});
+        $('#cPf .otro').classList.toggle('on',!$$('#cPf .pcto[data-p]').some(b=>+b.dataset.p===p)&&!isNaN(p));
+        $('#cOf').classList.toggle('need',esp);$('#cOl').textContent=esp?'Motivo del pago distinto *':'Observación';};
       const paint=()=>{const v=H.value;$$('.rsel .ropt').forEach(b=>{const on=b.dataset.v===v;b.classList.toggle('on',on);b.setAttribute('aria-checked',on);});
-        const a=v==='ausente';$('#cI').disabled=a;$('#cS').disabled=a;$('#cSf').classList.toggle('need',v==='parcial');};
+        const a=v==='ausente';$('#cI').disabled=a;$('#cS').disabled=a;$('#cSf').classList.toggle('need',v==='parcial');
+        const pf=$('#cPf');if(v==='parcial'&&pf.hidden){pf.hidden=false;if(window.gsap&&!RMOT)window.gsap.fromTo(pf,{opacity:0,y:-6},{opacity:1,y:0,duration:.35,ease:'power2.out',clearProps:'opacity,transform'});}else if(v!=='parcial')pf.hidden=true;
+        paintP();};
+      $$('#cPf .pcto[data-p]').forEach(b=>b.onclick=()=>{P.value=b.dataset.p;$('#cPo').value='';paintP();
+        if(window.gsap&&!RMOT)window.gsap.fromTo(b,{scale:.94},{scale:1,duration:.35,ease:'back.out(2.6)',clearProps:'transform'});});
+      $('#cPo').oninput=e=>{const n=e.target.value===''?'':String(Math.max(0,Math.min(100,Math.round(+e.target.value))));P.value=n===''?String(pct()):n;paintP();};
+      const p0=ppct(j);P.value=String(p0);if(![pct(),75,100].includes(p0))$('#cPo').value=p0;
+      $('#cPf').hidden=est!=='parcial';
       $$('.rsel .ropt').forEach(b=>b.onclick=()=>{H.value=b.dataset.v;paint();
         if(window.gsap&&!RMOT)window.gsap.fromTo(b,{scale:.96},{scale:1,duration:.3,ease:'back.out(2.6)',clearProps:'transform'});
         if(b.dataset.v==='parcial')setTimeout(()=>$('#cS').focus(),10);});
@@ -1221,7 +1254,12 @@ function controlModal(j,est){
     async onOk(){
       const e=$('#cE').value,s=val('cS');
       if(e==='parcial'&&!s){toast('Indicá a qué hora se retiró',true);$('#cS').focus();return false;}
-      await api('controlar',{ids:[j.id],estado:e,ingreso:val('cI'),salida:s,obs:val('cO')});
+      const args={ids:[j.id],estado:e,ingreso:val('cI'),salida:s,obs:val('cO')};
+      if(e==='parcial'){const p=+$('#cP').value;
+        if(!Number.isInteger(p)||p<0||p>100){toast('El porcentaje va de 0 a 100',true);$('#cPo').focus();return false;}
+        if(p!==pct()&&val('cO').length<3){toast('Contá en la observación por qué se paga '+p+' %',true);$('#cO').focus();return false;}
+        args.pago_pct=p;}
+      await api('controlar',args);
       toast(j.nombre+': '+EST[e][1].toLowerCase());U.pop=j.id;await loadDia(true);refreshBadge();
     }});
 }
@@ -1349,6 +1387,7 @@ function renderLiq(){
     if(sup.length)h+=`<div class="alert info">${ICO.lock}<span>Incluye días de ${sup.length===1?'un período ya cerrado':'períodos ya cerrados'} (${sup.map(p=>fCorta(p.desde)+' – '+fCorta(p.hasta)).join(', ')}).</span></div>`;
     if(T.sin_control)h+=`<div class="alert warn">${ICO.warn}<span>${plural(T.sin_control,'jornada')} sin controlar (${gs(T.sin_control_gs)}): todavía no suman ni descuentan.</span></div>`;
     if(T.observadas)h+=`<div class="alert warn">${ICO.warn}<span>${plural(T.observadas,'observación','observaciones')} de BG sin responder.</span></div>`;
+    if(T.parciales_propias)h+=`<div class="alert info">${ICO.clock}<span>${plural(T.parciales_propias,'retiro anticipado','retiros anticipados')} con un pago distinto al ${num(L.parcial_pct)} % (por ejemplo, permisos). El motivo está en la observación de cada jornada.</span></div>`;
     if(T.sin_conformidad)h+=`<div class="alert info">${ICO.warn}<span>${plural(T.sin_conformidad,'jornada controlada','jornadas controladas')} sin conformidad de BG.</span></div>`;
   }
   if(!T.enviadas){$('#liq').innerHTML=h+'<div class="empty"><h3>Sin jornadas en el período</h3><p>No hay personal enviado entre esas fechas.</p></div>';return;}

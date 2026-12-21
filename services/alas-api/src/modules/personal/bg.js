@@ -146,12 +146,14 @@ async function bloqueada(db, f) {
 const redondear = (x) => Math.round(Number(x.toFixed(6)))
 
 /* ── Liquidación de un rango ──────────────────────────────────────────────
-   Paga: completo = tarifa; parcial = tarifa × parcial_pct / 100 (redondeado); ausente = 0.
+   Paga: completo = tarifa; parcial = tarifa × % / 100 (redondeado); ausente = 0.
+   El % de un parcial es el que eligió ALAS para esa jornada (pago_pct, p. ej. un permiso
+   de salida que se paga entero) o, si no eligió, el parcial_pct general.
    "enviado" = todas las jornadas que mandó BG × tarifa (lo que factura por dotación completa). */
 export async function liquidacion(db, d1, d2) {
   const pct = await parcialPct(db)
   const { results } = await db.prepare(
-    `SELECT j.fecha, j.turno, j.estado, j.conformidad, j.persona_id,
+    `SELECT j.fecha, j.turno, j.estado, j.conformidad, j.persona_id, j.pago_pct,
             t.nombre AS tnombre, t.tarifa, t.orden, pe.nombre AS pnombre, pe.cedula
        FROM bg_jornada j
        JOIN bg_turno t    ON t."key" = j.turno
@@ -161,8 +163,9 @@ export async function liquidacion(db, d1, d2) {
   const x = results.map(r => {
     const tarifa = Number(r.tarifa) || 0
     const mitad = redondear(tarifa * pct / 100)
-    const paga = r.estado === 'completo' ? tarifa : r.estado === 'parcial' ? mitad : 0
-    return { ...r, tarifa, mitad, paga }
+    const propio = r.estado === 'parcial' && r.pago_pct != null
+    const paga = r.estado === 'completo' ? tarifa : r.estado === 'parcial' ? (propio ? redondear(tarifa * Number(r.pago_pct) / 100) : mitad) : 0
+    return { ...r, tarifa, mitad, paga, propio }
   })
   const cnt = (arr, est) => arr.filter(r => r.estado === est).length
   const sum = (arr, f, pred = () => true) => arr.filter(pred).reduce((s, r) => s + f(r), 0)
@@ -209,6 +212,7 @@ export async function liquidacion(db, d1, d2) {
       parciales: cnt(x, 'parcial'),
       ausencias: cnt(x, 'ausente'),
       sin_control: cnt(x, 'enviado'),
+      parciales_propias: x.filter(r => r.propio).length,
       observadas: x.filter(r => r.conformidad === 'observado').length,
       sin_conformidad: x.filter(r => r.estado !== 'enviado' && r.conformidad == null).length,
       enviado: sum(x, r => r.tarifa),
@@ -382,6 +386,16 @@ const OPS = {
     const ing = hasIng ? hora(a.ingreso) : null
     const sal = hasSal ? hora(a.salida) : null
     const obs = hasObs ? trimOrNull(a.obs) : null
+    // % a pagar de un parcial (0–100). Igual al general o sin dato → NULL (sigue al general).
+    // Distinto del general → hace falta el motivo en la observación.
+    const hasPct = est === 'parcial' && Object.prototype.hasOwnProperty.call(a, 'pago_pct')
+    let pp = null
+    if (hasPct) {
+      const n = num(a.pago_pct)
+      if (n != null && (!Number.isInteger(n) || n < 0 || n > 100)) falla('El porcentaje a pagar va de 0 a 100')
+      pp = n != null && n !== await parcialPct(db) ? n : null
+      if (pp != null && (!obs || obs.length < 3)) falla('Escribí en la observación por qué se paga distinto (ej.: permiso de salida)')
+    }
     const rows = await jornadas(db, lista)
     if (rows.length !== lista.length) falla('Jornada inexistente')
     if (rows.some(r => r.bloq)) falla('Ese día pertenece a un período cerrado')
@@ -395,6 +409,9 @@ const OPS = {
     const ch = [[distinto(db, 'estado', '?'), est]]
     if (NI) ch.push([distinto(db, 'ingreso', NI[0]), ...NI.slice(1)])
     if (NS) ch.push([distinto(db, 'salida', NS[0]), ...NS.slice(1)])
+    // % propio: solo lo tiene un parcial; cambiarlo también pide nueva conformidad.
+    const NP = est !== 'parcial' ? ['NULL'] : hasPct ? ['?', pp] : null
+    if (NP) ch.push([distinto(db, 'pago_pct', NP[0]), ...NP.slice(1)])
     const CH = `(${ch.map(c => c[0]).join(' OR ')})`
     const chBinds = ch.flatMap(c => c.slice(1))
     const set = [], binds = []
@@ -405,6 +422,7 @@ const OPS = {
     asignar('estado = ?', est)
     if (NI) asignar(`ingreso = ${NI[0]}`, ...NI.slice(1))
     if (NS) asignar(`salida = ${NS[0]}`, ...NS.slice(1))
+    if (NP) asignar(`pago_pct = ${NP[0]}`, ...NP.slice(1))
     if (hasObs) asignar('obs = ?', obs)
     const at = nowIso()
     asignar('controlado_por = ?', ctx.usuario)
@@ -420,7 +438,7 @@ const OPS = {
       db.prepare(
         `INSERT INTO bg_evento (at, por, parte, accion, fecha, detalle)
          SELECT ?, ?, ?, 'controlar', j.fecha,
-                ${jsonObj(db, [['turno', 'j.turno'], ['nombre', 'pe.nombre'], ['estado', T], ['salida', T], ['obs', T]])}
+                ${jsonObj(db, [['turno', 'j.turno'], ['nombre', 'pe.nombre'], ['estado', T], ['salida', T], ['obs', T], ['pct', 'j.pago_pct']])}
            FROM bg_jornada j JOIN bg_persona pe ON pe.id = j.persona_id
           WHERE j.id IN (${valores(db, NUM)}) ORDER BY j.id`)
         .bind(at, ctx.usuario, ctx.parte, est, txt(a.salida), txt(a.obs), lj),

@@ -107,6 +107,7 @@ CREATE TABLE IF NOT EXISTS personal.bg_jornada (
   respuesta      text,
   resp_por       text,
   resp_at        text,
+  pago_pct       bigint CHECK (pago_pct IS NULL OR (pago_pct >= 0 AND pago_pct <= 100)),
   UNIQUE (fecha, turno, persona_id)
 );
 CREATE INDEX IF NOT EXISTS bg_jornada_fecha       ON personal.bg_jornada (fecha);
