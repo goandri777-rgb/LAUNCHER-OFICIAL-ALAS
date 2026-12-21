@@ -1,6 +1,6 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Clock, User, GripVertical } from 'lucide-react';
+import { User, GripVertical } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { estadoKey, type Tarea } from './types';
 import { BAR, MESES_CORTO, dateOf } from './estados';
@@ -10,7 +10,7 @@ import { EstadoPill } from './EstadoPill';
 interface Props {
   tarea: Tarea;
   index: number;
-  /** Vista mes: muestra la fecha. Con un día elegido no hace falta. */
+  /** Vista mes: suma la fecha al bloque de la hora. */
   showDate: boolean;
   reorderable: boolean;
   onOpen: (t: Tarea) => void;
@@ -19,10 +19,15 @@ interface Props {
   onEnCurso: (t: Tarea) => void;
 }
 
-/** Tarjeta de escritorio: título completo (hasta 2 líneas), estado visible y arrastrable por el asa. */
+/**
+ * Tarjeta de escritorio: bloque de hora y orden a la izquierda, título con su
+ * estado, descripción y responsable, y la barra de acciones a la derecha.
+ * Se arrastra desde el asa (aparece al pasar el mouse).
+ */
 export function TareaRowDesktop({ tarea, index, showDate, reorderable, onOpen, onTerminada, onNoTerminada, onEnCurso }: Props) {
   const k = estadoKey(tarea.estado);
   const d = dateOf(tarea.fecha);
+  const hecha = k === 'hecho';
 
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id: tarea.id, disabled: !reorderable });
@@ -36,19 +41,19 @@ export function TareaRowDesktop({ tarea, index, showDate, reorderable, onOpen, o
       onClick={() => onOpen(tarea)}
       onKeyDown={(e) => { if (e.key === 'Enter') onOpen(tarea); }}
       className={cn(
-        'cal-row group relative flex items-center gap-2.5 overflow-hidden rounded-2xl border py-3 pl-2 pr-3 transition-[box-shadow,border-color,background-color] duration-200',
-        'cursor-pointer hover:shadow-[0_10px_26px_rgba(20,120,184,0.13)]',
+        'cal-row group relative flex items-center gap-3 overflow-hidden rounded-2xl border py-2.5 pl-2 pr-2.5',
+        'cursor-pointer transition-[box-shadow,border-color,background-color] duration-200 hover:shadow-[0_10px_26px_-8px_rgba(15,36,64,0.18)]',
         k === 'en_curso'
-          ? 'border-blue-200 bg-gradient-to-r from-blue-50 via-surface to-surface hover:border-blue-300'
-          : k === 'hecho'
-            ? 'border-border bg-surface-2/60 hover:border-brand/30'
-            : 'border-border bg-surface hover:border-brand/40',
+          ? 'border-blue-200 bg-gradient-to-r from-blue-50/90 via-surface to-surface hover:border-blue-300'
+          : hecha
+            ? 'border-border bg-surface-2/50 hover:border-brand/30'
+            : 'border-border bg-surface hover:border-brand/35',
         isDragging && 'z-10 border-brand opacity-95 shadow-[0_18px_40px_rgba(15,36,64,0.25)]',
       )}
     >
-      <span className={cn('absolute bottom-0 left-0 top-0 w-1.5 transition-all group-hover:w-2', BAR[k])} />
+      <span className={cn('absolute bottom-0 left-0 top-0 w-1', BAR[k])} />
 
-      {/* Asa: el arrastre arranca acá, así el click en la fila sigue abriendo la tarea */}
+      {/* Asa de arrastre: discreta, se marca al pasar el mouse */}
       <button
         ref={setActivatorNodeRef}
         {...attributes}
@@ -59,48 +64,45 @@ export function TareaRowDesktop({ tarea, index, showDate, reorderable, onOpen, o
         title={reorderable ? 'Arrastrá para reordenar o mover de día' : 'Quitá los filtros para poder reordenar'}
         onClick={(e) => e.stopPropagation()}
         className={cn(
-          'ml-0.5 grid h-9 w-5 shrink-0 place-items-center rounded-md text-ink-3/35 transition-colors',
-          reorderable ? 'cursor-grab hover:text-brand active:cursor-grabbing' : 'cursor-not-allowed opacity-30',
+          'ml-1 grid h-10 w-4 shrink-0 place-items-center rounded text-ink-3/25 transition-colors',
+          reorderable ? 'cursor-grab group-hover:text-ink-3/70 hover:!text-brand active:cursor-grabbing' : 'cursor-not-allowed opacity-40',
         )}
       >
         <GripVertical className="h-4 w-4" />
       </button>
 
-      <span
-        className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand text-[10px] font-bold tabular-nums text-white"
-        aria-label={`Tarea número ${index + 1}`}
-      >
-        {index + 1}
-      </span>
-
-      {/* Vista mes: la fecha. Con un día elegido sobra (el estado lo dice la etiqueta). */}
-      {showDate && (
-        <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl border border-border bg-surface-2 text-ink">
-          <span className="text-base font-extrabold leading-none tabular-nums">{d.getDate()}</span>
-          <span className="mt-0.5 text-[9px] font-bold uppercase tracking-wide text-ink-3">{MESES_CORTO[d.getMonth()]}</span>
-        </div>
-      )}
+      {/* Hora y orden */}
+      <div className={cn(
+        'flex w-[62px] shrink-0 flex-col items-center justify-center rounded-xl border py-2',
+        k === 'en_curso' ? 'border-blue-200 bg-white' : 'border-border bg-surface-2/70',
+      )}>
+        {showDate && (
+          <span className="text-[9.5px] font-bold uppercase tracking-wide text-ink-3">{d.getDate()} {MESES_CORTO[d.getMonth()]}</span>
+        )}
+        {tarea.hora
+          ? <span className="text-[15px] font-extrabold leading-tight tabular-nums text-ink">{tarea.hora.slice(0, 5)}</span>
+          : <span className="text-[11px] font-bold leading-tight text-ink-3">Sin hora</span>}
+        <span className="mt-0.5 text-[10px] font-bold tabular-nums text-ink-3" aria-label={`Tarea número ${index + 1}`}>#{index + 1}</span>
+      </div>
 
       <div className="min-w-0 flex-1">
-        <div
-          title={tarea.titulo}
-          className={cn('line-clamp-2 text-[13.5px] font-bold leading-snug text-ink transition-colors', k === 'hecho' && 'text-ink-3 line-through decoration-ink-3/50')}
-        >
-          {tarea.titulo}
+        <div className="flex items-start gap-2">
+          <div
+            title={tarea.titulo}
+            className={cn('line-clamp-2 min-w-0 text-[14px] font-extrabold leading-snug text-ink', hecha && 'text-ink-3 line-through decoration-ink-3/50')}
+          >
+            {tarea.titulo}
+          </div>
+          <EstadoPill k={k} className="mt-px" />
         </div>
         {tarea.descripcion && (
-          <div title={tarea.descripcion} className="mt-0.5 truncate text-xs font-medium text-ink-3">{tarea.descripcion}</div>
+          <div title={tarea.descripcion} className="mt-0.5 truncate text-[12.5px] font-medium text-ink-3">{tarea.descripcion}</div>
         )}
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <EstadoPill k={k} />
-          {tarea.hora && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-surface-3 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-ink-2">
-              <Clock className="h-3 w-3" />{tarea.hora.slice(0, 5)}
-            </span>
-          )}
-          <span className="inline-flex min-w-0 max-w-[200px] items-center gap-1 rounded-full bg-surface-3 px-1.5 py-0.5 text-[10px] font-semibold text-ink-2">
-            <User className="h-3 w-3 shrink-0" /><span className="truncate">{tarea.responsable ?? 'Sin responsable'}</span>
-          </span>
+        <div className="mt-1 flex min-w-0 items-center gap-1 text-[11.5px] font-semibold text-ink-2">
+          <User className="h-3.5 w-3.5 shrink-0 text-ink-3" />
+          {tarea.responsable
+            ? <span className="truncate">{tarea.responsable}</span>
+            : <span className="font-medium italic text-ink-3">Sin responsable</span>}
         </div>
       </div>
 

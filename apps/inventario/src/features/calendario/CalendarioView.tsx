@@ -29,7 +29,7 @@ import { estadoKey, DEPOSITOS, type Tarea } from './types';
 import { soloCalendario } from '@/lib/vista';
 import {
   BAR, CHIP, DEP_CORTO, DEP_ICON, ESTADO_LABEL, DIAS, DIAS_CORTO, MESES, EST_ICON, EST_SOFT, EST_TEXT,
-  diaRelativo, diaSiguiente, fmtDay, fmtDiaNombre, fmtDiaTitulo, isoOf, norm, reduceMotion, todayISO, type EstadoKey,
+  diaRelativo, diaSiguiente, fmtDiaNombre, fmtDiaTitulo, isoOf, norm, reduceMotion, todayISO, type EstadoKey,
 } from './estados';
 
 const EST_FILTERS: { k: string; label: string }[] = [
@@ -654,7 +654,7 @@ export function CalendarioView() {
                 <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/20 text-white"><ListTodo className="h-4 w-4" /></span>
                 <div className="min-w-0">
                   <div className="truncate text-sm font-extrabold text-white">
-                    {selectedDay ? <span className="capitalize">{fmtDay(selectedDay)}</span> : `Tareas de ${MESES[cursor.m]}`}
+                    {selectedDay ? <span>{fmtDiaTitulo(selectedDay)}</span> : `Tareas de ${MESES[cursor.m]}`}
                   </div>
                   <div className="truncate text-2xs font-semibold text-white/70">{listTasks.length} tarea{listTasks.length === 1 ? '' : 's'} · {deposito}</div>
                 </div>
@@ -669,7 +669,7 @@ export function CalendarioView() {
             {selectedDay && (
               <div className="flex min-h-[48px] items-center justify-between gap-2 bg-gradient-to-r from-[#1478b8] to-brand px-3 text-white md:hidden">
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-extrabold capitalize">{fmtDay(selectedDay)}</p>
+                  <p className="truncate text-xs font-extrabold">{fmtDiaTitulo(selectedDay)}</p>
                   <p className="text-[10px] font-semibold text-white/70">{listTasks.length} tarea{listTasks.length === 1 ? '' : 's'}</p>
                 </div>
                 <button onClick={() => setSelectedDay(null)} className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-white/20 px-3 text-[11px] font-bold text-white active:bg-white/30">

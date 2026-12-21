@@ -11,7 +11,7 @@ import { useSession } from '@/store/session';
 import { cn } from '@/lib/utils';
 import { createTarea, updateTarea, deleteTarea } from './calendarioApi';
 import { DEPOSITOS, type Tarea } from './types';
-import { DEP_ICON, ESTADO_KEYS, ESTADO_LABEL, EST_ICON, SOLID, todayISO, reduceMotion, type EstadoKey } from './estados';
+import { DEP_CORTO, DEP_ICON, ESTADO_KEYS, ESTADO_LABEL, EST_ICON, SOLID, todayISO, reduceMotion, type EstadoKey } from './estados';
 
 const nowHM = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
@@ -96,6 +96,28 @@ export function TareaFormModal({ open, tarea, defaultFecha, defaultDeposito, alm
            los tres estirados al mismo ancho en móvil y sin confirmación: un
            toque errado borraba la tarea. Ahora vive al final del formulario. */
         <>
+          {/* Eliminar: chico y a la izquierda, con confirmación en dos pasos */}
+          {tarea && (!confirmDelete ? (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => setConfirmDelete(true)}
+              aria-label="Eliminar tarea"
+              className="mr-auto inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-[13px] font-bold text-red-600 ring-1 ring-transparent transition-colors hover:bg-red-50 hover:ring-red-200 disabled:opacity-50"
+            >
+              <Trash2 className="h-4 w-4" /><span className="hidden sm:inline">Eliminar</span>
+            </button>
+          ) : (
+            <div className="mr-auto flex w-full flex-wrap items-center gap-2 rounded-xl bg-red-50 px-3 py-1.5 ring-1 ring-red-200 sm:w-auto" role="alert">
+              <span className="flex items-center gap-1.5 text-[12.5px] font-bold text-red-700">
+                <AlertTriangle className="h-4 w-4 shrink-0" />¿Eliminar? No se puede deshacer.
+              </span>
+              <span className="ml-auto flex gap-1.5">
+                <button type="button" disabled={saving} onClick={() => setConfirmDelete(false)} className="h-8 rounded-lg bg-white px-3 text-xs font-bold text-ink-2 ring-1 ring-border hover:bg-surface-2">No</button>
+                <button type="button" disabled={saving} onClick={remove} className="h-8 rounded-lg bg-red-600 px-3 text-xs font-bold text-white hover:bg-red-700">Sí, eliminar</button>
+              </span>
+            </div>
+          ))}
           <button type="button" className="btn-ghost" onClick={onClose} disabled={saving}>Cancelar</button>
           <button type="button" className="btn-primary" onClick={save} disabled={saving}>
             <Check className="h-4 w-4" strokeWidth={2.5} /> {saving ? 'Guardando…' : 'Guardar'}
@@ -107,9 +129,10 @@ export function TareaFormModal({ open, tarea, defaultFecha, defaultDeposito, alm
         {/* Columna izquierda: qué hay que hacer */}
         <div className="min-w-0 space-y-4">
         <Field label="¿Qué tarea hay que hacer? *">
+          <div className="grid gap-2 sm:grid-cols-[200px_minmax(0,1fr)]">
           <TipoSelect value={titulo} onPick={setTitulo} />
           <input
-            className="input mt-2 min-h-[48px]"
+            className="input min-h-[48px]"
             value={titulo}
             onChange={(e) => setTitulo(e.target.value)}
             placeholder="Elegí un tipo arriba o escribí…"
@@ -118,6 +141,7 @@ export function TareaFormModal({ open, tarea, defaultFecha, defaultDeposito, alm
             autoComplete="off"
             enterKeyHint="next"
           />
+          </div>
         </Field>
 
         <Field label="Descripción (opcional)">
@@ -185,36 +209,6 @@ export function TareaFormModal({ open, tarea, defaultFecha, defaultDeposito, alm
         )}
         </aside>
 
-        {/* Zona destructiva: al final, separada, y en dos pasos */}
-        {tarea && (
-          <section className="border-t border-border pt-4 md:col-span-2">
-            {!confirmDelete ? (
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => setConfirmDelete(true)}
-                className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50/50 px-4 text-sm font-bold text-red-600 active:bg-red-100 disabled:opacity-50"
-              >
-                <Trash2 className="h-4 w-4" /> Eliminar tarea
-              </button>
-            ) : (
-              <div className="rounded-xl border border-red-200 bg-red-50 p-3.5">
-                <p className="flex items-start gap-2 text-sm font-bold text-red-700">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                  Se elimina definitivamente. No se puede deshacer.
-                </p>
-                <div className="mt-3 flex gap-2">
-                  <button type="button" disabled={saving} onClick={() => setConfirmDelete(false)} className="btn-ghost min-h-[48px] flex-1 justify-center bg-white">
-                    Cancelar
-                  </button>
-                  <button type="button" disabled={saving} onClick={remove} className="btn min-h-[48px] flex-1 justify-center bg-red-600 text-white active:bg-red-700">
-                    <Check className="h-4 w-4" /> Sí, eliminar
-                  </button>
-                </div>
-              </div>
-            )}
-          </section>
-        )}
       </div>
     </Modal>
   );
@@ -235,7 +229,7 @@ function EstadoButtons({ value, onChange }: { value: string; onChange: (v: strin
   }
 
   return (
-    <div className="grid grid-cols-3 gap-2">
+    <div className="flex gap-1 rounded-xl border border-border bg-surface p-1" role="radiogroup" aria-label="Estado">
       {ESTADO_KEYS.map((k) => {
         const label = ESTADO_LABEL[k];
         const on = label === value;
@@ -246,12 +240,14 @@ function EstadoButtons({ value, onChange }: { value: string; onChange: (v: strin
             type="button"
             ref={(n) => { refs.current[label] = n; }}
             onClick={() => pick(k)}
+            role="radio"
+            aria-checked={on}
             className={cn(
-              'flex min-h-[52px] select-none items-center justify-center gap-2 rounded-xl border px-2 text-sm font-bold transition-colors duration-150 active:scale-[0.97]',
-              on ? cn(SOLID[k], 'border-transparent shadow-sm ring-4 ring-brand/15') : 'border-border bg-surface text-ink-2',
+              'flex min-h-[38px] min-w-0 flex-1 select-none items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-bold transition-colors duration-150 active:scale-[0.97]',
+              on ? cn(SOLID[k], 'shadow-sm') : 'text-ink-2 hover:bg-surface-2',
             )}
           >
-            <Icon className="h-4 w-4 shrink-0" strokeWidth={2.4} />
+            <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.4} />
             {label}
           </button>
         );
@@ -284,12 +280,12 @@ function TipoSelect({ value, onPick }: { value: string; onPick: (v: string) => v
           <span className={cn('grid h-7 w-7 shrink-0 place-items-center rounded-lg', sel ? 'bg-gradient-to-br from-[#1478b8] to-brand text-white' : 'bg-surface-3 text-ink-3')}>
             <SelIcon className="h-4 w-4" />
           </span>
-          <span className="truncate">{sel || 'Elegí el tipo de tarea'}</span>
+          <span className="truncate">{sel || 'Tipo de tarea'}</span>
         </span>
         <ChevronDown className={cn('h-4 w-4 shrink-0 transition-transform', open && 'rotate-180')} />
       </button>
 
-      <Popover open={open} anchorRef={btnRef} onClose={() => setOpen(false)} matchWidth className="rounded-2xl">
+      <Popover open={open} anchorRef={btnRef} onClose={() => setOpen(false)} minWidth={340} className="rounded-2xl">
         <div className="grid grid-cols-2 gap-2">
           {TAREA_TIPOS.map((tp) => {
             const on = tp === sel;
@@ -343,7 +339,7 @@ function DepositoButtons({ value, onChange, opciones = DEPOSITOS }: { value: str
   }
 
   return (
-    <div className={cn('grid grid-cols-1 gap-2', opciones.length === 1 ? 'sm:grid-cols-1' : opciones.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3')}>
+    <div className="flex gap-1 rounded-xl border border-border bg-surface p-1" role="radiogroup" aria-label="Almacén">
       {opciones.map((d) => {
         const on = d === value;
         const Icon = DEP_ICON[d] ?? Tag;
@@ -353,16 +349,16 @@ function DepositoButtons({ value, onChange, opciones = DEPOSITOS }: { value: str
             type="button"
             ref={(n) => { refs.current[d] = n; }}
             onClick={() => pick(d)}
+            role="radio"
+            aria-checked={on}
+            title={d}
             className={cn(
-              'flex min-h-[52px] select-none items-center gap-2.5 rounded-xl border px-3 text-left text-sm font-bold transition-colors duration-150 active:scale-[0.98]',
-              'sm:flex-col sm:justify-center sm:gap-1.5 sm:px-2 sm:py-3 sm:text-center sm:text-2xs',
-              on
-                ? 'border-brand bg-gradient-to-br from-[#1478b8] to-brand text-white shadow-sm ring-4 ring-brand/25'
-                : 'border-border bg-surface text-ink-2',
+              'flex min-h-[38px] min-w-0 flex-auto select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-bold transition-colors duration-150 active:scale-[0.97]',
+              on ? 'bg-gradient-to-br from-[#1478b8] to-brand text-white shadow-sm' : 'text-ink-2 hover:bg-surface-2',
             )}
           >
-            <Icon className={cn('h-5 w-5 shrink-0 sm:h-6 sm:w-6', on ? 'text-white' : 'text-brand')} strokeWidth={1.9} />
-            <span className="leading-tight">{d}</span>
+            <Icon className={cn('h-3.5 w-3.5 shrink-0', on ? 'text-white' : 'text-brand')} strokeWidth={2.2} />
+            <span className="truncate">{DEP_CORTO[d] ?? d}</span>
           </button>
         );
       })}
