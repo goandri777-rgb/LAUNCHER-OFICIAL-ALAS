@@ -649,6 +649,25 @@ html body .alas-seg button .bdg{margin-left:2px;box-shadow:0 0 0 2px #fff;animat
 .pcto.otro input::placeholder{font-size:13px;font-weight:700;color:var(--gray-400)}
 .f.need #cOl{color:var(--bad)}.f.need textarea{border-color:#FCA5A5}
 
+/* ══ Avisos de la planilla de pagos: tarjetas compactas en fila ══ */
+.ncards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;margin-bottom:14px}
+.ncard{--c:#64748B;--cb:#F8FAFC;--bd:#E2E8F0;position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;min-width:0;padding:11px 14px 11px 16px;
+  border:1px solid var(--bd);border-radius:14px;background:linear-gradient(135deg,var(--cb) 0%,#fff 75%);box-shadow:0 10px 24px -22px var(--c);
+  transition:transform .3s cubic-bezier(.34,1.56,.64,1),box-shadow .3s}
+.ncard::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c)}
+.ncard:hover{transform:translateY(-2px);box-shadow:0 16px 28px -22px var(--c)}
+.nc-ic{width:36px;height:36px;border-radius:11px;flex:none;display:grid;place-items:center;color:#fff;background:var(--c);box-shadow:0 8px 14px -8px var(--c)}
+.nc-ic svg{width:18px;height:18px;stroke-width:2.2}
+.nc-t{min-width:0;line-height:1.2}
+.nc-t b{display:block;font-size:13px;font-weight:700;color:var(--gray-700);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nc-t b .tn{font-size:17px;font-weight:800;color:var(--c);letter-spacing:-.3px;margin-right:1px}
+.nc-t small{display:block;margin-top:2px;font-size:11.5px;font-weight:600;color:var(--gray-500);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ncard.warn{--c:#D97706;--cb:#FFF8EC;--bd:#FBE3BC}
+.ncard.bad{--c:#E11D48;--cb:#FFF1F3;--bd:#FBD0D9}
+.ncard.info{--c:#0B5F8D;--cb:#EEF6FC;--bd:#D3E6F4}
+.ncard.amber{--c:#B45309;--cb:#FFF7ED;--bd:#FED7AA}
+.ncard.mut{--c:#64748B;--cb:#F8FAFC;--bd:#E2E8F0}
+
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media print{
   @page{size:A4;margin:14mm}
@@ -847,7 +866,7 @@ function countUp(node){
 function playIn(sel){
   const g=window.gsap,root=$(sel);
   if(!U.anim||RMOT||!g||!root)return;U.anim=false;
-  const blocks=root.querySelectorAll('.alert,.kpi,.hcard,.card,.panel,.pend-cal,.pend-head,.pend-clear,.pcard-sec');
+  const blocks=root.querySelectorAll('.alert,.ncard,.kpi,.hcard,.card,.panel,.pend-cal,.pend-head,.pend-clear,.pcard-sec');
   if(blocks.length){g.killTweensOf(blocks);g.fromTo(blocks,{opacity:0,y:14},{opacity:1,y:0,duration:.5,stagger:.05,ease:'power3.out',clearProps:'opacity,transform'});}
   const rows=root.querySelectorAll('tbody tr, .rows .jr, .plist .prow');
   if(rows.length){g.killTweensOf(rows);g.fromTo(rows,{opacity:0,y:8},{opacity:1,y:0,duration:.4,stagger:.015,ease:'power2.out',delay:.06,clearProps:'opacity,transform'});}
@@ -1299,17 +1318,17 @@ function renderFlow(anim){
   const pc=(a,b)=>b?Math.round(a/b*100):0;
   const steps=[
     {who:'bg',t:'BG envía el personal',s:env?plural(env,'estibador enviado','estibadores enviados'):(S.fecha<hoy()?'No envió personal':'Todavía no envió a nadie'),
-      p:env?100:0,done:env>0,turn:BG&&!lock&&!env&&S.fecha>=hoy(),tag:BG?'Arrastrá tu personal a cada turno':''},
+      act:'Enviar personal',p:env?100:0,done:env>0,turn:BG&&!lock&&!env&&S.fecha>=hoy(),tag:BG?'Arrastrá tu personal a cada turno':''},
     {who:'alas',t:'ALAS controla',s:env?num(ctl)+' de '+num(env)+' controlados':'Espera el envío de BG',
-      p:pc(ctl,env),done:env>0&&ctl===env&&!obs,turn:ALAS&&!lock&&(ctl<env||obs>0),
+      act:obs&&ctl===env?'Responder observación':'Verificar control',p:pc(ctl,env),done:env>0&&ctl===env&&!obs,turn:ALAS&&!lock&&(ctl<env||obs>0),
       chips:obs?[['r',plural(obs,'observada','observadas')]]:[]},
     {who:'bg',t:'BG da conformidad',s:ctl?num(conf)+' de '+num(env)+' conformes':'Espera el control de ALAS',
-      p:pc(conf,env),done:env>0&&conf===env,turn:BG&&!lock&&(sinConf+resp)>0,
+      act:'Dar conformidad',p:pc(conf,env),done:env>0&&conf===env,turn:BG&&!lock&&(sinConf+resp)>0,
       chips:resp?[['i',plural(resp,'respuesta de ALAS','respuestas de ALAS')]]:[]}];
   box.innerHTML=`<div class="flow${lock?' locked':''}" role="list" aria-label="Pasos del día">${steps.map((x,i)=>`
     <div class="fstep${x.done?' done':''}${x.turn?' turn':''}" role="listitem">
       <span class="fs-n">${x.done?ICO.check:i+1}</span>
-      <div class="fs-t"><b>${esc(x.t)}<em class="fs-who ${x.who}">${x.who==='bg'?'BG':'ALAS'}</em>${x.turn?'<span class="fs-turn"><i></i>Te toca</span>':''}</b>
+      <div class="fs-t"><b>${esc(x.t)}<em class="fs-who ${x.who}">${x.who==='bg'?'BG':'ALAS'}</em>${x.turn?'<span class="fs-turn"><i></i>'+esc(x.act)+'</span>':''}</b>
         <small>${esc(x.s)}${(x.chips||[]).map(c=>` · <span class="fs-c ${c[0]}">${esc(c[1])}</span>`).join('')}</small>
         <span class="fs-bar"><i ${anim?`data-w="${x.p}"`:`style="width:${x.p}%"`}></i></span></div>
     </div>`).join('')}${lock?`<span class="fs-lock">${ICO.lock}Período cerrado</span>`:''}</div>`;
@@ -1384,12 +1403,16 @@ function renderLiq(){
   let h='';
   if(snap)h+=`<div class="alert info">${ICO.lock}<span>Liquidación <b>cerrada</b> del ${fCorta(snap.desde)} al ${fCorta(snap.hasta)}: valores congelados al cierre (${esc(snap.cerrado_por)}, ${cuando(snap.cerrado_at)}). ${snap.aceptado_por?'Aceptada por BG ('+esc(snap.aceptado_por)+').':'BG todavía no la aceptó.'}</span><button class="btn btn--secondary btn--sm" type="button" id="lBack">Volver al período abierto</button></div>`;
   else{
+    /* Avisos compactos, uno al lado del otro: número grande + qué significa. */
     const sup=cerrados().filter(p=>p.desde<=L.hasta&&p.hasta>=L.desde);
-    if(sup.length)h+=`<div class="alert info">${ICO.lock}<span>Incluye días de ${sup.length===1?'un período ya cerrado':'períodos ya cerrados'} (${sup.map(p=>fCorta(p.desde)+' – '+fCorta(p.hasta)).join(', ')}).</span></div>`;
-    if(T.sin_control)h+=`<div class="alert warn">${ICO.warn}<span>${plural(T.sin_control,'jornada')} sin controlar (${gs(T.sin_control_gs)}): todavía no suman ni descuentan.</span></div>`;
-    if(T.observadas)h+=`<div class="alert warn">${ICO.warn}<span>${plural(T.observadas,'observación','observaciones')} de BG sin responder.</span></div>`;
-    if(T.parciales_propias)h+=`<div class="alert info">${ICO.clock}<span>${plural(T.parciales_propias,'retiro anticipado','retiros anticipados')} con un pago distinto al ${num(L.parcial_pct)} % (por ejemplo, permisos). El motivo está en la observación de cada jornada.</span></div>`;
-    if(T.sin_conformidad)h+=`<div class="alert info">${ICO.warn}<span>${plural(T.sin_conformidad,'jornada controlada','jornadas controladas')} sin conformidad de BG.</span></div>`;
+    const av=[];
+    const card=(k,ic,n,tit,sub)=>`<div class="ncard ${k}" data-tip="${esc(sub)}"><span class="nc-ic">${ic}</span><div class="nc-t"><b><span class="tn">${n}</span> ${tit}</b><small>${sub}</small></div></div>`;
+    if(T.sin_control)av.push(card('warn',ICO.clock,num(T.sin_control),T.sin_control===1?'jornada sin controlar':'jornadas sin controlar',gs(T.sin_control_gs)+' · todavía no suman ni descuentan'));
+    if(T.observadas)av.push(card('bad',ICO.chat,num(T.observadas),T.observadas===1?'observación de BG':'observaciones de BG','Sin responder: no se puede cerrar el período'));
+    if(T.sin_conformidad)av.push(card('info',ICO.check,num(T.sin_conformidad),T.sin_conformidad===1?'jornada sin conformidad':'jornadas sin conformidad','Ya controladas por ALAS · falta que BG confirme'));
+    if(T.parciales_propias)av.push(card('amber',ICO.clock,num(T.parciales_propias),T.parciales_propias===1?'retiro con pago distinto':'retiros con pago distinto','Distinto al '+num(L.parcial_pct)+' % · el motivo está en la observación'));
+    if(sup.length)av.push(card('mut',ICO.lock,num(sup.length),sup.length===1?'período ya cerrado':'períodos ya cerrados','Incluye '+sup.map(p=>fCorta(p.desde)+' – '+fCorta(p.hasta)).join(', ')));
+    if(av.length)h+=`<div class="ncards">${av.join('')}</div>`;
   }
   if(!T.enviadas){$('#liq').innerHTML=h+'<div class="empty"><h3>Sin jornadas en el período</h3><p>No hay personal enviado entre esas fechas.</p></div>';return;}
   h+=`<div class="hero tn">
