@@ -25,7 +25,6 @@ export function Topbar({ notifCount = 0 }: TopbarProps) {
   return (
     <header className="alas-model-topbar">
       <div className="alas-model-brand">
-        <img src="/logo-alas.png" alt="ALAS" />
         <div className="alas-model-title">
           <h1>{APP_NAME}</h1>
           <p>{section}</p>

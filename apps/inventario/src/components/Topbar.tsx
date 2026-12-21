@@ -1,7 +1,6 @@
 import { Bell } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import { APP_NAME } from '@/config/constants';
-import { publicUrl } from '@/lib/basePath';
 
 const CRUMB_LABELS: Record<string, string> = {
   dashboard: 'Dashboard',
@@ -26,7 +25,6 @@ export function Topbar({ notifCount = 0 }: TopbarProps) {
   return (
     <header className="alas-model-topbar">
       <div className="alas-model-brand">
-        <img src={publicUrl('logo-alas.png')} alt="ALAS" />
         <div className="alas-model-title">
           <h1>{APP_NAME}</h1>
           <p>{section}</p>

@@ -356,7 +356,8 @@
   }
   .header h1::before,
   .cal-top-bar h1::before {
-    content: '';
+    content: none;
+    display: none;
     width: 108px;
     height: 36px;
     background: url('../assets/img/alas_logo.png') left center / contain no-repeat;

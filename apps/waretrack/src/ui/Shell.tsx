@@ -31,9 +31,7 @@ function Logo({ className = '' }: { className?: string }) {
   // de noche el mapa queda oscuro detrás: la marca va sobre una pastilla blanca para que se lea
   const night = useIsNight(); const route = useStore(s => s.route); const dark = night && route === 'mapa';
   return <div data-logo className={`${className} flex h-[52px] shrink-0 items-center gap-3.5 rounded-2xl px-2 transition-colors duration-300 ${dark ? 'bg-white/95 pr-4 shadow-card ring-1 ring-ink-200' : ''}`}>
-    <img src="/logo-alas.png" alt="ALAS" className="h-[30px] w-auto" draggable={false} />
-    <span className="h-7 w-px bg-ink-300/70 max-lg:hidden" />
-    <span className="text-[27px] font-light leading-none tracking-[-0.01em] text-brand-700/75 max-lg:hidden">Waretrack</span>
+    <span className="text-[27px] font-light leading-none tracking-[-0.01em] text-brand-700/75">Waretrack</span>
   </div>;
 }
 
