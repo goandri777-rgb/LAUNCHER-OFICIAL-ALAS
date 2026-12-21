@@ -495,8 +495,25 @@ html body .alas-seg button .bdg{margin-left:2px;box-shadow:0 0 0 2px #fff;animat
 }
 /* ══ Tabla de la planilla: filas tipo tarjeta ══ */
 .ktwrap{padding:0 10px 8px;border-radius:18px;background:linear-gradient(180deg,#F7FAFD 0,#fff 140px)}
-.ktable{min-width:1110px;border-spacing:0 6px;font-size:12.5px}
-.col-ar{width:112px}.col-es{width:160px}.col-or{width:140px}.col-ct{width:318px}.col-cf{width:186px}.col-ac{width:40px}.c-nm .ci-s{font-size:11px;font-weight:600;color:var(--gray-500);margin-top:2px;font-variant-numeric:tabular-nums}.ktable .c-nm .pc-id b{white-space:normal;overflow-wrap:anywhere;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.ktable{min-width:1380px;border-spacing:0 6px;font-size:12.5px}
+.ktable.ro{min-width:1230px}.ktable.ro .col-ct{width:160px}
+.col-ci{width:92px}.col-ar{width:120px}.col-ct{width:316px}.col-pg{width:118px}.col-ec{width:154px}.col-cf{width:252px}.col-ac{width:40px}
+.ktable .c-nm .pc-id b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.trow td{white-space:nowrap}
+.c-ci{color:#475569;font-weight:600}
+.c-mut{color:#CBD5E1;font-weight:700}
+.pg{font-weight:800;color:#0F172A;font-variant-numeric:tabular-nums}.pg.z{color:#DC2626}
+.pgp{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;font-style:normal;font-size:10.5px;font-weight:800;background:#F1F5F9;color:#64748B;vertical-align:1px}
+.pgp.own{background:#FFF7ED;color:#B45309}
+.nota{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:#475569;font-style:italic;cursor:help}
+.c-conf .cf{flex-wrap:nowrap}
+.stp{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px 0 9px;border-radius:10px;font-size:12px;font-weight:800;white-space:nowrap}
+.stp svg{width:15px;height:15px;flex:none}
+.stp.c{background:#F0FDF4;color:#15803D;box-shadow:inset 0 0 0 1px #BBF7D0}
+.stp.p{background:#FFF7ED;color:#B45309;box-shadow:inset 0 0 0 1px #FED7AA}
+.stp.a{background:#FEF2F2;color:#DC2626;box-shadow:inset 0 0 0 1px #FECACA}
+.stp.e{background:#F8FAFC;color:#64748B;box-shadow:inset 0 0 0 1px #E2E8F0}
+.stp.popin{animation:abPop .65s cubic-bezier(.34,1.56,.64,1)}
 .trow td{text-align:left}.trow td.c-act{text-align:right}
 .ktable thead th{top:0;padding:13px 12px 7px;background:rgba(247,250,253,.96);backdrop-filter:blur(6px);border-bottom:0;font-size:10px;color:#7A8BA0}
 .trow{transition:filter .25s}
@@ -585,7 +602,7 @@ html body .alas-seg button .bdg{margin-left:2px;box-shadow:0 0 0 2px #fff;animat
 .c-act .ed.del:hover:not(:disabled){border-color:#FECACA}
 @media (hover:hover){.trow .c-act .ed{opacity:.35}.trow:hover .c-act .ed{opacity:1}}
 /* Tooltip del color de la acción */
-.gtip{background:var(--tbg,#0F172A)}
+.gtip{background:var(--tbg,#0F172A);white-space:normal;max-width:320px;overflow-wrap:anywhere}
 .gtip.up::after{border-top-color:var(--tbg,#0F172A)}.gtip.down::after{border-bottom-color:var(--tbg,#0F172A)}
 .gtip[data-tone=c]{--tbg:#16A34A}.gtip[data-tone=p]{--tbg:#D97706}.gtip[data-tone=a]{--tbg:#DC2626}.gtip[data-tone=o]{--tbg:#E11D48}.gtip[data-tone=i]{--tbg:#0B5F8D}
 
@@ -1109,36 +1126,41 @@ function ctlCell(j,lock){
       ${b('par','parcial','p',ICO.clock,'Se retiró','Se retiró antes · elegís cuánto se paga')}
       ${b('aus','ausente','a',ICO.x,'No vino','No vino · no se paga')}</div>`;
   }
-  if(j.estado==='enviado')return `<span class="byl mut">${ICO.clock}<span><b>Sin controlar</b><small>Espera a ALAS</small></span></span>`;
-  return `<div class="byl">${ptag('alas')}<span><b>${esc(j.controlado_por||'')}</b><small>${cuando(j.controlado_at)}</small></span></div>`;
+  const M={enviado:['e',ICO.clock,'Sin controlar'],completo:['c',ICO.check,'Completó'],parcial:['p',ICO.clock,'Se retiró'],ausente:['a',ICO.x,'No vino']};
+  const [k,ic,tt]=M[j.estado]||M.enviado;
+  return `<span class="stp ${k}" data-tone="${k==='e'?'i':k}" data-tip="${j.estado==='enviado'?'Espera el control de ALAS':'Controló '+esc(j.controlado_por||'')+' · '+cuando(j.controlado_at)}">${ic}${tt}</span>`;
 }
-function estadoCell(j){
+function pagaCell(j){
   const ta=+turno(j.turno).tarifa||0;
-  const M={enviado:['e',ICO.clock,'Sin controlar','Espera a ALAS'],
-    completo:['c',ICO.check,'Completó','Paga '+gs(ta)],
-    parcial:['p',ICO.clock,'Se retiró'+(j.salida?' '+hm(j.salida):''),(j.pago_pct!=null?ppct(j)+' % · '+gs(Math.round(ta*ppct(j)/100)):'Paga '+gs(Math.round(ta*ppct(j)/100)))],
-    ausente:['a',ICO.x,'No vino','No se paga']};
-  const [k,ic,tt,sb]=M[j.estado]||M.enviado;
-  const nota=[j.estado!=='ausente'&&j.estado!=='enviado'&&j.ingreso?'Entró '+hm(j.ingreso):'',j.obs?'“'+j.obs+'”':''].filter(Boolean).join(' · ');
-  return `<span class="st ${k}"><span class="st-ic">${ic}</span><span class="st-t"><b>${tt}</b><small>${sb}</small>${nota?`<small class="st-n" data-tip="${esc(nota)}">${esc(nota)}</small>`:''}</span></span>`;
+  if(j.estado==='enviado')return '<span class="c-mut">—</span>';
+  if(j.estado==='ausente')return '<span class="pg z">₲ 0</span>';
+  if(j.estado==='completo')return `<span class="pg">${gs(ta)}</span>`;
+  const p=ppct(j);
+  return `<span class="pg">${gs(Math.round(ta*p/100))}</span><em class="pgp${j.pago_pct!=null?' own':''}" data-tip="${j.pago_pct!=null?'% elegido al controlar':'% general de las parciales'}">${p} %</em>`;
 }
-const cfPill=(k,ic,txt)=>`<span class="cfs ${k}"><span class="cfs-ic">${ic}</span>${txt}</span>`;
-function confCell(j,lock){
+function notaCell(j){
+  const nota=[j.estado!=='ausente'&&j.estado!=='enviado'&&j.ingreso?'Entró '+hm(j.ingreso):'',j.estado==='parcial'&&j.salida?'Salió '+hm(j.salida):'',j.obs?'“'+j.obs+'”':''].filter(Boolean).join(' · ');
+  return nota?`<span class="nota" data-tip="${esc(nota)}">${esc(nota)}</span>`:'<span class="c-mut">—</span>';
+}
+function ctrlEstCell(j){
   if(j.estado==='enviado')return cfPill('need',ICO.clock,'Falta control');
-  const who=j.conf_por?`<span class="sub">${esc(j.conf_por)} · ${cuando(j.conf_at)}</span>`:'';
-  const obs=j.conf_obs?`<span class="sub">BG: <i>“${esc(j.conf_obs)}”</i></span>`:'';
-  const resp=j.respuesta?`<span class="sub">ALAS: <i>“${esc(j.respuesta)}”</i> · ${esc(j.resp_por||'')}</span>`:'';
+  return cfPill('done',ICO.check,'Controlado','Controló '+(j.controlado_por||'')+' · '+cuando(j.controlado_at));
+}
+const cfPill=(k,ic,txt,tip)=>`<span class="cfs ${k}"${tip?` data-tip="${esc(tip)}"`:''}>${tip?'':''}<span class="cfs-ic">${ic}</span>${txt}</span>`;
+function confCell(j,lock){
+  if(j.estado==='enviado')return '<span class="c-mut">—</span>';
+  const tipObs=[j.conf_obs?'BG: “'+j.conf_obs+'”'+(j.conf_por?' · '+j.conf_por:''):'',j.respuesta?'ALAS: “'+j.respuesta+'”'+(j.resp_por?' · '+j.resp_por:''):''].filter(Boolean).join('  ·  ');
   if(BG&&!lock){
     if(j.conformidad==='conforme')return `<div class="cf">${cfPill('ok',ICO.check,'Conforme')}<button class="lnk" type="button" data-act="obs" data-id="${j.id}">Observar</button></div>`;
-    if(j.conformidad==='observado')return `<div class="cf">${cfPill('obs',ICO.chat,'Observado')}<button class="lnk" type="button" data-act="conf" data-id="${j.id}">Dar conformidad</button></div>${obs}`;
+    if(j.conformidad==='observado')return `<div class="cf">${cfPill('obs',ICO.chat,'Observado',tipObs)}<button class="lnk" type="button" data-act="conf" data-id="${j.id}">Dar conformidad</button></div>`;
     return `<div class="acts3 fresh">
       <button class="ab c" type="button" data-act="conf" data-id="${j.id}" data-tone="c" data-tip="Estoy de acuerdo con el control de ALAS">${ICO.check}<span>Conforme</span></button>
-      <button class="ab o" type="button" data-act="obs" data-id="${j.id}" data-tone="o" data-tip="No coincide: contale a ALAS por qué">${ICO.chat}<span>Observar</span></button></div>${j.conformidad==='respondido'?obs+resp:''}`;
+      <button class="ab o" type="button" data-act="obs" data-id="${j.id}" data-tone="o" data-tip="${j.conformidad==='respondido'?esc('Respuesta de ALAS — '+tipObs):'No coincide: contale a ALAS por qué'}">${ICO.chat}<span>Observar</span></button></div>`;
   }
-  if(j.conformidad==='conforme')return cfPill('done',ICO.check,'Controlado')+`<span class="sub cf-bg ok">${ICO.check}BG conforme${j.conf_por?' · '+esc(j.conf_por):''}</span>`;
-  if(j.conformidad==='observado')return `<div class="cf">${cfPill('obs',ICO.chat,'Observado por BG')}${ALAS&&!lock?`<button class="ab i solo" type="button" data-act="resp" data-id="${j.id}" data-tone="i" data-tip="Responder a BG o corregir el control">${ICO.chat}<span>Responder</span></button>`:''}</div>${obs}`;
-  if(j.conformidad==='respondido')return cfPill('resp',ICO.chat,'Respondido · espera BG')+obs+resp;
-  return cfPill('done',ICO.check,'Controlado')+`<span class="sub cf-bg">${ICO.clock}Falta conformidad de BG</span>`;
+  if(j.conformidad==='conforme')return cfPill('ok',ICO.check,'Conforme',j.conf_por?'Dio conformidad '+j.conf_por+' · '+cuando(j.conf_at):'');
+  if(j.conformidad==='observado')return `<div class="cf">${cfPill('obs',ICO.chat,'Observado',tipObs)}${ALAS&&!lock?`<button class="ab i solo" type="button" data-act="resp" data-id="${j.id}" data-tone="i" data-tip="Responder a BG o corregir el control">${ICO.chat}<span>Responder</span></button>`:''}</div>`;
+  if(j.conformidad==='respondido')return cfPill('resp',ICO.chat,'Respondido',tipObs+' · espera a BG');
+  return cfPill('pend',ICO.clock,'Pendiente','BG todavía no dio conformidad');
 }
 function renderDia(){
   const d=S.dia,lock=d.bloqueada,J=d.jornadas;
@@ -1179,14 +1201,14 @@ function renderDia(){
     });
     h+=`</div>`;
   }
-  h+=`<div class="ktwrap"><table class="ktable">
-    <colgroup><col class="col-nm"><col class="col-ar"><col class="col-es"><col class="col-or"><col class="col-ct"><col class="col-cf"><col class="col-ac"></colgroup>
+  h+=`<div class="ktwrap"><table class="ktable${ALAS&&!lock?'':' ro'}">
+    <colgroup><col class="col-nm"><col class="col-ci"><col class="col-ar"><col class="col-ct"><col class="col-pg"><col class="col-ob"><col class="col-ec"><col class="col-cf"><col class="col-ac"></colgroup>
     <thead><tr>
-    <th class="th-name">Estibador</th><th class="th-area">Área</th><th class="th-es">Estado</th><th class="th-ori">Enviado</th>
-    <th class="th-ctl">${ALAS?'Control · ALAS':'Control'}</th><th class="th-conf">Estado del control</th><th class="th-act" aria-label="Acciones"></th></tr></thead><tbody>`;
+    <th class="th-name">Estibador</th><th class="th-ci">C.I.</th><th class="th-area">Área</th>
+    <th class="th-ctl">${ALAS?'Control · ALAS':'Control'}</th><th class="th-pg">Se paga</th><th class="th-ob">Observación</th><th class="th-ec">Estado del control</th><th class="th-conf">Conformidad BG</th><th class="th-act" aria-label="Acciones"></th></tr></thead><tbody>`;
   const sorted=J.slice().sort((a,b)=>((cix[a.turno]??9)-(cix[b.turno]??9))||a.nombre.localeCompare(b.nombre));
   h+=sorted.length?sorted.map(j=>personRow(j,lock,colOf(j.turno))).join('')
-    :`<tr class="trow"><td colspan="7" class="tbl-empty">${lock?'Sin personal en este día.':'Todavía nadie enviado. Arrastrá nombres a las casillas de arriba.'}</td></tr>`;
+    :`<tr class="trow"><td colspan="9" class="tbl-empty">${lock?'Sin personal en este día.':'Todavía nadie enviado. Arrastrá nombres a las casillas de arriba.'}</td></tr>`;
   h+='</tbody></table></div></div></div></div>';
   $('#dia').innerHTML=h;
   renderFlow(U.anim);renderPstrip();
@@ -1195,15 +1217,11 @@ function renderDia(){
   if(U.anim){U.anim=false;U.flash=null;animBoardIn();}
   else if(U.flash){flashCard(U.flash);U.flash=null;}
   if(U.pop){const r=document.querySelector('.trow[data-jid="'+U.pop+'"]');U.pop=null;
-    if(r&&!RMOT)r.querySelectorAll('.ab.on,.st,.cfs').forEach(x=>{x.classList.remove('popin');void x.offsetWidth;x.classList.add('popin');});}
+    if(r&&!RMOT)r.querySelectorAll('.ab.on,.stp,.cfs').forEach(x=>{x.classList.remove('popin');void x.offsetWidth;x.classList.add('popin');});}
 }
 
 /* ── Tarjetas del tablero ── */
 const ptag=p=>`<em class="pt ${p==='bg'?'bg':'alas'}">${p==='bg'?'BG':'ALAS'}</em>`;
-function pcOrigin(j){
-  const tarde=j.enviado_at&&ymd(new Date(j.enviado_at))>j.fecha;
-  return `<div class="byl">${ptag(j.enviado_parte)}<span><b>${esc(j.enviado_por||'')}</b><small>${cuando(j.enviado_at)}${tarde?' · <i class="late">tarde</i>':''}</small></span></div>`;
-}
 const APAL=[{fg:'#0B5F8D',bg:'#E9F2F9'},{fg:'#0F766E',bg:'#E4F3F0'},{fg:'#4338CA',bg:'#ECEBFC'},{fg:'#B45309',bg:'#FBF0DD'},{fg:'#9333EA',bg:'#F2E9FC'},{fg:'#BE185D',bg:'#FBE7F0'}];
 function personRow(j,lock,col){
   const canDel=!lock&&j.estado==='enviado'&&j.enviado_parte===(BG?'bg':'alas');
@@ -1212,11 +1230,13 @@ function personRow(j,lock,col){
     :canEd?`<button class="ed" type="button" data-act="edit" data-id="${j.id}" title="Editar control" aria-label="Editar control de ${esc(j.nombre)}">${ICO.edit}</button>`:'';
   const t=turno(j.turno),ctl=ctlCell(j,lock),conf=confCell(j,lock),done=j.estado!=='enviado';
   return `<tr class="trow${done?' done':''}" data-pid="${j.persona_id}" data-jid="${j.id}" data-tk="${esc(j.turno)}" style="--rc:${col.fg}">
-    <td class="c-name"><div class="c-nm"><span class="av">${esc(ini(j.nombre))}</span><div class="pc-id"><b title="${esc(j.nombre)}">${esc(j.nombre)}</b><small class="ci-s">C.I. ${esc(ciF(j.cedula))}</small></div></div></td>
+    <td class="c-name"><div class="c-nm"><span class="av">${esc(ini(j.nombre))}</span><div class="pc-id"><b data-tip="${esc(j.nombre+' · enviado por '+(j.enviado_por||'')+' ('+(j.enviado_parte==='bg'?'BG':'ALAS')+') · '+cuando(j.enviado_at))}">${esc(j.nombre)}</b></div></div></td>
     <td class="c-area"><span class="achip" style="--cf:${col.fg};--cb:${col.bg}"><i></i>${esc(t.nombre)}</span></td>
-    <td class="c-es">${estadoCell(j)}</td>
-    <td class="c-ori">${pcOrigin(j)}</td>
+    <td class="c-ci">${esc(ciF(j.cedula))}</td>
     <td class="c-ctl">${ctl}</td>
+    <td class="c-pg">${pagaCell(j)}</td>
+    <td class="c-ob">${notaCell(j)}</td>
+    <td class="c-ec">${ctrlEstCell(j)}</td>
     <td class="c-conf">${conf}</td>
     <td class="c-act">${corner}</td></tr>`;
 }
