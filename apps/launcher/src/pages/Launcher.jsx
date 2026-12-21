@@ -54,6 +54,7 @@ function useIsMobile(breakpoint = 820) {
 }
 
 const orderKey = (userId) => `alas.hub.order.${userId}`
+// Misma clave que borra signOut() en lib/AuthContext.jsx al cerrar sesión.
 const workspaceSessionKey = (userId) => `alas.workspace.tabs.${userId}`
 
 function loadWorkspaceSession(userId) {
@@ -894,13 +895,14 @@ export default function Launcher() {
   }, [restoredTabsCount, kickIndicator, reduceMotion])
 
   useEffect(() => {
-    if (!tabsRestoredRef.current || !profile?.id) return
+    // Saliendo de la sesión no se guarda nada: signOut() borra las pestañas.
+    if (!tabsRestoredRef.current || !profile?.id || isExiting) return
     const activeTab = workspaceTabs.find((tab) => tab.id === activeWorkspaceTab)
     saveWorkspaceSession(profile.id, {
       keys: workspaceTabs.map((tab) => tab.moduleKey),
       active: activeTab?.moduleKey || 'home',
     })
-  }, [workspaceTabs, activeWorkspaceTab, profile?.id])
+  }, [workspaceTabs, activeWorkspaceTab, profile?.id, isExiting])
 
   // Una pestaña dormida se despierta al activarla.
   useEffect(() => {

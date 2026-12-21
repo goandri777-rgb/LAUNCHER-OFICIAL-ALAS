@@ -123,10 +123,16 @@ export function AuthProvider({ children }) {
   }
 
   const signOut = async () => {
+    // Cerrar sesión cierra también las pestañas de módulos: al volver a entrar
+    // el launcher arranca solo con Inicio. (Si la sesión vence sola, se conservan.)
+    const tabsKey = profile?.id ? `alas.workspace.tabs.${profile.id}` : null
+    const dropTabs = () => { try { if (tabsKey) localStorage.removeItem(tabsKey) } catch (_) {} }
+    dropTabs()
     try { if (bcRef.current) bcRef.current.postMessage('logout') } catch (_) {}
     // Revoca la sesión en el servidor antes de borrar el token local.
     try { await api('/auth/logout', { method: 'POST' }) } catch (_) {}
     dropSession()
+    dropTabs() // por si una pestaña terminó de cargar mientras se cerraba la sesión
   }
 
   // El propio usuario cambia su contraseña; el servidor cierra sus otras sesiones.
