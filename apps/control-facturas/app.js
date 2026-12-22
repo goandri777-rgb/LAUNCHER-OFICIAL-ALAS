@@ -755,6 +755,15 @@
     } });
   }
   function go(v) {
+    /* ALAS Motion Kit: se pinta en el acto (sin las entradas propias, para no
+       animar dos veces) y el apartado entra desde el lado del botón tocado. */
+    if (window.ALASVista && currentView !== v) {
+      var orden = [], prev = currentView;
+      qa('[data-nav]').forEach(function (b) { if (orden.indexOf(b.dataset.nav) < 0) orden.push(b.dataset.nav); });
+      sinEntrada(function () { goNow(v); });
+      window.ALASVista.entrar(q('#stage #' + v) || q('#stage .tbd') || q('#stage'), { dir: window.ALASVista.dir(orden, prev, v) });
+      return;
+    }
     if (currentView !== v && window.gsap && q('#stage .tbd') && !go._t) { go._t = 1; transicion(function () { go._t = 0; goNow(v); }); return; }
     goNow(v);
   }

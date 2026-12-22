@@ -4082,14 +4082,25 @@
     });
   }
   function ir(v) {
-    var cambio = VIEW !== v;
+    var cambio = VIEW !== v, _vPrev = VIEW;
     if (VIEW === 'detalle' && v !== 'detalle') { DET.marca = null; DET.solo = null; }
     // Al volver a Zonas desde otro apartado: arranca limpia (país completo, sin selección ni vista especial)
     if (v === 'zonas' && cambio) { ZN.deps = []; ZN.dist = null; ZN._pendDist = null; ZN.abierto = null; ZN.sel = null; ZN.lente = 'red'; ZN.orden = 'faltan'; ZN.dtab = 'dist'; }
     VIEW = v; setNav(v);
     var body = q('#otBody');
     if (!body) { renderShell(); return; }
-    if (!GS || !cambio) { renderPagina(true); return; }
+    if (!cambio) { renderPagina(true); return; }
+    /* ALAS Motion Kit: se pinta en el acto y el apartado entra desde el lado del
+       botón tocado (orden del menú), con sus bloques en cascada. */
+    if (window.ALASVista) {
+      var orden = [], prev = _vPrev;
+      qa('[data-nav]').forEach(function (b) { if (orden.indexOf(b.dataset.nav) < 0) orden.push(b.dataset.nav); });
+      q('#stage').scrollTop = 0;
+      renderPagina(true);
+      window.ALASVista.entrar(body, { dir: window.ALASVista.dir(orden, prev, v) });
+      return;
+    }
+    if (!GS) { renderPagina(true); return; }
     gsap.killTweensOf(body);
     gsap.to(body, { opacity: 0, y: 8, duration: .18, ease: 'power2.in', onComplete: function () {
       q('#stage').scrollTop = 0;
