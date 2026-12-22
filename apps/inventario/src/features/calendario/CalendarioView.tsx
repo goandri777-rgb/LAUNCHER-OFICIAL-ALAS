@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import gsap from 'gsap';
 import {
   DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor,
@@ -10,7 +11,7 @@ import {
 } from '@dnd-kit/sortable';
 import {
   ChevronLeft, ChevronRight, Plus, CalendarDays, Warehouse, X, ListTodo, Search,
-  User, Users, ChevronDown, CalendarX2, LogOut, AlertTriangle, RefreshCw, Lock, CircleHelp,
+  User, Users, ChevronDown, CalendarX2, LogOut, AlertTriangle, RefreshCw, Lock, CircleHelp, MousePointerClick,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useMediaQuery, TOUCH_QUERY } from '@/lib/useMediaQuery';
@@ -30,7 +31,7 @@ import { CalendarLoader } from './CalendarLoader';
 import { estadoKey, DEPOSITOS, SECTORES_FABRICA, tieneSectores, type Tarea } from './types';
 import { soloCalendario } from '@/lib/vista';
 import {
-  BAR, CHIP, DEP_CORTO, DEP_ICON, SECTOR_ICON, ESTADO_LABEL, DIAS, DIAS_CORTO, MESES,
+  BAR, CHIP, DEP_CORTO, DEP_ICON, SECTOR_ICON, ESTADO_LABEL, DIAS, DIAS_CORTO, MESES, EST_ICON, EST_SOFT, EST_TEXT,
   diaRelativo, diaSiguiente, fmtDiaNombre, fmtDiaTitulo, isoOf, norm, reduceMotion, todayISO, type EstadoKey,
 } from './estados';
 
@@ -125,6 +126,8 @@ export function CalendarioView() {
   const [fResp, setFResp] = useState('');
   const [fSearch, setFSearch] = useState('');
   const [dragging, setDragging] = useState<Tarea | null>(null);
+  // Tooltip del día (escritorio): resumen al pasar el mouse por una celda con tareas.
+  const [tip, setTip] = useState<{ iso: string; rect: DOMRect } | null>(null);
   const [overDay, setOverDay] = useState<string | null>(null);
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -520,6 +523,7 @@ export function CalendarioView() {
     const raw = String(e.active.id);
     const id = Number(raw.startsWith(CHIP_PREFIX) ? raw.slice(CHIP_PREFIX.length) : raw);
     setDragging(tareas.find((t) => t.id === id) ?? null);
+    setTip(null);
   }
 
   function onDragEnd(e: DragEndEvent) {
@@ -686,6 +690,7 @@ export function CalendarioView() {
                       tasks={byDate.get(iso) ?? EMPTY_TAREAS}
                       dragging={!!dragging}
                       onToggle={toggleDay}
+                      onHover={setTip}
                     />
                   );
                 })}
@@ -912,6 +917,8 @@ export function CalendarioView() {
         </DragOverlay>
       </DndContext>
 
+      {tip && !isTouch && <DayTooltip iso={tip.iso} rect={tip.rect} tasks={byDate.get(tip.iso) ?? []} />}
+
       {/* FAB: la única forma de crear en móvil, por eso va bien separado del nav.
           Al bajar por la lista se achica a un círculo para no tapar tarjetas;
           al subir vuelve a mostrar el texto. Crea la tarea en el día elegido. */}
@@ -959,11 +966,12 @@ export function CalendarioView() {
 /** Celda del mes: solo elige el día (las tareas se manejan en el panel) y es
  *  zona donde se puede soltar una tarea del panel para reprogramarla. */
 const DayCell = memo(function DayCell({
-  iso, day, inMonth, isToday, isSelected, isOver, weekend, tasks, dragging, onToggle,
+  iso, day, inMonth, isToday, isSelected, isOver, weekend, tasks, dragging, onToggle, onHover,
 }: {
   iso: string; day: number; inMonth: boolean; isToday: boolean; isSelected: boolean; isOver: boolean;
   weekend: boolean; tasks: Tarea[]; dragging: boolean;
   onToggle: (iso: string) => void;
+  onHover: (v: { iso: string; rect: DOMRect } | null) => void;
 }) {
   const { setNodeRef } = useDroppable({ id: `${DAY_PREFIX}${iso}` });
   const shown = tasks.slice(0, 3);
@@ -976,6 +984,8 @@ const DayCell = memo(function DayCell({
       tabIndex={0}
       onClick={() => onToggle(iso)}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle(iso); } }}
+      onMouseEnter={(e) => { if (tasks.length && !dragging) onHover({ iso, rect: e.currentTarget.getBoundingClientRect() }); }}
+      onMouseLeave={() => onHover(null)}
       aria-pressed={isSelected}
       aria-label={`Día ${day}, ${tasks.length} tarea${tasks.length === 1 ? '' : 's'}`}
       className={cn(
@@ -1208,5 +1218,130 @@ function RespFilter({ value, options, onChange }: { value: string; options: stri
         ))}
       </Popover>
     </>
+  );
+}
+
+/** Colores de la barra de avance sobre el encabezado azul. */
+const TIP_BAR: Record<EstadoKey, string> = { hecho: 'bg-emerald-400', en_curso: 'bg-sky-300', pendiente: 'bg-amber-300' };
+const TIP_LEYENDA: Record<EstadoKey, [string, string]> = {
+  pendiente: ['pendiente', 'pendientes'], en_curso: ['en curso', 'en curso'], hecho: ['hecha', 'hechas'],
+};
+
+/**
+ * Tooltip del día (escritorio): fecha legible, avance del día por estado y las
+ * tareas con título completo (hasta 2 líneas) y responsable. Se ubica
+ * arriba o abajo según el lugar que haya, midiendo su alto real.
+ */
+function DayTooltip({ iso, rect, tasks }: { iso: string; rect: DOMRect; tasks: Tarea[] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number; below: boolean; arrow: number } | null>(null);
+  const W = 312;
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const h = el.offsetHeight;
+    const left = Math.max(8, Math.min(rect.left + rect.width / 2 - W / 2, window.innerWidth - W - 8));
+    const spaceAbove = rect.top - 14;
+    const spaceBelow = window.innerHeight - rect.bottom - 14;
+    const below = spaceAbove < h && spaceBelow > spaceAbove;
+    const raw = below ? rect.bottom + 10 : rect.top - h - 10;
+    const top = Math.max(8, Math.min(raw, window.innerHeight - h - 8));
+    const arrow = Math.max(18, Math.min(rect.left + rect.width / 2 - left, W - 18));
+    setPos({ left, top, below, arrow });
+    if (!reduceMotion()) {
+      gsap.fromTo(el, { opacity: 0, y: below ? -6 : 6, scale: 0.97 }, { opacity: 1, y: 0, scale: 1, duration: 0.22, ease: 'power3.out' });
+    }
+  }, [iso, rect, tasks.length]);
+
+  const total = tasks.length;
+  const shown = tasks.slice(0, 5);
+  const more = total - shown.length;
+  const counts = tasks.reduce((a, t) => { const k = estadoKey(t.estado); a[k] = (a[k] ?? 0) + 1; return a; }, {} as Partial<Record<EstadoKey, number>>);
+  const rel = diaRelativo(iso);
+  const orden: EstadoKey[] = ['hecho', 'en_curso', 'pendiente'];
+
+  return createPortal(
+    <div
+      ref={ref}
+      role="tooltip"
+      style={{
+        position: 'fixed', left: pos?.left ?? 0, top: pos?.top ?? 0, width: W, zIndex: 2147483000, pointerEvents: 'none',
+        visibility: pos ? 'visible' : 'hidden',
+        transformOrigin: pos ? `${pos.arrow}px ${pos.below ? '0%' : '100%'}` : 'center',
+      }}
+      className="rounded-2xl border border-border bg-surface shadow-[0_22px_50px_-12px_rgba(15,36,64,0.35),0_4px_12px_rgba(15,36,64,0.08)]"
+    >
+      {/* Flecha hacia el día */}
+      {pos && (
+        <span
+          aria-hidden
+          style={{ left: pos.arrow - 6, ...(pos.below ? { top: -6 } : { bottom: -6 }) }}
+          className={cn(
+            'absolute h-3 w-3 rotate-45 rounded-[3px]',
+            pos.below ? 'bg-[#1478b8]' : 'border-b border-r border-border bg-surface-2',
+          )}
+        />
+      )}
+
+      <div className="relative overflow-hidden rounded-2xl">
+        {/* Encabezado: día y avance */}
+        <div className="bg-gradient-to-br from-[#1478b8] to-brand px-4 pb-3 pt-3 text-white">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              {rel && <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/65">{rel}</div>}
+              <div className="text-[14px] font-extrabold leading-tight">{fmtDiaTitulo(iso)}</div>
+            </div>
+            <div className="shrink-0 text-right">
+              <div className="text-xl font-extrabold leading-none tabular-nums">{total}</div>
+              <div className="mt-0.5 text-[10px] font-semibold text-white/70">{total === 1 ? 'tarea' : 'tareas'}</div>
+            </div>
+          </div>
+          <div className="mt-2.5 flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-white/20">
+            {orden.map((k) => (counts[k] ? (
+              <span key={k} style={{ width: `${((counts[k] ?? 0) / total) * 100}%` }} className={cn('h-full first:rounded-l-full last:rounded-r-full', TIP_BAR[k])} />
+            ) : null))}
+          </div>
+          <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[10.5px] font-semibold text-white/85">
+            {(['pendiente', 'en_curso', 'hecho'] as EstadoKey[]).filter((k) => counts[k]).map((k) => (
+              <span key={k} className="inline-flex items-center gap-1">
+                <span className={cn('h-1.5 w-1.5 rounded-full', TIP_BAR[k])} />
+                {counts[k]} {TIP_LEYENDA[k][(counts[k] ?? 0) === 1 ? 0 : 1]}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {/* Tareas */}
+        <ul className="divide-y divide-border/70 px-1.5 py-1">
+          {shown.map((t) => {
+            const k = estadoKey(t.estado);
+            const Icon = EST_ICON[k];
+            return (
+              <li key={t.id} className="flex items-start gap-2.5 px-2 py-2">
+                <span className={cn('mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg ring-1', EST_SOFT[k])}>
+                  <Icon className={cn('h-3.5 w-3.5', EST_TEXT[k])} strokeWidth={2.4} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className={cn('line-clamp-2 text-[12.5px] font-bold leading-snug text-ink', k === 'hecho' && 'text-ink-3 line-through decoration-ink-3/40')}>
+                    {t.titulo}
+                  </div>
+                  <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[10.5px] font-medium text-ink-3">
+                    <User className="h-3 w-3 shrink-0" />
+                    {t.responsable ? <span className="truncate">{t.responsable}</span> : <span className="italic">Sin responsable</span>}
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+
+        <div className="flex items-center justify-between gap-2 border-t border-border bg-surface-2 px-3.5 py-2 text-[10.5px] font-semibold text-ink-3">
+          <span className="truncate">{more > 0 ? `+${more} tarea${more === 1 ? '' : 's'} más` : `${counts.hecho ?? 0} de ${total} hecha${total === 1 ? '' : 's'}`}</span>
+          <span className="inline-flex shrink-0 items-center gap-1 text-brand"><MousePointerClick className="h-3 w-3" />Clic para ver el día</span>
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }
