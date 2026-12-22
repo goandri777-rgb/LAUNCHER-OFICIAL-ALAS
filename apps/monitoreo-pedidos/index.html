@@ -2832,12 +2832,27 @@ $('#file').onchange = async e => {
 
 
 /* ================== inicio ================== */
+/* Dentro del launcher, la carga inicial no muestra su propia tarjeta: se le
+   avisa al launcher ('alas-module:loader', mismo aviso que alas-loader.js) y
+   su pantalla de apertura (el círculo con el logo) sigue a la vista con el
+   texto del avance hasta que los datos están listos. Abierto suelto, sin
+   launcher, se usa la tarjeta de siempre. */
+const MP_EN_LAUNCHER = window.parent !== window;
+function mpAvisarLauncher(state, message) {
+  if (!MP_EN_LAUNCHER) return;
+  try { window.parent.postMessage({ type: 'alas-module:loader', state, message: String(message || '').slice(0, 120) }, '*'); } catch (e) { /* sin padre */ }
+}
+mpAvisarLauncher('shown', 'Cargando pedidos…');
+window.addEventListener('pagehide', () => mpAvisarLauncher('hidden'));
 (async function init() {
   try {
     const localDecisions = DEC;
     const localProduction = PRODD;
     const localHolidays = HOLL;
-    const { model, state } = await window.AlasMpApi.loadStartup(msg => { $('#loadMsg').textContent = msg; $('#load').classList.add('on'); });
+    const { model, state } = await window.AlasMpApi.loadStartup(msg => {
+      $('#loadMsg').textContent = msg;
+      if (MP_EN_LAUNCHER) mpAvisarLauncher('shown', msg); else $('#load').classList.add('on');
+    });
     $('#load').classList.remove('on');
     if (model) M = model;
     const remoteDecisions = state.decisions || {};
@@ -2849,9 +2864,11 @@ $('#file').onchange = async e => {
     HOLL = state.holidays && state.holidays.length ? state.holidays : localHolidays;
     setHol();
     renderAll();
+    mpAvisarLauncher('hidden');
   } catch (error) {
     $('#load').classList.remove('on');
     renderAll();
+    mpAvisarLauncher('hidden');
     toast(error.message || 'No se pudo conectar con Cloudflare D1.', 8000);
   }
 })();
