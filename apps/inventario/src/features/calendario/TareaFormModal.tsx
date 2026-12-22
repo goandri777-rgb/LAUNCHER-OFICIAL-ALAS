@@ -10,9 +10,9 @@ import { toast } from '@/components/ui/toast';
 import { useSession } from '@/store/session';
 import { cn } from '@/lib/utils';
 import { createTarea, updateTarea, deleteTarea } from './calendarioApi';
-import { DEPOSITOS, type Tarea } from './types';
+import { DEPOSITOS, SECTORES_FABRICA, tieneSectores, type Tarea } from './types';
 import { TAREA_TIPOS, TIPO_ICONS } from './tipos';
-import { DEP_CORTO, DEP_ICON, ESTADO_KEYS, ESTADO_LABEL, EST_ICON, SOLID, todayISO, reduceMotion, type EstadoKey } from './estados';
+import { DEP_CORTO, DEP_ICON, SECTOR_ICON, ESTADO_KEYS, ESTADO_LABEL, EST_ICON, SOLID, todayISO, reduceMotion, type EstadoKey } from './estados';
 
 
 interface Props {
@@ -20,12 +20,13 @@ interface Props {
   tarea: Tarea | null;         // null = nueva
   defaultFecha: string;        // YYYY-MM-DD para nueva
   defaultDeposito: string;     // depósito seleccionado
+  defaultSector?: string;      // sector de Fábrica elegido en el sub-filtro ('' = ninguno)
   almacenes?: readonly string[];        // almacenes habilitados para el usuario
   onClose: () => void;
   onSaved: () => void;
 }
 
-export function TareaFormModal({ open, tarea, defaultFecha, defaultDeposito, almacenes = DEPOSITOS, onClose, onSaved }: Props) {
+export function TareaFormModal({ open, tarea, defaultFecha, defaultDeposito, defaultSector = '', almacenes = DEPOSITOS, onClose, onSaved }: Props) {
   const { user } = useSession();
   const [titulo, setTitulo] = useState('');
   const [fecha, setFecha] = useState(defaultFecha);
@@ -34,6 +35,8 @@ export function TareaFormModal({ open, tarea, defaultFecha, defaultDeposito, alm
   const [hora, setHora] = useState('');
   const [responsable, setResponsable] = useState('');
   const [deposito, setDeposito] = useState(defaultDeposito);
+  const [sector, setSector] = useState(defaultSector);
+  const conSectores = tieneSectores(deposito);
   const [estado, setEstado] = useState('Pendiente');
   const [descripcion, setDescripcion] = useState('');
   const [saving, setSaving] = useState(false);
@@ -45,22 +48,23 @@ export function TareaFormModal({ open, tarea, defaultFecha, defaultDeposito, alm
     setConfirmDelete(false);
     if (tarea) {
       setTitulo(tarea.titulo); setFecha(tarea.fecha); setHora(tarea.hora ?? '');
-      setResponsable(tarea.responsable ?? ''); setDeposito(tarea.deposito ?? defaultDeposito);
+      setResponsable(tarea.responsable ?? ''); setDeposito(tarea.deposito ?? defaultDeposito); setSector(tarea.sector ?? '');
       setEstado(tarea.estado); setDescripcion(tarea.descripcion ?? '');
     } else {
       setTitulo(''); setFecha(defaultFecha || todayISO()); setHora(''); setResponsable('');
-      setDeposito(defaultDeposito); setEstado('Pendiente'); setDescripcion('');
+      setDeposito(defaultDeposito); setSector(defaultSector); setEstado('Pendiente'); setDescripcion('');
     }
-  }, [open, tarea, defaultFecha, defaultDeposito]);
+  }, [open, tarea, defaultFecha, defaultDeposito, defaultSector]);
 
   async function save() {
     if (!titulo.trim()) { toast('Elegí el tipo de tarea.', 'err'); return; }
     if (titulo.trim().toUpperCase() === 'OTROS' && !descripcion.trim()) { toast('Con OTROS, contá en la descripción qué hay que hacer.', 'err'); return; }
     if (!fecha) { toast('Elegí una fecha.', 'err'); return; }
+    if (conSectores && !sector) { toast('Elegí el sector de Fábrica.', 'err'); return; }
     setSaving(true);
     const payload = {
       titulo: titulo.trim(), fecha, hora: hora || null, responsable: responsable.trim() || null,
-      deposito: deposito || null, estado, descripcion: descripcion.trim() || null, usuario: user.nombre,
+      deposito: deposito || null, sector: conSectores ? sector || null : null, estado, descripcion: descripcion.trim() || null, usuario: user.nombre,
     };
     try {
       if (tarea) { await updateTarea(tarea.id, payload); toast('Tarea actualizada.', 'ok'); }
@@ -176,6 +180,12 @@ export function TareaFormModal({ open, tarea, defaultFecha, defaultDeposito, alm
           </Field>
         )}
 
+        {tarea && conSectores && (
+          <Field label="Sector de Fábrica *">
+            <SectorButtons value={sector} onChange={setSector} />
+          </Field>
+        )}
+
 
         {/* Nueva tarea: el almacén sale de la pestaña elegida y arranca pendiente. */}
         {!tarea && (
@@ -183,6 +193,12 @@ export function TareaFormModal({ open, tarea, defaultFecha, defaultDeposito, alm
             <InfoDato icon={DepositoIcon} label="Almacén" value={deposito} />
             <InfoDato icon={EST_ICON.pendiente} label="Estado inicial" value="Pendiente" />
           </div>
+        )}
+
+        {!tarea && conSectores && (
+          <Field label="Sector de Fábrica *">
+            <SectorButtons value={sector} onChange={setSector} />
+          </Field>
         )}
         </aside>
 
@@ -338,6 +354,35 @@ function DepositoButtons({ value, onChange, opciones = DEPOSITOS }: { value: str
           >
             <Icon className={cn('h-3.5 w-3.5 shrink-0', on ? 'text-white' : 'text-brand')} strokeWidth={2.2} />
             <span className="truncate">{DEP_CORTO[d] ?? d}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Sectores de Fábrica en cuadrícula de dos columnas (el último ocupa las dos). */
+function SectorButtons({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-surface p-1" role="radiogroup" aria-label="Sector de Fábrica">
+      {SECTORES_FABRICA.map((x, i) => {
+        const on = x === value;
+        const Icon = SECTOR_ICON[x] ?? Tag;
+        return (
+          <button
+            key={x}
+            type="button"
+            onClick={() => onChange(x)}
+            role="radio"
+            aria-checked={on}
+            className={cn(
+              'flex min-h-[40px] min-w-0 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-bold transition-colors duration-150 active:scale-[0.97]',
+              i === SECTORES_FABRICA.length - 1 && SECTORES_FABRICA.length % 2 === 1 && 'col-span-2',
+              on ? 'bg-gradient-to-br from-[#1478b8] to-brand text-white shadow-sm' : 'text-ink-2 hover:bg-surface-2',
+            )}
+          >
+            <Icon className={cn('h-3.5 w-3.5 shrink-0', on ? 'text-white' : 'text-brand')} strokeWidth={2.2} />
+            <span className="truncate">{x}</span>
           </button>
         );
       })}

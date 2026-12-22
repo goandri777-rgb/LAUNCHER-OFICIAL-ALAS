@@ -3,7 +3,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { User, GripVertical } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { estadoKey, type Tarea } from './types';
-import { BAR, MESES_CORTO, dateOf } from './estados';
+import { BAR, MESES_CORTO, SECTOR_ICON, dateOf } from './estados';
 import { iconoTipo } from './tipos';
 import { TareaAcciones } from './TareaAcciones';
 import { EstadoPill } from './EstadoPill';
@@ -40,6 +40,7 @@ export function TareaRowDesktop({ tarea, index, showDate, reorderable, onOpen, o
   const enCurso = k === 'en_curso';
   const Tipo = iconoTipo(tarea.titulo);
   const resp = tarea.responsable?.trim() || '';
+  const SectorIcon = tarea.sector ? SECTOR_ICON[tarea.sector] : undefined;
 
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id: tarea.id, disabled: !reorderable });
@@ -134,6 +135,11 @@ export function TareaRowDesktop({ tarea, index, showDate, reorderable, onOpen, o
               <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-dashed border-ink-3/40 text-ink-3"><User className="h-3 w-3" /></span>
               <span className="text-[11.5px] font-medium italic text-ink-3">Sin responsable</span>
             </>
+          )}
+          {tarea.sector && (
+            <span className="ml-1 inline-flex shrink-0 items-center gap-1 rounded-md bg-brand-soft/60 px-1.5 py-0.5 text-[10.5px] font-bold text-brand">
+              {SectorIcon && <SectorIcon className="h-3 w-3" strokeWidth={2.3} />}{tarea.sector}
+            </span>
           )}
         </div>
       </div>

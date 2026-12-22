@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { User, MoreHorizontal, GripVertical, Play } from 'lucide-react';
+import { User, MoreHorizontal, GripVertical, Play, Layers } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { estadoKey, type Tarea } from './types';
 import {
@@ -210,6 +210,9 @@ export function TareaCardMobile({ tarea, index, showDate, reorderable, onOpen, o
             )}
             {tarea.responsable && (
               <Meta><User className="h-3 w-3 shrink-0" />{tarea.responsable}</Meta>
+            )}
+            {tarea.sector && (
+              <Meta><Layers className="h-3 w-3 shrink-0" />{tarea.sector}</Meta>
             )}
           </div>
 

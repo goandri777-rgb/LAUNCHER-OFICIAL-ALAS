@@ -1,4 +1,4 @@
-import { Clock, Loader, CheckCircle2, Warehouse, Factory, Building2, type LucideIcon } from 'lucide-react';
+import { Clock, Loader, CheckCircle2, Warehouse, Factory, Building2, Anvil, MessageSquareWarning, Moon, type LucideIcon } from 'lucide-react';
 
 /**
  * Tokens visuales compartidos del Calendario. Antes vivían duplicados dentro de
@@ -81,6 +81,15 @@ export const DEP_CORTO: Record<string, string> = {
   'Depósito Central': 'Central',
   'Fábrica': 'Fábrica',
   'Depósito Luque Sanber': 'Luque Sanber',
+};
+
+/** Ícono de cada sector de Fábrica. */
+export const SECTOR_ICON: Record<string, LucideIcon> = {
+  'Depósito': Warehouse,
+  'Fábrica': Factory,
+  'Metalúrgica': Anvil,
+  'Reclamos': MessageSquareWarning,
+  'Trabajo nocturno': Moon,
 };
 
 export const MESES = [

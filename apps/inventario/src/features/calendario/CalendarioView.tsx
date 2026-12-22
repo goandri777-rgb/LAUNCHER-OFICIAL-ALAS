@@ -11,7 +11,7 @@ import {
 } from '@dnd-kit/sortable';
 import {
   ChevronLeft, ChevronRight, Plus, CalendarDays, Warehouse, X, ListTodo, Search,
-  User, Users, ChevronDown, CalendarX2, LogOut, AlertTriangle, RefreshCw, Lock, MousePointerClick,
+  User, Users, ChevronDown, CalendarX2, LogOut, AlertTriangle, RefreshCw, Lock, MousePointerClick, LayoutGrid, CircleHelp,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useMediaQuery, TOUCH_QUERY } from '@/lib/useMediaQuery';
@@ -25,10 +25,10 @@ import { TareaCardMobile } from './TareaCardMobile';
 import { TareaRowDesktop } from './TareaRowDesktop';
 import { TareaActionSheet } from './TareaActionSheet';
 import { CalendarLoader } from './CalendarLoader';
-import { estadoKey, DEPOSITOS, type Tarea } from './types';
+import { estadoKey, DEPOSITOS, SECTORES_FABRICA, tieneSectores, type Tarea } from './types';
 import { soloCalendario } from '@/lib/vista';
 import {
-  BAR, CHIP, DEP_CORTO, DEP_ICON, ESTADO_LABEL, DIAS, DIAS_CORTO, MESES, EST_ICON, EST_SOFT, EST_TEXT,
+  BAR, CHIP, DEP_CORTO, DEP_ICON, SECTOR_ICON, ESTADO_LABEL, DIAS, DIAS_CORTO, MESES, EST_ICON, EST_SOFT, EST_TEXT,
   diaRelativo, diaSiguiente, fmtDiaNombre, fmtDiaTitulo, isoOf, norm, reduceMotion, todayISO, type EstadoKey,
 } from './estados';
 
@@ -66,12 +66,58 @@ function guardarCache(key: string, rows: Tarea[]) {
 /** Mismo array para los días sin tareas: no rompe el memo de DayCell. */
 const EMPTY_TAREAS: Tarea[] = [];
 
+/** Sub-filtro de sectores dentro de Fábrica. "Sin sector" aparece solo si hay
+ *  tareas viejas sin sector, para poder encontrarlas y asignarles uno. */
+function SectorFilter({ value, counts, onChange }: { value: string; counts: Record<string, number>; onChange: (v: string) => void }) {
+  const items: { k: string; label: string; icon: typeof LayoutGrid }[] = [
+    { k: 'all', label: 'Todos', icon: LayoutGrid },
+    ...SECTORES_FABRICA.map((x) => ({ k: x, label: x, icon: SECTOR_ICON[x] ?? Warehouse })),
+    ...((counts[''] ?? 0) > 0 ? [{ k: '', label: 'Sin sector', icon: CircleHelp }] : []),
+  ];
+  return (
+    <nav className="sector-seg shrink-0" aria-label="Sector de Fábrica">
+      <div className="-mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-0.5 no-scrollbar md:justify-center">
+        <span className="hidden shrink-0 text-[10px] font-extrabold uppercase tracking-[0.14em] text-ink-3 md:inline">Sector</span>
+        {items.map(({ k, label, icon: Icon }) => {
+          const on = value === k;
+          const n = counts[k] ?? 0;
+          return (
+            <button
+              key={k || 'sin'}
+              type="button"
+              onClick={() => onChange(k)}
+              aria-pressed={on}
+              className={cn(
+                'inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors active:scale-[0.97]',
+                on
+                  ? 'border-brand bg-gradient-to-br from-[#1478b8] to-brand text-white shadow-[0_4px_12px_rgba(20,120,184,0.25)]'
+                  : k === '' ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-border bg-surface text-ink-2 hover:bg-surface-2',
+              )}
+            >
+              <Icon className={cn('h-3.5 w-3.5 shrink-0', on ? 'text-white' : k === '' ? 'text-amber-600' : 'text-brand')} strokeWidth={2.3} />
+              {label}
+              <span className={cn(
+                'grid h-5 min-w-[20px] place-items-center rounded-full px-1 text-[10px] font-extrabold tabular-nums',
+                on ? 'bg-white/20 text-white' : 'bg-surface-3 text-ink-3',
+              )}>{n}</span>
+            </button>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}
+
 export function CalendarioView() {
   const { user, signOut } = useSession();
   const isTouch = useMediaQuery(TOUCH_QUERY);
 
   const [cursor, setCursor] = useState(() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() }; });
   const [deposito, setDeposito] = useState<string>(DEPOSITOS[0]);
+  // Sub-filtro de Fábrica: 'all' = todos los sectores, '' = tareas sin sector.
+  const [sector, setSector] = useState<string>('all');
+  const conSectores = tieneSectores(deposito);
+  useEffect(() => { setSector('all'); }, [deposito]);
   // Almacenes que este usuario puede usar (Permisos del panel admin).
   const [almacenes, setAlmacenes] = useState<readonly string[]>(DEPOSITOS);
   useEffect(() => {
@@ -192,7 +238,25 @@ export function CalendarioView() {
     setFResp('');
   }, [cursor, deposito]);
 
-  const depTareas = useMemo(() => tareas.filter((t) => t.deposito === deposito), [tareas, deposito]);
+  const almTareas = useMemo(() => tareas.filter((t) => t.deposito === deposito), [tareas, deposito]);
+  const sectorCounts = useMemo(() => {
+    const c: Record<string, number> = { all: almTareas.length, '': 0 };
+    SECTORES_FABRICA.forEach((x) => { c[x] = 0; });
+    almTareas.forEach((t) => {
+      const k = t.sector && t.sector in c ? t.sector : '';
+      c[k] = (c[k] ?? 0) + 1;
+    });
+    return c;
+  }, [almTareas]);
+  const depTareas = useMemo(() => {
+    if (!conSectores || sector === 'all') return almTareas;
+    if (sector === '') return almTareas.filter((t) => !t.sector || !(SECTORES_FABRICA as readonly string[]).includes(t.sector));
+    return almTareas.filter((t) => t.sector === sector);
+  }, [almTareas, conSectores, sector]);
+  // Si ya no quedan tareas sin sector, el chip desaparece: volver a Todos.
+  useEffect(() => { if (sector === '' && (sectorCounts[''] ?? 0) === 0) setSector('all'); }, [sector, sectorCounts]);
+  /** Lo que se muestra como "dónde": Fábrica · Metalúrgica, o el almacén solo. */
+  const lugar = conSectores && sector !== 'all' ? `${DEP_CORTO[deposito] ?? deposito} · ${sector || 'Sin sector'}` : deposito;
   const depCounts = useMemo(() => {
     const c: Record<string, number> = {};
     almacenes.forEach((d) => { c[d] = 0; });
@@ -473,7 +537,7 @@ export function CalendarioView() {
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/65">Organizá tu jornada</p>
             <h1 className="truncate text-lg font-extrabold leading-tight">Calendario de tareas</h1>
             <p className="mt-0.5 truncate text-xs font-semibold text-white/75">
-              {loading ? 'Cargando tareas…' : `${statusCounts.all} tarea${statusCounts.all === 1 ? '' : 's'} en ${DEP_CORTO[deposito] ?? deposito}`}
+              {loading ? 'Cargando tareas…' : `${statusCounts.all} tarea${statusCounts.all === 1 ? '' : 's'} en ${conSectores && sector !== 'all' ? lugar : (DEP_CORTO[deposito] ?? deposito)}`}
             </p>
           </div>
           <UserMenu nombre={user.nombre} onSignOut={signOut} />
@@ -489,7 +553,7 @@ export function CalendarioView() {
         <div className="min-w-0 flex-1 md:flex-none">
           <h1 className="truncate text-base font-extrabold leading-tight text-ink md:text-xl">Calendario de tareas</h1>
           <p className="truncate text-2xs font-semibold text-ink-3">
-            {loading ? 'Cargando…' : `${listTasks.length} tarea${listTasks.length === 1 ? '' : 's'} · ${deposito}`}
+            {loading ? 'Cargando…' : `${listTasks.length} tarea${listTasks.length === 1 ? '' : 's'} · ${lugar}`}
           </p>
         </div>
 
@@ -542,6 +606,10 @@ export function CalendarioView() {
           })}
         </div>
       </section>
+
+      {conSectores && (
+        <SectorFilter value={sector} counts={sectorCounts} onChange={setSector} />
+      )}
 
       {/* Sin esto, faltar una env var se veía igual que funcionar bien: la app
           mostraba 5 tareas inventadas y "Tarea creada" al guardar, pero nada
@@ -655,7 +723,7 @@ export function CalendarioView() {
                   <div className="truncate text-sm font-extrabold text-white">
                     {selectedDay ? <span>{fmtDiaTitulo(selectedDay)}</span> : `Tareas de ${MESES[cursor.m]}`}
                   </div>
-                  <div className="truncate text-2xs font-semibold text-white/70">{listTasks.length} tarea{listTasks.length === 1 ? '' : 's'} · {deposito}</div>
+                  <div className="truncate text-2xs font-semibold text-white/70">{listTasks.length} tarea{listTasks.length === 1 ? '' : 's'} · {lugar}</div>
                 </div>
               </div>
               {selectedDay && (
@@ -735,7 +803,7 @@ export function CalendarioView() {
                 <EmptyList
                   filtered={filtersActive}
                   scope={selectedDay ? 'este día' : 'este mes'}
-                  deposito={deposito}
+                  deposito={lugar}
                   onClear={clearFilters}
                   onNew={() => openNew(selectedDay ?? tISO)}
                 />
@@ -816,6 +884,7 @@ export function CalendarioView() {
         tarea={editing}
         defaultFecha={formFecha}
         defaultDeposito={deposito}
+        defaultSector={conSectores && sector !== 'all' && sector !== '' ? sector : ''}
         almacenes={almacenes}
         onClose={() => setFormOpen(false)}
         onSaved={() => { setFormOpen(false); reload(); }}
