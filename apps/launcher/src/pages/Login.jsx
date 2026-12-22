@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useLocation, Navigate } from 'react-router-dom'
-import { motion, AnimatePresence, useMotionValue, useSpring, useReducedMotion } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
 import { User, Lock, LogIn, LoaderCircle, Plus, ArrowLeft, ArrowRight, X } from 'lucide-react'
 import gsap from 'gsap'
 import { useAuth } from '../lib/AuthContext'
@@ -28,11 +28,21 @@ const pageVariants = {
   exit:    { opacity: 0, y: -12, scale: 0.98, transition: { duration: 0.25, ease: [0.4, 0, 1, 1] } },
 }
 
-// Cambio entre vistas (selector ↔ contraseña ↔ formulario).
+/* Cambio entre vistas (selector ↔ contraseña ↔ formulario). Minimalista: lo
+   que se va solo se apaga; el avatar elegido VIAJA de la grilla al centro
+   (layoutId) mientras la tarjeta se acomoda a su nuevo tamaño (layout), y lo
+   nuevo aparece suave detrás. La envoltura no anima opacidad: apagaría al
+   avatar en pleno viaje. */
+const LAYOUT_T = { duration: 0.55, ease: EASE }
 const viewVariants = {
-  hidden:  { opacity: 0, x: 28 },
-  visible: { opacity: 1, x: 0,  transition: { duration: 0.42, ease: EASE } },
-  exit:    { opacity: 0, x: -28, transition: { duration: 0.2, ease: [0.4, 0, 1, 1] } },
+  hidden:  {},
+  visible: {},
+  exit:    { opacity: 0, transition: { duration: 0.16, ease: [0.4, 0, 1, 1] } },
+}
+// Piezas de la vista nueva: aparecen en orden detrás del avatar.
+const pieza = {
+  hidden:  { opacity: 0, y: 8 },
+  visible: (i = 0) => ({ opacity: 1, y: 0, transition: { duration: 0.45, ease: EASE, delay: 0.2 + i * 0.06 } }),
 }
 
 // Cabecera: logo, saludo, título y subtítulo en cascada.
@@ -44,13 +54,13 @@ const headItem = {
 
 const gridVariants = {
   hidden: {},
-  visible: { transition: { staggerChildren: 0.09, delayChildren: 0.4 } },
+  visible: { transition: { staggerChildren: 0.07, delayChildren: 0.32 } },
 }
 
-// Cada cuenta aparece con un resorte (rebote corto).
+// Cada cuenta aparece suave, sin rebote.
 const cardItemVariants = {
-  hidden:  { opacity: 0, y: 34, scale: 0.8 },
-  visible: { opacity: 1, y: 0, scale: 1, transition: { type: 'spring', stiffness: 260, damping: 19 } },
+  hidden:  { opacity: 0, y: 14 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.55, ease: EASE } },
 }
 
 const roleLabelMap = {
@@ -99,6 +109,12 @@ export default function Login() {
   const [busy,     setBusy]     = useState(false)
   const { saludo, fecha } = useSaludo()
   const cardRef = useRef(null)
+  // La grilla entra en cascada solo la primera vez; al volver de la contraseña
+  // la cuenta elegida regresa volando a su lugar y el resto aparece suave.
+  const primeraVez = useRef(true)
+  const [volverDe, setVolverDe] = useState(null)
+  useEffect(() => { if (showSelectorRef.current) primeraVez.current = false })
+  const showSelectorRef = useRef(false)
 
   const [failedAttempts, setFailedAttempts] = useState(0)
   const [lockoutUntil,   setLockoutUntil]   = useState(null)
@@ -221,28 +237,38 @@ export default function Login() {
   // Decidir qué vista del login mostrar
   const displayedUsers = rememberedUsers
   const showSelector = displayedUsers.length > 0 && !selectedUser && !isAddingNew
+  showSelectorRef.current = showSelector
+  const reentrada = !primeraVez.current
   const isLocked = busy || !!lockoutUntil
 
   return (
     <AuthScene>
       <motion.div
         className="auth-card"
+        layout
         variants={pageVariants}
         initial="hidden"
         animate="visible"
         exit="exit"
+        transition={{ layout: LAYOUT_T }}
         style={{
+          borderRadius: 30,
           maxWidth: showSelector ? 780 : 430,
           padding: showSelector ? 'clamp(30px, 5vw, 52px) clamp(16px, 4.5vw, 48px) clamp(26px, 4vw, 40px)' : 'clamp(30px, 5vw, 44px) clamp(22px, 5vw, 40px)',
         }}
       >
-        <div ref={cardRef}>
-        <AnimatePresence mode="wait" initial={false}>
+        <div ref={cardRef} style={{ position: 'relative' }}>
+        <AnimatePresence mode="popLayout" initial={false}>
 
         {/* ─── CASO A: Selector de cuentas ─── */}
         {showSelector ? (
-          <motion.div key="selector" variants={viewVariants} initial="hidden" animate="visible" exit="exit">
-            <motion.div variants={headVariants} initial="hidden" animate="visible" style={{ textAlign: 'center' }}>
+          <motion.div key="selector" layout="position" variants={viewVariants} initial="hidden" animate="visible" exit="exit">
+            <motion.div
+              variants={headVariants}
+              initial={reentrada ? { opacity: 0 } : 'hidden'}
+              animate={reentrada ? { opacity: 1, transition: { duration: 0.4, ease: EASE, delay: 0.18 } } : 'visible'}
+              style={{ textAlign: 'center' }}
+            >
               <motion.img
                 variants={headItem}
                 src="/logo.png"
@@ -261,30 +287,36 @@ export default function Login() {
               </motion.p>
             </motion.div>
 
-            <motion.div className="acct-grid" variants={gridVariants} initial="hidden" animate="visible">
+            <motion.div className="acct-grid" variants={gridVariants} initial={reentrada ? false : 'hidden'} animate="visible">
               {displayedUsers.map(u => {
                 const nombre = u.full_name || u.username
+                const vuelve = reentrada && volverDe === u.username
                 return (
                   <AccountTile
                     key={u.username}
+                    reentrada={reentrada}
+                    vuelve={vuelve}
                     label={`Entrar como ${nombre}`}
                     onActivate={() => { setSelectedUser(u); setPassword(''); setError('') }}
                     onRemove={(e) => handleRemoveUser(e, u.username)}
                   >
-                    <div className="acct-avatar-wrap">
+                    <motion.div className="acct-avatar-wrap" layoutId={`av-${u.username}`} transition={LAYOUT_T}>
                       <div className="acct-ring" />
                       <div className="acct-avatar"><span className="acct-initial">{inicial(u)}</span></div>
-                    </div>
-                    <div>
+                    </motion.div>
+                    <motion.div
+                      initial={vuelve ? { opacity: 0, y: 6 } : false}
+                      animate={{ opacity: 1, y: 0, transition: { duration: 0.4, ease: EASE, delay: 0.3 } }}
+                    >
                       <p className="acct-name" title={nombre}>{nombre}</p>
                       <span className="acct-role">{roleLabelMap[u.role] || u.role}</span>
-                      <div className="acct-go">Entrar <ArrowRight style={{ width: 13, height: 13 }} /></div>
-                    </div>
+                    </motion.div>
                   </AccountTile>
                 )
               })}
 
               <AccountTile
+                reentrada={reentrada}
                 className="acct-add"
                 label="Agregar otra cuenta"
                 onActivate={() => { setIsAddingNew(true); setUsername(''); setPassword(''); setError('') }}
@@ -303,37 +335,34 @@ export default function Login() {
           /* ─── CASO B: Cuenta elegida, pide solo la contraseña ─── */
           <motion.div
             key={`pw-${selectedUser.username}`}
+            layout="position"
             variants={viewVariants} initial="hidden" animate="visible" exit="exit"
             style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 22 }}
           >
-            <button
+            <motion.button
+              variants={pieza} custom={0}
               type="button"
               className="auth-back"
-              onClick={() => { setSelectedUser(null); setError('') }}
+              onClick={() => { setVolverDe(selectedUser.username); setSelectedUser(null); setError('') }}
               data-tip="Volver al selector" aria-label="Volver al selector"
             >
               <ArrowLeft style={{ width: 18, height: 18 }} />
-            </button>
-            <img src="/logo.png" alt="ALAS" className="auth-logo" style={{ height: 24 }} onError={e => { e.target.style.display = 'none' }} />
+            </motion.button>
+            <motion.img variants={pieza} custom={0} src="/logo.png" alt="ALAS" className="auth-logo" style={{ height: 24 }} onError={e => { e.target.style.display = 'none' }} />
 
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
+              {/* El mismo avatar de la grilla: llega volando (layoutId). */}
               <motion.div
-                className="acct-avatar-wrap"
+                className="acct-avatar-wrap is-elegida"
+                layoutId={`av-${selectedUser.username}`}
+                transition={LAYOUT_T}
                 style={{ width: 104, height: 104 }}
-                initial={{ scale: 0.55, opacity: 0, rotate: -8 }}
-                animate={{ scale: 1, opacity: 1, rotate: 0 }}
-                transition={{ type: 'spring', stiffness: 260, damping: 18, delay: 0.05 }}
               >
-                <div className="acct-ring is-on" style={{ borderRadius: 34 }} />
                 <div className="acct-avatar" style={{ borderRadius: 30, fontSize: 42 }}>
                   <span className="acct-initial">{inicial(selectedUser)}</span>
                 </div>
               </motion.div>
-              <motion.div
-                style={{ textAlign: 'center' }}
-                initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.4, ease: EASE, delay: 0.15 }}
-              >
+              <motion.div variants={pieza} custom={1} style={{ textAlign: 'center' }}>
                 <p style={{ fontSize: 13, color: T.text3, margin: '0 0 2px', fontWeight: 600 }}>{saludo},</p>
                 <h2 style={{
                   fontFamily: '"Sora", system-ui, sans-serif',
@@ -348,8 +377,7 @@ export default function Login() {
             <motion.form
               onSubmit={handleSelectedUserSubmit}
               style={{ display: 'flex', flexDirection: 'column', gap: 14, width: '100%' }}
-              initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, ease: EASE, delay: 0.22 }}
+              variants={pieza} custom={2}
             >
               <LoginField icon={Lock} type="password" placeholder="Contraseña" value={password} onChange={setPassword} autoFocus />
               <ErrorLine lockoutUntil={lockoutUntil} lockoutSeconds={lockoutSeconds} error={error} />
@@ -362,7 +390,11 @@ export default function Login() {
           </motion.div>
         ) : (
           /* ─── CASO C: Login completo (usuario + contraseña) ─── */
-          <motion.div key="form" variants={viewVariants} initial="hidden" animate="visible" exit="exit">
+          <motion.div
+            key="form" layout="position" exit="exit" variants={viewVariants}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0, transition: { duration: 0.45, ease: EASE, delay: 0.16 } }}
+          >
             {displayedUsers.length > 0 && (
               <button
                 type="button"
@@ -446,35 +478,19 @@ function ErrorLine({ lockoutUntil, lockoutSeconds, error }) {
 }
 
 /**
- * Tarjeta de cuenta con inclinación 3D que sigue al mouse (resorte). Solo con
- * mouse y sin "reducir movimiento"; en pantallas táctiles queda plana.
- * El botón de olvidar va AL LADO del botón principal, no adentro (un botón
- * dentro de otro es HTML inválido y el clic se confundía).
+ * Tarjeta de cuenta minimalista: al pasar el mouse el avatar sube apenas, se
+ * dibuja un anillo fino separado por un aire blanco y las otras cuentas se
+ * atenúan (CSS). El botón de olvidar va AL LADO del principal, no adentro (un
+ * botón dentro de otro es HTML inválido y el clic se confundía).
+ * reentrada: volviendo de la contraseña; vuelve: es la cuenta que regresa
+ * volando (su tarjeta no se apaga, para no apagar al avatar en el viaje).
  */
-function AccountTile({ children, className = '', label, onActivate, onRemove }) {
-  const reduce = useReducedMotion()
-  const rx = useMotionValue(0)
-  const ry = useMotionValue(0)
-  const rotateX = useSpring(rx, { stiffness: 220, damping: 20 })
-  const rotateY = useSpring(ry, { stiffness: 220, damping: 20 })
-
-  const onMove = (e) => {
-    if (reduce || e.pointerType !== 'mouse') return
-    const r = e.currentTarget.getBoundingClientRect()
-    ry.set(((e.clientX - r.left) / r.width - 0.5) * 18)
-    rx.set(-((e.clientY - r.top) / r.height - 0.5) * 18)
-  }
-  const reset = () => { rx.set(0); ry.set(0) }
-
+function AccountTile({ children, className = '', label, onActivate, onRemove, reentrada = false, vuelve = false }) {
+  const anim = reentrada
+    ? (vuelve ? {} : { initial: { opacity: 0 }, animate: { opacity: 1, transition: { duration: 0.4, ease: EASE, delay: 0.22 } } })
+    : { variants: cardItemVariants }
   return (
-    <motion.div
-      className={`acct-tile ${className}`}
-      variants={cardItemVariants}
-      style={{ rotateX, rotateY }}
-      onPointerMove={onMove}
-      onPointerLeave={reset}
-      whileTap={{ scale: 0.95 }}
-    >
+    <motion.div className={`acct-tile ${className}`} {...anim} whileTap={{ scale: 0.97 }}>
       <button type="button" className="acct-btn" onClick={onActivate} aria-label={label}>
         {children}
       </button>
