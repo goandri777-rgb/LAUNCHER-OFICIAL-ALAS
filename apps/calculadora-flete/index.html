@@ -1792,32 +1792,49 @@ tfoot .val{font-weight:800;color:var(--primary);font-variant-numeric:tabular-num
 .cta-copyall.is-ok{background:#E5F5EC;color:#1B8A5A}
 .cta-copyall svg{width:14px;height:14px}
 .cta-tbl{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed}
-.cta-tbl col.c-cm{width:124px}.cta-tbl col.c-cd{width:22%}.cta-tbl col.c-ce{width:142px}.cta-tbl col.c-oi{width:122px}.cta-tbl col.c-od{width:auto}.cta-tbl col.c-ob{width:20%}.cta-tbl col.c-ac{width:52px}
-.cta-tbl thead th{background:none;padding:6px 18px 12px;text-align:left;font-size:10px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:#a3b1c2;border-bottom:1px solid #eef2f6;white-space:nowrap}
-.cta-tbl td{padding:11px 10px;vertical-align:top;border-bottom:1px solid #f3f6f9}
+.cta-tbl col.c-cm{width:142px}.cta-tbl col.c-cd{width:22%}.cta-tbl col.c-ce{width:166px}.cta-tbl col.c-oi{width:134px}.cta-tbl col.c-od{width:auto}.cta-tbl col.c-ob{width:20%}.cta-tbl col.c-ac{width:52px}
+.cta-tbl thead th{background:none;padding:8px 19px 13px 19px;text-align:left;font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#a3b1c2;border-bottom:1px solid #eef2f6;white-space:nowrap}
+.cta-tbl td{padding:13px 10px;vertical-align:top;border-bottom:1px solid #f3f6f9}
 .cta-tbl td:first-child{padding-left:10px}
 .cta-tbl tbody tr:last-child td{border-bottom:0}
 .cta-tbl tbody tr{transition:background .2s var(--alas-ease)}
 .cta-tbl tbody tr:hover{background:linear-gradient(90deg,rgba(234,242,250,.55),rgba(234,242,250,.2))}
 .cta-cell{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0}
 
-/* Dato copiable */
-.cta-c{position:relative;display:inline-flex;align-items:center;gap:7px;line-height:1.45;max-width:100%;padding:3px 8px;border-radius:8px;text-align:left;color:var(--tinta);cursor:copy;transition:background .15s,color .15s}
-.cta-c>span{min-width:0;word-break:break-word}
-.cta-c.code{white-space:nowrap;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;font-weight:700;letter-spacing:.2px;color:var(--tinta)}
-.cta-c.sub{font-size:12px;font-weight:500;line-height:1.45;color:#64748b}
-.cta-c.desc{font-size:12.5px;font-weight:600;line-height:1.45;color:#334155}
-.cta-c.ceco{padding:4px 9px;border-radius:8px;background:#f1f5f9;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12px;font-weight:700;color:#334155}
-.cta-c.obs{font-size:12px;line-height:1.45;color:#64748b}
-.cta-c .ic{flex-shrink:0;width:13px;height:13px;color:#94a3b8;opacity:0;transform:translateX(-3px);transition:opacity .15s,transform .25s var(--alas-ease)}
+/* Dato copiable: el ícono se vuelve un tilde que se dibuja; el aviso va abajo */
+.cta-c{position:relative;display:inline-flex;align-items:center;gap:8px;line-height:1.45;max-width:100%;padding:4px 9px;margin:-1px 0;border-radius:9px;text-align:left;color:var(--tinta);cursor:copy;transition:background .2s cubic-bezier(0.16,1,0.3,1),color .2s,box-shadow .25s}
+.cta-c>span:first-child{min-width:0;word-break:break-word}
+.cta-c.code{white-space:nowrap;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14.5px;font-weight:700;letter-spacing:.2px;color:var(--tinta)}
+.cta-c.desc{font-size:14px;font-weight:600;color:#1e293b}
+.cta-c.sub{font-size:13px;font-weight:500;color:#64748b}
+.cta-c.ceco{padding:5px 10px;border-radius:9px;background:#f1f5f9;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13.5px;font-weight:700;color:#334155;white-space:nowrap}
+.cta-c.obs{font-size:13.5px;color:#64748b}
+.cta-c .ic-w{position:relative;flex-shrink:0;width:15px;height:15px}
+.cta-c .ic-w svg{position:absolute;inset:0;width:15px;height:15px}
+.cta-c .ic{color:#94a3b8;opacity:0;transform:scale(.8);transition:opacity .15s,transform .3s cubic-bezier(0.16,1,0.3,1)}
+.cta-c .ok{color:#1B8A5A;opacity:0}
+.cta-c .ok path{stroke-dasharray:1;stroke-dashoffset:1}
 .cta-c:hover{background:#EAF2FA;color:var(--primary)}
 .cta-c.ceco:hover{background:#DCEBF7}
 .cta-c:hover .ic,.cta-c:focus-visible .ic{opacity:1;transform:none;color:var(--primary)}
 .cta-c:focus-visible{outline:none;box-shadow:0 0 0 2px #38A3DC}
-.cta-c.is-ok{background:#E5F5EC;color:#1B8A5A}
-.cta-c.is-ok .ic{opacity:1;transform:none;color:#1B8A5A}
-.cta-c.is-ok::after{content:'Copiado';position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);padding:3px 8px;border-radius:7px;background:#0f172a;color:#fff;font:700 10.5px Inter,system-ui,sans-serif;letter-spacing:.2px;white-space:nowrap;pointer-events:none;animation:cta-pop 1.2s var(--alas-ease) forwards}
-@keyframes cta-pop{0%{opacity:0;transform:translate(-50%,4px)}14%{opacity:1;transform:translate(-50%,0)}78%{opacity:1}100%{opacity:0;transform:translate(-50%,-3px)}}
+.cta-c:active{transform:scale(.98)}
+.cta-c.is-ok{background:#E8F6EE;color:#166B47;box-shadow:inset 0 0 0 1px rgba(27,138,90,.28)}
+.cta-c.is-ok .ic{opacity:0;transform:scale(.6)}
+.cta-c.is-ok .ok{opacity:1}
+.cta-c.is-ok .ok path{animation:cta-draw .42s cubic-bezier(0.65,0,0.35,1) forwards}
+@keyframes cta-draw{to{stroke-dashoffset:0}}
+
+/* Aviso flotante de copiado */
+.cta-aviso{position:fixed;left:50%;bottom:26px;z-index:9600;display:flex;align-items:center;gap:10px;max-width:min(560px,calc(100vw - 32px));padding:10px 16px 10px 10px;border-radius:14px;background:rgba(15,23,42,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;box-shadow:0 18px 40px -14px rgba(2,6,23,.55),inset 0 1px 0 rgba(255,255,255,.08);transform:translate3d(-50%,16px,0) scale(.96);opacity:0;pointer-events:none;transition:transform .42s cubic-bezier(0.16,1,0.3,1),opacity .25s ease}
+.cta-aviso.on{transform:translate3d(-50%,0,0) scale(1);opacity:1}
+.cta-aviso__ok{display:grid;place-items:center;width:26px;height:26px;flex-shrink:0;border-radius:8px;background:#1B8A5A}
+.cta-aviso__ok svg{width:15px;height:15px}
+.cta-aviso__ok path{stroke-dasharray:1;stroke-dashoffset:1}
+.cta-aviso.on .cta-aviso__ok path{animation:cta-draw .45s cubic-bezier(0.65,0,0.35,1) .08s forwards}
+.cta-aviso__t{font-size:13px;font-weight:700;white-space:nowrap}
+.cta-aviso__v{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 8px;border-radius:7px;background:rgba(255,255,255,.1);font:600 12.5px "JetBrains Mono",ui-monospace,monospace;color:rgba(255,255,255,.85)}
+@media (prefers-reduced-motion:reduce){.cta-aviso{transition:opacity .2s}.cta-c.is-ok .ok path,.cta-aviso.on .cta-aviso__ok path{animation:none;stroke-dashoffset:0}}
 .cta-c mark{background:linear-gradient(transparent 58%,rgba(250,204,21,.5) 58%);color:inherit;padding:0 1px;border-radius:2px}
 .cta-nada{display:inline-block;padding:3px 8px;color:#cbd5e1}
 
@@ -1875,7 +1892,7 @@ tfoot .val{font-weight:800;color:var(--primary);font-variant-numeric:tabular-num
 @media (prefers-reduced-motion:reduce){.cta-seg__ind,.cta-g__ed{transition:none}}
 .cta-gh td{padding:20px 18px 8px;border-bottom:0;background:none}
 .cta-tbl tbody tr.cta-gh:hover{background:none}
-.cta-gh__t{display:flex;align-items:center;gap:10px;font-family:Sora,Inter,sans-serif;font-size:13px;font-weight:800;letter-spacing:-.1px;color:var(--tinta)}
+.cta-gh__t{display:flex;align-items:center;gap:10px;font-family:Sora,Inter,sans-serif;font-size:14.5px;font-weight:800;letter-spacing:-.1px;color:var(--tinta)}
 .cta-gh__t::before{content:'';width:6px;height:6px;border-radius:2px;background:linear-gradient(135deg,#0B5F8D,#38A3DC)}
 .cta-gh__t small{font:700 11px Inter,system-ui,sans-serif;color:#a3b1c2}
 .cta-gh__t i{flex:1;height:1px;background:linear-gradient(90deg,#e2e8f0,transparent)}
@@ -9383,6 +9400,14 @@ async function _ctaCopiar(texto){
   }
 }
 function _ctaFilaTSV(r){return CTA_COLS.map(c=>String(r[c.k]==null?'':r[c.k]).replace(/[\t\r\n]+/g,' ')).join('\t');}
+/* Aviso flotante abajo al centro: "Copiado" + qué se copió. Uno solo, se reemplaza. */
+function _ctaAviso(titulo,valor){
+  let el=document.getElementById('ctaAviso');
+  if(!el){el=document.createElement('div');el.id='ctaAviso';el.className='cta-aviso';el.setAttribute('role','status');el.setAttribute('aria-live','polite');document.body.appendChild(el);}
+  el.innerHTML='<span class="cta-aviso__ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength="1"/></svg></span><span class="cta-aviso__t">'+esc(titulo)+'</span>'+(valor?'<span class="cta-aviso__v">'+esc(valor.length>46?valor.slice(0,46)+'…':valor)+'</span>':'');
+  el.classList.remove('on');void el.offsetWidth;el.classList.add('on');
+  clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),1900);
+}
 function _ctaFlash(el){
   el.classList.remove('is-ok');void el.offsetWidth;el.classList.add('is-ok');
   clearTimeout(el._ctaT);el._ctaT=setTimeout(()=>el.classList.remove('is-ok'),1250);
@@ -9393,7 +9418,7 @@ function _ctaDato(r,i,k,cls,toks){
   const v=r[k];
   if(v==null||String(v).trim()==='')return '<span class="cta-nada">—</span>';
   const col=CTA_COLS.find(c=>c.k===k);
-  return '<button type="button" class="cta-c '+cls+'" data-ctac="'+i+'" data-ctak="'+k+'" title="Copiar '+esc(col.l)+'"><span>'+_ctaMarcar(v,toks)+'</span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg></button>';
+  return '<button type="button" class="cta-c '+cls+'" data-ctac="'+i+'" data-ctak="'+k+'" title="Copiar '+esc(col.l)+'"><span>'+_ctaMarcar(v,toks)+'</span><span class="ic-w" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg><svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength="1"/></svg></span></button>';
 }
 function _ctaCuerpo(){
   const tb=document.getElementById('ctaBody');if(!tb)return;
@@ -9508,10 +9533,10 @@ document.addEventListener('click',async function(e){
   const host=document.getElementById('ctaHost');if(!host||!host.contains(e.target))return;
   const c=e.target.closest('[data-ctac]');
   if(c){const r=_ctaVista[+c.dataset.ctac];if(!r)return;const v=String(r[c.dataset.ctak]);
-    if(await _ctaCopiar(v))_ctaFlash(c);else showToast('No se pudo copiar');return;}
+    if(await _ctaCopiar(v)){_ctaFlash(c);const col=CTA_COLS.find(x=>x.k===c.dataset.ctak);_ctaAviso((col?col.l:'Dato')+' copiado',v);}else showToast('No se pudo copiar');return;}
   const f=e.target.closest('[data-ctaf]');
   if(f){const r=_ctaVista[+f.dataset.ctaf];if(!r)return;
-    if(await _ctaCopiar(_ctaFilaTSV(r))){_ctaFlash(f);showToast('Fila copiada · pegala en Excel (ocupa 6 celdas)',2000);}else showToast('No se pudo copiar');return;}
+    if(await _ctaCopiar(_ctaFilaTSV(r))){_ctaFlash(f);_ctaAviso('Fila copiada','6 columnas · pegala en Excel');}else showToast('No se pudo copiar');return;}
   const ged=e.target.closest('[data-ctaged]');
   if(ged){e.stopPropagation();_ctaEditor(_ctaGrupos.find(g=>String(g.id)===ged.dataset.ctaged)||null);return;}
   if(e.target.closest('[data-ctanuevo]')){_ctaEditor(null);return;}
@@ -9522,7 +9547,7 @@ document.addEventListener('click',async function(e){
   const t=e.target.closest('[data-ctatodo]');
   if(t){
     const txt=[CTA_COLS.map(x=>x.l).join('\t')].concat(_ctaVista.map(_ctaFilaTSV)).join('\r\n');
-    if(await _ctaCopiar(txt)){_ctaFlash(t);showToast('Tabla copiada · '+_ctaVista.length+' filas',2000);}else showToast('No se pudo copiar');}
+    if(await _ctaCopiar(txt)){_ctaFlash(t);_ctaAviso('Tabla copiada',_ctaVista.length+' filas con encabezados');}else showToast('No se pudo copiar');}
 });
 /* "/" enfoca el buscador mientras la vista está abierta. */
 document.addEventListener('keydown',function(e){
