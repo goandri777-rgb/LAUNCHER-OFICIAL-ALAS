@@ -12,5 +12,6 @@ export default {
     servicios_catalogo: {},
     clientes: { readOnly: true, pk: 'cod_cliente' },
     cuentas_factura: { readOnly: true },
+    cuentas_grupos: { json: ['claves'], writeRoles: ['admin'] },
   },
 }

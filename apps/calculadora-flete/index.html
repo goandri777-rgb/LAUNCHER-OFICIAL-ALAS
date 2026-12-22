@@ -1757,113 +1757,152 @@ tfoot .val{font-weight:800;color:var(--primary);font-variant-numeric:tabular-num
   }
 </style>
 <style>
-/* ════════ CUENTAS PARA CARGA DE FACTURAS (vista "cta") ════════════════
-   Consulta y copia: cada celda se copia con un clic; la fila entera (TAB) va
-   lista para pegar en Excel o SAP. Buscador por palabras, sin acentos. */
-.cta{display:flex;flex-direction:column;gap:16px;padding:2px;min-height:0}
-.cta-hd{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap}
-.cta-hd__t{min-width:0}
-.cta-hd__eye{display:inline-flex;align-items:center;gap:7px;font-size:10.5px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:#64748b}
-.cta-hd__eye i{width:6px;height:6px;border-radius:50%;background:#10B981;box-shadow:0 0 0 3px rgba(16,185,129,.16)}
-.cta-hd h2{margin:6px 0 0;font-family:Sora,Inter,sans-serif;font-size:24px;font-weight:800;letter-spacing:-.4px;color:var(--primary);line-height:1.1}
-.cta-hd h2 span{color:#38A3DC}
-.cta-hd p{margin:6px 0 0;font-size:13px;color:#64748b}
-.cta-hd__sp{flex:1}
-.cta-kpis{display:flex;gap:10px;flex-wrap:wrap}
-.cta-kpi{display:flex;flex-direction:column;gap:4px;min-width:112px;padding:11px 15px;background:#fff;border:1px solid var(--linea);border-radius:14px;box-shadow:0 2px 8px rgba(15,23,42,.04)}
-.cta-kpi span{font-size:10px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#94a3b8}
-.cta-kpi b{font-family:Sora,Inter,sans-serif;font-size:21px;font-weight:800;line-height:1;color:var(--tinta);font-variant-numeric:tabular-nums}
+/* ════════ CARGA DE FACTURAS (vista "cta") ═════════════════════════════
+   Consulta y copia. Minimalista: título y buscador centrados, tabla de 4
+   columnas (código arriba, descripción abajo), cada dato se copia con un clic;
+   el botón de la fila copia las 6 columnas con TAB para pegar en Excel. */
+.cta{display:flex;flex-direction:column;align-items:stretch;gap:22px;padding:6px 2px 2px;min-height:0}
+.cta-hero{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding-top:6px}
+.cta-hero h2{margin:0;font-family:Sora,Inter,sans-serif;font-size:27px;font-weight:800;letter-spacing:-.6px;color:var(--tinta);line-height:1.1}
+.cta-hero h2 span{background:linear-gradient(120deg,#0B5F8D,#38A3DC);-webkit-background-clip:text;background-clip:text;color:transparent}
+.cta-stats{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 14px;font-size:12px;font-weight:600;color:#94a3b8}
+.cta-stats span{white-space:nowrap}
+.cta-stats b{font-family:Sora,Inter,sans-serif;font-size:13px;font-weight:800;color:var(--tinta);margin-right:4px;font-variant-numeric:tabular-nums}
+.cta-stats i{width:3px;height:3px;border-radius:50%;background:#cbd5e1}
 
-/* Buscador */
-.cta-bar{position:sticky;top:-22px;z-index:6;display:flex;flex-direction:column;gap:10px;padding:12px;margin:0 -2px;background:rgba(238,242,247,.86);backdrop-filter:saturate(1.4) blur(10px);-webkit-backdrop-filter:saturate(1.4) blur(10px);border-radius:18px}
-.cta-search{position:relative;display:flex;align-items:center;gap:10px;height:54px;padding:0 10px 0 18px;background:#fff;border:1.5px solid #dbe4ee;border-radius:16px;box-shadow:0 6px 22px -12px rgba(11,95,141,.35);transition:border-color .2s var(--alas-ease),box-shadow .3s var(--alas-ease)}
-.cta-search:focus-within{border-color:#38A3DC;box-shadow:0 0 0 4px rgba(56,163,220,.14),0 10px 28px -14px rgba(11,95,141,.45)}
-.cta-search>svg{width:20px;height:20px;color:#94a3b8;transition:color .2s}
+.cta-bar{position:sticky;top:-22px;z-index:6;display:flex;justify-content:center;padding:8px 0;margin:-8px 0}
+.cta-search{position:relative;display:flex;align-items:center;gap:10px;width:min(540px,100%);height:46px;padding:0 8px 0 16px;background:rgba(255,255,255,.92);backdrop-filter:saturate(1.4) blur(10px);-webkit-backdrop-filter:saturate(1.4) blur(10px);border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 8px 24px -16px rgba(11,95,141,.35);transition:border-color .2s var(--alas-ease),box-shadow .35s var(--alas-ease),width .45s var(--alas-ease)}
+.cta-search:focus-within{width:min(600px,100%);border-color:rgba(56,163,220,.7);box-shadow:0 0 0 4px rgba(56,163,220,.12),0 12px 30px -16px rgba(11,95,141,.45)}
+.cta-search>svg{width:17px;height:17px;color:#94a3b8;transition:color .2s}
 .cta-search:focus-within>svg{color:var(--primary)}
-.cta-search input{flex:1;min-width:0;height:100%;border:0;outline:0;background:none;font-size:15.5px;font-weight:500;color:var(--tinta)}
+.cta-search input{flex:1;min-width:0;height:100%;border:0;outline:0;background:none;font-size:14px;font-weight:500;color:var(--tinta)}
 .cta-search input::placeholder{color:#a3b1c2}
 .cta-search input::-webkit-search-cancel-button,.cta-search input::-webkit-search-decoration{-webkit-appearance:none;appearance:none;display:none}
-.cta-search__n{flex-shrink:0;font-size:12px;font-weight:700;color:#64748b;font-variant-numeric:tabular-nums;padding:0 6px}
-.cta-search__x{flex-shrink:0;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;color:#94a3b8;transition:background .15s,color .15s}
+.cta-search__n{flex-shrink:0;font-size:11.5px;font-weight:700;color:#94a3b8;font-variant-numeric:tabular-nums;padding:0 4px}
+.cta-search__x{flex-shrink:0;width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:#94a3b8;transition:background .15s,color .15s}
 .cta-search__x:hover{background:#f1f5f9;color:var(--tinta)}
 .cta-search__x[hidden]{display:none}
-.cta-kbd{flex-shrink:0;display:grid;place-items:center;min-width:26px;height:26px;padding:0 7px;border-radius:8px;border:1px solid #dbe4ee;border-bottom-width:2px;font:700 12px "JetBrains Mono",ui-monospace,monospace;color:#94a3b8;background:#f8fafc}
+.cta-kbd{flex-shrink:0;display:grid;place-items:center;min-width:24px;height:24px;padding:0 6px;border-radius:7px;border:1px solid #e2e8f0;border-bottom-width:2px;font:700 11px "JetBrains Mono",ui-monospace,monospace;color:#a3b1c2;background:#f8fafc}
 .cta-search:focus-within .cta-kbd{display:none}
-.cta-row2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.cta-scope{display:inline-flex;padding:3px;background:#fff;border:1px solid var(--linea);border-radius:12px}
-.cta-scope button{white-space:nowrap;height:30px;padding:0 12px;border-radius:9px;font-size:12px;font-weight:700;color:#64748b;transition:background .2s var(--alas-ease),color .2s}
-.cta-scope button:hover{color:var(--tinta)}
-.cta-scope button.on{background:var(--primary);color:#fff;box-shadow:0 4px 12px -4px rgba(11,95,141,.6)}
-.cta-ceco{display:flex;gap:6px;flex-wrap:wrap}
-.cta-ceco button{height:30px;padding:0 11px;border-radius:999px;border:1px dashed #c5d3e0;font:700 11.5px "JetBrains Mono",ui-monospace,monospace;color:#475569;background:#fff;transition:all .2s var(--alas-ease)}
-.cta-ceco button small{margin-left:6px;color:#94a3b8;font-weight:700}
-.cta-ceco button:hover{border-color:#38A3DC;color:var(--primary)}
-.cta-ceco button.on{border-style:solid;border-color:var(--primary);background:#EAF2FA;color:var(--primary)}
-.cta-row2__sp{flex:1}
-.cta-copyall{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:11px;background:#fff;border:1px solid var(--linea);font-size:12px;font-weight:700;color:var(--primary);transition:all .2s var(--alas-ease)}
-.cta-copyall:hover{border-color:#38A3DC;box-shadow:0 6px 16px -10px rgba(11,95,141,.6);transform:translateY(-1px)}
-.cta-copyall svg{width:15px;height:15px}
 
-/* Tabla */
-.cta-card{background:#fff;border:1px solid var(--linea);border-radius:18px;box-shadow:0 2px 10px rgba(15,23,42,.05);overflow:hidden}
+.cta-card{position:relative;background:#fff;border:1px solid rgba(226,232,240,.9);border-radius:20px;box-shadow:0 1px 3px rgba(15,23,42,.04),0 18px 40px -32px rgba(15,23,42,.35)}
+.cta-card__top{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:10px 12px 0}
+.cta-copyall{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:9px;font-size:11.5px;font-weight:700;color:#64748b;transition:background .15s,color .15s}
+.cta-copyall:hover{background:#f1f5f9;color:var(--primary)}
+.cta-copyall.is-ok{background:#E5F5EC;color:#1B8A5A}
+.cta-copyall svg{width:14px;height:14px}
 .cta-tbl{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed}
-.cta-tbl thead th{position:sticky;top:0;z-index:2;background:#f8fafc;border-bottom:1px solid var(--linea);padding:11px 12px;text-align:left;font-size:10.5px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#64748b;white-space:nowrap}
-.cta-tbl col.c-cm{width:118px}.cta-tbl col.c-cd{width:21%}.cta-tbl col.c-ce{width:126px}.cta-tbl col.c-oi{width:108px}.cta-tbl col.c-od{width:auto}.cta-tbl col.c-ob{width:19%}.cta-tbl col.c-ac{width:52px}
-.cta-tbl td{padding:4px 4px;border-bottom:1px solid #eef2f6;vertical-align:top}
+.cta-tbl col.c-cm{width:30%}.cta-tbl col.c-ce{width:150px}.cta-tbl col.c-oi{width:auto}.cta-tbl col.c-ob{width:24%}.cta-tbl col.c-ac{width:56px}
+.cta-tbl thead th{background:none;padding:6px 18px 12px;text-align:left;font-size:10px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:#a3b1c2;border-bottom:1px solid #eef2f6;white-space:nowrap}
+.cta-tbl td{padding:12px 10px;vertical-align:top;border-bottom:1px solid #f3f6f9}
+.cta-tbl td:first-child{padding-left:10px}
 .cta-tbl tbody tr:last-child td{border-bottom:0}
-.cta-tbl tbody tr{transition:background .15s}
-.cta-tbl tbody tr:hover{background:#f8fbfe}
-.cta-c{position:relative;display:block;width:100%;min-height:38px;padding:9px 30px 9px 9px;border-radius:10px;text-align:left;font-size:13px;line-height:1.45;color:var(--tinta);word-break:break-word;cursor:copy;transition:background .15s,box-shadow .2s}
-.cta-c.code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12.5px;font-weight:700;letter-spacing:.2px;color:var(--primary)}
-.cta-c.desc{font-weight:600}
-.cta-c.obs{color:#475569;font-size:12.5px}
-.cta-c::after{content:'';position:absolute;top:10px;right:8px;width:16px;height:16px;opacity:0;transform:scale(.8);transition:opacity .15s,transform .25s var(--alas-ease);background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='12' height='12' rx='2.5'/%3E%3Cpath d='M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='12' height='12' rx='2.5'/%3E%3Cpath d='M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1'/%3E%3C/svg%3E") center/contain no-repeat;color:#94a3b8}
-.cta-c:hover{background:#EAF2FA;box-shadow:inset 0 0 0 1px rgba(56,163,220,.35)}
-.cta-c:hover::after,.cta-c:focus-visible::after{opacity:1;transform:none}
-.cta-c:focus-visible{outline:none;box-shadow:inset 0 0 0 2px #38A3DC}
-.cta-c.is-vacio{cursor:default;color:#cbd5e1}
-.cta-c.is-vacio:hover{background:none;box-shadow:none}
-.cta-c.is-vacio::after{display:none}
-.cta-c.is-ok{background:#E5F5EC;box-shadow:inset 0 0 0 1px rgba(27,138,90,.35);animation:cta-ok .55s var(--alas-ease)}
-.cta-c.is-ok::after{opacity:1;transform:none;color:#1B8A5A;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")}
-@keyframes cta-ok{0%{transform:scale(1)}35%{transform:scale(.97)}100%{transform:scale(1)}}
-.cta-c mark{background:linear-gradient(transparent 55%,rgba(250,204,21,.55) 55%);color:inherit;border-radius:2px;padding:0 1px}
-.cta-row{display:grid;place-items:center;width:36px;height:36px;margin:2px auto 0;border-radius:11px;color:#94a3b8;opacity:.0;transition:opacity .15s,background .15s,color .15s}
-.cta-tbl tr:hover .cta-row,.cta-row:focus-visible{opacity:1}
-.cta-row:hover{background:var(--primary);color:#fff}
-.cta-row svg{width:17px;height:17px}
-.cta-row.is-ok{opacity:1;background:#1B8A5A;color:#fff}
-.cta-empty{padding:54px 20px;text-align:center;color:#64748b}
-.cta-empty b{display:block;font-family:Sora,Inter,sans-serif;font-size:16px;color:var(--tinta);margin-bottom:6px}
-.cta-empty button{margin-top:14px;height:34px;padding:0 14px;border-radius:10px;background:var(--primary);color:#fff;font-size:12.5px;font-weight:700}
-.cta-tip{display:flex;align-items:center;gap:8px;font-size:12px;color:#94a3b8}
-.cta-tip kbd{font:700 11px "JetBrains Mono",ui-monospace,monospace;padding:2px 6px;border:1px solid #dbe4ee;border-bottom-width:2px;border-radius:6px;background:#fff;color:#64748b}
+.cta-tbl tbody tr{transition:background .2s var(--alas-ease)}
+.cta-tbl tbody tr:hover{background:linear-gradient(90deg,rgba(234,242,250,.55),rgba(234,242,250,.2))}
+.cta-cell{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0}
 
-/* Celular: cada fila es una tarjeta */
+/* Dato copiable */
+.cta-c{position:relative;display:inline-flex;align-items:center;gap:7px;max-width:100%;padding:3px 8px;border-radius:8px;text-align:left;color:var(--tinta);cursor:copy;transition:background .15s,color .15s}
+.cta-c>span{min-width:0;word-break:break-word}
+.cta-c.code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;font-weight:700;letter-spacing:.2px;color:var(--tinta)}
+.cta-c.sub{font-size:12px;font-weight:500;line-height:1.45;color:#64748b}
+.cta-c.ceco{padding:4px 9px;border-radius:8px;background:#f1f5f9;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12px;font-weight:700;color:#334155}
+.cta-c.obs{font-size:12px;line-height:1.45;color:#64748b}
+.cta-c .ic{flex-shrink:0;width:13px;height:13px;color:#94a3b8;opacity:0;transform:translateX(-3px);transition:opacity .15s,transform .25s var(--alas-ease)}
+.cta-c:hover{background:#EAF2FA;color:var(--primary)}
+.cta-c.ceco:hover{background:#DCEBF7}
+.cta-c:hover .ic,.cta-c:focus-visible .ic{opacity:1;transform:none;color:var(--primary)}
+.cta-c:focus-visible{outline:none;box-shadow:0 0 0 2px #38A3DC}
+.cta-c.is-ok{background:#E5F5EC;color:#1B8A5A}
+.cta-c.is-ok .ic{opacity:1;transform:none;color:#1B8A5A}
+.cta-c.is-ok::after{content:'Copiado';position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);padding:3px 8px;border-radius:7px;background:#0f172a;color:#fff;font:700 10.5px Inter,system-ui,sans-serif;letter-spacing:.2px;white-space:nowrap;pointer-events:none;animation:cta-pop 1.2s var(--alas-ease) forwards}
+@keyframes cta-pop{0%{opacity:0;transform:translate(-50%,4px)}14%{opacity:1;transform:translate(-50%,0)}78%{opacity:1}100%{opacity:0;transform:translate(-50%,-3px)}}
+.cta-c mark{background:linear-gradient(transparent 58%,rgba(250,204,21,.5) 58%);color:inherit;padding:0 1px;border-radius:2px}
+.cta-nada{display:inline-block;padding:3px 8px;color:#cbd5e1}
+
+.cta-row{display:grid;place-items:center;width:34px;height:34px;margin:0 auto;border-radius:10px;color:#94a3b8;opacity:0;transition:opacity .15s,background .15s,color .15s,transform .2s var(--alas-ease)}
+.cta-tbl tr:hover .cta-row,.cta-row:focus-visible{opacity:1}
+.cta-row:hover{background:var(--primary);color:#fff;transform:translateY(-1px)}
+.cta-row svg{width:16px;height:16px}
+.cta-row.is-ok{opacity:1;background:#1B8A5A;color:#fff}
+
+.cta-empty{padding:56px 20px;text-align:center;color:#94a3b8;font-size:13px}
+.cta-empty b{display:block;font-family:Sora,Inter,sans-serif;font-size:15px;color:var(--tinta);margin-bottom:4px}
+
 @media(max-width:760px){
   #viewCta.stage{padding:14px 12px 20px}
-  .cta-hd h2{font-size:20px}
-  .cta-kpi{min-width:0;flex:1}
+  .cta-hero h2{font-size:22px}
   .cta-bar{top:-14px}
-  .cta-scope{max-width:100%;overflow-x:auto;scrollbar-width:none}
-  .cta-scope::-webkit-scrollbar{display:none}
-  .cta-search{height:50px;padding-left:14px}
-  .cta-search input{font-size:15px}
+  .cta-search,.cta-search:focus-within{width:100%}
   .cta-tbl,.cta-tbl tbody,.cta-tbl tr,.cta-tbl td{display:block;width:100%}
   .cta-tbl thead,.cta-tbl colgroup{display:none}
-  .cta-tbl tbody{display:flex;flex-direction:column;gap:10px;padding:10px}
-  .cta-tbl tbody tr{display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:8px;border:1px solid var(--linea);border-radius:14px;background:#fff}
+  .cta-tbl tbody{display:flex;flex-direction:column;gap:2px;padding:4px}
+  .cta-tbl tbody tr{display:grid;grid-template-columns:1fr auto;gap:8px 10px;padding:12px 8px;border-bottom:1px solid #f1f5f9}
+  .cta-tbl tbody tr:last-child{border-bottom:0}
   .cta-tbl td{border:0;padding:0}
-  .cta-tbl td[data-l]::before{content:attr(data-l);display:block;padding:6px 9px 0;font-size:9.5px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#94a3b8}
-  .cta-tbl td.w2{grid-column:1/-1}
-  .cta-c{min-height:0;padding-top:3px}
-  .cta-c::after{opacity:.6;transform:none}
-  .cta-row{opacity:1;width:auto;height:36px;margin:4px 0 0;background:#f1f5f9;color:var(--primary);display:flex;gap:7px;font-size:12px;font-weight:700}
+  .cta-tbl td.m-full{grid-column:1/-1}
+  .cta-tbl td.m-first{grid-column:1;grid-row:1;min-width:0}
+  .cta-tbl td.m-ceco{grid-column:2;grid-row:1;justify-self:end}
+  .cta-tbl td.m-row{grid-column:1/-1}
+  .cta-c .ic{opacity:.7;transform:none}
+  .cta-row{opacity:1;width:100%;height:34px;background:#f8fafc;color:var(--primary);display:flex;gap:7px;font-size:12px;font-weight:700}
   .cta-row::after{content:'Copiar fila'}
-  .cta-card{background:transparent;border:0;box-shadow:none}
+  .cta-card__top{padding-bottom:4px}
 }
-@media (hover:none){.cta-kbd,.cta-tip{display:none}}
-@media (prefers-reduced-motion:reduce){.cta-c.is-ok{animation:none}}
+@media (hover:none){.cta-kbd{display:none}}
+@media (prefers-reduced-motion:reduce){.cta-c.is-ok::after{animation:none}.cta-search,.cta-search:focus-within{transition:none}}
+/* Grupos: filtros centrados bajo el buscador + títulos de sección en la tabla */
+.cta-grupos{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:-8px}
+.cta-g{position:relative;display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 13px;border-radius:999px;font-size:12.5px;font-weight:700;color:#64748b;background:transparent;border:1px solid transparent;transition:background .2s var(--alas-ease),color .2s,border-color .2s,box-shadow .25s var(--alas-ease)}
+.cta-g small{font-size:11px;font-weight:700;color:#a3b1c2;font-variant-numeric:tabular-nums;transition:color .2s}
+.cta-g:hover{background:#fff;border-color:#e2e8f0;color:var(--tinta)}
+.cta-g.on{background:var(--tinta);color:#fff;box-shadow:0 6px 16px -8px rgba(15,23,42,.55)}
+.cta-g.on small{color:rgba(255,255,255,.6)}
+.cta-g__ed{display:grid;place-items:center;width:20px;height:20px;margin-right:-6px;border-radius:50%;color:rgba(255,255,255,.75);transition:background .15s,color .15s}
+.cta-g__ed:hover{background:rgba(255,255,255,.18);color:#fff}
+.cta-g__ed svg{width:12px;height:12px}
+.cta-g--nuevo{color:var(--primary);border:1px dashed #c5d3e0}
+.cta-g--nuevo:hover{border-style:solid;border-color:#38A3DC;color:var(--primary)}
+.cta-g--nuevo svg{width:13px;height:13px}
+.cta-gh td{padding:20px 18px 8px;border-bottom:0;background:none}
+.cta-tbl tbody tr.cta-gh:hover{background:none}
+.cta-gh__t{display:flex;align-items:center;gap:10px;font-family:Sora,Inter,sans-serif;font-size:13px;font-weight:800;letter-spacing:-.1px;color:var(--tinta)}
+.cta-gh__t::before{content:'';width:6px;height:6px;border-radius:2px;background:linear-gradient(135deg,#0B5F8D,#38A3DC)}
+.cta-gh__t small{font:700 11px Inter,system-ui,sans-serif;color:#a3b1c2}
+.cta-gh__t i{flex:1;height:1px;background:linear-gradient(90deg,#e2e8f0,transparent)}
+.cta-gh--sin .cta-gh__t{color:#94a3b8}
+.cta-gh--sin .cta-gh__t::before{background:#cbd5e1}
+
+/* Editor de grupo */
+.cta-mbd{position:fixed;inset:0;z-index:420;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(15,23,42,0);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .28s var(--alas-ease),background-color .28s var(--alas-ease),visibility 0s linear .28s}
+.cta-mbd.on{opacity:1;visibility:visible;pointer-events:auto;background:rgba(15,23,42,.32);transition:opacity .28s var(--alas-ease),background-color .28s var(--alas-ease)}
+.cta-mbox{display:flex;flex-direction:column;width:min(620px,100%);max-height:min(720px,92vh);background:#fff;border-radius:22px;box-shadow:0 34px 90px -20px rgba(12,37,57,.35);transform:translateY(12px) scale(.985);transition:transform .42s var(--alas-ease)}
+.cta-mbd.on .cta-mbox{transform:none}
+.cta-mhd{padding:22px 24px 14px}
+.cta-mhd h3{margin:0 0 14px;font-family:Sora,Inter,sans-serif;font-size:18px;font-weight:800;color:var(--tinta)}
+.cta-in{width:100%;height:44px;padding:0 14px;border:1px solid #e2e8f0;border-radius:12px;font-size:14px;font-weight:600;color:var(--tinta);outline:0;transition:border-color .2s,box-shadow .25s}
+.cta-in:focus{border-color:rgba(56,163,220,.7);box-shadow:0 0 0 4px rgba(56,163,220,.12)}
+.cta-in--q{height:38px;margin-top:10px;font-weight:500;font-size:13px;background:#f8fafc}
+.cta-elist{flex:1;min-height:120px;overflow:auto;padding:0 12px;border-top:1px solid #f1f5f9;border-bottom:1px solid #f1f5f9}
+.cta-eit{display:flex;align-items:flex-start;gap:12px;padding:10px 12px;border-radius:12px;cursor:pointer;transition:background .15s}
+.cta-eit:hover{background:#f8fafc}
+.cta-eit input{margin-top:3px;width:16px;height:16px;accent-color:var(--primary);flex-shrink:0}
+.cta-eit__m{min-width:0;flex:1}
+.cta-eit__c{display:flex;flex-wrap:wrap;gap:4px 10px;font:700 12px "JetBrains Mono",ui-monospace,monospace;color:var(--tinta)}
+.cta-eit__c span{color:#64748b;font-weight:600}
+.cta-eit__d{margin-top:2px;font-size:12px;color:#64748b;line-height:1.4}
+.cta-eit__tag{flex-shrink:0;margin-top:1px;padding:2px 8px;border-radius:999px;background:#FFF4E5;color:#B45309;font-size:10.5px;font-weight:700;white-space:nowrap}
+.cta-eit[hidden]{display:none}
+.cta-mft{display:flex;align-items:center;gap:8px;padding:14px 18px 18px}
+.cta-mft__n{flex:1;font-size:12px;font-weight:600;color:#94a3b8}
+.cta-btn{height:38px;padding:0 16px;border-radius:11px;font-size:13px;font-weight:700;transition:background .15s,color .15s,box-shadow .2s,opacity .2s}
+.cta-btn--g{color:#64748b}.cta-btn--g:hover{background:#f1f5f9;color:var(--tinta)}
+.cta-btn--p{background:var(--primary);color:#fff;box-shadow:0 8px 18px -10px rgba(11,95,141,.8)}.cta-btn--p:hover{background:var(--primary-dark)}
+.cta-btn--p:disabled{opacity:.5;cursor:default}
+.cta-btn--d{color:#C0392B}.cta-btn--d:hover{background:#FBEAE7}
+.cta-btn--d.sure{background:#C0392B;color:#fff}
+@media(max-width:760px){.cta-mbd{align-items:flex-end;padding:0}.cta-mbox{width:100%;max-height:90vh;border-radius:22px 22px 0 0}}
+@media (prefers-reduced-motion:reduce){.cta-mbd,.cta-mbox{transition:none}}
 </style>
 </head>
 <body>
@@ -1897,7 +1936,7 @@ tfoot .val{font-weight:800;color:var(--primary);font-variant-numeric:tabular-num
     </button>
     <button class="sidebar-item" type="button" data-nav="cta">
       <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3" width="17" height="18" rx="2.5"/><path d="M3.5 8.5h17M9.5 8.5V21"/><path d="M13 12.5h4M13 16h3"/></svg>
-      <span class="label">Cuentas de facturas</span>
+      <span class="label">Carga de facturas</span>
     </button>
     <button class="sidebar-item" type="button" data-nav="trans">
       <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M1 3h15v13H1zm15 5h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
@@ -9225,34 +9264,45 @@ function _metaSalidasModal(rep){
     g.from(_capRows(ov.querySelectorAll('.msl-tbl tbody tr')),{opacity:0,y:8,duration:.3,stagger:.02,delay:.16,ease:'power2.out',clearProps:'opacity,transform'});
   }
 }
-/* ════════ CUENTAS PARA CARGA DE FACTURAS ══════════════════════════════
+/* ════════ CARGA DE FACTURAS ═══════════════════════════════════════════
    Tabla flete.cuentas_factura (solo lectura; se carga con
    services/alas-api/scripts/importar-cuentas-factura.mjs). Buscador:
    cada palabra tiene que aparecer en alguna columna (sin acentos ni
    mayúsculas; "eco 4000" encuentra ECO4000000); ordena por relevancia y
-   resalta lo encontrado. Clic en una celda = copiar; botón de fila = copiar
-   las 6 columnas separadas por TAB (se pegan en celdas de Excel). */
+   resalta lo encontrado. Clic en un dato = copiar; botón de fila = copiar
+   las 6 columnas separadas por TAB (se pegan en 6 celdas de Excel). */
 const CTA_COLS=[
-  {k:'cuenta_mayor',l:'Cuenta mayor',cls:'code',peso:5},
-  {k:'cuenta_desc',l:'Descripción de cuenta mayor',cls:'desc',peso:2},
-  {k:'ceco',l:'CECO',cls:'code',peso:4},
-  {k:'oi',l:'OI',cls:'code',peso:5},
-  {k:'oi_desc',l:'Descripción IO',cls:'desc',peso:2},
-  {k:'obs',l:'OBS',cls:'obs',peso:1},
+  {k:'cuenta_mayor',l:'Cuenta mayor',peso:5},
+  {k:'cuenta_desc',l:'Descripción de cuenta mayor',peso:2},
+  {k:'ceco',l:'CECO',peso:4},
+  {k:'oi',l:'OI',peso:5},
+  {k:'oi_desc',l:'Descripción IO',peso:2},
+  {k:'obs',l:'OBS',peso:1},
 ];
-const CTA_ALCANCES=[
-  {k:'todo',l:'Todo',cols:null},
-  {k:'cm',l:'Cuenta mayor',cols:['cuenta_mayor','cuenta_desc']},
-  {k:'ceco',l:'CECO',cols:['ceco']},
-  {k:'oi',l:'OI',cols:['oi','oi_desc']},
-  {k:'obs',l:'OBS',cols:['obs']},
-];
-let _ctaData=null,_ctaCargando=null,_ctaQ='',_ctaAlc='todo',_ctaCeco=null,_ctaVista=[];
+let _ctaData=null,_ctaCargando=null,_ctaQ='',_ctaVista=[];
+/* Grupos con título (flete.cuentas_grupos, los edita un admin). Guardan
+   claves de fila, no ids, para sobrevivir a volver a importar el Excel.
+   Una fila está en un solo grupo. _ctaGrupo: null = todos, 'sin' = sin grupo. */
+let _ctaGrupos=[],_ctaGrupo=null;
+function _ctaClave(r){return ['cuenta_mayor','ceco','oi','oi_desc'].map(k=>String(r[k]==null?'':r[k]).replace(/\s+/g,' ').trim().toUpperCase()).join('|');}
+function _ctaGrupoDe(r){return r._g||null;}
+function _ctaAsignar(){
+  const mapa=new Map();
+  _ctaGrupos.forEach(g=>(Array.isArray(g.claves)?g.claves:[]).forEach(c=>{if(!mapa.has(c))mapa.set(c,g.id);}));
+  (_ctaData||[]).forEach(r=>{r._g=mapa.get(r._k)||null;});
+}
+async function _ctaCargarGrupos(){
+  const{data,error}=await sb.from('cuentas_grupos').select('id,nombre,orden,claves').order('orden');
+  if(error)throw error;
+  _ctaGrupos=(data||[]).map(g=>Object.assign({},g,{claves:Array.isArray(g.claves)?g.claves:(()=>{try{return JSON.parse(g.claves||'[]')}catch(_){return[]}})()}));
+  if(_ctaGrupo&&_ctaGrupo!=='sin'&&!_ctaGrupos.some(g=>g.id===_ctaGrupo))_ctaGrupo=null;
+  _ctaAsignar();
+}
 /* Normaliza carácter por carácter (misma longitud que el original) para poder
    resaltar sobre el texto real lo que se encontró en el texto normalizado. */
 function _ctaNorm(s){
   s=String(s==null?'':s);let o='';
-  for(const ch of s){const b=ch.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();const c=b.charAt(0)||' ';o+=(/[a-z0-9ñ]/.test(c)?c:' ').repeat(ch.length);}
+  for(const ch of s){const b=ch.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();const c=b.charAt(0)||' ';o+=(/[a-z0-9]/.test(c)?c:' ').repeat(ch.length);}
   return o;
 }
 function _ctaTokens(q){return _ctaNorm(q).split(' ').filter(Boolean);}
@@ -9263,7 +9313,8 @@ async function _ctaCargar(forzar){
     try{
       const{data,error}=await sb.from('cuentas_factura').select('id,orden,cuenta_mayor,cuenta_desc,ceco,oi,oi_desc,obs').order('orden');
       if(error)throw error;
-      _ctaData=(data||[]).map(r=>{const n={};CTA_COLS.forEach(c=>{n[c.k]=_ctaNorm(r[c.k]);});return Object.assign({},r,{_n:n});});
+      _ctaData=(data||[]).map(r=>{const n={};CTA_COLS.forEach(c=>{n[c.k]=_ctaNorm(r[c.k]);});const o=Object.assign({},r,{_n:n});o._k=_ctaClave(o);return o;});
+      try{await _ctaCargarGrupos();}catch(e){console.warn('[cuentas] grupos',e);_ctaGrupos=[];_ctaAsignar();}
     }catch(e){console.warn('[cuentas]',e);_ctaData=null;throw e;}
     finally{_ctaCargando=null;}
     return _ctaData;
@@ -9272,16 +9323,13 @@ async function _ctaCargar(forzar){
 }
 function _ctaFiltrar(){
   const toks=_ctaTokens(_ctaQ);
-  const alc=(CTA_ALCANCES.find(a=>a.k===_ctaAlc)||CTA_ALCANCES[0]).cols;
-  const cols=CTA_COLS.filter(c=>!alc||alc.includes(c.k));
+  if(!toks.length)return (_ctaData||[]).slice();
   const out=[];
   for(const r of (_ctaData||[])){
-    if(_ctaCeco&&String(r.ceco||'')!==_ctaCeco)continue;
-    if(!toks.length){out.push({r,s:0});continue;}
     let s=0,ok=true;
     for(const t of toks){
       let mejor=0;
-      for(const c of cols){
+      for(const c of CTA_COLS){
         const v=r._n[c.k];if(!v)continue;
         const compacto=v.replace(/ /g,'');
         let p=0;
@@ -9295,7 +9343,7 @@ function _ctaFiltrar(){
     }
     if(ok)out.push({r,s});
   }
-  if(toks.length)out.sort((a,b)=>b.s-a.s||(a.r.orden-b.r.orden));
+  out.sort((a,b)=>b.s-a.s||(a.r.orden-b.r.orden));
   return out.map(x=>x.r);
 }
 /* Resalta los tokens sobre el texto original (índices 1:1 con _ctaNorm). */
@@ -9328,56 +9376,85 @@ async function _ctaCopiar(texto){
 function _ctaFilaTSV(r){return CTA_COLS.map(c=>String(r[c.k]==null?'':r[c.k]).replace(/[\t\r\n]+/g,' ')).join('\t');}
 function _ctaFlash(el){
   el.classList.remove('is-ok');void el.offsetWidth;el.classList.add('is-ok');
-  clearTimeout(el._ctaT);el._ctaT=setTimeout(()=>el.classList.remove('is-ok'),1300);
+  clearTimeout(el._ctaT);el._ctaT=setTimeout(()=>el.classList.remove('is-ok'),1250);
 }
 const _CTA_IC_COPY='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>';
 const _CTA_IC_FILA='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="10" rx="2.5"/><path d="M9 7v10M15 7v10"/></svg>';
+function _ctaDato(r,i,k,cls,toks){
+  const v=r[k];
+  if(v==null||String(v).trim()==='')return cls==='sub'?'':'<span class="cta-nada">—</span>';
+  const col=CTA_COLS.find(c=>c.k===k);
+  return '<button type="button" class="cta-c '+cls+'" data-ctac="'+i+'" data-ctak="'+k+'" title="Copiar '+esc(col.l)+'"><span>'+_ctaMarcar(v,toks)+'</span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg></button>';
+}
 function _ctaCuerpo(){
   const tb=document.getElementById('ctaBody');if(!tb)return;
   const toks=_ctaTokens(_ctaQ);
-  _ctaVista=_ctaFiltrar();
+  let lista=_ctaFiltrar();
+  if(_ctaGrupo==='sin')lista=lista.filter(r=>!r._g);
+  else if(_ctaGrupo)lista=lista.filter(r=>r._g===_ctaGrupo);
+  // Con grupos y sin filtro de grupo: secciones con título, en el orden de los grupos.
+  let secciones=null;
+  if(!_ctaGrupo&&_ctaGrupos.length){
+    secciones=_ctaGrupos.map(g=>({g,filas:lista.filter(r=>r._g===g.id)})).filter(s=>s.filas.length);
+    const sin=lista.filter(r=>!r._g);if(sin.length)secciones.push({g:null,filas:sin});
+    lista=[].concat(...secciones.map(s=>s.filas));
+  }
+  _ctaVista=lista;
   const n=document.getElementById('ctaN');
-  if(n)n.textContent=(_ctaQ||_ctaCeco)?(_ctaVista.length+' de '+_ctaData.length):(_ctaData.length+' filas');
+  if(n)n.textContent=_ctaQ.trim()?(_ctaVista.length+' de '+_ctaData.length):'';
   const x=document.getElementById('ctaX');if(x)x.hidden=!_ctaQ;
   if(!_ctaVista.length){
-    tb.innerHTML='<tr><td colspan="7"><div class="cta-empty"><b>Sin coincidencias</b>Probá con menos palabras, otro alcance o quitá el filtro de CECO.<br><button type="button" data-ctalimpiar>Limpiar búsqueda</button></div></td></tr>';
+    tb.innerHTML='<tr><td colspan="5"><div class="cta-empty"><b>Sin coincidencias</b>Probá con menos palabras o con parte del código.</div></td></tr>';
     return;
   }
-  tb.innerHTML=_ctaVista.map((r,i)=>'<tr>'+CTA_COLS.map(c=>{
-    const v=r[c.k];const vacio=v==null||String(v).trim()==='';
-    const ancho=(c.k==='cuenta_desc'||c.k==='oi_desc'||c.k==='obs')?' class="w2"':'';
-    return '<td data-l="'+esc(c.l)+'"'+ancho+'><button type="button" class="cta-c '+c.cls+(vacio?' is-vacio':'')+'"'+(vacio?' tabindex="-1" aria-disabled="true"':' data-ctac="'+i+'" data-ctak="'+c.k+'" title="Copiar '+esc(c.l)+'"')+'>'+(vacio?'—':_ctaMarcar(v,toks))+'</button></td>';
-  }).join('')+'<td class="w2"><button type="button" class="cta-row" data-ctaf="'+i+'" title="Copiar la fila (6 columnas, para pegar en Excel)" aria-label="Copiar fila">'+_CTA_IC_FILA+'</button></td></tr>').join('');
+  const fila=(r,i)=>'<tr>'+
+    '<td class="m-first"><div class="cta-cell">'+_ctaDato(r,i,'cuenta_mayor','code',toks)+_ctaDato(r,i,'cuenta_desc','sub',toks)+'</div></td>'+
+    '<td class="m-ceco"><div class="cta-cell">'+_ctaDato(r,i,'ceco','ceco',toks)+'</div></td>'+
+    '<td class="m-full"><div class="cta-cell">'+_ctaDato(r,i,'oi','code',toks)+_ctaDato(r,i,'oi_desc','sub',toks)+'</div></td>'+
+    '<td class="m-full"><div class="cta-cell">'+(r.obs?_ctaDato(r,i,'obs','obs',toks):'')+'</div></td>'+
+    '<td class="m-row"><button type="button" class="cta-row" data-ctaf="'+i+'" title="Copiar la fila (6 columnas, para pegar en Excel)" aria-label="Copiar fila">'+_CTA_IC_FILA+'</button></td>'+
+  '</tr>';
+  if(!secciones){tb.innerHTML=_ctaVista.map(fila).join('');return;}
+  let i=0;
+  tb.innerHTML=secciones.map(s=>'<tr class="cta-gh'+(s.g?'':' cta-gh--sin')+'"><td colspan="5"><div class="cta-gh__t">'+(s.g?esc(s.g.nombre):'Sin grupo')+'<small>'+s.filas.length+'</small><i></i></div></td></tr>'+s.filas.map(r=>fila(r,i++)).join('')).join('');
+}
+function _ctaPintarGrupos(){
+  const box=document.getElementById('ctaGrupos');if(!box)return;
+  const admin=!!window._alasIsAdmin;
+  if(!_ctaGrupos.length&&!admin){box.innerHTML='';box.hidden=true;return;}
+  box.hidden=false;
+  const tot=(_ctaData||[]).length,sin=(_ctaData||[]).filter(r=>!r._g).length;
+  const icEd='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg>';
+  const pill=(id,nom,cant,ed)=>{const on=_ctaGrupo===id;return '<button type="button" class="cta-g'+(on?' on':'')+'" data-ctag="'+(id==null?'':id)+'">'+esc(nom)+'<small>'+cant+'</small>'+(on&&ed&&admin?'<span class="cta-g__ed" data-ctaged="'+id+'" title="Editar grupo" role="button" tabindex="0">'+icEd+'</span>':'')+'</button>';};
+  box.innerHTML=pill(null,'Todos',tot,false)+
+    _ctaGrupos.map(g=>pill(g.id,g.nombre,(_ctaData||[]).filter(r=>r._g===g.id).length,true)).join('')+
+    (_ctaGrupos.length&&sin?pill('sin','Sin grupo',sin,false):'')+
+    (admin?'<button type="button" class="cta-g cta-g--nuevo" data-ctanuevo><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Grupo</button>':'');
 }
 function renderCuentas(){
   const host=document.getElementById('ctaHost');if(!host)return;
   if(!_ctaData){
-    host.innerHTML='<div class="cta">'+(window.ALASVista?ALASVista.esqueleto({tipo:'tabla',filas:8}):'<div class="cta-empty">Cargando cuentas…</div>')+'</div>';
+    host.innerHTML='<div class="cta">'+(window.ALASVista?ALASVista.esqueleto({tipo:'tabla',filas:8}):'<div class="cta-empty">Cargando…</div>')+'</div>';
     _ctaCargar().then(()=>{if(_lastView==='cta')renderCuentas();}).catch(()=>{
-      host.innerHTML='<div class="cta"><div class="cta-card"><div class="cta-empty"><b>No se pudieron cargar las cuentas</b>Revisá la conexión e intentá de nuevo.<br><button type="button" data-ctareint>Reintentar</button></div></div></div>';
+      host.innerHTML='<div class="cta"><div class="cta-card"><div class="cta-empty"><b>No se pudieron cargar las cuentas</b>Revisá la conexión e intentá de nuevo.<br><button type="button" class="cta-copyall" data-ctareint style="margin-top:12px">Reintentar</button></div></div></div>';
       const b=host.querySelector('[data-ctareint]');if(b)b.addEventListener('click',()=>renderCuentas());
     });
     return;
   }
   const d=_ctaData;
   const dist=k=>new Set(d.map(r=>String(r[k]||'').trim()).filter(Boolean)).size;
-  const cecos={};d.forEach(r=>{const c=String(r.ceco||'').trim();if(c)cecos[c]=(cecos[c]||0)+1;});
-  const cecoKeys=Object.keys(cecos).sort((a,b)=>cecos[b]-cecos[a]||a.localeCompare(b));
-  const chipsCeco=cecoKeys.length>1&&cecoKeys.length<=16?'<div class="cta-ceco" role="group" aria-label="Filtrar por CECO">'+cecoKeys.map(c=>'<button type="button" data-ctaceco="'+esc(c)+'" class="'+(_ctaCeco===c?'on':'')+'">'+esc(c)+'<small>'+cecos[c]+'</small></button>').join('')+'</div>':'';
   host.innerHTML='<div class="cta">'+
-    '<div class="cta-hd"><div class="cta-hd__t"><div class="cta-hd__eye"><i></i>Carga de facturas</div><h2>Cuentas e <span>imputación</span></h2><p>Tocá cualquier celda para copiarla · el botón de la fila copia las 6 columnas para pegar en Excel.</p></div><div class="cta-hd__sp"></div>'+
-      '<div class="cta-kpis"><div class="cta-kpi"><span>Cuentas mayor</span><b>'+dist('cuenta_mayor')+'</b></div><div class="cta-kpi"><span>CECO</span><b>'+dist('ceco')+'</b></div><div class="cta-kpi"><span>Órdenes internas</span><b>'+dist('oi')+'</b></div></div></div>'+
-    '<div class="cta-bar">'+
-      '<label class="cta-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'+
-        '<input id="ctaQ" type="search" autocomplete="off" spellcheck="false" placeholder="Buscar cuenta, CECO, OI, descripción u observación…" value="'+esc(_ctaQ)+'" aria-label="Buscar cuentas">'+
-        '<span class="cta-search__n" id="ctaN"></span><button type="button" class="cta-search__x" id="ctaX" aria-label="Limpiar búsqueda" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><span class="cta-kbd">/</span></label>'+
-      '<div class="cta-row2"><div class="cta-scope" role="group" aria-label="Buscar en">'+CTA_ALCANCES.map(a=>'<button type="button" data-ctaalc="'+a.k+'" class="'+(_ctaAlc===a.k?'on':'')+'">'+a.l+'</button>').join('')+'</div>'+chipsCeco+
-        '<div class="cta-row2__sp"></div><button type="button" class="cta-copyall" data-ctatodo title="Copia lo que se ve, con encabezados, para pegar en Excel">'+_CTA_IC_COPY+'Copiar tabla</button></div>'+
-    '</div>'+
-    '<div class="cta-card"><table class="cta-tbl"><colgroup><col class="c-cm"><col class="c-cd"><col class="c-ce"><col class="c-oi"><col class="c-od"><col class="c-ob"><col class="c-ac"></colgroup>'+
-      '<thead><tr>'+CTA_COLS.map(c=>'<th>'+esc(c.l)+'</th>').join('')+'<th></th></tr></thead><tbody id="ctaBody"></tbody></table></div>'+
-    '<div class="cta-tip"><kbd>/</kbd> buscar · <kbd>Esc</kbd> limpiar · <kbd>Enter</kbd> en la búsqueda copia la cuenta del primer resultado</div>'+
+    '<div class="cta-hero"><h2>Carga de <span>facturas</span></h2>'+
+      '<div class="cta-stats"><span><b>'+dist('cuenta_mayor')+'</b>cuentas mayor</span><i></i><span><b>'+dist('ceco')+'</b>CECO</span><i></i><span><b>'+dist('oi')+'</b>órdenes internas</span></div></div>'+
+    '<div class="cta-bar"><label class="cta-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'+
+      '<input id="ctaQ" type="search" autocomplete="off" spellcheck="false" placeholder="Buscar cuenta, CECO, OI o descripción" value="'+esc(_ctaQ)+'" aria-label="Buscar">'+
+      '<span class="cta-search__n" id="ctaN"></span><button type="button" class="cta-search__x" id="ctaX" aria-label="Limpiar búsqueda" hidden><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><span class="cta-kbd">/</span></label></div>'+
+    '<div class="cta-grupos" id="ctaGrupos" role="group" aria-label="Grupos"></div>'+
+    '<div class="cta-card"><div class="cta-card__top"><button type="button" class="cta-copyall" data-ctatodo title="Copia lo que se ve, con encabezados, para pegar en Excel">'+_CTA_IC_COPY+'Copiar tabla</button></div>'+
+      '<table class="cta-tbl"><colgroup><col class="c-cm"><col class="c-ce"><col class="c-oi"><col class="c-ob"><col class="c-ac"></colgroup>'+
+      '<thead><tr><th>Cuenta mayor</th><th>CECO</th><th>Orden interna</th><th>OBS</th><th></th></tr></thead><tbody id="ctaBody"></tbody></table></div>'+
   '</div>';
+  _ctaPintarGrupos();
   _ctaCuerpo();
   const q=document.getElementById('ctaQ');
   let tid=0;
@@ -9394,18 +9471,19 @@ document.addEventListener('click',async function(e){
   const host=document.getElementById('ctaHost');if(!host||!host.contains(e.target))return;
   const c=e.target.closest('[data-ctac]');
   if(c){const r=_ctaVista[+c.dataset.ctac];if(!r)return;const v=String(r[c.dataset.ctak]);
-    if(await _ctaCopiar(v)){_ctaFlash(c);const col=CTA_COLS.find(x=>x.k===c.dataset.ctak);showToast('Copiado · '+(col?col.l:'')+': '+(v.length>48?v.slice(0,48)+'…':v),1800);}else showToast('No se pudo copiar');return;}
+    if(await _ctaCopiar(v))_ctaFlash(c);else showToast('No se pudo copiar');return;}
   const f=e.target.closest('[data-ctaf]');
   if(f){const r=_ctaVista[+f.dataset.ctaf];if(!r)return;
     if(await _ctaCopiar(_ctaFilaTSV(r))){_ctaFlash(f);showToast('Fila copiada · pegala en Excel (ocupa 6 celdas)',2000);}else showToast('No se pudo copiar');return;}
-  if(e.target.closest('[data-ctatodo]')){
+  const ged=e.target.closest('[data-ctaged]');
+  if(ged){e.stopPropagation();_ctaEditor(_ctaGrupos.find(g=>String(g.id)===ged.dataset.ctaged)||null);return;}
+  if(e.target.closest('[data-ctanuevo]')){_ctaEditor(null);return;}
+  const gb=e.target.closest('[data-ctag]');
+  if(gb){const raw=gb.dataset.ctag;const id=raw===''?null:(raw==='sin'?'sin':+raw);_ctaGrupo=id;_ctaPintarGrupos();_ctaCuerpo();return;}
+  const t=e.target.closest('[data-ctatodo]');
+  if(t){
     const txt=[CTA_COLS.map(x=>x.l).join('\t')].concat(_ctaVista.map(_ctaFilaTSV)).join('\r\n');
-    if(await _ctaCopiar(txt)){_ctaFlash(e.target.closest('[data-ctatodo]'));showToast('Tabla copiada · '+_ctaVista.length+' filas',2000);}else showToast('No se pudo copiar');return;}
-  const a=e.target.closest('[data-ctaalc]');
-  if(a){_ctaAlc=a.dataset.ctaalc;host.querySelectorAll('[data-ctaalc]').forEach(b=>b.classList.toggle('on',b===a));_ctaCuerpo();return;}
-  const ce=e.target.closest('[data-ctaceco]');
-  if(ce){_ctaCeco=_ctaCeco===ce.dataset.ctaceco?null:ce.dataset.ctaceco;host.querySelectorAll('[data-ctaceco]').forEach(b=>b.classList.toggle('on',b.dataset.ctaceco===_ctaCeco));_ctaCuerpo();return;}
-  if(e.target.closest('[data-ctalimpiar]')){_ctaQ='';_ctaCeco=null;_ctaAlc='todo';renderCuentas();const q=document.getElementById('ctaQ');if(q)q.focus();}
+    if(await _ctaCopiar(txt)){_ctaFlash(t);showToast('Tabla copiada · '+_ctaVista.length+' filas',2000);}else showToast('No se pudo copiar');}
 });
 /* "/" enfoca el buscador mientras la vista está abierta. */
 document.addEventListener('keydown',function(e){
@@ -9413,6 +9491,61 @@ document.addEventListener('keydown',function(e){
   const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable))return;
   const q=document.getElementById('ctaQ');if(q){e.preventDefault();q.focus();q.select();}
 });
+
+/* Editor de grupo (solo admin; la API rechaza a los demás). */
+function _ctaEditor(grupo){
+  if(!window._alasIsAdmin)return;
+  let bd=document.getElementById('ctaEd');
+  if(!bd){bd=document.createElement('div');bd.id='ctaEd';bd.className='cta-mbd';bd.setAttribute('role','dialog');bd.setAttribute('aria-modal','true');document.body.appendChild(bd);}
+  const sel=new Set(grupo?grupo.claves:[]);
+  const nomDe=id=>{const g=_ctaGrupos.find(x=>x.id===id);return g?g.nombre:'';};
+  const filas=(_ctaData||[]).map((r,i)=>{
+    const otro=r._g&&(!grupo||r._g!==grupo.id)?nomDe(r._g):'';
+    return '<label class="cta-eit" data-eq="'+esc(_ctaNorm([r.cuenta_mayor,r.cuenta_desc,r.ceco,r.oi,r.oi_desc,r.obs].join(' ')))+'"><input type="checkbox" data-ek="'+i+'"'+(sel.has(r._k)?' checked':'')+'>'+
+      '<div class="cta-eit__m"><div class="cta-eit__c">'+esc(r.cuenta_mayor||'—')+'<span>'+esc(r.ceco||'')+'</span><span>'+esc(r.oi||'')+'</span></div><div class="cta-eit__d">'+esc(r.oi_desc||r.cuenta_desc||'')+'</div></div>'+
+      (otro?'<span class="cta-eit__tag" title="Al guardar pasa a este grupo">en '+esc(otro)+'</span>':'')+'</label>';
+  }).join('');
+  bd.innerHTML='<div class="cta-mbox"><div class="cta-mhd"><h3>'+(grupo?'Editar grupo':'Nuevo grupo')+'</h3>'+
+    '<input class="cta-in" id="ctaEdN" maxlength="60" placeholder="Título del grupo (ej.: Fletes, Rodados…)" value="'+esc(grupo?grupo.nombre:'')+'">'+
+    '<input class="cta-in cta-in--q" id="ctaEdQ" type="search" placeholder="Filtrar filas para marcar…" autocomplete="off"></div>'+
+    '<div class="cta-elist" id="ctaEdL">'+filas+'</div>'+
+    '<div class="cta-mft">'+(grupo?'<button type="button" class="cta-btn cta-btn--d" id="ctaEdDel">Eliminar</button>':'')+'<span class="cta-mft__n" id="ctaEdCnt"></span>'+
+    '<button type="button" class="cta-btn cta-btn--g" id="ctaEdX">Cancelar</button><button type="button" class="cta-btn cta-btn--p" id="ctaEdOk">Guardar</button></div></div>';
+  const $e=s=>bd.querySelector(s);
+  const cnt=()=>{const n=bd.querySelectorAll('[data-ek]:checked').length;$e('#ctaEdCnt').textContent=n+(n===1?' fila marcada':' filas marcadas');$e('#ctaEdOk').disabled=!$e('#ctaEdN').value.trim();};
+  const cerrar=()=>{bd.classList.remove('on');document.removeEventListener('keydown',tecla,true);};
+  const tecla=ev=>{if(ev.key==='Escape'){ev.stopPropagation();cerrar();}};
+  document.addEventListener('keydown',tecla,true);
+  bd.onclick=ev=>{if(ev.target===bd)cerrar();};
+  bd.querySelectorAll('[data-ek]').forEach(c=>c.addEventListener('change',cnt));
+  $e('#ctaEdN').addEventListener('input',cnt);
+  $e('#ctaEdQ').addEventListener('input',function(){const t=_ctaTokens(this.value);bd.querySelectorAll('.cta-eit').forEach(l=>{const q=l.dataset.eq;l.hidden=!t.every(x=>q.includes(x)||q.replace(/ /g,'').includes(x));});});
+  $e('#ctaEdX').onclick=cerrar;
+  const guardar=async()=>{
+    const nombre=$e('#ctaEdN').value.trim();if(!nombre)return;
+    const claves=[...new Set([...bd.querySelectorAll('[data-ek]:checked')].map(c=>_ctaData[+c.dataset.ek]._k))];
+    const ok=$e('#ctaEdOk');ok.disabled=true;ok.textContent='Guardando…';
+    try{
+      let id=grupo&&grupo.id;
+      if(grupo){const r=await sb.from('cuentas_grupos').update({nombre,claves}).eq('id',id);if(r.error)throw r.error;}
+      else{const orden=_ctaGrupos.reduce((a,g)=>Math.max(a,+g.orden||0),0)+1;const r=await sb.from('cuentas_grupos').insert({nombre,orden,claves}).select('id').single();if(r.error)throw r.error;id=r.data&&r.data.id;}
+      // Una fila, un grupo: se quita de los otros grupos lo que pasó a este.
+      const cs=new Set(claves);
+      for(const g of _ctaGrupos){if(g.id===id)continue;const resto=g.claves.filter(c=>!cs.has(c));if(resto.length!==g.claves.length){const r=await sb.from('cuentas_grupos').update({claves:resto}).eq('id',g.id);if(r.error)throw r.error;}}
+      await _ctaCargarGrupos();cerrar();_ctaPintarGrupos();_ctaCuerpo();showToast(grupo?'Grupo actualizado':'Grupo creado',1800);
+    }catch(err){console.warn('[cuentas] guardar grupo',err);ok.disabled=false;ok.textContent='Guardar';showToast('No se pudo guardar el grupo'+(err&&err.message?': '+err.message:''),4000);}
+  };
+  $e('#ctaEdOk').onclick=guardar;
+  $e('#ctaEdN').addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();guardar();}});
+  const del=$e('#ctaEdDel');
+  if(del)del.onclick=async()=>{
+    if(!del.classList.contains('sure')){del.classList.add('sure');del.textContent='¿Eliminar? Tocá de nuevo';setTimeout(()=>{del.classList.remove('sure');del.textContent='Eliminar';},3000);return;}
+    try{const r=await sb.from('cuentas_grupos').delete().eq('id',grupo.id);if(r.error)throw r.error;if(_ctaGrupo===grupo.id)_ctaGrupo=null;await _ctaCargarGrupos();cerrar();_ctaPintarGrupos();_ctaCuerpo();showToast('Grupo eliminado · sus filas quedan sin grupo',2200);}
+    catch(err){console.warn('[cuentas] eliminar grupo',err);showToast('No se pudo eliminar el grupo',4000);}
+  };
+  cnt();
+  requestAnimationFrame(()=>{bd.classList.add('on');setTimeout(()=>$e('#ctaEdN').focus(),60);});
+}
 
 function renderMetaRep(){
   const host=document.getElementById('metaHost');if(!host)return;
