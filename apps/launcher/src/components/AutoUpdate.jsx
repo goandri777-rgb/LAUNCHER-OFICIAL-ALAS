@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
+import './AutoUpdate.css'
 import { useAuth } from '../lib/AuthContext'
 import { api, getStoredSession } from '../lib/api'
 
@@ -116,17 +117,38 @@ export default function AutoUpdate() {
   }, [forced])
 
   if (forced != null) {
+    const restante = Math.max(forced, 0)
+    const R = 50, C = 2 * Math.PI * R
     return (
-      <div role="alertdialog" aria-live="assertive" className="fixed inset-0 z-[10000] grid place-items-center bg-ink-900/30 backdrop-blur-sm">
-        <div className="mx-4 w-full max-w-sm rounded-2xl border border-brand-100 bg-white p-6 text-center shadow-2xl">
-          <span className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-brand-50 text-brand-800">
-            <RefreshCw size={20} strokeWidth={2.2} className="animate-spin" style={{ animationDuration: '2.4s' }} />
-          </span>
-          <h2 className="text-base font-bold text-ink-900">Actualizando el sistema</h2>
-          <p className="mt-1.5 text-sm text-ink-500">El administrador publicó una actualización. Guardá lo que estés cargando: la pantalla se recarga en <b className="text-ink-900">{Math.max(forced, 0)} s</b>.</p>
-          <button type="button" onClick={() => window.location.reload()}
-            className="mt-4 rounded-xl bg-brand-800 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-900">
-            Actualizar ahora
+      <div key="au-forzado" role="alertdialog" aria-live="assertive" aria-label="Actualizando el sistema" className="au-overlay">
+        <div className="au-card">
+          {/* Cuenta regresiva en un anillo que se vacía segundo a segundo. */}
+          <div className="au-ring">
+            <svg viewBox="0 0 112 112" width="112" height="112" aria-hidden="true">
+              <defs>
+                <linearGradient id="au-grad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stopColor="#38bdf8" /><stop offset="1" stopColor="#0B5F8D" />
+                </linearGradient>
+              </defs>
+              <circle className="au-ring-track" cx="56" cy="56" r={R} fill="none" strokeWidth="8" />
+              <circle
+                className="au-ring-bar" cx="56" cy="56" r={R} fill="none" strokeWidth="8" strokeLinecap="round"
+                strokeDasharray={C} strokeDashoffset={C * (1 - restante / FORCED_S)}
+              />
+            </svg>
+            <div className="au-ring-num">
+              <div>
+                <span key={restante} className="au-num-pop">{restante}</span>
+                <small>segundos</small>
+              </div>
+            </div>
+          </div>
+          <h2 className="au-card-title">Actualizando el sistema</h2>
+          <p className="au-card-sub">
+            El administrador publicó una actualización. Guardá lo que estés cargando: la pantalla se recarga sola.
+          </p>
+          <button type="button" className="au-card-btn" onClick={() => window.location.reload()}>
+            <RefreshCw size={17} strokeWidth={2.4} /> Actualizar ahora
           </button>
         </div>
       </div>
@@ -136,20 +158,18 @@ export default function AutoUpdate() {
   // En el login no se muestra aviso: se recarga sola.
   if (!updateReady || !profile) return null
   return (
-    <div
-      role="status"
-      className="fixed bottom-5 left-1/2 z-[9999] flex -translate-x-1/2 items-center gap-3 rounded-2xl border border-brand-100 bg-white/95 py-2.5 pl-4 pr-2.5 text-sm text-ink-700 shadow-xl backdrop-blur"
-    >
-      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-50 text-brand-800">
-        <RefreshCw size={15} strokeWidth={2.2} />
+    <div key="au-aviso" role="status" className="au-toast">
+      <span className="au-icon" aria-hidden="true">
+        <span className="au-icon-pulse" />
+        <span className="au-icon-core"><RefreshCw size={19} strokeWidth={2.4} className="au-spin" /></span>
       </span>
-      <span><b className="font-semibold text-ink-900">Hay una versión nueva del sistema.</b> Guardá lo que estés cargando y actualizá.</span>
-      <button
-        type="button"
-        onClick={() => window.location.reload()}
-        className="rounded-xl bg-brand-800 px-3.5 py-1.5 font-semibold text-white transition-colors hover:bg-brand-900"
-      >
-        Actualizar
+      <span className="au-text">
+        <span className="au-tag"><span className="au-tag-dot" />Nueva versión</span>
+        <p className="au-title">Hay una versión nueva del sistema</p>
+        <p className="au-sub">Guardá lo que estés cargando y actualizá.</p>
+      </span>
+      <button type="button" className="au-btn" onClick={() => window.location.reload()}>
+        <RefreshCw size={16} strokeWidth={2.6} /> Actualizar
       </button>
     </div>
   )
