@@ -11,5 +11,6 @@ export default {
     fact_reporte: { json: ['data'], pk: 'mes' },
     servicios_catalogo: {},
     clientes: { readOnly: true, pk: 'cod_cliente' },
+    cuentas_factura: { readOnly: true },
   },
 }
