@@ -1360,7 +1360,10 @@ body::before {
   margin: 0 0 7px;
 }
 
+/* Área de toque de 36 px de alto (antes 18): el texto sigue igual. */
 .side-panel-empty button {
+  min-height: 36px;
+  padding: 0 14px;
   color: #0B5F8D;
   font-size: 12px;
   font-weight: 700;
@@ -1369,6 +1372,12 @@ body::before {
   cursor: pointer;
   background: none;
   border: 0;
+  border-radius: 10px;
+  transition: background-color 150ms ease;
+}
+
+.side-panel-empty button:hover {
+  background: rgba(11,95,141,0.07);
 }
 
 .side-panel-skeletons {
@@ -1738,22 +1747,26 @@ body::before {
   min-width: 0;
 }
 
+/* El saludo va en una línea y el nombre en la siguiente: con los tres botones
+   al lado no entraban juntos y se cortaba el nombre ("Buenas tardes, Ad…").
+   Solo un nombre larguísimo se recorta, nunca el saludo. */
 .mobile-hub-hello h1 {
   margin: 0;
-  overflow: hidden;
   color: #123b5a;
   font-family: 'Sora', sans-serif;
   font-size: 21px;
   font-weight: 400;
   line-height: 1.15;
   letter-spacing: -0.02em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .mobile-hub-hello h1 b {
+  display: block;
+  overflow: hidden;
   color: #0a2c47;
   font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .mobile-hub-hello small {
@@ -1785,8 +1798,8 @@ body::before {
 
 .mobile-hub-action {
   display: grid;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   place-items: center;
   color: #0B5F8D;
   cursor: pointer;
@@ -1797,6 +1810,12 @@ body::before {
 }
 
 .mobile-hub-action.is-danger { color: #dc2626; }
+
+/* Celulares muy angostos (320 px): el saludo entra en una línea. */
+@media (max-width: 359px) {
+  .mobile-hub-hello h1 { font-size: 17px; }
+  .mobile-hub-actions { gap: 6px; }
+}
 
 .mobile-hub-action svg {
   width: 19px;
