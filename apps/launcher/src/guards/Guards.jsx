@@ -85,7 +85,7 @@ function NoSession() {
 
 // ── AuthGuard ─────────────────────────────────────────────────────────────
 export function AuthGuard({ children }) {
-  const { session, profile, loading, transitioning } = useAuth()
+  const { session, profile, loading, transitioning, leaving } = useAuth()
   const location = useLocation()
 
   // Solo bloquear en la carga inicial (sesión desconocida).
@@ -94,7 +94,8 @@ export function AuthGuard({ children }) {
 
   // Sin sesión: si estamos en transición post-login (startEntry activo),
   // esperar en null en vez de mostrar NoSession — el AppLoader cubre el hueco.
-  if (!session) return transitioning ? null : <NoSession />
+  // Salió con el botón Salir: directo a elegir cuenta (la despedida ya lo anunció).
+  if (!session) return transitioning ? null : leaving ? <Navigate to="/login" replace /> : <NoSession />
 
   // Cuenta bloqueada o inactiva
   if (profile && (profile.is_blocked || profile.is_active === false)) {

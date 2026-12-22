@@ -35,6 +35,8 @@ export function AuthProvider({ children }) {
   const [appBooting,    setAppBooting]    = useState(true)
   const [transitioning, setTransitioning] = useState(false)
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false)
+  // Salida voluntaria (botón Salir): se va a "Selecciona tu cuenta", no a "Sesión cerrada".
+  const [leaving, setLeaving] = useState(false)
   const transitionTimer = useRef(null)
   const entryStartTime = useRef(0)
   const bcRef = useRef(null)
@@ -114,6 +116,7 @@ export function AuthProvider({ children }) {
     })
     if (error) return { error }
     const next = storeSession(data)
+    setLeaving(false)
     // Setear sesión y perfil de inmediato para que AuthGuard no muestre NoSession.
     setSession(next)
     setProfile(data.profile)
@@ -122,7 +125,11 @@ export function AuthProvider({ children }) {
     return { error: null }
   }
 
-  const signOut = async () => {
+  /** despuesDe: promesa opcional (la animación de despedida). El aviso al
+   *  servidor sale en el acto y corre en paralelo; la sesión local se borra
+   *  cuando terminan los dos, así la pantalla nunca queda a medio camino. */
+  const signOut = async ({ despuesDe } = {}) => {
+    setLeaving(true)
     // Cerrar sesión cierra también las pestañas de módulos: al volver a entrar
     // el launcher arranca solo con Inicio. (Si la sesión vence sola, se conservan.)
     const tabsKey = profile?.id ? `alas.workspace.tabs.${profile.id}` : null
@@ -130,7 +137,9 @@ export function AuthProvider({ children }) {
     dropTabs()
     try { if (bcRef.current) bcRef.current.postMessage('logout') } catch (_) {}
     // Revoca la sesión en el servidor antes de borrar el token local.
-    try { await api('/auth/logout', { method: 'POST' }) } catch (_) {}
+    const aviso = api('/auth/logout', { method: 'POST' }).catch(() => {})
+    // Tope de 4 s: si el servidor no responde, igual se sale.
+    await Promise.all([Promise.race([aviso, new Promise(r => setTimeout(r, 4000))]), despuesDe])
     dropSession()
     dropTabs() // por si una pestaña terminó de cargar mientras se cerraba la sesión
   }
@@ -147,7 +156,7 @@ export function AuthProvider({ children }) {
   }
 
   const value = {
-    session, profile, loading, appBooting, transitioning,
+    session, profile, loading, appBooting, transitioning, leaving,
     startEntry, stopEntry, signIn, signOut,
     loginAsDemo: () => {},
     reloadProfile: loadProfile,

@@ -8,13 +8,33 @@
  * debajo obligaría a re-desenfocar cada cuadro. Con "reducir movimiento" del
  * sistema el fondo queda quieto.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import './AuthScene.css'
 
-export default function AuthScene({ children }) {
+/** Pone las animaciones lentas del fondo en la fase del reloj de pared: así
+ *  dos escenarios montados uno detrás del otro (la despedida del launcher y
+ *  "Selecciona tu cuenta") muestran el mismo cuadro y el relevo no salta. */
+function useFondoEnFase(ref) {
+  useLayoutEffect(() => {
+    const node = ref.current
+    if (!node?.getAnimations) return
+    const now = Date.now()
+    for (const anim of node.getAnimations({ subtree: true })) {
+      const effect = anim.effect
+      const duration = Number(effect?.getComputedTiming?.().duration)
+      if (!(duration > 0) || !Number.isFinite(duration)) continue
+      const period = duration * (/alternate/.test(effect.getTiming().direction || '') ? 2 : 1)
+      try { anim.currentTime = now % period } catch { /* sin sincronizar */ }
+    }
+  }, [ref])
+}
+
+export default function AuthScene({ children, className = '' }) {
+  const bgRef = useRef(null)
+  useFondoEnFase(bgRef)
   return (
-    <div className="auth-scene">
-      <div className="auth-scene-bg" aria-hidden="true">
+    <div className={`auth-scene${className ? ` ${className}` : ''}`}>
+      <div className="auth-scene-bg" aria-hidden="true" ref={bgRef}>
         <div className="auth-photo"><img src="/predio-alas.webp" alt="" decoding="async" /></div>
         <div className="auth-aurora auth-aurora-1" />
         <div className="auth-aurora auth-aurora-2" />

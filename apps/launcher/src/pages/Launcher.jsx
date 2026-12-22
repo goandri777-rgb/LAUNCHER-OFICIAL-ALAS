@@ -12,6 +12,7 @@ import { WaveBottom, WaveTop } from '../components/LauncherWaves'
 import CommandPalette from '../components/CommandPalette'
 import MobileHub from '../components/MobileHub'
 import ProjectsSidebar from '../components/ProjectsSidebar'
+import LauncherDespedida from '../components/LauncherDespedida'
 import { SOFT_EASE, SOFT_GSAP, useRevealReady } from '../lib/reveal'
 
 const EASE = [0.16, 1, 0.3, 1]
@@ -258,6 +259,22 @@ export default function Launcher() {
   const revealReady = useRevealReady()
 
   const [isExiting, setIsExiting] = useState(false)
+  // Despedida: 'entra' mientras se muestra "Hasta luego", 'fuera' justo antes del relevo.
+  const [despedida, setDespedida] = useState('entra')
+  const saliendoRef = useRef(false)
+  /* Salir: el launcher se aleja, entra la despedida y el aviso al servidor
+     corre en paralelo. La sesión se borra cuando terminan los dos, y el
+     guardia lleva directo a "Selecciona tu cuenta" (mismo fondo). */
+  const salir = useCallback(() => {
+    if (saliendoRef.current) return
+    saliendoRef.current = true
+    setIsExiting(true)
+    const espera = reduceMotion
+      ? Promise.resolve()
+      : new Promise((r) => setTimeout(r, 1100))
+        .then(() => { setDespedida('fuera'); return new Promise((r) => setTimeout(r, 250)) })
+    signOut({ despuesDe: espera })
+  }, [reduceMotion, signOut])
   const [hubEditMode, setHubEditMode] = useState(false)
   const [pendingOrder, setPendingOrder] = useState(null)
   const [hubOrderVersion, setHubOrderVersion] = useState(0)
@@ -1041,8 +1058,9 @@ export default function Launcher() {
 
   // Sin y:0 el contenedor se quedaba 10 px abajo (el valor de 'initial') y el
   // alto 100% terminaba 10 px fuera de la pantalla.
+  // Sin blur al salir: en pantalla completa costaba una pasada de GPU por cuadro.
   const exitState = isExiting
-    ? { opacity: 0, transform: 'scale(0.98)', filter: 'blur(4px)' }
+    ? { opacity: 0, transform: 'scale(0.985)', filter: 'none' }
     // Sin filter en reposo: hasta blur(0px) obliga a una pasada extra de
     // pantalla completa en la GPU cada vez que algo de la portada se mueve.
     : { opacity: 1, transform: 'none', filter: 'none' }
@@ -1068,7 +1086,7 @@ export default function Launcher() {
       </div>
 
       <div
-        className="launcher-workspace"
+        className={`launcher-workspace${isExiting ? ' is-leaving' : ''}`}
         style={{ position: 'relative', zIndex: 1 }}
       >
         <nav ref={workspaceNavRef} className={`launcher-workspace-tabs launcher-reveal${revealReady ? ' is-revealed' : ''}`} style={{ '--reveal-y': '-6px', '--reveal-delay': '100ms' }} aria-label="Pestañas de ALAS">
@@ -1178,9 +1196,6 @@ export default function Launcher() {
               duration: reduceMotion ? 0 : isExiting ? 0.4 : 0.6,
               ease: isExiting ? [0.4, 0, 0.6, 1] : SOFT_EASE,
             }}
-            onAnimationComplete={() => {
-              if (isExiting) signOut()
-            }}
           >
             <div
               className="launcher-workspace-home-content"
@@ -1192,7 +1207,7 @@ export default function Launcher() {
                   profile={profile}
                   modules={orderedModules}
                   onOpen={handleOpenModule}
-                  onSignOut={() => setIsExiting(true)}
+                  onSignOut={salir}
                   canAdmin={profile?.role === 'admin'}
                   roleLabel={roleLabel}
                   onAdminNav={stopEntry}
@@ -1243,7 +1258,7 @@ export default function Launcher() {
                     onStartEdit={() => setHubEditMode(true)}
                     onSaveEdit={handleSaveHubOrder}
                     onCancelEdit={handleCancelHubOrder}
-                    onSignOut={() => setIsExiting(true)}
+                    onSignOut={salir}
                     onAdminNav={stopEntry}
                   />
 
@@ -1315,6 +1330,8 @@ export default function Launcher() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {isExiting && <LauncherDespedida nombre={nombreCorto} fase={despedida} />}
     </>
   )
 }
