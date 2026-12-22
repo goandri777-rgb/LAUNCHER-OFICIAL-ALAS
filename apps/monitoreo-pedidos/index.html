@@ -1287,6 +1287,8 @@ body.tv .rotnx{font-size:14px}
 <script src="https://alas-api.vercel.app/client/alas-client.js" data-module="monitoreo-pedidos" data-launcher="https://launcher-tawny.vercel.app,https://launcher-oficial-alas.vercel.app"></script>
 <script src="./worker-config.js"></script>
 <script src="./worker-client.js"></script>
+<!-- ALAS Motion Kit (shared/alas-vista.js): lo copia el empaquetado del launcher. Si falta, todo funciona igual sin animar. -->
+<script src="./alas-vista.js"></script>
 <script>
 'use strict';
 /* ================== utilidades ================== */
@@ -2690,9 +2692,12 @@ function renderPl() {
 const RENDER = { pc: renderPc, pm: renderPm, bl: renderBl, sc: renderSc, tv: renderTV, ru: renderRu, cl: renderCl, sp: renderSp, ve: renderVe, pr: renderPr, re: renderRe, rp: renderRp, pl: renderPl };
 let TAB = 'tv'; const dirty = new Set();
 function goTab(t) {
+  /* ALAS Motion Kit: el apartado entra desde el lado del botón tocado (orden del menú). */
+  const _prevTab = TAB, _orden = $$('#nav button[data-t]').map(x => x.dataset.t);
   TAB = t; $$('#nav button').forEach(x => x.classList.toggle('on', x.dataset.t === t)); $$('.tab').forEach(s => s.classList.toggle('on', s.id === 't-' + t));
   $$('#nav .ar').forEach(g => g.classList.toggle('on', !!g.querySelector('button.on')));
-  if (dirty.has(t)) { dirty.delete(t); RENDER[t](); } fadeIn($('#t-' + t)); if (t === 'tv') setTimeout(fitPanels, 30);
+  if (dirty.has(t)) { dirty.delete(t); RENDER[t](); }
+  if (window.ALASVista && _prevTab !== t) ALASVista.entrar($('#t-' + t), { dir: ALASVista.dir(_orden, _prevTab, t) }); else fadeIn($('#t-' + t)); if (t === 'tv') setTimeout(fitPanels, 30);
 }
 /* El botón del menú se marca en el acto (se dibuja en el próximo cuadro) y el apartado
    cambia justo después: el clic siempre responde al instante, aunque el apartado sea grande.

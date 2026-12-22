@@ -595,6 +595,8 @@
 <!-- Chart.js primero: los scripts siguientes dependen de window.Chart -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"
   onerror="window.__chartJsFailed=true"></script>
+<!-- ALAS Motion Kit (shared/alas-vista.js): lo copia el empaquetado del launcher. Si falta, todo funciona igual sin animar. -->
+<script src="../alas-vista.js"></script>
 <script src="../js/alas-transition.js?v=20261211-1"></script>
 <script>
   // Sincrónico — corre antes del primer paint, oculta .layout sin flash

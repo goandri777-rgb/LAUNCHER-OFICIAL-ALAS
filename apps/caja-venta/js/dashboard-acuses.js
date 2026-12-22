@@ -1843,6 +1843,12 @@
   };
 
   function renderPanelLoaderMarkup(message) {
+    // ALAS Motion Kit: esqueleto con la forma de la tabla (si el kit no está, el loader de siempre).
+    if (window.ALASVista) {
+      return '<div class="cv-skel-panel" style="padding:14px 16px;width:100%;align-self:stretch">'
+        + window.ALASVista.esqueleto({ filas: 6 })
+        + '<span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">' + escapeHtml(message || 'Cargando datos...') + '</span></div>';
+    }
     return `
       <div class="content-panel__loading">
         <div class="dash-pro-loader" aria-hidden="true">
@@ -4261,8 +4267,15 @@
     return currentDateTimeValue().slice(0, 10);
   }
 
+  /* ALAS Motion Kit: orden del menú lateral. Tocar un apartado más abajo hace
+     entrar la vista desde la derecha; más arriba, desde la izquierda. */
+  var CV_ORDEN_VISTAS = ['resumen', 'dashboard', 'calendario', 'historial', 'cargarDatos'];
+  var cvVistaDir = null; // null = misma vista (no se anima). var: showView puede correr antes de esta línea.
+
   async function showView(view) {
     const previousView = state.currentView;
+    cvVistaDir = previousView === view ? null
+      : (window.ALASVista && CV_ORDEN_VISTAS ? window.ALASVista.dir(CV_ORDEN_VISTAS, previousView, view) : 0);
     if (previousView === 'calendario' && view !== 'calendario') {
       resetCalendarSelection(false);
     }
@@ -5031,6 +5044,10 @@
 
   function playViewEntrance(node) {
     if (!node) return;
+    if (window.ALASVista) {
+      if (cvVistaDir !== null) window.ALASVista.entrar(node, { dir: cvVistaDir });
+      return;
+    }
     node.classList.remove('view-enter');
     requestAnimationFrame(() => {
       node.classList.add('view-enter');

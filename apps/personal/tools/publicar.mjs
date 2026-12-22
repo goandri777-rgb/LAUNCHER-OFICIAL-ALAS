@@ -79,6 +79,23 @@ if(me!=='vacaciones'&&secs.length){var top=document.querySelector('.top-in');seg
 function mark(){var inCfg=cfgO&&cfgO.classList.contains('active');if(cfg)cfg.classList.toggle('on',!!inCfg);
   if(seg)[].forEach.call(seg.children,function(b){var o=secs.filter(function(x){return x.dataset.view===b.dataset.v;})[0];b.classList.toggle('on',!!o&&o.classList.contains('active'));});}
 new MutationObserver(mark).observe(box,{subtree:true,attributes:true,attributeFilter:['class']});mark();
+}catch(e){}})();</script>
+<script src="../alas-vista.js"></script>
+<script>/* ALAS · movimiento entre secciones (la agrega tools/publicar.mjs) */
+/* ALAS Motion Kit: la sección nueva entra desde el lado del botón tocado. Se SUMA
+   (composite:'add') a la animación propia de la app, que no se toca. Sin el kit, nada cambia. */
+(function(){try{var K=window.ALASVista;if(!K)return;var V=[].slice.call(document.querySelectorAll('section.view'));if(V.length<2)return;
+var dir=0,cuando=0;
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-view],[data-v]');if(!b||!b.parentNode)return;
+  var her=[].slice.call(b.parentNode.children).filter(function(x){return x.hasAttribute('data-view')||x.hasAttribute('data-v');});
+  var act=her.filter(function(x){return x.classList.contains('on')||x.classList.contains('active');})[0];
+  var i=her.indexOf(act),j=her.indexOf(b);dir=(i<0||j<0||i===j)?0:(j>i?1:-1);cuando=Date.now();},true);
+var quieto=function(){try{return matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(e){return false;}};
+var mo=new MutationObserver(function(ms){ms.forEach(function(m){var el=m.target;
+  if(!el.classList.contains('on')||/(^|\\s)on(\\s|$)/.test(m.oldValue||'')||!dir||Date.now()-cuando>900||quieto()||typeof el.animate!=='function')return;
+  try{el.animate([{transform:'translate3d('+(dir*K.T.LADO_APARTADO)+'px,0,0)'},{transform:'translate3d(0,0,0)'}],{duration:K.T.ENTRADA,easing:K.T.EASE,composite:'add'});}catch(e){}
+  dir=0;});});
+V.forEach(function(s){mo.observe(s,{attributes:true,attributeFilter:['class'],attributeOldValue:true});});
 }catch(e){}})();</script>`;
 const inject = (html, what) => once(once(html, '<head>', '<head>\n' + SYNC, what), '</body>', NAV + '\n</body>', what + ' (body)');
 // Saca los bloques que agregó inject() (de esta versión o de una anterior) para volver a aplicarlos.
