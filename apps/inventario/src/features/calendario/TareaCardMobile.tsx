@@ -108,6 +108,8 @@ export function TareaCardMobile({ tarea, index, showDate, reorderable, onOpen, o
   const style: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),
     transition: isDragging ? transition : transition ?? undefined,
+    // Entrada en cascada (calendario-movil.css): anima `translate`, no `transform`.
+    animationDelay: `${Math.min(index, 8) * 45}ms`,
   };
 
   return (
@@ -116,7 +118,7 @@ export function TareaCardMobile({ tarea, index, showDate, reorderable, onOpen, o
       data-rowid={tarea.id}
       style={style}
       className={cn(
-        'relative list-none rounded-2xl overflow-hidden',
+        'cal-card-in relative list-none rounded-2xl overflow-hidden',
         isDragging && 'z-10 opacity-90 shadow-[0_18px_40px_rgba(15,36,64,0.28)] scale-[1.02]',
       )}
     >
@@ -157,7 +159,7 @@ export function TareaCardMobile({ tarea, index, showDate, reorderable, onOpen, o
           touchAction: 'pan-y',
           transition: swiping || reduceMotion() ? 'none' : 'transform 260ms cubic-bezier(0.16,1,0.3,1)',
         }}
-        className={cn('relative flex gap-3 rounded-2xl border p-3.5 pl-4 active:bg-surface-2', k === 'en_curso' ? 'border-blue-200 bg-gradient-to-br from-blue-50 to-surface' : 'border-border bg-surface')}
+        className={cn('relative flex gap-3 rounded-2xl border p-3.5 pl-4 shadow-[0_6px_18px_-10px_rgba(15,36,64,0.25)] transition-colors active:bg-surface-2', k === 'en_curso' ? 'border-blue-200 bg-gradient-to-br from-blue-50 to-surface' : 'border-border bg-surface')}
       >
         {/* Franja de estado */}
         <span className={cn('absolute left-0 top-0 bottom-0 w-1.5 rounded-l-2xl', BAR[k])} />
@@ -166,7 +168,7 @@ export function TareaCardMobile({ tarea, index, showDate, reorderable, onOpen, o
           {/* Título: 3 líneas completas, sin truncar a 8 caracteres */}
           <div className="flex items-start gap-2">
             <span
-              className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand text-[10px] font-bold tabular-nums text-white"
+              className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#1478b8] to-brand text-[10px] font-bold tabular-nums text-white shadow-sm"
               aria-label={`Tarea número ${index + 1}`}
             >
               {index + 1}

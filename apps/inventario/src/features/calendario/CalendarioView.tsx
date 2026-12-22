@@ -20,6 +20,9 @@ import { Popover } from '@/components/ui/Popover';
 import { toast } from '@/components/ui/toast';
 import { listTareas, misAlmacenes, changeEstadoTarea, updateTarea, deleteTarea, reorderTareas, subscribeTareas } from './calendarioApi';
 import { TareaFormModal } from './TareaFormModal';
+import { SlideSeg, type SlideItem } from './SlideSeg';
+import { VistaTransicion } from './VistaTransicion';
+import './calendario-movil.css';
 import { TareaCardMobile } from './TareaCardMobile';
 import { TareaRowDesktop } from './TareaRowDesktop';
 import { TareaActionSheet } from './TareaActionSheet';
@@ -28,7 +31,7 @@ import { estadoKey, DEPOSITOS, SECTORES_FABRICA, tieneSectores, type Tarea } fro
 import { soloCalendario } from '@/lib/vista';
 import {
   BAR, CHIP, DEP_CORTO, DEP_ICON, SECTOR_ICON, ESTADO_LABEL, DIAS, DIAS_CORTO, MESES,
-  diaSiguiente, fmtDiaNombre, fmtDiaTitulo, isoOf, norm, reduceMotion, todayISO, type EstadoKey,
+  diaRelativo, diaSiguiente, fmtDiaNombre, fmtDiaTitulo, isoOf, norm, reduceMotion, todayISO, type EstadoKey,
 } from './estados';
 
 const EST_FILTERS: { k: string; label: string }[] = [
@@ -65,127 +68,23 @@ function guardarCache(key: string, rows: Tarea[]) {
 /** Mismo array para los días sin tareas: no rompe el memo de DayCell. */
 const EMPTY_TAREAS: Tarea[] = [];
 
-/** Sub-filtro de sectores dentro de Fábrica: un segmentado unido con una
- *  píldora azul que se desliza hasta el sector elegido (solo transform y
- *  width, con un leve rebote). "Sin sector" aparece solo si hay tareas viejas
- *  sin sector, para poder encontrarlas y asignarles uno. */
+/** Sub-filtro de sectores dentro de Fábrica. "Sin sector" aparece solo si hay
+ *  tareas viejas sin sector, para poder encontrarlas y asignarles uno. En el
+ *  teléfono se desliza de costado, de borde a borde, con los extremos difuminados. */
 function SectorFilter({ value, counts, onChange }: { value: string; counts: Record<string, number>; onChange: (v: string) => void }) {
-  const items: { k: string; label: string; icon: typeof Warehouse }[] = [
-    ...SECTORES_FABRICA.map((x) => ({ k: x, label: x, icon: SECTOR_ICON[x] ?? Warehouse })),
-    ...((counts[''] ?? 0) > 0 ? [{ k: '', label: 'Sin sector', icon: CircleHelp }] : []),
+  const items: SlideItem[] = [
+    ...SECTORES_FABRICA.map((x) => ({ k: x, label: x, icon: SECTOR_ICON[x] ?? Warehouse, count: counts[x] ?? 0 })),
+    ...((counts[''] ?? 0) > 0 ? [{ k: '', label: 'Sin sector', icon: CircleHelp, count: counts[''] ?? 0, tone: 'warn' as const }] : []),
   ];
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const trackRef = useRef<HTMLDivElement>(null);
-  const pillRef = useRef<HTMLSpanElement>(null);
-  const btnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const primera = useRef(true);
-  const claves = items.map((i) => i.k).join('|');
-
-  // Ubica la píldora debajo del botón activo; al cambiar se desliza.
-  useLayoutEffect(() => {
-    const pill = pillRef.current;
-    const track = trackRef.current;
-    if (!pill || !track) return;
-    const colocar = (animar: boolean) => {
-      const btn = btnRefs.current[value];
-      if (!btn) { pill.style.opacity = '0'; return; }
-      pill.style.transition = animar && !reduceMotion()
-        ? 'transform 520ms cubic-bezier(0.34,1.32,0.64,1), width 520ms cubic-bezier(0.34,1.32,0.64,1), opacity 200ms ease'
-        : 'none';
-      pill.style.opacity = '1';
-      pill.style.width = `${btn.offsetWidth}px`;
-      pill.style.transform = `translate3d(${btn.offsetLeft}px,0,0)`;
-    };
-    colocar(!primera.current);
-    primera.current = false;
-    // El observador avisa una vez apenas se conecta: ese aviso se ignora, si no
-    // cortaría la animación recién lanzada. Solo reubica con cambios de tamaño reales.
-    let ancho = track.offsetWidth;
-    const ro = new ResizeObserver(() => {
-      if (track.offsetWidth === ancho) return;
-      ancho = track.offsetWidth;
-      colocar(false);
-    });
-    ro.observe(track);
-    return () => ro.disconnect();
-  }, [value, claves]);
-
-  // En el teléfono el control se desliza de costado: trae el activo a la vista.
-  useEffect(() => {
-    const btn = btnRefs.current[value];
-    const sc = scrollRef.current;
-    if (!btn || !sc || sc.scrollWidth <= sc.clientWidth) return;
-    sc.scrollTo({ left: btn.offsetLeft - (sc.clientWidth - btn.offsetWidth) / 2, behavior: reduceMotion() ? 'auto' : 'smooth' });
-  }, [value]);
-
-  function pick(k: string) {
-    if (k !== value) onChange(k);
-    const btn = btnRefs.current[k];
-    if (!btn || reduceMotion()) return;
-    const ic = btn.querySelector('svg');
-    if (ic) gsap.fromTo(ic, { scale: 0.55, rotate: -14 }, { scale: 1, rotate: 0, duration: 0.5, ease: 'back.out(3.2)', clearProps: 'transform' });
-    const n = btn.querySelector('[data-count]');
-    if (n) gsap.fromTo(n, { scale: 0.6 }, { scale: 1, duration: 0.42, ease: 'back.out(3)', clearProps: 'transform' });
-  }
-
   return (
-    <nav className="sector-seg shrink-0" aria-label="Sector de Fábrica">
-      <div ref={scrollRef} className="-mx-1 overflow-x-auto px-1 py-1 no-scrollbar md:flex md:justify-center">
-        <div
-          ref={trackRef}
-          role="radiogroup"
-          aria-label="Sector de Fábrica"
-          className="relative inline-flex min-w-max items-stretch rounded-2xl border border-border bg-surface p-1.5 shadow-[0_4px_18px_rgba(15,36,64,0.08)]"
-        >
-          {/* Píldora que se desliza (queda detrás de los botones). */}
-          <span
-            ref={pillRef}
-            aria-hidden
-            className="pointer-events-none absolute bottom-1.5 left-0 top-1.5 rounded-xl bg-gradient-to-br from-[#1478b8] to-brand opacity-0 shadow-[0_6px_16px_rgba(20,120,184,0.38)]"
-            style={{ willChange: 'transform, width' }}
-          />
-          {items.map(({ k, label, icon: Icon }, i) => {
-            const on = value === k;
-            const n = counts[k] ?? 0;
-            const sinSector = k === '';
-            const prevOn = i > 0 && items[i - 1]!.k === value;
-            return (
-              <button
-                key={k || 'sin'}
-                ref={(el) => { btnRefs.current[k] = el; }}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                onClick={() => pick(k)}
-                className={cn(
-                  'group relative z-10 flex min-h-[46px] shrink-0 select-none items-center gap-2 rounded-xl px-4 text-[13px] font-bold transition-colors duration-300 active:scale-[0.97]',
-                  on ? 'text-white' : sinSector ? 'text-amber-700 hover:bg-amber-50' : 'text-ink-2 hover:bg-surface-2 hover:text-ink',
-                )}
-              >
-                {/* Divisor fino entre segmentos; se oculta junto a la píldora. */}
-                {i > 0 && (
-                  <span aria-hidden className={cn('absolute -left-px top-1/2 h-5 w-px -translate-y-1/2 bg-border transition-opacity duration-300', (on || prevOn) && 'opacity-0')} />
-                )}
-                <Icon
-                  className={cn(
-                    'h-[18px] w-[18px] shrink-0 transition-[color,transform] duration-300 group-hover:scale-110',
-                    on ? 'text-white' : sinSector ? 'text-amber-600' : 'text-brand',
-                  )}
-                  strokeWidth={2.2}
-                />
-                <span className="whitespace-nowrap">{label}</span>
-                <span
-                  data-count
-                  className={cn(
-                    'grid h-[22px] min-w-[22px] place-items-center rounded-full px-1.5 text-[11px] font-extrabold tabular-nums transition-colors duration-300',
-                    on ? 'bg-white/25 text-white' : n > 0 ? (sinSector ? 'bg-amber-100 text-amber-800' : 'bg-brand-soft text-brand') : 'bg-surface-3 text-ink-3',
-                  )}
-                >{n}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+    <nav className="sector-seg -mx-3 shrink-0 md:mx-0" aria-label="Sector de Fábrica">
+      <SlideSeg
+        items={items}
+        value={value}
+        onChange={onChange}
+        ariaLabel="Sector de Fábrica"
+        className="cal-fade-x px-3 py-1 md:flex md:justify-center md:px-1"
+      />
     </nav>
   );
 }
@@ -230,6 +129,21 @@ export function CalendarioView() {
 
   const rootRef = useRef<HTMLDivElement>(null);
   const addBtnRef = useRef<HTMLButtonElement>(null);
+  // Botón flotante del teléfono: chico mientras se baja por la lista.
+  const [fabMini, setFabMini] = useState(false);
+  useEffect(() => {
+    const sc = rootRef.current?.closest('main');
+    if (!sc) return;
+    let last = sc.scrollTop;
+    const onScroll = () => {
+      const y = sc.scrollTop;
+      if (y > last + 6 && y > 120) setFabMini(true);
+      else if (y < last - 6 || y < 40) setFabMini(false);
+      last = y;
+    };
+    sc.addEventListener('scroll', onScroll, { passive: true });
+    return () => sc.removeEventListener('scroll', onScroll);
+  }, []);
   // El botón "Nueva tarea" hace un pequeño pop al elegir otro día.
   const primerDia = useRef(true);
   useEffect(() => {
@@ -371,6 +285,11 @@ export function CalendarioView() {
     rows.forEach((t) => { const key = estadoKey(t.estado); counts[key] = (counts[key] ?? 0) + 1; });
     return counts;
   }, [depTareas, selectedDay]);
+  /** Avance (0–100) y alcance de lo que se ve, para la cabecera del teléfono. */
+  const avance = statusCounts.all ? Math.round(((statusCounts.hecho ?? 0) / statusCounts.all) * 100) : 0;
+  const alcance = selectedDay
+    ? (diaRelativo(selectedDay) ?? fmtDiaTitulo(selectedDay))
+    : `Todo ${MESES[cursor.m] ?? ''}`;
 
   const tISO = todayISO();
 
@@ -395,6 +314,18 @@ export function CalendarioView() {
   /* Con filtros activos hay tareas ocultas: renumerar sobre la lista visible
      escribiría `orden` pisando las que no se ven. Mejor bloquearlo y decirlo. */
   const reorderEnabled = !filtersActive;
+
+  /* Qué apartado se está mirando, en orden de importancia. Cuando cambia, la
+     lista sale hacia un lado y la nueva entra del otro (adelante = derecha).
+     La búsqueda no cuenta: animar en cada letra que se escribe molesta. */
+  const partesVista = [
+    (DEPOSITOS as readonly string[]).indexOf(deposito),
+    tieneSectores(deposito) ? (sector === '' ? SECTORES_FABRICA.length : (SECTORES_FABRICA as readonly string[]).indexOf(sector)) : null,
+    cursor.y * 12 + cursor.m,
+    selectedDay,
+    EST_FILTERS.findIndex((f) => f.k === fEstado),
+    fResp || null,
+  ];
 
   const clearFilters = () => { setFEstado('all'); setFResp(''); setFSearch(''); };
 
@@ -455,7 +386,6 @@ export function CalendarioView() {
   const goMonth = (delta: number) => setCursor((c) => { const d = new Date(c.y, c.m + delta, 1); return { y: d.getFullYear(), m: d.getMonth() }; });
   const goToday = () => { const d = new Date(); setCursor({ y: d.getFullYear(), m: d.getMonth() }); setSelectedDay(todayISO()); };
   // useCallback: estables para no re-renderizar las 42 celdas.
-  const openNew = useCallback((_fecha: string) => { setEditing(null); setFormFecha(todayISO()); setFormOpen(true); }, []);
   const openEdit = useCallback((t: Tarea) => { setEditing(t); setFormOpen(true); }, []);
   /** Desde el panel: la tarea nueva arranca en el día elegido (o hoy, viendo el mes). */
   const openNewEn = useCallback((fecha: string) => { setEditing(null); setFormFecha(fecha); setFormOpen(true); }, []);
@@ -615,10 +545,11 @@ export function CalendarioView() {
       {/* ── Cabecera ─────────────────────────────────────────────────────────
           En móvil el AppShell oculta el Topbar y el sidebar, así que esta era
           la única pantalla de la app sin título, sin usuario y sin salir. */}
-      {/* Cabecera móvil: compacta, con contexto y sesión en una sola tarjeta. */}
-      <header className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#1478b8] via-brand to-brand-dark p-4 text-white shadow-[0_12px_30px_rgba(8,72,106,0.24)] md:hidden">
-        <span className="pointer-events-none absolute -right-7 -top-10 h-28 w-28 rounded-full bg-white/10" />
-        <span className="pointer-events-none absolute -bottom-12 left-16 h-24 w-24 rounded-full bg-sky-300/10" />
+      {/* Cabecera del teléfono, de borde a borde: título, sesión, avance del
+          día y los almacenes en un segmentado sobre el azul (antes eran dos tarjetas). */}
+      <header className="relative -mx-3 -mt-3 overflow-hidden rounded-b-[28px] bg-gradient-to-br from-[#1478b8] via-brand to-brand-dark px-4 pb-4 pt-4 text-white shadow-[0_14px_34px_rgba(8,72,106,0.28)] md:hidden">
+        <span className="pointer-events-none absolute -right-8 -top-12 h-36 w-36 rounded-full bg-white/10" />
+        <span className="pointer-events-none absolute -bottom-16 left-10 h-32 w-32 rounded-full bg-sky-300/10" />
         <div className="relative flex items-center gap-3">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/20">
             <CalendarDays className="h-5 w-5" strokeWidth={2.3} />
@@ -626,12 +557,35 @@ export function CalendarioView() {
           <div className="min-w-0 flex-1">
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/65">Organizá tu jornada</p>
             <h1 className="truncate text-lg font-extrabold leading-tight">Calendario de tareas</h1>
-            <p className="mt-0.5 truncate text-xs font-semibold text-white/75">
-              {loading ? 'Cargando tareas…' : `${statusCounts.all} tarea${statusCounts.all === 1 ? '' : 's'} en ${conSectores && sector !== 'all' ? lugar : (DEP_CORTO[deposito] ?? deposito)}`}
-            </p>
           </div>
           <UserMenu nombre={user.nombre} onSignOut={signOut} />
         </div>
+
+        {/* Avance de lo que se está viendo (el día elegido o el mes). */}
+        <div className="relative mt-3.5">
+          <div className="flex items-baseline justify-between gap-2 text-xs font-semibold">
+            <span className="truncate text-white/85">{alcance} · {conSectores ? (sector || 'Sin sector') : (DEP_CORTO[deposito] ?? deposito)}</span>
+            <span className="shrink-0 font-extrabold tabular-nums">
+              {loading ? '…' : statusCounts.all === 0 ? 'Sin tareas' : `${statusCounts.hecho ?? 0} de ${statusCounts.all} hechas`}
+            </span>
+          </div>
+          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/20">
+            <div className="cal-progress-fill h-full rounded-full bg-gradient-to-r from-sky-300 to-emerald-300" style={{ width: `${avance}%` }} />
+          </div>
+        </div>
+
+        {almacenes.length > 1 && (
+          <SlideSeg
+            variant="glass"
+            equal
+            stacked
+            className="relative mt-3.5"
+            ariaLabel="Elegir almacén"
+            items={almacenes.map((d) => ({ k: d, label: DEP_CORTO[d] ?? d, icon: DEP_ICON[d] ?? Warehouse, count: depCounts[d] ?? 0 }))}
+            value={deposito}
+            onChange={setDeposito}
+          />
+        )}
       </header>
 
       {/* Cabecera completa de escritorio. */}
@@ -665,37 +619,6 @@ export function CalendarioView() {
         <div aria-hidden />
       </div>
 
-      {/* En móvil cada depósito tiene un bloque amplio: nombre, ícono y cantidad. */}
-      <section className="dep-seg shrink-0 rounded-2xl border border-border bg-surface p-2 shadow-[0_4px_18px_rgba(15,36,64,0.06)] md:hidden" aria-label="Elegir depósito">
-        <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${almacenes.length}, minmax(0, 1fr))` }}>
-          {almacenes.map((d) => {
-            const Icon = DEP_ICON[d] ?? Warehouse;
-            const on = d === deposito;
-            return (
-              <button
-                key={d}
-                type="button"
-                onClick={() => setDeposito(d)}
-                aria-pressed={on}
-                className={cn(
-                  'flex min-h-[64px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl border px-1.5 text-xs font-extrabold transition-all active:scale-[0.97]',
-                  on
-                    ? 'border-brand bg-gradient-to-br from-[#1478b8] to-brand text-white shadow-[0_5px_14px_rgba(20,120,184,0.28)]'
-                    : 'border-transparent bg-surface text-ink-2 active:bg-surface-3',
-                )}
-              >
-                <span className="flex items-center gap-1.5">
-                  <Icon className={cn('h-4 w-4 shrink-0', on ? 'text-white' : 'text-brand')} strokeWidth={2.2} />
-                  <span className="truncate">{DEP_CORTO[d] ?? d}</span>
-                </span>
-                <span className={cn('text-[11px] font-bold tabular-nums', on ? 'text-white/75' : 'text-ink-3')}>
-                  {depCounts[d] ?? 0} tarea{(depCounts[d] ?? 0) === 1 ? '' : 's'}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
 
       {conSectores && (
         <SectorFilter value={sector} counts={sectorCounts} onChange={setSector} />
@@ -770,24 +693,34 @@ export function CalendarioView() {
             </div>
           </div>
 
-          {/* ── Riel de días (móvil / tablet) ── */}
-          <div className="cal-panel card sticky top-0 z-30 flex shrink-0 flex-col gap-2 border-brand/10 bg-white/95 p-3 shadow-[0_8px_24px_rgba(15,36,64,0.10)] backdrop-blur-xl lg:hidden">
+          {/* ── Riel de días (móvil / tablet): fijo arriba al hacer scroll. En el
+              teléfono va de borde a borde; cada día muestra puntos de color con
+              los estados de sus tareas. ── */}
+          <div className="cal-panel sticky top-0 z-30 -mx-3 flex shrink-0 flex-col gap-2 border-b border-brand/10 bg-white/90 px-3 pb-2.5 pt-2.5 shadow-[0_14px_26px_-18px_rgba(15,36,64,0.45)] backdrop-blur-xl md:mx-0 md:rounded-2xl md:border md:p-3 lg:hidden">
             <div className="flex items-center gap-2">
-              <button className="btn-secondary h-11 w-11 justify-center p-0" onClick={() => goMonth(-1)} aria-label="Mes anterior"><ChevronLeft className="h-5 w-5" /></button>
-              <h2 className="flex-1 text-center text-base font-extrabold capitalize text-ink">{MESES[cursor.m]} <span className="text-brand">{cursor.y}</span></h2>
-              <button className="btn-secondary h-11 w-11 justify-center p-0" onClick={() => goMonth(1)} aria-label="Mes siguiente"><ChevronRight className="h-5 w-5" /></button>
-              <button className="btn-ghost h-11 px-3 font-bold text-brand" onClick={goToday}>Hoy</button>
+              <h2 className="min-w-0 flex-1 truncate text-[17px] font-extrabold capitalize text-ink">{MESES[cursor.m]} <span className="text-brand">{cursor.y}</span></h2>
+              <button
+                type="button"
+                onClick={goToday}
+                className={cn('h-9 shrink-0 rounded-full px-3.5 text-xs font-extrabold transition-colors', selectedDay === tISO ? 'bg-surface-3 text-ink-3' : 'bg-brand-soft text-brand active:bg-brand-soft/70')}
+              >
+                Hoy
+              </button>
+              <button type="button" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border bg-surface text-ink-2 active:bg-surface-3" onClick={() => goMonth(-1)} aria-label="Mes anterior"><ChevronLeft className="h-[18px] w-[18px]" /></button>
+              <button type="button" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border bg-surface text-ink-2 active:bg-surface-3" onClick={() => goMonth(1)} aria-label="Mes siguiente"><ChevronRight className="h-[18px] w-[18px]" /></button>
             </div>
-            <div ref={railRef} className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1.5 no-scrollbar">
+            <div ref={railRef} className="cal-fade-x -mx-3 flex snap-x gap-1.5 overflow-x-auto px-3 pb-1 no-scrollbar md:mx-0 md:px-0">
               {monthDays.map((d) => {
                 const iso = isoOf(d);
+                const delDia = byDate.get(iso) ?? EMPTY_TAREAS;
                 return (
                   <DayPill
                     key={iso}
                     iso={iso}
                     day={d.getDate()}
                     weekday={DIAS_CORTO[(d.getDay() + 6) % 7] ?? ''}
-                    count={(byDate.get(iso) ?? []).length}
+                    count={delDia.length}
+                    estados={estadosDe(delDia)}
                     isToday={iso === tISO}
                     isSelected={iso === selectedDay}
                     isOver={overDay === iso}
@@ -834,17 +767,31 @@ export function CalendarioView() {
               )}
             </div>
 
-            {selectedDay && (
-              <div className="flex min-h-[48px] items-center justify-between gap-2 bg-gradient-to-r from-[#1478b8] to-brand px-3 text-white md:hidden">
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-extrabold">{fmtDiaTitulo(selectedDay)}</p>
-                  <p className="text-[10px] font-semibold text-white/70">{listTasks.length} tarea{listTasks.length === 1 ? '' : 's'}</p>
-                </div>
-                <button onClick={() => setSelectedDay(null)} className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-white/20 px-3 text-[11px] font-bold text-white active:bg-white/30">
-                  <X className="h-3.5 w-3.5" /> Ver mes
-                </button>
+            {/* Teléfono: resumen del día con anillo de avance. */}
+            <div className="flex items-center gap-3 border-b border-border px-3.5 py-3 md:hidden">
+              <DayRing hechas={statusCounts.hecho ?? 0} total={statusCounts.all ?? 0} />
+              <div className="min-w-0 flex-1">
+                {selectedDay && diaRelativo(selectedDay) && (
+                  <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-brand">{diaRelativo(selectedDay)}</p>
+                )}
+                <p key={selectedDay ?? 'mes'} className="cal-fade-up truncate text-[15px] font-extrabold leading-tight text-ink">
+                  {selectedDay ? fmtDiaTitulo(selectedDay) : <span className="capitalize">Todo {MESES[cursor.m]}</span>}
+                </p>
+                <p className="mt-0.5 text-[11px] font-semibold text-ink-3">
+                  {listTasks.length} tarea{listTasks.length === 1 ? '' : 's'}
+                  {(statusCounts.pendiente ?? 0) > 0 && <> · <span className="text-amber-700">{statusCounts.pendiente} pendiente{statusCounts.pendiente === 1 ? '' : 's'}</span></>}
+                </p>
               </div>
-            )}
+              {selectedDay ? (
+                <button type="button" onClick={() => setSelectedDay(null)} className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-surface-2 px-3 text-[11px] font-bold text-ink-2 active:bg-surface-3">
+                  <CalendarDays className="h-3.5 w-3.5" /> Ver mes
+                </button>
+              ) : (
+                <button type="button" onClick={goToday} className="inline-flex h-9 shrink-0 items-center rounded-full bg-brand-soft px-3 text-[11px] font-bold text-brand active:bg-brand-soft/70">
+                  Ver hoy
+                </button>
+              )}
+            </div>
 
             {/* Filtros: en móvil el buscador ocupa su fila y los chips se
                 deslizan; todo a 44px de alto. */}
@@ -896,6 +843,7 @@ export function CalendarioView() {
             </div>
 
             <div ref={listRef} className="p-2.5 pb-24 md:min-h-0 md:flex-1 md:overflow-y-auto md:pb-2.5">
+              <VistaTransicion partes={partesVista}>
               {loading ? (
                 <CalendarLoader />
               ) : loadError ? (
@@ -948,6 +896,7 @@ export function CalendarioView() {
                   )}
                 </SortableContext>
               )}
+              </VistaTransicion>
             </div>
           </div>
         </div>
@@ -963,19 +912,22 @@ export function CalendarioView() {
         </DragOverlay>
       </DndContext>
 
-      {/* FAB: la única forma de crear en móvil, por eso va bien separado del nav */}
+      {/* FAB: la única forma de crear en móvil, por eso va bien separado del nav.
+          Al bajar por la lista se achica a un círculo para no tapar tarjetas;
+          al subir vuelve a mostrar el texto. Crea la tarea en el día elegido. */}
       <button
-        onClick={() => openNew(selectedDay ?? tISO)}
+        onClick={() => openNewEn(selectedDay ?? tISO)}
         className={cn(
-          'fixed right-4 z-40 inline-flex h-14 items-center gap-2 rounded-full bg-gradient-to-br from-[#1478b8] to-brand px-5 text-sm font-extrabold text-white shadow-[0_12px_30px_rgba(20,120,184,0.45)] ring-1 ring-white/20 transition-transform active:scale-95 md:hidden',
+          'cal-fab-in fixed right-4 z-40 inline-flex h-14 items-center justify-center rounded-full bg-gradient-to-br from-[#1478b8] to-brand text-sm font-extrabold text-white shadow-[0_12px_30px_rgba(20,120,184,0.45)] ring-1 ring-white/20 transition-[padding,transform] duration-300 active:scale-95 md:hidden',
+          fabMini ? 'w-14 px-0' : 'gap-2 px-5',
           soloCalendario(user)
             ? 'bottom-[calc(1rem+env(safe-area-inset-bottom))]'
             : 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))]',
         )}
         aria-label="Nueva tarea"
       >
-        <Plus className="h-5 w-5" strokeWidth={2.8} />
-        Nueva tarea
+        <Plus className={cn('h-5 w-5 shrink-0 transition-transform duration-300', fabMini && 'rotate-90 scale-110')} strokeWidth={2.8} />
+        <span className={cn('overflow-hidden whitespace-nowrap transition-[max-width,opacity] duration-300', fabMini ? 'max-w-0 opacity-0' : 'max-w-[120px] opacity-100')}>Nueva tarea</span>
       </button>
 
 
@@ -1059,40 +1011,72 @@ function CellChip({ tarea }: { tarea: Tarea }) {
   );
 }
 
-/** Píldora del riel móvil: también acepta que le suelten una tarea encima. */
+const ORDEN_ESTADOS: EstadoKey[] = ['pendiente', 'en_curso', 'hecho'];
+const DOT: Record<EstadoKey, string> = { pendiente: 'bg-amber-400', en_curso: 'bg-blue-500', hecho: 'bg-emerald-500' };
+/** Estados presentes en las tareas de un día, en orden fijo (para los puntos). */
+function estadosDe(tareas: Tarea[]): EstadoKey[] {
+  if (!tareas.length) return [];
+  const hay = new Set(tareas.map((t) => estadoKey(t.estado)));
+  return ORDEN_ESTADOS.filter((k) => hay.has(k));
+}
+
+/** Píldora del riel móvil: día de la semana, número y un punto por cada estado
+ *  presente (ámbar pendiente, azul en curso, verde hecha). También acepta que
+ *  le suelten una tarea encima para pasarla a ese día. */
 function DayPill({
-  iso, day, weekday, count, isToday, isSelected, isOver, dragging, onToggle,
+  iso, day, weekday, count, estados, isToday, isSelected, isOver, dragging, onToggle,
 }: {
-  iso: string; day: number; weekday: string; count: number;
+  iso: string; day: number; weekday: string; count: number; estados: EstadoKey[];
   isToday: boolean; isSelected: boolean; isOver: boolean; dragging: boolean; onToggle: (iso: string) => void;
 }) {
   const { setNodeRef } = useDroppable({ id: `${DAY_PREFIX}${iso}` });
   return (
     <button
       ref={setNodeRef}
+      type="button"
       data-iso={iso}
       onClick={() => onToggle(iso)}
       aria-pressed={isSelected}
       aria-label={`Día ${day}, ${count} tarea${count === 1 ? '' : 's'}`}
       className={cn(
-        'cal-daypill flex min-h-[64px] w-[56px] shrink-0 snap-start flex-col items-center justify-center gap-0.5 rounded-2xl border transition-all',
-        isSelected ? 'border-brand bg-gradient-to-br from-[#1478b8] to-brand text-white shadow-[0_6px_16px_rgba(20,120,184,0.30)]' : 'border-border bg-surface',
-        isToday && !isSelected && 'ring-1 ring-brand/50',
+        'cal-daypill relative flex h-[66px] w-[50px] shrink-0 snap-center flex-col items-center justify-center gap-1 rounded-2xl border transition-[background-color,border-color,box-shadow,transform] duration-300 active:scale-95',
+        isSelected
+          ? 'border-transparent bg-gradient-to-b from-[#1478b8] to-brand text-white shadow-[0_8px_18px_rgba(20,120,184,0.38)]'
+          : isToday ? 'border-brand/40 bg-brand-soft/50' : 'border-transparent bg-surface-2/80',
         isOver && 'scale-110 ring-2 ring-brand',
         dragging && !isSelected && 'border-dashed border-brand/40',
       )}
     >
-      <span className={cn('text-[10px] font-bold uppercase', isSelected ? 'text-white/80' : 'text-ink-3')}>{weekday}</span>
+      <span className={cn('text-[10px] font-bold uppercase', isSelected ? 'text-white/80' : isToday ? 'text-brand' : 'text-ink-3')}>{weekday}</span>
       <span className={cn('text-lg font-extrabold leading-none tabular-nums', isSelected ? 'text-white' : isToday ? 'text-brand' : 'text-ink')}>{day}</span>
-      <span className={cn(
-        'grid h-4 min-w-[16px] place-items-center rounded-full px-1 text-[9px] font-extrabold tabular-nums',
-        count > 0
-          ? (isSelected ? 'bg-white/25 text-white' : 'bg-brand-soft text-brand')
-          : 'bg-transparent text-transparent',
-      )}>
-        {count > 0 ? count : 0}
+      <span className="flex h-1.5 items-center gap-[3px]" aria-hidden>
+        {estados.map((k) => (
+          <span key={k} className={cn('h-1.5 w-1.5 rounded-full', DOT[k], isSelected && 'ring-1 ring-white/80')} />
+        ))}
       </span>
     </button>
+  );
+}
+
+/** Anillo de avance del día: tareas hechas sobre el total. */
+function DayRing({ hechas, total }: { hechas: number; total: number }) {
+  const R = 19, C = 2 * Math.PI * R;
+  const pct = total ? hechas / total : 0;
+  const lleno = total > 0 && hechas === total;
+  return (
+    <div className="relative grid h-12 w-12 shrink-0 place-items-center" role="img" aria-label={total ? `${hechas} de ${total} hechas` : 'Sin tareas'}>
+      <svg viewBox="0 0 48 48" className="absolute inset-0 -rotate-90" aria-hidden>
+        <circle cx="24" cy="24" r={R} fill="none" strokeWidth="5" className="stroke-brand-soft" />
+        <circle
+          cx="24" cy="24" r={R} fill="none" strokeWidth="5" strokeLinecap="round"
+          className={cn('cal-ring-bar', lleno ? 'stroke-emerald-500' : 'stroke-brand')}
+          strokeDasharray={C} strokeDashoffset={C * (1 - pct)}
+        />
+      </svg>
+      <span className={cn('text-[11px] font-extrabold tabular-nums', lleno ? 'text-emerald-600' : 'text-ink')}>
+        {total ? `${hechas}/${total}` : '—'}
+      </span>
+    </div>
   );
 }
 
