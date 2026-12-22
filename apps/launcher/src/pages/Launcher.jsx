@@ -113,6 +113,13 @@ const INDICATOR_STIFFNESS = 300
 const INDICATOR_DAMPING = 2 * Math.sqrt(INDICATOR_STIFFNESS)
 const TAB_GAP = 4
 const SLOW_LOAD_MS = 15000
+// Con el loader del módulo a la vista (ya cargó y arma sus datos) se espera
+// más, y cada aviso de avance del módulo vuelve a contar desde cero.
+const SLOW_MODULE_MS = 45000
+// Sondeo de alcance del servidor del módulo (ver probeModuleTab).
+const PROBE_TIMEOUT_MS = 12000
+const OFFLINE_TEXT = 'Sin conexión a internet. Revisá la red y tocá Reintentar.'
+const UNREACHABLE_TEXT = 'No se pudo conectar con el módulo. Revisá la conexión y tocá Reintentar.'
 
 const TAB_STATUS_TEXT = {
   idle: 'Preparando…',
@@ -172,15 +179,17 @@ function ModuleLoader({ tab, visible, onRetry, reduceMotion }) {
   useEffect(() => {
     setSlow(false)
     if (isError) return undefined
-    const timer = setTimeout(() => setSlow(true), SLOW_LOAD_MS)
+    const timer = setTimeout(() => setSlow(true), waitingModule ? SLOW_MODULE_MS : SLOW_LOAD_MS)
     return () => clearTimeout(timer)
-  }, [tab.status, isError])
+  }, [tab.status, isError, waitingModule, tab.moduleMessage])
 
-  const canRetry = isError || (slow && tab.status === 'loading')
+  // También cuando el módulo se quedó trabado en su propio loader (nunca avisó que terminó).
+  const canRetry = isError || (slow && (tab.status === 'loading' || waitingModule))
   const message = isError
     ? (tab.error || 'No se pudo abrir el módulo')
-    : waitingModule ? (tab.moduleMessage || TAB_STATUS_TEXT.loading)
-      : slow ? 'Está tardando más de lo normal' : (TAB_STATUS_TEXT[tab.status] || TAB_STATUS_TEXT.loading)
+    : slow ? 'Está tardando más de lo normal'
+      : waitingModule ? (tab.moduleMessage || TAB_STATUS_TEXT.loading)
+        : (TAB_STATUS_TEXT[tab.status] || TAB_STATUS_TEXT.loading)
   const still = reduceMotion ? { initial: false, transition: { duration: 0 } } : {}
 
   return (
@@ -691,6 +700,39 @@ export default function Launcher() {
     }
   }, [openModule])
 
+  // Si el servidor del módulo no responde (sin red, dominio caído), el iframe
+  // igual dispara onLoad con la página de error del navegador, en blanco, y la
+  // pestaña quedaba vacía sin aviso. Se toca la misma dirección en paralelo, sin
+  // el token (no se gasta ni se envía) y en modo no-cors: no se ve el código
+  // HTTP, pero la promesa falla justo cuando no hubo respuesta. Si el sondeo
+  // solo tarda, no se marca error: para eso está "Está tardando más de lo normal".
+  const probeModuleTab = useCallback(async (id, src) => {
+    let target
+    try {
+      target = new URL(src)
+      target.search = ''
+      target.hash = ''
+    } catch { return }
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS)
+    try {
+      await fetch(target, { method: 'HEAD', mode: 'no-cors', cache: 'no-store', credentials: 'omit', signal: controller.signal })
+      return
+    } catch {
+      if (controller.signal.aborted) return
+    } finally {
+      clearTimeout(timer)
+    }
+    const tab = workspaceTabsRef.current.find((item) => item.id === id)
+    if (!tab || tab.src !== src) return // ya se reintentó o se cerró
+    updateTab(id, {
+      status: 'error',
+      error: navigator.onLine === false ? OFFLINE_TEXT : UNREACHABLE_TEXT,
+      moduleLoader: false,
+      moduleMessage: null,
+    })
+  }, [updateTab])
+
   // Un módulo embebido cuyo token venció pide uno nuevo (alas-client.js).
   // Solo se responde si el mensaje viene del iframe de una pestaña de ese mismo
   // módulo y desde el dominio que el launcher abrió; la respuesta va solo a ese origen.
@@ -834,11 +876,12 @@ export default function Launcher() {
         return result
       }
       updateTab(id, { src: result.src, status: 'loading', error: null })
+      probeModuleTab(id, result.src)
       return { ...result, keepLauncherOpen: true }
     } finally {
       openingModules.current.delete(key)
     }
-  }, [activateWorkspaceTab, closeWorkspaceTab, commitTabs, modules, requestModuleSource, updateTab])
+  }, [activateWorkspaceTab, closeWorkspaceTab, commitTabs, modules, probeModuleTab, requestModuleSource, updateTab])
 
   // Pide un token nuevo y (re)carga el módulo en la misma pestaña. Sirve para
   // "Reintentar" y para despertar una pestaña restaurada al activarla.
@@ -850,12 +893,14 @@ export default function Launcher() {
     try {
       const result = await requestModuleSource(tab.moduleKey)
       if (!isTabAlive(id)) return
-      if (result.ok) updateTab(id, { src: result.src, status: 'loading', error: null })
-      else updateTab(id, { status: 'error', error: result.reason })
+      if (result.ok) {
+        updateTab(id, { src: result.src, status: 'loading', error: null })
+        probeModuleTab(id, result.src)
+      } else updateTab(id, { status: 'error', error: result.reason })
     } finally {
       openingModules.current.delete(tab.moduleKey)
     }
-  }, [requestModuleSource, updateTab])
+  }, [probeModuleTab, requestModuleSource, updateTab])
 
   // ── Restaurar pestañas ─────────────────────────────────────────────────
   // Se guardan solo las claves de los módulos abiertos y cuál estaba activo.
@@ -1035,6 +1080,9 @@ export default function Launcher() {
   }
 
   const handleModuleFrameLoad = useCallback((event, id) => {
+    // Si el sondeo ya marcó error, la página de error del navegador que carga
+    // después no lo tapa: queda el aviso con Reintentar.
+    if (workspaceTabsRef.current.find((tab) => tab.id === id)?.status === 'error') return
     updateTab(id, { status: 'ready', error: null })
     // Estado inicial de pestaña activa/oculta para el documento recién cargado.
     postModuleActivity(event.currentTarget, workspaceTabsRef.current.find((tab) => tab.id === id))
