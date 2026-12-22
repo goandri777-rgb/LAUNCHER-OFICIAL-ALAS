@@ -1792,9 +1792,9 @@ tfoot .val{font-weight:800;color:var(--primary);font-variant-numeric:tabular-num
 .cta-copyall.is-ok{background:#E5F5EC;color:#1B8A5A}
 .cta-copyall svg{width:14px;height:14px}
 .cta-tbl{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed}
-.cta-tbl col.c-cm{width:30%}.cta-tbl col.c-ce{width:150px}.cta-tbl col.c-oi{width:auto}.cta-tbl col.c-ob{width:24%}.cta-tbl col.c-ac{width:56px}
+.cta-tbl col.c-cm{width:124px}.cta-tbl col.c-cd{width:22%}.cta-tbl col.c-ce{width:142px}.cta-tbl col.c-oi{width:122px}.cta-tbl col.c-od{width:auto}.cta-tbl col.c-ob{width:20%}.cta-tbl col.c-ac{width:52px}
 .cta-tbl thead th{background:none;padding:6px 18px 12px;text-align:left;font-size:10px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:#a3b1c2;border-bottom:1px solid #eef2f6;white-space:nowrap}
-.cta-tbl td{padding:12px 10px;vertical-align:top;border-bottom:1px solid #f3f6f9}
+.cta-tbl td{padding:11px 10px;vertical-align:top;border-bottom:1px solid #f3f6f9}
 .cta-tbl td:first-child{padding-left:10px}
 .cta-tbl tbody tr:last-child td{border-bottom:0}
 .cta-tbl tbody tr{transition:background .2s var(--alas-ease)}
@@ -1802,10 +1802,11 @@ tfoot .val{font-weight:800;color:var(--primary);font-variant-numeric:tabular-num
 .cta-cell{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0}
 
 /* Dato copiable */
-.cta-c{position:relative;display:inline-flex;align-items:center;gap:7px;max-width:100%;padding:3px 8px;border-radius:8px;text-align:left;color:var(--tinta);cursor:copy;transition:background .15s,color .15s}
+.cta-c{position:relative;display:inline-flex;align-items:center;gap:7px;line-height:1.45;max-width:100%;padding:3px 8px;border-radius:8px;text-align:left;color:var(--tinta);cursor:copy;transition:background .15s,color .15s}
 .cta-c>span{min-width:0;word-break:break-word}
-.cta-c.code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;font-weight:700;letter-spacing:.2px;color:var(--tinta)}
+.cta-c.code{white-space:nowrap;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;font-weight:700;letter-spacing:.2px;color:var(--tinta)}
 .cta-c.sub{font-size:12px;font-weight:500;line-height:1.45;color:#64748b}
+.cta-c.desc{font-size:12.5px;font-weight:600;line-height:1.45;color:#334155}
 .cta-c.ceco{padding:4px 9px;border-radius:8px;background:#f1f5f9;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12px;font-weight:700;color:#334155}
 .cta-c.obs{font-size:12px;line-height:1.45;color:#64748b}
 .cta-c .ic{flex-shrink:0;width:13px;height:13px;color:#94a3b8;opacity:0;transform:translateX(-3px);transition:opacity .15s,transform .25s var(--alas-ease)}
@@ -1837,12 +1838,12 @@ tfoot .val{font-weight:800;color:var(--primary);font-variant-numeric:tabular-num
   .cta-tbl,.cta-tbl tbody,.cta-tbl tr,.cta-tbl td{display:block;width:100%}
   .cta-tbl thead,.cta-tbl colgroup{display:none}
   .cta-tbl tbody{display:flex;flex-direction:column;gap:2px;padding:4px}
-  .cta-tbl tbody tr{display:grid;grid-template-columns:1fr auto;gap:8px 10px;padding:12px 8px;border-bottom:1px solid #f1f5f9}
+  .cta-tbl tbody tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;padding:12px 8px;border-bottom:1px solid #f1f5f9}
+  .cta-tbl tbody tr.cta-gh{display:block;padding:0;border:0}
+  .cta-tbl td[data-l]::before{content:attr(data-l);display:block;padding:0 8px 2px;font-size:9.5px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#a3b1c2}
   .cta-tbl tbody tr:last-child{border-bottom:0}
   .cta-tbl td{border:0;padding:0}
   .cta-tbl td.m-full{grid-column:1/-1}
-  .cta-tbl td.m-first{grid-column:1;grid-row:1;min-width:0}
-  .cta-tbl td.m-ceco{grid-column:2;grid-row:1;justify-self:end}
   .cta-tbl td.m-row{grid-column:1/-1}
   .cta-c .ic{opacity:.7;transform:none}
   .cta-row{opacity:1;width:100%;height:34px;background:#f8fafc;color:var(--primary);display:flex;gap:7px;font-size:12px;font-weight:700}
@@ -1851,19 +1852,27 @@ tfoot .val{font-weight:800;color:var(--primary);font-variant-numeric:tabular-num
 }
 @media (hover:none){.cta-kbd{display:none}}
 @media (prefers-reduced-motion:reduce){.cta-c.is-ok::after{animation:none}.cta-search,.cta-search:focus-within{transition:none}}
-/* Grupos: filtros centrados bajo el buscador + títulos de sección en la tabla */
-.cta-grupos{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:-8px}
-.cta-g{position:relative;display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 13px;border-radius:999px;font-size:12.5px;font-weight:700;color:#64748b;background:transparent;border:1px solid transparent;transition:background .2s var(--alas-ease),color .2s,border-color .2s,box-shadow .25s var(--alas-ease)}
-.cta-g small{font-size:11px;font-weight:700;color:#a3b1c2;font-variant-numeric:tabular-nums;transition:color .2s}
-.cta-g:hover{background:#fff;border-color:#e2e8f0;color:var(--tinta)}
-.cta-g.on{background:var(--tinta);color:#fff;box-shadow:0 6px 16px -8px rgba(15,23,42,.55)}
-.cta-g.on small{color:rgba(255,255,255,.6)}
-.cta-g__ed{display:grid;place-items:center;width:20px;height:20px;margin-right:-6px;border-radius:50%;color:rgba(255,255,255,.75);transition:background .15s,color .15s}
+/* Grupos: un solo control unido con indicador deslizante + botón "Grupo" aparte */
+.cta-grupos{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:-8px;min-width:0}
+.cta-seg{position:relative;display:flex;align-items:center;gap:2px;max-width:100%;min-width:0;padding:4px;background:#fff;border:1px solid #e6ecf2;border-radius:14px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 8px 22px -16px rgba(11,95,141,.35);overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;scroll-behavior:smooth}
+.cta-seg::-webkit-scrollbar{display:none}
+.cta-seg__ind{position:absolute;left:0;top:4px;bottom:4px;width:0;border-radius:10px;background:linear-gradient(180deg,#17324d,#0f172a);box-shadow:0 6px 16px -8px rgba(15,23,42,.6),inset 0 1px 0 rgba(255,255,255,.08);opacity:0;pointer-events:none;will-change:transform,width;transition:transform .5s cubic-bezier(0.16,1,0.3,1),width .5s cubic-bezier(0.16,1,0.3,1),opacity .2s ease}
+.cta-g{position:relative;z-index:1;flex-shrink:0;display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 14px;border-radius:10px;font-size:12.5px;font-weight:700;color:#64748b;white-space:nowrap;transition:color .3s cubic-bezier(0.16,1,0.3,1)}
+.cta-g small{min-width:16px;padding:1px 6px;border-radius:999px;background:#f1f5f9;font-size:10.5px;font-weight:800;color:#94a3b8;font-variant-numeric:tabular-nums;transition:background .3s,color .3s}
+.cta-g:hover{color:var(--tinta)}
+.cta-g.on{color:#fff}
+.cta-g.on small{background:rgba(255,255,255,.14);color:rgba(255,255,255,.8)}
+.cta-g:focus-visible{outline:none;box-shadow:0 0 0 2px #38A3DC}
+.cta-g__ed{display:grid;place-items:center;width:0;height:20px;margin-left:-7px;margin-right:-6px;overflow:hidden;border-radius:50%;color:rgba(255,255,255,.75);opacity:0;transition:width .35s cubic-bezier(0.16,1,0.3,1),margin .35s cubic-bezier(0.16,1,0.3,1),opacity .2s,background .15s,color .15s}
+.cta-g.on .cta-g__ed{width:20px;margin-left:0;opacity:1}
 .cta-g__ed:hover{background:rgba(255,255,255,.18);color:#fff}
 .cta-g__ed svg{width:12px;height:12px}
-.cta-g--nuevo{color:var(--primary);border:1px dashed #c5d3e0}
-.cta-g--nuevo:hover{border-style:solid;border-color:#38A3DC;color:var(--primary)}
-.cta-g--nuevo svg{width:13px;height:13px}
+.cta-nuevo{flex-shrink:0;display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 15px;border-radius:14px;border:1px dashed #c5d3e0;font-size:12.5px;font-weight:700;color:var(--primary);background:rgba(255,255,255,.6);transition:border-color .2s,background .2s,transform .25s cubic-bezier(0.16,1,0.3,1),box-shadow .25s}
+.cta-nuevo:hover{border-style:solid;border-color:#38A3DC;background:#fff;transform:translateY(-1px);box-shadow:0 8px 18px -12px rgba(11,95,141,.6)}
+.cta-nuevo svg{width:14px;height:14px;transition:transform .35s cubic-bezier(0.34,1.56,0.64,1)}
+.cta-nuevo:hover svg{transform:rotate(90deg)}
+@media(max-width:760px){.cta-grupos{justify-content:flex-start}.cta-seg{flex:1}.cta-nuevo span{display:none}.cta-nuevo{width:44px;padding:0;justify-content:center}}
+@media (prefers-reduced-motion:reduce){.cta-seg__ind,.cta-g__ed{transition:none}}
 .cta-gh td{padding:20px 18px 8px;border-bottom:0;background:none}
 .cta-tbl tbody tr.cta-gh:hover{background:none}
 .cta-gh__t{display:flex;align-items:center;gap:10px;font-family:Sora,Inter,sans-serif;font-size:13px;font-weight:800;letter-spacing:-.1px;color:var(--tinta)}
@@ -9382,7 +9391,7 @@ const _CTA_IC_COPY='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const _CTA_IC_FILA='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="10" rx="2.5"/><path d="M9 7v10M15 7v10"/></svg>';
 function _ctaDato(r,i,k,cls,toks){
   const v=r[k];
-  if(v==null||String(v).trim()==='')return cls==='sub'?'':'<span class="cta-nada">—</span>';
+  if(v==null||String(v).trim()==='')return '<span class="cta-nada">—</span>';
   const col=CTA_COLS.find(c=>c.k===k);
   return '<button type="button" class="cta-c '+cls+'" data-ctac="'+i+'" data-ctak="'+k+'" title="Copiar '+esc(col.l)+'"><span>'+_ctaMarcar(v,toks)+'</span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg></button>';
 }
@@ -9404,33 +9413,61 @@ function _ctaCuerpo(){
   if(n)n.textContent=_ctaQ.trim()?(_ctaVista.length+' de '+_ctaData.length):'';
   const x=document.getElementById('ctaX');if(x)x.hidden=!_ctaQ;
   if(!_ctaVista.length){
-    tb.innerHTML='<tr><td colspan="5"><div class="cta-empty"><b>Sin coincidencias</b>Probá con menos palabras o con parte del código.</div></td></tr>';
+    tb.innerHTML='<tr><td colspan="7"><div class="cta-empty"><b>Sin coincidencias</b>Probá con menos palabras o con parte del código.</div></td></tr>';
     return;
   }
-  const fila=(r,i)=>'<tr>'+
-    '<td class="m-first"><div class="cta-cell">'+_ctaDato(r,i,'cuenta_mayor','code',toks)+_ctaDato(r,i,'cuenta_desc','sub',toks)+'</div></td>'+
-    '<td class="m-ceco"><div class="cta-cell">'+_ctaDato(r,i,'ceco','ceco',toks)+'</div></td>'+
-    '<td class="m-full"><div class="cta-cell">'+_ctaDato(r,i,'oi','code',toks)+_ctaDato(r,i,'oi_desc','sub',toks)+'</div></td>'+
-    '<td class="m-full"><div class="cta-cell">'+(r.obs?_ctaDato(r,i,'obs','obs',toks):'')+'</div></td>'+
+  const td=(r,i,k,cls)=>'<td data-l="'+esc(CTA_COLS.find(c=>c.k===k).l)+'"'+(cls==='code'||cls==='ceco'?'':' class="m-full"')+'>'+_ctaDato(r,i,k,cls,toks)+'</td>';
+  const fila=(r,i)=>'<tr>'+td(r,i,'cuenta_mayor','code')+td(r,i,'cuenta_desc','desc')+td(r,i,'ceco','ceco')+td(r,i,'oi','code')+td(r,i,'oi_desc','desc')+td(r,i,'obs','obs')+
     '<td class="m-row"><button type="button" class="cta-row" data-ctaf="'+i+'" title="Copiar la fila (6 columnas, para pegar en Excel)" aria-label="Copiar fila">'+_CTA_IC_FILA+'</button></td>'+
   '</tr>';
   if(!secciones){tb.innerHTML=_ctaVista.map(fila).join('');return;}
   let i=0;
-  tb.innerHTML=secciones.map(s=>'<tr class="cta-gh'+(s.g?'':' cta-gh--sin')+'"><td colspan="5"><div class="cta-gh__t">'+(s.g?esc(s.g.nombre):'Sin grupo')+'<small>'+s.filas.length+'</small><i></i></div></td></tr>'+s.filas.map(r=>fila(r,i++)).join('')).join('');
+  tb.innerHTML=secciones.map(s=>'<tr class="cta-gh'+(s.g?'':' cta-gh--sin')+'"><td colspan="7"><div class="cta-gh__t">'+(s.g?esc(s.g.nombre):'Sin grupo')+'<small>'+s.filas.length+'</small><i></i></div></td></tr>'+s.filas.map(r=>fila(r,i++)).join('')).join('');
 }
-function _ctaPintarGrupos(){
+/* Filtro de grupos: un solo control (track) con un indicador que se desliza
+   del grupo anterior al nuevo (transform/width, compositor). "+ Grupo" va
+   aparte. Con muchos grupos el track se desplaza de costado. */
+let _ctaIndPrev=null;
+const _ctaQuieto=()=>window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+function _ctaMoverInd(animar){
+  const tr=document.getElementById('ctaSeg');if(!tr)return;
+  const ind=tr.querySelector('.cta-seg__ind'),on=tr.querySelector('.cta-g.on');
+  if(!ind||!on){if(ind)ind.style.opacity='0';return;}
+  const x=on.offsetLeft,w=on.offsetWidth;
+  const poner=(px,pw)=>{ind.style.transform='translate3d('+px+'px,0,0)';ind.style.width=pw+'px';};
+  ind.style.opacity='1';
+  if(animar&&_ctaIndPrev&&!_ctaQuieto()){
+    ind.style.transition='none';poner(_ctaIndPrev.x,_ctaIndPrev.w);void ind.offsetWidth;
+    ind.style.transition='';poner(x,w);
+  }else{ind.style.transition='none';poner(x,w);void ind.offsetWidth;ind.style.transition='';}
+  _ctaIndPrev={x,w};
+  // que el elegido quede a la vista si el track se desplaza
+  const izq=x-16,der=x+w+16;
+  if(izq<tr.scrollLeft||der>tr.scrollLeft+tr.clientWidth)tr.scrollTo({left:Math.max(0,x-(tr.clientWidth-w)/2),behavior:_ctaQuieto()?'auto':'smooth'});
+}
+function _ctaPintarGrupos(animar){
   const box=document.getElementById('ctaGrupos');if(!box)return;
   const admin=!!window._alasIsAdmin;
   if(!_ctaGrupos.length&&!admin){box.innerHTML='';box.hidden=true;return;}
   box.hidden=false;
   const tot=(_ctaData||[]).length,sin=(_ctaData||[]).filter(r=>!r._g).length;
   const icEd='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg>';
-  const pill=(id,nom,cant,ed)=>{const on=_ctaGrupo===id;return '<button type="button" class="cta-g'+(on?' on':'')+'" data-ctag="'+(id==null?'':id)+'">'+esc(nom)+'<small>'+cant+'</small>'+(on&&ed&&admin?'<span class="cta-g__ed" data-ctaged="'+id+'" title="Editar grupo" role="button" tabindex="0">'+icEd+'</span>':'')+'</button>';};
-  box.innerHTML=pill(null,'Todos',tot,false)+
+  const pill=(id,nom,cant,ed)=>{const on=_ctaGrupo===id;return '<button type="button" role="tab" aria-selected="'+on+'" class="cta-g'+(on?' on':'')+'" data-ctag="'+(id==null?'':id)+'"><span class="cta-g__t">'+esc(nom)+'</span><small>'+cant+'</small>'+(ed&&admin?'<span class="cta-g__ed" data-ctaged="'+id+'" title="Editar grupo" role="button" tabindex="'+(on?'0':'-1')+'">'+icEd+'</span>':'')+'</button>';};
+  const hayTrack=_ctaGrupos.length>0;
+  box.innerHTML=(hayTrack?'<div class="cta-seg" id="ctaSeg" role="tablist" aria-label="Grupos"><span class="cta-seg__ind" aria-hidden="true"></span>'+
+    pill(null,'Todos',tot,false)+
     _ctaGrupos.map(g=>pill(g.id,g.nombre,(_ctaData||[]).filter(r=>r._g===g.id).length,true)).join('')+
-    (_ctaGrupos.length&&sin?pill('sin','Sin grupo',sin,false):'')+
-    (admin?'<button type="button" class="cta-g cta-g--nuevo" data-ctanuevo><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Grupo</button>':'');
+    (sin?pill('sin','Sin grupo',sin,false):'')+'</div>':'')+
+    (admin?'<button type="button" class="cta-nuevo" data-ctanuevo title="Crear un grupo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>Grupo</span></button>':'');
+  requestAnimationFrame(()=>_ctaMoverInd(animar));
 }
+/* Las filas entran desde el lado del grupo elegido (WAAPI, solo opacity/transform). */
+function _ctaEntrarFilas(dir){
+  if(_ctaQuieto())return;
+  const filas=[...document.querySelectorAll('#ctaBody > tr')].slice(0,18);
+  filas.forEach((tr,i)=>tr.animate([{opacity:0,transform:'translate3d('+(dir*18)+'px,0,0)'},{opacity:1,transform:'none'}],{duration:420,delay:Math.min(i,12)*18,easing:'cubic-bezier(0.16,1,0.3,1)',fill:'backwards'}));
+}
+window.addEventListener('resize',()=>{if(_lastView==='cta')_ctaMoverInd(false);});
 function renderCuentas(){
   const host=document.getElementById('ctaHost');if(!host)return;
   if(!_ctaData){
@@ -9451,8 +9488,8 @@ function renderCuentas(){
       '<span class="cta-search__n" id="ctaN"></span><button type="button" class="cta-search__x" id="ctaX" aria-label="Limpiar búsqueda" hidden><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><span class="cta-kbd">/</span></label></div>'+
     '<div class="cta-grupos" id="ctaGrupos" role="group" aria-label="Grupos"></div>'+
     '<div class="cta-card"><div class="cta-card__top"><button type="button" class="cta-copyall" data-ctatodo title="Copia lo que se ve, con encabezados, para pegar en Excel">'+_CTA_IC_COPY+'Copiar tabla</button></div>'+
-      '<table class="cta-tbl"><colgroup><col class="c-cm"><col class="c-ce"><col class="c-oi"><col class="c-ob"><col class="c-ac"></colgroup>'+
-      '<thead><tr><th>Cuenta mayor</th><th>CECO</th><th>Orden interna</th><th>OBS</th><th></th></tr></thead><tbody id="ctaBody"></tbody></table></div>'+
+      '<table class="cta-tbl"><colgroup><col class="c-cm"><col class="c-cd"><col class="c-ce"><col class="c-oi"><col class="c-od"><col class="c-ob"><col class="c-ac"></colgroup>'+
+      '<thead><tr>'+CTA_COLS.map(c=>'<th>'+esc(c.l)+'</th>').join('')+'<th></th></tr></thead><tbody id="ctaBody"></tbody></table></div>'+
   '</div>';
   _ctaPintarGrupos();
   _ctaCuerpo();
@@ -9479,7 +9516,9 @@ document.addEventListener('click',async function(e){
   if(ged){e.stopPropagation();_ctaEditor(_ctaGrupos.find(g=>String(g.id)===ged.dataset.ctaged)||null);return;}
   if(e.target.closest('[data-ctanuevo]')){_ctaEditor(null);return;}
   const gb=e.target.closest('[data-ctag]');
-  if(gb){const raw=gb.dataset.ctag;const id=raw===''?null:(raw==='sin'?'sin':+raw);_ctaGrupo=id;_ctaPintarGrupos();_ctaCuerpo();return;}
+  if(gb){const raw=gb.dataset.ctag;const id=raw===''?null:(raw==='sin'?'sin':+raw);if(id===_ctaGrupo)return;
+    const bs=[...document.querySelectorAll('#ctaSeg .cta-g')],ia=bs.findIndex(x=>x.classList.contains('on')),ib=bs.indexOf(gb);
+    _ctaGrupo=id;_ctaPintarGrupos(true);_ctaCuerpo();_ctaEntrarFilas(ib>=ia?1:-1);return;}
   const t=e.target.closest('[data-ctatodo]');
   if(t){
     const txt=[CTA_COLS.map(x=>x.l).join('\t')].concat(_ctaVista.map(_ctaFilaTSV)).join('\r\n');
