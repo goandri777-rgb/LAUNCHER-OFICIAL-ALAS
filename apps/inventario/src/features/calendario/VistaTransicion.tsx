@@ -1,5 +1,6 @@
 import { Component, createRef, type ReactNode } from 'react';
 import gsap from 'gsap';
+import { VISTA, VISTA_GSAP, quieto } from '@/lib/alasVista';
 
 /** Una parte de la "vista": número (posición en un filtro), texto ordenable
  *  (fecha ISO, mes) o null (sin elegir, p. ej. ver el mes entero). */
@@ -13,8 +14,6 @@ type Props = {
   className?: string;
 };
 
-const reduceMotion = () =>
-  typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /** Dirección del cambio según la primera parte distinta:
  *  1 = adelante (entra desde la derecha), -1 = atrás, 0 = acercar/alejar. */
@@ -43,7 +42,7 @@ export class VistaTransicion extends Component<Props> {
   getSnapshotBeforeUpdate(prev: Props): { copia: HTMLElement; dir: number } | null {
     const dir = direccion(prev.partes, this.props.partes);
     const el = this.ref.current;
-    if (dir === null || !el || reduceMotion()) return null;
+    if (dir === null || !el || quieto()) return null;
     this.limpiar();
     const copia = el.cloneNode(true) as HTMLElement;
     copia.querySelectorAll('[id],[data-rowid],[data-iso]').forEach((n) => {
@@ -52,6 +51,7 @@ export class VistaTransicion extends Component<Props> {
     copia.removeAttribute('class');
     copia.setAttribute('aria-hidden', 'true');
     copia.setAttribute('inert', '');
+    copia.setAttribute('data-alas-fantasma', '');
     Object.assign(copia.style, {
       position: 'absolute', top: '0', left: '0', width: `${el.offsetWidth}px`,
       pointerEvents: 'none', zIndex: '1', transform: '', opacity: '',
@@ -65,16 +65,18 @@ export class VistaTransicion extends Component<Props> {
     const { copia, dir } = snap;
     el.prepend(copia);
     this.fantasma = copia;
+    // Tiempos del ALAS Motion Kit (nivel 3: entre filtros), iguales en todos los módulos.
     const lado = dir === 0 ? 0 : dir;
+    const px = VISTA.LADO_FILTRO;
     this.tl = gsap.timeline({ onComplete: () => this.limpiar() })
       .to(copia, lado
-        ? { x: -lado * 56, opacity: 0, duration: 0.24, ease: 'power2.in' }
-        : { scale: 0.96, opacity: 0, duration: 0.22, ease: 'power2.in' }, 0)
+        ? { x: -lado * px * 0.8, opacity: 0, duration: (VISTA.SALIDA + 60) / 1000, ease: VISTA_GSAP.sale }
+        : { scale: 0.97, opacity: 0, duration: (VISTA.SALIDA + 60) / 1000, ease: VISTA_GSAP.sale }, 0)
       .fromTo(Array.from(el.children).filter((c) => c !== copia), lado
-        ? { x: lado * 64, opacity: 0 }
-        : { y: 18, scale: 0.985, opacity: 0 }, {
-        x: 0, y: 0, scale: 1, opacity: 1, duration: 0.46, ease: 'power3.out', clearProps: 'transform,opacity',
-      }, 0.08);
+        ? { x: lado * px, opacity: 0 }
+        : { y: VISTA.SUBE + 6, scale: 0.985, opacity: 0 }, {
+        x: 0, y: 0, scale: 1, opacity: 1, duration: VISTA.ENTRADA / 1000, ease: VISTA_GSAP.entra, clearProps: 'transform,opacity',
+      }, 0.06);
   }
 
   componentWillUnmount() { this.limpiar(); }

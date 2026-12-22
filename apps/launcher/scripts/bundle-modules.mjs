@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const APPS = resolve(HERE, '..', '..')
+const KIT = resolve(APPS, '..', 'shared', 'alas-vista.js')
 const OUT = resolve(HERE, '..', 'dist', 'modulos')
 
 // carpeta pública → carpeta en apps/. Las claves del launcher que la usan están
@@ -62,6 +63,8 @@ for (const [key, mod] of Object.entries(MODULES)) {
   } else {
     copyStatic(src, dest)
   }
+  // ALAS Motion Kit: fuente única en shared/, cada módulo recibe su copia al publicar.
+  cpSync(KIT, join(dest, 'alas-vista.js'))
   console.log(`módulo ${key} ← apps/${mod.dir}`)
 }
 

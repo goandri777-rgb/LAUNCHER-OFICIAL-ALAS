@@ -218,3 +218,16 @@ body {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* ── ALAS Motion Kit v3 · precarga (igual que shared/alas-vista.js) ──────────
+   Esqueleto con la forma del contenido y un brillo que lo cruza. El brillo
+   anima transform en un ::after: no repinta la tarjeta en cada cuadro. */
+.alas-skel { position: relative; overflow: hidden; border-radius: 10px; background: rgba(20, 120, 184, 0.08); }
+.alas-skel::after {
+  content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+  animation: alas-skel-brillo 1.4s cubic-bezier(0.65, 0.05, 0.36, 1) infinite;
+  animation-delay: var(--alas-skel-delay, 0s);
+}
+@keyframes alas-skel-brillo { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .alas-skel::after { animation: none; } }

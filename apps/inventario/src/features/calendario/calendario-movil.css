@@ -39,8 +39,8 @@
 }
 
 /* Copia fantasma de VistaTransicion: imagen quieta, sin repetir entradas. */
-[inert][aria-hidden='true'] *,
-[inert][aria-hidden='true'] { animation: none !important; transition: none !important; }
+[data-alas-fantasma] *,
+[data-alas-fantasma] { animation: none !important; transition: none !important; }
 
 /* Títulos que cambian con el día elegido. */
 @keyframes cal-fade-up { from { opacity: 0; translate: 0 6px; } }

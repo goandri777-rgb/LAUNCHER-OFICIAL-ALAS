@@ -10,6 +10,8 @@
 <script src="alas-sso-config.js"></script>
 <script src="https://alas-api.vercel.app/client/alas-client.js" data-module="flete" data-launcher="https://launcher-tawny.vercel.app,https://launcher-oficial-alas.vercel.app"></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<!-- ALAS Motion Kit (shared/alas-vista.js): lo copia el empaquetado del launcher. Si falta, nada se anima y todo funciona igual. -->
+<script src="alas-vista.js"></script>
 <script>/* 60 fps: los escalonados GSAP de filas animan como mucho las primeras 16 (las visibles) */window._capRows=function(x,n){var a=typeof x==='string'?document.querySelectorAll(x):x;return Array.prototype.slice.call(a||[],0,n||16)};</script>
 <script>
   (function(){
@@ -2709,7 +2711,11 @@ function _cfAplicarRol(role){
 }
 const CF_ROL_SOLO_TRANS_VIEW='trans';
 let _lastView='calc';
+/* Orden de los apartados para la transición: tocar uno que está más abajo
+   (o a la derecha en la tira) hace entrar la vista desde la derecha. */
+const CF_ORDEN_VISTAS=['dash','stats','calc','hist','rrep','serv','fact','trans','meta'];
 function showView(v){
+  const _vPrev=_lastView;
   /* Si se sale de Servicios sin volver a su pestaña Registro, el Reporte
      quedaria apuntando a un contenedor que ya no esta en pantalla. */
   if(v!=='serv'&&typeof _svSoltarRrep==='function')_svSoltarRrep();
@@ -2738,6 +2744,11 @@ function showView(v){
   }
   // Los apartados ya conservan sus datos en memoria. Entrar sin ocultar/mover
   // cada bloque evita el parpadeo y deja el cambio de vista inmediato.
+  // La animación (ALAS Motion Kit) corre DESPUÉS de pintar y solo mueve
+  // opacity/transform en el compositor: el cambio sigue siendo inmediato.
+  if(_vPrev!==v&&window.ALASVista){
+    ALASVista.entrar(document.getElementById('view'+v.charAt(0).toUpperCase()+v.slice(1)),{dir:ALASVista.dir(CF_ORDEN_VISTAS,_vPrev,v)});
+  }
 }
 // Delegado: cubre la barra lateral y la tira de apartados con un solo listener.
 document.addEventListener('click',function(e){
@@ -2750,8 +2761,12 @@ document.addEventListener('click',function(e){
   const b=e.target.closest&&e.target.closest('#svTabs [data-svtab]');
   if(!b)return;
   e.preventDefault();
+  const _svAntes=_svTab;
   _svTab=b.dataset.svtab;
   renderServicios();
+  if(_svAntes!==_svTab&&window.ALASVista){
+    ALASVista.entrar(document.getElementById('svBody'),{dir:_svTab==='datos'?1:-1,lado:ALASVista.T.LADO_FILTRO});
+  }
 });
 
 /* Tira de apartados. Va en las tres secciones del día a día para poder saltar

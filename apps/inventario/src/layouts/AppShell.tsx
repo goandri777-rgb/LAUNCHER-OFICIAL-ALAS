@@ -1,7 +1,6 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { LogIn, ShieldAlert } from 'lucide-react';
-import gsap from 'gsap';
 import { CommandPalette } from '@/components/CommandPalette';
 import { MobileNav } from '@/components/MobileNav';
 import { Sidebar } from '@/components/Sidebar';
@@ -13,6 +12,7 @@ import { soloCalendario } from '@/lib/vista';
 import { KeepAliveContext, KeepAliveFrames, type KeepAliveKey } from '@/layouts/KeepAliveFrames';
 import { publicUrl } from '@/lib/basePath';
 import { AlasRingInline, alasLoader } from '@/components/AlasLoader';
+import { dirRuta, entrar } from '@/lib/alasVista';
 
 export function AppShell() {
   const { user, loading, source, error, requireSso, goToLauncher } = useSession();
@@ -37,19 +37,15 @@ export function AppShell() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  /* Cambio de apartado (ALAS Motion Kit): entra desde el lado del menú en que
+     está — más abajo en la barra lateral, desde la derecha. */
+  const rutaPrevia = useRef(location.pathname);
   useEffect(() => {
-    const el = mainRef.current;
-    if (!el) return;
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (reduce) return;
-    const ctx = gsap.context(() => {
-      gsap.fromTo(
-        el,
-        { opacity: 0, y: 8 },
-        { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out', clearProps: 'transform,opacity' },
-      );
-    }, el);
-    return () => ctx.revert();
+    const antes = rutaPrevia.current;
+    rutaPrevia.current = location.pathname;
+    if (antes === location.pathname) return;
+    const anim = entrar(mainRef.current, dirRuta(antes, location.pathname));
+    return () => anim?.cancel();
   }, [location.pathname]);
 
   // Mientras resuelve la sesión (y si hay que volver al launcher) se ve el loader

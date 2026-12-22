@@ -8,6 +8,12 @@
 
    REGLA ABSOLUTA: nunca redefinir curvas ni duraciones en otros
    archivos. Siempre usar var(--alas-*).
+
+   v3 · ALAS Motion Kit: las transiciones entre apartados, entre
+   filtros y las precargas (esqueletos, mini anillo en botones) viven
+   en shared/alas-vista.js (módulos HTML) y en
+   apps/inventario/src/lib/alasVista.ts (React), con estos mismos
+   valores: entrada 420 ms expo.out, salida 170 ms, cascada 40 ms.
    ============================================================ */
 
 :root {
