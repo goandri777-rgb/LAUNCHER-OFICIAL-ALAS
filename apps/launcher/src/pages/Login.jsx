@@ -1,10 +1,10 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useLocation, Navigate } from 'react-router-dom'
-import { motion, AnimatePresence } from 'framer-motion'
-import { User, Lock, LogIn, LoaderCircle, Plus, ArrowLeft, X } from 'lucide-react'
+import { motion, AnimatePresence, useMotionValue, useSpring, useReducedMotion } from 'framer-motion'
+import { User, Lock, LogIn, LoaderCircle, Plus, ArrowLeft, ArrowRight, X } from 'lucide-react'
 import gsap from 'gsap'
 import { useAuth } from '../lib/AuthContext'
-import AlasTransitionLoader from '../components/AlasTransitionLoader'
+import AuthScene, { useSaludo } from '../components/AuthScene'
 
 const DEMO_MODE = false
 const EASE = [0.16, 1, 0.3, 1]
@@ -21,23 +21,36 @@ const T = {
   danger:      '#dc2626',
 }
 
+// Entrada de la tarjeta: sube y se asienta.
 const pageVariants = {
-  hidden:  { opacity: 0, y: 20, scale: 0.97 },
-  visible: { opacity: 1, y: 0,  scale: 1,   transition: { duration: 0.45, ease: EASE } },
+  hidden:  { opacity: 0, y: 36, scale: 0.94 },
+  visible: { opacity: 1, y: 0,  scale: 1,   transition: { duration: 0.7, ease: EASE } },
   exit:    { opacity: 0, y: -12, scale: 0.98, transition: { duration: 0.25, ease: [0.4, 0, 1, 1] } },
 }
 
-const gridVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: { staggerChildren: 0.06, delayChildren: 0.05 }
-  }
+// Cambio entre vistas (selector ↔ contraseña ↔ formulario).
+const viewVariants = {
+  hidden:  { opacity: 0, x: 28 },
+  visible: { opacity: 1, x: 0,  transition: { duration: 0.42, ease: EASE } },
+  exit:    { opacity: 0, x: -28, transition: { duration: 0.2, ease: [0.4, 0, 1, 1] } },
 }
 
+// Cabecera: logo, saludo, título y subtítulo en cascada.
+const headVariants = { hidden: {}, visible: { transition: { staggerChildren: 0.08, delayChildren: 0.15 } } }
+const headItem = {
+  hidden:  { opacity: 0, y: 14 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.55, ease: EASE } },
+}
+
+const gridVariants = {
+  hidden: {},
+  visible: { transition: { staggerChildren: 0.09, delayChildren: 0.4 } },
+}
+
+// Cada cuenta aparece con un resorte (rebote corto).
 const cardItemVariants = {
-  hidden: { opacity: 0, y: 12, scale: 0.95 },
-  visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.35, ease: EASE } }
+  hidden:  { opacity: 0, y: 34, scale: 0.8 },
+  visible: { opacity: 1, y: 0, scale: 1, transition: { type: 'spring', stiffness: 260, damping: 19 } },
 }
 
 const roleLabelMap = {
@@ -84,7 +97,7 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const [error,    setError]    = useState('')
   const [busy,     setBusy]     = useState(false)
-  const [hoveredUser, setHoveredUser] = useState(null)
+  const { saludo, fecha } = useSaludo()
   const cardRef = useRef(null)
 
   const [failedAttempts, setFailedAttempts] = useState(0)
@@ -211,457 +224,281 @@ export default function Login() {
   const isLocked = busy || !!lockoutUntil
 
   return (
-    <div
-      className="h-full grid place-items-center px-4 py-8"
-      style={{
-        background: 'linear-gradient(145deg, #edf1f7 0%, #e6ecf5 55%, #edf2f8 100%)',
-        fontFamily: '"Inter", system-ui, sans-serif',
-        minHeight: '100vh',
-        boxSizing: 'border-box'
-      }}
-    >
+    <AuthScene>
       <motion.div
-        layout
+        className="auth-card"
         variants={pageVariants}
         initial="hidden"
         animate="visible"
         exit="exit"
         style={{
-          background: T.surface,
-          border: `1px solid ${T.border}`,
-          borderRadius: 24,
-          padding: showSelector ? '44px 40px' : '40px 36px',
-          width: '100%',
-          maxWidth: showSelector ? 580 : 360,
-          boxShadow: '0 16px 40px rgba(15,23,42,0.06), 0 1px 4px rgba(15,23,42,0.02)',
-          transition: 'max-width 300ms var(--alas-ease)',
+          maxWidth: showSelector ? 780 : 430,
+          padding: showSelector ? 'clamp(30px, 5vw, 52px) clamp(16px, 4.5vw, 48px) clamp(26px, 4vw, 40px)' : 'clamp(30px, 5vw, 44px) clamp(22px, 5vw, 40px)',
         }}
       >
         <div ref={cardRef}>
+        <AnimatePresence mode="wait" initial={false}>
 
-        {/* ─── CASO A: Selector de usuarios en cuadrícula (Pro Selector Grid) ─── */}
+        {/* ─── CASO A: Selector de cuentas ─── */}
         {showSelector ? (
-          <div>
-            <div style={{ textAlign: 'center', marginBottom: 24 }}>
-              <img
+          <motion.div key="selector" variants={viewVariants} initial="hidden" animate="visible" exit="exit">
+            <motion.div variants={headVariants} initial="hidden" animate="visible" style={{ textAlign: 'center' }}>
+              <motion.img
+                variants={headItem}
                 src="/logo.png"
                 alt="ALAS"
-                style={{
-                  height: 28, width: 'auto', margin: '0 auto 12px', display: 'block',
-                  filter: 'brightness(0) saturate(100%) invert(24%) sepia(61%) saturate(1200%) hue-rotate(183deg) brightness(85%)',
-                }}
+                className="auth-logo"
                 onError={e => { e.target.style.display = 'none' }}
               />
-              <h1 style={{
-                fontFamily: '"Sora", system-ui, sans-serif',
-                fontWeight: 700, fontSize: 18, color: T.text1, margin: 0,
-                letterSpacing: '-0.02em'
-              }}>
-                Selecciona tu cuenta
-              </h1>
-              <p style={{ fontSize: 12.5, color: T.text3, marginTop: 4 }}>
-                Gestión de logística
-              </p>
-            </div>
-
-            <motion.div
-              variants={gridVariants}
-              initial="hidden"
-              animate="visible"
-              style={{
-                display: 'flex',
-                justifyContent: 'center',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: '24px',
-                marginBottom: 10,
-                marginTop: 28,
-              }}
-            >
-              {displayedUsers.map(u => (
-                <motion.button
-                  key={u.username}
-                  variants={cardItemVariants}
-                  onClick={() => {
-                    setSelectedUser(u)
-                    setPassword('')
-                    setError('')
-                  }}
-                  whileHover={{ scale: 1.05 }}
-                  onMouseEnter={() => setHoveredUser(u.username)}
-                  onMouseLeave={() => setHoveredUser(null)}
-                  style={{
-                    position: 'relative',
-                    background: 'transparent',
-                    border: 'none',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    gap: 12,
-                    cursor: 'pointer',
-                    outline: 'none',
-                    textAlign: 'center',
-                    width: 104,
-                  }}
-                >
-                  {/* Botón para olvidar usuario */}
-                  <button
-                    onClick={(e) => handleRemoveUser(e, u.username)}
-                    data-tip="Olvidar cuenta" data-tip-tone="danger" aria-label="Olvidar cuenta"
-                    style={{
-                      position: 'absolute', top: -4, right: -4,
-                      background: '#ffffff', border: '1px solid rgba(239, 68, 68, 0.15)',
-                      padding: 4, cursor: 'pointer', color: '#94a3b8',
-                      display: 'grid', placeItems: 'center', borderRadius: '50%',
-                      boxShadow: '0 2px 6px rgba(15,23,42,0.05)',
-                      transition: 'color 120ms ease, background 120ms ease, transform 120ms ease',
-                      zIndex: 10,
-                    }}
-                    onMouseEnter={e => { e.currentTarget.style.color = '#ef4444'; e.currentTarget.style.background = '#fff1f1'; e.currentTarget.style.transform = 'scale(1.1)' }}
-                    onMouseLeave={e => { e.currentTarget.style.color = '#94a3b8'; e.currentTarget.style.background = '#ffffff'; e.currentTarget.style.transform = 'none' }}
-                  >
-                    <X style={{ width: 10, height: 10 }} />
-                  </button>
-
-                  <div style={{
-                    width: 80, height: 80, borderRadius: 18,
-                    background: `linear-gradient(135deg, ${T.brand}, ${T.brandDark})`,
-                    display: 'grid', placeItems: 'center',
-                    fontFamily: '"Sora", sans-serif', fontWeight: 700, fontSize: 28,
-                    color: '#ffffff',
-                    boxShadow: hoveredUser === u.username
-                      ? '0 12px 28px rgba(11, 95, 141, 0.22), 0 0 0 3px #0B5F8D'
-                      : '0 6px 16px rgba(11, 95, 141, 0.08), 0 0 0 3px transparent',
-                    transition: 'box-shadow 200ms ease, transform 200ms ease',
-                    transform: hoveredUser === u.username ? 'translateY(-2px)' : 'none',
-                  }}>
-                    {(u.full_name || u.username || 'U').charAt(0).toUpperCase()}
-                  </div>
-
-                  <div style={{ width: '100%', marginTop: 2 }}>
-                    <p style={{
-                      fontSize: 13, fontWeight: 700,
-                      color: hoveredUser === u.username ? T.brand : T.text1,
-                      margin: 0,
-                      whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-                      lineHeight: 1.25,
-                      transition: 'color 180ms ease'
-                    }}>
-                      {u.full_name}
-                    </p>
-                    <p style={{
-                      fontSize: 9, fontFamily: '"JetBrains Mono", monospace',
-                      fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase',
-                      color: T.text3, margin: '3px 0 0'
-                    }}>
-                      {roleLabelMap[u.role] || u.role}
-                    </p>
-                  </div>
-                </motion.button>
-              ))}
-
-              {/* Botón "+ Agregar cuenta" */}
-              <motion.button
-                variants={cardItemVariants}
-                onClick={() => {
-                  setIsAddingNew(true)
-                  setUsername('')
-                  setPassword('')
-                  setError('')
-                }}
-                whileHover={{ scale: 1.05 }}
-                onMouseEnter={() => setHoveredUser('__add__')}
-                onMouseLeave={() => setHoveredUser(null)}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: 12,
-                  cursor: 'pointer',
-                  outline: 'none',
-                  textAlign: 'center',
-                  width: 104,
-                }}
-              >
-                <div style={{
-                  width: 80, height: 80, borderRadius: 18,
-                  border: hoveredUser === '__add__'
-                    ? '2px dashed #0B5F8D'
-                    : '2px dashed rgba(11, 95, 141, 0.25)',
-                  background: hoveredUser === '__add__'
-                    ? 'rgba(11, 95, 141, 0.04)'
-                    : 'transparent',
-                  display: 'grid', placeItems: 'center',
-                  color: hoveredUser === '__add__' ? T.brand : 'rgba(11, 95, 141, 0.4)',
-                  transition: 'border-color 200ms ease, background-color 200ms ease, color 200ms ease, transform 200ms ease',
-                  transform: hoveredUser === '__add__' ? 'translateY(-2px)' : 'none',
-                  boxSizing: 'border-box'
-                }}>
-                  <Plus style={{ width: 22, height: 22 }} />
-                </div>
-                <div style={{ width: '100%', marginTop: 2 }}>
-                  <span style={{
-                    fontSize: 13, fontWeight: 700,
-                    color: hoveredUser === '__add__' ? T.brand : T.text3,
-                    transition: 'color 180ms ease'
-                  }}>
-                    Agregar cuenta
-                  </span>
-                  <p style={{
-                    fontSize: 9, fontFamily: '"JetBrains Mono", monospace',
-                    fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase',
-                    color: 'transparent', margin: '3px 0 0'
-                  }}>
-                    -
-                  </p>
-                </div>
-              </motion.button>
+              <motion.div variants={headItem} style={{ marginTop: 22 }}>
+                <span className="auth-eyebrow"><span className="auth-eyebrow-dot" />{saludo} · {fecha}</span>
+              </motion.div>
+              <motion.h1 variants={headItem} className="auth-title" style={{ marginTop: 16 }}>
+                Selecciona <span className="auth-title-accent">tu cuenta</span>
+              </motion.h1>
+              <motion.p variants={headItem} className="auth-sub">
+                Gestión de logística · Tocá tu perfil para continuar
+              </motion.p>
             </motion.div>
-          </div>
-        ) : selectedUser ? (
-          /* ─── CASO B: Usuario seleccionado, pide contraseña únicamente ─── */
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20 }}>
-            {/* Cabecera con botón de retroceso */}
-            <div style={{ display: 'flex', width: '100%', alignItems: 'center', position: 'relative' }}>
-              <button
-                onClick={() => setSelectedUser(null)}
-                data-tip="Volver al selector" aria-label="Volver al selector"
-                style={{
-                  background: 'none', border: 'none', cursor: 'pointer',
-                  color: T.text3, display: 'grid', placeItems: 'center',
-                  padding: 6, borderRadius: 8, transition: 'background 120ms ease, color 120ms ease',
-                  position: 'absolute', left: 0
-                }}
-                onMouseEnter={e => { e.currentTarget.style.background = 'rgba(15,23,42,0.04)'; e.currentTarget.style.color = T.text1 }}
-                onMouseLeave={e => { e.currentTarget.style.background = 'none'; e.currentTarget.style.color = T.text3 }}
-              >
-                <ArrowLeft style={{ width: 16, height: 16 }} />
-              </button>
-              <img
-                src="/logo.png"
-                alt="ALAS"
-                style={{
-                  height: 24, width: 'auto', margin: '0 auto', display: 'block',
-                  filter: 'brightness(0) saturate(100%) invert(24%) sepia(61%) saturate(1200%) hue-rotate(183deg) brightness(85%)',
-                }}
-              />
-            </div>
 
-            {/* Ficha de perfil */}
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
-              <div style={{
-                width: 60, height: 60, borderRadius: 18,
-                background: `linear-gradient(135deg, ${T.brand}, ${T.brandDark})`,
-                display: 'grid', placeItems: 'center',
-                fontFamily: '"Sora", sans-serif', fontWeight: 700, fontSize: 18,
-                color: '#ffffff', boxShadow: '0 6px 16px rgba(11,95,141,0.2)'
-              }}>
-                {(selectedUser.full_name || selectedUser.username || 'U').charAt(0).toUpperCase()}
-              </div>
-              <div style={{ textAlign: 'center' }}>
+            <motion.div className="acct-grid" variants={gridVariants} initial="hidden" animate="visible">
+              {displayedUsers.map(u => {
+                const nombre = u.full_name || u.username
+                return (
+                  <AccountTile
+                    key={u.username}
+                    label={`Entrar como ${nombre}`}
+                    onActivate={() => { setSelectedUser(u); setPassword(''); setError('') }}
+                    onRemove={(e) => handleRemoveUser(e, u.username)}
+                  >
+                    <div className="acct-avatar-wrap">
+                      <div className="acct-ring" />
+                      <div className="acct-avatar"><span className="acct-initial">{inicial(u)}</span></div>
+                    </div>
+                    <div>
+                      <p className="acct-name" title={nombre}>{nombre}</p>
+                      <span className="acct-role">{roleLabelMap[u.role] || u.role}</span>
+                      <div className="acct-go">Entrar <ArrowRight style={{ width: 13, height: 13 }} /></div>
+                    </div>
+                  </AccountTile>
+                )
+              })}
+
+              <AccountTile
+                className="acct-add"
+                label="Agregar otra cuenta"
+                onActivate={() => { setIsAddingNew(true); setUsername(''); setPassword(''); setError('') }}
+              >
+                <div className="acct-avatar-wrap">
+                  <div className="acct-avatar"><Plus className="acct-plus" style={{ width: 34, height: 34 }} strokeWidth={2.2} /></div>
+                </div>
+                <div>
+                  <p className="acct-name">Agregar cuenta</p>
+                  <span className="acct-role" style={{ background: 'transparent', color: '#94a3b8' }}>Otro usuario</span>
+                </div>
+              </AccountTile>
+            </motion.div>
+          </motion.div>
+        ) : selectedUser ? (
+          /* ─── CASO B: Cuenta elegida, pide solo la contraseña ─── */
+          <motion.div
+            key={`pw-${selectedUser.username}`}
+            variants={viewVariants} initial="hidden" animate="visible" exit="exit"
+            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 22 }}
+          >
+            <button
+              type="button"
+              className="auth-back"
+              onClick={() => { setSelectedUser(null); setError('') }}
+              data-tip="Volver al selector" aria-label="Volver al selector"
+            >
+              <ArrowLeft style={{ width: 18, height: 18 }} />
+            </button>
+            <img src="/logo.png" alt="ALAS" className="auth-logo" style={{ height: 24 }} onError={e => { e.target.style.display = 'none' }} />
+
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
+              <motion.div
+                className="acct-avatar-wrap"
+                style={{ width: 104, height: 104 }}
+                initial={{ scale: 0.55, opacity: 0, rotate: -8 }}
+                animate={{ scale: 1, opacity: 1, rotate: 0 }}
+                transition={{ type: 'spring', stiffness: 260, damping: 18, delay: 0.05 }}
+              >
+                <div className="acct-ring is-on" style={{ borderRadius: 34 }} />
+                <div className="acct-avatar" style={{ borderRadius: 30, fontSize: 42 }}>
+                  <span className="acct-initial">{inicial(selectedUser)}</span>
+                </div>
+              </motion.div>
+              <motion.div
+                style={{ textAlign: 'center' }}
+                initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.4, ease: EASE, delay: 0.15 }}
+              >
+                <p style={{ fontSize: 13, color: T.text3, margin: '0 0 2px', fontWeight: 600 }}>{saludo},</p>
                 <h2 style={{
                   fontFamily: '"Sora", system-ui, sans-serif',
-                  fontWeight: 700, fontSize: 15, color: T.text1, margin: 0,
-                  letterSpacing: '-0.02em'
+                  fontWeight: 800, fontSize: 22, color: T.text1, margin: 0, letterSpacing: '-0.03em',
                 }}>
-                  {selectedUser.full_name}
+                  {selectedUser.full_name || selectedUser.username}
                 </h2>
-                <p style={{
-                  fontSize: 10.5, fontFamily: '"JetBrains Mono", monospace',
-                  fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase',
-                  color: T.text3, margin: '3px 0 0'
-                }}>
-                  {roleLabelMap[selectedUser.role] || selectedUser.role}
-                </p>
-              </div>
+                <span className="acct-role">{roleLabelMap[selectedUser.role] || selectedUser.role}</span>
+              </motion.div>
             </div>
 
-            {/* Formulario Contraseña */}
-            <form onSubmit={handleSelectedUserSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14, width: '100%' }}>
-              <LoginField
-                icon={Lock}
-                type="password"
-                placeholder="Contraseña"
-                value={password}
-                onChange={setPassword}
-              />
-
-              {lockoutUntil ? (
-                <p style={{ fontSize: 12.5, color: T.danger, margin: 0, textAlign: 'center' }}>
-                  Demasiados intentos. Esperá <strong>{lockoutSeconds}s</strong> para continuar.
-                </p>
-              ) : error ? (
-                <p style={{ fontSize: 12.5, color: T.danger, margin: 0, textAlign: 'center' }}>
-                  {error}
-                </p>
-              ) : null}
-
-              <motion.button
-                type="submit"
-                disabled={isLocked}
-                whileHover={isLocked ? {} : { scale: 1.02, y: -1 }}
-                whileTap={isLocked ? {} : { scale: 0.97 }}
-                transition={{ type: 'spring', stiffness: 380, damping: 36 }}
-                style={{
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                  padding: '11px 0', borderRadius: 11, border: 'none', width: '100%',
-                  background: isLocked ? 'rgba(11,95,141,0.5)' : `linear-gradient(135deg, ${T.brand}, ${T.brandDark})`,
-                  color: '#fff', fontSize: 13.5, fontWeight: 600,
-                  fontFamily: '"Inter", system-ui, sans-serif',
-                  cursor: isLocked ? 'not-allowed' : 'pointer',
-                  letterSpacing: '-0.01em',
-                  boxShadow: isLocked ? 'none' : '0 3px 12px rgba(11,95,141,0.28)',
-                }}
-              >
+            <motion.form
+              onSubmit={handleSelectedUserSubmit}
+              style={{ display: 'flex', flexDirection: 'column', gap: 14, width: '100%' }}
+              initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, ease: EASE, delay: 0.22 }}
+            >
+              <LoginField icon={Lock} type="password" placeholder="Contraseña" value={password} onChange={setPassword} autoFocus />
+              <ErrorLine lockoutUntil={lockoutUntil} lockoutSeconds={lockoutSeconds} error={error} />
+              <button type="submit" className="auth-cta" disabled={isLocked}>
                 {busy
-                  ? <><LoaderCircle style={{ width: 14, height: 14, animation: 'spin 1s linear infinite' }} /> Accediendo…</>
-                  : <><LogIn style={{ width: 14, height: 14 }} /> Acceder</>
-                }
-              </motion.button>
-            </form>
-          </div>
+                  ? <><LoaderCircle style={{ width: 16, height: 16, animation: 'spin 1s linear infinite' }} /> Accediendo…</>
+                  : <>Acceder <ArrowRight className="auth-cta-arrow" style={{ width: 16, height: 16 }} /></>}
+              </button>
+            </motion.form>
+          </motion.div>
         ) : (
-          /* ─── CASO C: Login completo estándar (Nombre de usuario + Contraseña) ─── */
-          <>
-          <div style={{ textAlign: 'center', marginBottom: 28 }}>
+          /* ─── CASO C: Login completo (usuario + contraseña) ─── */
+          <motion.div key="form" variants={viewVariants} initial="hidden" animate="visible" exit="exit">
             {displayedUsers.length > 0 && (
               <button
-                onClick={() => {
-                  setIsAddingNew(false)
-                  setError('')
-                }}
+                type="button"
+                className="auth-back"
+                onClick={() => { setIsAddingNew(false); setError('') }}
                 data-tip="Volver" aria-label="Volver"
-                style={{
-                  background: 'none', border: 'none', cursor: 'pointer',
-                  color: T.text3, display: 'grid', placeItems: 'center',
-                  padding: 6, borderRadius: 8, transition: 'background 120ms ease, color 120ms ease',
-                  position: 'absolute', left: 24, top: 24
-                }}
-                onMouseEnter={e => { e.currentTarget.style.background = 'rgba(15,23,42,0.04)'; e.currentTarget.style.color = T.text1 }}
-                onMouseLeave={e => { e.currentTarget.style.background = 'none'; e.currentTarget.style.color = T.text3 }}
               >
-                <ArrowLeft style={{ width: 16, height: 16 }} />
+                <ArrowLeft style={{ width: 18, height: 18 }} />
               </button>
             )}
-            <img
-              src="/logo.png"
-              alt="ALAS"
-              style={{
-                height: 30, width: 'auto', margin: '0 auto 12px', display: 'block',
-                filter: 'brightness(0) saturate(100%) invert(24%) sepia(61%) saturate(1200%) hue-rotate(183deg) brightness(85%)',
-              }}
-              onError={e => { e.target.style.display = 'none' }}
-            />
-            <h1 style={{
-              fontFamily: '"Sora", system-ui, sans-serif',
-              fontWeight: 700, fontSize: 18,
-              color: T.text1, letterSpacing: '-0.03em',
-              margin: '0 0 5px',
-            }}>
-              Iniciar sesión
-            </h1>
-            <p style={{ fontSize: 12.5, color: T.text3, margin: 0 }}>
-              Gestión de logística
-            </p>
-          </div>
-
-          {DEMO_MODE ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div style={{
-                padding: '12px 14px', borderRadius: 12,
-                background: '#eff6ff', border: '1px solid rgba(11,95,141,0.15)',
-                fontSize: 12.5, color: T.brand, lineHeight: 1.5,
-              }}>
-                <strong>Modo demo activo.</strong> No se requiere contraseña.
+            <div style={{ textAlign: 'center', marginBottom: 28 }}>
+              <img src="/logo.png" alt="ALAS" className="auth-logo" onError={e => { e.target.style.display = 'none' }} />
+              <div style={{ marginTop: 20 }}>
+                <span className="auth-eyebrow"><span className="auth-eyebrow-dot" />{saludo}</span>
               </div>
-              <motion.button
-                onClick={handleDemo}
-                whileHover={{ scale: 1.02, y: -1 }}
-                whileTap={{ scale: 0.97 }}
-                transition={{ type: 'spring', stiffness: 380, damping: 36 }}
-                style={{
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                  padding: '12px 0', borderRadius: 12, border: 'none',
-                  background: `linear-gradient(135deg, ${T.brand}, ${T.brandDark})`,
-                  color: '#fff', fontSize: 14, fontWeight: 600,
-                  fontFamily: '"Inter", system-ui, sans-serif',
-                  cursor: 'pointer', letterSpacing: '-0.01em',
-                  boxShadow: '0 3px 12px rgba(11,95,141,0.28)',
-                }}
-              >
-                <LogIn style={{ width: 15, height: 15 }} />
-                Entrar al demo
-              </motion.button>
+              <h1 className="auth-title" style={{ marginTop: 14, fontSize: 28 }}>
+                Iniciar <span className="auth-title-accent">sesión</span>
+              </h1>
+              <p className="auth-sub" style={{ marginTop: 8 }}>Gestión de logística</p>
             </div>
-          ) : (
-            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <LoginField
-                icon={User}
-                type="text"
-                placeholder="Usuario"
-                value={username}
-                onChange={setUsername}
-              />
 
-              <LoginField
-                icon={Lock}
-                type="password"
-                placeholder="Contraseña"
-                value={password}
-                onChange={setPassword}
-              />
-
-              {lockoutUntil ? (
-                <p style={{ fontSize: 12.5, color: T.danger, margin: 0, textAlign: 'center' }}>
-                  Demasiados intentos. Esperá <strong>{lockoutSeconds}s</strong> para continuar.
-                </p>
-              ) : error ? (
-                <p style={{ fontSize: 12.5, color: T.danger, margin: 0, textAlign: 'center' }}>
-                  {error}
-                </p>
-              ) : null}
-
-              <motion.button
-                type="submit"
-                disabled={isLocked}
-                whileHover={isLocked ? {} : { scale: 1.02, y: -1 }}
-                whileTap={isLocked ? {} : { scale: 0.97 }}
-                transition={{ type: 'spring', stiffness: 380, damping: 36 }}
-                style={{
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                  padding: '11px 0', borderRadius: 11, border: 'none', width: '100%',
-                  background: isLocked ? 'rgba(11,95,141,0.5)' : `linear-gradient(135deg, ${T.brand}, ${T.brandDark})`,
-                  color: '#fff', fontSize: 13.5, fontWeight: 600,
-                  fontFamily: '"Inter", system-ui, sans-serif',
-                  cursor: isLocked ? 'not-allowed' : 'pointer',
-                  boxShadow: isLocked ? 'none' : '0 3px 12px rgba(11,95,141,0.28)',
-                }}
-              >
-                {busy
-                  ? <><LoaderCircle style={{ width: 14, height: 14, animation: 'spin 1s linear infinite' }} /> Accediendo…</>
-                  : <><LogIn style={{ width: 14, height: 14 }} /> Iniciar sesión</>
-                }
-              </motion.button>
-            </form>
-          )}
-          </>
+            {DEMO_MODE ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div style={{
+                  padding: '12px 14px', borderRadius: 12,
+                  background: '#eff6ff', border: '1px solid rgba(11,95,141,0.15)',
+                  fontSize: 12.5, color: T.brand, lineHeight: 1.5,
+                }}>
+                  <strong>Modo demo activo.</strong> No se requiere contraseña.
+                </div>
+                <button type="button" className="auth-cta" onClick={handleDemo}>
+                  <LogIn style={{ width: 16, height: 16 }} /> Entrar al demo
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <LoginField icon={User} type="text" placeholder="Usuario" value={username} onChange={setUsername} autoFocus />
+                <LoginField icon={Lock} type="password" placeholder="Contraseña" value={password} onChange={setPassword} />
+                <ErrorLine lockoutUntil={lockoutUntil} lockoutSeconds={lockoutSeconds} error={error} />
+                <button type="submit" className="auth-cta" disabled={isLocked}>
+                  {busy
+                    ? <><LoaderCircle style={{ width: 16, height: 16, animation: 'spin 1s linear infinite' }} /> Accediendo…</>
+                    : <>Iniciar sesión <ArrowRight className="auth-cta-arrow" style={{ width: 16, height: 16 }} /></>}
+                </button>
+              </form>
+            )}
+          </motion.div>
         )}
 
+        </AnimatePresence>
         </div>
       </motion.div>
-    </div>
+    </AuthScene>
   )
 }
 
-function LoginField({ icon: Icon, type, placeholder, value, onChange }) {
+const inicial = (u) => (u.full_name || u.username || 'U').trim().charAt(0).toUpperCase()
+
+function ErrorLine({ lockoutUntil, lockoutSeconds, error }) {
+  const msg = lockoutUntil
+    ? <>Demasiados intentos. Esperá <strong>{lockoutSeconds}s</strong> para continuar.</>
+    : error || null
+  return (
+    <AnimatePresence initial={false}>
+      {msg && (
+        <motion.p
+          key="err"
+          role="alert"
+          initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+          style={{
+            fontSize: 13, color: T.danger, margin: 0, textAlign: 'center',
+            background: '#fef2f2', border: '1px solid rgba(220,38,38,0.15)', borderRadius: 12, padding: '9px 12px',
+          }}
+        >
+          {msg}
+        </motion.p>
+      )}
+    </AnimatePresence>
+  )
+}
+
+/**
+ * Tarjeta de cuenta con inclinación 3D que sigue al mouse (resorte). Solo con
+ * mouse y sin "reducir movimiento"; en pantallas táctiles queda plana.
+ * El botón de olvidar va AL LADO del botón principal, no adentro (un botón
+ * dentro de otro es HTML inválido y el clic se confundía).
+ */
+function AccountTile({ children, className = '', label, onActivate, onRemove }) {
+  const reduce = useReducedMotion()
+  const rx = useMotionValue(0)
+  const ry = useMotionValue(0)
+  const rotateX = useSpring(rx, { stiffness: 220, damping: 20 })
+  const rotateY = useSpring(ry, { stiffness: 220, damping: 20 })
+
+  const onMove = (e) => {
+    if (reduce || e.pointerType !== 'mouse') return
+    const r = e.currentTarget.getBoundingClientRect()
+    ry.set(((e.clientX - r.left) / r.width - 0.5) * 18)
+    rx.set(-((e.clientY - r.top) / r.height - 0.5) * 18)
+  }
+  const reset = () => { rx.set(0); ry.set(0) }
+
+  return (
+    <motion.div
+      className={`acct-tile ${className}`}
+      variants={cardItemVariants}
+      style={{ rotateX, rotateY }}
+      onPointerMove={onMove}
+      onPointerLeave={reset}
+      whileTap={{ scale: 0.95 }}
+    >
+      <button type="button" className="acct-btn" onClick={onActivate} aria-label={label}>
+        {children}
+      </button>
+      {onRemove && (
+        <button
+          type="button"
+          className="acct-remove"
+          onClick={onRemove}
+          data-tip="Olvidar cuenta" data-tip-tone="danger" aria-label="Olvidar cuenta"
+        >
+          <X style={{ width: 13, height: 13 }} />
+        </button>
+      )}
+    </motion.div>
+  )
+}
+
+function LoginField({ icon: Icon, type, placeholder, value, onChange, autoFocus = false }) {
   const [focused, setFocused] = useState(false)
   return (
     <div style={{ position: 'relative' }}>
       <Icon style={{
-        position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)',
-        width: 15, height: 15,
+        position: 'absolute', left: 15, top: '50%', transform: 'translateY(-50%)',
+        width: 17, height: 17,
         color: focused ? T.brand : '#94a3b8',
         transition: 'color 150ms ease',
         pointerEvents: 'none',
@@ -671,18 +508,20 @@ function LoginField({ icon: Icon, type, placeholder, value, onChange }) {
         required
         placeholder={placeholder}
         aria-label={placeholder}
+        autoFocus={autoFocus}
+        autoComplete={type === 'password' ? 'current-password' : 'username'}
         value={value}
         onChange={e => onChange(e.target.value)}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         style={{
           width: '100%', boxSizing: 'border-box',
-          borderRadius: 11, padding: '11px 12px 11px 36px',
+          borderRadius: 14, padding: '14px 14px 14px 44px',
           border: `1px solid ${focused ? T.borderFocus : T.border}`,
-          background: T.surface, fontSize: 13.5, color: T.text1,
+          background: focused ? T.surface : '#f8fafc', fontSize: 15, color: T.text1,
           outline: 'none', fontFamily: '"Inter", system-ui, sans-serif',
-          boxShadow: focused ? '0 0 0 3px rgba(11,95,141,0.08)' : 'none',
-          transition: 'border-color 150ms ease, box-shadow 150ms ease',
+          boxShadow: focused ? '0 0 0 4px rgba(20,120,184,0.12)' : 'none',
+          transition: 'border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease',
         }}
       />
     </div>

@@ -1,7 +1,8 @@
 import { Navigate, useLocation, Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Lock } from 'lucide-react'
+import { Lock, ArrowRight } from 'lucide-react'
 import { useAuth } from '../lib/AuthContext'
+import AuthScene from '../components/AuthScene'
 
 const EASE = [0.16, 1, 0.3, 1]
 
@@ -27,86 +28,58 @@ function Splash() {
 }
 
 // ── Pantalla sin sesión ───────────────────────────────────────────────────
+const stagger = { hidden: {}, visible: { transition: { staggerChildren: 0.09, delayChildren: 0.2 } } }
+const item = { hidden: { opacity: 0, y: 14 }, visible: { opacity: 1, y: 0, transition: { duration: 0.55, ease: EASE } } }
+
 function NoSession() {
   return (
-    <div className="h-full grid place-items-center px-4"
-      style={{ background: 'linear-gradient(145deg,#edf1f7 0%,#e6ecf5 55%,#edf2f8 100%)' }}
-    >
+    <AuthScene>
       <motion.div
-        initial={{ opacity: 0, y: 20, scale: 0.97 }}
+        className="auth-card"
+        initial={{ opacity: 0, y: 36, scale: 0.94 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.5, ease: EASE }}
-        style={{
-          background: '#ffffff',
-          border: '1px solid rgba(226,232,240,0.9)',
-          borderRadius: 24,
-          padding: '40px 36px',
-          width: '100%',
-          maxWidth: 360,
-          boxShadow: '0 4px 24px rgba(15,23,42,0.08), 0 1px 4px rgba(15,23,42,0.04)',
-          textAlign: 'center',
-          fontFamily: '"Inter", system-ui, sans-serif',
-        }}
+        transition={{ duration: 0.7, ease: EASE }}
+        style={{ maxWidth: 440, padding: 'clamp(34px, 6vw, 48px) clamp(22px, 5vw, 40px)', textAlign: 'center' }}
       >
-        {/* Ícono */}
-        <div style={{
-          width: 56, height: 56, borderRadius: 16, margin: '0 auto 20px',
-          background: '#eff6ff',
-          border: '1px solid rgba(11,95,141,0.15)',
-          display: 'grid', placeItems: 'center',
-        }}>
-          <Lock style={{ width: 22, height: 22, color: '#0B5F8D' }} />
-        </div>
+        <motion.div variants={stagger} initial="hidden" animate="visible">
+          {/* Candado con ondas */}
+          <motion.div
+            className="auth-lock"
+            initial={{ scale: 0.5, opacity: 0, rotate: -10 }}
+            animate={{ scale: 1, opacity: 1, rotate: 0 }}
+            transition={{ type: 'spring', stiffness: 240, damping: 16, delay: 0.15 }}
+          >
+            <span className="auth-lock-wave" />
+            <span className="auth-lock-wave" />
+            <span className="auth-lock-wave" />
+            <span className="auth-lock-core"><Lock className="auth-lock-icon" style={{ width: 36, height: 36 }} strokeWidth={2.2} /></span>
+          </motion.div>
 
-        {/* Logo */}
-        <img
-          src="/logo.png"
-          alt="ALAS"
-          style={{
-            height: 26, width: 'auto', margin: '0 auto 18px', display: 'block',
-            filter: 'brightness(0) saturate(100%) invert(24%) sepia(61%) saturate(1200%) hue-rotate(183deg) brightness(85%)',
-          }}
-          onError={e => { e.target.style.display = 'none' }}
-        />
+          <motion.img
+            variants={item}
+            src="/logo.png"
+            alt="ALAS"
+            className="auth-logo"
+            style={{ height: 26, marginTop: 42 }}
+            onError={e => { e.target.style.display = 'none' }}
+          />
 
-        <h2 style={{
-          fontFamily: '"Sora", system-ui, sans-serif',
-          fontWeight: 700, fontSize: 18,
-          color: '#0f172a', letterSpacing: '-0.03em',
-          margin: '0 0 8px',
-        }}>
-          Sesión cerrada
-        </h2>
+          <motion.h2 variants={item} className="auth-title" style={{ marginTop: 16, fontSize: 30 }}>
+            Sesión <span className="auth-title-accent">cerrada</span>
+          </motion.h2>
 
-        <p style={{
-          fontSize: 13.5, color: '#64748b',
-          lineHeight: 1.55, margin: '0 0 28px',
-        }}>
-          Para usar el Launcher necesitás
-          iniciar sesión con tu cuenta.
-        </p>
+          <motion.p variants={item} className="auth-sub" style={{ margin: '12px auto 30px', maxWidth: 300 }}>
+            Para usar el Launcher necesitás iniciar sesión con tu cuenta.
+          </motion.p>
 
-        <Link
-          to="/login"
-          style={{
-            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-            width: '100%', padding: '11px 0',
-            borderRadius: 12,
-            background: 'linear-gradient(135deg, #0B5F8D, #08486A)',
-            color: '#fff', fontSize: 14, fontWeight: 600,
-            fontFamily: '"Inter", system-ui, sans-serif',
-            textDecoration: 'none',
-            letterSpacing: '-0.01em',
-            boxShadow: '0 3px 12px rgba(11,95,141,0.28)',
-            transition: 'opacity 150ms ease',
-          }}
-          onMouseEnter={e => e.currentTarget.style.opacity = '0.88'}
-          onMouseLeave={e => e.currentTarget.style.opacity = '1'}
-        >
-          Iniciar sesión
-        </Link>
+          <motion.div variants={item}>
+            <Link to="/login" className="auth-cta">
+              Iniciar sesión <ArrowRight className="auth-cta-arrow" style={{ width: 17, height: 17 }} />
+            </Link>
+          </motion.div>
+        </motion.div>
       </motion.div>
-    </div>
+    </AuthScene>
   )
 }
 

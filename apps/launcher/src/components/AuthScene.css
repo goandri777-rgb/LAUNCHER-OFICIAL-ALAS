@@ -1,0 +1,313 @@
+/* ── Escenario de acceso (AuthScene.jsx) ───────────────────────────────── */
+.auth-scene {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  height: 100%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  padding: 32px 16px;
+  box-sizing: border-box;
+  background: #041526;
+  font-family: "Inter", system-ui, sans-serif;
+  isolation: isolate;
+}
+.auth-scene-bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.auth-scene-content { position: relative; width: 100%; display: grid; place-items: center; }
+
+/* Foto del predio: muy atenuada, con acercamiento lento (Ken Burns). */
+.auth-photo { position: absolute; inset: -4%; }
+.auth-photo img {
+  width: 100%; height: 100%; object-fit: cover; object-position: 30% 70%;
+  opacity: 0.30; filter: saturate(0.7) contrast(1.05);
+  transform: scale(1.04);
+  animation: auth-kenburns 38s ease-in-out infinite alternate;
+  will-change: transform;
+}
+@keyframes auth-kenburns {
+  from { transform: scale(1.04) translate3d(0, 0, 0); }
+  to   { transform: scale(1.16) translate3d(-2%, -1.5%, 0); }
+}
+
+/* Luces aurora: degradados radiales grandes que se desplazan (sin filter: blur). */
+.auth-aurora {
+  position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%;
+  will-change: transform; mix-blend-mode: screen;
+}
+.auth-aurora-1 {
+  left: -22vmax; top: -26vmax;
+  background: radial-gradient(circle at center, rgba(20,120,184,0.7) 0%, rgba(20,120,184,0) 62%);
+  animation: auth-drift-1 22s ease-in-out infinite alternate;
+}
+.auth-aurora-2 {
+  right: -26vmax; bottom: -30vmax;
+  background: radial-gradient(circle at center, rgba(56,189,248,0.5) 0%, rgba(56,189,248,0) 60%);
+  animation: auth-drift-2 26s ease-in-out infinite alternate;
+}
+.auth-aurora-3 {
+  left: 30%; top: 40%; width: 46vmax; height: 46vmax;
+  background: radial-gradient(circle at center, rgba(99,102,241,0.22) 0%, rgba(99,102,241,0) 62%);
+  animation: auth-drift-3 30s ease-in-out infinite alternate;
+}
+@keyframes auth-drift-1 { to { transform: translate3d(14vmax, 10vmax, 0) scale(1.15); } }
+@keyframes auth-drift-2 { to { transform: translate3d(-12vmax, -8vmax, 0) scale(1.2); } }
+@keyframes auth-drift-3 { to { transform: translate3d(-18vmax, -14vmax, 0) scale(0.85); } }
+
+/* Malla de puntos que se desvanece hacia los bordes. */
+.auth-dots {
+  position: absolute; inset: 0;
+  background-image: radial-gradient(rgba(255,255,255,0.14) 1px, transparent 1.2px);
+  background-size: 26px 26px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 50%, #000 0%, transparent 78%);
+          mask-image: radial-gradient(ellipse 70% 60% at 50% 50%, #000 0%, transparent 78%);
+}
+.auth-vignette {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse 80% 70% at 50% 45%, rgba(4,21,38,0) 0%, rgba(4,21,38,0.55) 70%, rgba(4,21,38,0.9) 100%),
+    linear-gradient(180deg, rgba(4,21,38,0.25), rgba(4,21,38,0.55));
+}
+
+/* ── Tarjeta ───────────────────────────────────────────────────────────── */
+.auth-card {
+  position: relative;
+  width: 100%;
+  box-sizing: border-box;
+  background: #ffffff;
+  border: 1px solid rgba(255,255,255,0.8);
+  border-radius: 30px;
+  box-shadow:
+    0 40px 90px -20px rgba(0,10,25,0.65),
+    0 18px 40px -18px rgba(0,10,25,0.45),
+    inset 0 1px 0 rgba(255,255,255,0.9);
+  transition: max-width 380ms cubic-bezier(0.16,1,0.3,1), padding 380ms cubic-bezier(0.16,1,0.3,1);
+}
+/* Filo de luz que recorre el borde superior de la tarjeta. */
+.auth-card::before {
+  content: ''; position: absolute; left: 12%; right: 12%; top: -1px; height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, rgba(56,189,248,0.95), rgba(20,120,184,0.9), transparent);
+  opacity: 0.9;
+}
+.auth-logo {
+  display: block; height: 30px; width: auto; margin: 0 auto;
+  filter: brightness(0) saturate(100%) invert(24%) sepia(61%) saturate(1200%) hue-rotate(183deg) brightness(85%);
+}
+.auth-eyebrow {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 6px 12px; border-radius: 999px;
+  background: rgba(11,95,141,0.07); color: #0B5F8D;
+  font-size: 12px; font-weight: 700; letter-spacing: 0.01em;
+}
+.auth-eyebrow-dot {
+  width: 7px; height: 7px; border-radius: 50%; background: #10b981;
+  box-shadow: 0 0 0 0 rgba(16,185,129,0.6);
+  animation: auth-live 2.2s ease-out infinite;
+}
+@keyframes auth-live {
+  0%   { box-shadow: 0 0 0 0 rgba(16,185,129,0.55); }
+  70%  { box-shadow: 0 0 0 8px rgba(16,185,129,0); }
+  100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); }
+}
+.auth-title {
+  font-family: "Sora", system-ui, sans-serif; font-weight: 800;
+  font-size: clamp(26px, 3.4vw, 36px); line-height: 1.1; letter-spacing: -0.035em;
+  color: #0f172a; margin: 0;
+}
+.auth-title-accent {
+  background: linear-gradient(100deg, #0B5F8D 0%, #1478b8 35%, #38bdf8 50%, #1478b8 65%, #0B5F8D 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: auth-shimmer 6s ease-in-out infinite;
+}
+@keyframes auth-shimmer { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0% 0; } }
+.auth-sub { font-size: 14.5px; color: #64748b; margin: 10px 0 0; line-height: 1.5; }
+
+/* ── Cuentas (Selecciona tu cuenta) ───────────────────────────────────── */
+.acct-grid {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start;
+  gap: 28px; margin-top: 40px;
+  perspective: 900px;
+}
+.acct-tile { position: relative; width: 176px; transform-style: preserve-3d; }
+.acct-btn {
+  all: unset; box-sizing: border-box; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 16px;
+  width: 100%; padding: 14px 8px 16px; border-radius: 28px; text-align: center;
+  transition: background-color 220ms ease;
+}
+.acct-btn:hover, .acct-btn:focus-visible { background: rgba(11,95,141,0.045); }
+.acct-btn:focus-visible { outline: 3px solid rgba(20,120,184,0.45); outline-offset: 2px; }
+
+.acct-avatar-wrap { position: relative; width: 132px; height: 132px; }
+/* Anillo de luz giratorio: aparece al pasar el mouse. */
+.acct-ring {
+  position: absolute; inset: -6px; border-radius: 40px; overflow: hidden;
+  opacity: 0; transform: scale(0.94);
+  transition: opacity 260ms ease, transform 420ms cubic-bezier(0.16,1,0.3,1);
+}
+.acct-ring::before {
+  content: ''; position: absolute; inset: -60%;
+  background: conic-gradient(from 0deg, #38bdf8, #0B5F8D, #6366f1, #38bdf8, #0B5F8D, #38bdf8);
+  animation: acct-spin 3.2s linear infinite;
+  animation-play-state: paused;
+}
+.acct-btn:hover .acct-ring, .acct-btn:focus-visible .acct-ring { opacity: 1; transform: scale(1); }
+.acct-btn:hover .acct-ring::before, .acct-btn:focus-visible .acct-ring::before { animation-play-state: running; }
+@keyframes acct-spin { to { transform: rotate(360deg); } }
+
+.acct-avatar {
+  position: absolute; inset: 0; border-radius: 34px; overflow: hidden;
+  display: grid; place-items: center;
+  background: linear-gradient(140deg, #1478b8 0%, #0B5F8D 45%, #06395a 100%);
+  color: #fff; font-family: "Sora", sans-serif; font-weight: 800; font-size: 54px; letter-spacing: -0.04em;
+  box-shadow: 0 18px 36px -12px rgba(11,95,141,0.55), inset 0 1px 0 rgba(255,255,255,0.25);
+  transition: transform 420ms cubic-bezier(0.16,1,0.3,1), box-shadow 320ms ease;
+}
+.acct-avatar::before {           /* brillo suave arriba */
+  content: ''; position: absolute; inset: 0;
+  background: radial-gradient(ellipse 90% 60% at 30% 0%, rgba(255,255,255,0.32), transparent 60%);
+}
+.acct-avatar::after {            /* destello diagonal al pasar el mouse */
+  content: ''; position: absolute; top: -20%; bottom: -20%; width: 40%; left: -60%;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,0.45), transparent);
+  transform: skewX(-18deg) translateX(0);
+}
+.acct-btn:hover .acct-avatar::after, .acct-btn:focus-visible .acct-avatar::after {
+  animation: acct-shine 900ms cubic-bezier(0.16,1,0.3,1);
+}
+@keyframes acct-shine { to { transform: skewX(-18deg) translateX(520%); } }
+.acct-btn:hover .acct-avatar, .acct-btn:focus-visible .acct-avatar {
+  transform: translateY(-4px);
+  box-shadow: 0 26px 46px -14px rgba(11,95,141,0.7), inset 0 1px 0 rgba(255,255,255,0.25);
+}
+.acct-initial { position: relative; z-index: 1; text-shadow: 0 2px 10px rgba(0,0,0,0.18); }
+
+.acct-name {
+  font-family: "Sora", system-ui, sans-serif; font-size: 17px; font-weight: 700; letter-spacing: -0.02em;
+  color: #0f172a; margin: 0; max-width: 168px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  transition: color 200ms ease;
+}
+.acct-btn:hover .acct-name { color: #0B5F8D; }
+.acct-role {
+  display: inline-block; margin-top: 7px; padding: 4px 10px; border-radius: 999px;
+  background: rgba(11,95,141,0.08); color: #0B5F8D;
+  font-family: "JetBrains Mono", monospace; font-size: 10px; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase;
+}
+.acct-go {
+  display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 10px;
+  font-size: 12px; font-weight: 700; color: #1478b8;
+  opacity: 0; transform: translateY(-4px);
+  transition: opacity 220ms ease, transform 320ms cubic-bezier(0.16,1,0.3,1);
+}
+.acct-btn:hover .acct-go, .acct-btn:focus-visible .acct-go { opacity: 1; transform: none; }
+
+.acct-remove {
+  all: unset; box-sizing: border-box; cursor: pointer;
+  position: absolute; top: 6px; right: 12px; z-index: 5;
+  width: 28px; height: 28px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: #fff; color: #94a3b8;
+  border: 1px solid rgba(239,68,68,0.18);
+  box-shadow: 0 4px 12px rgba(15,23,42,0.12);
+  opacity: 0; transform: scale(0.7);
+  transition: opacity 180ms ease, transform 240ms cubic-bezier(0.16,1,0.3,1), color 140ms ease, background 140ms ease;
+}
+.acct-tile:hover .acct-remove, .acct-remove:focus-visible { opacity: 1; transform: scale(1); }
+.acct-remove:hover { color: #ef4444; background: #fff1f1; transform: scale(1.1); }
+.acct-remove:focus-visible { outline: 2px solid rgba(239,68,68,0.5); outline-offset: 2px; }
+@media (hover: none) { .acct-remove { opacity: 1; transform: scale(1); } .acct-go { opacity: 1; transform: none; } }
+
+/* Agregar cuenta */
+.acct-add .acct-avatar {
+  background: rgba(11,95,141,0.035); color: rgba(11,95,141,0.55);
+  border: 2px dashed rgba(11,95,141,0.28); box-shadow: none;
+  transition: transform 420ms cubic-bezier(0.16,1,0.3,1), border-color 200ms ease, background 200ms ease, color 200ms ease;
+}
+.acct-add .acct-avatar::before, .acct-add .acct-avatar::after { display: none; }
+.acct-add .acct-btn:hover .acct-avatar, .acct-add .acct-btn:focus-visible .acct-avatar {
+  border-color: #1478b8; background: rgba(20,120,184,0.07); color: #0B5F8D; box-shadow: none;
+}
+.acct-plus { transition: transform 420ms cubic-bezier(0.34,1.56,0.64,1); }
+.acct-add .acct-btn:hover .acct-plus { transform: rotate(90deg) scale(1.15); }
+.acct-add .acct-name { color: #475569; }
+
+/* ── Botón principal con destello ─────────────────────────────────────── */
+.auth-cta {
+  position: relative; overflow: hidden;
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; padding: 15px 0; border-radius: 16px; border: none; cursor: pointer;
+  background: linear-gradient(135deg, #1478b8 0%, #0B5F8D 50%, #08486A 100%);
+  color: #fff; font-size: 15px; font-weight: 700; letter-spacing: -0.01em;
+  font-family: "Inter", system-ui, sans-serif; text-decoration: none;
+  box-shadow: 0 14px 30px -10px rgba(11,95,141,0.7), inset 0 1px 0 rgba(255,255,255,0.2);
+  transition: transform 260ms cubic-bezier(0.16,1,0.3,1), box-shadow 260ms ease;
+}
+.auth-cta::after {
+  content: ''; position: absolute; top: 0; bottom: 0; width: 35%; left: -50%;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,0.35), transparent);
+  transform: skewX(-18deg);
+  animation: auth-cta-shine 4.5s ease-in-out 1.2s infinite;
+}
+@keyframes auth-cta-shine { 0%, 70% { transform: skewX(-18deg) translateX(0); } 100% { transform: skewX(-18deg) translateX(480%); } }
+.auth-cta:hover { transform: translateY(-2px); box-shadow: 0 20px 38px -12px rgba(11,95,141,0.8), inset 0 1px 0 rgba(255,255,255,0.2); }
+.auth-cta:active { transform: translateY(0) scale(0.98); }
+.auth-cta:focus-visible { outline: 3px solid rgba(56,189,248,0.6); outline-offset: 3px; }
+.auth-cta-arrow { transition: transform 300ms cubic-bezier(0.34,1.56,0.64,1); }
+.auth-cta:hover .auth-cta-arrow { transform: translateX(4px); }
+
+/* ── Sesión cerrada: candado con ondas ───────────────────────────────── */
+.auth-lock { position: relative; width: 92px; height: 92px; margin: 0 auto; }
+.auth-lock-wave {
+  position: absolute; inset: 0; border-radius: 28px;
+  border: 2px solid rgba(20,120,184,0.35);
+  animation: auth-wave 2.8s cubic-bezier(0.16,1,0.3,1) infinite;
+}
+.auth-lock-wave:nth-child(2) { animation-delay: 0.9s; }
+.auth-lock-wave:nth-child(3) { animation-delay: 1.8s; }
+@keyframes auth-wave { from { transform: scale(1); opacity: 0.9; } to { transform: scale(1.7); opacity: 0; } }
+.auth-lock-core {
+  position: absolute; inset: 0; border-radius: 28px;
+  display: grid; place-items: center;
+  background: linear-gradient(140deg, #1478b8 0%, #0B5F8D 50%, #06395a 100%);
+  color: #fff;
+  box-shadow: 0 18px 36px -12px rgba(11,95,141,0.6), inset 0 1px 0 rgba(255,255,255,0.25);
+}
+.auth-lock-icon { animation: auth-bob 3.4s ease-in-out infinite; }
+@keyframes auth-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+
+/* ── Móvil ─────────────────────────────────────────────────────────────── */
+@media (max-width: 560px) {
+  .auth-card { border-radius: 26px; }
+  .acct-grid { gap: 14px; margin-top: 30px; }
+  .acct-tile { width: 140px; }
+  .acct-avatar-wrap { width: 104px; height: 104px; }
+  .acct-avatar { border-radius: 28px; font-size: 42px; }
+  .acct-ring { border-radius: 34px; }
+  .acct-name { font-size: 15px; max-width: 136px; }
+  .acct-remove { right: 4px; }
+}
+
+/* ── Reducir movimiento ───────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .auth-photo img, .auth-aurora, .auth-title-accent, .auth-eyebrow-dot,
+  .auth-cta::after, .auth-lock-wave, .auth-lock-icon, .acct-ring::before { animation: none !important; }
+  .auth-lock-wave { display: none; }
+  .acct-avatar::after { display: none; }
+}
+
+/* Anillo siempre encendido (avatar de la pantalla de contraseña). */
+.acct-ring.is-on { opacity: 1; transform: none; }
+.acct-ring.is-on::before { animation-play-state: running; }
+.auth-cta:disabled { opacity: 0.55; cursor: not-allowed; transform: none; box-shadow: none; }
+.auth-cta:disabled::after { display: none; }
+.auth-back {
+  all: unset; box-sizing: border-box; cursor: pointer;
+  position: absolute; left: 20px; top: 20px; z-index: 2;
+  width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center;
+  color: #64748b; transition: background 140ms ease, color 140ms ease, transform 240ms cubic-bezier(0.16,1,0.3,1);
+}
+.auth-back:hover { background: rgba(15,23,42,0.05); color: #0f172a; transform: translateX(-2px); }
+.auth-back:focus-visible { outline: 3px solid rgba(20,120,184,0.45); }
