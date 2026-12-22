@@ -1,4 +1,4 @@
-import { Clock, Loader, CheckCircle2, Warehouse, Factory, Building2, Anvil, MessageSquareWarning, Moon, type LucideIcon } from 'lucide-react';
+import { Clock, Loader, CheckCircle2, Warehouse, Factory, Building2, Anvil, MessageSquareWarning, Moon, StickyNote, type LucideIcon } from 'lucide-react';
 
 /**
  * Tokens visuales compartidos del Calendario. Antes vivían duplicados dentro de
@@ -90,6 +90,7 @@ export const SECTOR_ICON: Record<string, LucideIcon> = {
   'Metalúrgica': Anvil,
   'Reclamos': MessageSquareWarning,
   'Trabajo nocturno': Moon,
+  'Notas': StickyNote,
 };
 
 export const MESES = [

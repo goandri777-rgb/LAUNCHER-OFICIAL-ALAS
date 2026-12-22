@@ -376,7 +376,7 @@ CREATE TABLE IF NOT EXISTS calendario.tareas (
   orden       bigint,                            -- orden manual dentro de (deposito, fecha)
   created_at  text NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')),
   updated_at  text NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')),
-  sector      text                               -- solo Fábrica: Depósito · Fábrica · Metalúrgica · Reclamos · Trabajo nocturno
+  sector      text                               -- solo Fábrica: Depósito · Fábrica · Metalúrgica · Reclamos · Trabajo nocturno · Notas
 );
 CREATE INDEX IF NOT EXISTS idx_tareas_dep_fecha_orden ON calendario.tareas (deposito, fecha, orden, hora, id);
 CREATE INDEX IF NOT EXISTS idx_tareas_fecha  ON calendario.tareas (fecha);

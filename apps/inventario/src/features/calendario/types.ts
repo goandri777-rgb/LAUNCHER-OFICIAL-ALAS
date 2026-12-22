@@ -9,7 +9,7 @@ export type Deposito = typeof DEPOSITOS[number];
 /** Almacén que se divide en sectores (sub-filtro y dato obligatorio al cargar). */
 export const DEPOSITO_CON_SECTORES = 'Fábrica';
 /** Sectores dentro de Fábrica. */
-export const SECTORES_FABRICA = ['Depósito', 'Fábrica', 'Metalúrgica', 'Reclamos', 'Trabajo nocturno'] as const;
+export const SECTORES_FABRICA = ['Depósito', 'Fábrica', 'Metalúrgica', 'Reclamos', 'Trabajo nocturno', 'Notas'] as const;
 export function tieneSectores(deposito: string | null | undefined): boolean {
   return deposito === DEPOSITO_CON_SECTORES;
 }

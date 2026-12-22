@@ -644,7 +644,7 @@ export function CalendarioView() {
           setOverDay(id.startsWith(DAY_PREFIX) ? id.slice(DAY_PREFIX.length) : null);
         }}
       >
-        <div className="flex flex-col gap-3 md:min-h-0 md:flex-1 lg:grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-4">
+        <div className="flex flex-col gap-3 md:min-h-0 md:flex-1 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:gap-4">
           {/* ── Calendario mensual (escritorio) ── */}
           <div className="cal-panel card hidden min-h-0 flex-col overflow-hidden p-0 ring-1 ring-brand/10 lg:flex">
             <div className="flex shrink-0 items-center gap-2 bg-gradient-to-r from-[#1478b8] to-brand px-4 py-3 text-white shadow-[0_2px_10px_rgba(20,120,184,0.25)]">

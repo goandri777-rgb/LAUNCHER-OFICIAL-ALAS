@@ -122,7 +122,7 @@ export function TareaRowDesktop({ tarea, index, showDate, reorderable, onOpen, o
           <EstadoPill k={k} />
         </div>
         {tarea.descripcion && (
-          <p title={tarea.descripcion} className="mt-0.5 truncate text-[12.5px] font-medium text-ink-2/80">{tarea.descripcion}</p>
+          <p title={tarea.descripcion} className="mt-0.5 line-clamp-2 break-words text-[12.5px] font-medium leading-snug text-ink-2/80">{tarea.descripcion}</p>
         )}
         <div className="mt-1.5 flex items-center gap-1.5">
           {resp ? (
