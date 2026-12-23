@@ -18,5 +18,6 @@ INSERT INTO core.modules (id, key, name, url, is_active, sort_order) VALUES
   (replace(gen_random_uuid()::text, '-', ''), 'control-facturas',      'Control de Facturas',                 '', 0, 7),
   (replace(gen_random_uuid()::text, '-', ''), 'flete',                 'Calculadora de Flete',                '', 0, 10),
   (replace(gen_random_uuid()::text, '-', ''), 'productividad-picking', 'Productividad Picking',               '', 0, 11),
-  (replace(gen_random_uuid()::text, '-', ''), 'monitoreo-pedidos',     'Monitoreo de pedidos',                '', 0, 12)
+  (replace(gen_random_uuid()::text, '-', ''), 'monitoreo-pedidos',     'Monitoreo de pedidos',                '', 0, 12),
+  (replace(gen_random_uuid()::text, '-', ''), 'waretrack',             'Waretrack',                           '', 0, 13)
 ON CONFLICT DO NOTHING;

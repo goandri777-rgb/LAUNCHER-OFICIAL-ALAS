@@ -3,7 +3,7 @@
 // (ver vercel.json) para que no compartan origen con la sesión del launcher.
 //
 //   node scripts/bundle-modules.mjs          (después de vite build)
-//   SKIP_INVENTARIO_INSTALL=1 ...            (no corre npm ci en apps/inventario)
+//   SKIP_INVENTARIO_INSTALL=1 ...            (no corre npm ci en los módulos que se compilan: inventario y waretrack)
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { execSync } from 'node:child_process'
 import { dirname, join, relative, resolve, sep } from 'node:path'
@@ -26,6 +26,7 @@ export const MODULES = {
   personal: { dir: 'personal' },
   'monitoreo-pedidos': { dir: 'monitoreo-pedidos' },
   inventario: { dir: 'inventario', build: true },
+  waretrack: { dir: 'waretrack', build: true },
 }
 
 // Nada de esto se publica: fuentes, SQL, scripts de servidor, configuración.
@@ -58,7 +59,8 @@ for (const [key, mod] of Object.entries(MODULES)) {
     const run = (cmd) => execSync(cmd, { cwd: src, stdio: 'inherit', env: { ...process.env, VITE_BASE: `/modulos/${key}/` } })
     if (!process.env.SKIP_INVENTARIO_INSTALL) run('npm ci --no-audit --no-fund')
     run('npx vite build --outDir dist-modulo --emptyOutDir')
-    cpSync(join(src, 'dist-modulo'), dest, { recursive: true })
+    // Mismo filtro que los módulos estáticos: ni notas (.md) ni planillas al publicar.
+    cpSync(join(src, 'dist-modulo'), dest, { recursive: true, filter: (from) => !SKIP_EXT.test(from) })
     rmSync(join(src, 'dist-modulo'), { recursive: true, force: true })
   } else {
     copyStatic(src, dest)

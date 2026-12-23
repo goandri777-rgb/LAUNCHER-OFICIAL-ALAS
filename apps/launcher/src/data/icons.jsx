@@ -12,6 +12,7 @@ import {
   ReceiptText,
   HardHat,
   CalendarDays,
+  Warehouse,
   ClipboardList,
 } from 'lucide-react'
 
@@ -29,6 +30,7 @@ export const MODULE_ICONS = {
   'calculadora-flete': Truck,
   'productividad-picking': BarChart3,
   'monitoreo-pedidos': ClipboardList,
+  waretrack:          Warehouse,     // mapa 3D de almacenes
   admin:        Settings2,
 }
 
