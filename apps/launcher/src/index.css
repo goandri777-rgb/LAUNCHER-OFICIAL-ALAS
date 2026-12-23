@@ -265,23 +265,31 @@ body::before {
 }
 
 /* ── Admin Panel — interacciones fluidas (solo transform/opacity/color) ──── */
-.admin-card-in {
-  animation: admin-card-in 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  animation-delay: calc(var(--i, 0) * 35ms);
-}
-@keyframes admin-card-in {
-  from { opacity: 0; transform: translateY(10px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
+/* Las entradas de tarjetas y actividad las anima GSAP (admin/AdminEntrada.jsx). */
 
-.admin-log-item {
-  animation: admin-log-item-in 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  animation-delay: calc(var(--i, 0) * 30ms);
+/* Tarjetas de espera mientras llegan los datos: mismo tamaño que las reales. */
+.admin-espera-card,
+.admin-espera-modulo {
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgb(var(--alas-blue-rgb) / 0.08);
+  border-radius: 16px;
+  box-shadow: 0 10px 28px -8px rgb(var(--alas-blue-rgb) / 0.10);
+  animation: alas-skel 1.4s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * 110ms);
 }
-@keyframes admin-log-item-in {
-  from { opacity: 0; transform: translateX(-8px); }
-  to   { opacity: 1; transform: translateX(0); }
-}
+.admin-espera-card { height: 158px; display: flex; flex-direction: column; overflow: hidden; }
+.admin-espera-fila { display: flex; align-items: center; gap: 12px; padding: 16px 16px 12px; }
+.admin-espera-avatar { width: 42px; height: 42px; border-radius: 12px; background: rgb(var(--alas-blue-rgb) / 0.10); flex-shrink: 0; }
+.admin-espera-lineas { flex: 1; display: flex; flex-direction: column; gap: 7px; }
+.admin-espera-lineas span,
+.admin-espera-pills span,
+.admin-espera-modulo span { display: block; height: 9px; border-radius: 99px; background: rgb(var(--alas-blue-rgb) / 0.09); }
+.admin-espera-pills { display: flex; gap: 6px; padding: 0 16px; }
+.admin-espera-pills span { width: 64px; height: 20px; }
+.admin-espera-pie { margin-top: auto; height: 40px; border-top: 1px solid rgb(var(--alas-blue-rgb) / 0.08); background: rgb(var(--alas-blue-rgb) / 0.02); }
+.admin-espera-modulo { height: 88px; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; justify-content: flex-end; gap: 7px; }
+.admin-espera-modulo span:first-child { width: 70%; }
+.admin-espera-modulo span:last-child { width: 40%; }
 
 .admin-user-card {
   transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 220ms ease;
@@ -374,7 +382,7 @@ body::before {
 }
 @media (prefers-reduced-motion: reduce) {
   .alas-tr { animation: none; opacity: 1; }
-  .admin-card-in, .admin-log-item { animation: none; }
+  .admin-espera-card, .admin-espera-modulo { animation: none; }
   .admin-user-card, .admin-avatar, .admin-icon-btn, .admin-module-card { transition: none; }
   .admin-user-card:hover, .admin-user-card:hover .admin-avatar, .admin-module-card:hover, .admin-icon-btn:not(:disabled):hover, .admin-icon-btn:not(:disabled):active { transform: none; }
 }

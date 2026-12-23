@@ -10,14 +10,13 @@ import TooltipLayer from './components/TooltipLayer'
 import ChangePasswordModal from './components/ChangePasswordModal'
 import AutoUpdate from './components/AutoUpdate'
 import { useRevealReady } from './lib/reveal'
+import { cargarPanelAdmin, panelAdminListo } from './lib/panelAdmin'
 
 // El Panel de administración se descarga aparte, solo para quien lo usa.
-// Una vez descargado se guarda acá y se muestra directo: React.lazy igual
-// suspendería un instante y se vería la pantalla de carga antes del panel.
-let AdminPanelListo = null
-const loadAdminPanel = () => import('./pages/AdminPanel').then((mod) => { AdminPanelListo = mod.default; return mod })
+// Una vez descargado se muestra directo: React.lazy igual suspendería un
+// instante y se vería la pantalla de carga antes del panel.
 const RELOAD_KEY = 'alas.chunkReload'
-const AdminPanel = lazy(() => loadAdminPanel()
+const AdminPanel = lazy(() => cargarPanelAdmin()
   .then((mod) => { sessionStorage.removeItem(RELOAD_KEY); return mod })
   .catch((error) => {
     // Después de publicar una versión nueva, el archivo viejo ya no existe:
@@ -54,7 +53,7 @@ function PrefetchAdminPanel() {
   const canOpen = profile?.role === 'admin' || profile?.role === 'supervisor'
   useEffect(() => {
     if (!canOpen) return undefined
-    const timer = setTimeout(() => { loadAdminPanel().catch(() => {}) }, 4000)
+    const timer = setTimeout(() => { cargarPanelAdmin().catch(() => {}) }, 4000)
     return () => clearTimeout(timer)
   }, [canOpen])
   return null
@@ -62,7 +61,7 @@ function PrefetchAdminPanel() {
 
 function AdminPanelRoute() {
   // Se decide al entrar y no cambia: pasar de uno a otro volvería a montar el panel.
-  const [Listo] = useState(() => AdminPanelListo)
+  const [Listo] = useState(panelAdminListo)
   if (Listo) return <Listo />
   return (
     <Suspense fallback={<Splash />}>

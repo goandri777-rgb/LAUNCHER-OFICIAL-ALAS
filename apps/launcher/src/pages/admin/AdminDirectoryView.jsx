@@ -1,8 +1,31 @@
 import { motion } from 'framer-motion'
 import { AlertTriangle, Ban, CheckCircle2, KeyRound, Pencil, RefreshCw, ShieldCheck, ShieldX, Trash2, PauseCircle, PlayCircle, Search, X } from 'lucide-react'
 import { getModuleIcon } from '../../data/icons'
-import { C, EASE, ROLES, roleMap, formatDate, sinWaapi } from '../AdminPanel.styles'
+import { C, ROLES, roleMap, formatDate, sinWaapi } from '../AdminPanel.styles'
 import { Card, CardHeader, StatusPill, RolePill, Avatar, IconBtn } from './AdminUi'
+import { Numero } from './AdminEntrada'
+
+// Tarjetas de espera mientras llegan los datos: misma grilla que las reales,
+// así nada salta de lugar cuando entran (ver useCascada).
+function EsperaUsuarios() {
+  return (
+    <div data-entra="arriba">
+      <span role="status" className="sr-only">Cargando usuarios…</span>
+      <div aria-hidden="true" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(260px,1fr))', gap: 14 }}>
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="admin-espera-card" style={{ '--i': i }}>
+            <div className="admin-espera-fila">
+              <span className="admin-espera-avatar" />
+              <span className="admin-espera-lineas"><span style={{ width: '72%' }} /><span style={{ width: '48%' }} /><span style={{ width: '60%' }} /></span>
+            </div>
+            <div className="admin-espera-pills"><span /><span /></div>
+            <div className="admin-espera-pie" />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 // Vista de directorio: filtros + tarjetas por rol + columna lateral de módulos y actividad.
 export default function AdminDirectoryView({
@@ -29,7 +52,7 @@ export default function AdminDirectoryView({
         {/* Directorio de usuarios: filtros + tarjetas con barra lateral de color por rol */}
         <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
           {/* ── Barra de filtros ── */}
-          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} onUpdate={sinWaapi} transition={{ duration: 0.3, ease: EASE }}>
+          <div data-entra="arriba">
             <Card style={{ overflow: 'visible' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', flexWrap: 'wrap' }}>
                 {/* Buscador */}
@@ -75,7 +98,7 @@ export default function AdminDirectoryView({
                   <button type="button" onClick={() => setFRol(null)}
                     style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 7, height: 34, padding: '0 14px', borderRadius: 9, border: 'none', background: fRol === null ? '#fff' : 'transparent', color: fRol === null ? C.brand : C.text3, fontSize: 12, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer', boxShadow: fRol === null ? '0 1px 4px rgb(var(--alas-ink-rgb) / 0.12)' : 'none', transition: 'all 160ms ease' }}>
                     Todos
-                    <span style={{ minWidth: 20, height: 20, padding: '0 6px', borderRadius: 99, display: 'inline-grid', placeItems: 'center', background: fRol === null ? C.brand : 'rgb(var(--alas-blue-rgb) / 0.08)', color: fRol === null ? '#fff' : C.text3, fontSize: 11, fontWeight: 700 }}>{users.length}</span>
+                    <span style={{ minWidth: 20, height: 20, padding: '0 6px', borderRadius: 99, display: 'inline-grid', placeItems: 'center', background: fRol === null ? C.brand : 'rgb(var(--alas-blue-rgb) / 0.08)', color: fRol === null ? '#fff' : C.text3, fontSize: 11, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}><Numero value={users.length} /></span>
                   </button>
 
                   {ROLES.map(r => {
@@ -93,8 +116,8 @@ export default function AdminDirectoryView({
                         <span style={{ width: 7, height: 7, borderRadius: 99, background: on ? '#fff' : rm.fg, flexShrink: 0, transition: 'background 160ms ease' }} />
                         {rm.label}
                         <span style={{ minWidth: 20, height: 20, padding: '0 6px', borderRadius: 99, display: 'inline-grid', placeItems: 'center',
-                          background: on ? 'rgba(255,255,255,0.24)' : rm.bg, color: on ? '#fff' : rm.fg, fontSize: 11, fontWeight: 700 }}>
-                          {count}
+                          background: on ? 'rgba(255,255,255,0.24)' : rm.bg, color: on ? '#fff' : rm.fg, fontSize: 11, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                          <Numero value={count} desde={0} />
                         </span>
                       </button>
                     )
@@ -109,19 +132,21 @@ export default function AdminDirectoryView({
                 </div>
               </div>
             </Card>
-          </motion.div>
+          </div>
 
           {/* Contador de resultados */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '0 2px' }}>
+          <div data-entra="arriba" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '0 2px' }}>
             <span style={{ fontSize: 12, color: C.text3 }}>
-              {hayFiltro ? <><b style={{ color: C.text1 }}>{vistos.length}</b> de {users.length} usuarios</> : <><b style={{ color: C.text1 }}>{users.length}</b> usuarios</>}
+              {hayFiltro ? <><b style={{ color: C.text1 }}>{vistos.length}</b> de {users.length} usuarios</> : <><b style={{ color: C.text1, fontVariantNumeric: 'tabular-nums' }}><Numero value={users.length} /></b> usuarios</>}
             </span>
           </div>
 
-          {vistos.length === 0 ? (
+          {vistos.length === 0 && loading ? (
+            <EsperaUsuarios />
+          ) : vistos.length === 0 ? (
             <Card>
               <div style={{ padding: '40px 20px', textAlign: 'center', color: C.text4, fontSize: 13 }}>
-                {loading ? 'Cargando usuarios…' : hayFiltro ? 'Ningún usuario coincide con el filtro' : 'Sin usuarios registrados'}
+                {hayFiltro ? 'Ningún usuario coincide con el filtro' : 'Sin usuarios registrados'}
               </div>
             </Card>
           ) : (
@@ -134,7 +159,7 @@ export default function AdminDirectoryView({
                 return (
                   <section key={role} aria-label={`Usuarios con rol ${rm.label}`}>
                     {/* Encabezado de sección por rol */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, padding: '0 2px' }}>
+                    <div data-cascada="usuarios" style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, padding: '0 2px' }}>
                       <span style={{ width: 8, height: 8, borderRadius: 99, background: rm.fg, flexShrink: 0 }} />
                       <h2 style={{ fontSize: 11, fontWeight: 700, color: rm.fg, letterSpacing: '0.07em', textTransform: 'uppercase', margin: 0 }}>
                         {rm.label}
@@ -150,7 +175,7 @@ export default function AdminDirectoryView({
                         const busy = busyIds.has(u.id)
                         const isSelf = u.id === currentUserId
                         return (
-                          <div key={u.id} className="admin-card-in" style={{ '--i': Math.min(i, 6), height: '100%' }}>
+                          <div key={u.id} data-cascada="usuarios" style={{ height: '100%' }}>
                             <Card className="admin-user-card" style={{ position: 'relative', overflow: 'hidden', opacity: busy ? 0.55 : 1, height: '100%', display: 'flex', flexDirection: 'column' }}>
                               <div style={{ padding: '16px 16px 12px', display: 'flex', alignItems: 'center', gap: 12 }}>
                                 <div className="admin-avatar">
@@ -202,19 +227,22 @@ export default function AdminDirectoryView({
 
         {/* Columna lateral: módulos + actividad */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18, minWidth: 0 }}>
-          <motion.div initial={{ opacity: 0, x: 14 }} animate={{ opacity: 1, x: 0 }} onUpdate={sinWaapi} transition={{ duration: 0.4, delay: 0.15, ease: EASE }}>
+          <div data-entra="lado">
             <Card>
               <CardHeader title="Módulos" sub="Activá o desactivá la visibilidad en el launcher" right={
                 <span style={{ fontSize: 11, color: C.text4, background: C.surfaceHov, padding: '3px 9px', borderRadius: 99, border: `1px solid ${C.border}` }}>
-                  {activeMods}/{modules.length}
+                  <Numero value={activeMods} />/<Numero value={modules.length} />
                 </span>}
               />
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(150px,1fr))', gap: 10, padding: 14 }}>
-                {modules.map((m, i) => {
+                {loading && modules.length === 0 && Array.from({ length: 4 }, (_, i) => (
+                  <div key={'espera' + i} className="admin-espera-modulo" style={{ '--i': i }} aria-hidden="true"><span /><span /></div>
+                ))}
+                {modules.map((m) => {
                   const Icon = getModuleIcon(m.key)
                   const busy = busyIds.has(m.id)
                   return (
-                    <div key={m.id} className="admin-card-in" style={{ '--i': Math.min(i, 6) }}>
+                    <div key={m.id} data-cascada="modulos">
                       <div className="admin-module-card" style={{
                         border: `1px solid ${m.is_active ? 'rgb(var(--alas-blue-rgb) / 0.2)' : C.border}`,
                         borderRadius: 12, padding: 12, background: m.is_active ? 'rgb(var(--alas-blue-rgb) / 0.04)' : '#fafafa',
@@ -243,9 +271,9 @@ export default function AdminDirectoryView({
                 })}
               </div>
             </Card>
-          </motion.div>
+          </div>
 
-          <motion.div initial={{ opacity: 0, x: 14 }} animate={{ opacity: 1, x: 0 }} onUpdate={sinWaapi} transition={{ duration: 0.4, delay: 0.22, ease: EASE }}>
+          <div data-entra="lado">
             <Card>
               <CardHeader title="Actividad reciente" />
               <div style={{ padding: '14px 18px', maxHeight: 420, overflowY: 'auto' }}>
@@ -254,8 +282,8 @@ export default function AdminDirectoryView({
                   {/* línea vertical de la línea de tiempo */}
                   {logs.length > 1 && <span style={{ position: 'absolute', left: 5, top: 6, bottom: 6, width: 2, background: C.border, borderRadius: 2 }} />}
                   {logs.map((l, i) => (
-                    <div key={l.id ?? i} className="admin-log-item"
-                      style={{ '--i': Math.min(i, 6), position: 'relative', paddingBottom: i < logs.length - 1 ? 14 : 0 }}
+                    <div key={l.id ?? i} data-cascada="actividad"
+                      style={{ position: 'relative', paddingBottom: i < logs.length - 1 ? 14 : 0 }}
                     >
                       <span style={{ position: 'absolute', left: -18, top: 4, width: 12, height: 12, borderRadius: '50%', background: '#fff', border: `2px solid ${C.brand}` }} />
                       <div style={{ fontSize: 12, fontWeight: 600, color: C.text1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -270,7 +298,7 @@ export default function AdminDirectoryView({
                 </div>
               </div>
             </Card>
-          </motion.div>
+          </div>
         </div>
       </div>
     </>
