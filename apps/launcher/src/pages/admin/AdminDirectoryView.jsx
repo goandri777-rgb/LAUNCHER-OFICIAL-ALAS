@@ -152,9 +152,7 @@ export default function AdminDirectoryView({
                         return (
                           <div key={u.id} className="admin-card-in" style={{ '--i': Math.min(i, 6), height: '100%' }}>
                             <Card className="admin-user-card" style={{ position: 'relative', overflow: 'hidden', opacity: busy ? 0.55 : 1, height: '100%', display: 'flex', flexDirection: 'column' }}>
-                              {/* barra de color por rol */}
-                              <span style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 4, background: rm.fg }} />
-                              <div style={{ padding: '16px 16px 12px 20px', display: 'flex', alignItems: 'center', gap: 12 }}>
+                              <div style={{ padding: '16px 16px 12px', display: 'flex', alignItems: 'center', gap: 12 }}>
                                 <div className="admin-avatar">
                                   <Avatar user={u} size={42} radius={12} />
                                 </div>
@@ -168,11 +166,11 @@ export default function AdminDirectoryView({
                                   </div>
                                 </div>
                               </div>
-                              <div style={{ padding: '0 16px 12px 20px', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                              <div style={{ padding: '0 16px 12px', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                                 <RolePill role={u.role} />
                                 <StatusPill status={st} />
                               </div>
-                              <div style={{ marginTop: 'auto', padding: '9px 16px 9px 20px', borderTop: `1px solid ${C.border}`, background: 'rgb(var(--alas-blue-rgb) / 0.02)', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6 }}>
+                              <div style={{ marginTop: 'auto', padding: '9px 16px', borderTop: `1px solid ${C.border}`, background: 'rgb(var(--alas-blue-rgb) / 0.02)', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6 }}>
                                 {!isReadOnly && (
                                   <div style={{ display: 'flex', alignItems: 'center', gap: 0, flexShrink: 0 }}>
                                     <IconBtn title="Módulos y permisos" onClick={() => onPermissions(u)} icon={ShieldCheck} disabled={busy} />

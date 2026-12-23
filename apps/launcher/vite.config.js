@@ -25,4 +25,17 @@ export default defineConfig({
   plugins: [react(), versionFile()],
   define: { __APP_BUILD__: JSON.stringify(BUILD_ID) },
   server: { port: 5173 },
+  build: {
+    rollupOptions: {
+      output: {
+        // Librerías en archivos propios: cambian poco, así que el navegador las
+        // guarda entre publicaciones y solo baja de nuevo el código del launcher.
+        manualChunks: {
+          react: ['react', 'react-dom', 'react-router-dom'],
+          motion: ['framer-motion'],
+          gsap: ['gsap'],
+        },
+      },
+    },
+  },
 })

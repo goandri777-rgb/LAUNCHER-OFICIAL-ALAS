@@ -160,8 +160,6 @@ export function PermissionsModal({ user, modules, onClose, notify }) {
                       cursor: locked ? 'default' : busy ? 'wait' : 'pointer', transition: 'background 180ms ease, border-color 180ms ease, box-shadow 180ms ease',
                       fontFamily: '"Inter",system-ui,sans-serif', opacity: busy ? 0.55 : 1, textAlign: 'left' }}
                   >
-                    {/* barra lateral de estado */}
-                    <span style={{ position: 'absolute', left: 0, top: 10, bottom: 10, width: 3, borderRadius: 3, background: on ? C.brand : 'transparent', transition: 'background 180ms ease' }} />
                     <div style={{ width: 38, height: 38, borderRadius: 10, background: on ? `linear-gradient(135deg, ${C.brand}, ${C.brandDark})` : '#f4f7fa', border: `1px solid ${on ? 'transparent' : C.border}`, display: 'grid', placeItems: 'center', flexShrink: 0, transition: 'background 200ms ease, border-color 200ms ease' }}>
                       <Icon style={{ width: 16, height: 16, color: on ? '#fff' : C.text4 }} />
                     </div>

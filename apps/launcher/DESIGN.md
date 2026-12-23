@@ -252,9 +252,10 @@ El relevo entre el launcher y cada módulo.
 - **Don't** agregar un segundo color de acento: violetas, naranjas o verdes decorativos rompen la Regla del Azul Único.
 - **Don't** bajar ningún texto legible de 11px.
 - **Don't** poner en mayúsculas con tracking más que etiquetas cortas de estado o de rol.
-- **Don't** sumar texto con degradado. El acento del título del login ("sesión", "tu cuenta") es la única excepción que existe y está en revisión.
+- **Don't** sumar texto con degradado. El acento del título del login ("sesión", "tu cuenta") va en Azul ALAS sólido.
 - **Don't** dejar animaciones decorativas corriendo sin fin en pantallas que se miran todo el día; si hay una, se apaga cuando la pantalla no está a la vista.
 - **Don't** animar ancho, alto o márgenes cuando alcanza con transform u opacidad (la excepción es el cierre de pestañas, que necesita correr a las vecinas).
 - **Don't** usar sombras negras puras ni contornos de colores sin desplazamiento como decoración.
 - **Don't** sumar más logos de ALAS por pantalla. En Inicio hay dos a propósito: el de arriba y la marca de agua del centro de la rueda, que pidió el equipo. No agregar un tercero.
+- **Don't** marcar rol o estado con una barra de color a un costado de una tarjeta: para eso están la pastilla, el fondo o un borde completo.
 - **Don't** usar letra monoespaciada como adorno: solo para datos que se copian, como usuarios o códigos.

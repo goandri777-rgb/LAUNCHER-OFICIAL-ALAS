@@ -121,12 +121,8 @@
   color: rgb(var(--alas-ink-rgb)); margin: 0;
 }
 .auth-title-accent {
-  background: linear-gradient(100deg, var(--brand) 0%, rgb(var(--alas-sky-rgb)) 35%, rgb(var(--alas-cyan-rgb)) 50%, rgb(var(--alas-sky-rgb)) 65%, var(--brand) 100%);
-  background-size: 220% 100%;
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-  /* Quieto: el brillo que lo recorría animaba background-position y redibujaba
-     el título en cada cuadro. Queda en su punto de reposo (el tramo oscuro). */
-  background-position: 100% 0;
+  /* Acento sólido en Azul ALAS: el énfasis lo da el color de la marca, sin texto con degradado. */
+  color: var(--brand);
 }
 .auth-sub { font-size: 14.5px; color: rgb(var(--alas-slate-rgb)); margin: 10px 0 0; line-height: 1.5; }
 

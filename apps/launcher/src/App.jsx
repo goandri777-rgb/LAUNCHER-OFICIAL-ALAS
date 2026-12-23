@@ -1,15 +1,61 @@
+import { Suspense, lazy, useEffect } from 'react'
 import { MotionConfig } from 'framer-motion'
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Link } from 'react-router-dom'
 import { AuthProvider, useAuth } from './lib/AuthContext'
-import { AuthGuard, AdminGuard } from './guards/Guards'
+import { AuthGuard, AdminGuard, Splash } from './guards/Guards'
 import Login from './pages/Login'
 import Launcher from './pages/Launcher'
-import AdminPanel from './pages/AdminPanel'
 import AlasTransitionLoader from './components/AlasTransitionLoader'
 import TooltipLayer from './components/TooltipLayer'
 import ChangePasswordModal from './components/ChangePasswordModal'
 import AutoUpdate from './components/AutoUpdate'
 import { useRevealReady } from './lib/reveal'
+
+// El Panel de administración se descarga aparte, solo para quien lo usa.
+const loadAdminPanel = () => import('./pages/AdminPanel')
+const RELOAD_KEY = 'alas.chunkReload'
+const AdminPanel = lazy(() => loadAdminPanel()
+  .then((mod) => { sessionStorage.removeItem(RELOAD_KEY); return mod })
+  .catch((error) => {
+    // Después de publicar una versión nueva, el archivo viejo ya no existe:
+    // se recarga la página una sola vez para traer la versión actual.
+    if (!sessionStorage.getItem(RELOAD_KEY)) {
+      sessionStorage.setItem(RELOAD_KEY, '1')
+      window.location.reload()
+      return new Promise(() => {})
+    }
+    console.error(error)
+    return { default: AdminPanelUnavailable }
+  }))
+
+// Si ni recargando se pudo bajar el panel (sin conexión), se avisa en vez de quedar en blanco.
+function AdminPanelUnavailable() {
+  return (
+    <div className="h-full grid place-items-center" style={{ padding: 24, textAlign: 'center' }}>
+      <div>
+        <p style={{ fontSize: 15, fontWeight: 700, color: 'rgb(var(--alas-navy-rgb))', margin: 0 }}>No se pudo abrir el Panel de administración.</p>
+        <p style={{ fontSize: 13.5, color: 'var(--text-2)', margin: '6px 0 16px' }}>Revisá la conexión y volvé a intentar.</p>
+        <button type="button" onClick={() => { sessionStorage.removeItem(RELOAD_KEY); window.location.reload() }}
+          style={{ height: 38, padding: '0 16px', borderRadius: 10, border: 0, background: 'var(--brand)', color: '#fff', fontWeight: 700, cursor: 'pointer', marginRight: 8 }}>
+          Reintentar
+        </button>
+        <Link to="/" style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--brand)' }}>Volver al inicio</Link>
+      </div>
+    </div>
+  )
+}
+
+// A quien puede entrar al panel se le baja de antemano, sin apuro, para que abra al instante.
+function PrefetchAdminPanel() {
+  const { profile } = useAuth()
+  const canOpen = profile?.role === 'admin' || profile?.role === 'supervisor'
+  useEffect(() => {
+    if (!canOpen) return undefined
+    const timer = setTimeout(() => { loadAdminPanel().catch(() => {}) }, 4000)
+    return () => clearTimeout(timer)
+  }, [canOpen])
+  return null
+}
 
 function AppLoader() {
   const { appBooting } = useAuth()
@@ -41,7 +87,9 @@ function AppRoutes() {
         element={
           <AuthGuard>
             <AdminGuard>
-              <AdminPanel />
+              <Suspense fallback={<Splash />}>
+                <AdminPanel />
+              </Suspense>
             </AdminGuard>
           </AuthGuard>
         }
@@ -57,6 +105,7 @@ export default function App() {
         <BrowserRouter>
           <AppLoader />
           <AppRoutes />
+          <PrefetchAdminPanel />
           <TooltipLayer />
           <ChangePasswordModal />
           <AutoUpdate />
