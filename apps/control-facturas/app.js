@@ -463,7 +463,6 @@
         '<div class="px-chips" id="pxChips" aria-live="polite"></div>' +
       '</div>' +
       '<div class="px-th"><h3 id="pxTit">–</h3><span class="px-col__n" id="pxCount"></span><small class="px-hint">tocá una fila para ver el detalle · tocá un título para ordenar</small></div>' +
-      '<p class="px-nota" id="pxNota" hidden>El controlador aparece cuando el pedido entra a control. Lo que todavía no se preparó queda en «Sin controlador todavía».</p>' +
       '<div class="px-t" id="pxT" role="table" aria-label="Lo pendiente de facturar"></div>' +
       '<div class="px-masw" id="pxMas"></div>' +
     '</div>' +
@@ -1177,15 +1176,22 @@
     return '<span class="px-av' + (grande ? ' px-av--l' : '') + (sin ? ' is-sin' : '') + '" style="--c:' + (sin ? '#94A3B8' : pxTono(nm)) + '" aria-hidden="true">' + (sin ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1.2-3.5 4-5 7-5s5.8 1.5 7 5"/></svg>' : esc(pxIniciales(nm))) + '</span>';
   }
   function pxSub(lente, g) {
-    if (lente === 'ctrl') {
-      if (g.k === PX_SIN) return pxPl(g.ped, 'pedido', 'pedidos') + ' esperando preparación';
-      var ec = Object.keys(g.etd.ec).length, co = Object.keys(g.etd.co).length;
-      return pxPl(g.ped, 'pedido', 'pedidos') + (ec ? ' · ' + ec + ' en control' : '') + (co ? ' · ' + pxPl(co, 'controlado', 'controlados') : '');
-    }
-    if (lente === 'vend') return (g.ext * 2 >= g.lin ? 'Externo' : 'Interno') + ' · ' + pxPl(g.ncli, 'cliente', 'clientes') + ' · ' + pxPl(g.ped, 'pedido', 'pedidos');
-    if (lente === 'cli') { var v = Object.keys(g.vends).sort(function (a, b) { return g.vends[b] - g.vends[a]; })[0]; return (pxCodigo(lente, g.k) ? esc(pxCodigo(lente, g.k)) + ' · ' : '') + (v ? esc(v) + ' · ' : '') + pxPl(g.ped, 'pedido', 'pedidos'); }
-    if (lente === 'art') return (pxCodigo(lente, g.k) ? esc(pxCodigo(lente, g.k)) + ' · ' : '') + fmt(g.cant) + ' u. · ' + pxPl(g.ncli, 'cliente', 'clientes');
-    return pxPl(g.ped, 'pedido', 'pedidos') + ' · ' + pxPl(g.ncli, 'cliente', 'clientes');
+    if (lente === 'ctrl') return g.k === PX_SIN ? 'todavía nadie lo preparó' : '';
+    if (lente === 'vend') return g.ext * 2 >= g.lin ? 'Vendedor externo' : 'Interno / call center';
+    if (lente === 'cli') { var v = Object.keys(g.vends).sort(function (a, b) { return g.vends[b] - g.vends[a]; })[0]; return [pxCodigo(lente, g.k), v].filter(Boolean).map(esc).join(' · '); }
+    if (lente === 'art') return esc(pxCodigo(lente, g.k));
+    return '';
+  }
+  // Días de espera del pedido más viejo, escrito entero («13 días»).
+  function pxDiasL(d) {
+    if (d == null || d < 0) return '<span class="px-d na">—</span>';
+    var c = d <= 2 ? 'ok' : d <= 7 ? 'mid' : d <= 15 ? 'warn' : 'bad';
+    return '<span class="px-d ' + c + '" title="El pedido más viejo espera desde hace ' + pxPl(d, 'día', 'días') + ' (por fecha de entrega)">' + (d === 0 ? 'hoy' : pxPl(d, 'día', 'días')) + '</span>';
+  }
+  // Barra de reparto: cómo se divide el total de la fila entre las tres etapas.
+  function pxReparto(g, id) {
+    var t = g.m || 1;
+    return '<span class="px-rp" aria-hidden="true">' + PX_ETS.map(function (x) { var w = g.et[x] / t; return '<i class="' + x + '" data-id="' + esc(id + '|' + x) + '" data-s="' + w.toFixed(4) + '" style="width:' + (w * 100).toFixed(2) + '%"></i>'; }).join('') + '</span>';
   }
   function pxAviso() {
     return '<div class="px-aviso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></svg>' +
@@ -1221,9 +1227,8 @@
     return '<button type="button" role="columnheader" class="px-h' + (cls ? ' ' + cls : '') + (on ? ' on' : '') + '" data-o="' + c + '"' + (extra || '') + ' aria-sort="' + (on ? (pxOrden.d < 0 ? 'descending' : 'ascending') : 'none') + '">' +
       '<span>' + txt + '</span><svg class="px-h__s' + (on && pxOrden.d > 0 ? ' up' : '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>';
   }
-  function pxCelEt(x, v, s, sub, id) {
+  function pxCelEt(x, v, sub) {
     return '<span class="px-c px-c--et c-' + x + (v > 0 ? '' : ' cero') + '" role="cell" data-c="' + x + '" data-l="' + PX_ET[x] + '"><b>' + (v > 0 ? '₲ ' + fmt(v) : '—') + '</b>' +
-      '<span class="px-cb"><i class="' + x + '" data-id="' + esc(id) + '" data-s="' + s.toFixed(4) + '" style="transform:scaleX(' + s.toFixed(4) + ')"></i></span>' +
       '<small>' + (sub || '&nbsp;') + '</small></span>';
   }
 
@@ -1232,20 +1237,18 @@
     var box = q('#pxT'); if (!box) return;
     var mas = q('#pxMas');
     T('pxTit', PX_TIT[pxLente]);
-    var nota = q('#pxNota'); if (nota) nota.hidden = pxLente !== 'ctrl';
     var nuevo = pxLente === 'ctrl' || pxLente === 'cli' || pxLente === 'art';
     if (nuevo && !pxDetalle()) { box.className = 'px-t is-vacia'; box.innerHTML = pxAviso(); T('pxCount', ''); if (mas) mas.innerHTML = ''; pxSel = null; return; }
     var A = pxAnima(), flip = modo === 'flip' && A, antes = {}, barras = {};
     if (flip) {
       qa('.px-tr[data-k]', box).forEach(function (r) { antes[r.dataset.k] = r.getBoundingClientRect().top; });
-      qa('.px-cb i[data-id]', box).forEach(function (i) { barras[i.dataset.id] = +i.dataset.s; });
+      qa('.px-rp i[data-id]', box).forEach(function (i) { barras[i.dataset.id] = +i.dataset.s; });
     }
     var G = pxAgrupar(pxL, function (l) { return pxClave(pxLente, l); });
     var con = G.filter(function (g) { return g.k !== PX_SIN; }), sinG = G.filter(function (g) { return g.k === PX_SIN; })[0];
     T('pxCount', con.length ? fmt(con.length) : '');
     if (!G.length) { box.className = 'px-t is-vacia'; box.innerHTML = '<div class="pq-empty">No hay pedidos pendientes con estos filtros.</div>'; if (mas) mas.innerHTML = ''; pxSel = null; pxFeAntes = pxEtF(); return; }
     // El puesto es por monto y no cambia al ordenar por otra columna.
-    var rk = {}; con.slice().sort(function (a, b) { return b.m - a.m; }).forEach(function (g, i) { rk[g.k] = i + 1; });
     var o = pxOrden;
     con.sort(function (a, b) {
       if (o.c === 'nm') return o.d * String(pxValor(a, 'nm')).localeCompare(String(pxValor(b, 'nm')), 'es', { numeric: true, sensitivity: 'base' });
@@ -1255,25 +1258,22 @@
     var iSel = pxSel == null ? -1 : con.map(function (g) { return g.k; }).indexOf(pxSel);
     if (iSel >= pxLim) pxLim = Math.ceil((iSel + 1) / PX_PASO) * PX_PASO;
     var vis = con.slice(0, pxLim); if (sinG) vis.push(sinG);
-    var tot = G.reduce(function (a, g) { return a + g.m; }, 0) || 1, base = con.length ? con : G;
-    // Cada barra se mide contra la mayor de su columna, sin contar «Sin controlador» (si no, las demás quedan mínimas).
-    var mx = {}; PX_ETS.forEach(function (x) { mx[x] = Math.max.apply(null, base.map(function (g) { return g.et[x]; }).concat([1])); });
+    var tot = G.reduce(function (a, g) { return a + g.m; }, 0) || 1;
     var cols = PX_COLS[pxLente], fe = pxEtF();
-    var h = '<div class="px-thd" role="row">' + pxH('nm', PX_UNO[pxLente], 'px-h--n') +
+    var h = '<div class="px-thd" role="row"><span class="px-hg" aria-hidden="true">En qué etapa está</span>' + pxH('nm', PX_UNO[pxLente], 'px-h--n') +
       pxH(cols[0][1], cols[0][0], 'px-c--n1') + pxH(cols[1][1], cols[1][0], 'px-c--n2') +
       PX_ETS.map(function (x) { return pxH(x, '<i class="px-dot ' + x + '"></i>' + PX_ET[x], 'px-h--et c-' + x, ' data-c="' + x + '"'); }).join('') +
-      pxH('m', 'Pendiente', '') + pxH('d', 'Espera', '') + '</div>';
+      pxH('m', 'Total pendiente', 'px-h--m') + pxH('d', 'Espera', 'px-h--d') + '</div>';
     h += vis.map(function (g) {
-      var nm = pxNombre(pxLente, g.k), sin = g.k === PX_SIN, on = g.k === pxSel, r = rk[g.k];
+      var nm = pxNombre(pxLente, g.k), sin = g.k === PX_SIN, on = g.k === pxSel, sub = pxSub(pxLente, g);
       return '<div class="px-tr' + (on ? ' on' : '') + (sin ? ' is-sin' : '') + '" role="row" data-k="' + esc(g.k) + '">' +
         '<button type="button" class="px-c px-c--n" role="rowheader" aria-expanded="' + on + '">' +
-          '<i class="px-rk' + (sin ? ' is-sin' : r <= 3 ? ' top' : '') + '">' + (sin ? '' : r) + '</i>' + pxAv(nm, sin) +
-          '<span class="px-r__t"><b>' + esc(nm) + '</b><small>' + pxSub(pxLente, g) + '</small></span>' + PX_CHEV + '</button>' +
+          pxAv(nm, sin) + '<span class="px-r__t"><b>' + esc(nm) + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>' + PX_CHEV + '</button>' +
         '<span class="px-c px-c--num px-c--n1" role="cell">' + fmt(pxValor(g, cols[0][1])) + '</span>' +
         '<span class="px-c px-c--num px-c--n2" role="cell">' + fmt(pxValor(g, cols[1][1])) + '</span>' +
-        PX_ETS.map(function (x) { var np = Object.keys(g.etd[x]).length; return pxCelEt(x, g.et[x], Math.min(1, g.et[x] / mx[x]), np ? pxPl(np, 'pedido', 'pedidos') : '', g.k + '|' + x); }).join('') +
-        '<span class="px-c px-c--tot" role="cell"><b>₲ ' + fmt(g.m) + '</b><small>' + (g.m / tot * 100).toFixed(1).replace('.', ',') + '% del total</small></span>' +
-        '<span class="px-c px-c--d" role="cell">' + pxDias(g.dmax) + '</span>' +
+        PX_ETS.map(function (x) { var np = Object.keys(g.etd[x]).length; return pxCelEt(x, g.et[x], np ? pxPl(np, 'pedido', 'pedidos') : ''); }).join('') +
+        '<span class="px-c px-c--tot" role="cell"><b>₲ ' + fmt(g.m) + '</b>' + pxReparto(g, g.k) + '<small>' + (g.m / tot * 100).toFixed(1).replace('.', ',') + '% del total</small></span>' +
+        '<span class="px-c px-c--d" role="cell">' + pxDiasL(g.dmax) + '</span>' +
       '</div>' + (on ? '<div class="px-xr" role="row"><div class="px-x" id="pxDet" role="cell" aria-live="polite"></div></div>' : '');
     }).join('');
     // Fila de total: la suma de la tabla, con el reparto por etapa.
@@ -1283,9 +1283,9 @@
       h += '<div class="px-tr px-tf" role="row"><span class="px-c px-c--n" role="rowheader"><b>Total</b><small>' + fmt(con.length) + ' ' + PX_PL[pxLente] + (sinG ? ' + sin controlador' : '') + '</small></span>' +
         '<span class="px-c px-c--num px-c--n1" role="cell">' + fmt(pxValor(tg, cols[0][1])) + '</span>' +
         '<span class="px-c px-c--num px-c--n2" role="cell">' + fmt(pxValor(tg, cols[1][1])) + '</span>' +
-        PX_ETS.map(function (x) { return pxCelEt(x, tg.et[x], tg.et[x] / tt, Math.round(tg.et[x] / tt * 100) + '% de lo pendiente', 'tot|' + x).replace('<b>₲ ' + fmt(tg.et[x]) + '</b>', '<b>₲ <span data-cnt="' + tg.et[x] + '" data-cid="' + x + '">' + fmt(tg.et[x]) + '</span></b>'); }).join('') +
-        '<span class="px-c px-c--tot" role="cell"><b>₲ <span data-cnt="' + tg.m + '" data-cid="m">' + fmt(tg.m) + '</span></b><small>' + pxPl(tg.ped, 'pedido', 'pedidos') + '</small></span>' +
-        '<span class="px-c px-c--d" role="cell">' + pxDias(tg.dmax) + '</span></div>';
+        PX_ETS.map(function (x) { return pxCelEt(x, tg.et[x], Math.round(tg.et[x] / tt * 100) + '% del total').replace('<b>₲ ' + fmt(tg.et[x]) + '</b>', '<b>₲ <span data-cnt="' + tg.et[x] + '" data-cid="' + x + '">' + fmt(tg.et[x]) + '</span></b>'); }).join('') +
+        '<span class="px-c px-c--tot" role="cell"><b>₲ <span data-cnt="' + tg.m + '" data-cid="m">' + fmt(tg.m) + '</span></b>' + pxReparto(tg, 'tot') + '<small>' + pxPl(tg.ped, 'pedido', 'pedidos') + '</small></span>' +
+        '<span class="px-c px-c--d" role="cell">' + pxDiasL(tg.dmax) + '</span></div>';
     }
     // La etapa filtrada se aplica después de dibujar, para que las otras columnas se apaguen con transición.
     var cambia = flip && pxFeAntes !== fe;
@@ -1302,8 +1302,8 @@
       var pri = filas.slice(0, 14);
       gsap.fromTo(q('.px-thd', box), { opacity: 0 }, { opacity: 1, duration: .3, ease: 'power1.out', clearProps: 'opacity' });
       gsap.fromTo(pri, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: .42, stagger: .035, ease: 'power3.out', clearProps: 'transform,opacity' });
-      var bs = []; pri.concat(qa('.px-tf', box)).forEach(function (r) { bs = bs.concat(qa('.px-cb i', r)); });
-      gsap.fromTo(bs, { scaleX: 0 }, { scaleX: function (i, el) { return +el.dataset.s; }, duration: .8, stagger: .012, delay: .12, ease: 'power3.out' });
+      var bs = []; pri.concat(qa('.px-tf', box)).forEach(function (r) { bs = bs.concat(qa('.px-rp', r)); });
+      gsap.fromTo(bs, { scaleX: 0 }, { scaleX: 1, transformOrigin: '0% 50%', duration: .8, stagger: .035, delay: .14, ease: 'power3.out', clearProps: 'transform' });
       gsap.fromTo(qa('.px-tf', box), { opacity: 0 }, { opacity: 1, duration: .4, delay: .2, ease: 'power1.out', clearProps: 'opacity' });
     } else {
       // FLIP: cada fila sale de donde estaba y se desliza a su nuevo lugar; las nuevas aparecen.
@@ -1315,9 +1315,9 @@
         if (Math.abs(dy) > 1) gsap.fromTo(r, { y: dy }, { y: 0, duration: .55, ease: 'power3.out', clearProps: 'transform' });
       });
       if (nuevos.length) gsap.fromTo(nuevos.slice(0, 24), { opacity: 0, x: -12 }, { opacity: 1, x: 0, duration: .36, stagger: .022, delay: .06, ease: 'power2.out', clearProps: 'transform,opacity' });
-      qa('.px-cb i[data-id]', box).forEach(function (i) {
-        var a = barras[i.dataset.id], s = +i.dataset.s; if (a == null) a = 0;
-        if (Math.abs(a - s) > .002) gsap.fromTo(i, { scaleX: a }, { scaleX: s, duration: .65, ease: 'power3.out' });
+      qa('.px-rp i[data-id]', box).forEach(function (i) {
+        var a = barras[i.dataset.id], s = +i.dataset.s; if (a == null) return;
+        if (Math.abs(a - s) > .002) gsap.fromTo(i, { width: a * 100 + '%' }, { width: s * 100 + '%', duration: .6, ease: 'power3.out' });
       });
     }
     // Los totales cuentan desde el valor anterior hasta el nuevo.
