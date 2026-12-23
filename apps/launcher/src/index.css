@@ -404,14 +404,21 @@ body::before {
 }
 
 /* ── Accesibilidad — respeta prefers-reduced-motion ─────────────────────── */
+/* Antes había una regla global que dejaba TODA animación y transición en
+   0.01ms: los cargadores quedaban quietos (parecía colgado) y se perdía la
+   respuesta de botones y pestañas. Ahora cada parte decide: lo que se desplaza
+   o decora en bucle se apaga, las entradas quedan como fundido, y los
+   cargadores siguen girando, más lento (ver más abajo). Framer Motion ya
+   respeta la preferencia con <MotionConfig reducedMotion="user">. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration:        0.01ms !important;
-    animation-iteration-count: 1      !important;
-    transition-duration:       0.01ms !important;
-    scroll-behavior:           auto   !important;
-  }
+  html, body, * { scroll-behavior: auto !important; }
+  .alas-wheel-hub-shine > i,
+  .alas-wheel-hub-breath,
+  .side-panel-skeletons i { animation: none; }
+  .side-panel-project-list.is-ready .side-panel-project { animation-name: alas-reduce-fade; }
+  .alas-wheel-hub-spinner { animation-duration: 2.4s; }
 }
+@keyframes alas-reduce-fade { from { opacity: 0; } to { opacity: 1; } }
 
 /* ── Launcher: portada ──────────────────────────────────────────────────── */
 /* Fondo claro blanco-celeste. Todo lo de esta sección es estático: después de

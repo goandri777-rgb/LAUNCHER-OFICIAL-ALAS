@@ -16,43 +16,44 @@
 .auth-scene-bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
 .auth-scene-content { position: relative; width: 100%; display: grid; place-items: center; }
 
-/* Foto del predio: muy atenuada, con acercamiento lento (Ken Burns). */
+/* Foto del predio: muy atenuada. Entra una vez (se acerca y aparece) y queda
+   quieta: el acercamiento en bucle obligaba a recomponer toda la pantalla en
+   cada cuadro y en equipos sin aceleración gráfica bajaba a ~20 cuadros/s. */
 .auth-photo { position: absolute; inset: -4%; }
 .auth-photo img {
   width: 100%; height: 100%; object-fit: cover; object-position: 30% 70%;
   opacity: 0.30; filter: saturate(0.7) contrast(1.05);
   transform: scale(1.04);
-  animation: auth-kenburns 38s ease-in-out infinite alternate;
-  will-change: transform;
+  animation: auth-photo-in 1.8s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
-@keyframes auth-kenburns {
-  from { transform: scale(1.04) translate3d(0, 0, 0); }
-  to   { transform: scale(1.16) translate3d(-2%, -1.5%, 0); }
+@keyframes auth-photo-in {
+  from { opacity: 0; transform: scale(1.1); }
 }
 
-/* Luces aurora: degradados radiales grandes que se desplazan (sin filter: blur). */
+/* Luces aurora: degradados radiales grandes (sin filter: blur). Entran una vez
+   y quedan quietas; antes derivaban sin parar con mix-blend-mode, lo más caro
+   de la pantalla. Con transparencia común se ven casi igual. */
 .auth-aurora {
   position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%;
-  will-change: transform; mix-blend-mode: screen;
+  animation: auth-aurora-in 1.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.auth-aurora-2 { animation-delay: 120ms; }
+.auth-aurora-3 { animation-delay: 240ms; }
+@keyframes auth-aurora-in {
+  from { opacity: 0; transform: scale(0.86); }
 }
 .auth-aurora-1 {
   left: -22vmax; top: -26vmax;
   background: radial-gradient(circle at center, rgba(20,120,184,0.7) 0%, rgba(20,120,184,0) 62%);
-  animation: auth-drift-1 22s ease-in-out infinite alternate;
 }
 .auth-aurora-2 {
   right: -26vmax; bottom: -30vmax;
   background: radial-gradient(circle at center, rgba(56,189,248,0.5) 0%, rgba(56,189,248,0) 60%);
-  animation: auth-drift-2 26s ease-in-out infinite alternate;
 }
 .auth-aurora-3 {
   left: 30%; top: 40%; width: 46vmax; height: 46vmax;
   background: radial-gradient(circle at center, rgba(99,102,241,0.22) 0%, rgba(99,102,241,0) 62%);
-  animation: auth-drift-3 30s ease-in-out infinite alternate;
 }
-@keyframes auth-drift-1 { to { transform: translate3d(14vmax, 10vmax, 0) scale(1.15); } }
-@keyframes auth-drift-2 { to { transform: translate3d(-12vmax, -8vmax, 0) scale(1.2); } }
-@keyframes auth-drift-3 { to { transform: translate3d(-18vmax, -14vmax, 0) scale(0.85); } }
 
 /* Malla de puntos que se desvanece hacia los bordes. */
 .auth-dots {
@@ -99,15 +100,20 @@
   background: rgba(11,95,141,0.07); color: #0B5F8D;
   font-size: 12px; font-weight: 700; letter-spacing: 0.01em;
 }
+/* Punto "en línea": el pulso es un aro aparte que crece y se apaga (transform y
+   opacity), en vez de animar box-shadow, que obligaba a redibujar. */
 .auth-eyebrow-dot {
+  position: relative;
   width: 7px; height: 7px; border-radius: 50%; background: #10b981;
-  box-shadow: 0 0 0 0 rgba(16,185,129,0.6);
+}
+.auth-eyebrow-dot::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: rgba(16,185,129,0.55);
   animation: auth-live 2.2s ease-out infinite;
 }
 @keyframes auth-live {
-  0%   { box-shadow: 0 0 0 0 rgba(16,185,129,0.55); }
-  70%  { box-shadow: 0 0 0 8px rgba(16,185,129,0); }
-  100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); }
+  0%        { transform: scale(1); opacity: 1; }
+  70%, 100% { transform: scale(3.3); opacity: 0; }
 }
 .auth-title {
   font-family: "Sora", system-ui, sans-serif; font-weight: 800;
@@ -118,9 +124,10 @@
   background: linear-gradient(100deg, #0B5F8D 0%, #1478b8 35%, #38bdf8 50%, #1478b8 65%, #0B5F8D 100%);
   background-size: 220% 100%;
   -webkit-background-clip: text; background-clip: text; color: transparent;
-  animation: auth-shimmer 6s ease-in-out infinite;
+  /* Quieto: el brillo que lo recorría animaba background-position y redibujaba
+     el título en cada cuadro. Queda en su punto de reposo (el tramo oscuro). */
+  background-position: 100% 0;
 }
-@keyframes auth-shimmer { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0% 0; } }
 .auth-sub { font-size: 14.5px; color: #64748b; margin: 10px 0 0; line-height: 1.5; }
 
 /* ── Cuentas (Selecciona tu cuenta) ─────────────────────────────────────
@@ -279,7 +286,7 @@
 
 /* ── Reducir movimiento ───────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
-  .auth-photo img, .auth-aurora, .auth-title-accent, .auth-eyebrow-dot,
+  .auth-photo img, .auth-aurora, .auth-eyebrow-dot::after,
   .auth-cta::after, .auth-lock-wave, .auth-lock-icon { animation: none !important; }
   .auth-lock-wave { display: none; }
 }
