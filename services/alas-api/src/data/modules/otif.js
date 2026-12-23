@@ -38,6 +38,7 @@ export default {
       defaults: (access) => ({ actualizado_por: access.user.full_name || access.user.username }),
     },
     // Una fila por pedido con los agregados de líneas y entregas (solo lectura).
+    // Incluye los meses cerrados (otif_hist_pedidos, scripts/otif-anual.mjs).
     otif_v_pedidos: {
       view: true,
       ts: [
@@ -45,6 +46,10 @@ export default {
         'ts_transporte', 'ts_entrega', 'ts_entrega_primera',
       ],
     },
+    // Lo vivo + el histórico de meses cerrados (solo lectura). Del histórico,
+    // las entregas traen solo chofer, salida, llegada y etapa.
+    otif_v_entregas: { view: true, ts: ['ts_transporte', 'ts_entrega'] },
+    otif_v_faltantes: { view: true },
   },
   rpc: {},
 }

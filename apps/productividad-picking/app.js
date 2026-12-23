@@ -393,7 +393,7 @@
     var hechosL = 0, mot = new Array(lotes.length);
     for (var j = 0; j < lotes.length; j += 4) {
       await Promise.all(lotes.slice(j, j + 4).map(function (lt, k) {
-        return paginar(function () { return DB.from('otif_lineas').select('doc_vtas,motivo_rechazo,cant_pedida,precio,desc_pct').in('doc_vtas', lt).is('entrega', null).order('doc_vtas').order('pos'); })
+        return paginar(function () { return DB.from('otif_v_faltantes').select('doc_vtas,motivo_rechazo,cant_pedida,precio,desc_pct').in('doc_vtas', lt).order('doc_vtas').order('pos'); })
           .then(function (rows) { mot[j + k] = rows; hechosL++; if (alProg) alProg(Math.min(.99, .85 + .15 * hechosL / lotes.length)); });
       }));
     }
@@ -1076,7 +1076,7 @@
     try {
       var docs = Array.from(byDoc.keys()), ents = [];
       for (var i = 0; i < docs.length; i += 150) {
-        var r = await DB.from('otif_entregas').select('entrega,doc_vtas,almacen,ult_etapa,etapa_desc,ts_transporte,transporte,usuario_transp,nro_manifiesto,ts_entrega').in('doc_vtas', docs.slice(i, i + 150));
+        var r = await DB.from('otif_v_entregas').select('entrega,doc_vtas,almacen,ult_etapa,etapa_desc,ts_transporte,transporte,usuario_transp,nro_manifiesto,ts_entrega').in('doc_vtas', docs.slice(i, i + 150));
         if (r.error) throw r.error;
         ents = ents.concat(r.data);
       }
@@ -1526,7 +1526,7 @@
     var docs = c.rows.map(function (p) { return p.doc_vtas; }), lotes = [], out = [], hechos = 0;
     for (var i = 0; i < docs.length; i += 150) lotes.push(docs.slice(i, i + 150));
     for (var j = 0; j < lotes.length; j += 6) {
-      var r = await Promise.all(lotes.slice(j, j + 6).map(function (lt) { return paginar(function () { return DB.from('otif_entregas').select('entrega,doc_vtas,usuario_transp,ts_transporte,ts_entrega,ult_etapa').in('doc_vtas', lt).order('entrega'); }); }));
+      var r = await Promise.all(lotes.slice(j, j + 6).map(function (lt) { return paginar(function () { return DB.from('otif_v_entregas').select('entrega,doc_vtas,usuario_transp,ts_transporte,ts_entrega,ult_etapa').in('doc_vtas', lt).order('entrega'); }); }));
       r.forEach(function (x) { out = out.concat(x); }); hechos += r.length;
       if (alProg) alProg(hechos / lotes.length);
     }
@@ -1908,6 +1908,8 @@
       var MIN = 8, lista = Object.keys(M).map(function (k2) { var m = M[k2]; m.n = m.t.length; m.med = mediana(m.t); m.pTarde = m.n ? m.tarde / m.n * 100 : 0; return m; })
         .filter(function (m) { return m.n >= MIN; }).sort(function (a, b) { return b.med - a.med; }).slice(0, 10);
       var gen = mediana(eva.map(function (o) { return o.ciclo; })) || 0, maxM = lista.length ? lista[0].med : 1;
+      // Mes cerrado (histórico): los pedidos están, las líneas con el artículo quedaron en el respaldo.
+      if (!c.lin.length && eva.length) { host.innerHTML = '<div class="tp-wait">Mes cerrado: el detalle por artículo quedó en el respaldo anual y no se muestra acá.</div>'; return; }
       if (!lista.length) { host.innerHTML = '<div class="tp-wait">No hay artículos con al menos ' + MIN + ' pedidos entregados este mes.</div>'; return; }
       var maxX = Math.max.apply(null, lista.map(function (m) { return m.med / gen; })) || 1;
       host.innerHTML = '<div class="mt-sum"><span>Habitual de todos los pedidos <b>' + esc(tiempo(gen, true)) + '</b></span><span>Artículos con ' + MIN + '+ pedidos</span></div>' +
@@ -4012,13 +4014,15 @@
       ]);
       if (r[0].error) throw r[0].error; if (r[1].error) throw r[1].error;
       var ents = r[0].data, lins = r[1].data;
+      // Mes cerrado (histórico): sin entregas ni líneas; las etapas salen del resumen del pedido.
+      var cerrado = !ents.length && !lins.length && +p.n_lineas > 0;
       var mats = Array.from(new Set(lins.map(function (l) { return l.material; }).filter(Boolean)));
       var desc = new Map();
       if (mats.length) { var md = await DB.from('otif_materiales').select('material,descripcion').in('material', mats); if (!md.error) md.data.forEach(function (m) { desc.set(m.material, m.descripcion); }); }
 
       // línea de tiempo (primera vez que ocurre cada etapa; entrega = la última)
-      var minOf = function (k) { var v = ents.map(function (e) { return e[k]; }).filter(Boolean).sort(); return v[0] || null; };
-      var maxOf = function (k) { var v = ents.map(function (e) { return e[k]; }).filter(Boolean).sort(); return v.length === ents.length && v.length ? v[v.length - 1] : null; };
+      var minOf = function (k) { if (cerrado) return p[k] || null; var v = ents.map(function (e) { return e[k]; }).filter(Boolean).sort(); return v[0] || null; };
+      var maxOf = function (k) { if (cerrado) return p[k] || null; var v = ents.map(function (e) { return e[k]; }).filter(Boolean).sort(); return v.length === ents.length && v.length ? v[v.length - 1] : null; };
       // Con "1ª entrega" el último hito es la PRIMERA llegada (la que mide el plazo); si no, la última
       var priEnt = !!(o && o.primera), ultEnt = maxOf('ts_entrega'), finEnt = priEnt ? minOf('ts_entrega') : ultEnt;
       var hitos = [['Pedido cargado', p.fecha_carga], ['Entrega creada', minOf('ts_creacion')], ['Control', minOf('ts_control')], ['Empaque', minOf('ts_empaque')], ['Factura', minOf('ts_factura')], ['Sale en transporte', minOf('ts_transporte')], [priEnt ? '1ª entrega al cliente' : 'Entregado al cliente', finEnt]];
@@ -4064,6 +4068,10 @@
               ? '<span class="ent-ok" title="Entregado completo">' + SV('<path d="M20 6L9 17l-5-5"/>') + '</span>'
               : '<span class="ent-no" title="' + (l.cant_facturada > 0 ? 'Entrega parcial' : 'No entregado') + '">' + SV('<path d="M18 6L6 18M6 6l12 12"/>') + '</span>' + (l.cant_facturada > 0 ? '<small class="ent-f">faltan ' + nf(l.cant_pedida - l.cant_facturada, (l.cant_pedida - l.cant_facturada) % 1 ? 2 : 0) + '</small>' : '')) + '</td></tr>';
         }).join('') + '</tbody></table>';
+      if (cerrado) {
+        var aviso = '<div class="tp-wait">Mes cerrado: el detalle de entregas y artículos de este pedido quedó en el respaldo anual. Arriba, las etapas del resumen.</div>';
+        q('#dwEnt', bd).innerHTML = aviso; q('#dwLin', bd).innerHTML = '';
+      }
       if (GS) {
         gsap.from(qa('.tl2-it', bd), { opacity: 0, x: -10, duration: .35, stagger: .06, ease: 'power2.out', clearProps: 'transform,opacity' });
         gsap.from(qa('.tl2-it.on .tl2-ic', bd), { scale: .4, duration: .45, stagger: .06, delay: .1, ease: 'back.out(2.2)', clearProps: 'transform' });

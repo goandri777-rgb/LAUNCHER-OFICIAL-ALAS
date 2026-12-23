@@ -1,10 +1,15 @@
-// Respaldo anual y cierre de año del Reporte OTIF (schema otif).
+// Respaldo y cierre de meses del Reporte OTIF (schema otif), con histórico resumido.
 //
 //   node scripts/otif-anual.mjs tamano
-//   node scripts/otif-anual.mjs respaldar --anio 2026 [--hasta-mes 2026-11] --carpeta <dir>
+//   node scripts/otif-anual.mjs respaldar --anio 2026 [--desde-mes 2026-09] [--hasta-mes 2026-11] --carpeta <dir>
 //   node scripts/otif-anual.mjs verificar --carpeta <dir>
 //   node scripts/otif-anual.mjs cerrar    --carpeta <dir> [--hasta-mes 2026-11] [--sin-vacuum] --confirmar
+//   node scripts/otif-anual.mjs historico --carpeta <dir> [--meses 2026-03,2026-04] --confirmar
 //   node scripts/otif-anual.mjs restaurar --carpeta <dir> [--meses 2026-03,2026-04] --confirmar
+//
+// Uso mensual (cada mes se cierra el que quedó 3 meses atrás; los 3 últimos quedan con todo el detalle):
+//   respaldar --anio 2027 --desde-mes 2027-01 --hasta-mes 2027-01 --carpeta <Escritorio>/RESPALDOS-OTIF/2027-01
+//   verificar --carpeta …   y   cerrar --carpeta … --confirmar
 //   Opción de prueba en todos: --pglite <dir> (PGlite en disco en vez de la base real).
 //
 // Base: DATABASE_URL (variable de entorno, ENV_FILE o services/alas-api/.env). Nunca se imprime.
@@ -28,18 +33,26 @@
 //   (archivos + conteos) y que cada mes a borrar tenga en la base EXACTAMENTE los conteos y la última
 //   actualización del respaldo (si alguien subió un Excel después, se cancela: respaldar de nuevo).
 //   Después, mes por mes y cada mes en su transacción: líneas, entregas y pedidos del mes; si lo
-//   borrado no coincide con el respaldo → ROLLBACK de ese mes y se detiene. Luego las importaciones
-//   que quedaron sin filas y están en el respaldo. Catálogos (regiones, materiales, config) se quedan.
+//   borrado no coincide con el respaldo → ROLLBACK de ese mes y se detiene. En la misma transacción,
+//   antes de borrar, pasa el mes al HISTÓRICO (otif_hist_pedidos: la fila de otif_v_pedidos_vivos de
+//   cada pedido; otif_hist_faltantes: líneas sin entrega; otif_hist_entregas: chofer, salida, llegada
+//   y etapa) y controla que tenga los mismos conteos. Importaciones y catálogos (regiones, materiales,
+//   config) se quedan: la pantalla arma la lista de meses con las importaciones.
 //   Al final VACUUM (FULL, ANALYZE) de cada tabla, de la más chica a la más grande (en Supabase el
 //   espacio no vuelve con DELETE solo) e informa el tamaño de la base antes y después.
 //   --hasta-mes: borra solo hasta ese mes (por defecto, todo el período del respaldo).
+//
+// historico (ESCRIBE en las tablas del histórico; exige --confirmar): arma el histórico de los meses
+//   del respaldo que ya no están vivos en la base (p. ej. los cerrados antes de que existiera el
+//   histórico). Carga el respaldo en un PGlite temporal fuera del repo, calcula ahí la misma vista y
+//   copia el resumen. También vuelve a poner las importaciones del respaldo que falten. Re-ejecutable.
 //
 // restaurar (ESCRIBE; exige --confirmar): vuelve a cargar el respaldo (o los --meses pedidos) con
 //   ON CONFLICT DO NOTHING: no pisa nada de lo que ya está en la base.
 
 import { createHash } from 'node:crypto'
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { createReadStream, createWriteStream, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -67,14 +80,15 @@ function uso(msg) {
   if (msg) console.error(msg)
   console.error(`Uso:
   node scripts/otif-anual.mjs tamano
-  node scripts/otif-anual.mjs respaldar --anio AAAA [--hasta-mes AAAA-MM] --carpeta <dir>
+  node scripts/otif-anual.mjs respaldar --anio AAAA [--desde-mes AAAA-MM] [--hasta-mes AAAA-MM] --carpeta <dir>
   node scripts/otif-anual.mjs verificar --carpeta <dir>
   node scripts/otif-anual.mjs cerrar    --carpeta <dir> [--hasta-mes AAAA-MM] [--sin-vacuum] --confirmar
+  node scripts/otif-anual.mjs historico --carpeta <dir> [--meses AAAA-MM,...] --confirmar
   node scripts/otif-anual.mjs restaurar --carpeta <dir> [--meses AAAA-MM,...] --confirmar
   (prueba: --pglite <dir> en cualquiera)`)
   process.exit(1)
 }
-if (!['tamano', 'respaldar', 'verificar', 'cerrar', 'restaurar'].includes(cmd)) uso()
+if (!['tamano', 'respaldar', 'verificar', 'cerrar', 'historico', 'restaurar'].includes(cmd)) uso()
 const pgliteDir = valor('--pglite')
 if (flag('--pglite') && !pgliteDir) uso('--pglite necesita una carpeta.')
 
@@ -137,21 +151,29 @@ async function* leerNdjson(file) {
 }
 
 // ───────────────────────────── conexión ─────────────────────────────
-async function abrir() {
+const MIGRACION_HIST = path.join(ROOT, 'supabase', 'migraciones', '2026-12-23_otif_historico.sql')
+
+/** PGlite en disco con el schema otif (y el histórico, si la carpeta es de antes). */
+async function abrirPglite(dir, nombre = 'PGlite (prueba)') {
   const { importarPaquete, archivoEsquema } = await import(pathToFileURL(path.join(ROOT, 'supabase', 'pglite.mjs')).href)
-  if (pgliteDir) {
-    const mod = await importarPaquete('@electric-sql/pglite')
-    if (!mod?.PGlite) { console.error('Falta @electric-sql/pglite.'); process.exit(1) }
-    const db = new mod.PGlite(path.resolve(pgliteDir))
-    await db.waitReady
-    const hay = (await db.query(`SELECT 1 FROM pg_namespace WHERE nspname = '${S}'`)).rows.length
-    if (!hay) {
-      await db.exec(`DO $$ DECLARE r text; BEGIN FOREACH r IN ARRAY ARRAY['anon','authenticated','service_role'] LOOP
-        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN EXECUTE format('CREATE ROLE %I NOLOGIN', r); END IF; END LOOP; END $$;`)
-      await db.exec(readFileSync(archivoEsquema('otif'), 'utf8'))
-    }
-    return { nombre: 'PGlite (prueba)', real: false, query: async (sql, p) => (await db.query(sql, p)).rows, close: () => db.close() }
+  const mod = await importarPaquete('@electric-sql/pglite')
+  if (!mod?.PGlite) { console.error('Falta @electric-sql/pglite.'); process.exit(1) }
+  const db = new mod.PGlite(path.resolve(dir))
+  await db.waitReady
+  const hay = (await db.query(`SELECT 1 FROM pg_namespace WHERE nspname = '${S}'`)).rows.length
+  if (!hay) {
+    await db.exec(`DO $$ DECLARE r text; BEGIN FOREACH r IN ARRAY ARRAY['anon','authenticated','service_role'] LOOP
+      IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN EXECUTE format('CREATE ROLE %I NOLOGIN', r); END IF; END LOOP; END $$;`)
+    await db.exec(readFileSync(archivoEsquema('otif'), 'utf8'))
+  } else if (!(await db.query(`SELECT 1 FROM pg_class WHERE relname = 'otif_hist_pedidos'`)).rows.length) {
+    await db.exec(readFileSync(MIGRACION_HIST, 'utf8'))
   }
+  return { nombre, real: false, query: async (sql, p) => (await db.query(sql, p)).rows, exec: (sql) => db.exec(sql), close: () => db.close() }
+}
+
+async function abrir() {
+  const { importarPaquete } = await import(pathToFileURL(path.join(ROOT, 'supabase', 'pglite.mjs')).href)
+  if (pgliteDir) return abrirPglite(pgliteDir)
   const envFile = process.env.ENV_FILE ? path.resolve(process.env.ENV_FILE) : path.join(ROOT, '.env')
   if (!process.env.DATABASE_URL && existsSync(envFile)) { try { process.loadEnvFile(envFile) } catch { /* abajo */ } }
   const url = process.env.DATABASE_URL
@@ -204,12 +226,66 @@ async function conteosMes(db, m) {
 }
 const mismosConteos = (a, b) => ['pedidos', 'entregas', 'lineas', 'max_act_pedidos', 'max_act_entregas'].every(k => String(a[k] ?? '') === String(b[k] ?? ''))
 
+// ───────────────────────────── histórico ─────────────────────────────
+const HIST_TS = ['ts_factura', 'ts_creacion', 'ts_control', 'ts_empaque', 'ts_transporte', 'ts_entrega', 'ts_entrega_primera']
+const HIST_PED = ['doc_vtas', 'fecha_carga', 'clase_doc', 'cond_exp', 'region_cod', 'cliente_cod', 'cliente_nombre', 'grupo_cliente',
+  'vendedor_cod', 'vendedor_nombre', 'estado', 'n_lineas', 'n_completas', 'n_sin_entrega', 'monto_pedido', 'n_prod', 'n_entregas',
+  'n_entregadas', 'n_no_entregado', 'almacen', ...HIST_TS.slice(0, 6), 'ult_etapa', 'ts_entrega_primera']
+const HIST_FALT = ['doc_vtas', 'pos', 'motivo_rechazo', 'cant_pedida', 'precio', 'desc_pct']
+const HIST_ENT = ['entrega', 'doc_vtas', 'usuario_transp', 'ts_transporte', 'ts_entrega', 'ult_etapa']
+const EN_RANGO = (a) => `${a}.fecha_carga::timestamptz >= $1::timestamptz AND ${a}.fecha_carga::timestamptz < $2::timestamptz`
+
+async function exigirHistorico(db) {
+  const [x] = await db.query(`SELECT to_regclass('${S}.otif_hist_pedidos') IS NOT NULL AS ok`)
+  if (!x.ok) { await db.close(); console.error('Falta el histórico en la base: aplicar supabase/migraciones/2026-12-23_otif_historico.sql.'); process.exit(1) }
+}
+
+/** Dentro de una transacción: pasa al histórico los pedidos vivos del mes (con sus faltantes y entregas). */
+async function pasarAlHistorico(db, k) {
+  const p = [inicioMes(k), inicioMes(sigMes(k))]
+  await db.query(`DELETE FROM ${T('otif_hist_pedidos')} h USING ${T('otif_pedidos')} p WHERE h.doc_vtas = p.doc_vtas AND ${EN_RANGO('p')}`, p)
+  const sel = HIST_PED.map(c => HIST_TS.includes(c) ? `v.${c}::timestamptz` : `v.${c}`).join(', ')
+  const [a] = await db.query(`WITH i AS (INSERT INTO ${T('otif_hist_pedidos')} (${HIST_PED.join(', ')})
+    SELECT ${sel} FROM ${T('otif_v_pedidos_vivos')} v WHERE ${EN_RANGO('v')} RETURNING 1) SELECT count(*)::text AS n FROM i`, p)
+  const [b] = await db.query(`WITH i AS (INSERT INTO ${T('otif_hist_faltantes')} (${HIST_FALT.join(', ')})
+    SELECT ${HIST_FALT.map(c => 'l.' + c).join(', ')} FROM ${T('otif_lineas')} l JOIN ${T('otif_pedidos')} p USING (doc_vtas)
+    WHERE l.entrega IS NULL AND ${EN_RANGO('p')} RETURNING 1) SELECT count(*)::text AS n FROM i`, p)
+  const [c] = await db.query(`WITH i AS (INSERT INTO ${T('otif_hist_entregas')} (${HIST_ENT.join(', ')})
+    SELECT e.entrega, e.doc_vtas, e.usuario_transp, e.ts_transporte::timestamptz, e.ts_entrega::timestamptz, e.ult_etapa
+    FROM ${T('otif_entregas')} e JOIN ${T('otif_pedidos')} p USING (doc_vtas) WHERE ${EN_RANGO('p')} RETURNING 1) SELECT count(*)::text AS n FROM i`, p)
+  return { pedidos: Number(a.n), faltantes: Number(b.n), entregas: Number(c.n) }
+}
+
+/** Conteos del histórico para un mes. */
+async function conteosHistMes(db, k) {
+  const [x] = await db.query(`WITH h AS (SELECT doc_vtas FROM ${T('otif_hist_pedidos')} h WHERE ${EN_RANGO('h')})
+    SELECT (SELECT count(*) FROM h)::text AS pedidos,
+           (SELECT count(*) FROM ${T('otif_hist_entregas')} e JOIN h USING (doc_vtas))::text AS entregas,
+           (SELECT count(*) FROM ${T('otif_hist_faltantes')} f JOIN h USING (doc_vtas))::text AS faltantes`, [inicioMes(k), inicioMes(sigMes(k))])
+  return { pedidos: Number(x.pedidos), entregas: Number(x.entregas), faltantes: Number(x.faltantes) }
+}
+
+/** INSERT por lotes con ON CONFLICT DO NOTHING. Devuelve cuántas filas entraron. */
+async function insertarFilas(db, tabla, cols, filas) {
+  let n = 0
+  const porLote = Math.max(1, Math.min(1000, Math.floor(MAX_PARAMS / cols.length)))
+  for (let i = 0; i < filas.length; i += porLote) {
+    const vals = [], ph = []
+    for (const r of filas.slice(i, i + porLote)) ph.push('(' + cols.map(c => { const v = r[c]; vals.push(typeof v === 'bigint' ? v.toString() : v ?? null); return '$' + vals.length }).join(',') + ')')
+    const [x] = await db.query(`WITH i AS (INSERT INTO ${T(tabla)} (${cols.map(qi).join(',')}) VALUES ${ph.join(',')} ON CONFLICT DO NOTHING RETURNING 1) SELECT count(*)::text AS n FROM i`, vals)
+    n += Number(x.n)
+  }
+  return n
+}
+
 // ───────────────────────────── respaldar ─────────────────────────────
 async function respaldar() {
   const anio = valor('--anio'), carpeta = valor('--carpeta')
   if (!/^\d{4}$/.test(anio || '') || !carpeta) uso('respaldar necesita --anio AAAA y --carpeta <dir>.')
   const hastaMes = valor('--hasta-mes') || `${anio}-12`
+  const desdeMes = valor('--desde-mes') || `${anio}-01`
   if (!RE_MES.test(hastaMes) || !hastaMes.startsWith(anio)) uso('--hasta-mes debe ser AAAA-MM del mismo año.')
+  if (!RE_MES.test(desdeMes) || !desdeMes.startsWith(anio) || desdeMes > hastaMes) uso('--desde-mes debe ser AAAA-MM del mismo año y no después de --hasta-mes.')
   const dir = path.resolve(carpeta), tmp = dir + '.parcial'
   const repo = dentroDeRepo(path.dirname(dir))
   if (repo) { console.error('La carpeta está dentro de un repositorio git: los respaldos tienen datos de negocio y no pueden ir al repo. Elegí otra (por ejemplo el Escritorio).'); process.exit(1) }
@@ -217,7 +293,7 @@ async function respaldar() {
   rmSync(tmp, { recursive: true, force: true })
   mkdirSync(tmp, { recursive: true })
 
-  const meses = mesesEntre(`${anio}-01`, hastaMes)
+  const meses = mesesEntre(desdeMes, hastaMes)
   const desde = inicioMes(meses[0]), hasta = inicioMes(sigMes(hastaMes))
   const db = await abrir()
   console.log(`Base: ${db.nombre} · período ${meses[0]} a ${hastaMes} (hora de Paraguay)`)
@@ -395,11 +471,17 @@ async function verificar() {
   if (problemas.length) { console.error('PROBLEMAS:\n  ' + problemas.join('\n  ')); process.exit(1) }
   const db = await abrir()
   console.log(`Base (${db.nombre}), mes por mes:`)
+  const [hx] = await db.query(`SELECT to_regclass('${S}.otif_hist_pedidos') IS NOT NULL AS ok`)
   let distintos = 0
   for (const [k, c] of Object.entries(m.meses)) {
     const b = await conteosMes(db, k)
+    let cerrado = 'ya no está en la base (cerrado, sin histórico)'
+    if (b.pedidos === 0 && hx.ok) {
+      const h = await conteosHistMes(db, k)
+      if (h.pedidos) cerrado = h.pedidos === c.pedidos && h.entregas === c.entregas ? 'cerrado · en el histórico' : `cerrado · histórico DISTINTO (${nf(h.pedidos)} pedidos)`
+    }
     const estado = mismosConteos(b, c) ? 'igual al respaldo'
-      : b.pedidos === 0 ? 'ya no está en la base (cerrado)'
+      : b.pedidos === 0 ? cerrado
       : (distintos++, `DISTINTO: base ${nf(b.pedidos)} pedidos / ${nf(b.entregas)} entregas / ${nf(b.lineas)} líneas` + (b.pedidos === c.pedidos && b.entregas === c.entregas && b.lineas === c.lineas ? ' (mismas cantidades, pero se actualizó después del respaldo)' : ''))
     console.log(`  ${k}: ${nf(c.pedidos)} pedidos · ${estado}`)
   }
@@ -420,6 +502,7 @@ async function cerrar() {
   if (!pgliteDir && !flag('--confirmar')) { console.error('Esto BORRA datos de la base real: agregar --confirmar.'); process.exit(1) }
   const db = await abrir()
 
+  await exigirHistorico(db)
   console.log(`2) Comparando la base con el respaldo (${meses[0]} a ${hastaMes})…`)
   const aBorrar = []
   for (const k of meses) {
@@ -445,13 +528,15 @@ async function cerrar() {
       await db.query(`LOCK TABLE ${T('otif_pedidos')}, ${T('otif_entregas')}, ${T('otif_lineas')} IN SHARE ROW EXCLUSIVE MODE`)
       const re = await conteosMes(db, k)
       if (!mismosConteos(re, m.meses[k])) throw new Error('la base cambió mientras se cerraba')
+      const h = await pasarAlHistorico(db, k)
+      if (h.pedidos !== m.meses[k].pedidos || h.entregas !== m.meses[k].entregas) throw new Error('el histórico no quedó con los mismos conteos')
       const [l] = await db.query(`WITH d AS (DELETE FROM ${T('otif_lineas')} l USING ${T('otif_pedidos')} p WHERE l.doc_vtas = p.doc_vtas AND ${enRango} RETURNING 1) SELECT count(*)::text AS n FROM d`, p)
       const [e] = await db.query(`WITH d AS (DELETE FROM ${T('otif_entregas')} e USING ${T('otif_pedidos')} p WHERE e.doc_vtas = p.doc_vtas AND ${enRango} RETURNING 1) SELECT count(*)::text AS n FROM d`, p)
       const [q] = await db.query(`WITH d AS (DELETE FROM ${T('otif_pedidos')} p WHERE ${enRango} RETURNING 1) SELECT count(*)::text AS n FROM d`, p)
       const c = m.meses[k]
       if (Number(q.n) !== c.pedidos || Number(e.n) !== c.entregas || Number(l.n) !== c.lineas) throw new Error('lo borrado no coincide con el respaldo')
       await db.query('COMMIT')
-      console.log(`  ${k}: borrado (${nf(q.n)} pedidos · ${nf(e.n)} entregas · ${nf(l.n)} líneas)`)
+      console.log(`  ${k}: al histórico y borrado el detalle (${nf(q.n)} pedidos · ${nf(e.n)} entregas · ${nf(l.n)} líneas · ${nf(h.faltantes)} faltantes)`)
     } catch (err) {
       try { await db.query('ROLLBACK') } catch { /* nada */ }
       await db.close()
@@ -460,23 +545,10 @@ async function cerrar() {
     }
   }
 
-  // Importaciones del respaldo que quedaron sin ninguna fila.
-  const ids = []
-  for await (const r of leerNdjson(path.join(path.resolve(carpeta), m.tablas.otif_importaciones.archivo))) ids.push(r.id)
-  if (ids.length) {
-    const [r] = await db.query(
-      `WITH d AS (DELETE FROM ${T('otif_importaciones')} i WHERE i.id = ANY($1::text[])
-         AND NOT EXISTS (SELECT 1 FROM ${T('otif_pedidos')} x WHERE x.importacion_id = i.id)
-         AND NOT EXISTS (SELECT 1 FROM ${T('otif_entregas')} x WHERE x.importacion_id = i.id)
-         AND NOT EXISTS (SELECT 1 FROM ${T('otif_lineas')} x WHERE x.importacion_id = i.id) RETURNING 1)
-       SELECT count(*)::text AS n FROM d`, [ids])
-    console.log(`  importaciones sin filas borradas: ${nf(r.n)}`)
-  }
-
   if (flag('--sin-vacuum')) console.log('4) VACUUM salteado (--sin-vacuum): el espacio no se libera hasta hacerlo.')
   else {
     console.log('4) Liberando espacio (VACUUM FULL, de la tabla más chica a la más grande)…')
-    const orden = ['otif_importaciones', ...DATOS].sort((a, b) => (antes.tablas[a] || 0) - (antes.tablas[b] || 0))
+    const orden = [...DATOS].sort((a, b) => (antes.tablas[a] || 0) - (antes.tablas[b] || 0))
     for (const t of orden) {
       const t0 = Date.now()
       await db.query(`VACUUM (FULL, ANALYZE) ${T(t)}`)
@@ -500,7 +572,13 @@ async function restaurar() {
   const meses = new Set(pedidos)
   if (!pgliteDir && !flag('--confirmar')) { console.error('Esto ESCRIBE en la base real: agregar --confirmar.'); process.exit(1) }
   const db = await abrir()
+  await cargarRespaldo(db, dir, m, meses)
+  await db.close()
+  console.log('Restauración terminada.')
+}
 
+/** Carga en db las filas del respaldo de los meses pedidos (ON CONFLICT DO NOTHING). */
+async function cargarRespaldo(db, dir, m, meses, { log = true } = {}) {
   const cols = {}
   for (const r of await db.query(`SELECT table_name AS t, column_name AS c FROM information_schema.columns WHERE table_schema = $1`, [S])) (cols[r.t] ||= new Set()).add(r.c)
   const docs = new Set()
@@ -524,10 +602,77 @@ async function restaurar() {
     }
     await vaciar()
     resultado[t] = { leidas, insertadas }
-    console.log(`  ${t}: ${nf(leidas)} en el respaldo · ${nf(insertadas)} cargadas · ${nf(leidas - insertadas)} ya estaban`)
+    if (log) console.log(`  ${t}: ${nf(leidas)} en el respaldo · ${nf(insertadas)} cargadas · ${nf(leidas - insertadas)} ya estaban`)
   }
-  await db.close()
-  console.log('Restauración terminada.')
+  return resultado
+}
+
+// ───────────────────────────── historico ─────────────────────────────
+async function historico() {
+  const carpeta = valor('--carpeta')
+  if (!carpeta) uso('historico necesita --carpeta <dir> del respaldo.')
+  console.log('1) Verificando el respaldo (archivos)…')
+  const { dir, m, problemas } = await leerRespaldo(carpeta, { detalle: false })
+  if (problemas.length) { console.error('El respaldo tiene problemas:\n  ' + problemas.join('\n  ')); process.exit(1) }
+  const pedidos = valor('--meses') ? valor('--meses').split(',').map(s => s.trim()) : Object.keys(m.meses)
+  for (const k of pedidos) if (!m.meses[k]) uso(`El respaldo no tiene el mes ${k}.`)
+  if (!pgliteDir && !flag('--confirmar')) { console.error('Esto ESCRIBE en la base real: agregar --confirmar.'); process.exit(1) }
+  const db = await abrir()
+  await exigirHistorico(db)
+
+  // Solo los meses que ya no están vivos: un mes vivo se pasa al histórico con "cerrar".
+  const meses = []
+  for (const k of pedidos) {
+    const c = await conteosMes(db, k)
+    if (c.pedidos > 0) console.log(`  ${k}: sigue en la base con el detalle completo (${nf(c.pedidos)} pedidos): se saltea`)
+    else if (m.meses[k].pedidos > 0) meses.push(k)
+  }
+  if (!meses.length) { await db.close(); console.log('No hay meses para pasar al histórico.'); return }
+
+  // El respaldo se carga en un PGlite temporal, fuera del repo, y ahí se calcula la vista de siempre.
+  const tmp = mkdtempSync(path.join(tmpdir(), 'alas-otif-hist-'))
+  let src = null
+  try {
+    console.log(`2) Cargando ${meses.length} mes(es) del respaldo en una base temporal…`)
+    src = await abrirPglite(tmp, 'PGlite temporal')
+    await cargarRespaldo(src, dir, m, new Set(meses), { log: false })
+    await src.exec('ANALYZE')
+    const imp = await src.query(`SELECT * FROM ${T('otif_importaciones')}`)
+    const nImp = await insertarFilas(db, 'otif_importaciones', Object.keys(imp[0] || {}), imp)
+    console.log(`  importaciones del respaldo que faltaban en la base: ${nImp}`)
+
+    console.log('3) Pasando cada mes al histórico…')
+    for (const k of meses) {
+      const p = [inicioMes(k), inicioMes(sigMes(k))]
+      const ped = await src.query(`SELECT ${HIST_PED.join(', ')} FROM ${T('otif_v_pedidos_vivos')} v WHERE ${EN_RANGO('v')}`, p)
+      const falt = await src.query(`SELECT ${HIST_FALT.map(c => 'l.' + c).join(', ')} FROM ${T('otif_lineas')} l JOIN ${T('otif_pedidos')} p USING (doc_vtas) WHERE l.entrega IS NULL AND ${EN_RANGO('p')}`, p)
+      const ent = await src.query(`SELECT ${HIST_ENT.map(c => 'e.' + c).join(', ')} FROM ${T('otif_entregas')} e JOIN ${T('otif_pedidos')} p USING (doc_vtas) WHERE ${EN_RANGO('p')}`, p)
+      if (ped.length !== m.meses[k].pedidos || ent.length !== m.meses[k].entregas) throw new Error(`${k}: el respaldo cargado no da los conteos del manifest`)
+      try {
+        await db.query('BEGIN')
+        await db.query(`DELETE FROM ${T('otif_hist_pedidos')} h WHERE ${EN_RANGO('h')}`, p)
+        const a = await insertarFilas(db, 'otif_hist_pedidos', HIST_PED, ped)
+        const b = await insertarFilas(db, 'otif_hist_faltantes', HIST_FALT, falt)
+        const c = await insertarFilas(db, 'otif_hist_entregas', HIST_ENT, ent)
+        if (a !== ped.length || b !== falt.length || c !== ent.length) throw new Error('no entraron todas las filas')
+        await db.query('COMMIT')
+        console.log(`  ${k}: ${nf(a)} pedidos · ${nf(c)} entregas · ${nf(b)} faltantes`)
+      } catch (err) {
+        try { await db.query('ROLLBACK') } catch { /* nada */ }
+        throw new Error(`${k}: ${limpiarError(err)} (ese mes quedó como estaba)`)
+      }
+    }
+    const t = await tamanos(db)
+    console.log(`\nHistórico listo. Base: ${mb(t.total)}`)
+    for (const x of ['otif_hist_pedidos', 'otif_hist_entregas', 'otif_hist_faltantes']) console.log(`  ${x}: ${mb(t.tablas[x] || 0)}`)
+  } catch (err) {
+    console.error(`Error: ${limpiarError(err)}`)
+    process.exitCode = 1
+  } finally {
+    if (src) { try { await src.close() } catch { /* nada */ } }
+    rmSync(tmp, { recursive: true, force: true })   // datos reales: no quedan en el temporal
+    await db.close()
+  }
 }
 
 // ───────────────────────────── tamano ─────────────────────────────
@@ -539,4 +684,4 @@ async function tamano() {
   for (const [k, v] of Object.entries(t.tablas)) console.log(`  ${k}: ${mb(v)}`)
 }
 
-await ({ tamano, respaldar, verificar, cerrar, restaurar })[cmd]()
+await ({ tamano, respaldar, verificar, cerrar, historico, restaurar })[cmd]()
