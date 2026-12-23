@@ -16,10 +16,10 @@ export default function AdminDirectoryView({
     <>
       {error && (
         <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}
-          style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 16px', borderRadius: 12, background: '#fff1f2', border: '1px solid rgba(239,68,68,0.25)', color: '#b91c1c', fontSize: 12.5 }}>
+          style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 16px', borderRadius: 12, background: '#fff1f2', border: '1px solid rgb(var(--alas-red-rgb) / 0.25)', color: '#b91c1c', fontSize: 12.5 }}>
           <AlertTriangle style={{ width: 15, height: 15, flexShrink: 0 }} />
           <span style={{ flex: 1 }}>{error}</span>
-          <button type="button" onClick={onRetry} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 11px', borderRadius: 8, border: '1px solid rgba(239,68,68,0.3)', background: '#fff', color: '#b91c1c', fontWeight: 600, fontSize: 12, cursor: 'pointer' }}>
+          <button type="button" onClick={onRetry} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 11px', borderRadius: 8, border: '1px solid rgb(var(--alas-red-rgb) / 0.3)', background: '#fff', color: '#b91c1c', fontWeight: 600, fontSize: 12, cursor: 'pointer' }}>
             <RefreshCw style={{ width: 12, height: 12 }} /> Reintentar
           </button>
         </motion.div>
@@ -48,7 +48,7 @@ export default function AdminDirectoryView({
                 </div>
 
                 {/* Estado */}
-                <div role="group" aria-label="Filtrar por estado" style={{ display: 'inline-flex', padding: 3, borderRadius: 10, background: 'rgba(11,95,141,0.06)', border: `1px solid ${C.border}` }}>
+                <div role="group" aria-label="Filtrar por estado" style={{ display: 'inline-flex', padding: 3, borderRadius: 10, background: 'rgb(var(--alas-blue-rgb) / 0.06)', border: `1px solid ${C.border}` }}>
                   {[
                     { id: null, label: 'Todos' },
                     { id: 'activos', label: 'Activos' },
@@ -59,7 +59,7 @@ export default function AdminDirectoryView({
                     return (
                       <button type="button" key={label}
                         onClick={() => id === null ? toggleEst(null) : toggleEst(id)}
-                        style={{ position: 'relative', padding: '6px 12px', borderRadius: 8, border: 'none', background: on ? '#fff' : 'transparent', color: on ? C.brand : C.text3, fontSize: 12, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', boxShadow: on ? '0 1px 4px rgba(15,23,42,0.1)' : 'none', transition: 'all 150ms ease' }}>
+                        style={{ position: 'relative', padding: '6px 12px', borderRadius: 8, border: 'none', background: on ? '#fff' : 'transparent', color: on ? C.brand : C.text3, fontSize: 12, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', boxShadow: on ? '0 1px 4px rgb(var(--alas-ink-rgb) / 0.1)' : 'none', transition: 'all 150ms ease' }}>
                         {label}
                       </button>
                     )
@@ -71,11 +71,11 @@ export default function AdminDirectoryView({
               {/* Filtro por rol: control unido y centrado con todas las opciones */}
               <div style={{ display: 'flex', justifyContent: 'center', padding: '12px 16px', borderTop: `1px solid ${C.border}` }}>
                 <div role="group" aria-label="Filtrar por rol"
-                  style={{ display: 'inline-flex', alignItems: 'stretch', padding: 4, borderRadius: 13, background: 'rgba(11,95,141,0.05)', border: `1px solid ${C.border}`, boxShadow: 'inset 0 1px 2px rgba(11,95,141,0.06)', flexWrap: 'wrap', justifyContent: 'center', maxWidth: '100%' }}>
+                  style={{ display: 'inline-flex', alignItems: 'stretch', padding: 4, borderRadius: 13, background: 'rgb(var(--alas-blue-rgb) / 0.05)', border: `1px solid ${C.border}`, boxShadow: 'inset 0 1px 2px rgb(var(--alas-blue-rgb) / 0.06)', flexWrap: 'wrap', justifyContent: 'center', maxWidth: '100%' }}>
                   <button type="button" onClick={() => setFRol(null)}
-                    style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 7, height: 34, padding: '0 14px', borderRadius: 9, border: 'none', background: fRol === null ? '#fff' : 'transparent', color: fRol === null ? C.brand : C.text3, fontSize: 12, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer', boxShadow: fRol === null ? '0 1px 4px rgba(15,23,42,0.12)' : 'none', transition: 'all 160ms ease' }}>
+                    style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 7, height: 34, padding: '0 14px', borderRadius: 9, border: 'none', background: fRol === null ? '#fff' : 'transparent', color: fRol === null ? C.brand : C.text3, fontSize: 12, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer', boxShadow: fRol === null ? '0 1px 4px rgb(var(--alas-ink-rgb) / 0.12)' : 'none', transition: 'all 160ms ease' }}>
                     Todos
-                    <span style={{ minWidth: 20, height: 20, padding: '0 6px', borderRadius: 99, display: 'inline-grid', placeItems: 'center', background: fRol === null ? C.brand : 'rgba(11,95,141,0.08)', color: fRol === null ? '#fff' : C.text3, fontSize: 11, fontWeight: 700 }}>{users.length}</span>
+                    <span style={{ minWidth: 20, height: 20, padding: '0 6px', borderRadius: 99, display: 'inline-grid', placeItems: 'center', background: fRol === null ? C.brand : 'rgb(var(--alas-blue-rgb) / 0.08)', color: fRol === null ? '#fff' : C.text3, fontSize: 11, fontWeight: 700 }}>{users.length}</span>
                   </button>
 
                   {ROLES.map(r => {
@@ -172,7 +172,7 @@ export default function AdminDirectoryView({
                                 <RolePill role={u.role} />
                                 <StatusPill status={st} />
                               </div>
-                              <div style={{ marginTop: 'auto', padding: '9px 16px 9px 20px', borderTop: `1px solid ${C.border}`, background: 'rgba(11,95,141,0.02)', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6 }}>
+                              <div style={{ marginTop: 'auto', padding: '9px 16px 9px 20px', borderTop: `1px solid ${C.border}`, background: 'rgb(var(--alas-blue-rgb) / 0.02)', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6 }}>
                                 {!isReadOnly && (
                                   <div style={{ display: 'flex', alignItems: 'center', gap: 0, flexShrink: 0 }}>
                                     <IconBtn title="Módulos y permisos" onClick={() => onPermissions(u)} icon={ShieldCheck} disabled={busy} />
@@ -218,13 +218,13 @@ export default function AdminDirectoryView({
                   return (
                     <div key={m.id} className="admin-card-in" style={{ '--i': Math.min(i, 6) }}>
                       <div className="admin-module-card" style={{
-                        border: `1px solid ${m.is_active ? 'rgba(11,95,141,0.2)' : C.border}`,
-                        borderRadius: 12, padding: 12, background: m.is_active ? 'rgba(11,95,141,0.04)' : '#fafafa',
+                        border: `1px solid ${m.is_active ? 'rgb(var(--alas-blue-rgb) / 0.2)' : C.border}`,
+                        borderRadius: 12, padding: 12, background: m.is_active ? 'rgb(var(--alas-blue-rgb) / 0.04)' : '#fafafa',
                         display: 'flex', flexDirection: 'column', gap: 8, opacity: busy ? 0.55 : (m.is_active ? 1 : 0.78),
                         transition: 'transform .18s ease, border-color .18s, background-color .18s, opacity .18s',
                       }}>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                        <div style={{ width: 30, height: 30, borderRadius: 9, background: m.is_active ? C.brandLight : '#f1f5f9', border: `1px solid ${m.is_active ? 'rgba(11,95,141,0.15)' : C.border}`, display: 'grid', placeItems: 'center' }}>
+                        <div style={{ width: 30, height: 30, borderRadius: 9, background: m.is_active ? C.brandLight : '#f1f5f9', border: `1px solid ${m.is_active ? 'rgb(var(--alas-blue-rgb) / 0.15)' : C.border}`, display: 'grid', placeItems: 'center' }}>
                           <Icon style={{ width: 15, height: 15, color: m.is_active ? C.brand : C.text4 }} />
                         </div>
                         {!isReadOnly && (

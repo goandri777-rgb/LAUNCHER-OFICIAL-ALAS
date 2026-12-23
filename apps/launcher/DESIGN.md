@@ -132,6 +132,11 @@ Una paleta de un solo azul con sus tonos, tinta azul pizarra para el texto y dos
 - **Verde señal** (#10b981): solo el punto de estado activo (rol, conexión).
 - **Rojo alerta** (#dc2626): errores y la acción de salir en el celular.
 
+### Cómo se escriben
+Los colores de la marca y de señal salen de los tokens de `src/index.css`, nunca escritos a mano: `var(--brand)` para el Azul ALAS sólido y `rgb(var(--alas-blue-rgb) / 0.16)` para sus transparencias. Hay tokens para blue, navy, sky, cyan, ink, rose, slate, red, green, amber y mist. En el Panel de administración, la paleta `C` (`AdminPanel.styles.js`) ya apunta a esos tokens.
+
+Excepciones, porque ahí `var()` no funciona: los atributos de SVG (`stopColor`, `fill`, `stroke`) y los colores que anima framer-motion. Esos llevan el valor escrito.
+
 ### Named Rules
 **La Regla del Azul Único.** Hay un solo color de marca. Cualquier énfasis nuevo se resuelve con un tono de Azul ALAS o con peso tipográfico, nunca sumando un segundo color de acento.
 

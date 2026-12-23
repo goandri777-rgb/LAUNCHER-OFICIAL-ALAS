@@ -9,9 +9,9 @@ import { useAuth } from '../lib/AuthContext'
 const EASE = [0.16, 1, 0.3, 1]
 const MIN = 4
 const T = {
-  brand: '#0B5F8D', brandDark: '#08486A',
-  border: 'rgba(226,232,240,0.9)', borderFocus: 'rgba(11,95,141,0.40)',
-  text1: '#0f172a', text2: '#334155', text3: '#64748b', danger: '#dc2626', ok: '#059669',
+  brand: 'var(--brand)', brandDark: '#08486A',
+  border: 'rgba(226,232,240,0.9)', borderFocus: 'rgb(var(--alas-blue-rgb) / 0.40)',
+  text1: 'rgb(var(--alas-ink-rgb))', text2: '#334155', text3: 'rgb(var(--alas-slate-rgb))', danger: '#dc2626', ok: '#059669',
 }
 
 export default function ChangePasswordModal() {
@@ -81,7 +81,7 @@ function Dialog({ forced, username, onClose, onSubmit, onSignOut }) {
       transition={{ duration: reduce ? 0 : 0.2 }}
       style={{
         position: 'fixed', inset: 0, zIndex: 9000, display: 'grid', placeItems: 'center', padding: 16,
-        background: 'rgba(15,23,42,0.42)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)',
+        background: 'rgb(var(--alas-ink-rgb) / 0.42)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)',
       }}
     >
       <motion.form
@@ -94,7 +94,7 @@ function Dialog({ forced, username, onClose, onSubmit, onSignOut }) {
         style={{
           width: '100%', maxWidth: 400, boxSizing: 'border-box', position: 'relative',
           background: '#fff', borderRadius: 18, padding: '24px 22px 20px',
-          boxShadow: '0 24px 60px rgba(15,23,42,0.22), 0 0 0 1px rgba(15,23,42,0.04)',
+          boxShadow: '0 24px 60px rgb(var(--alas-ink-rgb) / 0.22), 0 0 0 1px rgb(var(--alas-ink-rgb) / 0.04)',
           fontFamily: '"Inter", system-ui, sans-serif', color: T.text1,
         }}
       >
@@ -148,7 +148,7 @@ function Dialog({ forced, username, onClose, onSubmit, onSignOut }) {
                 <li key={r.text} style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12, color: r.ok ? T.ok : T.text3 }}>
                   <span aria-hidden style={{
                     width: 14, height: 14, borderRadius: 7, display: 'grid', placeItems: 'center',
-                    background: r.ok ? 'rgba(5,150,105,0.12)' : 'rgba(100,116,139,0.12)',
+                    background: r.ok ? 'rgba(5,150,105,0.12)' : 'rgb(var(--alas-slate-rgb) / 0.12)',
                   }}>
                     {r.ok ? <Check style={{ width: 10, height: 10 }} /> : <i style={{ width: 4, height: 4, borderRadius: 2, background: 'currentColor' }} />}
                   </span>
@@ -204,7 +204,7 @@ function Field({ label, value, onChange, show, inputRef, autoComplete }) {
           width: '100%', boxSizing: 'border-box', borderRadius: 11, padding: '10px 12px',
           border: `1px solid ${focused ? T.borderFocus : T.border}`, background: '#fff',
           fontSize: 13.5, color: T.text1, outline: 'none', fontFamily: 'inherit',
-          boxShadow: focused ? '0 0 0 3px rgba(11,95,141,0.08)' : 'none',
+          boxShadow: focused ? '0 0 0 3px rgb(var(--alas-blue-rgb) / 0.08)' : 'none',
           transition: 'border-color 150ms ease, box-shadow 150ms ease',
         }}
       />
@@ -214,7 +214,7 @@ function Field({ label, value, onChange, show, inputRef, autoComplete }) {
 
 const iconBtn = {
   position: 'absolute', top: 14, right: 14, width: 30, height: 30, borderRadius: 9, border: 0,
-  display: 'grid', placeItems: 'center', background: 'rgba(100,116,139,0.08)', color: T.text3, cursor: 'pointer',
+  display: 'grid', placeItems: 'center', background: 'rgb(var(--alas-slate-rgb) / 0.08)', color: T.text3, cursor: 'pointer',
 }
 const secondaryBtn = {
   flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6,

@@ -25,7 +25,7 @@ export function RolePill({ role }) {
 
 export function ActionPill({ action }) {
   return (
-    <span style={{ display: 'inline-block', padding: '2px 9px', borderRadius: 99, fontSize: 11, fontWeight: 500, background: C.brandLight, color: C.brand, border: '1px solid rgba(11,95,141,0.15)', whiteSpace: 'nowrap' }}>
+    <span style={{ display: 'inline-block', padding: '2px 9px', borderRadius: 99, fontSize: 11, fontWeight: 500, background: C.brandLight, color: C.brand, border: '1px solid rgb(var(--alas-blue-rgb) / 0.15)', whiteSpace: 'nowrap' }}>
       {action}
     </span>
   )
@@ -36,9 +36,9 @@ export function Card({ children, style, className }) {
   return (
     <div className={className} style={{
       background: 'rgba(255, 255, 255, 0.86)',
-      border: '1px solid rgba(11, 95, 141, 0.10)',
+      border: '1px solid rgb(var(--alas-blue-rgb) / 0.10)',
       borderRadius: 16,
-      boxShadow: '0 14px 34px -6px rgba(11, 95, 141, 0.12), 0 2px 8px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255,255,255,0.95)',
+      boxShadow: '0 14px 34px -6px rgb(var(--alas-blue-rgb) / 0.12), 0 2px 8px rgb(var(--alas-ink-rgb) / 0.04), inset 0 1px 0 rgba(255,255,255,0.95)',
       overflow: 'hidden',
       ...style,
     }}>
@@ -53,7 +53,7 @@ export function CardHeader({ title, right, sub }) {
       display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
       padding: '15px 20px 13px',
       borderBottom: `1px solid ${C.border}`,
-      background: 'rgba(11, 95, 141, 0.03)',
+      background: 'rgb(var(--alas-blue-rgb) / 0.03)',
     }}>
       <div style={{ minWidth: 0 }}>
         <span style={{ fontFamily: '"Sora",system-ui,sans-serif', fontWeight: 700, fontSize: 13, color: C.text1, letterSpacing: '-0.02em' }}>{title}</span>
@@ -93,7 +93,7 @@ export function Overlay({ children }) {
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
       transition={{ duration: 0.2, ease: EASE }}
-      style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'grid', placeItems: 'center', background: 'rgba(15, 23, 42, 0.46)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)', padding: 16, overflowY: 'auto', willChange: 'opacity' }}
+      style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'grid', placeItems: 'center', background: 'rgb(var(--alas-ink-rgb) / 0.46)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)', padding: 16, overflowY: 'auto', willChange: 'opacity' }}
     >
       <motion.div
         role="dialog" aria-modal="true"
@@ -106,7 +106,7 @@ export function Overlay({ children }) {
 
 export function ModalCard({ children, width = 440 }) {
   return (
-    <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(160deg, #ffffff 0%, #f7fafc 60%, #eef4f9 100%)', border: '1px solid rgba(11, 95, 141, 0.14)', borderRadius: 24, width: '100%', maxWidth: width, boxShadow: '0 30px 90px -10px rgba(11, 95, 141, 0.28), 0 12px 30px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255,255,255,1)', fontFamily: '"Inter",system-ui,sans-serif' }}>
+    <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(160deg, #ffffff 0%, #f7fafc 60%, #eef4f9 100%)', border: '1px solid rgb(var(--alas-blue-rgb) / 0.14)', borderRadius: 24, width: '100%', maxWidth: width, boxShadow: '0 30px 90px -10px rgb(var(--alas-blue-rgb) / 0.28), 0 12px 30px rgb(var(--alas-ink-rgb) / 0.12), inset 0 1px 0 rgba(255,255,255,1)', fontFamily: '"Inter",system-ui,sans-serif' }}>
       {/* línea de acento superior */}
       <span style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 3, background: `linear-gradient(90deg, ${C.brand}, #3b9bd8, ${C.brand})`, opacity: 0.9 }} />
       {children}
@@ -116,10 +116,10 @@ export function ModalCard({ children, width = 440 }) {
 
 export function ModalHead({ title, sub, onClose, icon: Icon }) {
   return (
-    <div style={{ position: 'relative', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, padding: '24px 26px 18px', borderBottom: `1px solid ${C.border}`, background: 'linear-gradient(180deg, rgba(11, 95, 141, 0.06), rgba(11, 95, 141, 0))' }}>
+    <div style={{ position: 'relative', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, padding: '24px 26px 18px', borderBottom: `1px solid ${C.border}`, background: 'linear-gradient(180deg, rgb(var(--alas-blue-rgb) / 0.06), rgb(var(--alas-blue-rgb) / 0))' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
         {Icon && (
-          <div style={{ width: 38, height: 38, borderRadius: 11, flexShrink: 0, display: 'grid', placeItems: 'center', background: `linear-gradient(135deg, ${C.brand}, ${C.brandDark})`, boxShadow: '0 4px 12px rgba(11, 95, 141, 0.28)' }}>
+          <div style={{ width: 38, height: 38, borderRadius: 11, flexShrink: 0, display: 'grid', placeItems: 'center', background: `linear-gradient(135deg, ${C.brand}, ${C.brandDark})`, boxShadow: '0 4px 12px rgb(var(--alas-blue-rgb) / 0.28)' }}>
             <Icon style={{ width: 18, height: 18, color: '#fff' }} />
           </div>
         )}
@@ -130,7 +130,7 @@ export function ModalHead({ title, sub, onClose, icon: Icon }) {
       </div>
       <motion.button type="button" onClick={onClose} aria-label="Cerrar" data-tip="Cerrar"
         whileHover={{ scale: 1.08, rotate: 90, backgroundColor: 'rgba(239, 68, 68, 0.1)', color: '#dc2626', borderColor: 'rgba(239, 68, 68, 0.3)' }} whileTap={{ scale: 0.9 }} transition={SPRING}
-        style={{ background: 'rgba(11, 95, 141, 0.05)', border: `1px solid ${C.border}`, cursor: 'pointer', color: C.text3, width: 34, height: 34, borderRadius: 10, flexShrink: 0, display: 'grid', placeItems: 'center' }}
+        style={{ background: 'rgba(11, 95, 141, 0.05)', border: `1px solid ${C.border}`, cursor: 'pointer', color: '#64748b' /* literal: framer anima este color al pasar el mouse */, width: 34, height: 34, borderRadius: 10, flexShrink: 0, display: 'grid', placeItems: 'center' }}
       >
         <X style={{ width: 16, height: 16 }} />
       </motion.button>
@@ -158,7 +158,7 @@ export function Input({ type = 'text', value, onChange, onBlur, placeholder, mon
   return (
     <input type={type} value={value} placeholder={placeholder} onChange={e => onChange(e.target.value)}
       onFocus={() => setFocused(true)} onBlur={e => { setFocused(false); onBlur?.(e.target.value) }}
-      style={{ width: '100%', borderRadius: 10, background: '#ffffff', border: `1px solid ${invalid ? 'rgba(239,68,68,0.55)' : (focused ? C.borderFocus : C.border)}`, padding: '10px 12px', fontSize: 13, color: C.text1, outline: 'none', fontFamily: mono ? '"JetBrains Mono","Fira Code",monospace' : '"Inter",system-ui,sans-serif', boxSizing: 'border-box', transition: 'border-color 200ms ease, box-shadow 200ms ease', boxShadow: focused ? '0 0 0 3px rgba(11, 95, 141, 0.15)' : 'none' }}
+      style={{ width: '100%', borderRadius: 10, background: '#ffffff', border: `1px solid ${invalid ? 'rgb(var(--alas-red-rgb) / 0.55)' : (focused ? C.borderFocus : C.border)}`, padding: '10px 12px', fontSize: 13, color: C.text1, outline: 'none', fontFamily: mono ? '"JetBrains Mono","Fira Code",monospace' : '"Inter",system-ui,sans-serif', boxSizing: 'border-box', transition: 'border-color 200ms ease, box-shadow 200ms ease', boxShadow: focused ? '0 0 0 3px rgb(var(--alas-blue-rgb) / 0.15)' : 'none' }}
     />
   )
 }
@@ -188,7 +188,7 @@ export function GhostBtn({ onClick, children, disabled }) {
 export function ErrorNote({ children }) {
   if (!children) return null
   return (
-    <p role="alert" style={{ color: C.red, fontSize: 12, margin: 0, padding: '8px 12px', background: '#fff1f2', borderRadius: 8, border: '1px solid rgba(239,68,68,0.2)' }}>
+    <p role="alert" style={{ color: C.red, fontSize: 12, margin: 0, padding: '8px 12px', background: '#fff1f2', borderRadius: 8, border: '1px solid rgb(var(--alas-red-rgb) / 0.2)' }}>
       {children}
     </p>
   )
@@ -232,7 +232,7 @@ export function Avatar({ user, size = 32, radius = 10 }) {
       display: 'grid', placeItems: 'center',
       background: blocked ? 'linear-gradient(135deg,#f87171,#dc2626)' : `linear-gradient(135deg,${C.brand},${C.brandDark})`,
       color: '#fff', fontFamily: '"Sora",system-ui', fontWeight: 800,
-      fontSize: Math.round(size * 0.38), boxShadow: '0 2px 6px rgba(11,95,141,0.28)',
+      fontSize: Math.round(size * 0.38), boxShadow: '0 2px 6px rgb(var(--alas-blue-rgb) / 0.28)',
     }}>{initials}</div>
   )
 }

@@ -155,7 +155,7 @@ export default function AdminPanel() {
           background: 'rgba(255, 255, 255, 0.72)',
           backdropFilter: 'blur(14px) saturate(1.2)', WebkitBackdropFilter: 'blur(14px) saturate(1.2)',
           borderBottom: `1px solid ${C.border}`,
-          boxShadow: '0 6px 24px rgba(11, 95, 141, 0.08)',
+          boxShadow: '0 6px 24px rgb(var(--alas-blue-rgb) / 0.08)',
           display: 'grid', gridTemplateColumns: 'auto 1fr auto',
           alignItems: 'center', gap: 16,
           padding: '10px 28px',
@@ -163,9 +163,9 @@ export default function AdminPanel() {
         }}
       >
         <Link to="/" aria-label="Volver al launcher"
-          style={{ display: 'grid', placeItems: 'center', width: 34, height: 34, borderRadius: 10, background: 'rgba(11, 95, 141, 0.05)', border: `1px solid ${C.border}`, color: C.text3, textDecoration: 'none', flexShrink: 0, boxShadow: '0 1px 3px rgba(0,0,0,0.03)', transition: 'all 150ms ease' }}
+          style={{ display: 'grid', placeItems: 'center', width: 34, height: 34, borderRadius: 10, background: 'rgb(var(--alas-blue-rgb) / 0.05)', border: `1px solid ${C.border}`, color: C.text3, textDecoration: 'none', flexShrink: 0, boxShadow: '0 1px 3px rgba(0,0,0,0.03)', transition: 'all 150ms ease' }}
           onMouseEnter={e => { e.currentTarget.style.borderColor = C.borderHov; e.currentTarget.style.color = C.brand; e.currentTarget.style.background = C.brandLight }}
-          onMouseLeave={e => { e.currentTarget.style.borderColor = C.border; e.currentTarget.style.color = C.text3; e.currentTarget.style.background = 'rgba(11, 95, 141, 0.05)' }}
+          onMouseLeave={e => { e.currentTarget.style.borderColor = C.border; e.currentTarget.style.color = C.text3; e.currentTarget.style.background = 'rgb(var(--alas-blue-rgb) / 0.05)' }}
         >
           <ArrowLeft style={{ width: 15, height: 15 }} />
         </Link>
@@ -183,7 +183,7 @@ export default function AdminPanel() {
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, minWidth: 150 }}>
           {isReadOnly ? (
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 14px', borderRadius: 99, background: 'rgba(245,158,11,0.10)', border: '1px solid rgba(245,158,11,0.28)', color: '#b45309', fontSize: 11, fontWeight: 700, letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 14px', borderRadius: 99, background: 'rgb(var(--alas-amber-rgb) / 0.10)', border: '1px solid rgb(var(--alas-amber-rgb) / 0.28)', color: '#b45309', fontSize: 11, fontWeight: 700, letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
               SOLO LECTURA
             </span>
           ) : (
@@ -194,12 +194,12 @@ export default function AdminPanel() {
 
       {/* ── Content ────────────────────────────────────────────────────────── */}
       <div className="admin-content" style={{ position: 'relative', zIndex: 1, flex: 1, padding: '24px 28px', display: 'flex', flexDirection: 'column', gap: 20 }}>
-        <div role="tablist" aria-label="Secciones del panel" style={{ display: 'inline-flex', alignSelf: 'flex-start', padding: 4, borderRadius: 12, background: 'rgba(255,255,255,0.78)', border: `1px solid ${C.border}`, boxShadow: '0 6px 18px rgba(11,95,141,0.08)' }}>
+        <div role="tablist" aria-label="Secciones del panel" style={{ display: 'inline-flex', alignSelf: 'flex-start', padding: 4, borderRadius: 12, background: 'rgba(255,255,255,0.78)', border: `1px solid ${C.border}`, boxShadow: '0 6px 18px rgb(var(--alas-blue-rgb) / 0.08)' }}>
           {[{ id: 'usuarios', label: 'Usuarios', icon: Users }, { id: 'conexiones', label: 'Conexiones', icon: Activity }].map(({ id, label, icon: Icon }) => {
             const on = vista === id
             return (
               <button type="button" role="tab" key={id} aria-selected={on} onClick={() => setVista(id)}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 7, height: 34, padding: '0 16px', borderRadius: 9, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 600, fontFamily: 'inherit', background: on ? `linear-gradient(135deg,${C.brand},${C.brandDark})` : 'transparent', color: on ? '#fff' : C.text3, boxShadow: on ? '0 4px 12px rgba(11,95,141,0.25)' : 'none', transition: 'all 160ms ease' }}>
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 7, height: 34, padding: '0 16px', borderRadius: 9, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 600, fontFamily: 'inherit', background: on ? `linear-gradient(135deg,${C.brand},${C.brandDark})` : 'transparent', color: on ? '#fff' : C.text3, boxShadow: on ? '0 4px 12px rgb(var(--alas-blue-rgb) / 0.25)' : 'none', transition: 'all 160ms ease' }}>
                 <Icon style={{ width: 14, height: 14 }} />{label}
               </button>
             )
@@ -236,7 +236,7 @@ export default function AdminPanel() {
           <motion.div role={toast.type === 'error' ? 'alert' : 'status'}
             initial={{ opacity: 0, y: 16, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12, scale: 0.95 }}
             transition={{ duration: 0.22, ease: EASE }}
-            style={{ position: 'fixed', bottom: 24, left: '50%', transform: 'translateX(-50%)', background: C.surface, border: `1px solid ${toast.type === 'error' ? 'rgba(239,68,68,0.3)' : C.border}`, borderRadius: 12, padding: '9px 20px', fontSize: 13, fontWeight: 500, color: toast.type === 'error' ? '#b91c1c' : C.text1, boxShadow: '0 8px 24px rgba(15,23,42,0.12)', fontFamily: '"Inter",system-ui,sans-serif', zIndex: 9999, maxWidth: 'min(520px, calc(100vw - 32px))', display: 'flex', alignItems: 'center', gap: 8 }}
+            style={{ position: 'fixed', bottom: 24, left: '50%', transform: 'translateX(-50%)', background: C.surface, border: `1px solid ${toast.type === 'error' ? 'rgb(var(--alas-red-rgb) / 0.3)' : C.border}`, borderRadius: 12, padding: '9px 20px', fontSize: 13, fontWeight: 500, color: toast.type === 'error' ? '#b91c1c' : C.text1, boxShadow: '0 8px 24px rgb(var(--alas-ink-rgb) / 0.12)', fontFamily: '"Inter",system-ui,sans-serif', zIndex: 9999, maxWidth: 'min(520px, calc(100vw - 32px))', display: 'flex', alignItems: 'center', gap: 8 }}
           >
             {toast.type === 'error'
               ? <AlertTriangle style={{ width: 14, height: 14, color: C.red, flexShrink: 0 }} />

@@ -26,7 +26,7 @@ const POLL_MS = 60000
 const STATUS = [
   { value: 'trabajando', label: 'Trabajando', color: '#34d399' },
   { value: 'en-pruebas', label: 'En pruebas', color: '#fbbf24' },
-  { value: 'pausado', label: 'Pausado', color: '#94a3b8' },
+  { value: 'pausado', label: 'Pausado', color: 'rgb(var(--alas-mist-rgb))' },
 ]
 
 const statusData = (value) => STATUS.find((status) => status.value === value) || STATUS[0]

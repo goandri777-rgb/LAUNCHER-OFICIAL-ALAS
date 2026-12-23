@@ -13,14 +13,14 @@ const ONLINE_MS = 5 * 60 * 1000
 const REFRESH_MS = 30 * 1000
 
 const ESTADOS = {
-  online: { label: 'Conectado', bg: 'rgba(16,185,129,0.07)', fg: '#0f766e', border: 'rgba(16,185,129,0.22)', dot: '#10b981' },
-  open:   { label: 'Sesión abierta, sin señal', bg: 'rgba(11,95,141,0.06)', fg: '#0b5f8d', border: 'rgba(11,95,141,0.18)', dot: '#60a5fa' },
-  closed: { label: 'Sin sesión', bg: 'rgba(148,163,184,0.08)', fg: '#475569', border: 'rgba(148,163,184,0.22)', dot: '#94a3b8' },
-  never:  { label: 'Nunca entró al sistema nuevo', bg: 'rgba(245,158,11,0.09)', fg: '#b45309', border: 'rgba(245,158,11,0.28)', dot: '#f59e0b' },
+  online: { label: 'Conectado', bg: 'rgb(var(--alas-green-rgb) / 0.07)', fg: '#0f766e', border: 'rgb(var(--alas-green-rgb) / 0.22)', dot: 'rgb(var(--alas-green-rgb))' },
+  open:   { label: 'Sesión abierta, sin señal', bg: 'rgb(var(--alas-blue-rgb) / 0.06)', fg: 'var(--brand)', border: 'rgb(var(--alas-blue-rgb) / 0.18)', dot: '#60a5fa' },
+  closed: { label: 'Sin sesión', bg: 'rgb(var(--alas-mist-rgb) / 0.08)', fg: '#475569', border: 'rgb(var(--alas-mist-rgb) / 0.22)', dot: 'rgb(var(--alas-mist-rgb))' },
+  never:  { label: 'Nunca entró al sistema nuevo', bg: 'rgb(var(--alas-amber-rgb) / 0.09)', fg: '#b45309', border: 'rgb(var(--alas-amber-rgb) / 0.28)', dot: 'rgb(var(--alas-amber-rgb))' },
 }
 const VERSION = {
-  ok:  { label: 'Al día', fg: '#0f766e', bg: 'rgba(16,185,129,0.07)', border: 'rgba(16,185,129,0.22)' },
-  old: { label: 'Desactualizado', fg: '#b45309', bg: 'rgba(245,158,11,0.09)', border: 'rgba(245,158,11,0.28)' },
+  ok:  { label: 'Al día', fg: '#0f766e', bg: 'rgb(var(--alas-green-rgb) / 0.07)', border: 'rgb(var(--alas-green-rgb) / 0.22)' },
+  old: { label: 'Desactualizado', fg: '#b45309', bg: 'rgb(var(--alas-amber-rgb) / 0.09)', border: 'rgb(var(--alas-amber-rgb) / 0.28)' },
 }
 
 function Pill({ s, dot = true }) {
@@ -120,13 +120,13 @@ export default function AdminConnectionsView({ isReadOnly, currentUserId, notify
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: EASE }} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {res?.needs_migration && (
-        <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 16px', borderRadius: 12, background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.3)', color: '#92400e', fontSize: 12.5 }}>
+        <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 16px', borderRadius: 12, background: 'rgb(var(--alas-amber-rgb) / 0.08)', border: '1px solid rgb(var(--alas-amber-rgb) / 0.3)', color: '#92400e', fontSize: 12.5 }}>
           <AlertTriangle style={{ width: 15, height: 15, flexShrink: 0 }} />
           Falta activar Conexiones en la base: por ahora se ve quién entró y quién nunca entró, pero no la versión ni la última señal.
         </div>
       )}
       {error && (
-        <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 16px', borderRadius: 12, background: '#fff1f2', border: '1px solid rgba(239,68,68,0.25)', color: '#b91c1c', fontSize: 12.5 }}>
+        <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 16px', borderRadius: 12, background: '#fff1f2', border: '1px solid rgb(var(--alas-red-rgb) / 0.25)', color: '#b91c1c', fontSize: 12.5 }}>
           <AlertTriangle style={{ width: 15, height: 15, flexShrink: 0 }} /> {error}
         </div>
       )}
@@ -144,14 +144,14 @@ export default function AdminConnectionsView({ isReadOnly, currentUserId, notify
               </button>
             )}
           </div>
-          <div role="group" aria-label="Filtrar" style={{ display: 'inline-flex', flexWrap: 'wrap', padding: 3, borderRadius: 10, background: 'rgba(11,95,141,0.06)', border: `1px solid ${C.border}` }}>
+          <div role="group" aria-label="Filtrar" style={{ display: 'inline-flex', flexWrap: 'wrap', padding: 3, borderRadius: 10, background: 'rgb(var(--alas-blue-rgb) / 0.06)', border: `1px solid ${C.border}` }}>
             {chips.map(ch => {
               const on = filtro === ch.id
               return (
                 <button type="button" key={ch.label} onClick={() => setFiltro(ch.id)} aria-pressed={on}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 30, padding: '0 11px', borderRadius: 8, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 600, fontFamily: 'inherit', background: on ? '#fff' : 'transparent', color: on ? C.brand : C.text3, boxShadow: on ? '0 1px 4px rgba(11,95,141,0.16)' : 'none', transition: 'all 150ms ease' }}>
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 30, padding: '0 11px', borderRadius: 8, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 600, fontFamily: 'inherit', background: on ? '#fff' : 'transparent', color: on ? C.brand : C.text3, boxShadow: on ? '0 1px 4px rgb(var(--alas-blue-rgb) / 0.16)' : 'none', transition: 'all 150ms ease' }}>
                   {ch.label}
-                  <span style={{ fontSize: 11, fontWeight: 700, fontVariantNumeric: 'tabular-nums', padding: '1px 6px', borderRadius: 99, background: on ? C.brandLight : 'rgba(148,163,184,0.16)', color: on ? C.brand : C.text3 }}>{ch.n}</span>
+                  <span style={{ fontSize: 11, fontWeight: 700, fontVariantNumeric: 'tabular-nums', padding: '1px 6px', borderRadius: 99, background: on ? C.brandLight : 'rgb(var(--alas-mist-rgb) / 0.16)', color: on ? C.brand : C.text3 }}>{ch.n}</span>
                 </button>
               )
             })}
@@ -200,7 +200,7 @@ export default function AdminConnectionsView({ isReadOnly, currentUserId, notify
                   <td style={{ padding: '10px 8px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       {u.version ? <Pill s={VERSION[u.version]} dot={false} />
-                        : u.sinAviso ? <Pill s={{ label: 'Versión anterior', fg: '#b45309', bg: 'rgba(245,158,11,0.09)', border: 'rgba(245,158,11,0.28)' }} dot={false} />
+                        : u.sinAviso ? <Pill s={{ label: 'Versión anterior', fg: '#b45309', bg: 'rgb(var(--alas-amber-rgb) / 0.09)', border: 'rgb(var(--alas-amber-rgb) / 0.28)' }} dot={false} />
                         : <span style={{ color: C.text4 }}>—</span>}
                       {u.sinAviso && <span data-tip="Su launcher es anterior a Conexiones: no recibe la orden. Pedile que apriete Ctrl + F5 una vez." style={{ fontSize: 11, fontWeight: 600, color: '#b45309', whiteSpace: 'nowrap' }}>pedile Ctrl + F5</span>}
                       {u.pendiente && <span data-tip="En su pantalla aparece 'Actualizando el sistema' con 15 s de aviso, en su próximo aviso (máx. 2 min)" style={{ fontSize: 11, fontWeight: 600, color: C.brand, whiteSpace: 'nowrap' }}>actualización en camino</span>}
