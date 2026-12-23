@@ -7,7 +7,7 @@ import AuthScene from '../components/AuthScene'
 const EASE = [0.16, 1, 0.3, 1]
 
 // ── Pantalla de carga ─────────────────────────────────────────────────────
-function Splash() {
+export function Splash() {
   return (
     <div className="h-full grid place-items-center">
       <motion.div

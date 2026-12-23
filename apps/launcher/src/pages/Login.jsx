@@ -10,13 +10,13 @@ const DEMO_MODE = false
 const EASE = [0.16, 1, 0.3, 1]
 
 const T = {
-  brand:       '#0B5F8D',
+  brand:       'var(--brand)',
   brandDark:   '#08486A',
   border:      'rgba(226,232,240,0.9)',
-  borderFocus: 'rgba(11,95,141,0.40)',
-  text1:       '#0f172a',
+  borderFocus: 'rgb(var(--alas-blue-rgb) / 0.40)',
+  text1:       'rgb(var(--alas-ink-rgb))',
   text2:       '#334155',
-  text3:       '#64748b',
+  text3:       'rgb(var(--alas-slate-rgb))',
   surface:     '#ffffff',
   danger:      '#dc2626',
 }
@@ -326,7 +326,7 @@ export default function Login() {
                 </div>
                 <div>
                   <p className="acct-name">Agregar cuenta</p>
-                  <span className="acct-role" style={{ background: 'transparent', color: '#94a3b8' }}>Otro usuario</span>
+                  <span className="acct-role" style={{ background: 'transparent', color: 'rgb(var(--alas-mist-rgb))' }}>Otro usuario</span>
                 </div>
               </AccountTile>
             </motion.div>
@@ -420,7 +420,7 @@ export default function Login() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                 <div style={{
                   padding: '12px 14px', borderRadius: 12,
-                  background: '#eff6ff', border: '1px solid rgba(11,95,141,0.15)',
+                  background: '#eff6ff', border: '1px solid rgb(var(--alas-blue-rgb) / 0.15)',
                   fontSize: 12.5, color: T.brand, lineHeight: 1.5,
                 }}>
                   <strong>Modo demo activo.</strong> No se requiere contraseña.
@@ -515,7 +515,7 @@ function LoginField({ icon: Icon, type, placeholder, value, onChange, autoFocus 
       <Icon style={{
         position: 'absolute', left: 15, top: '50%', transform: 'translateY(-50%)',
         width: 17, height: 17,
-        color: focused ? T.brand : '#94a3b8',
+        color: focused ? T.brand : 'rgb(var(--alas-mist-rgb))',
         transition: 'color 150ms ease',
         pointerEvents: 'none',
       }} />
@@ -536,7 +536,7 @@ function LoginField({ icon: Icon, type, placeholder, value, onChange, autoFocus 
           border: `1px solid ${focused ? T.borderFocus : T.border}`,
           background: focused ? T.surface : '#f8fafc', fontSize: 15, color: T.text1,
           outline: 'none', fontFamily: '"Inter", system-ui, sans-serif',
-          boxShadow: focused ? '0 0 0 4px rgba(20,120,184,0.12)' : 'none',
+          boxShadow: focused ? '0 0 0 4px rgb(var(--alas-sky-rgb) / 0.12)' : 'none',
           transition: 'border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease',
         }}
       />

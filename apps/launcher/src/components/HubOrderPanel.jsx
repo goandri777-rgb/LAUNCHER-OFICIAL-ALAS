@@ -132,10 +132,10 @@ export default function HubOrderPanel({ modules, onSave, onClose }) {
                 >
                   {/* Número */}
                   <span style={{
-                    width: 18, height: 18, borderRadius: 6, flexShrink: 0,
+                    width: 20, height: 20, borderRadius: 6, flexShrink: 0,
                     background: 'rgba(11,95,141,0.08)', color: T.brand,
-                    fontSize: 9.5, fontWeight: 800,
-                    fontFamily: '"JetBrains Mono", monospace',
+                    fontSize: 11, fontWeight: 800,
+                    fontFamily: '"Inter", system-ui, sans-serif', fontVariantNumeric: 'tabular-nums',
                     display: 'grid', placeItems: 'center',
                   }}>
                     {i + 1}
@@ -162,7 +162,7 @@ export default function HubOrderPanel({ modules, onSave, onClose }) {
                     </p>
                     {badge && (
                       <p style={{
-                        margin: '2px 0 0', fontSize: 9.5, fontWeight: 600,
+                        margin: '2px 0 0', fontSize: 11, fontWeight: 600,
                         color: badge.color, fontFamily: '"Inter", sans-serif',
                       }}>
                         {badge.label}

@@ -4,7 +4,8 @@
  * Es el MISMO loader que el launcher muestra en la pestaña mientras abre un
  * módulo (ModuleLoader en apps/launcher/src/pages/Launcher.jsx, clases
  * .launcher-module-loader y .alas-ring-loader en src/index.css): mismo fondo,
- * mismo hub de 136 px, mismos textos y tiempos. Así el relevo launcher → módulo
+ * mismo anillo de 184 px con disco de 130, mismos textos y tiempos. Es el
+ * loader de inicio del launcher (index.html, #alas-boot) a escala. Así el relevo launcher → módulo
  * no se nota: lo que aparece debajo es idéntico a lo que se va.
  *
  * Fuente única: apps/launcher/public/alas-loader.css. Cada módulo lleva su copia
@@ -58,6 +59,8 @@
   animation: alas-loader-inline-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) 0.25s both;
 }
 
+.alas-loader.is-inline .alas-loader-ring { margin: 0; transform: scale(0.76); }
+
 @keyframes alas-loader-inline-in {
   from { opacity: 0; transform: translateY(6px) scale(0.96); }
 }
@@ -71,15 +74,25 @@
   will-change: transform, opacity;
 }
 
-/* Hub blanco con el logo, pista tenue y arco que gira mientras respira. */
+/* El mismo loader del inicio del launcher, a escala: disco blanco con el
+   logo, luz tenue detrás, pista que se dibuja al entrar y estela que gira. */
 .alas-loader-ring {
   position: relative;
   display: grid;
   flex: none;
-  width: 136px;
-  height: 136px;
-  margin: 0 0 14px;
+  width: 184px;
+  height: 184px;
+  margin: 0 0 8px;
   place-items: center;
+}
+
+/* Luz celeste muy tenue detrás del disco. */
+.alas-loader-halo {
+  position: absolute;
+  inset: -30px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle closest-side, rgba(86, 172, 240, 0.2), rgba(86, 172, 240, 0.07) 62%, rgba(86, 172, 240, 0));
 }
 
 .alas-loader-ring > svg {
@@ -93,52 +106,65 @@
   fill: none;
 }
 
+/* Pista: una vuelta desde arriba al entrar (pathLength 100). */
 .alas-loader-track {
-  stroke: rgba(11, 95, 141, 0.09);
+  stroke: rgba(11, 95, 141, 0.12);
   stroke-width: 1.5;
-}
-
-.alas-loader-arc {
-  transform-box: view-box;
-  transform-origin: 68px 68px;
-  animation: alas-loader-spin 0.95s linear infinite;
-}
-
-.alas-loader-arc circle {
-  stroke: #0B5F8D;
-  stroke-width: 2.5;
-  stroke-linecap: round;
   stroke-dasharray: 100;
-  stroke-dashoffset: 40;
-  animation: alas-loader-breathe 0.75s ease-in-out infinite alternate;
+  stroke-dashoffset: 0;
 }
 
+/* Estela: aro de 3 px recortado de un degradé cónico, con la punta encendida.
+   Gira entera (solo transform) atada al reloj de pared, igual en el launcher
+   y en el módulo: el relevo no se nota. */
+.alas-loader-arc {
+  position: absolute;
+  inset: 15px;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: alas-loader-spin 1.25s linear infinite;
+  will-change: transform;
+}
+
+.alas-loader-comet {
+  position: absolute;
+  inset: -1.5px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, rgba(37, 128, 212, 0) 0deg, rgba(37, 128, 212, 0) 130deg, rgba(37, 128, 212, 0.38) 270deg, #0B5F8D 358deg, rgba(11, 95, 141, 0) 360deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.6px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.6px));
+}
+
+.alas-loader-head {
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  min-height: 0;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: #0B5F8D;
+  box-shadow: 0 0 0 3px rgba(37, 128, 212, 0.16), 0 0 14px 2px rgba(37, 128, 212, 0.55);
+}
+
+/* Disco con el mismo acabado que el centro de la rueda del launcher. */
 .alas-loader-hub {
   position: relative;
   display: grid;
-  width: 104px;
-  height: 104px;
+  width: 130px;
+  height: 130px;
   place-items: center;
-  background: linear-gradient(145deg, #ffffff 0%, #f4f8ff 100%);
-  border: 1px solid rgba(203, 213, 225, 0.75);
+  background: linear-gradient(160deg, #ffffff, #eef4fb);
+  border: 1px solid rgba(255, 255, 255, 0.9);
   border-radius: 50%;
-  box-shadow: 0 12px 30px rgba(12, 44, 60, 0.08);
-}
-
-.alas-loader-hub::before {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: 55%;
-  height: 1px;
-  content: '';
-  background: linear-gradient(to right, transparent, #fff, transparent);
-  transform: translateX(-50%);
+  box-shadow: 0 16px 42px -15px rgba(30, 42, 71, 0.34), 0 4px 18px rgba(11, 95, 141, 0.07), inset 0 2px 0 #fff;
 }
 
 .alas-loader-hub img {
+  position: relative;
   display: block;
-  width: 64px;
+  width: 80px;
   max-width: none;
   height: auto;
   margin: 0;
@@ -147,10 +173,40 @@
   pointer-events: none;
 }
 
+/* Destello blanco que cruza el disco, como en el inicio y en la rueda. */
+.alas-loader-shine {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.alas-loader-shine > i {
+  position: absolute;
+  top: -60%;
+  left: 0;
+  display: block;
+  width: 50%;
+  height: 220%;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.75) 50%, rgba(255, 255, 255, 0) 100%);
+  opacity: 0;
+  transform: translateX(-160%) rotate(25deg);
+  animation: alas-loader-sheen 2.8s ease-in-out 0.9s infinite;
+}
+
+/* Entrada, igual que el loader de inicio: la luz aparece, la pista se dibuja
+   y la estela se enciende cuando la pista ya dio la vuelta. */
+.alas-loader.is-intro .alas-loader-halo { animation: alas-loader-fade 1s ease-out 0.25s both; }
+.alas-loader.is-intro .alas-loader-track { animation: alas-loader-draw 1.05s cubic-bezier(0.65, 0, 0.35, 1) 0.16s both; }
+.alas-loader.is-intro .alas-loader-arc { animation: alas-loader-spin 1.25s linear infinite, alas-loader-fade 0.55s ease-out 0.78s both; }
+.alas-loader.is-intro .alas-loader-hub img { animation: alas-loader-logo 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.2s both; }
+
 .alas-loader-alert {
   display: block;
-  width: 30px;
-  height: 30px;
+  width: 38px;
+  height: 38px;
   color: #c2414c;
   fill: none;
   stroke: currentColor;
@@ -165,29 +221,35 @@
   to { transform: rotate(360deg); }
 }
 
-@keyframes alas-loader-breathe {
-  from { stroke-dashoffset: 40; }
-  to { stroke-dashoffset: 82; }
+@keyframes alas-loader-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes alas-loader-draw { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@keyframes alas-loader-logo { from { opacity: 0; transform: translateY(6px) scale(0.94); } to { opacity: 1; transform: none; } }
+@keyframes alas-loader-sheen {
+  0%        { opacity: 0; transform: translateX(-160%) rotate(25deg); }
+  12%       { opacity: 1; }
+  34%, 100% { opacity: 0; transform: translateX(270%) rotate(25deg); }
 }
 
 .alas-loader-title {
   display: block;
   margin: 0;
-  color: inherit;
-  font-size: 15px;
-  font-weight: 650;
-  line-height: 1.5;
+  color: #0B3E6E;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
 }
 
 .alas-loader-msg {
   display: block;
   max-width: 420px;
-  min-height: 18px;
-  margin: 0;
-  color: #5b7688;
-  font-size: 12.5px;
-  font-weight: 400;
+  min-height: 20px;
+  margin: 2px 0 0;
+  color: #46637A;
+  font-size: 13px;
+  font-weight: 500;
   line-height: 1.5;
+  font-variant-numeric: tabular-nums;
 }
 
 .alas-loader-title:empty { display: none; }
@@ -232,7 +294,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .alas-loader-arc { animation-duration: 2.4s; }
-  .alas-loader-arc circle { animation: none; }
+  /* !important para ganarle a la regla de cada módulo que apaga todas las animaciones:
+     el que espera tiene que ver que sigue cargando. */
+  .alas-loader-arc { animation: alas-loader-spin 2.4s linear infinite !important; }
+  .alas-loader.is-intro .alas-loader-halo,
+  .alas-loader.is-intro .alas-loader-track,
+  .alas-loader.is-intro .alas-loader-hub img { animation: none; }
+  .alas-loader-shine { display: none; }
   .alas-loader-btn { transition: none; }
 }

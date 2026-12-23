@@ -1,14 +1,16 @@
 import { useEffect, useState, useCallback, useRef, useDeferredValue } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import gsap from 'gsap'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ArrowLeft, UserPlus, AlertTriangle, Users, Activity } from 'lucide-react'
 import { adminApi } from '../lib/adminApi'
 import { useAuth } from '../lib/AuthContext'
-import { C, EASE, ROLES, normText } from './AdminPanel.styles'
+import { C, EASE, ROLES, normText, sinWaapi } from './AdminPanel.styles'
 import { PrimaryBtn } from './admin/AdminUi'
 import { WaveBottom, WaveTop } from '../components/LauncherWaves'
 import AdminDirectoryView from './admin/AdminDirectoryView'
 import AdminConnectionsView from './admin/AdminConnectionsView'
+import { Numero, useCascada, useEntradaPanel } from './admin/AdminEntrada'
 import {
   PermissionsModal, EditModuleModal, CreateUserModal, EditUserModal,
   DeleteUserModal, ResetPasswordModal,
@@ -40,6 +42,29 @@ export default function AdminPanel() {
 
   const [toast, setToast] = useState(null) // { msg, type: 'ok' | 'error' }
   const toastTimer = useRef(null)
+
+  const raizRef = useRef(null)
+  useEntradaPanel(raizRef)
+  useCascada(raizRef)
+
+  // Volver al launcher: el panel se retira (contenido hacia abajo, fondo que se
+  // apaga) y recién entonces cambia la ruta; la portada arma su propia entrada.
+  const navigate = useNavigate()
+  const volviendoRef = useRef(false)
+  const volver = (e) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    e.preventDefault()
+    const raiz = raizRef.current
+    if (volviendoRef.current) return
+    volviendoRef.current = true
+    if (!raiz || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { navigate('/'); return }
+    raiz.style.pointerEvents = 'none'
+    const q = gsap.utils.selector(raiz)
+    gsap.timeline({ defaults: { duration: 0.3, ease: 'power2.in', overwrite: 'auto' }, onComplete: () => navigate('/') })
+      .to(q('.admin-header'), { autoAlpha: 0, y: -10 }, 0)
+      .to(q('.admin-content'), { autoAlpha: 0, y: 10 }, 0)
+      .to(q('.admin-backdrop'), { autoAlpha: 0, duration: 0.36, ease: 'power1.in' }, 0)
+  }
 
   const notify = (msg, type = 'ok') => {
     clearTimeout(toastTimer.current)
@@ -131,11 +156,10 @@ export default function AdminPanel() {
   }
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -5, transition: { duration: 0.18, ease: [0.4, 0, 1, 1] } }}
-      transition={{ duration: 0.24, ease: EASE }}
+    // La entrada la arma GSAP (useEntradaPanel + useCascada): el contenedor no
+    // se desvanece entero, así el fondo celeste nunca queda en blanco.
+    <div
+      ref={raizRef}
       style={{ position: 'relative', minHeight: '100%', display: 'flex', flexDirection: 'column', fontFamily: '"Inter",system-ui,sans-serif', color: C.text1, isolation: 'isolate' }}
     >
       {/* Mismo fondo que la portada del launcher: celeste claro, la aérea del
@@ -147,25 +171,23 @@ export default function AdminPanel() {
       </div>
 
       {/* ── Header ─────────────────────────────────────────────────────────── */}
-      <motion.header
-        initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.24, ease: EASE }}
+      <header
         className="admin-header"
         style={{
           background: 'rgba(255, 255, 255, 0.72)',
           backdropFilter: 'blur(14px) saturate(1.2)', WebkitBackdropFilter: 'blur(14px) saturate(1.2)',
           borderBottom: `1px solid ${C.border}`,
-          boxShadow: '0 6px 24px rgba(11, 95, 141, 0.08)',
+          boxShadow: '0 6px 24px rgb(var(--alas-blue-rgb) / 0.08)',
           display: 'grid', gridTemplateColumns: 'auto 1fr auto',
           alignItems: 'center', gap: 16,
           padding: '10px 28px',
           position: 'sticky', top: 0, zIndex: 20,
         }}
       >
-        <Link to="/" aria-label="Volver al launcher"
-          style={{ display: 'grid', placeItems: 'center', width: 34, height: 34, borderRadius: 10, background: 'rgba(11, 95, 141, 0.05)', border: `1px solid ${C.border}`, color: C.text3, textDecoration: 'none', flexShrink: 0, boxShadow: '0 1px 3px rgba(0,0,0,0.03)', transition: 'all 150ms ease' }}
+        <Link to="/" onClick={volver} aria-label="Volver al launcher"
+          style={{ display: 'grid', placeItems: 'center', width: 34, height: 34, borderRadius: 10, background: 'rgb(var(--alas-blue-rgb) / 0.05)', border: `1px solid ${C.border}`, color: C.text3, textDecoration: 'none', flexShrink: 0, boxShadow: '0 1px 3px rgba(0,0,0,0.03)', transition: 'all 150ms ease' }}
           onMouseEnter={e => { e.currentTarget.style.borderColor = C.borderHov; e.currentTarget.style.color = C.brand; e.currentTarget.style.background = C.brandLight }}
-          onMouseLeave={e => { e.currentTarget.style.borderColor = C.border; e.currentTarget.style.color = C.text3; e.currentTarget.style.background = 'rgba(11, 95, 141, 0.05)' }}
+          onMouseLeave={e => { e.currentTarget.style.borderColor = C.border; e.currentTarget.style.color = C.text3; e.currentTarget.style.background = 'rgb(var(--alas-blue-rgb) / 0.05)' }}
         >
           <ArrowLeft style={{ width: 15, height: 15 }} />
         </Link>
@@ -174,8 +196,8 @@ export default function AdminPanel() {
           <h1 style={{ fontFamily: '"Sora",system-ui,sans-serif', fontWeight: 800, fontSize: 15, color: C.text1, letterSpacing: '-0.03em', margin: 0 }}>
             Panel de administración
           </h1>
-          <p style={{ fontSize: 10.5, color: C.text4, margin: '1px 0 0', fontFamily: '"JetBrains Mono",monospace' }}>
-            {users.length} USUARIOS // {modules.length} MODULOS
+          <p style={{ fontSize: 11, fontWeight: 500, color: C.text4, margin: '1px 0 0', fontVariantNumeric: 'tabular-nums' }}>
+            <Numero value={users.length} /> {users.length === 1 ? 'usuario' : 'usuarios'} · <Numero value={modules.length} /> {modules.length === 1 ? 'módulo' : 'módulos'}
           </p>
         </div>
 
@@ -183,23 +205,23 @@ export default function AdminPanel() {
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, minWidth: 150 }}>
           {isReadOnly ? (
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 14px', borderRadius: 99, background: 'rgba(245,158,11,0.10)', border: '1px solid rgba(245,158,11,0.28)', color: '#b45309', fontSize: 11, fontWeight: 600, fontFamily: '"JetBrains Mono",monospace', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 14px', borderRadius: 99, background: 'rgb(var(--alas-amber-rgb) / 0.10)', border: '1px solid rgb(var(--alas-amber-rgb) / 0.28)', color: '#b45309', fontSize: 11, fontWeight: 700, letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
               SOLO LECTURA
             </span>
           ) : (
             <PrimaryBtn onClick={() => setShowCreate(true)} icon={UserPlus}>Nuevo usuario</PrimaryBtn>
           )}
         </div>
-      </motion.header>
+      </header>
 
       {/* ── Content ────────────────────────────────────────────────────────── */}
       <div className="admin-content" style={{ position: 'relative', zIndex: 1, flex: 1, padding: '24px 28px', display: 'flex', flexDirection: 'column', gap: 20 }}>
-        <div role="tablist" aria-label="Secciones del panel" style={{ display: 'inline-flex', alignSelf: 'flex-start', padding: 4, borderRadius: 12, background: 'rgba(255,255,255,0.78)', border: `1px solid ${C.border}`, boxShadow: '0 6px 18px rgba(11,95,141,0.08)' }}>
+        <div role="tablist" aria-label="Secciones del panel" data-entra="arriba" style={{ display: 'inline-flex', alignSelf: 'flex-start', padding: 4, borderRadius: 12, background: 'rgba(255,255,255,0.78)', border: `1px solid ${C.border}`, boxShadow: '0 6px 18px rgb(var(--alas-blue-rgb) / 0.08)' }}>
           {[{ id: 'usuarios', label: 'Usuarios', icon: Users }, { id: 'conexiones', label: 'Conexiones', icon: Activity }].map(({ id, label, icon: Icon }) => {
             const on = vista === id
             return (
               <button type="button" role="tab" key={id} aria-selected={on} onClick={() => setVista(id)}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 7, height: 34, padding: '0 16px', borderRadius: 9, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 600, fontFamily: 'inherit', background: on ? `linear-gradient(135deg,${C.brand},${C.brandDark})` : 'transparent', color: on ? '#fff' : C.text3, boxShadow: on ? '0 4px 12px rgba(11,95,141,0.25)' : 'none', transition: 'all 160ms ease' }}>
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 7, height: 34, padding: '0 16px', borderRadius: 9, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 600, fontFamily: 'inherit', background: on ? `linear-gradient(135deg,${C.brand},${C.brandDark})` : 'transparent', color: on ? '#fff' : C.text3, boxShadow: on ? '0 4px 12px rgb(var(--alas-blue-rgb) / 0.25)' : 'none', transition: 'all 160ms ease' }}>
                 <Icon style={{ width: 14, height: 14 }} />{label}
               </button>
             )
@@ -234,9 +256,9 @@ export default function AdminPanel() {
       <AnimatePresence>
         {toast && (
           <motion.div role={toast.type === 'error' ? 'alert' : 'status'}
-            initial={{ opacity: 0, y: 16, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12, scale: 0.95 }}
+            initial={{ opacity: 0, y: 16, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12, scale: 0.95 }} onUpdate={sinWaapi}
             transition={{ duration: 0.22, ease: EASE }}
-            style={{ position: 'fixed', bottom: 24, left: '50%', transform: 'translateX(-50%)', background: C.surface, border: `1px solid ${toast.type === 'error' ? 'rgba(239,68,68,0.3)' : C.border}`, borderRadius: 12, padding: '9px 20px', fontSize: 13, fontWeight: 500, color: toast.type === 'error' ? '#b91c1c' : C.text1, boxShadow: '0 8px 24px rgba(15,23,42,0.12)', fontFamily: '"Inter",system-ui,sans-serif', zIndex: 9999, maxWidth: 'min(520px, calc(100vw - 32px))', display: 'flex', alignItems: 'center', gap: 8 }}
+            style={{ position: 'fixed', bottom: 24, left: '50%', transform: 'translateX(-50%)', background: C.surface, border: `1px solid ${toast.type === 'error' ? 'rgb(var(--alas-red-rgb) / 0.3)' : C.border}`, borderRadius: 12, padding: '9px 20px', fontSize: 13, fontWeight: 500, color: toast.type === 'error' ? '#b91c1c' : C.text1, boxShadow: '0 8px 24px rgb(var(--alas-ink-rgb) / 0.12)', fontFamily: '"Inter",system-ui,sans-serif', zIndex: 9999, maxWidth: 'min(520px, calc(100vw - 32px))', display: 'flex', alignItems: 'center', gap: 8 }}
           >
             {toast.type === 'error'
               ? <AlertTriangle style={{ width: 14, height: 14, color: C.red, flexShrink: 0 }} />
@@ -245,6 +267,6 @@ export default function AdminPanel() {
           </motion.div>
         )}
       </AnimatePresence>
-    </motion.div>
+    </div>
   )
 }

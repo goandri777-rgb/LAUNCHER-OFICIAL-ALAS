@@ -28,6 +28,8 @@ build/
 *.sqlite3
 uploads/
 **/clientes.json
+*.ndjson.gz
+RESPALDOS-OTIF/
 
 # Logs y basura
 *.log

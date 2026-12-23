@@ -3,7 +3,7 @@ import { motion } from 'framer-motion'
 import { AlertTriangle, Check, Clock, KeyRound, Pencil, Search, ShieldCheck, Trash2, UserCog, UserPlus } from 'lucide-react'
 import { adminApi } from '../../lib/adminApi'
 import { getModuleIcon } from '../../data/icons'
-import { C, EASE, SPRING, ROLES, normalizeUsernameInput } from '../AdminPanel.styles'
+import { C, EASE, SPRING, ROLES, normalizeUsernameInput, sinWaapi } from '../AdminPanel.styles'
 import { Overlay, ModalCard, ModalHead, ModalBody, Field, Input, PrimaryBtn, GhostBtn, ErrorNote, RolePill, StatusPill, Avatar } from './AdminUi'
 
 const MIN_PASSWORD = 4
@@ -30,7 +30,7 @@ function ModalActions({ busy, onClose, label, busyLabel, icon: Icon, danger }) {
       {danger ? (
         <motion.button type="button" onClick={label.onClick} disabled={busy}
           whileHover={busy ? {} : { scale: 1.03, y: -2 }} whileTap={busy ? {} : { scale: 0.96 }} transition={SPRING}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '11px 22px', borderRadius: 12, background: busy ? 'rgba(239,68,68,0.35)' : 'linear-gradient(135deg,#ef4444,#dc2626)', border: 'none', color: '#fff', fontSize: 13.5, fontWeight: 600, fontFamily: '"JetBrains Mono",monospace', cursor: busy ? 'not-allowed' : 'pointer', boxShadow: busy ? 'none' : '0 4px 16px rgba(239,68,68,0.28)', letterSpacing: '-0.01em' }}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '11px 22px', borderRadius: 12, background: busy ? 'rgb(var(--alas-red-rgb) / 0.35)' : 'linear-gradient(135deg,rgb(var(--alas-red-rgb)),#dc2626)', border: 'none', color: '#fff', fontSize: 13.5, fontWeight: 700, cursor: busy ? 'not-allowed' : 'pointer', boxShadow: busy ? 'none' : '0 4px 16px rgb(var(--alas-red-rgb) / 0.28)', letterSpacing: '-0.01em' }}
         ><Trash2 style={{ width: 14, height: 14 }} />{busy ? busyLabel : label.text}</motion.button>
       ) : (
         <PrimaryBtn onClick={label.onClick} disabled={busy} icon={Icon}>{busy ? busyLabel : label.text}</PrimaryBtn>
@@ -104,7 +104,7 @@ export function PermissionsModal({ user, modules, onClose, notify }) {
           {!loading && !loadError && visibleModules.length > 0 && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               {/* Resumen: cuántos módulos tiene habilitados */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 99, background: C.brandLight, border: '1px solid rgba(11,95,141,0.18)', whiteSpace: 'nowrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 10px', borderRadius: 99, background: C.brandLight, border: '1px solid rgb(var(--alas-blue-rgb) / 0.18)', whiteSpace: 'nowrap' }}>
                 <span style={{ width: 6, height: 6, borderRadius: 99, background: C.brand }} />
                 <span style={{ fontSize: 11.5, fontWeight: 600, color: C.brand }}>
                   {visibleModules.filter(isOn).length} de {visibleModules.length} habilitados
@@ -124,7 +124,7 @@ export function PermissionsModal({ user, modules, onClose, notify }) {
           {loading ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '4px 0' }}>
               {[0, 1, 2, 3].map(i => (
-                <div key={i} style={{ height: 56, borderRadius: 12, background: 'linear-gradient(90deg, rgba(11,95,141,0.05) 25%, rgba(11,95,141,0.11) 37%, rgba(11,95,141,0.05) 63%)', animation: `alas-skel 1.2s ease-in-out infinite`, animationDelay: `${i * 0.08}s` }} />
+                <div key={i} style={{ height: 56, borderRadius: 12, background: 'linear-gradient(90deg, rgb(var(--alas-blue-rgb) / 0.05) 25%, rgb(var(--alas-blue-rgb) / 0.11) 37%, rgb(var(--alas-blue-rgb) / 0.05) 63%)', animation: `alas-skel 1.2s ease-in-out infinite`, animationDelay: `${i * 0.08}s` }} />
               ))}
             </div>
           ) : loadError ? (
@@ -155,13 +155,11 @@ export function PermissionsModal({ user, modules, onClose, notify }) {
                     onClick={() => !locked && !busy && toggle(m)}
                     style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 13, padding: '12px 14px', borderRadius: 13,
                       background: on ? 'linear-gradient(180deg, #f4f9ff, #edf5fc)' : '#ffffff',
-                      border: `1px solid ${on ? 'rgba(11,95,141,0.28)' : C.border}`,
-                      boxShadow: on ? '0 2px 8px rgba(11,95,141,0.08)' : '0 1px 2px rgba(15,23,42,0.03)',
+                      border: `1px solid ${on ? 'rgb(var(--alas-blue-rgb) / 0.28)' : C.border}`,
+                      boxShadow: on ? '0 2px 8px rgb(var(--alas-blue-rgb) / 0.08)' : '0 1px 2px rgb(var(--alas-ink-rgb) / 0.03)',
                       cursor: locked ? 'default' : busy ? 'wait' : 'pointer', transition: 'background 180ms ease, border-color 180ms ease, box-shadow 180ms ease',
                       fontFamily: '"Inter",system-ui,sans-serif', opacity: busy ? 0.55 : 1, textAlign: 'left' }}
                   >
-                    {/* barra lateral de estado */}
-                    <span style={{ position: 'absolute', left: 0, top: 10, bottom: 10, width: 3, borderRadius: 3, background: on ? C.brand : 'transparent', transition: 'background 180ms ease' }} />
                     <div style={{ width: 38, height: 38, borderRadius: 10, background: on ? `linear-gradient(135deg, ${C.brand}, ${C.brandDark})` : '#f4f7fa', border: `1px solid ${on ? 'transparent' : C.border}`, display: 'grid', placeItems: 'center', flexShrink: 0, transition: 'background 200ms ease, border-color 200ms ease' }}>
                       <Icon style={{ width: 16, height: 16, color: on ? '#fff' : C.text4 }} />
                     </div>
@@ -171,7 +169,7 @@ export function PermissionsModal({ user, modules, onClose, notify }) {
                         {locked ? 'Acceso fijado por el rol' : on ? 'Acceso habilitado' : 'Sin acceso'}
                       </div>
                     </div>
-                    <span style={{ width: 44, height: 24, borderRadius: 99, background: on ? C.brand : 'rgba(148,163,184,0.35)', position: 'relative', flexShrink: 0, transition: 'background 220ms ease', display: 'block', boxShadow: on ? 'inset 0 1px 3px rgba(0,0,0,0.15)' : 'inset 0 1px 2px rgba(0,0,0,0.08)' }}>
+                    <span style={{ width: 44, height: 24, borderRadius: 99, background: on ? C.brand : 'rgb(var(--alas-mist-rgb) / 0.35)', position: 'relative', flexShrink: 0, transition: 'background 220ms ease', display: 'block', boxShadow: on ? 'inset 0 1px 3px rgba(0,0,0,0.15)' : 'inset 0 1px 2px rgba(0,0,0,0.08)' }}>
                       <span style={{ position: 'absolute', top: 3, left: on ? 23 : 3, width: 18, height: 18, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 4px rgba(0,0,0,0.22)', transition: 'left 240ms cubic-bezier(0.16,1,0.3,1)', display: 'block' }} />
                     </span>
                   </motion.button>
@@ -179,11 +177,11 @@ export function PermissionsModal({ user, modules, onClose, notify }) {
                     const sel = userScopes[def.scope] || def.values
                     return (
                       <motion.div key={def.scope}
-                        initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: EASE }}
-                        style={{ marginLeft: 22, padding: '10px 12px', borderRadius: 11, background: '#f8fbfe', border: `1px dashed rgba(11,95,141,0.25)` }}>
+                        initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} onUpdate={sinWaapi} transition={{ duration: 0.22, ease: EASE }}
+                        style={{ marginLeft: 22, padding: '10px 12px', borderRadius: 11, background: '#f8fbfe', border: `1px dashed rgb(var(--alas-blue-rgb) / 0.25)` }}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
                           <span style={{ fontSize: 11.5, fontWeight: 600, color: C.text2 }}>Almacenes que puede usar</span>
-                          <span style={{ fontSize: 10.5, fontWeight: 600, color: sel.length === def.values.length ? C.brand : '#b45309' }}>
+                          <span style={{ fontSize: 11, fontWeight: 600, color: sel.length === def.values.length ? C.brand : '#b45309' }}>
                             {sel.length === def.values.length ? 'Todos' : `${sel.length} de ${def.values.length}`}
                           </span>
                         </div>
@@ -195,12 +193,12 @@ export function PermissionsModal({ user, modules, onClose, notify }) {
                               <button type="button" key={v} role="checkbox" aria-checked={checked}
                                 onClick={() => toggleScopeValue(def, v)} disabled={!!savingScope}
                                 style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '6px 11px 6px 8px', borderRadius: 9,
-                                  background: checked ? '#ffffff' : 'transparent', border: `1px solid ${checked ? 'rgba(11,95,141,0.35)' : C.border}`,
-                                  boxShadow: checked ? '0 1px 3px rgba(11,95,141,0.10)' : 'none',
+                                  background: checked ? '#ffffff' : 'transparent', border: `1px solid ${checked ? 'rgb(var(--alas-blue-rgb) / 0.35)' : C.border}`,
+                                  boxShadow: checked ? '0 1px 3px rgb(var(--alas-blue-rgb) / 0.10)' : 'none',
                                   color: checked ? C.text1 : C.text4, fontSize: 12, fontWeight: checked ? 600 : 500, fontFamily: 'inherit',
                                   cursor: savingScope ? 'wait' : 'pointer', opacity: vBusy ? 0.55 : 1, transition: 'all 160ms ease' }}>
                                 <span style={{ width: 15, height: 15, borderRadius: 4, display: 'grid', placeItems: 'center', flexShrink: 0,
-                                  background: checked ? C.brand : '#fff', border: `1.5px solid ${checked ? C.brand : 'rgba(148,163,184,0.7)'}`, transition: 'all 160ms ease' }}>
+                                  background: checked ? C.brand : '#fff', border: `1.5px solid ${checked ? C.brand : 'rgb(var(--alas-mist-rgb) / 0.7)'}`, transition: 'all 160ms ease' }}>
                                   {checked && <Check style={{ width: 11, height: 11, color: '#fff', strokeWidth: 3 }} />}
                                 </span>
                                 {v}
@@ -217,7 +215,7 @@ export function PermissionsModal({ user, modules, onClose, notify }) {
             </motion.div>
           )}
           {exclusiveModuleKey && !loading && !loadError && (
-            <p style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: C.text3, margin: 0, padding: '8px 12px', borderRadius: 9, background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.22)' }}>
+            <p style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: C.text3, margin: 0, padding: '8px 12px', borderRadius: 9, background: 'rgb(var(--alas-amber-rgb) / 0.08)', border: '1px solid rgb(var(--alas-amber-rgb) / 0.22)' }}>
               <Clock style={{ width: 13, height: 13, color: '#b45309', flexShrink: 0 }} />
               El rol {user.role} tiene acceso exclusivo a un módulo; el permiso lo fija el servidor.
             </p>
@@ -254,7 +252,7 @@ export function EditModuleModal({ module: mod, onClose, onSaved, notify }) {
         <ModalHead icon={Pencil} title="Editar módulo" sub={mod.name} onClose={onClose} />
         <ModalBody>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '12px 16px', borderRadius: 12, background: C.surfaceHov, border: `1px solid ${C.border}` }}>
-            <div style={{ width: 40, height: 40, borderRadius: 11, background: C.brandLight, border: '1px solid rgba(11,95,141,0.15)', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
+            <div style={{ width: 40, height: 40, borderRadius: 11, background: C.brandLight, border: '1px solid rgb(var(--alas-blue-rgb) / 0.15)', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
               <Icon style={{ width: 18, height: 18, color: C.brand }} />
             </div>
             <div style={{ minWidth: 0 }}>
@@ -412,7 +410,7 @@ export function DeleteUserModal({ user, onClose, onDeleted, notify }) {
         <ModalBody>
           <UserStrip user={user} />
 
-          <div style={{ display: 'flex', gap: 10, padding: '12px 14px', borderRadius: 10, background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.18)' }}>
+          <div style={{ display: 'flex', gap: 10, padding: '12px 14px', borderRadius: 10, background: 'rgb(var(--alas-red-rgb) / 0.06)', border: '1px solid rgb(var(--alas-red-rgb) / 0.18)' }}>
             <AlertTriangle style={{ width: 15, height: 15, color: C.red, flexShrink: 0, marginTop: 1 }} />
             <p style={{ fontSize: 12, color: '#b91c1c', margin: 0, lineHeight: 1.5 }}>
               Se eliminarán la cuenta, todos sus permisos y su acceso al sistema. Los registros de actividad se conservarán sin identificación de usuario.
@@ -450,7 +448,7 @@ export function ResetPasswordModal({ user, onClose, onDone, notify }) {
       <ModalCard width={420}>
         <ModalHead icon={KeyRound} title="Nueva contraseña" sub={user.full_name || user.username || user.email} onClose={onClose} />
         <ModalBody>
-          <div style={{ display: 'flex', gap: 10, padding: '10px 14px', borderRadius: 10, background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.28)' }}>
+          <div style={{ display: 'flex', gap: 10, padding: '10px 14px', borderRadius: 10, background: 'rgb(var(--alas-amber-rgb) / 0.08)', border: '1px solid rgb(var(--alas-amber-rgb) / 0.28)' }}>
             <Clock style={{ width: 15, height: 15, color: '#b45309', flexShrink: 0, marginTop: 1 }} />
             <p style={{ fontSize: 12, color: '#92400e', margin: 0, lineHeight: 1.5 }}>
               Al cambiarla se cierran las sesiones abiertas de este usuario.

@@ -7,40 +7,40 @@ export const EASE = [0.16, 1, 0.3, 1]
 export const SPRING = { type: 'spring', stiffness: 400, damping: 30, mass: 0.5 }
 
 export const C = {
-  brand: '#0B5F8D',
+  brand: 'var(--brand)',
   brandDark: '#08486a',
-  brandLight: 'rgba(11, 95, 141, 0.08)',
-  border: 'rgba(11, 95, 141, 0.12)',
-  borderHov: 'rgba(11, 95, 141, 0.32)',
-  borderFocus: 'rgba(11, 95, 141, 0.50)',
+  brandLight: 'rgb(var(--alas-blue-rgb) / 0.08)',
+  border: 'rgb(var(--alas-blue-rgb) / 0.12)',
+  borderHov: 'rgb(var(--alas-blue-rgb) / 0.32)',
+  borderFocus: 'rgb(var(--alas-blue-rgb) / 0.50)',
   bg: 'linear-gradient(135deg, #f8fafc 0%, #edf2f7 100%)',
   surface: 'rgba(255, 255, 255, 0.78)',
-  surfaceHov: 'rgba(11, 95, 141, 0.04)',
-  text1: '#0f172a',
+  surfaceHov: 'rgb(var(--alas-blue-rgb) / 0.04)',
+  text1: 'rgb(var(--alas-ink-rgb))',
   text2: '#334155',
-  text3: '#64748b',
-  text4: '#94a3b8',
-  green: '#10b981',
-  amber: '#f59e0b',
-  red: '#ef4444',
+  text3: 'rgb(var(--alas-slate-rgb))',
+  text4: 'rgb(var(--alas-slate-rgb))', // antes #94a3b8 (2.6:1): el texto secundario tiene que llegar a 4.5:1 sobre blanco
+  green: 'rgb(var(--alas-green-rgb))',
+  amber: 'rgb(var(--alas-amber-rgb))',
+  red: 'rgb(var(--alas-red-rgb))',
   glass: 'rgba(255, 255, 255, 0.86)',
 }
 
 export const statusMap = {
-  active: { bg: 'rgba(16, 185, 129, 0.06)', fg: '#0f766e', border: 'rgba(16, 185, 129, 0.2)', dot: '#10b981', label: 'Activo' },
-  blocked: { bg: 'rgba(239, 68, 68, 0.06)', fg: '#dc2626', border: 'rgba(239, 68, 68, 0.2)', dot: '#ef4444', label: 'Bloqueado' },
-  inactive: { bg: 'rgba(148, 163, 184, 0.06)', fg: '#475569', border: 'rgba(148, 163, 184, 0.2)', dot: '#94a3b8', label: 'Inactivo' },
+  active: { bg: 'rgb(var(--alas-green-rgb) / 0.06)', fg: '#0f766e', border: 'rgb(var(--alas-green-rgb) / 0.2)', dot: 'rgb(var(--alas-green-rgb))', label: 'Activo' },
+  blocked: { bg: 'rgb(var(--alas-red-rgb) / 0.06)', fg: '#dc2626', border: 'rgb(var(--alas-red-rgb) / 0.2)', dot: 'rgb(var(--alas-red-rgb))', label: 'Bloqueado' },
+  inactive: { bg: 'rgb(var(--alas-mist-rgb) / 0.06)', fg: '#475569', border: 'rgb(var(--alas-mist-rgb) / 0.2)', dot: 'rgb(var(--alas-mist-rgb))', label: 'Inactivo' },
 }
 
 export const roleMap = {
-  admin: { bg: 'rgba(11, 95, 141, 0.08)', fg: '#0b5f8d', border: 'rgba(11, 95, 141, 0.25)', label: 'Administrador' },
+  admin: { bg: 'rgb(var(--alas-blue-rgb) / 0.08)', fg: 'var(--brand)', border: 'rgb(var(--alas-blue-rgb) / 0.25)', label: 'Administrador' },
   supervisor: { bg: 'rgba(168, 85, 247, 0.08)', fg: '#7c3aed', border: 'rgba(168, 85, 247, 0.22)', label: 'Supervisor' },
   operador: { bg: 'rgba(71, 85, 105, 0.06)', fg: '#475569', border: 'rgba(71, 85, 105, 0.18)', label: 'Operador' },
   registro: { bg: 'rgba(13, 148, 136, 0.08)', fg: '#0d9488', border: 'rgba(13, 148, 136, 0.22)', label: 'Registro' },
-  calendario: { bg: 'rgba(20, 120, 184, 0.08)', fg: '#1478b8', border: 'rgba(20, 120, 184, 0.22)', label: 'Calendario' },
+  calendario: { bg: 'rgb(var(--alas-sky-rgb) / 0.08)', fg: 'rgb(var(--alas-sky-rgb))', border: 'rgb(var(--alas-sky-rgb) / 0.22)', label: 'Calendario' },
   acuses: { bg: 'rgba(37, 99, 235, 0.08)', fg: '#2563eb', border: 'rgba(37, 99, 235, 0.22)', label: 'Acuses' },
   'proveedor-bg': { bg: 'rgba(234, 88, 12, 0.08)', fg: '#c2410c', border: 'rgba(234, 88, 12, 0.22)', label: 'Proveedor BG' },
-  invitado: { bg: 'rgba(100, 116, 139, 0.06)', fg: '#64748b', border: 'rgba(100, 116, 139, 0.18)', label: 'Invitado' },
+  invitado: { bg: 'rgb(var(--alas-slate-rgb) / 0.06)', fg: 'rgb(var(--alas-slate-rgb))', border: 'rgb(var(--alas-slate-rgb) / 0.18)', label: 'Invitado' },
 }
 
 /** Limpia un nombre de usuario para mostrar/guardar (no se aplica al tipear). */
@@ -65,9 +65,16 @@ export function formatDate(value, withYear = true) {
   return d.toLocaleString('es-AR', {
     day: '2-digit', month: '2-digit',
     ...(withYear ? { year: '2-digit' } : {}),
-    hour: '2-digit', minute: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   })
 }
+
+// Framer Motion 11 anima la opacidad con el navegador (WAAPI) y, al terminar,
+// cancela esa animación un cuadro antes de escribir el valor final: el elemento
+// vuelve un instante a su opacidad inicial (0). Con la lista dibujándose ese
+// instante se alarga y todo el panel parpadea. Pasar un onUpdate obliga a
+// Framer a animar por su cuenta, sin ese hueco. Usar en las entradas del panel.
+export const sinWaapi = () => {}
 
 export function normalizeAction(raw) {
   if (!raw) return '—'

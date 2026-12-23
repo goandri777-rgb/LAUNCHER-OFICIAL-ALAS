@@ -4,7 +4,7 @@
   "description": "Portal de acceso logístico ALAS",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0B1929",
+  "background_color": "#e9eef6",
   "theme_color": "#0B5F8D",
   "icons": [
     {

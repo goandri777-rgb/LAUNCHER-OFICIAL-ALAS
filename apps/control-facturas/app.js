@@ -113,7 +113,7 @@
     }
     return out;
   }
-  var SCOPE = 'tot', pedView = 'almacen', fAlm = 'todos', fEt = 'todos';
+  var SCOPE = 'tot', fAlm = 'todos', fEt = 'todos';
   var dataOrigin = 'nube', updatedInfo = null, charts = {}, currentView = 'principal';
   var availableMonths = [];
   var virtualCurrent = false, virtualCurrentBase = null, virtualCurrentInfo = null;
@@ -269,21 +269,33 @@
       mi: mi, y: y, hasMonthData: hasMonthData, ytdDate: ytdDate, bd_tot: bd_tot, bd_el: bd_el, bd_rest: bd_rest, fact: fact, meta: meta, proyMes: proyMes, proyShape: proyShape, mesYoY: mesYoY, varYoY: varYoY, varDia: varDia, metaAnual: metaAnual, ytd: ytd, proyAnio: proyAnio, daysMonth: bm.days, fds: bm.fds, fer: bm.fer, lastCur: lb.val, lastDate: lb.date, prev: S.prev, label: S.label };
   }
   function pedResumen(sc) { var L = D.ped_lines; if (sc === 'fer') L = L.filter(function (l) { return l[0] === 'Ferretería'; }); else if (sc === 'hie') L = L.filter(function (l) { return l[0] === 'Hierros'; }); var total = 0, peso = 0, docs = {}; L.forEach(function (l) { total += l[7]; peso += l[6]; docs[l[9]] = 1; }); return { lineas: L.length, pedidos: Object.keys(docs).length, total: total, peso: peso }; }
-  function pedFiltered() { return D.ped_lines.filter(function (l) { return (fAlm === 'todos' || l[0] === fAlm) && (fEt === 'todos' || l[1] === fEt); }); }
+  // Filtros de Pedidos pendientes: almacén, etapa (el recorrido) y búsqueda.
+  // sin: 'et' para calcular el recorrido sin su propio filtro.
+  var fQ = '';
+  function pqNorm(s) { return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+  function pedFiltered(sin) {
+    var et = fEt.toLowerCase(), terms = fQ ? fQ.split(/\s+/) : [];
+    return D.ped_lines.filter(function (l) {
+      if (fAlm !== 'todos' && l[0] !== fAlm) return false;
+      if (sin !== 'et' && fEt !== 'todos' && String(l[1]).trim().toLowerCase() !== et) return false;
+      if (terms.length) {
+        // todas las palabras tienen que estar en un mismo dato (cliente, artículo, pedido, vendedor…)
+        var campos = [l[13], l[12], l[15], l[14], l[9], l[2], l[3], l[10]], ok = false;
+        for (var c = 0; c < campos.length && !ok; c++) {
+          var h = pqNorm(campos[c]); if (!h) continue;
+          ok = true; for (var i = 0; i < terms.length; i++) if (h.indexOf(terms[i]) < 0) { ok = false; break; }
+        }
+        if (!ok) return false;
+      }
+      return true;
+    });
+  }
   function grp(L, keyfn) { var o = {}; L.forEach(function (l) { var k = keyfn(l); if (k == null) return; (o[k] = o[k] || [0, 0, 0]); o[k][0] += l[7]; o[k][1] += l[6]; o[k][2]++; }); return o; }
   function arrSort(o) { return Object.keys(o).map(function (k) { return [k, o[k][0], o[k][1], o[k][2]]; }).sort(function (a, b) { return b[1] - a[1]; }); }
   var pesoLbl = ['0–50 kg', '50–200 kg', '200–500 kg', '500–1.000 kg', '1.000–5.000 kg', '+5.000 kg'];
   var pesoEdges = [0, 50, 200, 500, 1000, 5000, 1e12];
   function pesoBucket(pe) { var bi = pesoEdges.findIndex(function (e, i) { return pe >= e && pe < pesoEdges[i + 1]; }); return bi < 0 ? pesoLbl.length - 1 : bi; }
   var esExt = function (l) { return (l[3] || '').trim().toLowerCase() === 'venta normal'; };
-  var pedDef = {
-    almacen: { title: 'Distribución por almacén', cols: ['Almacén', 'Monto ₲', 'Peso (kg)', 'Líneas'], bar: false, rows: function (L) { return arrSort(grp(L, function (l) { return l[0]; })); } },
-    vext: { title: 'Top vendedores externos', cols: ['Vendedor externo', 'Monto ₲', 'Peso (kg)', 'Líneas'], bar: false, rows: function (L) { return arrSort(grp(L.filter(esExt), function (l) { return l[2]; })).slice(0, 15); } },
-    vint: { title: 'Vendedor interno / call center', cols: ['Vendedor interno', 'Monto ₲', 'Peso (kg)', 'Líneas'], bar: false, rows: function (L) { return arrSort(grp(L.filter(function (l) { return !esExt(l) && l[3] !== 'Sin asignar'; }), function (l) { return l[3]; })).slice(0, 15); } },
-    prod: { title: 'Producción / Importados', cols: ['Origen', 'Monto ₲', 'Peso (kg)', 'Líneas'], bar: false, rows: function (L) { return arrSort(grp(L, function (l) { return l[8]; })); } },
-    fecha: { title: 'Por fecha de entrega', cols: ['Fecha', 'Monto ₲', 'Peso (kg)', 'Líneas'], bar: true, rows: function (L) { var o = grp(L, function (l) { return l[4] || 'Sin fecha'; }); return Object.keys(o).map(function (k) { return [k, o[k][0], o[k][1], o[k][2]]; }).sort(function (a, b) { return a[0] < b[0] ? -1 : 1; }); } },
-    etapa: { title: 'Por etapa del pedido', cols: ['Etapa', 'Monto ₲', 'Peso (kg)', 'Líneas'], bar: false, rows: function (L) { return arrSort(grp(L, function (l) { return l[1]; })); } }
-  };
 
   /* ── PARSING del Excel SAP ── */
   var XALM = { LDAL: 'Ferretería', LDFA: 'Hierros', LDDV: 'Almacén LDDV', LFTD: 'Tienda Fábrica' };
@@ -357,7 +369,10 @@
     if (ps) {
       var prows = XLSX.utils.sheet_to_json(ps).filter(function (r) { return keyOf(r, 'Doc.vtas.') != null && keyOf(r, 'Doc.vtas.') !== ''; });
       var lines = [];
-      prows.forEach(function (r) { var doc = String(keyOf(r, 'Doc.vtas.')); var fe = asDate(keyOf(r, 'Fecha Entrega')), fes = fe ? fmtHoy(fe) : ''; var alm2 = PALM[keyOf(r, 'Almacén')] || 'Sin asignar'; var hh = hourOf(keyOf(r, 'Hora Creac. De Ped.')); var total = num(keyOf(r, 'Total')), peso = num(keyOf(r, 'Peso')); var vext = (keyOf(r, 'Nombre Ext') || 'Sin asignar').toString(); var vint = (keyOf(r, 'Nombre Int') || 'Sin asignar').toString(); var et = (keyOf(r, 'Etapa del pedido') || 'Sin etapa').toString().trim(); var mp = (keyOf(r, 'Material de produccion') || '').toString().trim().toUpperCase(); var prod = mp === 'ALAS' ? 'Producción Alas' : (mp === 'IMPORTADO' ? 'Importados' : 'Sin clasificar'); lines.push([alm2, et, vext, vint, fes, hh, peso, total, prod, doc]); });
+      prows.forEach(function (r) { var doc = String(keyOf(r, 'Doc.vtas.')); var fe = asDate(keyOf(r, 'Fecha Entrega')), fes = fe ? fmtHoy(fe) : ''; var alm2 = PALM[keyOf(r, 'Almacén')] || 'Sin asignar'; var hh = hourOf(keyOf(r, 'Hora Creac. De Ped.')); var total = num(keyOf(r, 'Total')), peso = num(keyOf(r, 'Peso')); var vext = (keyOf(r, 'Nombre Ext') || 'Sin asignar').toString(); var vint = (keyOf(r, 'Nombre Int') || 'Sin asignar').toString(); var et = (keyOf(r, 'Etapa del pedido') || 'Sin etapa').toString().trim(); var mp = (keyOf(r, 'Material de produccion') || '').toString().trim().toUpperCase(); var prod = mp === 'ALAS' ? 'Producción Alas' : (mp === 'IMPORTADO' ? 'Importados' : 'Sin clasificar');
+        // Detalle para el explorador: controlador ("Usuarios"), preparador, cliente, artículo, cantidad, grupo y envío.
+        var tx = function (n) { var v = keyOf(r, n); v = v == null ? '' : String(v).trim(); return /^#?N\/?A$/i.test(v) ? '' : v; };
+        lines.push([alm2, et, vext, vint, fes, hh, peso, total, prod, doc, tx('Usuarios'), tx('Usuar. Prep.'), tx('Solic.'), tx('Nombre'), tx('Material'), tx('Descripcion'), num(keyOf(r, 'Cant. Ped')), tx('Grupo de articulo'), tx('Envío')]); });
       d.ped_lines = lines;
     }
     d._stamp = Date.now();
@@ -435,19 +450,21 @@
       '<div class="p2-t"><div class="p2-t__h"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8L12 3.5 20.5 8v8L12 20.5 3.5 16z"/><path d="M3.5 8L12 12.5 20.5 8M12 12.5v8"/></svg></i><span>Peso</span></div><b class="p2-t__v"><span id="p2Peso">–</span> kg</b><small>de los artículos con peso cargado</small></div>' +
     '</div>' +
     '<div class="pq-top">' +
-      '<div class="card pq-rt"><div class="p2-h"><h3>¿Dónde está lo pendiente?</h3><small class="cf-n">tocá una etapa para filtrar</small></div><div class="pq-rt__w" id="pqRt"></div></div>' +
-      '<div class="card pq-age-c"><div class="p2-h"><h3>¿Hace cuánto espera?</h3><small class="cf-n">por fecha de entrega</small></div><div id="pqAge"></div></div>' +
+      '<div class="card pq-rt"><div class="p2-h"><h3>¿Dónde está lo pendiente?</h3><small class="cf-n">tocá una etapa para filtrar la tabla</small></div><div class="pq-rt__w" id="pqRt"></div><div class="pq-fl" id="pqFl" role="group" aria-label="Reparto de lo pendiente por etapa"></div></div>' +
     '</div>' +
-    '<div class="card pq-card">' +
-      '<div class="pq-bar">' +
-        '<div class="pq-f"><span>Almacén</span><div class="pq-seg" id="pqAlm"></div></div>' +
-        '<div class="pq-f"><span>Etapa</span><div class="pq-seg" id="pqEt"></div></div>' +
+    '<div class="card px" id="pxCard">' +
+      '<div class="px-top">' +
+        '<div class="pq-seg px-lentes" id="pxLentes" role="group" aria-label="Ver lo pendiente por"></div>' +
+        '<label class="px-q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="pxQ" type="search" placeholder="Buscar cliente, artículo, pedido o vendedor…" autocomplete="off" aria-label="Buscar en lo pendiente"></label>' +
       '</div>' +
-      '<div class="pq-views"><div class="pq-seg pq-seg--v" id="pedPills">' +
-        '<button class="pill on" data-v="almacen">Por almacén</button><button class="pill" data-v="vext">Vendedor externo</button><button class="pill" data-v="vint">Vendedor interno</button><button class="pill" data-v="prod">Producción / Importados</button><button class="pill" data-v="fecha">Por fecha de entrega</button><button class="pill" data-v="etapa">Por etapa</button>' +
-      '</div></div>' +
-      '<div class="pq-head"><span id="pedChTitle">–</span><span class="pq-cols"><span>Monto ₲</span><span>Parte</span><span>Kg</span><span>Líneas</span></span></div>' +
-      '<div class="pq-list" id="pedTblBox"></div>' +
+      '<div class="px-fil">' +
+        '<div class="pq-f"><span>Almacén</span><div class="pq-seg" id="pqAlm"></div></div>' +
+        '<div class="pq-seg px-sub" id="pxVend" role="group" aria-label="Tipo de vendedor" hidden></div>' +
+        '<div class="px-chips" id="pxChips" aria-live="polite"></div>' +
+      '</div>' +
+      '<div class="px-th"><h3 id="pxTit">–</h3><span class="px-col__n" id="pxCount"></span><small class="px-hint">tocá una fila para ver el detalle · tocá un título para ordenar</small></div>' +
+      '<div class="px-t" id="pxT" role="table" aria-label="Lo pendiente de facturar"></div>' +
+      '<div class="px-masw" id="pxMas"></div>' +
     '</div>' +
     '</section>' +
 
@@ -727,7 +744,6 @@
     var ba = q('#btnActualizar'); if (ba) ba.addEventListener('click', function () { q('#fileBase').click(); });
     var rb = q('#btnRefresh'); if (rb) rb.addEventListener('click', refreshData);
     qa('#scopeSeg .scopebtn').forEach(function (b) { b.addEventListener('click', function () { if (SCOPE === b.dataset.s) return; SCOPE = b.dataset.s; moverPillScope(true); if (window.gsap) { var ic = b.querySelector('svg'); if (ic) gsap.fromTo(ic, { rotate: -18, scale: .7 }, { rotate: 0, scale: 1, duration: .5, ease: 'back.out(2.6)', clearProps: 'transform' }); } var pg = q('#stage .page.on'); if (window.gsap && pg) { gsap.to(pg, { opacity: .35, duration: .12, ease: 'power1.in', onComplete: function () { sinEntrada(function () { renderPage(currentView); }); gsap.to(pg, { opacity: 1, duration: .3, ease: 'power2.out', clearProps: 'opacity' }); } }); } else renderPage(currentView); }); });
-    qa('#pedPills .pill').forEach(function (b) { b.addEventListener('click', function () { if (pedView === b.dataset.v) return; pedView = b.dataset.v; qa('#pedPills .pill').forEach(function (x) { x.classList.remove('on'); }); b.classList.add('on'); renderPedidos(); }); });
     var fa = q('#fAlm'), fe = q('#fEt');
     if (fa) fa.addEventListener('change', function (e) { fAlm = e.target.value; renderPedidos(); });
     if (fe) fe.addEventListener('change', function (e) { fEt = e.target.value; renderPedidos(); });
@@ -1095,84 +1111,486 @@
     var x = on.offsetLeft, w = on.offsetWidth, y = on.offsetTop, h = on.offsetHeight;
     if (window.gsap && anim) gsap.to(p, { x: x, y: y, width: w, height: h, duration: .38, ease: 'power3.out' }); else { p.style.transform = 'translate(' + x + 'px,' + y + 'px)'; p.style.width = w + 'px'; p.style.height = h + 'px'; }
   }
-  function renderPedidos() {
-    var G = !!window.gsap, P = function (v) { return v.toFixed(1).replace('.', ',') + '%'; };
-    // filtros (almacén y etapa) como segmentos
+  // ── Explorador de pendientes: controladores, vendedores, clientes y mercaderías ──
+  // Cada línea de D.ped_lines: [0 almacén, 1 etapa, 2 vendedor externo, 3 vendedor interno,
+  // 4 fecha de entrega, 5 hora, 6 peso, 7 monto, 8 origen, 9 pedido, 10 controlador, 11 preparador,
+  // 12 código de cliente, 13 cliente, 14 material, 15 descripción, 16 cantidad, 17 grupo de artículo, 18 envío].
+  // Las cargas anteriores a este cambio traen solo hasta el 9: para esas se pide volver a subir la planilla.
+  var pxLente = 'ctrl', pxVend = 'todos', pxSel = null, pxPila = [], pxAbierto = null, pxL = [], pxQTimer = 0;
+  var PX_LENTES = [['ctrl', 'Controladores'], ['vend', 'Vendedores'], ['cli', 'Clientes'], ['art', 'Mercaderías'], ['alm', 'Almacén'], ['org', 'Origen']];
+  var PX_UNO = { ctrl: 'Controlador', vend: 'Vendedor', cli: 'Cliente', art: 'Artículo', alm: 'Almacén', org: 'Origen' };
+  var PX_TIT = { ctrl: 'Quién tiene qué en control', vend: 'Pendiente por vendedor', cli: 'Clientes que esperan mercadería', art: 'Mercaderías más esperadas', alm: 'Pendiente por almacén', org: 'Producción Alas e importados' };
+  var PX_ET = { np: 'No preparado', ec: 'En control', co: 'Controlado' };
+  var PX_SIN = '__sin';
+  var PX_TONOS = ['#1466B0', '#0E7490', '#7C3AED', '#B45309', '#15803D', '#BE185D', '#4338CA', '#0F766E'];
+  var PX_RE_NA = /^#?N\/?A$/i;
+  function pxDetalle() { return D.ped_lines.some(function (l) { return l.length > 10; }); }
+  function pxVendDe(l) { return esExt(l) ? (l[2] || 'Sin asignar') : (l[3] || 'Sin asignar'); }
+  function pxEtapa(l) { var e = String(l[1] || '').trim().toLowerCase(); return e === 'controlado' ? 'co' : e === 'en control' ? 'ec' : 'np'; }
+  function pxClave(lente, l) {
+    if (lente === 'ctrl') return l[10] || PX_SIN;
+    if (lente === 'vend') { if ((pxVend === 'ext' && !esExt(l)) || (pxVend === 'int' && esExt(l))) return null; return pxVendDe(l); }
+    if (lente === 'cli') return l[13] ? (l[12] || '') + '|' + l[13] : null;
+    if (lente === 'art') return l[15] ? (l[14] || '') + '|' + l[15] : null;
+    if (lente === 'alm') return l[0];
+    return l[8];
+  }
+  function pxNombre(lente, k) { if (k === PX_SIN) return 'Sin controlador todavía'; return (lente === 'cli' || lente === 'art') ? String(k).split('|').slice(1).join('|') : k; }
+  function pxCodigo(lente, k) { return (lente === 'cli' || lente === 'art') && k !== PX_SIN ? String(k).split('|')[0] : ''; }
+  function pxDiasDe(l) { return l[4] ? Math.round((dOf(fmtHoy(hoyDate())) - dOf(l[4])) / 864e5) : null; }
+  // Junta líneas por clave: monto, pedidos, clientes, artículos, monto y pedidos por etapa, y la espera más larga.
+  function pxAgrupar(L, keyFn) {
+    var o = {};
+    L.forEach(function (l) {
+      var k = keyFn(l); if (k == null) return;
+      var g = o[k] || (o[k] = { k: k, m: 0, lin: 0, cant: 0, ext: 0, docs: {}, clis: {}, arts: {}, vends: {}, et: { np: 0, ec: 0, co: 0 }, etd: { np: {}, ec: {}, co: {} }, dmax: -1 });
+      var e = pxEtapa(l), v = pxVendDe(l), d = pxDiasDe(l);
+      g.m += l[7]; g.lin++; g.cant += +l[16] || 0; if (esExt(l)) g.ext++;
+      g.docs[l[9]] = 1; g.et[e] += l[7]; g.etd[e][l[9]] = 1;
+      if (l[13]) g.clis[l[13]] = (g.clis[l[13]] || 0) + l[7];
+      if (l[15]) g.arts[l[15]] = 1;
+      g.vends[v] = (g.vends[v] || 0) + l[7];
+      if (d != null && d > g.dmax) g.dmax = d;
+    });
+    return Object.keys(o).map(function (k) { var g = o[k]; g.ped = Object.keys(g.docs).length; g.ncli = Object.keys(g.clis).length; g.nart = Object.keys(g.arts).length; return g; })
+      .sort(function (a, b) { return (a.k === PX_SIN) - (b.k === PX_SIN) || b.m - a.m; });
+  }
+  function pxIniciales(n) {
+    var p = String(n || '?').replace(/[^0-9A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]+/g, ' ').trim().split(/\s+/);
+    var a = p[0] || '?'; return (a.charAt(0) + (p.length > 1 ? p[1].charAt(0) : a.charAt(1))).toUpperCase();
+  }
+  function pxTono(n) { var h = 0; String(n).split('').forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) | 0; }); return PX_TONOS[Math.abs(h) % PX_TONOS.length]; }
+  function pxPl(n, uno, varios) { return fmt(n) + ' ' + (n === 1 ? uno : varios); }
+  function pxDias(d) {
+    if (d == null || d < 0) return '<span class="px-d na">—</span>';
+    var c = d <= 2 ? 'ok' : d <= 7 ? 'mid' : d <= 15 ? 'warn' : 'bad';
+    return '<span class="px-d ' + c + '" title="El pedido más viejo espera desde hace ' + pxPl(d, 'día', 'días') + ' (por fecha de entrega)">' + (d === 0 ? 'hoy' : d + ' d') + '</span>';
+  }
+  function pxEtBar(et, ancho) {
+    var t = (et.np + et.ec + et.co) || 1;
+    return '<span class="px-et" style="width:' + ancho.toFixed(1) + '%">' + ['np', 'ec', 'co'].map(function (x) {
+      return et[x] > 0 ? '<i class="' + x + '" style="flex-grow:' + (et[x] / t).toFixed(4) + '" title="' + PX_ET[x] + ' · ₲ ' + fmt(et[x]) + '"></i>' : '';
+    }).join('') + '</span>';
+  }
+  function pxAv(nm, sin, grande) {
+    return '<span class="px-av' + (grande ? ' px-av--l' : '') + (sin ? ' is-sin' : '') + '" style="--c:' + (sin ? '#94A3B8' : pxTono(nm)) + '" aria-hidden="true">' + (sin ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1.2-3.5 4-5 7-5s5.8 1.5 7 5"/></svg>' : esc(pxIniciales(nm))) + '</span>';
+  }
+  function pxSub(lente, g) {
+    if (lente === 'ctrl') return g.k === PX_SIN ? 'todavía nadie lo preparó' : '';
+    if (lente === 'vend') return g.ext * 2 >= g.lin ? 'Vendedor externo' : 'Interno / call center';
+    if (lente === 'cli') { var v = Object.keys(g.vends).sort(function (a, b) { return g.vends[b] - g.vends[a]; })[0]; return [pxCodigo(lente, g.k), v].filter(Boolean).map(esc).join(' · '); }
+    if (lente === 'art') return esc(pxCodigo(lente, g.k));
+    return '';
+  }
+  // Días de espera del pedido más viejo, escrito entero («13 días»).
+  function pxDiasL(d) {
+    if (d == null || d < 0) return '<span class="px-d na">—</span>';
+    var c = d <= 2 ? 'ok' : d <= 7 ? 'mid' : d <= 15 ? 'warn' : 'bad';
+    return '<span class="px-d ' + c + '" title="El pedido más viejo espera desde hace ' + pxPl(d, 'día', 'días') + ' (por fecha de entrega)">' + (d === 0 ? 'hoy' : pxPl(d, 'día', 'días')) + '</span>';
+  }
+  // Barra de reparto: cómo se divide el total de la fila entre las tres etapas.
+  function pxReparto(g, id) {
+    var t = g.m || 1;
+    return '<span class="px-rp" aria-hidden="true">' + PX_ETS.map(function (x) { var w = g.et[x] / t; return '<i class="' + x + '" data-id="' + esc(id + '|' + x) + '" data-s="' + w.toFixed(4) + '" style="width:' + (w * 100).toFixed(2) + '%"></i>'; }).join('') + '</span>';
+  }
+  function pxAviso() {
+    return '<div class="px-aviso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/></svg>' +
+      '<b>Esta carga no trae el detalle</b><span>Volvé a subir la planilla del mes para ver controladores, clientes y mercaderías.</span></div>';
+  }
+
+  // ── Tabla de pendientes: cada fila es un controlador, vendedor, cliente, artículo, almacén u origen ──
+  // Las tres etapas son columnas con su color; el recorrido de arriba las resalta y las filtra.
+  var PX_PASO = 20;
+  var PX_COLS = { ctrl: [['Pedidos', 'ped'], ['Clientes', 'ncli']], vend: [['Clientes', 'ncli'], ['Pedidos', 'ped']], cli: [['Pedidos', 'ped'], ['Artículos', 'nart']], art: [['Unidades', 'cant'], ['Clientes', 'ncli']], alm: [['Pedidos', 'ped'], ['Clientes', 'ncli']], org: [['Pedidos', 'ped'], ['Clientes', 'ncli']] };
+  var PX_PL = { ctrl: 'controladores', vend: 'vendedores', cli: 'clientes', art: 'artículos', alm: 'almacenes', org: 'orígenes' };
+  var PX_ETS = ['np', 'ec', 'co'];
+  var PX_QUIETO = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var PX_CHEV = '<svg class="px-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  var pxOrden = { c: 'm', d: -1 }, pxLim = PX_PASO, pxFeAntes = null, pxHl = null, pxTotAntes = {}, pqFlAntes = null, pqEtAntes = 'todos';
+  function pxAnima() { return !!window.gsap && !PX_QUIETO; }
+  function pxEtF() { return fEt === 'todos' ? null : pxEtapa([0, fEt]); }
+  function pxValor(g, c) {
+    if (c === 'nm') return pxNombre(pxLente, g.k);
+    if (c === 'd') return g.dmax;
+    if (c === 'm') return g.m;
+    if (PX_ETS.indexOf(c) >= 0) return g.et[c];
+    return g[c] || 0;
+  }
+  // Resalta una etapa a la vez en la tabla y en el recorrido (al pasar el mouse por cualquiera de los dos).
+  function pxHlSet(c) {
+    if (c === pxHl) return; pxHl = c;
+    var t = q('#pxT'); if (t) PX_ETS.forEach(function (x) { t.classList.toggle('hl-' + x, x === c); });
+    qa('#pqRt .pq-n[data-c], #pqFl [data-c]').forEach(function (n) { n.classList.toggle('hl', n.dataset.c === c); });
+  }
+  function pxH(c, txt, cls, extra) {
+    var on = pxOrden.c === c;
+    return '<button type="button" role="columnheader" class="px-h' + (cls ? ' ' + cls : '') + (on ? ' on' : '') + '" data-o="' + c + '"' + (extra || '') + ' aria-sort="' + (on ? (pxOrden.d < 0 ? 'descending' : 'ascending') : 'none') + '">' +
+      '<span>' + txt + '</span><svg class="px-h__s' + (on && pxOrden.d > 0 ? ' up' : '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>';
+  }
+  function pxCelEt(x, v, sub) {
+    return '<span class="px-c px-c--et c-' + x + (v > 0 ? '' : ' cero') + '" role="cell" data-c="' + x + '" data-l="' + PX_ET[x] + '"><b>' + (v > 0 ? '₲ ' + fmt(v) : '—') + '</b>' +
+      '<small>' + (sub || '&nbsp;') + '</small></span>';
+  }
+
+  // modo: 'entrar' (cambio de vista o primera carga), 'flip' (filtro, orden o «ver más»: las filas se reacomodan).
+  function pxTabla(modo) {
+    var box = q('#pxT'); if (!box) return;
+    var mas = q('#pxMas');
+    T('pxTit', PX_TIT[pxLente]);
+    var nuevo = pxLente === 'ctrl' || pxLente === 'cli' || pxLente === 'art';
+    if (nuevo && !pxDetalle()) { box.className = 'px-t is-vacia'; box.innerHTML = pxAviso(); T('pxCount', ''); if (mas) mas.innerHTML = ''; pxSel = null; return; }
+    var A = pxAnima(), flip = modo === 'flip' && A, antes = {}, barras = {};
+    if (flip) {
+      qa('.px-tr[data-k]', box).forEach(function (r) { antes[r.dataset.k] = r.getBoundingClientRect().top; });
+      qa('.px-rp i[data-id]', box).forEach(function (i) { barras[i.dataset.id] = +i.dataset.s; });
+    }
+    var G = pxAgrupar(pxL, function (l) { return pxClave(pxLente, l); });
+    var con = G.filter(function (g) { return g.k !== PX_SIN; }), sinG = G.filter(function (g) { return g.k === PX_SIN; })[0];
+    T('pxCount', con.length ? fmt(con.length) : '');
+    if (!G.length) { box.className = 'px-t is-vacia'; box.innerHTML = '<div class="pq-empty">No hay pedidos pendientes con estos filtros.</div>'; if (mas) mas.innerHTML = ''; pxSel = null; pxFeAntes = pxEtF(); return; }
+    // El puesto es por monto y no cambia al ordenar por otra columna.
+    var o = pxOrden;
+    con.sort(function (a, b) {
+      if (o.c === 'nm') return o.d * String(pxValor(a, 'nm')).localeCompare(String(pxValor(b, 'nm')), 'es', { numeric: true, sensitivity: 'base' });
+      return o.d * (pxValor(a, o.c) - pxValor(b, o.c)) || b.m - a.m;
+    });
+    if (pxSel != null && !G.some(function (g) { return g.k === pxSel; })) { pxSel = null; pxPila = []; pxAbierto = null; }
+    var iSel = pxSel == null ? -1 : con.map(function (g) { return g.k; }).indexOf(pxSel);
+    if (iSel >= pxLim) pxLim = Math.ceil((iSel + 1) / PX_PASO) * PX_PASO;
+    var vis = con.slice(0, pxLim); if (sinG) vis.push(sinG);
+    var tot = G.reduce(function (a, g) { return a + g.m; }, 0) || 1;
+    var cols = PX_COLS[pxLente], fe = pxEtF();
+    var h = '<div class="px-thd" role="row"><span class="px-hg" aria-hidden="true">En qué etapa está</span>' + pxH('nm', PX_UNO[pxLente], 'px-h--n') +
+      pxH(cols[0][1], cols[0][0], 'px-c--n1') + pxH(cols[1][1], cols[1][0], 'px-c--n2') +
+      PX_ETS.map(function (x) { return pxH(x, '<i class="px-dot ' + x + '"></i>' + PX_ET[x], 'px-h--et c-' + x, ' data-c="' + x + '"'); }).join('') +
+      pxH('m', 'Total pendiente', 'px-h--m') + pxH('d', 'Espera', 'px-h--d') + '</div>';
+    h += vis.map(function (g) {
+      var nm = pxNombre(pxLente, g.k), sin = g.k === PX_SIN, on = g.k === pxSel, sub = pxSub(pxLente, g);
+      return '<div class="px-tr' + (on ? ' on' : '') + (sin ? ' is-sin' : '') + '" role="row" data-k="' + esc(g.k) + '">' +
+        '<button type="button" class="px-c px-c--n" role="rowheader" aria-expanded="' + on + '">' +
+          pxAv(nm, sin) + '<span class="px-r__t"><b>' + esc(nm) + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</span>' + PX_CHEV + '</button>' +
+        '<span class="px-c px-c--num px-c--n1" role="cell">' + fmt(pxValor(g, cols[0][1])) + '</span>' +
+        '<span class="px-c px-c--num px-c--n2" role="cell">' + fmt(pxValor(g, cols[1][1])) + '</span>' +
+        PX_ETS.map(function (x) { var np = Object.keys(g.etd[x]).length; return pxCelEt(x, g.et[x], np ? pxPl(np, 'pedido', 'pedidos') : ''); }).join('') +
+        '<span class="px-c px-c--tot" role="cell"><b>₲ ' + fmt(g.m) + '</b>' + pxReparto(g, g.k) + '<small>' + (g.m / tot * 100).toFixed(1).replace('.', ',') + '% del total</small></span>' +
+        '<span class="px-c px-c--d" role="cell">' + pxDiasL(g.dmax) + '</span>' +
+      '</div>' + (on ? '<div class="px-xr" role="row"><div class="px-x" id="pxDet" role="cell" aria-live="polite"></div></div>' : '');
+    }).join('');
+    // Fila de total: la suma de la tabla, con el reparto por etapa.
+    var tg = pxAgrupar(pxL, function (l) { return pxClave(pxLente, l) == null ? null : 'tot'; })[0];
+    if (tg) {
+      var tt = tg.m || 1;
+      h += '<div class="px-tr px-tf" role="row"><span class="px-c px-c--n" role="rowheader"><b>Total</b><small>' + fmt(con.length) + ' ' + PX_PL[pxLente] + (sinG ? ' + sin controlador' : '') + '</small></span>' +
+        '<span class="px-c px-c--num px-c--n1" role="cell">' + fmt(pxValor(tg, cols[0][1])) + '</span>' +
+        '<span class="px-c px-c--num px-c--n2" role="cell">' + fmt(pxValor(tg, cols[1][1])) + '</span>' +
+        PX_ETS.map(function (x) { return pxCelEt(x, tg.et[x], Math.round(tg.et[x] / tt * 100) + '% del total').replace('<b>₲ ' + fmt(tg.et[x]) + '</b>', '<b>₲ <span data-cnt="' + tg.et[x] + '" data-cid="' + x + '">' + fmt(tg.et[x]) + '</span></b>'); }).join('') +
+        '<span class="px-c px-c--tot" role="cell"><b>₲ <span data-cnt="' + tg.m + '" data-cid="m">' + fmt(tg.m) + '</span></b>' + pxReparto(tg, 'tot') + '<small>' + pxPl(tg.ped, 'pedido', 'pedidos') + '</small></span>' +
+        '<span class="px-c px-c--d" role="cell">' + pxDiasL(tg.dmax) + '</span></div>';
+    }
+    // La etapa filtrada se aplica después de dibujar, para que las otras columnas se apaguen con transición.
+    var cambia = flip && pxFeAntes !== fe;
+    box.className = 'px-t' + ((cambia ? pxFeAntes : fe) ? ' f-' + (cambia ? pxFeAntes : fe) : '') + (pxHl ? ' hl-' + pxHl : '');
+    box.innerHTML = h;
+    if (cambia) { void box.offsetHeight; PX_ETS.forEach(function (x) { box.classList.toggle('f-' + x, x === fe); }); }
+    pxFeAntes = fe;
+    var rest = con.length - vis.filter(function (g) { return g.k !== PX_SIN; }).length;
+    if (mas) mas.innerHTML = rest > 0 ? '<button type="button" class="px-mas" data-mas="1">Ver ' + fmt(Math.min(PX_PASO, rest)) + ' más <small>· quedan ' + fmt(rest) + '</small></button>' : '';
+    if (pxSel != null) pxDet(modo === 'entrar');
+    var cnt = qa('[data-cnt]', box), filas = qa('.px-tr[data-k]', box);
+    if (!A) { pxTotAntes = {}; cnt.forEach(function (c) { pxTotAntes[c.dataset.cid] = +c.dataset.cnt; }); return; }
+    if (modo === 'entrar') {
+      var pri = filas.slice(0, 14);
+      gsap.fromTo(q('.px-thd', box), { opacity: 0 }, { opacity: 1, duration: .3, ease: 'power1.out', clearProps: 'opacity' });
+      gsap.fromTo(pri, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: .42, stagger: .035, ease: 'power3.out', clearProps: 'transform,opacity' });
+      var bs = []; pri.concat(qa('.px-tf', box)).forEach(function (r) { bs = bs.concat(qa('.px-rp', r)); });
+      gsap.fromTo(bs, { scaleX: 0 }, { scaleX: 1, transformOrigin: '0% 50%', duration: .8, stagger: .035, delay: .14, ease: 'power3.out', clearProps: 'transform' });
+      gsap.fromTo(qa('.px-tf', box), { opacity: 0 }, { opacity: 1, duration: .4, delay: .2, ease: 'power1.out', clearProps: 'opacity' });
+    } else {
+      // FLIP: cada fila sale de donde estaba y se desliza a su nuevo lugar; las nuevas aparecen.
+      var nuevos = [];
+      filas.forEach(function (r) {
+        var t0 = antes[r.dataset.k];
+        if (t0 == null) { nuevos.push(r); return; }
+        var dy = t0 - r.getBoundingClientRect().top;
+        if (Math.abs(dy) > 1) gsap.fromTo(r, { y: dy }, { y: 0, duration: .55, ease: 'power3.out', clearProps: 'transform' });
+      });
+      if (nuevos.length) gsap.fromTo(nuevos.slice(0, 24), { opacity: 0, x: -12 }, { opacity: 1, x: 0, duration: .36, stagger: .022, delay: .06, ease: 'power2.out', clearProps: 'transform,opacity' });
+      qa('.px-rp i[data-id]', box).forEach(function (i) {
+        var a = barras[i.dataset.id], s = +i.dataset.s; if (a == null) return;
+        if (Math.abs(a - s) > .002) gsap.fromTo(i, { width: a * 100 + '%' }, { width: s * 100 + '%', duration: .6, ease: 'power3.out' });
+      });
+    }
+    // Los totales cuentan desde el valor anterior hasta el nuevo.
+    cnt.forEach(function (c) {
+      var a = pxTotAntes[c.dataset.cid] || 0, b = +c.dataset.cnt, ob = { v: modo === 'entrar' ? 0 : a };
+      if (ob.v === b) return;
+      c.textContent = fmt(ob.v);
+      gsap.to(ob, { v: b, duration: modo === 'entrar' ? .9 : .55, ease: 'power2.out', onUpdate: function () { c.textContent = fmt(ob.v); }, onComplete: function () { c.textContent = fmt(b); } });
+    });
+    pxTotAntes = {}; cnt.forEach(function (c) { pxTotAntes[c.dataset.cid] = +c.dataset.cnt; });
+  }
+
+  // Pedidos de un grupo: el más viejo primero, cada uno se abre para ver sus artículos.
+  function pxPedidos(LL, lente) {
+    var o = {}, orden = [];
+    LL.forEach(function (l) { if (!o[l[9]]) { o[l[9]] = []; orden.push(l[9]); } o[l[9]].push(l); });
+    var lista = orden.map(function (doc) { var ls = o[doc]; return { doc: doc, ls: ls, l0: ls[0], m: ls.reduce(function (a, l) { return a + l[7]; }, 0), d: pxDiasDe(ls[0]) }; })
+      .sort(function (a, b) { return (b.d == null ? -1 : b.d) - (a.d == null ? -1 : a.d) || b.m - a.m; });
+    return lista.map(function (p) {
+      var l0 = p.l0, e = pxEtapa(l0), quien = [];
+      if (lente !== 'cli' && l0[13]) quien.push(esc(l0[13]));
+      if (lente !== 'vend') quien.push(esc(pxVendDe(l0)));
+      if (lente !== 'ctrl' && l0[10]) quien.push('control: ' + esc(l0[10]));
+      var fe = l0[4] ? l0[4].slice(8) + '/' + l0[4].slice(5, 7) : 'sin fecha';
+      var abierto = pxAbierto === String(p.doc);
+      return '<div class="px-p' + (abierto ? ' open' : '') + '" data-doc="' + esc(p.doc) + '">' +
+        '<button type="button" class="px-p__h" aria-expanded="' + abierto + '">' +
+          '<span class="px-p__n"><b>Pedido ' + esc(p.doc) + '</b><small>' + (quien.join(' · ') || '&nbsp;') + '</small></span>' +
+          '<span class="px-chip ' + e + '">' + PX_ET[e] + '</span>' +
+          '<span class="px-p__f"><small>entrega</small>' + fe + '</span>' + pxDias(p.d) +
+          '<span class="px-p__v"><b>₲ ' + fmt(p.m) + '</b><small>' + pxPl(p.ls.length, 'artículo', 'artículos') + '</small></span>' +
+          '<svg class="px-p__x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>' +
+        '</button>' +
+        '<div class="px-p__b">' + p.ls.slice().sort(function (a, b) { return b[7] - a[7]; }).map(function (l) {
+          return '<div class="px-a"><span class="px-a__n"><b>' + esc(l[15] || 'Artículo sin descripción') + '</b><small>' + esc([l[14], l[17]].filter(Boolean).join(' · ')) + '</small></span>' +
+            '<span class="px-a__c">' + (l[16] ? fmt(l[16]) + ' u.' : '—') + '</span><span class="px-a__v">₲ ' + fmt(l[7]) + '</span></div>';
+        }).join('') + (l0[18] ? '<div class="px-p__env">' + esc(l0[18]) + ' · ' + esc(l0[0]) + '</div>' : '') + '</div>' +
+      '</div>';
+    }).join('');
+  }
+  // Lista de clientes (o de artículos) de un grupo, para ir al detalle de cada uno.
+  function pxRanking(LL, lente, cuantos) {
+    var G = pxAgrupar(LL, function (l) { return pxClave(lente, l); }).slice(0, cuantos || 1e9), max = Math.max.apply(null, G.map(function (g) { return g.m; }).concat([1]));
+    return G.map(function (g) {
+      var nm = pxNombre(lente, g.k), extra = lente === 'art' ? fmt(g.cant) + ' u.' : pxPl(g.ped, 'pedido', 'pedidos');
+      return '<button type="button" class="px-mini" data-ir="' + lente + '" data-k="' + esc(g.k) + '">' + pxAv(nm, false) +
+        '<span class="px-mini__t"><b>' + esc(nm) + '</b><small>' + extra + '</small></span>' +
+        '<span class="px-mini__bar">' + pxEtBar(g.et, g.m / max * 100) + '</span><span class="px-mini__v">₲ ' + fmt(g.m) + '</span>' + pxDias(g.dmax) + '</button>';
+    }).join('');
+  }
+
+  // Detalle de la fila abierta (o del cliente al que se entró desde ahí), dentro de la tabla.
+  function pxDet(anim) {
+    var box = q('#pxDet'); if (!box) return;
+    var dentro = pxPila.length > 0, top = dentro ? pxPila[pxPila.length - 1] : { lente: pxLente, k: pxSel };
+    if (top.k == null) { box.innerHTML = ''; return; }
+    var LL = pxL.filter(function (l) { return pxClave(top.lente, l) === top.k; });
+    var g = pxAgrupar(LL, function () { return top.k; })[0];
+    if (!g) { pxPila = []; box.innerHTML = '<div class="pq-empty">Sin pedidos con estos filtros.</div>'; return; }
+    var h = '';
+    if (dentro) {
+      var nm = pxNombre(top.lente, top.k), cod = pxCodigo(top.lente, top.k), t = (g.et.np + g.et.ec + g.et.co) || 1;
+      h += '<button type="button" class="px-volver" data-volver="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Volver a ' + esc(pxNombre(pxLente, pxSel)) + '</button>' +
+        '<div class="px-xd"><div class="px-dh">' + pxAv(nm, false, true) + '<div class="px-dh__t"><small>' + PX_UNO[top.lente] + (cod ? ' · ' + esc(cod) : '') + '</small><h4>' + esc(nm) + '</h4></div></div>' +
+        '<div class="px-k">' +
+          '<div><small>Pendiente</small><b>₲ <span data-cnt="' + g.m + '">0</span></b></div>' +
+          '<div><small>Pedidos</small><b data-cnt="' + g.ped + '">0</b></div>' +
+          '<div><small>Artículos</small><b data-cnt="' + g.nart + '">0</b></div>' +
+          '<div><small>Espera más larga</small><b>' + (g.dmax < 0 ? '—' : pxPl(g.dmax, 'día', 'días')) + '</b></div>' +
+        '</div>' +
+        '<div class="px-etl"><div class="px-etl__b">' + PX_ETS.map(function (x) { return g.et[x] > 0 ? '<i class="' + x + '" style="flex-grow:' + (g.et[x] / t).toFixed(4) + '"></i>' : ''; }).join('') + '</div>' +
+          '<div class="px-etl__l">' + PX_ETS.map(function (x) { return '<span class="' + (g.et[x] > 0 ? '' : 'cero') + '"><i class="' + x + '"></i>' + PX_ET[x] + ' <b>₲ ' + fmt(g.et[x]) + '</b> <em>' + Math.round(g.et[x] / t * 100) + '%</em></span>'; }).join('') + '</div></div></div>';
+    }
+    if (top.lente === 'ctrl' || top.lente === 'cli') {
+      h += '<div class="px-sec"><h5>Pedidos <small>el que más espera, primero · tocá uno para ver sus artículos</small></h5><div class="px-sec__l px-sec__l--p">' + pxPedidos(LL, top.lente) + '</div></div>';
+    } else if (top.lente === 'art') {
+      h += '<div class="px-sec"><h5>Clientes que lo esperan <small>tocá uno para ver todo lo suyo</small></h5><div class="px-sec__l px-sec__l--g">' + pxRanking(LL, 'cli') + '</div></div>';
+    } else if (!pxDetalle()) {
+      h += '<div class="px-sec">' + pxAviso() + '</div>';
+    } else {
+      h += '<div class="px-x__g"><div class="px-sec"><h5>Clientes <small>tocá uno para ver sus pedidos</small></h5><div class="px-sec__l">' + pxRanking(LL, 'cli') + '</div></div>' +
+        '<div class="px-sec"><h5>Lo que más esperan <small>tocá uno para ver quién más lo espera</small></h5><div class="px-sec__l">' + pxRanking(LL, 'art', 8) + '</div></div></div>';
+    }
+    box.innerHTML = h;
+    box.scrollTop = 0;
+    var cnt = qa('[data-cnt]', box);
+    if (anim && pxAnima()) {
+      gsap.fromTo(box.children, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: .36, stagger: .05, delay: .05, ease: 'power3.out', clearProps: 'transform,opacity' });
+      gsap.fromTo(qa('.px-etl__b i', box), { scaleX: 0 }, { scaleX: 1, transformOrigin: '0% 50%', duration: .7, stagger: .08, delay: .12, ease: 'power3.out', clearProps: 'transform' });
+      gsap.fromTo(qa('.px-sec__l > *', box).slice(0, 12), { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: .3, stagger: .03, delay: .14, ease: 'power2.out', clearProps: 'transform,opacity' });
+      gsap.fromTo(qa('.px-mini .px-et', box).slice(0, 12), { scaleX: 0 }, { scaleX: 1, transformOrigin: '0% 50%', duration: .6, stagger: .03, delay: .2, ease: 'power3.out', clearProps: 'transform' });
+      cnt.forEach(function (c) { animCount(c, +c.dataset.cnt, fmt, .7); });
+    } else cnt.forEach(function (c) { c.textContent = fmt(+c.dataset.cnt); });
+  }
+  // Vuelve a dibujar el detalle abierto y acompaña el cambio de alto.
+  function pxDetSuave() {
+    var x = q('#pxDet'), xr = x && x.parentNode, h0 = xr ? xr.offsetHeight : 0;
+    pxDet(true);
+    if (xr && pxAnima()) { var h1 = xr.offsetHeight; if (h0 !== h1) gsap.fromTo(xr, { height: h0 }, { height: h1, duration: .38, ease: 'power3.out', clearProps: 'height' }); }
+  }
+  // Abre (o cierra) el detalle de una fila sin redibujar la tabla.
+  function pxAbrir(fila) {
+    var box = q('#pxT'), k = fila.dataset.k, cerrar = k === pxSel, A = pxAnima();
+    var viejo = q('.px-xr', box);
+    if (viejo) {
+      var fv = viejo.previousElementSibling;
+      if (fv) { fv.classList.remove('on'); var b0 = q('.px-c--n', fv); if (b0) b0.setAttribute('aria-expanded', 'false'); }
+      var dv = q('#pxDet', viejo); if (dv) dv.removeAttribute('id');
+      if (A) gsap.to(viejo, { height: 0, opacity: 0, duration: .26, ease: 'power2.in', onComplete: function () { viejo.remove(); } }); else viejo.remove();
+    }
+    pxPila = []; pxAbierto = null;
+    if (cerrar) { pxSel = null; return; }
+    pxSel = k; fila.classList.add('on'); var bn = q('.px-c--n', fila); if (bn) bn.setAttribute('aria-expanded', 'true');
+    var xr = document.createElement('div'); xr.className = 'px-xr'; xr.setAttribute('role', 'row');
+    xr.innerHTML = '<div class="px-x" id="pxDet" role="cell" aria-live="polite"></div>';
+    fila.parentNode.insertBefore(xr, fila.nextSibling);
+    pxDet(true);
+    if (A) gsap.fromTo(xr, { height: 0, opacity: 0 }, { height: 'auto', opacity: 1, duration: .42, ease: 'power3.out', clearProps: 'height,opacity' });
+  }
+  function pxIrLente(v) {
+    var lt = q('#pxLentes'), bt = lt && q('button[data-v="' + v + '"]', lt);
+    pxLente = v; pxOrden = { c: 'm', d: -1 }; pxLim = PX_PASO;
+    if (lt) { qa('button', lt).forEach(function (x) { x.classList.toggle('on', x === bt); }); segPill(lt, true); }
+    var vs = q('#pxVend'); if (vs) { vs.hidden = v !== 'vend'; if (!vs.hidden) requestAnimationFrame(function () { segPill(vs, false); }); }
+  }
+  // Clics dentro del detalle abierto: volver, entrar a un cliente o artículo, abrir un pedido.
+  function pxDetClick(e, de) {
+    if (e.target.closest('[data-volver]')) { pxPila = []; pxAbierto = null; pxDetSuave(); return; }
+    var ir = e.target.closest('[data-ir]');
+    if (ir) {
+      if (ir.dataset.ir === 'art') { pxIrLente('art'); pxSel = ir.dataset.k; pxPila = []; pxAbierto = null; pxTabla('entrar'); var f = q('#pxT .px-tr.on'); if (f && f.scrollIntoView) f.scrollIntoView({ behavior: PX_QUIETO ? 'auto' : 'smooth', block: 'start' }); return; }
+      pxPila = [{ lente: ir.dataset.ir, k: ir.dataset.k }]; pxAbierto = null; pxDetSuave(); return;
+    }
+    var hp = e.target.closest('.px-p__h');
+    if (hp) {
+      var p = hp.parentNode, abrir = !p.classList.contains('open');
+      qa('.px-p.open', de).forEach(function (x) { if (x !== p) { x.classList.remove('open'); q('.px-p__h', x).setAttribute('aria-expanded', 'false'); } });
+      p.classList.toggle('open', abrir); hp.setAttribute('aria-expanded', abrir); pxAbierto = abrir ? p.dataset.doc : null;
+      var b = q('.px-p__b', p);
+      if (abrir && pxAnima() && b) gsap.fromTo(b, { height: 0, opacity: 0 }, { height: 'auto', opacity: 1, duration: .32, ease: 'power3.out', clearProps: 'height,opacity' });
+    }
+  }
+
+  // Chips de lo que está filtrando, cada uno con su cruz.
+  function pxChips() {
+    var c = [];
+    if (fEt !== 'todos') c.push(['et', 'Etapa: ' + PX_ET[pxEtF()]]);
+    if (fQ) c.push(['q', 'Búsqueda: “' + (q('#pxQ') ? q('#pxQ').value.trim() : fQ) + '”']);
+    H('pxChips', c.map(function (x) { return '<button type="button" class="px-chipf" data-quitar="' + x[0] + '">' + esc(x[1]) + '<span aria-hidden="true">×</span><span class="sr-only">Quitar filtro</span></button>'; }).join('') +
+      (c.length > 1 ? '<button type="button" class="px-limpiar" data-quitar="todo">Limpiar filtros</button>' : ''));
+  }
+
+  // Arma una vez los controles de la tabla y sus eventos (delegados).
+  function pxMontar() {
+    var lt = q('#pxLentes'); if (!lt || lt.dataset.ok) return;
+    lt.dataset.ok = '1';
+    lt.innerHTML = PX_LENTES.map(function (x) { return '<button type="button" data-v="' + x[0] + '"' + (x[0] === pxLente ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('');
+    requestAnimationFrame(function () { segPill(lt, false); });
+    lt.addEventListener('click', function (e) {
+      var bt = e.target.closest('button[data-v]'); if (!bt || bt.classList.contains('on')) return;
+      pxIrLente(bt.dataset.v); pxSel = null; pxPila = []; pxAbierto = null;
+      pxTabla('entrar');
+    });
+    var vs = q('#pxVend');
+    if (vs) {
+      vs.innerHTML = [['todos', 'Todos'], ['ext', 'Externos'], ['int', 'Internos / call center']].map(function (x) { return '<button type="button" data-v="' + x[0] + '"' + (x[0] === pxVend ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('');
+      vs.hidden = pxLente !== 'vend';
+      vs.addEventListener('click', function (e) {
+        var bt = e.target.closest('button[data-v]'); if (!bt || bt.classList.contains('on')) return;
+        qa('button', vs).forEach(function (x) { x.classList.toggle('on', x === bt); }); segPill(vs, true);
+        pxVend = bt.dataset.v; pxSel = null; pxPila = []; pxLim = PX_PASO; pxTabla('flip');
+      });
+    }
+    var qi = q('#pxQ');
+    if (qi) qi.addEventListener('input', function () {
+      clearTimeout(pxQTimer);
+      pxQTimer = setTimeout(function () { fQ = pqNorm(qi.value).trim(); renderPedidos({ ligero: true }); }, 160);
+    });
+    var tb = q('#pxT');
+    if (tb) {
+      tb.addEventListener('click', function (e) {
+        var hb = e.target.closest('.px-h[data-o]');
+        if (hb) { var c = hb.dataset.o; if (pxOrden.c === c) pxOrden.d = -pxOrden.d; else pxOrden = { c: c, d: c === 'nm' ? 1 : -1 }; pxTabla('flip'); return; }
+        var xr = e.target.closest('.px-xr');
+        if (xr) { pxDetClick(e, q('.px-x', xr)); return; }
+        var fila = e.target.closest('.px-tr[data-k]'); if (fila) pxAbrir(fila);
+      });
+      tb.addEventListener('mouseover', function (e) { var c = e.target.closest('[data-c]'); pxHlSet(c && !e.target.closest('.px-xr') ? c.dataset.c : null); });
+      tb.addEventListener('mouseleave', function () { pxHlSet(null); });
+    }
+    var ms = q('#pxMas');
+    if (ms) ms.addEventListener('click', function (e) { if (e.target.closest('[data-mas]')) { pxLim += PX_PASO; pxTabla('flip'); } });
+    var ch = q('#pxChips');
+    if (ch) ch.addEventListener('click', function (e) {
+      var bt = e.target.closest('[data-quitar]'); if (!bt) return;
+      var k = bt.dataset.quitar;
+      if (k === 'et' || k === 'todo') fEt = 'todos';
+      if (k === 'q' || k === 'todo') { fQ = ''; if (qi) qi.value = ''; }
+      renderPedidos({ ligero: true });
+    });
+  }
+
+  function renderPedidos(opts) {
+    var G = pxAnima(), ligero = !!(opts && opts.ligero);
+    // filtro de almacén como segmento
     var mkSeg = function (id, vals, cur, todos, set) {
       var box = q('#' + id); if (!box) return;
       if (!box.dataset.ok) {
         box.dataset.ok = '1';
         box.innerHTML = [['todos', todos]].concat(vals.map(function (v) { return [v, v]; })).map(function (o) { return '<button type="button" data-v="' + esc(o[0]) + '"' + (o[0] === cur ? ' class="on"' : '') + '>' + esc(o[1]) + '</button>'; }).join('');
-        qa('button', box).forEach(function (bt) { bt.addEventListener('click', function () { if (bt.classList.contains('on')) return; qa('button', box).forEach(function (x) { x.classList.toggle('on', x === bt); }); segPill(box, true); set(bt.dataset.v); renderPedidos(); }); });
+        qa('button', box).forEach(function (bt) { bt.addEventListener('click', function () { if (bt.classList.contains('on')) return; qa('button', box).forEach(function (x) { x.classList.toggle('on', x === bt); }); segPill(box, true); set(bt.dataset.v); renderPedidos({ ligero: true }); }); });
         requestAnimationFrame(function () { segPill(box, false); });
       }
     };
     var uniq = function (i) { var o = {}; D.ped_lines.forEach(function (l) { o[l[i]] = (o[l[i]] || 0) + l[7]; }); return Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }); };
     mkSeg('pqAlm', uniq(0), fAlm, 'Todos', function (v) { fAlm = v; });
-    mkSeg('pqEt', uniq(1), fEt, 'Todas', function (v) { fEt = v; });
-    var pv = q('#pedPills'); if (pv && !pv.dataset.p) { pv.dataset.p = '1'; qa('.pill', pv).forEach(function (x) { x.classList.toggle('on', x.dataset.v === pedView); }); requestAnimationFrame(function () { segPill(pv, false); }); pv.addEventListener('click', function () { setTimeout(function () { segPill(pv, true); }, 0); }); }
+    pxMontar();
 
     var L = pedFiltered(), total = 0, peso = 0, docs = {};
     L.forEach(function (l) { total += l[7]; peso += l[6]; docs[l[9]] = 1; });
-    animCount(q('#p2Lin'), L.length, fmt, .9); animCount(q('#p2Ped'), Object.keys(docs).length, fmt, .9); animCount(q('#p2Tot'), total, fmt, .9); animCount(q('#p2Peso'), peso, fmt, .9);
+    animCount(q('#p2Lin'), L.length, fmt, ligero ? .45 : .9); animCount(q('#p2Ped'), Object.keys(docs).length, fmt, ligero ? .45 : .9); animCount(q('#p2Tot'), total, fmt, ligero ? .45 : .9); animCount(q('#p2Peso'), peso, fmt, ligero ? .45 : .9);
     // cobertura de lo que falta para la meta del mes (total, sin filtros)
     var k = kpis('tot'), cobE = q('#pqCob');
     if (cobE) { if (k.faltaMes > 0) { var cv = pct(total, k.faltaMes); cobE.textContent = Math.round(cv) + '% de lo que falta'; cobE.className = 'p2-c ' + (cv >= 100 ? 'ok' : cv >= 60 ? 'warn' : 'bad'); T('pqCobS', 'para la meta faltan ₲ ' + fmt(k.faltaMes)); } else { cobE.textContent = 'Meta cumplida'; cobE.className = 'p2-c ok'; T('pqCobS', 'la meta del mes ya se alcanzó'); } }
 
-    // ranking con barras
-    var cfg = pedDef[pedView], rows = cfg.rows(L), sum = rows.reduce(function (a, r) { return a + (r[1] || 0); }, 0) || 1;
-    var max = Math.max.apply(null, rows.map(function (r) { return Math.abs(r[1] || 0); }).concat([1]));
-    T('pedChTitle', cfg.title + ' · ' + rows.length);
-    var fechaV = pedView === 'fecha', hoyS = fmtHoy(hoyDate());
-    var html = rows.map(function (r, i) {
-      var nm = r[0], lbl = esc(nm);
-      if (fechaV && /^\d{4}-\d{2}-\d{2}$/.test(nm)) { var dd = dOf(nm), dias = Math.round((dOf(hoyS) - dd) / 864e5); lbl = '<b>' + nm.slice(8) + '/' + nm.slice(5, 7) + '</b> ' + ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'][dd.getDay()] + (dias > 0 ? ' <em class="pq-age' + (dias > 7 ? ' old' : '') + '">hace ' + dias + (dias === 1 ? ' día' : ' días') + '</em>' : ''); }
-      return '<div class="pq-r"><span class="pq-r__n">' + (fechaV ? '' : '<i class="pq-rk' + (i < 3 ? ' top' : '') + '">' + (i + 1) + '</i>') + '<span>' + lbl + '</span></span>' +
-        '<span class="pq-r__b"><i data-w="' + (Math.abs(r[1] || 0) / max * 100).toFixed(1) + '"></i></span>' +
-        '<span class="pq-r__v">' + fmt(r[1]) + '</span><span class="pq-r__p">' + P((r[1] || 0) / sum * 100) + '</span><span class="pq-r__k">' + (r[2] == null ? '–' : fmt(r[2])) + '</span><span class="pq-r__l">' + fmt(r[3]) + '</span></div>';
-    }).join('') || '<div class="pq-empty">No hay pedidos pendientes con estos filtros.</div>';
-    var tl = rows.reduce(function (a, r) { return a + (r[3] || 0); }, 0), tp = rows.reduce(function (a, r) { return a + (r[2] || 0); }, 0);
-    if (rows.length) html += '<div class="pq-r tot"><span class="pq-r__n"><span><b>Total</b></span></span><span></span><span class="pq-r__v">' + fmt(sum) + '</span><span class="pq-r__p">100%</span><span class="pq-r__k">' + fmt(tp) + '</span><span class="pq-r__l">' + fmt(tl) + '</span></div>';
-    H('pedTblBox', html);
-    var bars = qa('#pedTblBox .pq-r__b i'); bars.forEach(function (i2) { i2.style.width = i2.dataset.w + '%'; });
-    if (G) {
-      gsap.fromTo(bars, { scaleX: 0 }, { scaleX: 1, transformOrigin: '0% 50%', duration: .7, stagger: .02, ease: 'power3.out', clearProps: 'transform' });
-      gsap.from(qa('#pedTblBox .pq-r').slice(0, 14), { opacity: 0, y: 6, duration: .28, stagger: .025, ease: 'power2.out', clearProps: 'transform,opacity' });
-    }
+    // tabla
+    pxL = L; pxChips(); pxTabla(ligero ? 'flip' : 'entrar');
     // ── Recorrido: No preparado → En control → Controlado → Facturar ──
     var ETS = [['No Preparado', 'No preparado', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8L12 3.5 20.5 8v8L12 20.5 3.5 16z"/><path d="M3.5 8L12 12.5 20.5 8M12 12.5v8"/></svg>'], ['En control', 'En control', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M20.5 20.5l-4.6-4.6"/></svg>'], ['Controlado', 'Controlado', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg>']];
-    var LA = D.ped_lines.filter(function (l) { return fAlm === 'todos' || l[0] === fAlm; });
-    var porEt = ETS.map(function (e) { var m = 0, d = {}; LA.forEach(function (l) { if (String(l[1]).trim().toLowerCase() === e[0].toLowerCase()) { m += l[7]; d[l[9]] = 1; } }); return { k: e[0], n: e[1], ico: e[2], m: m, p: Object.keys(d).length }; });
+    var LA = pedFiltered('et');
+    var porEt = ETS.map(function (e) { var m = 0, d = {}; LA.forEach(function (l) { if (String(l[1]).trim().toLowerCase() === e[0].toLowerCase()) { m += l[7]; d[l[9]] = 1; } }); return { k: e[0], c: pxEtapa([0, e[0]]), n: e[1], ico: e[2], m: m, p: Object.keys(d).length }; });
     var tRt = porEt.reduce(function (a, x) { return a + x.m; }, 0) || 1, mxRt = porEt.reduce(function (a, x) { return x.m > a.m ? x : a; }, porEt[0]);
+    var esOn = function (x) { return fEt !== 'todos' && fEt.toLowerCase() === x.k.toLowerCase(); };
+    var alternar = function (et) { fEt = fEt.toLowerCase() === et.toLowerCase() ? 'todos' : et; renderPedidos({ ligero: true }); };
+    var enlazar = function (el) {
+      el.addEventListener('click', function () { alternar(el.dataset.et); });
+      el.addEventListener('mouseenter', function () { pxHlSet(el.dataset.c); });
+      el.addEventListener('mouseleave', function () { pxHlSet(null); });
+      el.addEventListener('focus', function () { pxHlSet(el.dataset.c); });
+      el.addEventListener('blur', function () { pxHlSet(null); });
+    };
     var rt = q('#pqRt');
     if (rt) {
       rt.innerHTML = '<div class="pq-rt__line"><span></span></div>' + porEt.map(function (x) {
-        var on = fEt !== 'todos' && fEt.toLowerCase() === x.k.toLowerCase(), mx = x === mxRt && x.m > 0;
-        return '<button type="button" class="pq-n' + (mx ? ' is-max' : '') + (on ? ' on' : '') + '" data-et="' + esc(x.k) + '"><span class="pq-n__i">' + x.ico + '</span><b>' + x.n + '</b><strong>₲ ' + fmt(x.m) + '</strong><small>' + fmt(x.p) + ' pedidos · ' + Math.round(x.m / tRt * 100) + '%</small>' + (mx ? '<em>Donde más se acumula</em>' : '') + '</button>';
+        var on = esOn(x), mx = x === mxRt && x.m > 0;
+        return '<button type="button" class="pq-n' + (mx ? ' is-max' : '') + (on ? ' on' : '') + (fEt !== 'todos' && !on ? ' off' : '') + '" data-et="' + esc(x.k) + '" data-c="' + x.c + '" aria-pressed="' + on + '"><span class="pq-n__i">' + x.ico + '</span><b><i class="px-dot ' + x.c + '"></i>' + x.n + '</b><strong>₲ ' + fmt(x.m) + '</strong><small>' + fmt(x.p) + ' pedidos · ' + Math.round(x.m / tRt * 100) + '%</small>' + (mx ? '<em>Donde más se acumula</em>' : '') + '</button>';
       }).join('') + '<div class="pq-n pq-n--fin"><span class="pq-n__i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.5h12v19l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><b>Facturar</b><small>siguiente paso</small></div>';
-      qa('.pq-n[data-et]', rt).forEach(function (bt) {
-        bt.addEventListener('click', function () {
-          var v = fEt.toLowerCase() === bt.dataset.et.toLowerCase() ? 'todos' : bt.dataset.et;
-          var seg = q('#pqEt'), target = seg && qa('button', seg).filter(function (x) { return x.dataset.v.toLowerCase() === v.toLowerCase(); })[0];
-          if (target) target.click(); else { fEt = v; renderPedidos(); }
-        });
-      });
-      if (G) {
+      qa('.pq-n[data-et]', rt).forEach(enlazar);
+      if (G && !ligero) {
         gsap.fromTo('#pqRt .pq-rt__line span', { scaleX: 0 }, { scaleX: 1, transformOrigin: '0% 50%', duration: .9, ease: 'power2.inOut' });
         gsap.from('#pqRt .pq-n__i', { scale: 0, rotate: -20, duration: .45, stagger: .12, delay: .1, ease: 'back.out(2.2)', clearProps: 'transform' });
         gsap.from('#pqRt .pq-n > b, #pqRt .pq-n > strong, #pqRt .pq-n > small, #pqRt .pq-n > em', { opacity: 0, y: 6, duration: .3, stagger: .03, delay: .25, ease: 'power2.out', clearProps: 'transform,opacity' });
+      } else if (G && fEt !== pqEtAntes && fEt !== 'todos') {
+        gsap.fromTo('#pqRt .pq-n.on .pq-n__i', { scale: .78 }, { scale: 1, duration: .55, ease: 'back.out(3)', clearProps: 'transform' });
       }
     }
-    // ── Antigüedad por fecha de entrega ──
-    var hoyA = dOf(fmtHoy(hoyDate())), BK = [['0 a 2 días', 0, 2, 'ok'], ['3 a 7 días', 3, 7, 'mid'], ['8 a 15 días', 8, 15, 'warn'], ['Más de 15 días', 16, 1e9, 'bad']];
-    var LF = pedFiltered(), ag = BK.map(function (b2) { return { n: b2[0], c: b2[3], m: 0, d: {} }; });
-    LF.forEach(function (l) { if (!l[4]) return; var dd = Math.round((hoyA - dOf(l[4])) / 864e5); for (var i = 0; i < BK.length; i++) if (dd >= BK[i][1] && dd <= BK[i][2]) { ag[i].m += l[7]; ag[i].d[l[9]] = 1; break; } });
-    var tAg = ag.reduce(function (a, x) { return a + x.m; }, 0) || 1, mxAg = Math.max.apply(null, ag.map(function (x) { return x.m; }).concat([1]));
-    H('pqAge', ag.map(function (x) {
-      return '<div class="pq-ag"><span class="pq-ag__n"><i class="' + x.c + '"></i>' + x.n + '</span><span class="pq-ag__b"><i class="' + x.c + '" data-w="' + (x.m / mxAg * 100).toFixed(1) + '"></i></span><b>₲ ' + fmt(x.m) + '</b><small>' + Object.keys(x.d).length + ' ped. · ' + Math.round(x.m / tAg * 100) + '%</small></div>';
-    }).join(''));
-    qa('#pqAge .pq-ag__b i').forEach(function (i2) { i2.style.width = i2.dataset.w + '%'; });
-    if (G) gsap.fromTo('#pqAge .pq-ag__b i', { scaleX: 0 }, { scaleX: 1, transformOrigin: '0% 50%', duration: .8, stagger: .07, delay: .15, ease: 'power3.out', clearProps: 'transform' });
+    // Barra de reparto: el mismo color que cada columna de la tabla; también filtra.
+    var fl = q('#pqFl');
+    if (fl) {
+      var ws = porEt.map(function (x) { return x.m / tRt * 100; });
+      fl.innerHTML = porEt.map(function (x, i) {
+        var on = esOn(x);
+        return '<button type="button" class="pq-fl__s ' + x.c + (on ? ' on' : '') + (fEt !== 'todos' && !on ? ' off' : '') + '" data-et="' + esc(x.k) + '" data-c="' + x.c + '" aria-pressed="' + on + '" style="width:' + ws[i].toFixed(2) + '%" title="' + x.n + ' · ₲ ' + fmt(x.m) + '" aria-label="' + x.n + ': ' + Math.round(ws[i]) + '% de lo pendiente">' + (ws[i] >= 7 ? '<span>' + x.n + ' · ' + Math.round(ws[i]) + '%</span>' : ws[i] >= 3 ? '<span>' + Math.round(ws[i]) + '%</span>' : '') + '</button>';
+      }).join('');
+      qa('.pq-fl__s', fl).forEach(enlazar);
+      if (G) {
+        var segs = qa('.pq-fl__s', fl), de = !ligero || !pqFlAntes ? [0, 0, 0] : pqFlAntes;
+        segs.forEach(function (s, i) { if (Math.abs(de[i] - ws[i]) > .05) gsap.fromTo(s, { width: de[i] + '%' }, { width: ws[i] + '%', duration: ligero ? .6 : .9, delay: ligero ? 0 : .2 + i * .08, ease: 'power3.out' }); });
+      }
+      pqFlAntes = ws;
+    }
+    pqEtAntes = fEt;
+    if (pxHl) { var h0 = pxHl; pxHl = null; pxHlSet(h0); }
   }
 
   /* ── RENDER: CONFIG ── */

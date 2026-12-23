@@ -622,6 +622,12 @@ tr:hover .copy-btn { opacity:1; }
 .action-btn.is-loading::after { content:''; position:absolute; top:50%; left:50%; width:18px; height:18px; margin:-9px 0 0 -9px;
   border-radius:50%; border:2.5px solid currentColor; border-right-color:transparent; opacity:.9; animation:actBtnSpin .6s linear infinite; }
 @keyframes actBtnSpin { to { transform:rotate(360deg); } }
+/* Reducir movimiento: la regla general apaga todo, pero el que espera tiene que ver que sigue cargando. Los giros siguen, más lentos. */
+@media (prefers-reduced-motion: reduce) {
+  .us-spin { animation: usSpin 2.4s linear infinite !important; }
+  .us-spin::after { animation: usSpin 3.2s linear infinite reverse !important; }
+  .action-btn.is-loading::after { animation: actBtnSpin 2.4s linear infinite !important; }
+}
 /* Acción principal (siguiente paso) con ícono + texto */
 .action-btn--pill { width:auto; height:40px; padding:0 15px; gap:8px; font-size:12.5px; font-weight:800; letter-spacing:.01em; }
 .action-btn--pill svg { width:17px; height:17px; flex-shrink:0; }

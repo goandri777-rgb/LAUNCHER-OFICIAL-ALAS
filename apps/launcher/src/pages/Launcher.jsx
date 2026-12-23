@@ -6,7 +6,8 @@ import { AlertCircle, Home, Plus, RotateCw, X } from 'lucide-react'
 import { useAuth } from '../lib/AuthContext'
 import { useModules } from '../hooks/useModules'
 import { getModuleIcon } from '../data/icons'
-import CircularLauncher from '../components/CircularLauncher'
+import CircularLauncher, { WHEEL_SPACE } from '../components/CircularLauncher'
+import ModuleGrid from '../components/ModuleGrid'
 import LauncherHello from '../components/LauncherHello'
 import { WaveBottom, WaveTop } from '../components/LauncherWaves'
 import CommandPalette from '../components/CommandPalette'
@@ -14,6 +15,8 @@ import MobileHub from '../components/MobileHub'
 import ProjectsSidebar from '../components/ProjectsSidebar'
 import LauncherDespedida from '../components/LauncherDespedida'
 import { SOFT_EASE, SOFT_GSAP, useRevealReady } from '../lib/reveal'
+import { cargarPanelAdmin, marcarPasoDesdeLauncher } from '../lib/panelAdmin'
+import { useNavigate } from 'react-router-dom'
 
 const EASE = [0.16, 1, 0.3, 1]
 gsap.registerPlugin(Flip)
@@ -35,6 +38,37 @@ const ROLE_LABEL = {
   acuses: 'Acuses',
   'proveedor-bg': 'Proveedor BG',
   invitado: 'Invitado',
+}
+
+// Por debajo de esta escala la letra de la rueda queda chica: se muestran tarjetas.
+const WHEEL_MIN_SCALE = 0.75
+
+// ¿Entra la rueda en el escenario a una escala legible? Mide igual que la rueda
+// (alto del escenario y ancho libre entre el saludo y el panel lateral).
+// También da el margen derecho de la grilla para no quedar debajo del panel
+// (el panel es fijo a la derecha; offsetWidth no cambia con su animación).
+function useWheelFits(stageRef, reserveX, enabled, panelOpen) {
+  const [fit, setFit] = useState({ fits: true, gridRight: 32 })
+  useLayoutEffect(() => {
+    const stage = stageRef.current
+    if (!enabled || !stage || typeof ResizeObserver === 'undefined') return undefined
+    const medir = () => {
+      const r = stage.getBoundingClientRect()
+      if (!r.width || !r.height) return
+      const s = Math.min(1, (r.width - 2 * reserveX) / WHEEL_SPACE, r.height / WHEEL_SPACE)
+      const panel = panelOpen ? document.querySelector('.launcher-side-panel') : null
+      const panelLeft = panel ? window.innerWidth - panel.offsetWidth : Infinity
+      const gridRight = Math.round(Math.max(32, r.right - panelLeft + 24))
+      setFit((prev) => (prev.fits === (s >= WHEEL_MIN_SCALE) && prev.gridRight === gridRight
+        ? prev
+        : { fits: s >= WHEEL_MIN_SCALE, gridRight }))
+    }
+    medir()
+    const ro = new ResizeObserver(medir)
+    ro.observe(stage)
+    return () => ro.disconnect()
+  }, [stageRef, reserveX, enabled, panelOpen])
+  return fit
 }
 
 function useIsMobile(breakpoint = 820) {
@@ -148,14 +182,21 @@ const LOADER_STAGE_VARIANTS = {
 // texto del módulo, hasta que este avisa que terminó (hidden) o falló (error):
 // ahí los dos salen juntos y no se ve el fondo del módulo a mitad de camino.
 
-// Fase del arco atada al reloj de pared (Date.now()). alas-loader.js hace lo
-// mismo dentro del módulo: los dos arcos giran a la par y el relevo no se ve.
-function syncRingClock(node) {
+// Fase de la estela y del destello atada al reloj de pared (Date.now()).
+// alas-loader.js hace lo mismo dentro del módulo: giran a la par y el relevo no
+// se ve. Las entradas (una sola vez) no se tocan; con finishIntro (la pestaña
+// volvió a verse y display:none las reinició) se dan por terminadas.
+function syncRingClock(node, finishIntro = false) {
   if (!node?.getAnimations) return
   const now = Date.now()
   for (const anim of node.getAnimations({ subtree: true })) {
     const effect = anim.effect
-    const duration = Number(effect?.getComputedTiming?.().duration)
+    const timing = effect?.getComputedTiming?.()
+    if (timing && timing.iterations !== Infinity) {
+      if (finishIntro) { try { anim.finish() } catch { /* ya terminó */ } }
+      continue
+    }
+    const duration = Number(timing?.duration)
     if (!(duration > 0) || !Number.isFinite(duration)) continue
     const period = duration * (/alternate/.test(effect.getTiming().direction || '') ? 2 : 1)
     try { anim.currentTime = now % period } catch { /* sin sincronizar */ }
@@ -165,6 +206,7 @@ function syncRingClock(node) {
 function ModuleLoader({ tab, visible, onRetry, reduceMotion }) {
   const [slow, setSlow] = useState(false)
   const ringRef = useRef(null)
+  const introRef = useRef(false)
   // Ids propios para los degradados de la onda (puede haber varios cargadores a la vez).
   const waveId = `-loader-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   const isError = tab.status === 'error'
@@ -173,7 +215,9 @@ function ModuleLoader({ tab, visible, onRetry, reduceMotion }) {
 
   // display:none (pestaña en segundo plano) reinicia las animaciones CSS.
   useLayoutEffect(() => {
-    if (visible) syncRingClock(ringRef.current)
+    if (!visible) return
+    syncRingClock(ringRef.current, introRef.current)
+    introRef.current = true
   }, [visible, isError])
 
   useEffect(() => {
@@ -214,18 +258,17 @@ function ModuleLoader({ tab, visible, onRetry, reduceMotion }) {
         {...still}
       >
         <div className="alas-ring-loader" aria-hidden="true" ref={ringRef}>
-          <svg viewBox="0 0 136 136">
-            <circle className="alas-ring-loader-track" cx="68" cy="68" r="62" />
-            {!isError && (
-              <g className="alas-ring-loader-arc">
-                <circle cx="68" cy="68" r="62" pathLength="100" />
-              </g>
-            )}
+          <span className="alas-ring-loader-halo" />
+          <svg viewBox="0 0 184 184">
+            <circle className="alas-ring-loader-track" cx="92" cy="92" r="77" pathLength="100" transform="rotate(-90 92 92)" />
           </svg>
+          {!isError && (
+            <span className="alas-ring-loader-arc"><span className="alas-ring-loader-comet" /><span className="alas-ring-loader-head" /></span>
+          )}
           <div className="alas-ring-loader-hub">
             {isError
               ? <AlertCircle className="alas-ring-loader-alert" />
-              : <img src="/logo-icon-256.png" alt="" draggable="false" />}
+              : <><img src="/logo-icon-256.png" alt="" draggable="false" /><span className="alas-ring-loader-shine"><i /></span></>}
           </div>
         </div>
         <strong>{tab.title}</strong>
@@ -284,10 +327,68 @@ export default function Launcher() {
         .then(() => { setDespedida('fuera'); return new Promise((r) => setTimeout(r, 250)) })
     signOut({ despuesDe: espera })
   }, [reduceMotion, signOut])
+
+  /* Ir al Panel de administración: la portada se retira (rueda hacia atrás,
+     saludo hacia arriba, panel lateral a la derecha, fondo que se apaga)
+     mientras se termina de bajar el panel; recién entonces cambia la ruta y
+     el panel arma su propia entrada sobre el mismo celeste. */
+  const navigate = useNavigate()
+  const yendoAlAdminRef = useRef(false)
+  const irAlAdmin = useCallback((e) => {
+    stopEntry()
+    // Ctrl/Cmd/Shift o botón del medio: que el navegador abra otra pestaña como siempre.
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    e.preventDefault()
+    if (yendoAlAdminRef.current) return
+    yendoAlAdminRef.current = true
+    const panel = cargarPanelAdmin().catch(() => {})
+    const raiz = document.querySelector('.launcher-workspace')
+    if (reduceMotion || !raiz) { panel.then(() => navigate('/admin')); return }
+    const q = gsap.utils.selector(raiz)
+    raiz.style.pointerEvents = 'none'
+    const rueda = q('.launcher-orbit-stage')
+    const arriba = q('.launcher-hello, .launcher-brand')
+    const lateral = q('.launcher-side-panel')
+    const movil = q('.mobile-hub')
+    // El fondo celeste es el mismo en los dos lados. La foto se apaga; las ondas
+    // se achican hasta el tamaño y la opacidad que tienen en el panel, así quedan
+    // quietas en el cambio (medidas de index.css, .admin-backdrop). El resplandor
+    // desenfocado no se anima: es casi invisible y fundirlo junto con lo demás
+    // duplicaba el costo de cada cuadro en equipos sin placa de video.
+    const fondo = q('.launcher-photo')
+    const vw = window.innerWidth
+    const ondas = [
+      [document.querySelector('.launcher-background .launcher-wave-top'), Math.min(vw * 0.46, 820), 0.85, '100% 0%'],
+      [raiz.querySelector('.launcher-desktop-shell .launcher-wave-bottom'), Math.min(vw * 0.40, 720), 0.8, '0% 100%'],
+    ].filter(([el]) => el && el.getBoundingClientRect().width > 0)
+    // Varias piezas traen su transición CSS de la entrada (la foto, 1,8 s): sin
+    // apagarla, el navegador suavizaría cada cuadro de GSAP y la salida se arrastra.
+    gsap.set([...rueda, ...arriba, ...lateral, ...movil, ...fondo, ...ondas.map(([el]) => el)], { transition: 'none' })
+    // Arranca rápido y se apaga suave: el clic se nota en el primer cuadro.
+    const tl = gsap.timeline({ defaults: { duration: 0.32, ease: 'power2.out', overwrite: 'auto' } })
+    tl.to(rueda, { autoAlpha: 0, scale: 0.94, transformOrigin: '50% 50%' }, 0)
+      .to(arriba, { autoAlpha: 0, y: -10 }, 0)
+      .to(lateral, { autoAlpha: 0, x: 22 }, 0.02)
+      .to(movil, { autoAlpha: 0, y: -8 }, 0)
+      .to(fondo, { autoAlpha: 0, duration: 0.3, ease: 'power1.inOut' }, 0)
+    ondas.forEach(([el, ancho, opacidad, origen]) => {
+      tl.to(el, { scale: ancho / el.getBoundingClientRect().width, opacity: opacidad, transformOrigin: origen, duration: 0.24, ease: 'power2.inOut' }, 0)
+    })
+    if (ondas.length === 2) marcarPasoDesdeLauncher()
+    // La ruta cambia cuando la portada ya casi no se ve: el fondo del panel
+    // entra encima de la última parte de la salida, sin un hueco celeste vacío.
+    const casiFuera = new Promise((r) => { tl.call(r, null, 0.24) })
+    Promise.all([casiFuera, panel]).then(() => navigate('/admin'))
+  }, [navigate, reduceMotion, stopEntry])
   const [hubEditMode, setHubEditMode] = useState(false)
   const [pendingOrder, setPendingOrder] = useState(null)
   const [hubOrderVersion, setHubOrderVersion] = useState(0)
   const [sidebarOpen, setSidebarOpen] = useState(true)
+  const orbitStageRef = useRef(null)
+  const wheelReserveX = sidebarOpen ? (isNarrow ? 336 : 372) : 32
+  const { fits: wheelFits, gridRight } = useWheelFits(orbitStageRef, wheelReserveX, !isMobile, sidebarOpen)
+  // Ordenar se hace arrastrando en la rueda: en ese modo se muestra siempre.
+  const showGrid = !wheelFits && !hubEditMode
   const [commandOpen, setCommandOpen] = useState(false)
   const [workspaceTabs, setWorkspaceTabs] = useState([])
   const [activeWorkspaceTab, setActiveWorkspaceTab] = useState('home')
@@ -1258,7 +1359,7 @@ export default function Launcher() {
                   onSignOut={salir}
                   canAdmin={profile?.role === 'admin'}
                   roleLabel={roleLabel}
-                  onAdminNav={stopEntry}
+                  onAdminNav={irAlAdmin}
                   saludo={saludo}
                 />
               ) : (
@@ -1276,7 +1377,11 @@ export default function Launcher() {
 
                   <LauncherHello saludo={saludo} nombre={nombreCorto} roleLabel={roleLabel} revealReady={revealReady} />
 
-                  <main className="launcher-orbit-stage">
+                  <main
+                    ref={orbitStageRef}
+                    className={`launcher-orbit-stage${showGrid ? ' is-grid' : ''}`}
+                    style={showGrid ? { '--grid-right': `${gridRight}px` } : undefined}
+                  >
                     {modulesLoading ? null : modules.length === 0 ? (
                       <motion.div
                         className="launcher-empty-state"
@@ -1287,13 +1392,15 @@ export default function Launcher() {
                         <strong>Sin módulos asignados</strong>
                         <span>Pedí acceso al administrador.</span>
                       </motion.div>
+                    ) : showGrid ? (
+                      <ModuleGrid modules={orderedModules} onOpen={handleOpenModule} className="launcher-module-grid" />
                     ) : (
                       <CircularLauncher
                         modules={orderedModules}
                         onOpen={handleOpenModule}
                         editMode={hubEditMode}
                         onOrderChange={setPendingOrder}
-                        reserveX={sidebarOpen ? (isNarrow ? 336 : 372) : 32}
+                        reserveX={wheelReserveX}
                       />
                     )}
                   </main>
@@ -1307,7 +1414,7 @@ export default function Launcher() {
                     onSaveEdit={handleSaveHubOrder}
                     onCancelEdit={handleCancelHubOrder}
                     onSignOut={salir}
-                    onAdminNav={stopEntry}
+                    onAdminNav={irAlAdmin}
                   />
 
                   <CommandPalette

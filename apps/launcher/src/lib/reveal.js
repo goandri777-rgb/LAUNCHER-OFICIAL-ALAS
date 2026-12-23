@@ -29,3 +29,35 @@ export function useRevealReady() {
 
   return ready
 }
+
+// ── Traspaso: el disco del loader se convierte en el centro de la rueda ────
+// Mientras el loader está en pantalla, la rueda deja su centro oculto; el loader
+// lleva su disco hasta ese lugar y avisa al llegar: la rueda muestra el suyo en
+// el mismo cuadro y el del loader se desvanece encima. Sin rueda (móvil, grilla,
+// login) el loader sale con un fundido y avisa igual.
+const traspaso = {
+  enPantalla: typeof document !== 'undefined' && !!document.getElementById('alas-boot'),
+  llego: false,
+  avisos: new Set(),
+}
+
+export function marcarLoader(enPantalla) {
+  traspaso.enPantalla = enPantalla
+  if (enPantalla) traspaso.llego = false
+}
+
+/** ¿Hay un loader que todavía va a traer su disco al centro de la rueda? */
+export const esperaTraspaso = () => traspaso.enPantalla && !traspaso.llego
+
+export function avisarLlegada() {
+  traspaso.llego = true
+  traspaso.avisos.forEach((fn) => fn())
+  traspaso.avisos.clear()
+}
+
+/** Corre fn cuando el disco llega (o ya, si no hay traspaso). Devuelve cómo cancelarlo. */
+export function alLlegar(fn) {
+  if (!esperaTraspaso()) { fn(); return () => {} }
+  traspaso.avisos.add(fn)
+  return () => traspaso.avisos.delete(fn)
+}

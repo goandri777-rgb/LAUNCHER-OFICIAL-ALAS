@@ -16,6 +16,7 @@ import { useEffect } from 'react'
  *   poco) el siguiente aparece al instante y se desliza hasta su lugar.
  * - Se oculta al hacer clic, al arrastrar, con scroll, Escape o al salir de la ventana.
  * - Con teclado aparece al enfocar (solo :focus-visible).
+ * - data-tip-overflow: solo aparece si el texto está cortado con puntos suspensivos.
  */
 
 const SHOW_DELAY = 420
@@ -226,6 +227,8 @@ export default function TooltipLayer() {
     }
 
     const tipOf = (target) => (target instanceof Element ? target.closest('[data-tip]') : null)
+    const wants = (el) => Boolean(el?.getAttribute('data-tip')) &&
+      !(el.hasAttribute('data-tip-overflow') && el.scrollWidth <= el.clientWidth)
 
     const onPointerOver = (event) => {
       if (event.pointerType === 'touch') return
@@ -235,7 +238,7 @@ export default function TooltipLayer() {
         if (el === suppressed) return
         suppressed = null
       }
-      if (el && el.getAttribute('data-tip')) request(el)
+      if (wants(el)) request(el)
       else release()
     }
 

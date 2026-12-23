@@ -4,7 +4,7 @@
   width: max-content; max-width: calc(100vw - 24px);
   display: flex; align-items: center; gap: 14px;
   padding: 10px 10px 10px 12px; border-radius: 22px;
-  background: linear-gradient(135deg, #0b2a45 0%, #08486A 60%, #0B5F8D 100%);
+  background: linear-gradient(135deg, #0b2a45 0%, #08486A 60%, var(--brand) 100%);
   border: 1px solid rgba(255,255,255,0.12);
   box-shadow: 0 24px 50px -16px rgba(4,21,38,0.7), 0 8px 20px -10px rgba(4,21,38,0.5), inset 0 1px 0 rgba(255,255,255,0.12);
   color: #fff; font-family: "Inter", system-ui, sans-serif;
@@ -28,21 +28,21 @@
 
 .au-icon { position: relative; flex-shrink: 0; width: 42px; height: 42px; }
 .au-icon-pulse {
-  position: absolute; inset: 0; border-radius: 14px; border: 2px solid rgba(56,189,248,0.55);
+  position: absolute; inset: 0; border-radius: 14px; border: 2px solid rgb(var(--alas-cyan-rgb) / 0.55);
   animation: au-pulse 2.4s cubic-bezier(0.16,1,0.3,1) infinite;
 }
 @keyframes au-pulse { from { transform: scale(1); opacity: 0.9; } to { transform: scale(1.55); opacity: 0; } }
 .au-icon-core {
   position: absolute; inset: 0; border-radius: 14px; display: grid; place-items: center;
-  background: linear-gradient(140deg, #38bdf8 0%, #1478b8 60%, #0B5F8D 100%);
-  box-shadow: 0 8px 18px -6px rgba(56,189,248,0.6), inset 0 1px 0 rgba(255,255,255,0.3);
+  background: linear-gradient(140deg, rgb(var(--alas-cyan-rgb)) 0%, rgb(var(--alas-sky-rgb)) 60%, var(--brand) 100%);
+  box-shadow: 0 8px 18px -6px rgb(var(--alas-cyan-rgb) / 0.6), inset 0 1px 0 rgba(255,255,255,0.3);
 }
 .au-spin { animation: au-spin 3s linear infinite; }
 @keyframes au-spin { to { transform: rotate(360deg); } }
 
 .au-tag {
   display: inline-flex; align-items: center; gap: 6px;
-  font-size: 10px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #7dd3fc;
+  font-size: 11px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #7dd3fc;
 }
 .au-tag-dot { width: 6px; height: 6px; border-radius: 50%; background: #34d399; box-shadow: 0 0 0 3px rgba(52,211,153,0.2); }
 .au-title { margin: 2px 0 0; font-size: 14px; font-weight: 700; letter-spacing: -0.01em; color: #fff; }
@@ -52,7 +52,7 @@
   position: relative; flex-shrink: 0; cursor: pointer; border: none;
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   height: 42px; padding: 0 18px; border-radius: 14px;
-  background: #fff; color: #0B5F8D; font-size: 13.5px; font-weight: 800; font-family: inherit;
+  background: #fff; color: var(--brand); font-size: 13.5px; font-weight: 800; font-family: inherit;
   box-shadow: 0 8px 18px -8px rgba(0,0,0,0.5);
   transition: transform 240ms cubic-bezier(0.16,1,0.3,1), box-shadow 240ms ease, background 160ms ease;
 }
@@ -90,32 +90,32 @@
 @keyframes au-num { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
 .au-card::before {
   content: ''; position: absolute; left: 14%; right: 14%; top: -1px; height: 2px; border-radius: 2px;
-  background: linear-gradient(90deg, transparent, #38bdf8, #1478b8, transparent);
+  background: linear-gradient(90deg, transparent, rgb(var(--alas-cyan-rgb)), rgb(var(--alas-sky-rgb)), transparent);
 }
 .au-ring { position: relative; width: 112px; height: 112px; margin: 0 auto; }
 .au-ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
-.au-ring-track { stroke: rgba(11,95,141,0.1); }
+.au-ring-track { stroke: rgb(var(--alas-blue-rgb) / 0.1); }
 .au-ring-bar { stroke: url(#au-grad); transition: stroke-dashoffset 1s linear; }
 .au-ring-num {
   position: absolute; inset: 0; display: grid; place-items: center;
-  font-family: "Sora", system-ui, sans-serif; font-weight: 800; font-size: 38px; letter-spacing: -0.04em; color: #0f172a;
+  font-family: "Sora", system-ui, sans-serif; font-weight: 800; font-size: 38px; letter-spacing: -0.04em; color: rgb(var(--alas-ink-rgb));
 }
-.au-ring-num small { display: block; margin-top: -6px; font-family: "Inter", sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #64748b; }
+.au-ring-num small { display: block; margin-top: -6px; font-family: "Inter", sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: rgb(var(--alas-slate-rgb)); }
 .au-card-title {
-  margin: 20px 0 0; font-family: "Sora", system-ui, sans-serif; font-weight: 800; font-size: 22px; letter-spacing: -0.03em; color: #0f172a;
+  margin: 20px 0 0; font-family: "Sora", system-ui, sans-serif; font-weight: 800; font-size: 22px; letter-spacing: -0.03em; color: rgb(var(--alas-ink-rgb));
 }
-.au-card-sub { margin: 8px 0 0; font-size: 14px; line-height: 1.55; color: #64748b; }
+.au-card-sub { margin: 8px 0 0; font-size: 14px; line-height: 1.55; color: rgb(var(--alas-slate-rgb)); }
 .au-card-btn {
   margin-top: 22px; width: 100%; height: 50px; border: none; border-radius: 16px; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; gap: 9px;
-  background: linear-gradient(135deg, #1478b8 0%, #0B5F8D 50%, #08486A 100%);
+  background: linear-gradient(135deg, rgb(var(--alas-sky-rgb)) 0%, var(--brand) 50%, #08486A 100%);
   color: #fff; font-size: 15px; font-weight: 700; font-family: inherit;
-  box-shadow: 0 14px 30px -10px rgba(11,95,141,0.7), inset 0 1px 0 rgba(255,255,255,0.2);
+  box-shadow: 0 14px 30px -10px rgb(var(--alas-blue-rgb) / 0.7), inset 0 1px 0 rgba(255,255,255,0.2);
   transition: transform 240ms cubic-bezier(0.16,1,0.3,1);
 }
 .au-card-btn:hover { transform: translateY(-2px); }
 .au-card-btn:active { transform: scale(0.98); }
-.au-card-btn:focus-visible { outline: 3px solid rgba(56,189,248,0.6); outline-offset: 3px; }
+.au-card-btn:focus-visible { outline: 3px solid rgb(var(--alas-cyan-rgb) / 0.6); outline-offset: 3px; }
 
 @media (prefers-reduced-motion: reduce) {
   .au-toast::before, .au-icon-pulse, .au-spin, .au-overlay, .au-card, .au-num-pop { animation: none !important; }

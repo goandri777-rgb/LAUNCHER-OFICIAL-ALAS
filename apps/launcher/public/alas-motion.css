@@ -43,12 +43,10 @@
     --alas-dur-module: 0ms;
     --alas-stagger:    0ms;
   }
-  *, *::before, *::after {
-    animation-duration:        0.01ms !important;
-    animation-iteration-count: 1      !important;
-    transition-duration:       0.01ms !important;
-    scroll-behavior:           auto   !important;
-  }
+  /* Launcher: sin la regla global que dejaba toda animación en 0.01ms (dejaba
+     quietos los cargadores, que parecían colgados). Cada componente del
+     launcher decide en src/index.css. Los módulos tienen su propia copia. */
+  html, body, * { scroll-behavior: auto !important; }
 }
 
 /* ============================================================
