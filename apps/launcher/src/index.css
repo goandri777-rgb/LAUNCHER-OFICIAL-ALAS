@@ -775,10 +775,6 @@ body::before {
   stroke: rgba(11,95,141,0.22);
 }
 
-.alas-wheel-seg.is-inactive .alas-wheel-seg-edge {
-  stroke-dasharray: 5 5;
-}
-
 .alas-wheel-seg.is-blocked .alas-wheel-seg-art,
 .alas-wheel-seg.is-inactive .alas-wheel-seg-art {
   filter: drop-shadow(0 8px 14px rgba(11,63,107,0.12));
@@ -1905,11 +1901,10 @@ body::before {
 .mobile-hub-card.is-inactive {
   color: #34506a;
   background: linear-gradient(180deg, rgba(255,255,255,0.92), rgba(232,240,247,0.9));
-  border: 1px dashed rgba(11,95,141,0.25);
+  /* Línea fina y sólida: el estado lo dice la etiqueta, no un borde punteado. */
+  border: 1px solid rgba(11,95,141,0.16);
   box-shadow: 0 6px 14px rgba(11,63,107,0.08);
 }
-
-.mobile-hub-card.is-blocked { border-style: solid; }
 
 .mobile-hub-card-icon {
   position: relative;
