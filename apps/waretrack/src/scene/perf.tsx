@@ -20,7 +20,12 @@ const gaps: number[] = []; let last = 0; let lastFrameAt = 0;
 
 
 export function PerfProbe({ tier }: { tier: string }) {
-  const gl = useThree(s => s.gl); const scene = useThree(s => s.scene); const camera = useThree(s => s.camera); const controls = useThree(s => s.controls); const invalidate = useThree(s => s.invalidate);
+  const gl = useThree(s => s.gl); const scene = useThree(s => s.scene); const camera = useThree(s => s.camera); const controls = useThree(s => s.controls); const invalidate = useThree(s => s.invalidate); const advance = useThree(s => s.advance);
+  // costo real de un cuadro (CPU + GPU), sin depender del ritmo de la pantalla: dibuja n cuadros seguidos y espera a la placa
+  useEffect(() => { (window as unknown as { __wtBench: (n?: number) => number }).__wtBench = (n = 40) => {
+    const c = gl.getContext(); const px = new Uint8Array(4); const wait = () => c.readPixels(0, 0, 1, 1, c.RGBA, c.UNSIGNED_BYTE, px);
+    advance(performance.now()); wait(); const t = performance.now(); for (let i = 0; i < n; i++) { advance(performance.now()); wait(); } return (performance.now() - t) / n;
+  }; }, [gl, advance]);
   useEffect(() => { (window as unknown as { __wtScene: unknown }).__wtScene = scene; }, [scene]);
   // cámara y controles para encuadrar vistas fijas en las pruebas (capturas antes/después)
   useEffect(() => { (window as unknown as { __wtCam: unknown }).__wtCam = { camera, controls, invalidate }; }, [camera, controls, invalidate]);

@@ -16,6 +16,10 @@ describe('stock ERP', () => {
     expect(siteOfCode('LDDV')).toBeNull();
   });
 
+  it('lee los negativos como los exporta SAP (signo al final)', () => {
+    expect(erpNumber('15-')).toBe(-15); expect(erpNumber('1.250,5-')).toBe(-1250.5); expect(erpNumber('-3')).toBe(-3); expect(erpNumber('1.250')).toBe(1250); expect(erpNumber('-')).toBeNull();
+  });
+
   it('lee la planilla y separa por almacén', () => {
     const rows = parseStockMatrix([H,
       row('A1', 'LDAL', '58-003-01A', '', 10, 'UN'),

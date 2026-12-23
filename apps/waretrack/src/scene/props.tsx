@@ -11,12 +11,12 @@ import type { Dataset, PlanProp, SitePlan } from '../domain/types';
 import { dispatcher, keepAhead, simTrucks } from './dispatch';
 import { Batch, stdMat } from './batch';
 import { CrispHtml } from './crisp';
-import { Factory as FactoryIcon } from 'lucide-react';
-import { Box, ChassisKit, Cyl, ForkliftModel, HeadLights, LiveWheel, PAL, Plane, REG, Round, TruckCab, TruckModel, rigForklift, rigTruck, setHeadOn } from './models';
+import { Box, ChassisKit, Cyl, groundOrder, ForkliftModel, HeadLights, LiveWheel, PAL, Plane, REG, Round, TruckCab, TruckModel, rigForklift, rigTruck, setHeadOn } from './models';
 import { useFrame } from '@react-three/fiber';
 import { simNow } from './sim';
 import { live, truckNear } from './traffic';
 import { plan as maneuver, type Step } from './maneuver';
+import { Factory as FactoryIcon } from 'lucide-react';
 import { MapTag } from './tag';
 import { PfPiece, usePf } from './polyfork';
 import { factoryStock } from '../domain/factory';
@@ -24,7 +24,7 @@ import { erpRowsOf, useErpStock } from '../data/erpStock';
 import { useSitePcts } from '../ui/overview';
 import { blueWallTex, brickTex, metalRoofTex, whiteWallTex } from './textures';
 import { memo, useEffect, useMemo, useRef } from 'react';
-import { CROSS, DOCK_GAP, END_IN, K, ROAD_Z, TOY, enclosure, factoryApron, mainProf, propLevel, propName, propRot, rounded, siteGeo, toLocal, toWorld, wallGaps } from './yard';
+import { CROSS, DOCK_GAP, SPEED, END_IN, K, ROAD_Z, TOY, enclosure, factoryApron, mainProf, propBox, propLevel, propName, propRot, rounded, siteGeo, toLocal, toWorld, wallGaps } from './yard';
 import { DockCanopy, GableRoof, PITCH, Ribs, WaterTower } from './architecture';
 import { TOY_FAB, TOY_ON, TOY_R, TP } from './toyTheme';
 /** Estilo juguete: colores planos en lugar de texturas (fábrica y murallas). */
@@ -32,6 +32,24 @@ const blueP = (len: number) => (TOY_FAB ? { color: TP.blue, rough: TOY_R } : { m
 const whiteP = (len: number) => (TOY_FAB ? { color: TP.white, rough: TOY_R } : { map: whiteWallTex(Math.max(2, Math.round(len / 3))), rough: 0.5 });
 
 const GLASS = '#B4BCC6', SLAB = '#F6F8FC';
+/** luz de las ventanas de noche (cálida) */ const LIT = '#FFC27A';
+
+/** Volúmenes que dan sombra en calidad baja (sombras pre-calculadas), en coordenadas del mundo. */
+export function propShadows(plan: SitePlan): { x: number; z: number; w: number; d: number; h: number }[] {
+  const box = (b: { x0: number; x1: number; z0: number; z1: number }, h: number) => ({ x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2, w: b.x1 - b.x0, d: b.z1 - b.z0, h });
+  return (plan.props ?? []).flatMap(p => {
+    if (p.kind === 'corporativo') return [box(propBox(p), 12.2)];
+    if (p.kind === 'tanque') return [{ x: p.x, z: p.z, w: 2.6, d: 2.6, h: 19 }];
+    if (p.kind === 'muralla') { const r = propRot(p, plan), c = Math.cos(r), s = Math.sin(r); const cuts = wallGaps(p, plan); const out: ReturnType<typeof box>[] = []; let a = -p.w / 2;
+      const seg = (u0: number, u1: number) => { if (u1 - u0 < 1) return; const u = (u0 + u1) / 2, len = u1 - u0; out.push({ x: p.x + u * c, z: p.z - u * s, w: Math.abs(c) > 0.5 ? len : WALL_T, d: Math.abs(c) > 0.5 ? WALL_T : len, h: WALL_H }); };
+      for (const [g0, g1] of cuts) { seg(a, g0); a = Math.max(a, g1); } seg(a, p.w / 2); return out; }
+    if (p.kind === 'fabrica') { // cada galpón con su altura (la fábrica 2 está en la loma), girado con el elemento
+      const L = factoryLayout(p.w, p.d, propLevel(p)), r = propRot(p, plan), c = Math.cos(r), s = Math.sin(r), z0 = -p.d / 2, z1 = L.fz;
+      return L.halls.map(hl => { const lx = (hl.x0 + hl.x1) / 2, lz = (z0 + z1) / 2, w = hl.x1 - hl.x0, d = z1 - z0, turn = Math.abs(s) > 0.5;
+        return { x: p.x + lx * c + lz * s, z: p.z - lx * s + lz * c, w: turn ? d : w, d: turn ? w : d, h: L.yOf(lx) + L.h + 1.5 }; }); }
+    return [];
+  });
+}
 
 /** pins: cartel de cada almacén de fábrica (solo en la vista general, como los de los depósitos). Tocarlo selecciona
  *  'fab:<id>' (pedido del usuario, 10 dic 2026): la cámara se acerca a la fábrica y el panel muestra su tablero. */
@@ -40,8 +58,8 @@ export function Props({ plan, pins = false, mode = 'real', ds, onSelect, selecte
   // piso gris dentro de las murallas (pedido del usuario, 9 dic 2026): el rectángulo que encierran; afuera queda blanco
   const enc = enclosure(plan);
   return <>
-    {enc && <mesh position={[(enc.x0 + enc.x1) / 2, 0.006, (enc.z0 + enc.z1) / 2]} rotation={[-Math.PI / 2, 0, 0]} scale={[enc.x1 - enc.x0, enc.z1 - enc.z0, 1]} receiveShadow userData={{ noMerge: true }}>
-      <planeGeometry args={[1, 1]} /><meshLambertMaterial color="#DCDFE4" />
+    {enc && <mesh position={[(enc.x0 + enc.x1) / 2, 0.006, (enc.z0 + enc.z1) / 2]} rotation={[-Math.PI / 2, 0, 0]} scale={[enc.x1 - enc.x0, enc.z1 - enc.z0, 1]} receiveShadow renderOrder={groundOrder(0)} userData={{ noMerge: true }}>
+      <planeGeometry args={[1, 1]} /><meshLambertMaterial color="#D3DEF8" />
     </mesh>}
     <PropsBatch ps={ps} plan={plan} live={mode === 'demo' && !!ds} />
     {ps.filter(p => p.kind === 'fabrica').map(p => <group key={'v' + p.id} position={[p.x, 0, p.z]} rotation={[0, propRot(p, plan), 0]}><FleetOf p={p} plan={plan} mode={mode} ds={ds} />
@@ -76,7 +94,7 @@ const FleetOf = memo(function FleetOf({ p, plan, mode, ds }: { p: PlanProp; plan
 function Grass({ w, d }: { w: number; d: number }) {
   return <>
     <Round p={[0, 0.12, 0]} s={[w, 0.24, d]} rad={0.12} color="#F2F4F7" cast={false} />
-    <Round p={[0, 0.2, 0]} s={[Math.max(0.5, w - 0.7), 0.2, Math.max(0.5, d - 0.7)]} rad={0.1} color="#8CCB7E" cast={false} />
+    <Round p={[0, 0.2, 0]} s={[Math.max(0.5, w - 0.7), 0.2, Math.max(0.5, d - 0.7)]} rad={0.1} color="#BFE6CC" cast={false} />
   </>;
 }
 
@@ -86,7 +104,7 @@ function Corporate({ w, d }: { w: number; d: number }) {
   return <>
     <Round p={[0, 0.3, 0]} s={[w + 1.2, 0.6, d + 1.2]} rad={0.25} color="#E3E8F0" />
     {Array.from({ length: floors }, (_, i) => <group key={i}>
-      <Box p={[0, 0.6 + i * fh + fh / 2, 0]} s={[w - 0.6, fh - 0.8, d - 0.6]} color={GLASS} />
+      <Box p={[0, 0.6 + i * fh + fh / 2, 0]} s={[w - 0.6, fh - 0.8, d - 0.6]} color={GLASS} glow={LIT} />
       <Round p={[0, 0.6 + i * fh + 0.2, 0]} s={[w + 0.5, 0.7, d + 0.5]} rad={0.3} color={SLAB} />
     </group>)}
     <Round p={[0, 0.6 + H - 0.1, 0]} s={[w + 0.4, 0.9, d + 0.4]} rad={0.35} color={SLAB} />
@@ -104,7 +122,7 @@ function Corporate({ w, d }: { w: number; d: number }) {
  * Coordenadas locales: frente hacia +z. Al fondo el galpón (techo a dos aguas, chapa azul, fachada blanca con muelles
  * y marquesina); adelante el patio: a la izquierda el acopio de caños galvanizados, a la derecha el de chapas y en el
  * medio la playa de muelles con los camiones. Si el elemento es chico, se achica el acopio y quedan menos muelles. */
-const CONC = '#AEB5BF', BASE = '#7C8591', ASPH_M_ = new THREE.MeshStandardMaterial({ color: '#C3C8CF', roughness: 0.95 }); // rampa: gris claro (pedido del usuario)
+const CONC = '#AEB5BF', BASE = '#A3B1CE', ASPH_M_ = new THREE.MeshStandardMaterial({ color: '#C6D3EE', roughness: 0.95 }); // rampa: gris claro (pedido del usuario)
 /** Rampa maciza (cuña): sube de 0 en z1 a hh en z0; ancho ww hacia -x una vez girada. */
 export const RAMP_MAT = ASPH_M_;
 const rampCache = new Map<string, THREE.ExtrudeGeometry>();
@@ -176,7 +194,7 @@ function SplitRoof({ w, d, h, xa, zt }: { w: number; d: number; h: number; xa: n
     bay: tri([[cz, 0], [d / 2, 0], [cz, T * (d / 2 - cz)]]),
   }), [d, cz, T]);
   useEffect(() => () => Object.values(geo).forEach(g => g.dispose()), [geo]);
-  const wallMat = useMemo(() => new THREE.MeshStandardMaterial(TOY_FAB ? { color: TP.blue, roughness: TOY_R } : { color: '#3A8DB5', roughness: 0.6 }), []);
+  const wallMat = useMemo(() => new THREE.MeshStandardMaterial(TOY_FAB ? { color: TP.blue, roughness: TOY_R } : { color: '#6FA0F5', roughness: 0.6 }), []);
   useEffect(() => () => wallMat.dispose(), [wallMat]);
   const TRIM = '#F4F7FB', X0 = -w / 2 - 0.6, X1 = w / 2 + 0.6;
   /** faldón entre t0 y t1 (distancia horizontal desde la cumbrera), hacia sd; con remate en el borde de afuera */
@@ -279,8 +297,8 @@ function Casita({ p }: { p: [number, number, number] }) {
     <mesh position={[0, 0.2 + H, 0]} geometry={CASITA_ROOF} material={stdMat({ color: '#F4F6FA', rough: 0.6 })} castShadow receiveShadow />
     {[-1, 1].map(s => <Box key={'t' + s} p={[s * (W / 4 + 0.09), 0.2 + H + R / 2 + 0.05, 0]} s={[Ls, 0.14, D + 0.6]} r={[0, 0, -s * T]} color="#5B6B84" />)}
     <Box p={[W / 2 + 0.01, 1.25, D / 2 - 1.0]} s={[0.04, 2.0, 0.9]} color={PAL.blueDark} cast={false} />
-    <Box p={[W / 2 + 0.01, 1.75, -0.7]} s={[0.04, 0.8, 1.1]} color="#C3C9D1" cast={false} />
-    <Box p={[0, 1.75, D / 2 + 0.01]} s={[1.3, 0.8, 0.04]} color="#C3C9D1" cast={false} />
+    <Box p={[W / 2 + 0.01, 1.75, -0.7]} s={[0.04, 0.8, 1.1]} color="#C3C9D1" glow={LIT} cast={false} />
+    <Box p={[0, 1.75, D / 2 + 0.01]} s={[1.3, 0.8, 0.04]} color="#C3C9D1" glow={LIT} cast={false} />
     <Box p={[0, 1.3, D / 2 + 0.02]} s={[1.45, 0.08, 0.06]} color={SLAB} cast={false} />
   </group>;
 }
@@ -338,11 +356,11 @@ function Factory({ w, d, lv = 0, live = false }: { w: number; d: number; lv?: nu
             <Ribs c={[0, -bd / 2 - 0.13]} len={hw} dir="x" out={[0, -1]} y0={0.9} y1={h - 0.7} />
             {[-1, 1].map(s => <Ribs key={'rb' + s} c={[s * (hw / 2 + 0.13), 0]} len={bd} dir="z" out={[s, 0]} y0={0.9} y1={h - 2.9} />)}
           </>}
-          <Box p={[0, h - 0.4, bd / 2 + 0.22]} s={[hw + 0.4, 0.8, 0.16]} color="#17729E" cast={false} />
+          <Box p={[0, h - 0.4, bd / 2 + 0.22]} s={[hw + 0.4, 0.8, 0.16]} color="#2F6BE6" cast={false} />
           {[-1, 1].map(s => <Box key={'zs' + s} p={[s * (hw / 2 + 0.2), 0.45, 0]} s={[0.12, 0.9, bd + 0.3]} color={SLAB} cast={false} />)}
           {/* ventanales altos a los costados (luz natural del galpón) */}
           {!flush && <>
-            {[-1, 1].map(s => <Box key={'cl' + s} p={[s * (hw / 2 + 0.17), h - 2.2, 0]} s={[0.06, 1.1, Math.max(2, bd - 5)]} color="#C3C9D1" cast={false} />)}
+            {[-1, 1].map(s => <Box key={'cl' + s} p={[s * (hw / 2 + 0.17), h - 2.2, 0]} s={[0.06, 1.1, Math.max(2, bd - 5)]} color="#C3C9D1" glow={LIT} cast={false} />)}
             <Roof><Batch><GableRoof w={hw} d={bd} h={h} toy={TOY_FAB} /></Batch></Roof>
           </>}
           {flush && (() => { // fábrica 2: un solo galpón hasta la calle (pedido del usuario: que se vea unido), con un solo techo
@@ -353,10 +371,10 @@ function Factory({ w, d, lv = 0, live = false }: { w: number; d: number; lv?: nu
               <Box p={[hw / 2, h / 2, za]} s={[0.3, h, ad]} {...blueP(ad)} />
               <Box p={[xa, h / 2, za]} s={[0.3, h, ad]} {...whiteP(ad)} />
               <Box p={[xa + aw / 2, h / 2, zf]} s={[aw, h, 0.3]} {...whiteP(aw)} />
-              <Box p={[xa + aw / 2, h - 0.4, zf + 0.22]} s={[aw + 0.4, 0.8, 0.16]} color="#17729E" cast={false} />
-              <Box p={[hw / 2 + 0.17, h - 2.2, zc]} s={[0.06, 1.1, D2 - 5]} color="#C3C9D1" cast={false} />
-              <Box p={[-hw / 2 - 0.17, h - 2.2, 0]} s={[0.06, 1.1, Math.max(2, bd - 5)]} color="#C3C9D1" cast={false} />
-              <Box p={[xa + aw / 2, h - 2.2, zf + 0.17]} s={[Math.max(2, aw - 6), 1.1, 0.06]} color="#C3C9D1" cast={false} />
+              <Box p={[xa + aw / 2, h - 0.4, zf + 0.22]} s={[aw + 0.4, 0.8, 0.16]} color="#2F6BE6" cast={false} />
+              <Box p={[hw / 2 + 0.17, h - 2.2, zc]} s={[0.06, 1.1, D2 - 5]} color="#C3C9D1" glow={LIT} cast={false} />
+              <Box p={[-hw / 2 - 0.17, h - 2.2, 0]} s={[0.06, 1.1, Math.max(2, bd - 5)]} color="#C3C9D1" glow={LIT} cast={false} />
+              <Box p={[xa + aw / 2, h - 2.2, zf + 0.17]} s={[Math.max(2, aw - 6), 1.1, 0.06]} color="#C3C9D1" glow={LIT} cast={false} />
               <Roof position={[0, 0, zc]}><Batch><SplitRoof w={hw} d={D2} h={h} xa={xa} zt={bd / 2 - zc} /></Batch></Roof>
             </>; })()}
           {ds.length > 0 && (() => { const a = Math.min(ds[0] - 2.6, lg && ds.includes(doors[lg.i]) ? lg.x - lg.HO - 0.2 : Infinity), b = ds[ds.length - 1] + 2.6;
@@ -364,7 +382,7 @@ function Factory({ w, d, lv = 0, live = false }: { w: number; d: number; lv?: nu
         </group>; })}
       {/* pasillo central: calzada de hormigón con línea amarilla al medio (a nivel de la calle) */}
       {G > 0 && !two && <>
-        <Plane p={[0, 0.03, 0]} s={[G - 0.6, bd + 0.8]} color="#D3D7DD" lam />
+        <Plane p={[0, 0.03, 0]} s={[G - 0.6, bd + 0.8]} color="#DEE7FB" lam />
         {Array.from({ length: Math.max(1, Math.floor(bd / 3)) }, (_, i) => <Box key={'pd' + i} p={[0, 0.045, -bd / 2 + 1.5 + i * 3]} s={[0.14, 0.02, 1.6]} color={PAL.yellow} cast={false} recv={false} />)}
       </>}
       {/* muelles: marco, portón seccional, topes y rampa niveladora (a la altura de la caja, sobre un bloque de hormigón) */}
@@ -376,9 +394,9 @@ function Factory({ w, d, lv = 0, live = false }: { w: number; d: number; lv?: nu
             {[-1, 1].map(s => <Box key={'sh' + s} p={[s * (Wk / 2 - 0.02), 2.4, 0.72]} s={[0.18, 3.4, 0.44]} color="#55607A" cast={false} />)}
             <Box p={[0, 4.02, 0.72]} s={[Wk + 0.1, 0.22, 0.44]} color="#55607A" cast={false} />
             <Box p={[0, 2.0, 0.2]} s={[Wk, 4.0, 0.05]} color="#2A3242" cast={false} />
-            <Box p={[0, 3.86, 0.3]} s={[Wk, 0.3, 0.14]} color="#C7D0DE" cast={false} />
+            <Box p={[0, 3.86, 0.3]} s={[Wk, 0.3, 0.14]} color="#C6D3EE" cast={false} />
             {!live && <>
-              <Box p={[0, 2.0, 0.24]} s={[Wk, 4.0, 0.06]} color="#C7D0DE" cast={false} />
+              <Box p={[0, 2.0, 0.24]} s={[Wk, 4.0, 0.06]} color="#C6D3EE" cast={false} />
               {[0.8, 1.6, 2.4, 3.2].map(y => <Box key={y} p={[0, y, 0.28]} s={[Wk, 0.05, 0.02]} color="#A9B5C6" cast={false} />)}
             </>}
             <Box p={[0, (0.144 - Lk) / 2, 1.05]} s={[Wk, Lk + 0.144, 1.7]} color="#D3DAE5" />
@@ -392,9 +410,9 @@ function Factory({ w, d, lv = 0, live = false }: { w: number; d: number; lv?: nu
           <Box p={[0, 4.02, 0.72]} s={[3.7, 0.22, 0.44]} color="#55607A" cast={false} />
           {open ? <>
             <Box p={[0, 2.0, 0.22]} s={[3.6, 4.0, 0.05]} color="#2A3242" cast={false} />
-            <Box p={[0, 3.72, 0.3]} s={[3.6, 0.56, 0.12]} color="#C7D0DE" cast={false} />
+            <Box p={[0, 3.72, 0.3]} s={[3.6, 0.56, 0.12]} color="#C6D3EE" cast={false} />
           </> : <>
-            <Box p={[0, 2.0, 0.22]} s={[3.6, 4.0, 0.06]} color="#C7D0DE" cast={false} />
+            <Box p={[0, 2.0, 0.22]} s={[3.6, 4.0, 0.06]} color="#C6D3EE" cast={false} />
             {[0.8, 1.6, 2.4, 3.2].map(y => <Box key={y} p={[0, y, 0.26]} s={[3.6, 0.05, 0.02]} color="#A9B5C6" cast={false} />)}
           </>}
           <Box p={[0, (0.144 - Lk) / 2, 1.05]} s={[3.6, Lk + 0.144, 1.7]} color="#D3DAE5" />
@@ -419,7 +437,7 @@ function Factory({ w, d, lv = 0, live = false }: { w: number; d: number; lv?: nu
     {/* patio de maniobra y acopio */}
     {yardParts.filter(([a, b, c, e]) => b - a > 0.1 && e - c > 0.1).map(([a, b, c, e, y]) => <mesh key={'yd' + a + c} position={[(a + b) / 2, y + 0.025, (c + e) / 2]} rotation={[-Math.PI / 2, 0, 0]} scale={[b - a, e - c, 1]} receiveShadow>
       <planeGeometry args={[1, 1]} />
-      <meshLambertMaterial color="#D3D7DD" />
+      <meshLambertMaterial color="#DEE7FB" />
     </mesh>)}
     {two && (() => { // pasillo entre fábricas (pedido del usuario, 10 dic 2026): a la altura de la loma, se sube por la rampa gris
       // del portón; todo gris (sin línea). Contra la fábrica 2 se apilan estibas de caños galvanizados a lo largo; en la boca,
@@ -583,6 +601,16 @@ export function factoryOps(w: number, d: number, lv: number, access: Access | nu
     { k: 'turn', T: 1.8, h: Math.PI / 2 }, { k: 'move', T: Math.max(2, Math.abs(S.x - tx) / sp), to: { x: S.x, z: LZ, h: Math.PI / 2 } }, { k: 'turn', T: 1.8, h: Math.PI },
     { k: 'move', T: 3, to: { x: S.x, z: zb, h: Math.PI } }, { k: 'turn', T: 1.8, h: Math.PI / 2 },
   ];
+  /* 23 dic 2026: maniobras de verdad cuando el acopio está lejos del camión (el plano del usuario). Retrocede en línea y
+   * dobla marcha atrás hasta quedar de frente a la estiba; la carga larga va siempre en alto y nunca gira en el lugar. */
+  const RF = 2, far = (tx: number) => S.x - tx >= RF + 1.5 && LZ >= zb + RF + 0.4; const P3 = (x: number, z: number, h: number) => ({ x, z, h }), H9 = Math.PI / 2;
+  const toPile = (tx: number, y: number): Step => ({ k: 'leg', rev: true, v: 2.4, y, to: [P3(S.x, zb, H9), P3(tx + RF, zb, H9), P3(tx, zb + RF, Math.PI), P3(tx, LZ, Math.PI)] });
+  const lay = (tx: number, tz: number, top: number): Step => ({ k: 'leg', v: 1.4, to: P3(tx, tz + FORK_Z, Math.PI), y: top });
+  const tripFar = (ev: string, base: number, tx: number, tz: number, top: number): Step[] => [
+    { k: 'lift', y: base + 0.05 }, { k: 'leg', v: 1.4, to: Pk }, { k: 'lift', y: base + BATTEN }, { k: 'mark', ev: ev + ':pick' }, { k: 'lift', y: base + 0.35 },
+    toPile(tx, Math.max(base, top) + 0.35), { k: 'mark', ev: ev + ':clear' }, lay(tx, tz, top + 0.3), { k: 'lift', y: top + BATTEN }, { k: 'mark', ev: ev + ':drop' }, { k: 'lift', y: top + 0.05 },
+    { k: 'leg', rev: true, v: 2, to: [P3(tx, LZ, Math.PI), P3(tx - RF, LZ + RF, H9)] }, { k: 'leg', v: 2.8, to: S, y: 0.6 },
+  ];
   // camión: entra por el carril de la calle, pasa el muelle y retrocede doblando hasta atracar; al final sale
   // camión (pose = eje trasero, como los del patio): aparece en una punta de la calle, viene por su carril, pasa el
   // muelle, retrocede doblando hasta atracar; al terminar sale y se va por la calle hasta una punta
@@ -594,7 +622,7 @@ export function factoryOps(w: number, d: number, lv: number, access: Access | nu
   const V = 7; // m/s por la calle del predio
   // llegada (hasta atracar), carga del autoelevador y salida (desde el muelle): el despacho decide cuándo empieza
   // cada una para no cruzarse con los camiones de los depósitos
-  const arrive = maneuver(ac.start, 0, [{ k: 'path', pts: [...rounded([ac.start, ...ac.inPts, Lp]).slice(1), B], v: V }, { k: 'wait', T: 1.2 }, { k: 'move', T: 9, to: Ca, rev: true, bend: 0.5 }]);
+  const arrive = maneuver(ac.start, 0, [{ k: 'path', pts: [...rounded([ac.start, ...ac.inPts, Lp]).slice(1), B], v: V }, { k: 'wait', T: 1.2 }, { k: 'leg', to: Ca, rev: true, bend: 0.5, v: SPEED.reverse, acc: 0.8, lat: 0.9 }]);
   const tArr = arrive.T + 0.8;
   /* entre camión y camión (pedido del usuario, 10 dic 2026): el autoelevador entra a la fábrica lo que dejó en el acopio.
    * Toma el atado de arriba de la estiba, va por el carril del frente hasta el portón de largos (que se abre), sube la
@@ -609,9 +637,23 @@ export function factoryOps(w: number, d: number, lv: number, access: Access | nu
     { k: 'fork', T: 2.2, y: LEV + BATTEN + 0.45 }, { k: 'move', T: Math.max(3, (LZ - ZD) / 2.2), to: { x: gx, z: ZD, h: Math.PI } }, { k: 'fork', T: 1.1, y: LEV + BATTEN }, { k: 'mark', ev: ev + ':put' },
     { k: 'fork', T: 0.5, y: LEV + 0.05 }, { k: 'move', T: 3, to: { x: S.x, z: zb, h: Math.PI }, rev: true }, { k: 'fork', T: 1.6, y: FORK0 },
   ];
-  const fork = maneuver(S, FORK0, [{ k: 'wait', T: tArr }, ...trip('s', sheetBase, xs, zs, sheetTop), ...trip('p', pipeBase, xp, zp, pipeTop),
+  const roomy = far(xs) && far(xp) && (!lg || (gx - xs > 2 * RF && gx - xp > 2 * RF && LZ - RF > ZD + 1));
+  /** de la estiba al portón de largos: sale marcha atrás doblando, avanza por el frente y entra en curva */
+  const stowFar = (ev: string, tx: number, tz: number, top: number, first: boolean): Step[] => !lg ? [] : [
+    ...(first ? [toPile(tx, top + 0.3), { k: 'leg', v: 1.4, to: P3(tx, tz + FORK_Z, Math.PI), y: top + 0.05 } as Step]
+      : [{ k: 'leg', rev: true, v: 2, y: top + 0.3, lag: 2.2, to: [P3(gx, LZ - RF, Math.PI), P3(gx + RF, LZ, -H9)] } as Step, { k: 'leg', v: 2.8, y: top + 0.05, to: [P3(tx + RF, LZ, -H9), P3(tx, LZ - RF * 0.95, Math.PI), P3(tx, tz + FORK_Z, Math.PI)] } as Step]),
+    { k: 'lift', y: top + BATTEN }, { k: 'mark', ev: ev + ':take' }, { k: 'lift', y: top + 0.4 },
+    { k: 'leg', rev: true, v: 2, to: [P3(tx, LZ, Math.PI), P3(tx - RF, LZ + RF, H9)] }, { k: 'leg', v: 2.6, to: [P3((tx + gx) / 2, LZ, H9), P3(gx - RF, LZ, H9), P3(gx, LZ - RF, Math.PI)], y: LEV + BATTEN + 0.45, up: 'fin' }, { k: 'mark', ev: ev + ':door' },
+    { k: 'wait', T: 0.6 }, { k: 'leg', v: 1.3, to: P3(gx, ZD, Math.PI) }, { k: 'lift', y: LEV + BATTEN }, { k: 'mark', ev: ev + ':put' }, { k: 'lift', y: LEV + 0.05 },
+  ];
+  const fork = maneuver(S, FORK0, roomy ? [{ k: 'wait', T: tArr }, ...tripFar('s', sheetBase, xs, zs, sheetTop), ...tripFar('p', pipeBase, xp, zp, pipeTop), ...stowFar('s', xs, zs, sheetTop, true), ...stowFar('p', xp, zp, pipeTop, false),
+    ...(lg ? [{ k: 'leg', rev: true, v: 2, y: FORK0, lag: 2.2, to: [P3(gx, LZ - RF, Math.PI), P3(gx - RF, LZ, H9), P3(S.x - 6, LZ, H9)] } as Step, { k: 'leg', v: 2.4, to: S } as Step] : [{ k: 'lift', y: FORK0 } as Step])]
+    : [{ k: 'wait', T: tArr }, ...trip('s', sheetBase, xs, zs, sheetTop), ...trip('p', pipeBase, xp, zp, pipeTop),
     ...stow('s', xs, zs, sheetTop), ...stow('p', xp, zp, pipeTop), ...(lg ? [{ k: 'turn', T: 1.8, h: Math.PI / 2 } as Step] : [])]);
-  const depart = maneuver(Ca, 0, [{ k: 'move', T: 9, to: Q, bend: 0.5 }, { k: 'path', pts: rounded([Q, ...ac.outPts]).slice(1), v: V }]);
+  // salida de un tirón: antes frenaba por completo al llegar a la calle
+  const qd = Math.hypot(Q.x - Ca.x, Q.z - Ca.z) * 0.5, bz3 = (a: number, b: number, c: number, e: number, u: number) => { const m = 1 - u; return m * m * m * a + 3 * m * m * u * b + 3 * m * u * u * c + u * u * u * e; };
+  const curve = Array.from({ length: 40 }, (_, i) => { const u = (i + 1) / 40; return { x: bz3(Ca.x, Ca.x, Q.x - txo * qd, Q.x, u), z: bz3(Ca.z, Ca.z + qd, Q.z, Q.z, u) }; });
+  const depart = maneuver(Ca, 0, [{ k: 'path', pts: [...curve, ...rounded([Q, ...ac.outPts]).slice(1)], v: V }]);
   // el camión se va apenas el autoelevador le sacó los caños; el próximo llega cuando terminó de entrar todo
   /* adentro (pedido del usuario, 10 dic 2026: "que ese montacargas que no se mueve haga eso"): el montacargas que estaba
    * estacionado afuera trabaja en el galpón. Toma cada atado de la niveladora del portón de largos (por adentro) y lo deja
@@ -669,8 +711,9 @@ function FactoryOps({ w, d, lv, access, ds, place }: { w: number; d: number; lv:
       const g = bs[k].current; if (!g) continue; const tp = P.fork.when(k + ':pick'), td = P.fork.when(k + ':drop');
       const tt = P.fork.when(k + ':take'), tu = P.fork.when(k + ':put');
       if (!last || (t < tp && !sl)) { g.visible = false; continue; }
-      if (t < tp) { // sobre el camión (sigue al camión mientras entra)
-        const base = P.rest[k].base; g.position.set(ox + Math.sin(Tk.h) * 3.1 * TOY - Math.cos(Tk.h) * OFF, base, oz + Math.cos(Tk.h) * 3.1 * TOY + Math.sin(Tk.h) * OFF); g.rotation.y = Tk.h - Math.PI / 2; g.visible = fade > 0.2;
+      g.scale.setScalar(1);
+      if (t < tp) { // sobre el camión (sigue al camión mientras entra y crece con él: antes la carga aparecía entera flotando)
+        const base = P.rest[k].base, f = Math.max(0.001, fade); g.scale.setScalar(f); g.position.set(ox + (Math.sin(Tk.h) * 3.1 * TOY - Math.cos(Tk.h) * OFF) * f, base * f, oz + (Math.cos(Tk.h) * 3.1 * TOY + Math.sin(Tk.h) * OFF) * f); g.rotation.y = Tk.h - Math.PI / 2; g.visible = fade > 0.002;
       } else if (t < td) { g.position.set(F.x + Math.sin(F.h) * FORK_Z, F.fork - BATTEN, F.z + Math.cos(F.h) * FORK_Z); g.rotation.y = F.h; g.visible = true; }
       else if (t < tt) { const D = P.drop[k]; g.position.set(D.x, D.base, D.z); g.rotation.y = Math.PI; g.visible = true; }
       else if (t < tu) { g.position.set(F.x + Math.sin(F.h) * FORK_Z, F.fork - BATTEN, F.z + Math.cos(F.h) * FORK_Z); g.rotation.y = F.h; g.visible = true; }
@@ -685,13 +728,13 @@ function FactoryOps({ w, d, lv, access, ds, place }: { w: number; d: number; lv:
   });
   return <>
     <group ref={tk} scale={TOY}><FlatbedTruck rig load={false} /><HeadLights /></group>
-    <group ref={fl} scale={TOY}><ForkliftModel liftRef={lift} driver beacon rig /></group>
-    {P.inner && <group ref={fi} scale={TOY}><ForkliftModel liftRef={lifti} driver beacon rig /></group>}
+    <group ref={fl} scale={TOY}><ForkliftModel liftRef={lift} driver rig /></group>
+    {P.inner && <group ref={fi} scale={TOY}><ForkliftModel liftRef={lifti} driver rig /></group>}
     <group ref={bs.s}><CargoBundle kind="sheet" /></group>
     <group ref={bs.p}><CargoBundle kind="pipe" /></group>
     {P.lg && <group position={[P.lg.x, P.lg.y, P.lg.zf]} scale={K}>
       <group ref={leaf} position={[0, 4.0, 0.24]} userData={{ noMerge: true }}>
-        <Box p={[0, -2.0, 0]} s={[P.lg.Wk, 4.0, 0.06]} color="#C7D0DE" cast={false} />
+        <Box p={[0, -2.0, 0]} s={[P.lg.Wk, 4.0, 0.06]} color="#C6D3EE" cast={false} />
         {[0.8, 1.6, 2.4, 3.2].map(y => <Box key={y} p={[0, -y, 0.04]} s={[P.lg!.Wk, 0.05, 0.02]} color="#A9B5C6" cast={false} />)}
       </group>
     </group>}
@@ -703,9 +746,9 @@ function FactoryOps({ w, d, lv, access, ds, place }: { w: number; d: number; lv:
 function FactoryPin({ p, name, mode, onClick }: { p: PlanProp; name: string; mode: 'demo' | 'real'; onClick?: () => void }) {
   const { bz, h, bd, HL, PH } = factoryLayout(p.w, p.d, propLevel(p));
   const snap = useErpStock(s => s.snap); const mats = useMemo(() => new Set(erpRowsOf(snap, 'FAB').map(r => r.material)).size, [snap]); const st = mats ? null : factoryStock(mode); const pcts = useSitePcts('FAB');
-  return <CrispHtml avoid position={[0, HL + PH + h + bd * 0.06 + 6, bz]} zIndexRange={[40, 0]}>
-    <MapTag icon={<FactoryIcon size={16} />} name={name} demo={!!st} pcts={mats ? pcts : null} onClick={onClick} title={`Ver ${name}`}
-      stats={mats ? <><b className="text-ink-800">{mats.toLocaleString('es-PY')}</b> materiales en stock</> : st ? <><b className="text-ink-800">{st.units.toLocaleString('es-PY')}</b> unidades</> : 'Sin datos de stock'} />
+  return <CrispHtml avoid foot position={[0, HL + PH + h + bd * 0.06 + 2, bz]} zIndexRange={[40, 0]}>
+    <MapTag id="FAB" name={name} icon={<FactoryIcon strokeWidth={1.6} />} demo={!!st} pcts={mats ? pcts : null} onClick={onClick} action="Ver su stock"
+      value={mats || (st ? st.units : null)} unit={mats ? 'materiales' : 'unidades'} />
   </CrispHtml>;
 }
 
@@ -721,12 +764,12 @@ function FactoryFleet({ w, d, lv = 0, demo = false, access = null, ds, place }: 
     {ops ? <FactoryOps w={w} d={d} lv={lv} access={access} ds={ds!} place={place} /> : flat !== null && <group position={[flat, yOf(flat), fz + DOCK_GAP]} scale={TOY}><FlatbedTruck /></group>}
     {/* montacargas con un atado de caños, saliendo del acopio de caños hacia los muelles */}
     {work && !ops && <group position={[cx0 + 2.4, yOf(cx0 + 2.4), lane]} rotation={[0, Math.PI / 2, 0]} scale={TOY}>
-      <ForkliftModel driver beacon />
+      <ForkliftModel driver />
       <group position={[0, 0.22, 1.75]} scale={IND / TOY}><PipeBundle p={[0, 0, 0]} len={4.4} /></group>
     </group>}
     {/* montacargas con un atado de chapas, saliendo del acopio de chapas hacia los muelles */}
     {work && zw > 0 && !up && <group position={[cx1 - 2.4, yOf(cx1 - 2.4), lane]} rotation={[0, -Math.PI / 2, 0]} scale={TOY}>
-      <ForkliftModel driver beacon />
+      <ForkliftModel driver />
       <group position={[0, 0.22, 1.75]} scale={IND / TOY}><SheetBundle p={[0, 0, 0]} len={4.4} w={1.0} /></group>
     </group>}
     {/* montacargas estacionado en la vereda de la fachada, frente al acopio de caños */}
@@ -789,10 +832,10 @@ function Wall({ p, plan }: { p: PlanProp; plan: SitePlan }) {
   if (a < half) segs.push([a, half]);
   const gray = p.finish === 'gris'; const CAP = gray ? '#E4E7EC' : '#EFE7DD';
   // ladrillo: textura y blanco; gris: color plano de revoque (sin textura)
-  const face = (len: number) => (gray ? { color: '#A9B0BB' } : TOY_ON ? { color: TP.brick, rough: TOY_R } : { map: brickTex(Math.max(1, Math.round(len / 3))), color: '#FFFFFF' });
+  const face = (len: number) => (gray ? { color: '#C3CFEA' } : TOY_ON ? { color: TP.brick, rough: TOY_R } : { map: brickTex(Math.max(1, Math.round(len / 3))), color: '#FFFFFF' });
   const pier = (x: number, k: string, big = false) => { const s = big ? 1.3 : 0.95, hh = big ? WALL_H + 0.7 : WALL_H + 0.25;
     return <group key={k}>
-      <Box p={[x, hh / 2, 0]} s={[s, hh, s]} {...(gray ? { color: '#9CA4B0' } : face(3))} />
+      <Box p={[x, hh / 2, 0]} s={[s, hh, s]} {...(gray ? { color: '#B4C2E2' } : face(3))} />
       <Round p={[x, hh + 0.12, 0]} s={[s + 0.3, 0.3, s + 0.3]} rad={0.1} color={CAP} />
     </group>; };
   return <>

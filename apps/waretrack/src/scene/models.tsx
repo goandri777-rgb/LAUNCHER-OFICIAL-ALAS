@@ -9,6 +9,7 @@ import { RoundedBoxGeometry } from 'three-stdlib';
 import { WheelAnchor, type Part } from './wheels';
 import { CAB, FK, FK_CW_TOP, WS, cabGeo, deflectorGeo, forkBodyGeo, forkCwGeo, tireProfile } from './vehicleGeo';
 import { simNow } from './sim';
+import { moved } from './movers';
 import { Batch, UNIT_BOX, UNIT_PLANE, basicMat, lamMat, stdMat, unitCyl, unitSphere, type MP } from './batch';
 import { gsap, Pop, reduced } from '../ui/motion';
 import { blobTex, carrierTex, containerTex, trailerTex } from './textures';
@@ -23,10 +24,9 @@ const BODY = new RoundedBoxGeometry(2.5, 2.9, 6.6, 4, 0.34);
 const VEST = new RoundedBoxGeometry(0.46, 0.58, 0.3, 2, 0.1);
 const CAR = new RoundedBoxGeometry(1.8, 0.75, 4.2, 2, 0.25);
 const CAR_TOP = new RoundedBoxGeometry(1.6, 0.6, 2.2, 2, 0.25);
-const CONE = new THREE.ConeGeometry(1, 1, 20);
 
 /** Paleta maqueta: azul intenso, amarillo, gris pizarra en lugar de negro, vidrio azul mate. */
-export const PAL = { blue: '#17729E', blueDark: '#0D5B83', yellow: '#F7C21B', tire: '#353D4E', rim: '#D5DBE5', glass: '#3B5283', dark: '#465066', chrome: '#D5DBE5', amber: '#F59E0B', red: '#EF4444' };
+export const PAL = { blue: '#5C8AF0', blueDark: '#2456CC', yellow: '#F9A92B', tire: '#353D4E', rim: '#D5DBE5', glass: '#3B5283', dark: '#465066', chrome: '#D5DBE5', amber: '#F59E0B', red: '#EF4444' };
 
 type V3 = [number, number, number];
 export { stdMat };
@@ -47,8 +47,11 @@ export function Cyl({ p, r = 0.5, h = 1, rot, seg = 16, cast = true, ...m }: { p
   return <mesh geometry={unitCyl(seg)} material={stdMat(m)} position={p} rotation={rot} scale={[r, h, r]} castShadow={cast} receiveShadow />;
 }
 export function Plane({ p, s, r = [-Math.PI / 2, 0, 0], recv = true, lam, ...m }: { p: V3; s: [number, number]; r?: V3; recv?: boolean; lam?: boolean } & MP) {
-  return <mesh geometry={UNIT_PLANE} material={lam ? lamMat(m.color ?? '#FFFFFF', m.map ?? null) : stdMat(m)} position={p} rotation={r} scale={[s[0], s[1], 1]} receiveShadow={recv} />;
+  return <mesh geometry={UNIT_PLANE} material={lam ? lamMat(m.color ?? '#FFFFFF', m.map ?? null) : stdMat(m)} position={p} rotation={r} scale={[s[0], s[1], 1]} receiveShadow={recv} renderOrder={lam ? groundOrder(p[1]) : 0} />;
 }
+/** Los pisos se dibujan después de todo lo opaco y de arriba hacia abajo (23 dic 2026): lo tapado no se pinta. En una GT 710,
+ *  de cerca, los pisos superpuestos eran más de la mitad del costo de la escena. */
+export const groundOrder = (y: number) => 30 - Math.round(Math.min(0.1, Math.max(0, y)) * 200);
 /** Sombra de contacto suave bajo un objeto. */
 export function Blob({ p, s, o = 1 }: { p: V3; s: [number, number]; o?: number }) {
   return <mesh geometry={UNIT_PLANE} material={basicMat('#FFFFFF', { map: blobTex(), opacity: o })} position={p} rotation={[-Math.PI / 2, 0, 0]} scale={[s[0], s[1], 1]} renderOrder={1} />;
@@ -100,19 +103,27 @@ export function pitchStep(s: Pitch, sd: number, dt: number) {
   for (let t = h; t > 1e-6; t -= 1 / 120) { const k = Math.min(t, 1 / 120); s.w += (-W * W * (s.p - target) - 2 * Z * W * s.w) * k; s.p += s.w * k; }
   if (Math.abs(s.p) > PITCH_MAX * 1.4) { s.p = Math.sign(s.p) * PITCH_MAX * 1.4; s.w = 0; }
 }
-type Rig = { x: number; z: number; h: number; d: number; a: number; t: number; pt: Pitch; steer: THREE.Object3D[]; roll: THREE.Object3D[]; body: THREE.Object3D | null };
+/** Inclinación lateral en las curvas (23 dic 2026): la carrocería se recuesta hacia afuera según velocidad × giro. */
+const ROLL_MAX = 0.045;
+type Rig = { x: number; z: number; h: number; d: number; a: number; t: number; lean: number; pt: Pitch; steer: THREE.Object3D[]; roll: THREE.Object3D[]; body: THREE.Object3D | null };
+const AT = new THREE.Vector3();
 export function rigTruck(G: THREE.Object3D, x: number, z: number, h: number, sc: number) {
   const u = G.userData as { rig?: Rig };
-  if (!u.rig) { const steer: THREE.Object3D[] = [], roll: THREE.Object3D[] = []; G.traverse(o => { if (o.name === 'steer') steer.push(o); else if (o.name === 'roll') roll.push(o); }); u.rig = { x, z, h, d: 0, a: 0, t: simNow(), pt: { v: 0, p: 0, w: 0 }, steer, roll, body: G.getObjectByName('sprung') ?? null }; return; }
+  if (!u.rig) { const steer: THREE.Object3D[] = [], roll: THREE.Object3D[] = []; G.traverse(o => { if (o.name === 'steer') steer.push(o); else if (o.name === 'roll') roll.push(o); }); u.rig = { x, z, h, d: 0, a: 0, t: simNow(), lean: 0, pt: { v: 0, p: 0, w: 0 }, steer, roll, body: G.getObjectByName('sprung') ?? null }; return; }
   const r = u.rig; const dx = x - r.x, dz = z - r.z; const ds = Math.hypot(dx, dz); const now = simNow(); const dt = now - r.t; r.t = now;
-  if (ds > 6) { r.x = x; r.z = z; r.h = h; r.pt.v = r.pt.p = r.pt.w = 0; if (r.body) r.body.rotation.x = 0; return; } // salto (vuelve a empezar el ciclo): no se calcula giro
+  if (ds > 6) { r.x = x; r.z = z; r.h = h; r.pt.v = r.pt.p = r.pt.w = r.lean = 0; if (r.body) r.body.rotation.x = r.body.rotation.z = 0; return; } // salto (vuelve a empezar el ciclo): no se calcula giro
   const sd = (dx * Math.sin(h) + dz * Math.cos(h)) >= 0 ? ds : -ds; // + adelante, − marcha atrás
-  if (ds > 1e-4) { const k = Math.atan2(Math.sin(h - r.h), Math.cos(h - r.h)) / sd; const target = Math.max(-0.7, Math.min(0.7, Math.atan(WHEELBASE * sc * k)));
-    r.d += (target - r.d) * 0.25; r.a += sd / (WHEEL_R * sc); }
+  const dh = Math.atan2(Math.sin(h - r.h), Math.cos(h - r.h)); const soft = (rate: number) => 1 - Math.exp(-rate * Math.max(0, Math.min(dt, 0.1))); // igual a cualquier cantidad de cuadros
+  if (ds > 1e-4) { const k = dh / sd; const target = Math.max(-0.7, Math.min(0.7, Math.atan(WHEELBASE * sc * k)));
+    r.d += (target - r.d) * soft(17); r.a += sd / (WHEEL_R * sc); }
   r.x = x; r.z = z; r.h = h;
   for (const o of r.steer) o.rotation.y = r.d;
   for (const o of r.roll) o.rotation.x = r.a;
-  if (r.body && !reduced()) { pitchStep(r.pt, sd / sc, dt); r.body.rotation.x = r.pt.p; }
+  if (ds > 1e-4 || Math.abs(r.pt.p) + Math.abs(r.lean) > 1e-3) { G.localToWorld(AT.set(0, 1.8, 4.65)); moved(AT.x, AT.y, AT.z, 5.2 * sc); } // el suavizado de bordes se rehace alrededor
+  if (r.body && !reduced()) {
+    pitchStep(r.pt, sd / sc, dt); r.body.rotation.x = r.pt.p;
+    const lat = dt > 1e-4 ? (sd / sc / dt) * (dh / dt) : 0; r.lean += (Math.max(-ROLL_MAX, Math.min(ROLL_MAX, lat * 0.035)) - r.lean) * soft(4.5); r.body.rotation.z = r.lean;
+  }
 }
 
 /** Ruedas del autoelevador: x, z, radio base (delanteras de tracción, traseras de dirección). */
@@ -121,8 +132,8 @@ const FL_WHEELS: [number, number, number][] = [[-0.53, 0.55, 0.295], [0.53, 0.55
 /** Mueve las ruedas de un autoelevador con rig: dirección TRASERA (dobla al revés que un auto) y, al girar en el lugar,
  *  las traseras se cruzan casi a 80° y las delanteras ruedan en sentidos opuestos. Llamar cada cuadro tras ubicarlo. */
 export function rigForklift(G: THREE.Object3D, x: number, z: number, h: number, sc: number) {
-  const u = G.userData as { frig?: { x: number; z: number; h: number; d: number; aL: number; aR: number; steer: THREE.Object3D[]; L: THREE.Object3D[]; R: THREE.Object3D[] } };
-  if (!u.frig) { const steer: THREE.Object3D[] = [], L: THREE.Object3D[] = [], R: THREE.Object3D[] = []; G.traverse(o => { if (o.name === 'fsteer') steer.push(o); else if (o.name === 'rollL') L.push(o); else if (o.name === 'rollR') R.push(o); }); u.frig = { x, z, h, d: 0, aL: 0, aR: 0, steer, L, R }; return; }
+  const u = G.userData as { frig?: { x: number; z: number; h: number; d: number; aL: number; aR: number; steer: THREE.Object3D[]; L: THREE.Object3D[]; R: THREE.Object3D[]; lift?: THREE.Object3D; ly: number } };
+  if (!u.frig) { const steer: THREE.Object3D[] = [], L: THREE.Object3D[] = [], R: THREE.Object3D[] = []; let lift: THREE.Object3D | undefined; G.traverse(o => { if (o.name === 'carro') lift = o; else if (o.name === 'fsteer') steer.push(o); else if (o.name === 'rollL') L.push(o); else if (o.name === 'rollR') R.push(o); }); u.frig = { x, z, h, d: 0, aL: 0, aR: 0, steer, L, R, lift, ly: 0 }; return; }
   const r = u.frig; const dx = x - r.x, dz = z - r.z, ds = Math.hypot(dx, dz), dh = Math.atan2(Math.sin(h - r.h), Math.cos(h - r.h));
   if (ds > 4 * sc) { r.x = x; r.z = z; r.h = h; return; }
   const sd = (dx * Math.sin(h) + dz * Math.cos(h)) >= 0 ? ds : -ds; const WB = 1.445 * sc, TR = 0.54 * sc, RW = 0.33 * sc;
@@ -131,6 +142,9 @@ export function rigForklift(G: THREE.Object3D, x: number, z: number, h: number, 
   else if (Math.abs(dh) > 1e-4) target = -Math.sign(dh) * 1.3; // giro en el lugar
   r.d += (target - r.d) * 0.2; r.aL += (sd - dh * TR) / RW; r.aR += (sd + dh * TR) / RW;
   r.x = x; r.z = z; r.h = h;
+  // el suavizado se rehace alrededor solo si de verdad se movió o movió la horquilla, y si está a la vista (hid: bajo el techo cerrado)
+  const ly = r.lift?.position.y ?? 0; if (G.visible && !G.userData.hid && (ds > 1e-4 || Math.abs(dh) > 1e-4 || Math.abs(ly - r.ly) > 1e-4)) { G.localToWorld(AT.set(0, 1.5, 0.45)); moved(AT.x, AT.y, AT.z, 2.1 * sc); }
+  r.ly = ly;
   for (const o of r.steer) o.rotation.y = r.d; for (const o of r.L) o.rotation.x = r.aL; for (const o of r.R) o.rotation.x = r.aR;
 }
 
@@ -252,6 +266,11 @@ export function ChassisKit() {
     <Round p={[0.93, 0.74, 5.25]} s={[0.46, 0.46, 0.75]} rad={0.06} color={DARKP} seg={1} />
     <Cyl p={[0.84, 0.46, 4.25]} r={0.13} h={0.9} rot={[Math.PI / 2, 0, 0]} seg={12} color="#9AA4B2" cast={false} />
     <Cyl p={[0.45, 0.52, 6.2]} r={0.16} h={0.7} rot={[Math.PI / 2, 0, 0]} seg={12} color="#9AA4B2" cast={false} />
+    {/* caño de escape: corre bajo el chasis y asoma atrás, debajo del paragolpes (pedido del usuario, 23 dic 2026). De su
+        punta sale el humo (PIPE en exhaust.tsx) */}
+    <Cyl p={[0.5, 0.4, 0.5]} r={0.07} h={1.2} rot={[Math.PI / 2, 0, 0]} seg={12} color="#9AA4B2" cast={false} />
+    <Cyl p={[0.5, 0.39, -0.12]} r={0.095} h={0.26} rot={[Math.PI / 2 - 0.12, 0, 0]} seg={14} color={CHROME} cast={false} />
+    <Cyl p={[0.5, 0.374, -0.252]} r={0.07} h={0.012} rot={[Math.PI / 2 - 0.12, 0, 0]} seg={14} color="#15181E" cast={false} />
     {[1.5, 2.8].map(z => <group key={'ax' + z}>
       <Cyl p={[0, 0.56, z]} r={0.08} h={1.7} rot={[0, 0, Math.PI / 2]} seg={8} color={DARKP} cast={false} />
       <Round p={[0, 0.56, z]} s={[0.42, 0.34, 0.36]} rad={0.08} color={DARKP} cast={false} seg={1} />
@@ -321,13 +340,13 @@ export function TruckModel({ brand, carrier, doorsOpen = false, cargo = 0, light
  * Cuerpo con pasarruedas, piso del operador abierto, capó bajo el asiento y contrapeso redondeado; techo protector
  * con parantes delanteros inclinados y listones; mástil con travesaños, cilindro de elevación y cadenas; carro con
  * respaldo de carga y horquillas en L (cara de arriba en reposo a 0,19, donde la espera la simulación). */
-const FKC = { guard: '#3B4558', mast: '#3B4558', iron: '#566074', seat: '#1F2937', plate: '#2E3643', cw: '#4A5570' };
+const FKC = { guard: '#232B3D', mast: '#232B3D', iron: '#3C465A', seat: '#1F2937', plate: '#2E3643', cw: '#4F80EE' };
 const TORUS = new THREE.TorusGeometry(1, 0.16, 6, 20);
 const GUARD_Y = 2.22, POST_F: [number, number, number, number] = [0.68, 1.02, 0.5, GUARD_Y]; // parante delantero: (z, y) abajo → arriba
 const postF = { z: (POST_F[0] + POST_F[2]) / 2, y: (POST_F[1] + POST_F[3]) / 2, l: Math.hypot(POST_F[0] - POST_F[2], POST_F[3] - POST_F[1]), a: -Math.atan2(POST_F[0] - POST_F[2], POST_F[3] - POST_F[1]) };
 const COL = { z: 0.375, y: 1.215, a: -Math.atan2(0.15, 0.33) }; // columna de dirección
-export function ForkliftModel({ liftRef, loadRef, load, maint, beacon, driver, carried, rig }: { liftRef?: RefObject<THREE.Group>; loadRef?: RefObject<THREE.Group>; load?: boolean; maint?: boolean; beacon?: boolean; driver?: boolean; carried?: React.ReactNode; rig?: boolean }) {
-  const body = maint ? '#A3ADBA' : PAL.yellow;
+export function ForkliftModel({ liftRef, loadRef, load, maint, driver, carried, rig }: { liftRef?: RefObject<THREE.Group>; loadRef?: RefObject<THREE.Group>; load?: boolean; maint?: boolean; driver?: boolean; carried?: React.ReactNode; rig?: boolean }) {
+  const body = PAL.yellow; void maint; // en mantenimiento no cambia de color (referencia del usuario)
   return (
     <group name="autoelevador">
       <Batch>
@@ -356,24 +375,14 @@ export function ForkliftModel({ liftRef, loadRef, load, maint, beacon, driver, c
         <Cyl p={[0, FK_CW_TOP + 0.18, -1.1]} r={0.155} h={0.7} rot={[0, 0, Math.PI / 2]} seg={16} color="#E5E7EB" />
         {[-0.28, 0.28].map(x => <Box key={'tb' + x} p={[x, FK_CW_TOP + 0.1, -1.1]} s={[0.05, 0.18, 0.26]} color={FKC.guard} cast={false} />)}
         <Cyl p={[0.38, FK_CW_TOP + 0.18, -1.1]} r={0.05} h={0.06} rot={[0, 0, Math.PI / 2]} seg={8} color="#9AA4B2" cast={false} />
-        {/* techo protector: parantes, marco y listones; luces de trabajo, pilotos y baliza */}
+        {/* techo protector: parantes, marco y listones. Sin luces ni baliza (pedido del usuario, 23 dic 2026) */}
         {[-1, 1].map(s => <group key={'gd' + s}>
           <Box p={[s * 0.52, (FK_CW_TOP + GUARD_Y) / 2, -1.0]} s={[0.08, GUARD_Y - FK_CW_TOP, 0.08]} color={FKC.guard} />
           <Box p={[s * 0.52, postF.y, postF.z]} s={[0.09, postF.l, 0.09]} r={[postF.a, 0, 0]} color={FKC.guard} />
           <Box p={[s * 0.52, GUARD_Y, -0.25]} s={[0.08, 0.08, 1.62]} color={FKC.guard} />
-          <Box p={[s * 0.52, GUARD_Y - 0.1, 0.6]} s={[0.12, 0.12, 0.1]} color={FKC.plate} cast={false} />
-          <Box p={[s * 0.52, GUARD_Y - 0.1, 0.656]} s={[0.09, 0.08, 0.02]} color="#FFFFFF" emissive="#FFF7D6" cast={false} />
-          <Box p={[s * 0.42, 1.0, -1.345]} s={[0.12, 0.1, 0.03]} color={PAL.red} emissive="#B91C1C" cast={false} />
-          <Box p={[s * 0.42, 0.85, -1.345]} s={[0.12, 0.06, 0.03]} color={PAL.amber} cast={false} />
         </group>)}
         {[0.54, -1.04].map(z => <Box key={'gx' + z} p={[0, GUARD_Y, z]} s={[1.12, 0.08, 0.08]} color={FKC.guard} />)}
         {[-0.78, -0.5, -0.22, 0.06, 0.32].map(z => <Box key={'gs' + z} p={[0, GUARD_Y, z]} s={[0.98, 0.04, 0.07]} color={FKC.guard} cast={false} />)}
-        {beacon && <>
-          <Cyl p={[0, GUARD_Y + 0.06, -0.95]} r={0.06} h={0.04} seg={10} color={FKC.plate} cast={false} />
-          <mesh geometry={unitSphere(10, 6, true)} material={stdMat({ color: PAL.amber, emissive: PAL.amber })} position={[0, GUARD_Y + 0.08, -0.95]} scale={[0.06, 0.08, 0.06]} />
-        </>}
-        {/* luz azul de seguridad proyectada al piso (solo trabajando) */}
-        {beacon && <mesh geometry={UNIT_PLANE} material={basicMat('#3A8DB5', { opacity: 0.55 })} position={[0, 0.035, 3.1]} rotation={[-Math.PI / 2, 0, 0]} scale={[0.55, 0.55, 1]} renderOrder={2} />}
         {driver && <group position={[0, -0.04, -0.4]}>
           <mesh geometry={VEST} material={stdMat({ color: '#F97316', rough: 0.6 })} position={[0, 1.5, 0]} castShadow />
           <Box p={[0, 1.25, 0.2]} s={[0.4, 0.14, 0.42]} color="#1E3A8A" cast={false} />
@@ -391,7 +400,7 @@ export function ForkliftModel({ liftRef, loadRef, load, maint, beacon, driver, c
       {FL_WHEELS.map(([x, z, r], i) => { const rr = r * 1.12, side = Math.sign(x);
         const roll = <group name={rig ? (side < 0 ? 'rollL' : 'rollR') : undefined}><WheelAnchor id={`f2|${rr}|${side}`} parts={() => wheelParts(rr, 0.32, false, side, 12)} /></group>;
         return <group key={'lw' + i} position={[x, rr, z]} userData={{ noMerge: true }}>{rig && z < 0 ? <group name="fsteer">{roll}</group> : roll}</group>; })}
-      <group ref={liftRef} userData={{ noMerge: true }}>
+      <group ref={liftRef} name="carro" userData={{ noMerge: true }}>
         <Batch>
           {/* carro: travesaños, guías y respaldo de carga */}
           {[0.32, 0.78].map(y => <Box key={'cb' + y} p={[0, y, 1.13]} s={[1.0, 0.11, 0.07]} color={FKC.mast} />)}
@@ -428,18 +437,6 @@ export function PalletModel({ layers = 2, tint, seed = 0 }: { layers?: number; t
   return <Batch>{parts.map((b, i) => <Box key={i} p={b.p} s={b.s} color={b.c} rough={0.85} />)}</Batch>;
 }
 
-/* ───────── Marcador azul flotante ───────── */
-export function Pin({ p, scale = 1, color = PAL.blue }: { p: V3; scale?: number; color?: string }) {
-  const g = useRef<THREE.Group>(null); const ph = useMemo(() => Math.random() * 6, []);
-  useFrame(({ clock }) => { if (g.current) g.current.position.y = p[1] + (reduced() ? 0 : Math.sin(clock.elapsedTime * 2 + ph) * 0.25 * scale); });
-  const m = stdMat({ color, rough: 0.25, metal: 0.1 });
-  return <group ref={g} position={p} scale={scale} userData={{ noMerge: true }}>
-    <mesh geometry={unitSphere(24, 18)} material={m} position={[0, 1.55, 0]} scale={0.8} castShadow />
-    <mesh geometry={CONE} material={m} position={[0, 0.7, 0]} rotation={[Math.PI, 0, 0]} scale={[0.62, 1.4, 0.62]} castShadow />
-    <mesh geometry={unitSphere(16, 12)} material={stdMat({ color: '#FFFFFF', rough: 0.3 })} position={[0.42, 1.6, 0.42]} scale={0.34} />
-  </group>;
-}
-
 /* ───────── Selección: corchetes azules en las esquinas + etiqueta ───────── */
 export function SelectBox({ size, center = [0, size[1] / 2, 0], label }: { size: V3; center?: V3; label?: ReactNode }) {
   const [w, h, d] = size; const L = Math.max(0.5, Math.min(w, h, d) * 0.3); const t = 0.09;
@@ -451,7 +448,7 @@ export function SelectBox({ size, center = [0, size[1] / 2, 0], label }: { size:
     }
     return out;
   }, [w, h, d, L]);
-  const plate = useMemo(() => new THREE.MeshBasicMaterial({ color: '#17729E', transparent: true, opacity: 0.15, depthWrite: false }), []);
+  const plate = useMemo(() => new THREE.MeshBasicMaterial({ color: '#2F6BE6', transparent: true, opacity: 0.15, depthWrite: false }), []);
   const fade = useRef({ k: reduced() ? 1 : 0 });
   useFrame(({ clock }) => { plate.opacity = (0.12 + (Math.sin(clock.elapsedTime * 3) + 1) * 0.06) * fade.current.k; });
   // "enganche": los corchetes llegan desde afuera y se cierran sobre el objeto con un leve rebote
@@ -464,7 +461,7 @@ export function SelectBox({ size, center = [0, size[1] / 2, 0], label }: { size:
     return () => { tl.kill(); };
   }, [w, h, d, inv]);
   return <group position={center} ref={el => { if (el) REG.set('__sel', el); }} userData={{ noMerge: true }}>
-    <group ref={inner}><Batch>{arms.map((a, i) => <mesh key={i} geometry={UNIT_BOX} material={basicMat('#17729E')} position={a.p} scale={a.s} />)}</Batch></group>
+    <group ref={inner}><Batch>{arms.map((a, i) => <mesh key={i} geometry={UNIT_BOX} material={basicMat('#2F6BE6')} position={a.p} scale={a.s} />)}</Batch></group>
     <mesh geometry={UNIT_PLANE} material={plate} position={[0, -h / 2 + 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[w + 0.4, d + 0.4, 1]} />
     {label && <CrispHtml position={[0, h / 2 + 0.9, 0]} zIndexRange={[35, 0]}><Pop crisp origin="bottom center" items={false} className="whitespace-nowrap rounded-lg bg-brand-600 px-2.5 py-1 text-[11.5px] font-bold text-white shadow-lg">{label}</Pop></CrispHtml>}
   </group>;

@@ -140,6 +140,8 @@ export interface WorkOrder {
 
 export interface Employee { id: string; name: string; role: string; warehouseId: WarehouseId; team: string; status: 'activo' | 'licencia' | 'inactivo' }
 export interface Truck { id: string; plate: string; carrier: string; driver: string; status: 'disponible' | 'en_muelle' | 'en_ruta' | 'mantenimiento'; warehouseId: WarehouseId; dock: number | null; operation: string }
+/** Visita de un camión al patio, registrada a mano: llegó, en muelle, salió (horas ISO). */
+export interface Visit { id: string; plate: string; carrier: string; wh: WarehouseId; op: 'carga' | 'descarga'; dock: number | null; arrived: string; docked: string | null; left: string | null }
 export interface Forklift { id: string; code: string; responsibleId: string | null; status: 'operativo' | 'en_uso' | 'mantenimiento'; warehouseId: WarehouseId; zoneId: string | null; activity: string }
 
 export type Role = 'admin' | 'gerencia' | 'encargado' | 'operador';
@@ -198,6 +200,8 @@ export interface Dataset {
   settings: Settings;
   /** Plano del predio (opcional: sin dato se usa la ubicación estándar). */
   plan?: SitePlan;
+  /** Solo para el mapa, nunca se guarda acá: camiones registrados de verdad. Con esto los muelles dejan de simular. */
+  visits?: Visit[]; /** versión de `visits` */ yardRev?: number;
 }
 
 export const WORK_CATEGORIES = [

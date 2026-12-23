@@ -26,7 +26,7 @@ export function showroomBox(W: Warehouse, side: 1 | -1) {
 }
 
 const GLASS = stdMat({ color: '#CFE2F7', rough: 0.15, opacity: 0.45 });
-const MUL = '#3B4656', BRAND = '#0D5B83';
+const MUL = '#3B4656', BRAND = '#2456CC';
 /** Ciclo de la puerta automática (s): cerrada, se abre, queda abierta, se cierra. */
 const CYCLE = 9;
 const openAt = (t: number) => { const u = t % CYCLE; const e = (x: number) => x * x * (3 - 2 * x); return u < 4 ? 0 : u < 5 ? e(u - 4) : u < 7 ? 1 : u < 8 ? 1 - e(u - 7) : 0; };

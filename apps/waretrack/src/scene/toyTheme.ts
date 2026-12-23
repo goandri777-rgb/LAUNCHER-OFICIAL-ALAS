@@ -3,7 +3,8 @@
  * (nervaduras, escalones, remates redondeados), no con dibujos en una textura.
  * Piloto en Luque-Sanber aprobado (10 dic 2026): ahora en los dos depósitos (LSB, CEN), la fábrica (FAB), el showroom,
  * las murallas y las calles.
- * Pisos, patios y calles: GRISES (pedido del usuario, 10 dic 2026), nunca celeste.
+ * 23 dic 2026: paleta de la imagen de referencia del usuario ("ASÍ QUIERO", mapa de WareTrack): pisos lavanda claro, muros de
+ * chapa clara con marcos azules, techo azul claro y demarcación naranja suave. Reemplaza a los pisos grises del 10 dic.
  * Reglas del usuario que siguen vigentes: sin árboles, pasto, edificios de fondo, estacionamientos, personas ni logos
  * en los edificios. */
 import type { Warehouse } from '../domain/types';
@@ -20,14 +21,14 @@ export const isToy = (W: Pick<Warehouse, 'id'>) => TOY_SITES.has(W.id);
 export const TOY_R = 0.85;
 
 export const TP = {
-  /** azul ALAS (12 dic 2026: la misma escala que los filtros, brand-500/600): muros */ blue: '#17729E',
-  /** nervaduras en relieve: gris (12 dic 2026, el celeste se veía como neón) */ rib: '#9AA3AE',
-  /** techo liso */ roof: '#156A93',
-  /** escalón de la cumbrera (lucernario corrido) */ roofStep: '#0D5B83',
-  /** blanco luminoso: fachada de muelles, remates */ white: '#FBFCFF',
-  /** piso interior */ floor: '#EEF2F8',
+  /** azul ALAS (12 dic 2026: la misma escala que los filtros, brand-500/600): muros */ blue: '#E9EEFC',
+  /** nervaduras en relieve: gris (12 dic 2026, el celeste se veía como neón) */ rib: '#D8E1F6',
+  /** techo liso */ roof: '#7DB0FA',
+  /** escalón de la cumbrera (lucernario corrido) */ roofStep: '#6CA3F7',
+  /** blanco luminoso: fachada de muelles, remates */ white: '#F1F5FE',
+  /** piso interior */ floor: '#E8EEFB',
   /** hoja del portón seccional y sus juntas */ door: '#E6ECF5', doorGroove: '#C3CEDF',
   /** muralla de ladrillo: terracota plano (sin dibujo de hiladas) */ brick: '#C48A6D',
-  /** madera del pallet: clara, para que se distinga de las cajas */ wood: '#E6C793',
-  /** cajas de cartón kraft (foto de referencia del usuario, 10 dic 2026). Sin cajas azules. */ carton: ['#D6A15E', '#CF9A57', '#DCA866', '#D39E5B'],
+  /** madera del pallet: clara, para que se distinga de las cajas */ wood: '#D9AE78',
+  /** cajas de cartón kraft (foto de referencia del usuario, 10 dic 2026). Sin cajas azules. */ carton: ['#E8CBA6', '#E3C39B', '#ECD2B0', '#E5C7A1'],
 } as const;

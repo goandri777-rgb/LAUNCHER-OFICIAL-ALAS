@@ -20,7 +20,7 @@ const storedPlan = (): SitePlan | null => { try { const p = JSON.parse(localStor
 const withLayout = (ds: Dataset): Dataset => ({ ...ds, warehouses: ds.warehouses.map(w => { const s = WAREHOUSES.find(x => x.id === w.id); return s ? { ...w, layout: s.layout } : w; }) });
 const withPlan = (ds: Dataset): Dataset => { const p = storedPlan(); const d = withLayout(ds); return p ? { ...d, plan: p } : d; };
 
-export type Route = 'control' | 'mapa' | 'stock' | 'inventario' | 'inteligencia' | 'ventas' | 'sobrestock' | 'traslados' | 'trabajos' | 'recursos' | 'reportes' | 'config';
+export type Route = 'control' | 'mapa' | 'camiones' | 'stock' | 'inventario' | 'inteligencia' | 'ventas' | 'sobrestock' | 'traslados' | 'trabajos' | 'recursos' | 'reportes' | 'config';
 
 interface State {
   ready: boolean; mode: Mode; ds: Dataset;
@@ -41,8 +41,9 @@ interface State {
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
-const persist = (m: Mode, ds: Dataset) => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { idbSet(KEY(m), ds).catch(e => console.error('No se pudo guardar', e)); }, 250); };
+const persist = (m: Mode, ds: Dataset) => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { idbSet(KEY(m), ds).catch(e => { console.error('No se pudo guardar', e); useStore.getState().notify('No se pudo guardar el último cambio en este navegador', 'err'); }); }, 250); };
 /** Secciones habilitadas (las demás se quitaron del menú el 9 dic 2026; una dirección vieja cae en el mapa). */
+/* 'camiones' (registro de camiones) quitado el 23 dic 2026, pedido del usuario: sin esa sección el mapa muestra siempre la demostración (yardLog.ts). */
 export const ROUTES_ON: Route[] = ['mapa', 'stock', 'reportes', 'trabajos', 'config'];
 const routeFromHash = (): Route => { const h = location.hash.replace('#/', '') as Route; if (ROUTES_ON.includes(h)) return h; if (location.hash) history.replaceState(null, '', '#/mapa'); return 'mapa'; };
 
@@ -52,10 +53,16 @@ export const useStore = create<State>((set, get) => ({
   sheet: null, mapSel: null, toast: null, transferDraft: null,
 
   async init() {
-    const mode = (localStorage.getItem(MODE_KEY) as Mode) || 'demo';
-    let ds = (await idbGet(KEY(mode))) as Dataset | undefined;
-    if (!ds) { ds = mode === 'demo' ? demoDataset() : emptyDataset(); await idbSet(KEY(mode), ds); }
+    let mode: Mode = 'demo'; try { mode = localStorage.getItem(MODE_KEY) === 'real' ? 'real' : 'demo'; } catch { /* sin almacenamiento: DEMO */ }
+    let ds: Dataset | undefined, failed = false;
+    try { ds = (await idbGet(KEY(mode))) as Dataset | undefined; } catch (e) { failed = true; console.error('No se pudo leer lo guardado', e); }
+    if (!ds) {
+      ds = mode === 'demo' ? demoDataset() : emptyDataset();
+      // si la lectura falló no se escribe encima: lo guardado puede seguir sano
+      if (!failed) try { await idbSet(KEY(mode), ds); } catch (e) { failed = true; console.error('No se pudo guardar', e); }
+    }
     set({ ready: true, mode, ds: withPlan(ds) });
+    if (failed) get().notify('El navegador no permite guardar datos: los cambios se pierden al cerrar', 'err');
     window.addEventListener('hashchange', () => set({ route: routeFromHash() }));
   },
   async reload() {
@@ -86,7 +93,8 @@ export const useStore = create<State>((set, get) => ({
   },
   go(r) { if (!ROUTES_ON.includes(r)) r = 'mapa'; location.hash = '#/' + r; set({ route: r }); },
   set(p) { set(p); },
-  notify(text, kind = 'ok') { set({ toast: { text, kind } }); setTimeout(() => { if (get().toast?.text === text) set({ toast: null }); }, 4200); },
+  // cada aviso dura lo suyo: con el mismo texto dos veces seguidas, el reloj del primero cerraba el segundo antes de tiempo
+  notify(text, kind = 'ok') { const toast = { text, kind }; set({ toast }); setTimeout(() => { if (get().toast === toast) set({ toast: null }); }, 4200); },
 }));
 
 export const usePeriod = (): Period => {

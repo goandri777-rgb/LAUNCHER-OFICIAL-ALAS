@@ -22,7 +22,7 @@ const RECOLOR: Record<PfName, { map: Record<string, string>; rest: string }> = {
   // tope de goma: negro con placa gris
   'dock-bumper': { map: { '4c5966': '#1F2937', 'ded8d5': '#2B3445', 'a0988d': '#9CA3AF', '758593': '#6B7280' }, rest: '#1F2937' },
   // rack cantilever del acopio de caños: columnas y brazos azul de los racks, topes amarillos, cruces grises
-  'cantilever-rack': { map: { '54769e': '#17729E', 'dcb74b': '#F7C21B', 'a1998e': '#9AA3B2', '36312e': '#1F2937' }, rest: '#17729E' },
+  'cantilever-rack': { map: { '54769e': '#2F6BE6', 'dcb74b': '#F7C21B', 'a1998e': '#9AA3B2', '36312e': '#1F2937' }, rest: '#2F6BE6' },
   // balanza de pallets: plataforma gris azulada, visor con pantalla
   'pallet-floor-scale': { map: { '758593': '#9AA6B8', '4c5966': '#6B7690', '56514a': '#55607A', 'dbb64c': '#F7C21B', 'a0988d': '#AEB8C7', '393432': '#1F2937', 'e7e1db': '#E5E7EB', 'a64335': '#EF4444', 'ded8d5': '#E5E7EB', '49648c': '#3B5283' }, rest: '#9AA6B8' },
 };

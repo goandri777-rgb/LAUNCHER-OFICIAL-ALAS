@@ -89,7 +89,7 @@ export function Seg<T extends string>({ value, options, onChange }: { value: T; 
   return (
     <div ref={ref as React.RefObject<HTMLDivElement>} data-anim className="relative inline-flex rounded-[14px] p-1 bg-white ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)]">
       <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-[10px] bg-brand-600 shadow-[0_6px_16px_rgba(13,91,131,.28)]" />
-      {options.map(o => <button key={o.id} data-active={value === o.id} onClick={() => onChange(o.id)} className={`relative whitespace-nowrap rounded-[10px] px-3.5 py-2 text-[12.5px] font-bold transition-colors duration-300 ${value === o.id ? 'text-white' : 'text-ink-600 hover:text-brand-700'}`}>{o.label}</button>)}
+      {options.map(o => <button type="button" key={o.id} data-active={value === o.id} onClick={() => onChange(o.id)} className={`relative whitespace-nowrap rounded-[10px] px-3.5 py-2 text-[12.5px] font-bold transition-colors duration-300 ${value === o.id ? 'text-white' : 'text-ink-600 hover:text-brand-700'}`}>{o.label}</button>)}
     </div>
   );
 }

@@ -212,7 +212,14 @@ export function StockSourcePage() {
                     <td className="whitespace-nowrap border-l border-ink-100 px-3 py-2.5 text-right tabular-nums" title={val === null && x?.price == null ? 'Sin precio\nNo se vendió en el período' : undefined}>{val === null ? <span className="text-ink-300">—</span> : <span className="font-semibold text-brand-800">{gs(val)}</span>}</td>
                     <td className="whitespace-nowrap py-2.5 pl-3 pr-5 text-right tabular-nums">{x?.excessValue ? <span className="font-semibold text-amber-700">{gs(x.excessValue)}</span> : <span className="text-ink-300">—</span>}</td></>}
                 </tr>; })}
-              {!pageRows.length && <tr><td colSpan={rot ? 12 : 5} className="px-4 py-14 text-center text-[13px] text-ink-400">{!ready ? 'Buscando la última planilla…' : rows.length ? 'Sin resultados para esos filtros.' : 'Cargá STOCK.XLSX y Analisis_Stock_Rotacion con el botón de arriba.'}</td></tr>}
+              {!pageRows.length && <tr><td colSpan={rot ? 12 : 5} className="px-4 py-14 text-center text-[13px] text-ink-400">{!ready ? 'Buscando la última planilla…' : rows.length ? 'Sin resultados para esos filtros.' : <div className="mx-auto max-w-[440px] py-8">
+                <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-brand-50 text-brand-600 ring-1 ring-brand-100"><FileSpreadsheet size={26} /></span>
+                <div className="mt-3 text-[20px] font-light text-brand-800">Todavía no hay planillas cargadas</div>
+                <p className="mt-1 text-[12.5px] leading-relaxed text-ink-500">Elegí <b className="font-semibold text-ink-700">STOCK.XLSX</b>, <b className="font-semibold text-ink-700">Analisis_Stock_Rotacion</b> o los dos juntos. Con eso se completan el mapa, los traslados sugeridos y los reportes.</p>
+                <label className={`mt-4 inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-brand-600 px-4 text-[12.5px] font-bold text-white shadow-pill transition hover:bg-brand-700 active:scale-95 ${loading ? 'pointer-events-none opacity-60' : ''}`}>
+                  {loading ? <RefreshCw size={15} className="animate-spin" /> : <FileSpreadsheet size={15} />}{loading ? 'Leyendo Excel…' : 'Elegir archivos'}
+                  <input type="file" multiple accept=".xlsx,.xls,.csv" className="hidden" disabled={loading} onChange={e => { const fs = [...(e.target.files ?? [])]; e.currentTarget.value = ''; if (fs.length) void loadStockFiles(fs); }} />
+                </label></div>}</td></tr>}
             </tbody>
           </table>
         </div>

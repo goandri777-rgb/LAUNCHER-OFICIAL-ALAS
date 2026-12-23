@@ -133,15 +133,19 @@ export function transferSuggestions(snap: RotSnapshot | null, horizon = SUG_DAYS
   if (!snap) return []; let per = sugCache.get(snap); if (!per) sugCache.set(snap, (per = new Map())); const hit = per.get(horizon); if (hit) return hit;
   const by = new Map<string, RotRow[]>(); for (const r of snap.rows) { const l = by.get(r.material); if (l) l.push(r); else by.set(r.material, [r]); }
   const out: TransferSug[] = [];
+  // lo que sobra en cada origen se reparte una sola vez: antes el mismo exceso se ofrecía completo a cada destino. Se
+  // atiende primero al que no tiene stock y después al que más vende por día.
+  const first = (r: RotRow) => (r.rot === 'QUIEBRE' ? 0 : 1);
   for (const rs of by.values()) {
     if (rs.length < 2) continue;
-    for (const d of rs) {
+    const given = new Map<RotRow, number>();
+    for (const d of [...rs].sort((a, b) => first(a) - first(b) || b.daily - a.daily)) {
       if (!(d.sold > 0 && (d.rot === 'QUIEBRE' || d.rot === 'ALTA'))) continue;
       let need = Math.ceil(d.daily * horizon - d.stock), sent = 0;
       for (const o of rs) {
         if (need <= 0) break; if (o === d || o.code === d.code || o.unit !== d.unit) continue;
-        const spare = Math.floor(o.rot === 'SIN VENTAS' ? o.stock : o.rot === 'BAJA' ? o.excess : 0); const qty = Math.min(need, spare); if (qty <= 0) continue;
-        need -= qty; sent += qty;
+        const spare = Math.floor(o.rot === 'SIN VENTAS' ? o.stock : o.rot === 'BAJA' ? o.excess : 0) - (given.get(o) ?? 0); const qty = Math.min(need, spare); if (qty <= 0) continue;
+        need -= qty; sent += qty; given.set(o, (given.get(o) ?? 0) + qty);
         out.push({ material: d.material, description: d.description, unit: d.unit, from: o.code, to: d.code, qty, value: qty * (d.price ?? 0), toRot: d.rot, fromRot: o.rot, toCoverage: d.coverage, after: d.daily > 0 ? (d.stock + sent) / d.daily : 0 });
       }
     }

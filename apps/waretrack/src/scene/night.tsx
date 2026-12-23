@@ -1,4 +1,4 @@
-/* Modo noche (9 dic 2026).
+/* Modo noche (9 dic 2026) y hora dorada (22 dic 2026).
  *
  * Día / Noche / Auto. En Auto se mira la hora de la computadora: de noche entre NIGHT_FROM y NIGHT_TO (fijo, no
  * sigue la estación). El cambio es suave: un único valor k (0 día → 1 noche) se acerca a su meta en ~1,5 s y con él
@@ -17,7 +17,7 @@ import { create } from 'zustand';
 import type { SitePlan, Warehouse } from '../domain/types';
 import { Batch, UNIT_BOX, UNIT_PLANE, setEmissiveScale } from './batch';
 import { Box, Cyl } from './models';
-import { STUDIO_EDGE } from './textures';
+import { WORLD_A, WORLD_R, mixGrade, setGrade, floorMat, type Grade } from './atmosphere';
 import { CROSS, ROAD_Z, WALK, mainProf, propBox, propLevel, propRot, roundPave, siteBoxes, toWorld, type Box as SiteBox, type SiteGeo } from './yard';
 import { factoryLayout } from './props';
 import { setHeadK } from './models';
@@ -26,42 +26,73 @@ import { floorLift } from './layout';
 import { TOY_ON } from './toyTheme';
 
 /* ───────── Modo y hora ───────── */
-export type NightMode = 'auto' | 'dia' | 'noche';
+export type NightMode = 'auto' | 'dia' | 'atardecer' | 'noche';
 const KEY = 'waretrack-alas:noche';
 /** Auto: noche desde las 19:00 hasta las 06:00 (hora local de la computadora). */
 export const NIGHT_FROM = 19, NIGHT_TO = 6;
+/** Auto: hora dorada al amanecer (6 a 7) y al atardecer (17:30 a 19). */
+export const GOLD_AM = [6, 7] as const, GOLD_PM = [17.5, 19] as const;
+export type Sky = 'dia' | 'atardecer' | 'noche';
+export const skyAt = (d = new Date()): Sky => { const h = d.getHours() + d.getMinutes() / 60; if (isNightHour(d)) return 'noche'; return (h >= GOLD_AM[0] && h < GOLD_AM[1]) || (h >= GOLD_PM[0] && h < GOLD_PM[1]) ? 'atardecer' : 'dia'; };
 export const isNightHour = (d = new Date()) => { const h = d.getHours(); return h >= NIGHT_FROM || h < NIGHT_TO; };
-const stored = (): NightMode => { try { const v = localStorage.getItem(KEY); return v === 'dia' || v === 'noche' ? v : 'auto'; } catch { return 'auto'; } };
+const stored = (): NightMode => { try { const v = localStorage.getItem(KEY); return v === 'dia' || v === 'noche' || v === 'atardecer' ? v : 'auto'; } catch { return 'auto'; } };
 export const useNightMode = create<{ mode: NightMode; setMode: (m: NightMode) => void }>(set => ({
   mode: stored(),
   setMode: m => { try { localStorage.setItem(KEY, m); } catch { /* sin almacenamiento: vale para esta sesión */ } set({ mode: m }); },
 }));
-/** ¿La escena va de noche? En Auto revisa la hora cada minuto. */
-export function useIsNight() {
-  const mode = useNightMode(s => s.mode); const [byClock, setByClock] = useState(isNightHour);
+/** Momento del día que muestra la escena. En Auto revisa la hora cada minuto. */
+export function useSky(): Sky {
+  const mode = useNightMode(s => s.mode); const [byClock, setByClock] = useState<Sky>(() => skyAt());
   useEffect(() => {
-    if (mode !== 'auto') return; setByClock(isNightHour());
-    const id = window.setInterval(() => setByClock(isNightHour()), 60_000); return () => window.clearInterval(id);
+    if (mode !== 'auto') return; setByClock(skyAt());
+    const id = window.setInterval(() => setByClock(skyAt()), 60_000); return () => window.clearInterval(id);
   }, [mode]);
-  return mode === 'auto' ? byClock : mode === 'noche';
+  return mode === 'auto' ? byClock : mode;
 }
+/** ¿La escena va de noche? */
+export const useIsNight = () => useSky() === 'noche';
 
 /* ───────── Luz de día y de noche ───────── */
 // día: sol apenas cálido, cielo apenas frío y rebote tibio del piso (luz natural suave, sin dominantes)
-const DAY = { bg: STUDIO_EDGE, sky: '#F2F6FF', ground: '#E8E3DA', amb: '#FFFFFF', sun: '#FFF8F0', back: '#DCE6FF', front: '#FFFFFF' };
-const NIGHT = { bg: '#121D33', sky: '#93A8D8', ground: '#1B2642', amb: '#8EA3D1', sun: '#B7C9FF', back: '#6F86C0', front: '#A9B9E2' };
+const DAY = { bg: '#DAE3F7', sky: '#EDF3FF', ground: '#D3DCF2', amb: '#FFFFFF', sun: '#FFFAF3', back: '#CFDDFF', front: '#FFFFFF' };
+// hora dorada (22 dic 2026): sol bajo y cálido, relleno frío del cielo del otro lado → volumen y sombras largas
+const GOLD = { bg: '#F1E3D6', sky: '#DCE0F4', ground: '#DCC3AB', amb: '#FFF6EE', sun: '#FFD3A3', back: '#9FB2EA', front: '#FFEFE0' };
+// noche (rehecha, 22 dic 2026): antes el piso quedaba más claro que el cielo y todo se veía violeta. Ahora el terreno es
+// oscuro, la luna marca los techos y lo que ilumina es lo que tiene luz: faroles, LED y faros.
+const NIGHT = { bg: '#1B2536', sky: '#A9B8DA', ground: '#2B3547', amb: '#B4C0DA', sun: '#CBD7F2', back: '#8296C8', front: '#A9B8DA' };
 // 9 dic 2026: más sol y menos relleno → la sombra se lee (medido: la zona en sombra quedaba al ~82 % de la iluminada y no se leía; ahora ~45 %, como de día real)
 // 10 dic 2026 (estilo juguete / clay): más relleno y algo menos de sol → sombras más livianas y colores limpios, sin
 // perder la lectura de las caras en sombra.
-const I_DAY = TOY_ON ? { amb: 0.2, sun: 2.05, back: 0.26, front: 0.55, env: 0.45 } : { amb: 0.12, sun: 2.3, back: 0.22, front: 0.4, env: 0.45 };
-const I_NIGHT = { hemi: 0.5, amb: 0.16, sun: 0.38, back: 0.12, front: 0.22, env: 0.1 };
+const I_DAY = TOY_ON ? { amb: 0.3, sun: 1.8, back: 0.3, front: 0.85, env: 0.45 } : { amb: 0.12, sun: 2.3, back: 0.22, front: 0.4, env: 0.45 };
+const I_GOLD = { hemi: 0.72, amb: 0.14, sun: 2.35, back: 0.4, front: 0.34, env: 0.36 };
+const I_NIGHT = { hemi: 0.34, amb: 0.1, sun: 0.62, back: 0.16, front: 0.16, env: 0.08 };
+const GRADES: Record<Sky, Grade> = {
+  dia: { con: 0.08, sat: 1.06, vig: 0.05, low: [-0.006, 0, 0.012], high: [0.008, 0.004, -0.004] },
+  atardecer: { con: 0.2, sat: 1.06, vig: 0.08, low: [0, -0.002, 0.022], high: [0.01, 0.004, -0.006] },
+  noche: { con: 0, sat: 1.08, vig: 0.2, low: [0.05, 0.042, 0.03], high: [0.012, 0.008, 0.004] },
+};
+/** oclusión de pared y luz de contorno en cada momento */
+const AIR: Record<Sky, { ao: number; rim: [number, number, number, number] }> = {
+  dia: { ao: 0.3, rim: [0.8, 0.9, 1, 0.2] }, atardecer: { ao: 0.34, rim: [1, 0.7, 0.42, 0.42] }, noche: { ao: 0.42, rim: [0.42, 0.58, 1, 0.3] },
+};
+/** Posición del sol respecto de lo que se mira: de día alto; en la hora dorada, bajo y desde la izquierda (sombras largas). */
+const SUN_DAY = [-94, 140, 33] as const, SUN_GOLD = [-140, 72, 50] as const;
+/** momento actual de la transición: g (0 día → 1 hora dorada). Lo leen el sol y las sombras pre-calculadas. */
+export const skyNow = { g: 0 };
+export const sunPos = (g: number): [number, number, number] => [0, 1, 2].map(i => lerp(SUN_DAY[i], SUN_GOLD[i], g)) as [number, number, number];
+/** opacidad relativa de las sombras pre-calculadas: se apagan un instante mientras cambia el sol y de noche casi no se ven */
+export const bakedK = () => { const { g } = skyNow; return (g > 0 && g < 1 ? Math.abs(g * 2 - 1) : 1) * (1 + 0.1 * g) * (1 - 0.5 * nightK.v); };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const C = (h: string) => new THREE.Color(h);
 const DAYC = Object.fromEntries(Object.entries(DAY).map(([k, v]) => [k, C(v)])) as Record<keyof typeof DAY, THREE.Color>;
+const GOLDC = Object.fromEntries(Object.entries(GOLD).map(([k, v]) => [k, C(v)])) as Record<keyof typeof GOLD, THREE.Color>;
 const NIGHTC = Object.fromEntries(Object.entries(NIGHT).map(([k, v]) => [k, C(v)])) as Record<keyof typeof NIGHT, THREE.Color>;
 /** Valor actual (0 día → 1 noche), por si otra pieza lo necesita al montarse (p. ej. el mapa de entorno). */
 export const nightK = { v: 0 };
-export const envIntensity = () => lerp(I_DAY.env, I_NIGHT.env, nightK.v);
+export const envIntensity = () => lerp(lerp(I_DAY.env, I_GOLD.env, skyNow.g), I_NIGHT.env, nightK.v);
+/** mezcla día → hora dorada → noche */
+const mix = (k: keyof typeof I_GOLD & keyof typeof I_NIGHT, day: number, g: number, v: number) => lerp(lerp(day, I_GOLD[k], g), I_NIGHT[k], v);
+const mixC = (out: THREE.Color, k: keyof typeof DAY, g: number, v: number) => out.lerpColors(DAYC[k], GOLDC[k], g).lerp(NIGHTC[k], v);
 
 /* Materiales de las luminarias: únicos y compartidos, los ajusta DayNight.
  * Dos tipos: farol de calle (cálido) y LED de pared de depósito (blanco frío). */
@@ -83,29 +114,42 @@ const kind = (head: string, emissive: string, pool: string, glow: string, size: 
 const WARM = kind('#FFE7B8', '#FFC977', '#FFC68A', '#FFD9A3', 7);
 const LED = kind('#F4F8FF', '#E4EEFF', '#D6E4FF', '#EAF2FF', 3.2);
 
+/** Haz de luz de cada farol: cono abierto que se desvanece hacia el piso (se suma al color; no es una luz real). */
+const CONE = new THREE.MeshBasicMaterial({ color: '#FFD08A', vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+CONE.visible = false;
+const CONE_GEO = (() => { const g = new THREE.CylinderGeometry(0.35, 5.2, 1, 28, 4, true).translate(0, -0.5, 0); const p = g.attributes.position; const c = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) c.fill(Math.pow(1 + p.getY(i), 1.8), i * 3, i * 3 + 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; })();
+
 /** Fondo, niebla y luces de la escena, mezclados entre día y noche. Reemplaza a las luces fijas de antes. */
-export function DayNight({ night, hemiDay, front, sun }: { night: boolean; hemiDay: number; front: boolean; sun: RefObject<THREE.DirectionalLight> }) {
+export function DayNight({ sky, hemiDay, front, sun }: { sky: Sky; hemiDay: number; front: boolean; sun: RefObject<THREE.DirectionalLight> }) {
   const { scene, invalidate } = useThree();
   const hemi = useRef<THREE.HemisphereLight>(null), amb = useRef<THREE.AmbientLight>(null), back = useRef<THREE.DirectionalLight>(null), fr = useRef<THREE.DirectionalLight>(null);
   const bg = useMemo(() => DAYC.bg.clone(), []);
-  const k = useRef<number | null>(null); const last = useRef(-1); const goal = night ? 1 : 0;
+  const k = useRef<number | null>(null); const last = useRef(-1); const goal = sky === 'noche' ? 1 : 0;
+  const gk = useRef<number | null>(null); const goalG = sky === 'atardecer' ? 1 : 0;
   useLayoutEffect(() => { scene.background = bg; return () => { if (scene.background === bg) scene.background = null; }; }, [scene, bg]);
-  useEffect(() => { last.current = -1; invalidate(); }, [goal, hemiDay, front, invalidate]);
+  useEffect(() => { last.current = -1; invalidate(); }, [goal, goalG, hemiDay, front, invalidate]);
   useFrame((_, dt) => {
     let v = k.current ?? goal; // la primera vez, sin transición
     if (Math.abs(goal - v) > 1e-3) { v += (goal - v) * (1 - Math.exp(-Math.min(dt, 1 / 30) * 3)); if (Math.abs(goal - v) < 4e-3) v = goal; invalidate(); }
-    k.current = v; if (v === last.current) return; last.current = v; nightK.v = v; nightMix.v = v;
-    bg.lerpColors(DAYC.bg, NIGHTC.bg, v); if (scene.fog) scene.fog.color.copy(bg);
+    let g = gk.current ?? goalG;
+    if (Math.abs(goalG - g) > 1e-3) { g += (goalG - g) * (1 - Math.exp(-Math.min(dt, 1 / 30) * 2.4)); if (Math.abs(goalG - g) < 4e-3) g = goalG; invalidate(); }
+    k.current = v; gk.current = g;
+    if (v + g * 4 === last.current) return; last.current = v + g * 4; nightK.v = v; nightMix.v = v; skyNow.g = g;
+    mixC(bg, 'bg', g, v); if (scene.fog) scene.fog.color.copy(bg);
+    floorMat.opacity = lerp(0.34, 0.5, v); setGrade(mixGrade(mixGrade(GRADES.dia, GRADES.atardecer, g), GRADES.noche, v));
+    const a = AIR.dia, b = AIR.atardecer, n = AIR.noche; WORLD_A[3] = lerp(lerp(a.ao, b.ao, g), n.ao, v);
+    for (let i = 0; i < 4; i++) WORLD_R[i] = lerp(lerp(a.rim[i], b.rim[i], g), n.rim[i], v);
     scene.environmentIntensity = envIntensity();
-    if (hemi.current) { hemi.current.intensity = lerp(hemiDay, I_NIGHT.hemi, v); hemi.current.color.lerpColors(DAYC.sky, NIGHTC.sky, v); hemi.current.groundColor.lerpColors(DAYC.ground, NIGHTC.ground, v); }
-    if (amb.current) { amb.current.intensity = lerp(I_DAY.amb, I_NIGHT.amb, v); amb.current.color.lerpColors(DAYC.amb, NIGHTC.amb, v); }
-    if (sun.current) { sun.current.intensity = lerp(I_DAY.sun, I_NIGHT.sun, v); sun.current.color.lerpColors(DAYC.sun, NIGHTC.sun, v); }
-    if (back.current) { back.current.intensity = lerp(I_DAY.back, I_NIGHT.back, v); back.current.color.lerpColors(DAYC.back, NIGHTC.back, v); }
-    if (fr.current) { fr.current.intensity = lerp(I_DAY.front, I_NIGHT.front, v); fr.current.color.lerpColors(DAYC.front, NIGHTC.front, v); }
+    if (hemi.current) { hemi.current.intensity = mix('hemi', hemiDay, g, v); mixC(hemi.current.color, 'sky', g, v); mixC(hemi.current.groundColor, 'ground', g, v); }
+    if (amb.current) { amb.current.intensity = mix('amb', I_DAY.amb, g, v); mixC(amb.current.color, 'amb', g, v); }
+    if (sun.current) { sun.current.intensity = mix('sun', I_DAY.sun, g, v); mixC(sun.current.color, 'sun', g, v); }
+    if (back.current) { back.current.intensity = mix('back', I_DAY.back, g, v); mixC(back.current.color, 'back', g, v); }
+    if (fr.current) { fr.current.intensity = mix('front', I_DAY.front, g, v); mixC(fr.current.color, 'front', g, v); }
     // las luminarias se encienden en la segunda mitad de la transición (al oscurecer)
     const on = THREE.MathUtils.smoothstep(v, 0.35, 0.95);
-    WARM.set(on, 0.62); LED.set(on, 0.42); setHeadK(on);
-    setEmissiveScale(1 + 1.5 * v);
+    WARM.set(on, 0.85); LED.set(on, 0.4); CONE.opacity = on * 0.16; CONE.visible = on > 0.01; setHeadK(on);
+    setEmissiveScale(1 + 1.5 * v, on);
   });
   return <>
     <hemisphereLight ref={hemi} args={[DAY.sky, DAY.ground, hemiDay]} />
@@ -147,7 +191,7 @@ export function lampLayout(plan: SitePlan, geo: Record<string, SiteGeo>, warehou
   /** reach: distancia hasta el eje de su calle, en la dirección del brazo */
   const post = (x: number, z: number, dx: number, dz: number, reach: number) => {
     if (!free(x, z) || near(x, z) || behindWall(x, z, x + dx * reach, z + dz * reach)) return;
-    posts.push({ x, z, dx, dz }); warmPools.push({ x: x + dx * (ARM + 0.6), z: z + dz * (ARM + 0.6), r: 8 });
+    posts.push({ x, z, dx, dz }); warmPools.push({ x: x + dx * (ARM + 0.6), z: z + dz * (ARM + 0.6), r: 12 });
   };
   const off = hw + WALK * 0.72, xoff = CROSS.hw + WALK * 0.72; // sobre la vereda, del lado de afuera
   // donde termina la calle principal: uno por vereda
@@ -164,7 +208,7 @@ export function lampLayout(plan: SitePlan, geo: Record<string, SiteGeo>, warehou
   }
   // faroles puestos a mano: reemplazan a los automáticos
   if (plan.lamps) { posts.length = 0; warmPools.length = 0;
-    for (const l of plan.lamps) { const a = lampArm(plan, l.x, l.z); posts.push({ x: l.x, z: l.z, ...a }); warmPools.push({ x: l.x + a.dx * (ARM + 0.6), z: l.z + a.dz * (ARM + 0.6), r: 8 }); } }
+    for (const l of plan.lamps) { const a = lampArm(plan, l.x, l.z); posts.push({ x: l.x, z: l.z, ...a }); warmPools.push({ x: l.x + a.dx * (ARM + 0.6), z: l.z + a.dz * (ARM + 0.6), r: 12 }); } }
   /** LED a lo largo de un frente (x0..x1 en z, mirando a +z, en coordenadas locales de g), cada ~12 m; pool = radio del
    *  charco de luz sobre el piso a la altura gy (0 = sin charco). */
   const front = (g: SiteGeo, x0: number, x1: number, z: number, y: number, pool: number, gy = 0) => {
@@ -178,7 +222,7 @@ export function lampLayout(plan: SitePlan, geo: Record<string, SiteGeo>, warehou
   // depósitos: solo el frente de muelles (pedido del usuario: la luz va adelante, no en los costados ni en el fondo)
   for (const W of warehouses) {
     const g = geo[W.id]; if (!g) continue; const b = W.layout.building;
-    front(g, -b.w / 2, b.w / 2, b.d / 2, floorLift(W.layout) + b.h - 1.1, 7.5);
+    front(g, -b.w / 2, b.w / 2, b.d / 2, floorLift(W.layout) + b.h - 1.1, 10);
   }
   // almacén de fábrica: el frente de cada galpón. Fábrica 1: sobre los muelles (luz al patio); fábrica 2: sobre el portón,
   // con la luz en el descanso de la rampa, y en el frente de la ampliación (sin charco: abajo está la calle)
@@ -187,7 +231,7 @@ export function lampLayout(plan: SitePlan, geo: Record<string, SiteGeo>, warehou
     const L = factoryLayout(p.w, p.d, propLevel(p));
     L.halls.forEach((hl, k) => { const hx = (hl.x0 + hl.x1) / 2, gy = L.yOf(hx);
       if (L.two && k === 1) { front(g, hl.x0, L.ax0, L.fz, gy + L.h - 1.1, 5, gy); front(g, L.ax0, hl.x1, L.az1, gy + L.h - 1.1, 0); }
-      else front(g, hl.x0, hl.x1, L.fz, gy + L.HL + L.h - 1.1, 7.5, gy);
+      else front(g, hl.x0, hl.x1, L.fz, gy + L.HL + L.h - 1.1, 10, gy);
     });
   }
   return { posts, warmPools, leds, ledPools };
@@ -205,7 +249,7 @@ function setPools(m: THREE.InstancedMesh, list: Pool[], y: number) {
  *  instancias con materiales compartidos que ajusta DayNight. */
 export function StreetLamps({ plan, geo, warehouses }: { plan: SitePlan; geo: Record<string, SiteGeo>; warehouses: Warehouse[] }) {
   const L = useMemo(() => lampLayout(plan, geo, warehouses), [plan, geo, warehouses]);
-  const heads = useRef<THREE.InstancedMesh>(null), panels = useRef<THREE.InstancedMesh>(null), wp = useRef<THREE.InstancedMesh>(null), lp = useRef<THREE.InstancedMesh>(null);
+  const heads = useRef<THREE.InstancedMesh>(null), panels = useRef<THREE.InstancedMesh>(null), wp = useRef<THREE.InstancedMesh>(null), cn = useRef<THREE.InstancedMesh>(null), lp = useRef<THREE.InstancedMesh>(null);
   const glow = useMemo(() => ({
     warm: pointsGeo(L.posts.flatMap(p => [p.x + p.dx * ARM, POLE_H - 0.55, p.z + p.dz * ARM])),
     led: pointsGeo(L.leds.flatMap(l => [l.x + Math.sin(l.rot) * 0.4, l.y - 0.25, l.z + Math.cos(l.rot) * 0.4])),
@@ -215,6 +259,7 @@ export function StreetLamps({ plan, geo, warehouses }: { plan: SitePlan; geo: Re
     const h = heads.current, pn = panels.current;
     if (h) { L.posts.forEach((p, i) => { q.setFromAxisAngle(UP, Math.atan2(p.dx, p.dz)); h.setMatrixAt(i, m4.compose(pos.set(p.x + p.dx * ARM, POLE_H - 0.15, p.z + p.dz * ARM), q, scl.set(0.95, 0.34, 1.9))); }); h.instanceMatrix.needsUpdate = true; h.computeBoundingSphere(); }
     if (pn) { L.leds.forEach((l, i) => { q.setFromAxisAngle(UP, l.rot); pn.setMatrixAt(i, m4.compose(pos.set(l.x, l.y, l.z), q, scl.set(1.5, 0.22, 0.3))); }); pn.instanceMatrix.needsUpdate = true; pn.computeBoundingSphere(); }
+    const cm = cn.current; if (cm) { L.posts.forEach((p, i) => cm.setMatrixAt(i, m4.compose(pos.set(p.x + p.dx * ARM, POLE_H - 0.3, p.z + p.dz * ARM), q.identity(), scl.set(1, POLE_H - 0.4, 1)))); cm.instanceMatrix.needsUpdate = true; cm.computeBoundingSphere(); }
     if (wp.current) setPools(wp.current, L.warmPools, 0.21);
     if (lp.current) setPools(lp.current, L.ledPools, 0.2);
   }, [L]);
@@ -231,6 +276,7 @@ export function StreetLamps({ plan, geo, warehouses }: { plan: SitePlan; geo: Re
       {L.posts.length > 0 && <>
         <instancedMesh key={'h' + L.posts.length} ref={heads} args={[UNIT_BOX, WARM.headM, L.posts.length]} raycast={noRay} />
         <instancedMesh key={'wp' + L.warmPools.length} ref={wp} args={[UNIT_PLANE, WARM.poolM, L.warmPools.length]} renderOrder={3} raycast={noRay} />
+        <instancedMesh key={'cn' + L.posts.length} ref={cn} args={[CONE_GEO, CONE, L.posts.length]} renderOrder={4} raycast={noRay} />
         <points geometry={glow.warm} material={WARM.glowM} renderOrder={4} raycast={noRay} />
       </>}
       {L.leds.length > 0 && <>

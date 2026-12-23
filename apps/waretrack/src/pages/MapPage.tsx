@@ -7,52 +7,69 @@ import { ERP_SITES, erpCodes, erpRowsOf, erpSummary, siteOfCode, useErpStock, ty
 import { ROTS, SUG_HORIZONS, transferSuggestions, type Rot } from '../data/rotation';
 import { Factory } from 'lucide-react';
 import { planOf, propName } from '../scene/yard';
-import { Home, Minus, Plus, RotateCcw, RotateCw, Truck, Forklift as ForkliftIcon, ArrowRight, ArrowLeft, Check, MapPin, DoorOpen, User as UserIcon, Sun, Moon, Clock3, Camera, Undo2, Table2 } from 'lucide-react';
-import { forgetCamView, useCamViews } from '../scene/camView';
-import { NIGHT_FROM, NIGHT_TO, useIsNight, useNightMode, type NightMode } from '../scene/night';
+import { Box, Home, LayoutGrid, Minus, Plus, RotateCcw, RotateCw, Truck, Forklift as ForkliftIcon, ArrowRight, ArrowLeft, Check, MapPin, DoorOpen, User as UserIcon, Sun, Sunset, Moon, Clock3, Camera, Undo2, Table2 } from 'lucide-react';
+import { forgetCamView, setHomeView, useCamViews, useHomeView, type HomeView } from '../scene/camView';
+import { MiniMap } from '../scene/minimap';
+import { rts } from '../scene/rts';
+import { NIGHT_FROM, NIGHT_TO, useNightMode, useSky, type NightMode } from '../scene/night';
 import { WarehouseScene, type CamCmd } from '../scene/Scene';
 import { useStore, usePeriod } from '../data/store';
+import { useYardLog } from '../data/yardLog';
+import { liveTrucks } from '../scene/live';
 import { useStatusMaps } from '../data/hooks';
-import { analyze, makeCtx, TRANSIT, COMMITTED, can, type StockStatus } from '../domain/calc';
+import { analyze, makeCtx, TRANSIT, COMMITTED, can, STATUS_META, type StockStatus } from '../domain/calc';
 import { relocate, FLOW } from '../domain/ops';
 import type { WarehouseId, Transfer, Truck as TruckT, Dataset } from '../domain/types';
 import { TRANSFER_STATUS, WORK_STATUS } from '../domain/types';
 import { Btn, StatusBadge, cov, gs, n0, n1, rot, whName, inputCls, Pill } from '../ui/kit';
 import { useUser } from '../data/store';
 import { CLEAR, EASE, cascade, grow, revealBlocks, Count, Enter, Meter, gsap, reduced, useGSAP, useSlidePill } from '../ui/motion';
-import { PHASE_LABEL, PHASE_TONE, inWords, opForklifts, truckSim, useSimTick } from '../scene/sim';
+import { PHASE_LABEL, PHASE_TONE, inWords, opForklifts, setLiveMap, simHold, simNow, truckSim, useSimTick } from '../scene/sim';
 import { SITES, SITE_LABEL, pct, rotPcts, salesOf, useOverview, useSalesHistory } from '../ui/overview';
 
 
 
+const VIEWS: Record<HomeView, { t: string; next: HomeView }> = { patio: { t: 'Ver todo el predio', next: 'iso' }, iso: { t: 'Vista frontal', next: 'frontal' }, frontal: { t: 'Volver al patio de Central', next: 'patio' } };
+/** Qué significa cada color de estantería. */
+function RackLegend({ demo }: { demo: boolean }) {
+  const L: StockStatus[] = ['CRITICO', 'SOBRESTOCK', 'BAJA', 'NORMAL', 'ALTA', 'SIN_MOVIMIENTO'];
+  return <div data-anim className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-2xl bg-white/95 px-3 py-1.5 text-[11.5px] font-semibold text-ink-700 shadow-card ring-1 ring-ink-200">
+    {L.map(s => <span key={s} className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-[3px]" style={{ background: STATUS_META[s].color }} />{STATUS_META[s].label}</span>)}
+    {demo && <span className="rounded-md bg-amber-50 px-1.5 text-[10.5px] font-bold text-amber-800 ring-1 ring-amber-200">DEMO</span>}
+  </div>;
+}
+
 /** Controles de cámara. Con scope: "Guardar vista" deja la cámara actual como inicio de esa vista (general o depósito)
  *  y, si hay una guardada, "Volver al inicio original" la borra (pedido del usuario: botón repuesto el 9 dic 2026). */
-export function SceneControls({ onCmd, scope }: { onCmd: (k: CamCmd['kind']) => void; scope?: string }) {
+export function SceneControls({ onCmd, scope, racks, onRacks }: { onCmd: (k: CamCmd['kind']) => void; scope?: string; racks?: boolean; onRacks?: () => void }) {
   const saved = !!scope && !!useCamViews()[scope]; const [ok, setOk] = useState(false);
   useEffect(() => { if (!ok) return; const t = setTimeout(() => setOk(false), 1800); return () => clearTimeout(t); }, [ok]);
   const cls = 'grid h-8 w-8 place-items-center rounded-xl transition duration-200 active:scale-90';
-  const b = (k: CamCmd['kind'], icon: React.ReactNode, t: string) => <button key={k} title={t} aria-label={t} onClick={() => onCmd(k)} className={`${cls} text-ink-600 hover:bg-brand-50 hover:text-brand-700`}>{icon}</button>;
+  const b = (k: CamCmd['kind'], icon: React.ReactNode, t: string, tecla: string, d: string) => <button key={k} title={`${t}\n${d}`} data-key={tecla} aria-label={t} onClick={() => onCmd(k)} className={`${cls} text-ink-600 hover:bg-brand-50 hover:text-brand-700`}>{icon}</button>;
   const sep = <span className="mx-1 h-5 w-px bg-ink-200/80" />;
   // horizontal, en la barra de abajo (pedido del usuario, 10 dic 2026); la vista de inicio al final y destacada
+  const view = useHomeView();
   return <div data-anim className="flex items-center gap-0.5 rounded-2xl bg-white/95 p-1 shadow-card ring-1 ring-ink-200">
-    {b('in', <Plus size={17} strokeWidth={2.2} />, 'Acercar')}{b('out', <Minus size={17} strokeWidth={2.2} />, 'Alejar')}
-    {sep}{b('left', <RotateCcw size={16} />, 'Girar a la izquierda')}{b('right', <RotateCw size={16} />, 'Girar a la derecha')}
+    {b('in', <Plus size={17} strokeWidth={2.2} />, 'Acercar', '+', 'También con la rueda del mouse')}{b('out', <Minus size={17} strokeWidth={2.2} />, 'Alejar', '−', 'También con la rueda del mouse')}
+    {sep}{b('left', <RotateCcw size={16} />, 'Girar a la izquierda', 'Q', 'O arrastrando con el botón derecho')}{b('right', <RotateCw size={16} />, 'Girar a la derecha', 'E', 'O arrastrando con el botón derecho')}
+    {scope === 'ALL' && (!saved || view === 'patio') && !racks && <button title={`${VIEWS[view].t}\nCambia el punto de vista del mapa`} aria-label={VIEWS[view].t} onClick={() => setHomeView(VIEWS[view].next)} className={`${cls} text-ink-600 hover:bg-brand-50 hover:text-brand-700`}><Box size={16} /></button>}
+    {onRacks && <>{sep}<button title={racks ? 'Cerrar el techo\nVuelve a la vista exterior' : 'Ver las estanterías\nAbre el techo y las pinta según el estado de su stock'} aria-pressed={racks} onClick={onRacks} className={`flex h-8 items-center gap-1.5 rounded-xl px-2.5 text-[12px] font-bold transition duration-200 active:scale-95 ${racks ? 'bg-brand-600 text-white' : 'text-ink-700 hover:bg-brand-50 hover:text-brand-700'}`}><LayoutGrid size={15} />Estanterías</button></>}
     {scope && <>{sep}
-      <button title={ok ? 'Vista guardada' : 'Guardar esta vista como inicio'} aria-label="Guardar esta vista como inicio" onClick={() => { onCmd('save'); setOk(true); }} className={`${cls} ${ok ? 'bg-emerald-50 text-emerald-600' : 'text-ink-600 hover:bg-brand-50 hover:text-brand-700'}`}>{ok ? <Check size={16} /> : <Camera size={16} />}</button>
-      {saved && <button title="Volver al inicio original (borra la vista guardada)" aria-label="Volver al inicio original" onClick={() => forgetCamView(scope)} className={`${cls} text-ink-400 hover:bg-ink-100 hover:text-ink-700`}><Undo2 size={16} /></button>}
+      <button title={ok ? 'Vista guardada' : 'Guardar esta vista\nEl mapa va a abrir siempre desde acá'} aria-label="Guardar esta vista como inicio" onClick={() => { onCmd('save'); setOk(true); }} className={`${cls} ${ok ? 'bg-emerald-50 text-emerald-600' : 'text-ink-600 hover:bg-brand-50 hover:text-brand-700'}`}>{ok ? <Check size={16} /> : <Camera size={16} />}</button>
+      {saved && <button title={'Volver al inicio original\nBorra la vista guardada'} aria-label="Volver al inicio original" onClick={() => forgetCamView(scope)} className={`${cls} text-ink-400 hover:bg-ink-100 hover:text-ink-700`}><Undo2 size={16} /></button>}
     </>}
-    <button title={saved ? 'Volver a la vista guardada' : 'Volver a la vista de inicio'} aria-label="Volver a la vista de inicio" onClick={() => onCmd('reset')}
+    <button title={saved ? 'Volver al inicio\nA la vista que guardaste' : 'Volver al inicio\nCentra el mapa de nuevo'} data-key="Inicio" aria-label="Volver a la vista de inicio" onClick={() => onCmd('reset')}
       className="ml-1 grid h-8 w-9 place-items-center rounded-lg bg-gradient-to-b from-brand-500 to-brand-600 text-white shadow-[0_8px_18px_-8px_rgba(13,91,131,.9)] ring-1 ring-brand-700/30 transition duration-200 hover:from-brand-600 hover:to-brand-700 active:scale-90"><Home size={17} strokeWidth={2.2} /></button>
   </div>;
 }
 
 /** Día / Noche / Auto (según la hora de la computadora). */
 function NightControls() {
-  const { mode, setMode } = useNightMode(); const night = useIsNight(); const ref = useSlidePill(mode);
-  const b = (m: NightMode, icon: React.ReactNode, t: string) => <button title={t} aria-label={t} aria-pressed={mode === m} data-active={mode === m} onClick={() => setMode(m)} className={`relative flex h-8 items-center gap-1.5 rounded-lg px-2 text-[12px] font-bold transition-colors active:scale-95 ${mode === m ? 'text-white' : 'text-ink-700 hover:bg-ink-100'}`}>{icon}{m === 'auto' && <span>Auto</span>}</button>;
+  const { mode, setMode } = useNightMode(); const sky = useSky(); const ref = useSlidePill(mode);
+  const b = (m: NightMode, icon: React.ReactNode, t: string) => <button title={t} aria-label={t.split('\n')[0]} aria-pressed={mode === m} data-active={mode === m} onClick={() => setMode(m)} className={`relative flex h-8 items-center gap-1.5 rounded-lg px-2 text-[12px] font-bold transition-colors active:scale-95 ${mode === m ? 'text-white' : 'text-ink-700 hover:bg-ink-100'}`}>{icon}{m === 'auto' && <span>Auto</span>}</button>;
   return <div ref={ref as React.RefObject<HTMLDivElement>} data-anim className="relative flex items-center gap-1 rounded-2xl bg-white/95 p-1 shadow-card ring-1 ring-ink-200">
     <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-lg bg-brand-600" />
-    {b('dia', <Sun size={15} />, 'Día')}{b('noche', <Moon size={15} />, 'Noche')}{b('auto', <Clock3 size={15} />, `Automático por hora: noche de ${NIGHT_FROM} a ${NIGHT_TO} h (ahora ${night ? 'noche' : 'día'})`)}
+    {b('dia', <Sun size={15} />, 'Día\nDeja el mapa siempre de día')}{b('atardecer', <Sunset size={15} />, 'Atardecer\nLuz cálida y sombras largas')}{b('noche', <Moon size={15} />, 'Noche\nCon las luces del predio encendidas')}{b('auto', <Clock3 size={15} />, `Automático por hora\nAhora: ${sky === 'dia' ? 'día' : sky}. Atardecer desde las 17:30 y noche de ${NIGHT_FROM} a ${NIGHT_TO} h`)}
   </div>;
 }
 
@@ -77,10 +94,19 @@ const BACK_AT = 1700;
 
 /** El mapa queda montado siempre (armar la escena 3D cuesta 1-2 s de pantalla trabada): con active=false está oculto
  *  y sin dibujar; al volver, la cabecera de datos y el panel entran de nuevo con GSAP. */
+/** Datos para el mapa: con el registro de camiones encendido, los muelles muestran lo registrado en lugar de la demostración. */
+function useMapDs(active: boolean): Dataset {
+  const base = useStore(s => s.ds); const { live, visits, rev } = useYardLog();
+  // con el mapa fuera de la vista el reloj espera: lo registrado mientras tanto se ve entrar o salir al volver
+  useEffect(() => { simHold('mapa', live && !active); return () => simHold('mapa', false); }, [live, active]);
+  return useMemo(() => { setLiveMap(live); if (!live) return base; const trucks = liveTrucks(visits, simNow());
+    return { ...base, visits, yardRev: rev, transfers: [], trucks, forklifts: trucks.map(t => ({ id: 'live:' + t.id, code: '', responsibleId: null, status: 'en_uso' as const, warehouseId: t.warehouseId, zoneId: null, activity: '' })) }; }, [base, live, visits, rev]);
+}
 export function MapPage({ active = true }: { active?: boolean }) {
-  const ds = useStore(s => s.ds); const scope = useStore(s => s.scope); const set = useStore(s => s.set); const sel = useStore(s => s.mapSel);
+  const ds = useMapDs(active); const scope = useStore(s => s.scope); const set = useStore(s => s.set); const sel = useStore(s => s.mapSel);
   const status = useStatusMaps();
-  /** mapa de inteligencia y vista interior: quitados de la barra (pedido del usuario, 11 dic 2026) */ const intel = false, interior = false;
+  /** mapa de inteligencia y vista interior: quitados de la barra (pedido del usuario, 11 dic 2026) */ const intel = false;
+  /** techo abierto: estanterías a la vista, con el color del estado del stock (23 dic 2026, pedido del usuario; vuelve lo quitado el 11 dic) */ const [interior, setInterior] = useState(false);
   const visible: Set<StockStatus> | null = null;
   const [cmd, setCmd] = useState<CamCmd>({ n: 0, kind: 'reset' });
   const highlight = useMemo(() => new Set(ds.transfers.filter(t => COMMITTED.includes(t.status)).flatMap(t => t.items.map(i => `${t.origin}|${i.productId}`))), [ds.transfers]);
@@ -137,7 +163,7 @@ export function MapPage({ active = true }: { active?: boolean }) {
   // desde un depósito la tabla la cierra el efecto de arriba (después del cambio de detalle); desde la general, enseguida
   const backToMap = useCallback(() => { const was = useStore.getState().scope; set({ scope: 'ALL', mapSel: null }); if (was === 'ALL') closeSheet(); }, [closeSheet, set]);
   const openStock = useCallback((site: ErpSite) => setSheet({ site }), []);
-  const hid = !!(sheet || zooming || trf); const dim = hid ? 'opacity-0' : 'opacity-100';
+  const hid = !!(sheet || zooming || trf); useEffect(() => { rts.keys = active && !sheet && !trf; return () => { rts.keys = false; }; }, [active, sheet, trf]); const dim = hid ? 'opacity-0' : 'opacity-100';
   // la tabla abierta al entrar a un depósito: cerrarla (X, Esc, velo o Mapa) vuelve al mapa general (ya no hay vista de depósito)
   const closeFab = useCallback(() => { closeSheet(); set({ mapSel: null }); }, [closeSheet, set]);
   const closeAny = sheet && single && sheet.site === scope ? backToMap : sheet?.site === 'FAB' && sel?.startsWith('fab:') ? closeFab : closeSheet;
@@ -154,10 +180,12 @@ export function MapPage({ active = true }: { active?: boolean }) {
 
   return (
     <div ref={root} className="relative h-full min-h-[640px] overflow-hidden">
-      <div className="absolute inset-0 isolate"><WarehouseScene active={active} ds={ds} scope={scope} intel={intel} interior={interior} visible={visible} status={status} selected={sel} onSelect={onSelect} cmd={cmd} highlight={highlight} panelRight={428} panelLeft={RAIL_W + 16} panelBottom={16} panelTop={90} panelSheet={sheetPanel ? sheetH + 12 : 0} /></div>
+      <div className="absolute inset-0 isolate"><WarehouseScene active={active} ds={ds} scope={scope} intel={intel} interior={interior} visible={visible} status={status} selected={sel} onSelect={onSelect} cmd={cmd} highlight={highlight} panelRight={428} panelLeft={railNat > 0 ? RAIL_W + 16 : 0} panelBottom={16} panelTop={90} panelSheet={sheetPanel ? sheetH + 12 : 0} /></div>
       {/* capa de inteligencia */}
-      <div className={`pointer-events-none absolute bottom-5 left-0 right-[428px] transition-opacity duration-300 flex flex-col-reverse items-center gap-2 px-4 max-xl:right-0 2xl:right-0 ${sheetPanel ? 'max-xl:bottom-[calc(42%+20px)]' : ''} ${sheet || zooming || trf ? 'opacity-0 [&_*]:!pointer-events-none' : '[&>*]:pointer-events-auto'}`}><div className="flex flex-wrap items-center justify-center gap-2"><SceneControls scope={scope} onCmd={k => setCmd(c => ({ n: c.n + 1, kind: k }))} /><NightControls /></div>
+      <div className={`pointer-events-none absolute bottom-5 left-0 right-[428px] transition-opacity duration-300 flex flex-col-reverse items-center gap-2 px-4 max-xl:right-0 2xl:right-0 ${sheetPanel ? 'max-xl:bottom-[calc(42%+20px)]' : ''} ${sheet || zooming || trf ? 'opacity-0 [&_*]:!pointer-events-none' : '[&>*]:pointer-events-auto'}`}><div className="flex flex-wrap items-center justify-center gap-2"><SceneControls scope={scope} racks={interior} onRacks={single ? undefined : () => { set({ mapSel: null }); setInterior(v => !v); }} onCmd={k => setCmd(c => ({ n: c.n + 1, kind: k }))} /><NightControls /></div>
+        {interior && !single && <RackLegend demo={ds.mode === 'demo'} />}
       </div>
+      <div className={`${dim} pointer-events-none absolute inset-0 transition-opacity duration-300 ${hid ? '[&_*]:!pointer-events-none' : ''}`}><MiniMap ds={ds} left={railNat > 0 ? RAIL_W + 28 : 16} /></div>
       {/* las dos columnas centradas a lo alto, del mismo ancho y alto, letra un escalón más chica (pedido del usuario, 11 dic 2026) */}
       <div className={`${dim} pointer-events-none absolute bottom-4 left-4 top-[90px] flex flex-col justify-center transition-opacity duration-300 max-xl:hidden`} style={{ width: RAIL_W }}><div ref={rail} className={`max-h-full overflow-y-auto ${hid ? '' : 'pointer-events-auto'}`}><LeftRail onOpen={setTrf} minH={eqH} onNat={setRailNat} fill={sideNat} /></div></div>
       <div className={`${dim} pointer-events-none absolute bottom-4 right-4 top-[90px] flex w-[400px] flex-col justify-center transition-opacity duration-300 ${sheetPanel ? 'max-xl:inset-x-3 max-xl:bottom-3 max-xl:top-[58%] max-xl:w-auto max-xl:justify-end' : 'max-xl:hidden'}`}>

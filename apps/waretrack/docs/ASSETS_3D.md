@@ -7,7 +7,7 @@ La referencia visual está en `docs/referencias/waretrack.jpg`. Se tomó como gu
 | Elemento | Archivo | Estado actual | Pendiente para la versión final |
 |---|---|---|---|
 | Camión de caja | `models.tsx` → `TruckModel` | Estilizado: cabina adelantada (azul en flota propia, blanca en terceros), parabrisas mate, faros, espejos simples, ruedas duales traseras, puertas que se abren al operar. Caja blanca con **logo oficial ALAS** (`public/logo-alas.png`) o con el nombre del transportista | GLB con medidas reales de la flota |
-| Autoelevador | `models.tsx` → `ForkliftModel` | Estilizado: cuerpo amarillo, mástil y contrapeso gris azulado, techo de protección redondeado, horquillas animadas, baliza y luz azul de seguridad en el piso. Lleva **operario con casco** | GLB de la marca usada |
+| Autoelevador | `models.tsx` → `ForkliftModel` | Estilizado: cuerpo amarillo, mástil y contrapeso gris azulado, techo de protección redondeado, horquillas animadas. **Sin luces ni baliza** (pedido del usuario). Lleva **operario con casco** | GLB de la marca usada |
 | Pallet + carga | `models.tsx` → `PalletModel`, `Scene.tsx` → `Pallets` | Base de madera maciza (un bloque, sin tablas sueltas) y cajas de cartón 2×2 o cajones de madera (ubicaciones de piso). La altura sigue la cantidad real de la ubicación | Variantes por tipo de carga |
 | Edificio | `Scene.tsx` → `Building`, `architecture.tsx` | Dirección de arte "maqueta" (5 dic): muros laterales y techo de **chapa azul** con nervios suaves, fachada de muelles blanca, remates y canaletas blancos, techo limpio a dos aguas, marquesina corrida sobre los muelles, puertas cortafuego rojas. Los dos depósitos usan el mismo lenguaje (`layout.style` ya no cambia el aspecto). **Tanque de agua** en la esquina de Central con "ALAS" en vertical y el triángulo del logo (`layout.tower`). Muelles con marco azul, sello, nivelador, topes amarillos y número; portón que sube cuando el camión opera | Dimensiones reales de cada depósito (hoy son **medidas de escena** en `src/domain/seed.ts`) |
 | Racks | `Scene.tsx` → `Racks` | Instanciados: parantes azules, largueros naranjas y bandejas | — |
@@ -49,6 +49,7 @@ Además de los camiones, un autoelevador por sector hace en DEMO un ciclo de gua
 
 ## Vista y escala
 
+- **Vista isométrica y manejo de juego de estrategia** (23 dic 2026, pedido del usuario): ver la sección al final; reemplaza a la vista de abajo como inicio, que sigue disponible como "frontal".
 - **Cámara de juego** (6 dic): perspectiva de 30° (`FOV` en `Scene.tsx`). La vista de depósito encuadra el frente de muelles de cerca; al elegir un camión o autoelevador la cámara baja a un primer plano (`closeFor`, unos 34° de altura) y lo sigue. Si el vehículo se va del predio, vuelve suave a la vista del depósito. (Antes: 14°, casi isométrica; se veía "a escala", como un plano.) Los encuadres se siguen expresando como "zoom" (píxeles por metro) y se convierten a distancia. Los planos de recorte y la niebla se ajustan a la distancia, así el horizonte se funde con el fondo.
 - **Vista estándar frontal** (9 dic): la cámara mira desde la avenida (calle horizontal abajo, unos 38° de altura, `HOME_DIR` + `FOV` 38). El encuadre es exacto con la perspectiva real (`fitFrame`): entran terrenos, elementos del predio, carteles y la avenida, sin quedar debajo de los paneles. Pisos alrededor de los depósitos en gris; acabado satinado; sombras suaves (en calidad media no se usa desenfoque de movimiento: dejaba la vista en blanco). El tanque de agua gira su frente (logo ALAS) hacia la cámara.
 - **Escala de maqueta 2.0** (`TOY = 2.0`, `K = TOY/1.2` en `yard.ts`): camiones, autoelevadores de muelle y pallets del patio son protagonistas. Para que no se pisen, todo lo que maniobra afuera escala con `K`: fondo del patio (`yardD`), separación de muelles (`DOCK_GAP`, ancho de muelle 3.7·K), curvas de atraque, `AWAY`, márgenes `CROSS`/`HEAD` del planificador. Avenida y calles NO escalan, así el plano guardado sigue valiendo.
@@ -143,13 +144,13 @@ Los archivos van en `public/models/`, sin descargas remotas, comprimidos con Dra
 ## Estilo diorama animado (9 dic 2026, pedido del usuario)
 - Materiales completamente mate: `TOY_ROUGH = 0.9`, `TOY_METAL = 0` (batch.tsx, vale para toda la escena).
 - Paleta: azules satinados algo más suaves (muros `#5B8CF2`, techo `#6E9CF5`), fachadas blanco cálido (`#FDFBF7`), terrenos neutros claros.
-- Estudio: piso con degradé radial (`studioFloorTex`) centrado en lo construido, que se funde en `STUDIO_EDGE` (`#E7ECF5`), el mismo color del fondo y la niebla.
+- Estudio: ver "Atmósfera" (22 dic 2026). El piso ya no tiene textura.
 - Luz: hemisférica cálida + `ambientLight` 0,28 + sol con sombras muy suaves (`shadow-intensity` 0,15, `shadow-radius` 10). Se mantiene el filtro PCF con radio porque en three r169 el PCFSoftShadowMap ignora el radio y queda más duro.
 - No se tocaron: TOY = 1,2 (los recorridos de la simulación dependen de él), árboles (prohibidos por el usuario), datos, tarjetas, carteles ni controles.
 
 ## Modo noche y luminarias (9 dic 2026)
 - Selector Día / Noche / Auto abajo al centro (se guarda en `waretrack-alas:noche`). Auto: noche de 19 a 6 h según la hora de la computadora (`NIGHT_FROM`/`NIGHT_TO` en `night.tsx`; fijo, no sigue la estación).
-- Transición suave (~1,5 s) de fondo, niebla, cielo, sol/luna, rellenos y mapa de entorno (`DayNight`). De noche los materiales con emisión (faros, luces traseras, balizas) brillan más (`setEmissiveScale` en `batch.tsx`).
+- Transición suave (~1,5 s) de fondo, niebla, cielo, sol/luna, rellenos y mapa de entorno (`DayNight`). De noche los materiales con emisión (faros, luces traseras) brillan más (`setEmissiveScale` en `batch.tsx`).
 - Luminarias sin exagerar: faroles de luz cálida solo en cada esquina de cruce, a la salida de rotondas y donde termina cada calle; LED blancos sobre las cuatro paredes de cada depósito (cada ~12 m). No se ubican sobre portones, predios ni elementos del plano.
 - La luz en el piso son "charcos" aditivos instanciados (sin luces puntuales reales, para no cargar la placa): 6 llamadas de dibujo en total.
 - Ocupación de muelles: la barra, el panel del depósito y las luces de muelle usan el mismo criterio (`simStats` / `dockStateOf`).
@@ -191,3 +192,126 @@ Los archivos van en `public/models/`, sin descargas remotas, comprimidos con Dra
 - **Showroom**: un solo volumen cerrado con el muro azul del galpón, frente blanco con la faja y el cartel, y una entrada de dos hojas de vidrio corredizas que se abren solas (ciclo de 9 s, quietas en calidad baja). Sin vidrieras ni interior.
 - **Mapa**: sin la barra de KPIs de arriba. Cabecera: una barra ancha de lado a lado (marca · secciones · modo y cuenta) y, debajo, el filtro de almacenes centrado en una sola pieza con las unidades de cada uno.
 - **Plano del predio**: la calle principal se arrastra (o flechas / botones en su panel). Como depósitos y transversales cuelgan de ella, se corre el resto del predio al revés; en pantalla la calle sigue al mouse y lo demás queda quieto.
+
+## Atmósfera (22 dic 2026)
+- `src/scene/atmosphere.ts`: oclusión al pie de los muros y luz de contorno, agregadas una sola vez a los shaders de three (valen para todos los materiales); `GradeEffect` reúne contraste, saturación, tono, viñeta y tramado contra bandas en el mismo pase del suavizado.
+- Piso: es el color de fondo, liso y sin borde. El plano `floorMat` solo recibe sombras reales (calidad media y alta).
+- Momentos: Día / Atardecer / Noche / Auto (`waretrack-alas:noche` = `dia`, `atardecer`, `noche` o `auto`). Auto: hora dorada de 6 a 7 y de 17:30 a 19, noche de 19 a 6 (`skyAt` en `night.tsx`). El sol se mueve entre `SUN_DAY` y `SUN_GOLD`.
+- De noche se encienden las ventanas: propiedad `glow` de `stdMat` (`batch.tsx`), y los faroles tienen haz. El resplandor (Bloom, calidad alta) actúa solo de noche.
+- Sombras en calidad baja (`shadows.tsx`, `shadowGeo.ts`): una sola textura para todo el predio, unida y difuminada, una llamada de dibujo.
+- Carteles: `CrispHtml foot` los apoya en un tallo sobre el techo; si chocan, el tallo se estira.
+- Encuadre: `HOME_SHIFT.x` se aplica solo si la columna izquierda tiene contenido.
+- Medición: `?debug` habilita `__wtBench(n)` (ms por cuadro). GT 710, 1600×900, calidad baja: 17,8 ms de día antes y 18,3 después.
+
+## Juego de estrategia y fluidez (23 dic 2026)
+
+Pedido del usuario: animación isométrica interactiva con estética de juego de estrategia en tiempo real, y fluidez "pro".
+
+**Vista y manejo** (`rts.ts`, `CameraRig` en `Scene.tsx`)
+- Vista general isométrica: lente de 24°, 36° de altura, mismo giro que las vistas de depósito (al entrar la cámara solo se acerca). El botón del cubo alterna con la vista frontal de 38° encuadrada a mano el 9 dic; se recuerda en el navegador. Una vista guardada con el botón de la cámara sigue mandando.
+- Arrastrar mueve el terreno (el punto agarrado queda bajo el cursor), la rueda hace zoom hacia el cursor, el botón derecho gira. WASD o flechas mueven (Shift, más rápido), Q/E giran, +/− zoom, Inicio vuelve, Esc suelta la selección. El teclado no actúa con una tabla abierta ni escribiendo.
+- Todo se acerca a su meta de forma exponencial (`damp`): igual de suave a cualquier cantidad de cuadros. No hay deriva en reposo ni desplazamiento al tocar los bordes.
+
+**Unidades** (`units.tsx`)
+- Los **camiones con ficha** vuelven a responder al clic (el 11 dic se había quitado la interacción de vehículos; muelles, pallets y montacargas siguen sin ella). Un clic los elige sin mover la cámara; doble clic, los sigue.
+- Contorno en el piso, recorrido por delante con flechas que avanzan (`routeAhead` en `sim.ts`), barra de carga por pallet (verde carga, ámbar descarga) y polvo al andar. Todo sale de la misma simulación DEMO: no agrega estados ni datos.
+- La carrocería se inclina en las curvas, además del cabeceo al frenar.
+- Minimapa (`minimap.tsx`): camiones, área visible y salto de cámara; se puede ocultar.
+
+**Fluidez**
+- *Suavizado incremental* (`aa.tsx`): con la cámara quieta, el SMAA se recalcula solo alrededor de lo que se mueve más una franja por cuadro. Todo lo que se mueva por su cuenta debería avisar con `moved()` (`movers.ts`); lo que no avisa se corrige con las franjas en menos de 0,2 s.
+- *Un reloj por cuadro* (`simFrame` en `sim.ts`): antes cada vehículo leía la hora por separado y había microtirones.
+- *Desenfoque de movimiento*: solo se dibuja si el movimiento supera un píxel. Se corrigió su color: oscurecía los azules cada vez que se movía la cámara.
+- *Resolución en movimiento* según la pantalla (`moveDpr`), también al pasear a mano. Si en un movimiento se pierde más del 8 % de los cuadros, el siguiente se dibuja con menos píxeles (`motionEnd` en `rts.ts`).
+
+GT 710, calidad baja, con el plano del usuario, dos cargas alternadas de cada versión (22 dic → 23 dic). El segundo valor es
+con la placa ya caliente, que baja su velocidad:
+
+| | 22 dic | 23 dic |
+|---|---|---|
+| 1600×900 de día, quieta | 59 / 59 FPS (19–21 ms) | 60 / 60 FPS (13–15 ms) |
+| 1920×1080 de día, quieta | 45 / 33 FPS (24–31 ms) | 60 / 52 FPS (15–21 ms) |
+| 1920×1080 de noche, quieta | 47 / 30 FPS (23–35 ms) | 60 / 53 FPS (15–20 ms) |
+| 1920×1080, paseando y girando | no existía | 58–60 FPS |
+| 1920×1080, entrar a un depósito | 43–52 FPS | 46–56 FPS |
+
+Pendiente: al terminar de entrar a un depósito quedan unos cuadros perdidos (cambio de nivel de detalle y apertura de la tabla).
+
+## Aspecto de la imagen de referencia, nitidez y clics (23 dic 2026, segunda entrega)
+
+Pedidos del usuario: "por qué se ve todo borroso", "así quiero" (mapa de WareTrack / TopologyAI, solo el 3D) y "la única interacción que
+debemos tener es con los almacenes, el resto es solo visual".
+
+**Qué reemplaza de reglas anteriores:** pisos grises → lavanda claro; azul ALAS en la escena → azul más vivo (los paneles conservan
+el de la marca); muros azules → chapa clara con marcos azules; "cajas azules no" → solo el pallet del traslado en preparación;
+clic en camiones → quitado.
+
+- **Nitidez** (`rts.ts`): un píxel del lienzo por píxel de pantalla, también con zoom del navegador (`sharpDpr`). Al mover el mapa ya no
+  baja la resolución ni hay desenfoque; en los vuelos largos, nunca menos del 85 %.
+- **Vista de patio** (`camView.ts`, `yardFrame`), **estanterías** (botón, `Racks` con `slots`) y **clics** (`covered` en `traffic.ts`: un camión delante de
+  un galpón lo tapa).
+- **Muelles sin camión** (`bays.ts`, `yardops.tsx`): montacargas del patio en ciclo continuo, pallets en las bocas y pallets en espera, sin globos encima
+  (azul = traslado en preparación, kraft = mercadería sin ubicación). `bays.test.ts` comprueba que ningún camión los pise.
+- **Rendimiento** (GT 710, 1920×950, resolución completa, medido con el cronómetro de la placa): los pisos se dibujan al final y de arriba
+  hacia abajo (`groundOrder`); lo que está fuera de la vista no pide suavizado (un camión detrás de la cámara hacía rehacer toda la
+  pantalla); lecturas directas en el SMAA (pesos en movimiento: 4,9 → 2,3 ms).
+- **Cartel del almacén** (`crisp.tsx`, `under`): de cerca baja lo justo para no quedar detrás del menú.
+
+Con la placa caliente se midieron caídas puntuales (49 al pasear, 57 al girar) en una de las rondas intermedias.
+
+| compilado, 2 rondas | entrega anterior | esta |
+|---|---|---|
+| quieta | 60 / 60 | 60 / 60 |
+| pasear | 60 / 59 (a 1310 px) | 60 / 60 (a 1920 px) |
+| girar | 60 / 60 (a 1310 px) | 60 / 60 (a 1920 px) |
+| entrar a un almacén | 59 / 58 (a 1310 px) | 58 / 60 (a 1632 px) |
+
+## Camiones registrados, humo y maniobras con el patio lleno (23 dic 2026, cuarta entrega)
+
+> La sección Camiones y el mapa en vivo se quitaron después (pedido del usuario). El código queda apagado desde `ROUTES_ON`; las maniobras y el humo siguen.
+
+- **Mapa en vivo** (`live.ts`): con el registro de camiones encendido, los muelles muestran lo registrado en lugar de la demostración. "En muelle" = entra desde la calle,
+  retrocede y atraca; "Salió" = el montacargas termina (se apura hasta 2,5 veces), se cierran las puertas y se va: como mucho unos 45 segundos. Los que ya estaban al abrir
+  aparecen atracados. Si el mapa no está a la vista, el reloj espera y las maniobras se ven al volver. La agenda crece con cada cambio, lo que está en marcha no salta.
+- Los camiones **en espera** no se dibujan (taparían el portón): se cuentan en la cabecera y en el cartel del almacén.
+- Es real qué camión está en qué muelle, la operación y desde cuándo. El ir y venir del montacargas es ilustrativo: no se muestra avance de pallets.
+- **Maniobras** (`yardIn` en `yard.ts`): la prueba con todos los muelles ocupados mostró roces entre vecinos que la demostración nunca juntaba. Ahora el giro del portón es parte
+  de la búsqueda (entra en un solo arco desde la calle), los vecinos se miden con su forma exacta y se juzga el recorrido ya suavizado. Entrada: 51° de ruedas como máximo.
+- **Humo** (`engine.ts` + `exhaust.tsx`): bocanada oscura al arrancar, estela clara en marcha, regula mientras espera en una maniobra y se apaga a los 5 segundos de quedar
+  quieto; aire de los frenos al detenerse. Sale del movimiento, no inventa estados. Una llamada de dibujo, hasta 320 bocanadas. Caño bajo el chasis que asoma atrás, debajo del
+  paragolpes (`ChassisKit`): el humo sale hacia atrás y después sube (pedido del usuario).
+- Medido en una GT 710 a 1920×1080: 60 cuadros por segundo con diez camiones entrando o saliendo.
+
+### Marcas de neumáticos (elegidas por el usuario; quedaron descartados la lluvia, el sonido y las luces del montacargas)
+
+- **Marcas de neumáticos** (`skid.ts` + `floorfx.tsx`): solo en curvas de menos de 45 m de radio, más fuertes cuanto más cerradas; se borran en 60 segundos. Una llamada de dibujo.
+
+- **Corregido:** el mapa se caía (pantalla vacía) cuando la calidad gráfica se ajustaba sola, a los pocos segundos de abrir. Tres efectos llevaban `dispose={null}`, que en un
+  `<primitive>` pisa su función de limpieza. Lo vigila `cleanup.test.ts`. Probar siempre también **sin** `?q=`, con la calidad automática.
+
+### Carteles y tooltips (23 dic 2026, pedido del usuario)
+
+- **Cartel de cada almacén** (`tag.tsx`): tarjeta blanca de tamaño fijo con el ícono en un bloque azul ALAS, nombre, DEMO si corresponde y la cifra en trazo fino. Con la planilla
+  cargada lleva una franja con rotan, sin stock y sobrestock. **No se despliega** (pedido del usuario); con el mouse en el cartel o el techo (`hotTag`) sube 2 px y se aclara el ícono.
+- **Tooltips** (`ui/Tooltips.tsx`), minimalistas: etiqueta azul oscura, sin íconos. Uno solo para toda la app, sale del `title` (primera línea = título, el resto = detalle);
+  `data-key` muestra la tecla (solo teclas que existen en `rts.ts`). Camiones, montacargas y pallets no tienen.
+- **Sin globos flotantes** en ningún lado (pedido del usuario): ni sobre pallets, ni sobre montacargas en mantenimiento, ni en los sectores.
+
+## Motor de movimiento (23 dic 2026, tercera entrega)
+
+Pedido del usuario: que camiones, montacargas y fábrica se muevan de forma real, sincronizados y optimizados. Es una demostración: no toca datos.
+
+- **Recorridos** (`drive.ts`): curvatura continua y velocidad según la curva, con arranque y frenada progresivos. Camiones en `yard.ts` (`SPEED`), montacargas en
+  `maneuver.ts` (las uñas suben mientras anda, giros en tres puntos en lugar de girar en el lugar).
+- **Un solo reloj por muelle** (`dockops.ts`): portón, montacargas, 4 pallets, puertas del camión y partida salen de la misma cuenta (`cycleOf`).
+- **Sectores internos** (`zoneops.ts`), **patio** (`bays.ts`), **recepción** (`reception.tsx`) y **fábrica** (`factoryOps` en `props.tsx`) usan el mismo motor.
+- `motion.test.ts` lo vigila: ruedas, giro, aceleración, patinaje, saltos de pallets y choques. Con `VITE_MOV=1` muestra las medidas.
+
+| medida | antes | ahora |
+|---|---|---|
+| camiones: giro máximo de ruedas | 70–83° | 54° |
+| camiones: velocidad de giro máxima | 143 °/s | 29 °/s |
+| camión de recepción: salto de rumbo | 1.014 °/s | no hay |
+| montacargas del patio: tiempo girando en el lugar | 21 % | 0 |
+| montacargas de recepción: ciclo | 370 s | 185 s |
+| montacargas de fábrica: tiempo girando en el lugar | 39 s | 0 |

@@ -59,11 +59,12 @@ export const erpNumber = (v: unknown): number | null => {
   if (typeof v === 'number') return Number.isFinite(v) ? v : null;
   let s = text(v).replace(/[^\d,.-]/g, '');
   if (!s || !/\d/.test(s)) return null;
+  const neg = /^-|-$/.test(s); s = s.replace(/-/g, ''); // SAP exporta los negativos con el signo al final ("15-")
   if (s.includes(',') && s.includes('.')) s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
   else if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
   else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
   const n = Number(s);
-  return Number.isFinite(n) ? n : null;
+  return Number.isFinite(n) ? (neg ? -n : n) : null;
 };
 
 /** Filas de la planilla (primera hoja, fila 1 = encabezados) a filas de stock. */

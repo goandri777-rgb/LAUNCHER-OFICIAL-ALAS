@@ -165,6 +165,6 @@ for (const [name, plan] of PLANS) describe(`simulación de patio · ${name}`, ()
 
   it('pallets: la operación dura lo que dicen los pallets', () => {
     const s = truckSim(dockedOf(ds, WH[0])[0], ds, 0); const op = s.plan!.segs.find((x, i) => i > 0 && x.ph === 'operando')!;
-    expect(op.t1 - op.t0).toBeCloseTo(SIM.pallets * SIM.perPallet);
+    const op_ = s.plan!.cyc!; expect(op.t1 - op.t0).toBeCloseTo(op_.T); expect(op_.drop.length).toBe(SIM.pallets); expect(op_.out).toBeLessThan(op_.T - 2); // sale recién con el montacargas afuera y el portón bajo
   });
 });

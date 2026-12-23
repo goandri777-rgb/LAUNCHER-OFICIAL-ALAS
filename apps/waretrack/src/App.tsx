@@ -13,11 +13,12 @@ import { WorksPage, ResourcesPage } from './pages/WorksPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { ProductSheet } from './pages/ProductSheet';
+import { TrucksPage } from './pages/TrucksPage';
 import { StockSourcePage } from './pages/StockSourcePage';
 import { Tooltips } from './ui/Tooltips';
 import { bootDone, bootStep } from './ui/boot';
 
-const PAGES = { control: ControlCenter, stock: StockSourcePage, inventario: InventoryPage, inteligencia: IntelligencePage, ventas: SalesPage, sobrestock: OverstockPage, traslados: TransfersPage, trabajos: WorksPage, recursos: ResourcesPage, reportes: ReportsPage, config: SettingsPage };
+const PAGES = { control: ControlCenter, camiones: TrucksPage, stock: StockSourcePage, inventario: InventoryPage, inteligencia: IntelligencePage, ventas: SalesPage, sobrestock: OverstockPage, traslados: TransfersPage, trabajos: WorksPage, recursos: ResourcesPage, reportes: ReportsPage, config: SettingsPage };
 
 export default function App() {
   const ready = useStore(s => s.ready); const init = useStore(s => s.init); const route = useStore(s => s.route); const toast = useStore(s => s.toast); const mode = useStore(s => s.mode);

@@ -24,6 +24,15 @@ describe('traslados sugeridos', () => {
     const s = transferSuggestions(snap([row({ code: 'LDAL', stock: 0, sold: 50, daily: 5, rot: 'QUIEBRE', price: 1 }), row({ code: 'LDLQ', stock: 400, rot: 'SIN VENTAS' })]), 7);
     expect(s[0]).toMatchObject({ qty: 35, after: 7 });
   });
+  it('no promete dos veces el mismo sobrante: reparte y atiende primero al que no tiene stock', () => {
+    const s = transferSuggestions(snap([
+      row({ code: 'LDFA', stock: 5, sold: 100, daily: 10, rot: 'ALTA', price: 1 }),
+      row({ code: 'LDAL', stock: 0, sold: 50, daily: 5, rot: 'QUIEBRE', price: 1 }),
+      row({ code: 'LDLQ', stock: 200, rot: 'SIN VENTAS' }),
+    ]));
+    expect(s.reduce((a, x) => a + x.qty, 0)).toBe(200);
+    expect(s.find(x => x.to === 'LDAL')?.qty).toBe(150); expect(s.find(x => x.to === 'LDFA')?.qty).toBe(50);
+  });
   it('sin faltante o sin sobrante no sugiere nada', () => {
     expect(transferSuggestions(snap([
       row({ code: 'LDAL', stock: 400, sold: 100, daily: 10, rot: 'NORMAL', price: 10 }),

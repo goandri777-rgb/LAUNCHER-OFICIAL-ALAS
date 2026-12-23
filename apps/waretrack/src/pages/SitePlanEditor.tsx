@@ -271,8 +271,8 @@ export function SitePlanEditor() {
         <Btn small onClick={() => go('mapa')} title={dirty ? 'Los cambios sin guardar no se ven en el mapa' : undefined}>Ver en el mapa<ArrowRight size={14} /></Btn>
       </div>}>
       <div className="grid grid-cols-[1fr_290px] gap-4 max-lg:grid-cols-1">
-        <div className="relative overflow-hidden rounded-2xl bg-[#EEF1F6] ring-1 ring-ink-200">
-          <svg ref={svg} viewBox={`${vb.x0} ${vb.z0} ${vb.x1 - vb.x0} ${vb.z1 - vb.z0}`} className="block h-[520px] w-full touch-none select-none outline-none" tabIndex={0} onKeyDown={onKey}
+        <div className="relative self-start overflow-hidden rounded-2xl bg-[#EEF1F6] ring-1 ring-ink-200">
+          <svg ref={svg} viewBox={`${vb.x0} ${vb.z0} ${vb.x1 - vb.x0} ${vb.z1 - vb.z0}`} className="block h-[600px] w-full touch-none max-lg:h-[520px] select-none outline-none" tabIndex={0} onKeyDown={onKey}
             onPointerMove={move} onPointerUp={end} onPointerCancel={end} onPointerDown={() => setSel(null)} role="application" aria-label="Plano del predio">
             <Grid vb={vb} />
             {/* calle principal */}

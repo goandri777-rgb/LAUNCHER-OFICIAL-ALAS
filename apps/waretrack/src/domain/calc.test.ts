@@ -197,6 +197,7 @@ describe('equilibrio entre depósitos', () => {
 describe('importación', () => {
   it('interpreta fechas y números en formato local', () => {
     expect(parseDate('04/12/2026')).toBe('2026-12-04'); expect(parseDate(46360)).toBe('2026-12-04'); expect(parseDate('2026-12-04')).toBe('2026-12-04');
+    expect(parseDate(46360.75)).toBe('2026-12-04'); expect(parseDate('31/02/2026')).toBeNull(); expect(parseNumber('15-')).toBe(-15); // hora de la tarde · fecha inexistente · negativo de SAP
     expect(parseNumber('1.234.567')).toBe(1234567); expect(parseNumber('12,5')).toBe(12.5); expect(parseNumber('₲ 15.000')).toBe(15000); expect(parseNumber('abc')).toBeNull();
   });
   it('inventario: crea catálogo, separa depósitos y detecta duplicados', () => {

@@ -25,7 +25,7 @@ export function parseNumber(v: unknown): number | null {
   if (typeof v === 'number') return Number.isFinite(v) ? v : null;
   if (v === null || v === undefined) return null;
   let s = String(v).trim(); if (!s) return null;
-  const neg = /^\(.*\)$/.test(s) || /^-/.test(s.replace(/[^\d,.-]/g, ''));
+  const neg = /^\(.*\)$/.test(s) || /^-|-$/.test(s.replace(/[^\d,.-]/g, '')); // SAP exporta los negativos con el signo al final ("15-")
   s = s.replace(/[^\d.,]/g, ''); if (!s || !/\d/.test(s)) return null;
   if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
   else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
@@ -34,10 +34,10 @@ export function parseNumber(v: unknown): number | null {
 /** Fechas: serial de Excel, dd/mm/aaaa, aaaa-mm-dd, Date. Ilegible → null. */
 export function parseDate(v: unknown): string | null {
   if (v instanceof Date && !isNaN(+v)) return iso(v);
-  if (typeof v === 'number' && v > 20000 && v < 80000) { const d = new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 864e5); return d.toISOString().slice(0, 10); }
+  if (typeof v === 'number' && v > 20000 && v < 80000) { const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(v + 1e-6) * 864e5); /* la parte decimal es la hora: redondear pasaba las de la tarde al día siguiente */ return d.toISOString().slice(0, 10); }
   const s = String(v ?? '').trim(); let m;
   if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
-  if ((m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/))) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; const mo = +m[2], d = +m[1]; if (mo < 1 || mo > 12 || d < 1 || d > 31) return null; return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`; }
+  if ((m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/))) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; const mo = +m[2], d = +m[1]; if (mo < 1 || mo > 12 || d < 1 || d > new Date(Date.UTC(+y, mo, 0)).getUTCDate()) return null; return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`; }
   return null;
 }
 /** "Central", "CEN", "deposito central" → CEN ; "Luque", "Sanber", "LSB" → LSB */

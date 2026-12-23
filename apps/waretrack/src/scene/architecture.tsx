@@ -45,7 +45,7 @@ export function GableRoof({ w, d, h, toy = false }: { w: number; d: number; h: n
     const g = new THREE.ExtrudeGeometry(s, { depth: 0.4, bevelEnabled: false }); g.rotateY(Math.PI / 2); g.translate(-0.2, 0, 0); return g;
   }, [d]);
   useEffect(() => () => gable.dispose(), [gable]);
-  const wallMat = stdMat(toy ? { color: TP.blue, rough: TOY_R } : { color: '#3A8DB5' }); // hastiales en el azul de los muros
+  const wallMat = stdMat(toy ? { color: TP.blue, rough: TOY_R } : { color: '#6FA0F5' }); // hastiales en el azul de los muros
   const sheet = toy ? { color: TP.roof, rough: TOY_R } : { map: tex };
   const sw = d * 0.3, sy = rise - Math.tan(PITCH) * sw / 2; // escalón: ancho y altura del techo en su borde
   return (
@@ -54,14 +54,14 @@ export function GableRoof({ w, d, h, toy = false }: { w: number; d: number; h: n
         <group key={sd} position={[0, rise / 2 + 0.15, sd * half / 2]} rotation={[sd * PITCH, 0, 0]}>
           <Box p={[0, 0, 0]} s={[w + 1.2, 0.45, L]} {...sheet} />
           {/* remates gruesos y redondeados (estilo maqueta): canaleta y bordes de los hastiales */}
-          <Round rad={0.3} p={[0, 0, sd * (L / 2 - 0.15)]} s={[w + 1.7, 0.75, 0.6]} color="#F4F7FB" />
-          {[-1, 1].map(sx => <Round rad={0.3} key={sx} p={[sx * (w / 2 + 0.6), 0.05, 0]} s={[0.55, 0.7, L + 0.2]} color="#F4F7FB" />)}
+          <Round rad={0.3} p={[0, 0, sd * (L / 2 - 0.15)]} s={[w + 1.7, 0.75, 0.6]} color="#5C8AF0" />
+          {[-1, 1].map(sx => <Round rad={0.3} key={sx} p={[sx * (w / 2 + 0.6), 0.05, 0]} s={[0.55, 0.7, L + 0.2]} color="#5C8AF0" />)}
         </group>
       ))}
       {toy ? <>
         <Round rad={0.35} p={[0, (sy + rise + 1.5) / 2, 0]} s={[w + 0.4, rise + 1.5 - sy + 0.3, sw]} color={TP.roofStep} rough={TOY_R} />
         {/* bordes blancos finos del escalón (el techo del escalón queda azul) */}
-        {[-1, 1].map(sz => <Round key={sz} rad={0.2} p={[0, rise + 1.62, sz * sw / 2]} s={[w + 0.9, 0.4, 0.5]} color={TP.white} rough={TOY_R} />)}
+        {[-1, 1].map(sz => <Round key={sz} rad={0.2} p={[0, rise + 1.62, sz * sw / 2]} s={[w + 0.9, 0.4, 0.5]} color={TP.roof} rough={TOY_R} />)}
       </> : <Round rad={0.3} p={[0, rise + 0.42, 0]} s={[w + 1.6, 0.5, 1.3]} color="#F4F7FB" />}
       {[-1, 1].map(sx => <mesh key={sx} geometry={gable} material={wallMat} position={[sx * w / 2, 0, 0]} castShadow receiveShadow />)}
     </group>
@@ -89,7 +89,7 @@ export function WaterTower({ p }: { p: [number, number, number] }) {
   const cone = useMemo(() => new THREE.CylinderGeometry(1.75, 1.05, 1.4, 28, 1, true), []);
   const roof = useMemo(() => new THREE.CylinderGeometry(0.32, 1.86, 0.95, 28), []);
   useEffect(() => () => { cone.dispose(); roof.dispose(); }, [cone, roof]);
-  const white = stdMat({ color: '#F5F7FA', rough: 0.5 }); const BLUE = '#0D5B83';
+  const white = stdMat({ color: '#F5F7FA', rough: 0.5 }); const BLUE = '#2456CC';
   const face = useRef<THREE.Group>(null); const root = useRef<THREE.Group>(null); const v = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ camera }) => {
     const g = face.current, r = root.current; if (!g || !r) return;
