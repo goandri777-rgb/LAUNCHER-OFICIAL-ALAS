@@ -7,9 +7,10 @@
  * (planIssues); con errores no se puede guardar. Al guardar, el mapa 3D y la simulación DEMO usan el plano nuevo.
  * Medidas de ESCENA, no reales. */
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPE } from 'react';
-import { AlertTriangle, ArrowRight, Building2, BrickWall, CheckCircle2, Disc, Factory, Lightbulb, Sprout, Droplet, Truck, Plus, RotateCcw, Save, Trash2, Undo2 } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Building2, BrickWall, CheckCircle2, Disc, Download, Factory, Lightbulb, Sprout, Droplet, Truck, Plus, RotateCcw, Save, Trash2, Undo2, Upload } from 'lucide-react';
 import { useStore, useUser } from '../data/store';
 import { can } from '../domain/calc';
+import { planFileName, planFromFile, planToFile, PLAN_MAX_BYTES } from '../data/planFile';
 import type { PlanCross, PlanLamp, PlanProp, PlanSide, PlanSite, PropKind, SitePlan, Warehouse } from '../domain/types';
 import { dockX } from '../scene/layout';
 import { yardD, CROSS, CROSS_W, ROAD_Z, SITE_BACK, TOWER_DX, WALK, lotSides, defaultPlan, gateLX, gateMax, mainProf, planIssues, planOf, PROP_NAME, PROP_SIZE, factoryApron, propBox, propFlip, propFront, propName, roadZ, wallGaps, roundIsland, roundPave, siteBoxes, siteGeo, yardFront, type SiteGeo } from '../scene/yard';
@@ -77,6 +78,23 @@ export function SitePlanEditor() {
   /** Cambio con deshacer (un paso por gesto: el arrastre guarda el estado al empezar). */
   const edit = (next: SitePlan, record = true) => { if (record) setHist(h => [...h.slice(-49), plan]); setPlan(next); };
   const undo = () => setHist(h => { if (!h.length) return h; setPlan(h[h.length - 1]); return h.slice(0, -1); });
+  // El plano se guarda en el navegador por dirección web: con un archivo se lleva del HTML suelto o de localhost al
+  // launcher. Se exporta el plano GUARDADO; el importado entra al editor (se puede deshacer) y se usa al tocar Guardar.
+  const notify = useStore(s => s.notify); const fileIn = useRef<HTMLInputElement>(null);
+  const exportPlan = () => {
+    const now = new Date(); const url = URL.createObjectURL(new Blob([planToFile(saved, now)], { type: 'application/json' }));
+    const a = document.createElement('a'); a.href = url; a.download = planFileName(now); document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    notify('Plano exportado: con «Importar plano» lo cargás en otra dirección');
+  };
+  const importPlan = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > PLAN_MAX_BYTES) { notify('El archivo es demasiado grande para ser un plano del predio.', 'err'); return; }
+    const r = planFromFile(await file.text(), ds.warehouses);
+    if (!r.ok) { notify(r.error, 'err'); return; }
+    edit(r.plan); setSel(null);
+    notify('Plano importado: revisalo y tocá Guardar para usarlo en el mapa');
+  };
   const upSite = (id: string, p: Partial<PlanSite>, record = true) => edit({ ...plan, sites: { ...plan.sites, [id]: { ...plan.sites[id], ...p } } }, record);
   const upCross = (id: string, p: Partial<PlanCross>, record = true) => edit({ ...plan, cross: plan.cross.map(c => (c.id === id ? { ...c, ...p } : c)) }, record);
   /** Pasa el portón a la izquierda o a la derecha del frente. En la punta de una transversal el depósito queda
@@ -264,6 +282,11 @@ export function SitePlanEditor() {
   return (
     <Card title="Plano del predio" sub="Vista desde arriba del mapa 3D. Arrastrá los depósitos y las calles; el mapa y la simulación usan este plano al guardar. Medidas de escena, no reales. Vale para DEMO y para datos reales."
       right={<div className="flex items-center gap-2">
+        <Btn small kind="ghost" onClick={exportPlan} title={'Exportar plano\nDescarga el plano guardado en un archivo, para llevarlo a otra dirección web'}><Download size={14} />Exportar plano</Btn>
+        {editable && <>
+          <Btn small kind="ghost" onClick={() => fileIn.current?.click()} title={'Importar plano\nCarga un archivo exportado. Se ve en el editor y se usa en el mapa al tocar Guardar'}><Upload size={14} />Importar plano</Btn>
+          <input ref={fileIn} type="file" accept=".json,application/json" className="hidden" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; void importPlan(f); }} />
+        </>}
         {editable && <Btn small kind="ghost" onClick={undo} disabled={!hist.length} title="Deshacer el último cambio"><Undo2 size={14} />Deshacer</Btn>}
         {editable && <Btn small onClick={() => { edit(defaultPlan(ds)); setSel(null); }} disabled={isStd} title="Volver a la ubicación estándar"><RotateCcw size={14} />Estándar</Btn>}
         {editable && <Btn small onClick={() => { setPlan(saved); setHist([]); }} disabled={!dirty}>Descartar</Btn>}
