@@ -8,6 +8,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="preload" href="/logo-alas.png" as="image" />
     <link rel="stylesheet" href="/alas-loader.css" />
+    <!-- Plataforma ALAS: sesión del launcher (window.Alas), antes que la app. En desarrollo y en el HTML suelto se saca
+         (vite.config.ts, scripts/build-html.mjs): ahí se abre sin sesión y no se le pide nada a la API. -->
+    <script src="https://alas-api.vercel.app/client/alas-client.js" data-module="waretrack" data-launcher="https://launcher-tawny.vercel.app,https://launcher-oficial-alas.vercel.app"></script>
   </head>
   <body class="bg-ink-100">
     <!-- Pantalla de carga: el loader canónico de ALAS (public/alas-loader.js), igual al de la pestaña del
@@ -17,15 +20,17 @@
     <script>
       // avance de la carga: set(%, texto) cambia el texto del loader; done() lo saca (salida en dos tiempos) y avisa con 'wt-boot-done'
       window.__wtBoot = (function () {
-        var L = window.ALASLoader, fin = false, t0 = Date.now();
+        // hold(true): la sesión del launcher todavía no se confirmó (o no hay): done() espera a que se suelte
+        var L = window.ALASLoader, fin = false, t0 = Date.now(), held = false, pending = false;
         function set(v, label) { if (!fin && label && L) L.show(label); }
+        function hold(on) { held = on; if (!on && pending) { pending = false; done(); } }
         function done() {
-          if (fin) return; set(100, 'Listo'); fin = true;
+          if (fin) return; if (held) { pending = true; return; } set(100, 'Listo'); fin = true;
           // como mínimo se ve medio segundo (sin parpadeo si todo carga muy rápido)
           setTimeout(function () { if (L) L.hide(); window.dispatchEvent(new Event('wt-boot-done')); }, Math.max(260, 600 - (Date.now() - t0)));
         }
         setTimeout(done, 20000); // tope: nunca queda trabada
-        return { set: set, done: done, get finished() { return fin; } };
+        return { set: set, done: done, hold: hold, get finished() { return fin; } };
       })();
     </script>
     <div id="root"></div>

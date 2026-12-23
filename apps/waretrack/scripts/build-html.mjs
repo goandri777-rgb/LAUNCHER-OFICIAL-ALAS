@@ -18,6 +18,8 @@ const inlineAssets = { name: 'wt-inline-assets', enforce: 'pre', transform(code,
   if (id.endsWith('/scene/textures.ts')) return { code: swap(code, '`${import.meta.env.BASE_URL}logo-alas.png`', JSON.stringify(logo), 'la ruta del logo'), map: null };
 } };
 
+// HTML suelto: se abre sin sesión del launcher (src/data/alasSso.ts) y sin alas-client.js, que se saca más abajo.
+process.env.VITE_WT_STANDALONE = '1';
 const dir = mkdtempSync(join(tmpdir(), 'wt-html-'));
 try {
   await build({ root, configFile: false, logLevel: 'warn', plugins: [inlineAssets, react()], build: { outDir: dir, emptyOutDir: true, copyPublicDir: false, chunkSizeWarningLimit: 9000, rollupOptions: { output: { inlineDynamicImports: true } } } });
@@ -26,6 +28,10 @@ try {
   const safe = s => s.replace(/<\/script/gi, '<\\/script');
   let html = readFileSync(join(dir, 'index.html'), 'utf8');
   html = html.replace(/\s*<link rel="preload" href="[^"]*logo-alas\.png"[^>]*>/, '');
+  // sin pedidos a la API: si el <script> de alas-client.js cambió y no se encuentra, corta en vez de dejarlo adentro
+  const cli = /\s*<script src="[^"]*\/client\/alas-client\.js"[^>]*><\/script>/g;
+  if ((html.match(cli) || []).length !== 1) throw new Error('build:html: no se encontró una sola vez alas-client.js en index.html');
+  html = html.replace(cli, '');
   html = html.replace(/<link rel="stylesheet" href="[^"]*alas-loader\.css"[^>]*>/, () => `<style>${readFileSync(pub('alas-loader.css'), 'utf8')}</style>`);
   html = html.replace(/<script src="[^"]*alas-loader\.js"([^>]*)><\/script>/, (_, attrs) => `<script${attrs}>${safe(readFileSync(pub('alas-loader.js'), 'utf8'))}</script>`);
   html = html.replace(/<link rel="stylesheet"[^>]*href="[^"]*assets\/[^"]*\.css"[^>]*>/, () => `<style>${readFileSync(join(dir, 'assets', css[0]), 'utf8')}</style>`);

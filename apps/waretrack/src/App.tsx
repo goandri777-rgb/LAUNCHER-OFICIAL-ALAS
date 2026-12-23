@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useStore } from './data/store';
 import { HEADER_H, Topbar } from './ui/Shell';
 import { CLEAR, EASE, gsap, installMicro, reduced, refreshRows, revealBlocks, useGSAP } from './ui/motion';
@@ -17,6 +17,8 @@ import { TrucksPage } from './pages/TrucksPage';
 import { StockSourcePage } from './pages/StockSourcePage';
 import { Tooltips } from './ui/Tooltips';
 import { bootDone, bootStep } from './ui/boot';
+import { launcherActive, onLauncherActive } from './data/alasSso';
+import { simHold } from './scene/sim';
 
 const PAGES = { control: ControlCenter, camiones: TrucksPage, stock: StockSourcePage, inventario: InventoryPage, inteligencia: IntelligencePage, ventas: SalesPage, sobrestock: OverstockPage, traslados: TransfersPage, trabajos: WorksPage, recursos: ResourcesPage, reportes: ReportsPage, config: SettingsPage };
 
@@ -24,6 +26,10 @@ export default function App() {
   const ready = useStore(s => s.ready); const init = useStore(s => s.init); const route = useStore(s => s.route); const toast = useStore(s => s.toast); const mode = useStore(s => s.mode);
   useEffect(() => { init(); }, [init]);
   useEffect(() => installMicro(), []);
+  // Dentro del launcher la pestaña oculta sigue montada: el mapa no dibuja y la simulación queda quieta hasta volver.
+  const [inView, setInView] = useState(launcherActive);
+  useEffect(() => onLauncherActive(setInView), []);
+  useEffect(() => { simHold('launcher', !inView); }, [inView]);
   // pantalla de carga: con los datos listos sigue el mapa 3D (él avisa cuándo termina); si se abre en otra sección, termina ahí
   useEffect(() => { if (!ready) return; bootStep(55, 'Armando el mapa 3D');
     if (useStore.getState().route !== 'mapa') { const id = requestAnimationFrame(() => requestAnimationFrame(bootDone)); return () => cancelAnimationFrame(id); } }, [ready]);
@@ -56,7 +62,7 @@ export default function App() {
     // y las demás secciones dejan el espacio de la cabecera arriba (la marca DEMO va en la cabecera)
     <div className="relative h-screen overflow-hidden bg-gradient-to-b from-[#EEF2F9] to-[#E6EBF4]" data-mode={mode}>
       <Topbar />
-      <div ref={mapLayer} className="absolute inset-0" aria-hidden={!onMap}><MapPage active={onMap} /></div>
+      <div ref={mapLayer} className="absolute inset-0" aria-hidden={!onMap}><MapPage active={onMap && inView} /></div>
       {/* el scroll empieza debajo de la cabecera (que no tiene fondo): el contenido no pasa por detrás de la marca */}
       {Page && <main ref={main} className="absolute inset-0 bg-gradient-to-b from-[#EEF2F9] to-[#E6EBF4]"><div className="absolute inset-x-0 bottom-0 overflow-y-auto" style={{ top: HEADER_H }}><Page /></div></main>}
       <ProductSheet />
