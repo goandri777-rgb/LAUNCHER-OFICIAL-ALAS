@@ -18,6 +18,8 @@
  * - Sesión: toma ?alas_token= del launcher, lo verifica, lo guarda, lo renueva
  *   antes de que venza y, si venció, se lo pide al launcher (iframe).
  * - Datos: Alas.db imita supabase-js → Alas.db.from('tabla').select().eq()...
+ * - Cursor ALAS: en una PC con mouse carga /client/alas-cursor.js (flecha y mano
+ *   animadas, el mismo del launcher). data-cursor="off" en este <script> lo deja afuera.
  * - Compatibilidad: expone window.AlasAuthClient y alas.sso.session como el
  *   alas-auth-client.js anterior.
  * - Pestaña activa: el launcher deja montados los iframes de las pestañas que no
@@ -601,4 +603,15 @@
     },
     logout: function () { clear(); goLauncher(); },
   };
+
+  /* ── Cursor ALAS: una sola copia para todos los módulos (ver alas-cursor.js) ── */
+  try {
+    var fineMouse = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (fineMouse && script.dataset.cursor !== 'off' && !window.AlasCursor) {
+      var cursorJs = document.createElement('script');
+      cursorJs.src = API + '/client/alas-cursor.js';
+      cursorJs.async = true;
+      (document.head || document.documentElement).appendChild(cursorJs);
+    }
+  } catch (e) { /* sin cursor propio: queda el del sistema */ }
 })();

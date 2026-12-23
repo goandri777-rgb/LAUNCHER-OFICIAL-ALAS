@@ -395,6 +395,9 @@ export default function Launcher() {
   const [outgoingWorkspaceTab, setOutgoingWorkspaceTab] = useState(null)
   const [draggingWorkspaceTab, setDraggingWorkspaceTab] = useState(null)
   const [workspaceNotice, setWorkspaceNotice] = useState(null)
+  // Cursor ALAS (lib/cursor.js): aro de "cargando" mientras se autoriza el módulo de la pestaña a la vista.
+  const preparingActive = workspaceTabs.some((tab) => tab.id === activeWorkspaceTab && tab.status === 'preparing')
+  useEffect(() => { window.AlasCursor?.loading(preparingActive) }, [preparingActive])
   const tabSequence = useRef(0)
   // Las funciones async (abrir, reintentar) leen estas refs: sus closures
   // quedarían con pestañas viejas después del await.

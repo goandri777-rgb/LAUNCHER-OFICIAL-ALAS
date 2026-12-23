@@ -84,7 +84,9 @@ const hash = (i: number) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453
 /** Curva de aceleración/frenado de vehículos (GSAP). El tiempo lo da el reloj de la simulación. */
 addEffect(simFrame); // un solo reloj por cuadro para todo lo que se mueve
 const clamp01 = (k: number) => Math.min(1, Math.max(0, k));
-const cursor = (on: boolean) => { document.body.style.cursor = on ? 'pointer' : ''; };
+/** Cursor ALAS (alas-cursor.js, lo carga alas-client.js): el mapa es un <canvas>, así que se le dice qué hay debajo. */
+const alasCursor = (k: 'link' | 'grab' | null) => (window as unknown as { AlasCursor?: { hint: (k: string | null) => void } }).AlasCursor?.hint(k);
+const cursor = (on: boolean) => { document.body.style.cursor = on ? 'pointer' : ''; alasCursor(on ? 'link' : null); };
 const UNIT_BOX_GEO = new THREE.BoxGeometry(1, 1, 1);
 
 
@@ -1034,8 +1036,8 @@ function CameraRig({ cmd, home, onSave, panel = 0, left = 0, bottom = 0, top = 0
       const hit = follow.current ? null : floorAt(e.clientX, e.clientY, P); m.ax = hit ? P.x : c.target.x; m.az = hit ? P.z : c.target.z; invalidate();
     };
     const down = (e: PointerEvent) => { if (e.button !== 0 || e.pointerType === 'touch') return; if (!floorAt(e.clientX, e.clientY, P)) return; m.drag = { x: P.x, z: P.z, px: e.clientX, py: e.clientY, sx: e.clientX, sy: e.clientY, on: false }; m.ix = m.iz = 0; };
-    const move = (e: PointerEvent) => { const d = m.drag; if (!d) return; d.px = e.clientX; d.py = e.clientY; if (!d.on && Math.hypot(d.px - d.sx, d.py - d.sy) > 4) { d.on = true; takeRef.current(); follow.current = null; rts.goal = null; m.zt = 0; document.body.style.cursor = 'grabbing'; } if (d.on) invalidate(); };
-    const up = () => { if (m.drag?.on) { document.body.style.cursor = ''; markBusy(1500); invalidate(); } m.drag = null; };
+    const move = (e: PointerEvent) => { const d = m.drag; if (!d) return; d.px = e.clientX; d.py = e.clientY; if (!d.on && Math.hypot(d.px - d.sx, d.py - d.sy) > 4) { d.on = true; takeRef.current(); follow.current = null; rts.goal = null; m.zt = 0; document.body.style.cursor = 'grabbing'; alasCursor('grab'); } if (d.on) invalidate(); };
+    const up = () => { if (m.drag?.on) { document.body.style.cursor = ''; alasCursor(null); markBusy(1500); invalidate(); } m.drag = null; };
     const kd = (e: KeyboardEvent) => { const k = mapKey(e); if (!k) return; if (k === 'esc') { if (selRef.current) escRef.current(); return; } if (k === 'home') { e.preventDefault(); onHome.current(); return; } if (k !== 'fast') { e.preventDefault(); if (tw.current) takeRef.current(); } m.keys.add(k); invalidate(); };
     const ku = (e: KeyboardEvent) => { const k = mapKey(e); if (k) m.keys.delete(k); else m.keys.clear(); }; const blur = () => { m.keys.clear(); up(); };
     el.addEventListener('wheel', wheel, { passive: false }); el.addEventListener('pointerdown', down); window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up); window.addEventListener('keydown', kd); window.addEventListener('keyup', ku); window.addEventListener('blur', blur);

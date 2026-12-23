@@ -6,6 +6,7 @@ import * as admin from './routes/admin.js'
 import * as sidebar from './routes/sidebar.js'
 import * as data from './routes/data.js'
 import CLIENT_JS from './generated/alas-client-text.js'
+import CURSOR_JS from './generated/alas-cursor-text.js'
 import * as files from './routes/files.js'
 import { checkModuleToken, modulesReaching, moduleUrl } from './lib/sso.js'
 import * as monitoreoPedidos from './modules/monitoreo-pedidos.js'
@@ -36,6 +37,7 @@ const ROUTES = [
   ['POST', '/sso/verify', modules.verifySso, 'open'],
   ['POST', '/sso/refresh', modules.refreshSso, 'open'],
   ['GET', '/client/alas-client.js', serveClient, 'open'],
+  ['GET', '/client/alas-cursor.js', serveCursor, 'open'],
   ['POST', '/data/:module/:table', data.query, 'module'],
   ['POST', '/rpc/:module/:fn', data.rpc, 'module'],
   ['*', '/m/:module/*', moduleApi, 'module'],
@@ -90,8 +92,10 @@ async function moduleApi(request, env, { module: moduleKey, rest }) {
   return api.handle(request, env, access, rest)
 }
 
-function serveClient(request, env) {
-  return new Response(CLIENT_JS, {
+function serveCursor() { return serveScript(CURSOR_JS) }
+function serveClient() { return serveScript(CLIENT_JS) }
+function serveScript(text) {
+  return new Response(text, {
     headers: {
       'Content-Type': 'application/javascript; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
