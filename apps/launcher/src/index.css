@@ -2703,7 +2703,7 @@ body.launcher-workspace-reordering {
 }
 
 /* Loader redondo ALAS (mismo lenguaje que AlasTransitionLoader): hub blanco
-   con el logo, pista tenue y arco que gira mientras respira. */
+   con el logo, pista tenue y estela que gira. */
 .alas-ring-loader {
   position: relative;
   display: grid;
@@ -2723,46 +2723,54 @@ body.launcher-workspace-reordering {
 }
 
 .alas-ring-loader-track {
-  stroke: rgb(var(--alas-blue-rgb) / 0.09);
+  stroke: rgb(var(--alas-blue-rgb) / 0.12);
   stroke-width: 1.5;
 }
 
+/* Estela: aro de 3 px recortado de un degradé cónico, con la punta encendida.
+   Gira entera (solo transform) atada al reloj de pared, igual en el launcher
+   y en el módulo: el relevo no se nota. */
 .alas-ring-loader-arc {
-  transform-box: view-box;
-  transform-origin: 68px 68px;
-  animation: alas-ring-spin 0.95s linear infinite;
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: alas-ring-spin 1.25s linear infinite;
+  will-change: transform;
 }
 
-.alas-ring-loader-arc circle {
-  stroke: var(--brand);
-  stroke-width: 2.5;
-  stroke-linecap: round;
-  stroke-dasharray: 100;
-  stroke-dashoffset: 40;
-  animation: alas-ring-breathe 0.75s ease-in-out infinite alternate;
+.alas-ring-loader-comet {
+  position: absolute;
+  inset: -1.5px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, rgba(37, 128, 212, 0) 0deg, rgba(37, 128, 212, 0) 130deg, rgba(37, 128, 212, 0.38) 270deg, #0B5F8D 358deg, rgba(11, 95, 141, 0) 360deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.6px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.6px));
 }
 
+.alas-ring-loader-head {
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: #0B5F8D;
+  box-shadow: 0 0 0 3px rgba(37, 128, 212, 0.16), 0 0 12px 2px rgba(37, 128, 212, 0.5);
+}
+
+/* Hub con el mismo acabado que el centro de la rueda del launcher. */
 .alas-ring-loader-hub {
   position: relative;
   display: grid;
   width: 104px;
   height: 104px;
   place-items: center;
-  background: linear-gradient(145deg, #ffffff 0%, #f4f8ff 100%);
-  border: 1px solid rgba(203, 213, 225, 0.75);
+  background: linear-gradient(160deg, #ffffff, #eef4fb);
+  border: 1px solid rgba(255, 255, 255, 0.9);
   border-radius: 50%;
-  box-shadow: 0 12px 30px rgba(12, 44, 60, 0.08);
-}
-
-.alas-ring-loader-hub::before {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: 55%;
-  height: 1px;
-  content: '';
-  background: linear-gradient(to right, transparent, #fff, transparent);
-  transform: translateX(-50%);
+  box-shadow: 0 14px 36px -14px rgba(30, 42, 71, 0.32), 0 3px 14px rgba(11, 95, 141, 0.07), inset 0 2px 0 #fff;
 }
 
 .alas-ring-loader-hub img {
@@ -2782,11 +2790,6 @@ body.launcher-workspace-reordering {
 
 @keyframes alas-ring-spin {
   to { transform: rotate(360deg); }
-}
-
-@keyframes alas-ring-breathe {
-  from { stroke-dashoffset: 40; }
-  to { stroke-dashoffset: 82; }
 }
 
 .launcher-module-loader strong {
@@ -2863,7 +2866,6 @@ body.launcher-workspace-reordering {
   .alas-ring-loader-arc {
     animation-duration: 2.4s;
   }
-  .alas-ring-loader-arc circle { animation: none; }
 }
 
 /* ── Tooltip único (TooltipLayer.jsx) ─────────────────────────────────────

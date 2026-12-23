@@ -250,12 +250,10 @@ function ModuleLoader({ tab, visible, onRetry, reduceMotion }) {
         <div className="alas-ring-loader" aria-hidden="true" ref={ringRef}>
           <svg viewBox="0 0 136 136">
             <circle className="alas-ring-loader-track" cx="68" cy="68" r="62" />
-            {!isError && (
-              <g className="alas-ring-loader-arc">
-                <circle cx="68" cy="68" r="62" pathLength="100" />
-              </g>
-            )}
           </svg>
+          {!isError && (
+            <span className="alas-ring-loader-arc"><span className="alas-ring-loader-comet" /><span className="alas-ring-loader-head" /></span>
+          )}
           <div className="alas-ring-loader-hub">
             {isError
               ? <AlertCircle className="alas-ring-loader-alert" />
