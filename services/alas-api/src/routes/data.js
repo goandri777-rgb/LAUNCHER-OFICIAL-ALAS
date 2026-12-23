@@ -9,7 +9,7 @@
 // columna), ilike, `IS` y la detección de errores.
 import { foldCase } from '../lib/fold.js'
 import { HttpError, json, readJson } from '../lib/http.js'
-import { requireModuleAccess, moduleScope } from '../lib/sso.js'
+import { requireModuleAccess, assertLentOp, moduleScope } from '../lib/sso.js'
 import { DATA_MODULES } from '../data/registry.js'
 import { isPostgres, nowIso } from '../lib/db/dialect.js'
 import { isUniqueViolation } from '../lib/db/errors.js'
@@ -392,7 +392,7 @@ function assertCanWrite(opts, access, table) {
 const onlyCols = (obj, cols) => Object.fromEntries(Object.entries(obj || {}).filter(([k]) => cols.has(k)))
 
 export async function rpc(request, env, { module: moduleKey, fn }) {
-  const access = await requireModuleAccess(request, env, moduleKey)
+  const access = await requireModuleAccess(request, env, moduleKey, { rpc: fn })
   const mod = moduleOf(moduleKey)
   const handler = mod.rpc?.[fn]
   if (typeof handler !== 'function') throw new HttpError(404, `Función no disponible: ${fn}`, { code: 'PGRST202' })
@@ -413,9 +413,10 @@ export async function rpc(request, env, { module: moduleKey, fn }) {
 }
 
 export async function query(request, env, { module: moduleKey, table }) {
-  const access = await requireModuleAccess(request, env, moduleKey)
+  const access = await requireModuleAccess(request, env, moduleKey, { table })
   const target = resolveTarget(env, moduleKey, table)
   const body = await readJson(request, DATA_MAX_BYTES)
+  assertLentOp(access, String(body.op || 'select'))
   return json(200, await execData(env, { ...target, moduleKey, table, body, access }))
 }
 

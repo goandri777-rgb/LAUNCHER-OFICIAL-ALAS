@@ -36,6 +36,38 @@ function filterModulesForRole(list, role) {
   return list.filter(m => m.key === exclusiveModuleKey)
 }
 
+/* Waretrack muestra las tareas del Calendario de tareas en su mapa. Quien puede
+   abrir los dos ve un solo botón: en la PC, Waretrack con el nombre de ambos; en
+   el celular o la tableta (el mapa 3D no anda bien ahí), el Calendario de siempre.
+   Quien tiene solo uno de los dos lo ve como siempre. El admin lo decide dando o
+   quitando el permiso de Waretrack. */
+export const COMBINED_NAME = 'Waretrack · Calendario de tareas'
+const canOpen = (m) => !!m && m.is_active !== false && !m.is_blocked
+
+export function mergeWaretrackCalendario(list, onTouchDevice) {
+  const wt = list.find(m => m.key === 'waretrack')
+  const cal = list.find(m => m.key === 'calendario')
+  if (!canOpen(wt) || !canOpen(cal)) return list
+  const keep = onTouchDevice ? 'calendario' : 'waretrack'
+  return list
+    .filter(m => m.key === keep || (m.key !== 'waretrack' && m.key !== 'calendario'))
+    .map(m => (m.key === 'waretrack' ? { ...m, name: COMBINED_NAME, combined: true } : m))
+}
+
+const TOUCH_QUERY = '(pointer: coarse) and (max-width: 1100px)'
+function useTouchDevice() {
+  const get = () => typeof window !== 'undefined' && !!window.matchMedia?.(TOUCH_QUERY).matches
+  const [touch, setTouch] = useState(get)
+  useEffect(() => {
+    const mq = window.matchMedia?.(TOUCH_QUERY)
+    if (!mq) return undefined
+    const on = () => setTouch(mq.matches)
+    mq.addEventListener?.('change', on)
+    return () => mq.removeEventListener?.('change', on)
+  }, [])
+  return touch
+}
+
 // Módulos del usuario. alas-api reverifica permisos en el servidor: el catálogo
 // llega sin URLs y la URL solo se entrega al abrir, junto con el token SSO.
 export function useModules() {
@@ -43,9 +75,10 @@ export function useModules() {
 
   const [modules, setModules] = useState([])
   const [loading, setLoading] = useState(true)
+  const touchDevice = useTouchDevice()
   const visibleModules = useMemo(
-    () => filterModulesForRole(modules, profile?.role),
-    [modules, profile?.role],
+    () => mergeWaretrackCalendario(filterModulesForRole(modules, profile?.role), touchDevice),
+    [modules, profile?.role, touchDevice],
   )
 
   const fetchModules = useCallback(async () => {

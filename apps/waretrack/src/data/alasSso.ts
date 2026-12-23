@@ -11,6 +11,8 @@ interface AlasClient {
   user: () => AlasUser | null;
   isActive?: () => boolean;
   launcherUrl?: () => string;
+  /** fetch a la API con el token del módulo (y un reintento con token nuevo). */
+  api?: (path: string, options?: { method?: string; body?: unknown }) => Promise<{ status: number; ok: boolean; data: any }>;
 }
 declare global { interface Window { Alas?: AlasClient } }
 

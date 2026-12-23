@@ -7,7 +7,7 @@ import * as sidebar from './routes/sidebar.js'
 import * as data from './routes/data.js'
 import CLIENT_JS from './generated/alas-client-text.js'
 import * as files from './routes/files.js'
-import { checkModuleToken, moduleScope, moduleUrl } from './lib/sso.js'
+import { checkModuleToken, modulesReaching, moduleUrl } from './lib/sso.js'
 import * as monitoreoPedidos from './modules/monitoreo-pedidos.js'
 import * as personal from './modules/personal.js'
 import { withDatabases, releaseDatabases } from './lib/db/index.js'
@@ -105,7 +105,8 @@ function serveClient(request, env) {
 // request de módulo ya no consultan la base.
 async function moduleOrigin(env, moduleKey, requestOrigin) {
   if (!moduleKey) return null
-  const keys = moduleScope(moduleKey)
+  // Incluye los módulos que le piden prestadas tablas (MODULE_SHARES).
+  const keys = modulesReaching(moduleKey)
   try {
     const results = (await loadModules(env)).filter(m => keys.includes(m.key))
     const origins = results.map(r => { try { return new URL(moduleUrl(env, r)).origin } catch { return null } }).filter(Boolean)

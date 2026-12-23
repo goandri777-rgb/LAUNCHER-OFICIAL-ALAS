@@ -1,0 +1,88 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { demoTareas, listTareas, misAlmacenes, ordenar, semanaDe, sumarDias, versionTareas, type Tarea } from './tareas';
+
+type Api = (path: string, options?: { method?: string; body?: any }) => Promise<{ status: number; ok: boolean; data: any }>;
+const g = globalThis as any;
+const conApi = (api: Api) => { g.window = { Alas: { api } }; };
+afterEach(() => { delete g.window; });
+
+describe('fechas', () => {
+  it('la semana va de lunes a domingo', () => {
+    expect(semanaDe('2026-12-23')).toEqual(['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27']);
+    expect(semanaDe('2026-12-27')[0]).toBe('2026-12-21');
+    expect(semanaDe('2026-12-28')[0]).toBe('2026-12-28');
+  });
+  it('suma días cruzando mes y año', () => {
+    expect(sumarDias('2026-12-30', 3)).toBe('2027-01-02');
+    expect(sumarDias('2026-03-01', -1)).toBe('2026-02-28');
+  });
+});
+
+describe('orden', () => {
+  it('día, después orden, después hora (sin hora al final)', () => {
+    const t = (id: number, fecha: string, orden: number | null, hora: string | null) =>
+      ({ id, titulo: String(id), descripcion: null, fecha, hora, responsable: null, deposito: 'Fábrica', estado: 'Pendiente', orden }) as Tarea;
+    const r = ordenar([t(1, '2026-12-22', 2, '08:00'), t(2, '2026-12-21', null, null), t(3, '2026-12-21', null, '07:00'), t(4, '2026-12-22', 1, '18:00')]);
+    expect(r.map(x => x.id)).toEqual([3, 2, 4, 1]);
+  });
+});
+
+describe('sin plataforma: demostración', () => {
+  it('tareas inventadas de la semana, filtradas por almacén', async () => {
+    const dias = semanaDe('2026-12-23');
+    const todas = demoTareas(new Date(2026, 11, 23));
+    expect(todas.every(t => dias.includes(t.fecha) && t.id < 0)).toBe(true);
+    const hoy = new Date();
+    const sem = semanaDe(`${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`);
+    const r = await listTareas(sem[0], sem[6], 'Fábrica');
+    expect(r.origen).toBe('demo');
+    expect(r.rows.length).toBeGreaterThan(0);
+    expect(r.rows.every(t => t.deposito === 'Fábrica')).toBe(true);
+    expect(await misAlmacenes()).toEqual(['Depósito Central', 'Depósito Luque Sanber', 'Fábrica']);
+    expect(await versionTareas()).toBeNull();
+  });
+});
+
+describe('con la plataforma', () => {
+  it('pide solo lectura de tareas del Calendario, con fechas y almacén', async () => {
+    const calls: { path: string; body: any }[] = [];
+    conApi(async (path, o) => {
+      calls.push({ path, body: o?.body });
+      return { status: 200, ok: true, data: { ok: true, data: [
+        { id: 7, titulo: 'B', descripcion: ' ', fecha: '2026-12-22', hora: '09:00:00', responsable: '', deposito: 'Depósito Central', estado: 'raro', orden: null },
+        { id: 8, titulo: 'A', descripcion: 'nota', fecha: '2026-12-21', hora: null, responsable: 'X', deposito: 'Depósito Central', estado: 'Hecho', orden: 0 },
+        { id: 9, fecha: 'rota' },
+      ] } };
+    });
+    const r = await listTareas('2026-12-21', '2026-12-27', 'Depósito Central');
+    expect(calls[0].path).toBe('/data/calendario/tareas');
+    expect(calls[0].body.op).toBe('select');
+    expect(calls[0].body.filters).toEqual([
+      { col: 'fecha', op: 'gte', value: '2026-12-21' },
+      { col: 'fecha', op: 'lte', value: '2026-12-27' },
+      { col: 'deposito', op: 'eq', value: 'Depósito Central' },
+    ]);
+    expect(r.origen).toBe('plataforma');
+    expect(r.rows.map(t => t.id)).toEqual([8, 7]);
+    expect(r.rows[1]).toMatchObject({ descripcion: null, hora: '09:00', responsable: null, estado: 'Pendiente' });
+  });
+  it('403 = sin permiso del Calendario (no es un error ni "sin tareas")', async () => {
+    conApi(async () => ({ status: 403, ok: false, data: { ok: false, reason: 'No tenés permiso para este módulo' } }));
+    const r = await listTareas('2026-12-21', '2026-12-27');
+    expect(r).toMatchObject({ sinPermiso: true, error: null, rows: [] });
+    expect(await misAlmacenes()).toEqual([]);
+  });
+  it('otro error se informa', async () => {
+    conApi(async () => ({ status: 500, ok: false, data: { ok: false, reason: 'Falla' } }));
+    expect((await listTareas('2026-12-21', '2026-12-27')).error).toBe('Falla');
+    conApi(async () => { throw new Error('red'); });
+    expect((await listTareas('2026-12-21', '2026-12-27')).error).toBe('Sin conexión con el servidor.');
+  });
+  it('almacenes habilitados y contador de cambios', async () => {
+    conApi(async (path) => path.startsWith('/rpc/calendario/mis_almacenes')
+      ? { status: 200, ok: true, data: { ok: true, data: { permitidos: ['Fábrica'], restringido: true } } }
+      : { status: 200, ok: true, data: { ok: true, data: { version: 4 } } });
+    expect(await misAlmacenes()).toEqual(['Fábrica']);
+    expect(await versionTareas()).toBe(4);
+  });
+});

@@ -16,6 +16,22 @@ export const MODULE_GROUPS = [
 ]
 export const moduleScope = (key) => MODULE_GROUPS.find(g => g.includes(key)) || [key]
 
+// Préstamos entre módulos: el token de un módulo puede usar solo estas tablas
+// (con estas operaciones) y funciones de otro módulo, y solo si el usuario tiene
+// permiso sobre los dos. Waretrack muestra las tareas del Calendario de tareas en
+// el mapa; los almacenes habilitados (rowScope) se siguen aplicando igual.
+export const MODULE_SHARES = {
+  waretrack: {
+    calendario: { tables: { tareas: ['select', 'version'] }, rpc: ['mis_almacenes'] },
+  },
+}
+const shareOf = (tokenModule, moduleKey) => MODULE_SHARES[tokenModule]?.[moduleKey] || null
+// Módulos cuyo token puede llegar a moduleKey (su grupo y los que le piden prestado).
+export const modulesReaching = (moduleKey) => [
+  ...moduleScope(moduleKey),
+  ...Object.keys(MODULE_SHARES).filter(k => MODULE_SHARES[k][moduleKey]),
+]
+
 // Carpeta publicada de cada módulo en el dominio de módulos (apps/launcher/scripts/bundle-modules.mjs).
 // Entrada de cada módulo dentro de /modulos/. Calendario es la misma app que
 // Inventario pero en modo "solo calendario" (ver apps/inventario/src/lib/vista.ts).
@@ -74,12 +90,30 @@ export async function checkModuleToken(env, token) {
 }
 
 // Para rutas de datos: exige Bearer con token de módulo y permiso sobre moduleKey.
-export async function requireModuleAccess(request, env, moduleKey) {
+// `use` dice qué se pide ({ table } o { rpc }); sin él no hay préstamo posible
+// (p. ej. archivos): el token tiene que ser del grupo del módulo. Con una tabla
+// prestada, access.lentOps lista las operaciones permitidas (ver assertLentOp).
+export async function requireModuleAccess(request, env, moduleKey, use = null) {
   const match = (request.headers.get('Authorization') || '').match(/^Bearer\s+(\S+)$/i)
   if (!match) throw new HttpError(401, 'Abrí este módulo desde el launcher')
   const access = await checkModuleToken(env, match[1])
   if (!access) throw new HttpError(401, 'La sesión del módulo venció. Volvé a abrirlo desde el launcher.')
-  if (!access.scope.includes(moduleKey)) throw new HttpError(403, 'Esta sesión es de otro módulo. Abrilo desde el launcher.')
+  if (!access.scope.includes(moduleKey)) {
+    const share = shareOf(access.payload.mod, moduleKey)
+    const lent = !share || !use ? null
+      : use.table ? share.tables?.[use.table] || null
+      : (share.rpc || []).includes(use.rpc) ? [] : null
+    if (!lent) throw new HttpError(403, 'Esta sesión es de otro módulo. Abrilo desde el launcher.')
+    if (!access.usable.some(m => m.key === access.payload.mod)) throw new HttpError(403, 'No tenés permiso para este módulo')
+    if (use.table) access.lentOps = lent
+  }
   if (!access.usable.some(m => m.key === moduleKey)) throw new HttpError(403, 'No tenés permiso para este módulo')
   return access
+}
+
+// Tabla prestada: solo las operaciones listadas en MODULE_SHARES.
+export function assertLentOp(access, op) {
+  if (access.lentOps && !access.lentOps.includes(op)) {
+    throw new HttpError(403, 'Desde este módulo solo se pueden ver estos datos', { code: '42501' })
+  }
 }
