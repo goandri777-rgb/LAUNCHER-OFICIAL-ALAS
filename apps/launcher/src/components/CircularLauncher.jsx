@@ -5,7 +5,7 @@ import { CustomEase } from 'gsap/CustomEase'
 import { DrawSVGPlugin } from 'gsap/DrawSVGPlugin'
 import { getModuleIcon } from '../data/icons'
 import { Lock, HardHat } from 'lucide-react'
-import { useRevealReady } from '../lib/reveal'
+import { alLlegar, esperaTraspaso, useRevealReady } from '../lib/reveal'
 
 gsap.registerPlugin(CustomEase, DrawSVGPlugin)
 
@@ -161,9 +161,24 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
       if (!el) return
       animations.push(el.animate(keyframes, { delay: delay * 1000, duration: duration * 1000, easing, fill: 'backwards' }))
     }
-    run(system, [{ opacity: 0 }, { opacity: 1 }], 0.2, 0.9)
+    const hub = hubRef.current
+    // Si el loader trae su disco hasta acá, el centro queda oculto hasta que llega
+    // y entonces aparece de una (el disco se funde encima). Sin fundido general:
+    // dejaría el centro a medio transparentar justo en el traspaso.
+    const conTraspaso = esperaTraspaso() && !!hub
+    let cancelarTraspaso = null
+    if (conTraspaso) {
+      hub.style.opacity = '0'
+      cancelarTraspaso = alLlegar(() => {
+        hub.style.opacity = ''
+        const copy = hub.querySelector('.alas-wheel-hub-copy')
+        if (copy) animations.push(copy.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { delay: 120, duration: 420, easing: REVEAL_EASING, fill: 'backwards' }))
+      })
+    } else {
+      run(system, [{ opacity: 0 }, { opacity: 1 }], 0.2, 0.9)
+      run(hub, [{ opacity: 0, transform: 'scale(0.9)' }, { opacity: 1, transform: 'none' }], 0.3, 1.1, WHEEL_EASE_CSS)
+    }
     run(glowRef.current, [{ opacity: 0, transform: 'scale(0.92)' }, { opacity: 1, transform: 'none' }], 0.25, 1.4)
-    run(hubRef.current, [{ opacity: 0, transform: 'scale(0.9)' }, { opacity: 1, transform: 'none' }], 0.3, 1.1, WHEEL_EASE_CSS)
     // GSAP guarda en caché la transformación que lee la primera vez. Si la lee
     // a mitad de la entrada (giro y escala de Web Animations), el hover deja el
     // segmento torcido: se inicializa en identidad antes de animar.
@@ -183,6 +198,7 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
       })
     }
     return () => {
+      if (cancelarTraspaso) { cancelarTraspaso(); hub.style.opacity = '' }
       animations.forEach((animation) => animation.cancel())
       if (ring) { ring.kill(); gsap.set(halo, { clearProps: 'strokeDasharray,strokeDashoffset' }) }
     }

@@ -77,7 +77,8 @@ function AppLoader() {
   const ready = useRevealReady()
 
   const label = appBooting ? "Iniciando sistema" : "Iniciando panel"
-  return <AlasTransitionLoader active={!ready} label={label} />
+  // Al salir, el disco del loader se convierte en el centro de la rueda de módulos.
+  return <AlasTransitionLoader active={!ready} label={label} haciaRueda />
 }
 
 // Sin AnimatePresence en Routes: evita que el Routes saliente reciba la nueva
