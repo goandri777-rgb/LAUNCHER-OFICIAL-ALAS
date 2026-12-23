@@ -6614,3 +6614,14 @@ thead .table__row:hover > .table__cell,
 }
 
 /* ALASMotionBridge maneja la entrada de #layout-root — ver alas-transition.js */
+
+/* Reducir movimiento: la regla de arriba apaga todas las animaciones, pero
+   el que espera tiene que ver que sigue cargando. Los giros siguen, más lentos. */
+@media (prefers-reduced-motion: reduce) {
+  .btn-loading::after,
+  .btn--loading::after,
+  .action-btn.btn-loading::after,
+  .detail-strip__button.btn-loading::after,
+  .table-detail-btn.btn-loading::after { animation: proLoaderSpinCentered 2.4s linear infinite !important; }
+  .spinner::after { animation: proLoaderSpin 2.4s linear infinite !important; }
+}

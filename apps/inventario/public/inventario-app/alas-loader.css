@@ -232,7 +232,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .alas-loader-arc { animation-duration: 2.4s; }
-  .alas-loader-arc circle { animation: none; }
+  /* !important para ganarle a la regla de cada módulo que apaga todas las animaciones:
+     el que espera tiene que ver que sigue cargando. */
+  .alas-loader-arc { animation: alas-loader-spin 2.4s linear infinite !important; }
+  .alas-loader-arc circle { animation: none !important; }
   .alas-loader-btn { transition: none; }
 }

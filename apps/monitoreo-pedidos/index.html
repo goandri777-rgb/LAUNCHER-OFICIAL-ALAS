@@ -270,6 +270,8 @@ table.cgt{max-width:980px;margin:0 auto}table.cgt td.c,table.cgt th.c{width:190p
 .loading{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 88%,transparent);display:none;align-items:center;justify-content:center;z-index:95;font-weight:600;color:var(--ink);font-size:16px;flex-direction:column;gap:12px}
 .loading.on{display:flex}
 .spin{width:36px;height:36px;border:4px solid var(--line);border-top-color:var(--pri);border-radius:50%;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+/* Reducir movimiento: la regla general apaga todo, pero el que espera tiene que ver que sigue cargando. Los giros siguen, más lentos. */
+@media (prefers-reduced-motion:reduce){.loader__svg{animation:ldSpin 2.4s linear infinite!important}.spin{animation:sp 2.4s linear infinite!important}.ldx:not(.det) .ldx-bar i{animation:ldxSlide 2.2s cubic-bezier(.45,0,.25,1) infinite!important}}
 </style>
 <style>
 /* ===== Pendientes de envío: extras ===== */
