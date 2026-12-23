@@ -65,9 +65,16 @@ export function formatDate(value, withYear = true) {
   return d.toLocaleString('es-AR', {
     day: '2-digit', month: '2-digit',
     ...(withYear ? { year: '2-digit' } : {}),
-    hour: '2-digit', minute: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   })
 }
+
+// Framer Motion 11 anima la opacidad con el navegador (WAAPI) y, al terminar,
+// cancela esa animación un cuadro antes de escribir el valor final: el elemento
+// vuelve un instante a su opacidad inicial (0). Con la lista dibujándose ese
+// instante se alarga y todo el panel parpadea. Pasar un onUpdate obliga a
+// Framer a animar por su cuenta, sin ese hueco. Usar en las entradas del panel.
+export const sinWaapi = () => {}
 
 export function normalizeAction(raw) {
   if (!raw) return '—'

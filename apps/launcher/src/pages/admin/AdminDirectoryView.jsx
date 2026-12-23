@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion'
 import { AlertTriangle, Ban, CheckCircle2, KeyRound, Pencil, RefreshCw, ShieldCheck, ShieldX, Trash2, PauseCircle, PlayCircle, Search, X } from 'lucide-react'
 import { getModuleIcon } from '../../data/icons'
-import { C, EASE, ROLES, roleMap, formatDate } from '../AdminPanel.styles'
+import { C, EASE, ROLES, roleMap, formatDate, sinWaapi } from '../AdminPanel.styles'
 import { Card, CardHeader, StatusPill, RolePill, Avatar, IconBtn } from './AdminUi'
 
 // Vista de directorio: filtros + tarjetas por rol + columna lateral de módulos y actividad.
@@ -15,7 +15,7 @@ export default function AdminDirectoryView({
   return (
     <>
       {error && (
-        <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}
+        <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} onUpdate={sinWaapi}
           style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 16px', borderRadius: 12, background: '#fff1f2', border: '1px solid rgb(var(--alas-red-rgb) / 0.25)', color: '#b91c1c', fontSize: 12.5 }}>
           <AlertTriangle style={{ width: 15, height: 15, flexShrink: 0 }} />
           <span style={{ flex: 1 }}>{error}</span>
@@ -29,7 +29,7 @@ export default function AdminDirectoryView({
         {/* Directorio de usuarios: filtros + tarjetas con barra lateral de color por rol */}
         <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
           {/* ── Barra de filtros ── */}
-          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: EASE }}>
+          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} onUpdate={sinWaapi} transition={{ duration: 0.3, ease: EASE }}>
             <Card style={{ overflow: 'visible' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', flexWrap: 'wrap' }}>
                 {/* Buscador */}
@@ -202,7 +202,7 @@ export default function AdminDirectoryView({
 
         {/* Columna lateral: módulos + actividad */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18, minWidth: 0 }}>
-          <motion.div initial={{ opacity: 0, x: 14 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.4, delay: 0.15, ease: EASE }}>
+          <motion.div initial={{ opacity: 0, x: 14 }} animate={{ opacity: 1, x: 0 }} onUpdate={sinWaapi} transition={{ duration: 0.4, delay: 0.15, ease: EASE }}>
             <Card>
               <CardHeader title="Módulos" sub="Activá o desactivá la visibilidad en el launcher" right={
                 <span style={{ fontSize: 11, color: C.text4, background: C.surfaceHov, padding: '3px 9px', borderRadius: 99, border: `1px solid ${C.border}` }}>
@@ -245,7 +245,7 @@ export default function AdminDirectoryView({
             </Card>
           </motion.div>
 
-          <motion.div initial={{ opacity: 0, x: 14 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.4, delay: 0.22, ease: EASE }}>
+          <motion.div initial={{ opacity: 0, x: 14 }} animate={{ opacity: 1, x: 0 }} onUpdate={sinWaapi} transition={{ duration: 0.4, delay: 0.22, ease: EASE }}>
             <Card>
               <CardHeader title="Actividad reciente" />
               <div style={{ padding: '14px 18px', maxHeight: 420, overflowY: 'auto' }}>

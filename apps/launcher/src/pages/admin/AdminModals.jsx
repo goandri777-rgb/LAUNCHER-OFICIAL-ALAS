@@ -3,7 +3,7 @@ import { motion } from 'framer-motion'
 import { AlertTriangle, Check, Clock, KeyRound, Pencil, Search, ShieldCheck, Trash2, UserCog, UserPlus } from 'lucide-react'
 import { adminApi } from '../../lib/adminApi'
 import { getModuleIcon } from '../../data/icons'
-import { C, EASE, SPRING, ROLES, normalizeUsernameInput } from '../AdminPanel.styles'
+import { C, EASE, SPRING, ROLES, normalizeUsernameInput, sinWaapi } from '../AdminPanel.styles'
 import { Overlay, ModalCard, ModalHead, ModalBody, Field, Input, PrimaryBtn, GhostBtn, ErrorNote, RolePill, StatusPill, Avatar } from './AdminUi'
 
 const MIN_PASSWORD = 4
@@ -177,7 +177,7 @@ export function PermissionsModal({ user, modules, onClose, notify }) {
                     const sel = userScopes[def.scope] || def.values
                     return (
                       <motion.div key={def.scope}
-                        initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: EASE }}
+                        initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} onUpdate={sinWaapi} transition={{ duration: 0.22, ease: EASE }}
                         style={{ marginLeft: 22, padding: '10px 12px', borderRadius: 11, background: '#f8fbfe', border: `1px dashed rgb(var(--alas-blue-rgb) / 0.25)` }}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
                           <span style={{ fontSize: 11.5, fontWeight: 600, color: C.text2 }}>Almacenes que puede usar</span>

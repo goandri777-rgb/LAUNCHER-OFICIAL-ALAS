@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { AlertTriangle, LogOut, RefreshCw, RotateCw, Search, X } from 'lucide-react'
 import { adminApi } from '../../lib/adminApi'
-import { C, EASE, formatDate, normText } from '../AdminPanel.styles'
+import { C, EASE, formatDate, normText, sinWaapi } from '../AdminPanel.styles'
 import { Avatar, Card, CardHeader, GhostBtn, IconBtn, ModalBody, ModalCard, ModalHead, Overlay, PrimaryBtn, RolePill, Th } from './AdminUi'
 
 // Conexiones: quién tiene el launcher abierto, con qué versión, quién nunca entró
@@ -118,7 +118,7 @@ export default function AdminConnectionsView({ isReadOnly, currentUserId, notify
   ]
 
   return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: EASE }} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} onUpdate={sinWaapi} transition={{ duration: 0.3, ease: EASE }} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {res?.needs_migration && (
         <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 16px', borderRadius: 12, background: 'rgb(var(--alas-amber-rgb) / 0.08)', border: '1px solid rgb(var(--alas-amber-rgb) / 0.3)', color: '#92400e', fontSize: 12.5 }}>
           <AlertTriangle style={{ width: 15, height: 15, flexShrink: 0 }} />

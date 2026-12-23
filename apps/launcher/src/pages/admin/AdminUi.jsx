@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { X } from 'lucide-react'
-import { C, EASE, SPRING, statusMap, roleMap, normText } from '../AdminPanel.styles'
+import { C, EASE, SPRING, statusMap, roleMap, normText, sinWaapi } from '../AdminPanel.styles'
 
 // ─── pills ────────────────────────────────────────────────────────────────────
 export function StatusPill({ status }) {
@@ -91,13 +91,13 @@ export function IconBtn({ title, onClick, icon: Icon, variant = 'default', disab
 // Solo se cierra con la X del encabezado: clic afuera y Escape no cierran.
 export function Overlay({ children }) {
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onUpdate={sinWaapi}
       transition={{ duration: 0.2, ease: EASE }}
       style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'grid', placeItems: 'center', background: 'rgb(var(--alas-ink-rgb) / 0.46)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)', padding: 16, overflowY: 'auto', willChange: 'opacity' }}
     >
       <motion.div
         role="dialog" aria-modal="true"
-        initial={{ scale: 0.92, y: 26, opacity: 0 }} animate={{ scale: 1, y: 0, opacity: 1 }} exit={{ scale: 0.92, y: 10, opacity: 0 }}
+        initial={{ scale: 0.92, y: 26, opacity: 0 }} animate={{ scale: 1, y: 0, opacity: 1 }} exit={{ scale: 0.92, y: 10, opacity: 0 }} onUpdate={sinWaapi}
         transition={{ type: 'spring', stiffness: 340, damping: 27, mass: 0.55 }}
       >{children}</motion.div>
     </motion.div>

@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { ArrowLeft, UserPlus, AlertTriangle, Users, Activity } from 'lucide-react'
 import { adminApi } from '../lib/adminApi'
 import { useAuth } from '../lib/AuthContext'
-import { C, EASE, ROLES, normText } from './AdminPanel.styles'
+import { C, EASE, ROLES, normText, sinWaapi } from './AdminPanel.styles'
 import { PrimaryBtn } from './admin/AdminUi'
 import { WaveBottom, WaveTop } from '../components/LauncherWaves'
 import AdminDirectoryView from './admin/AdminDirectoryView'
@@ -134,6 +134,7 @@ export default function AdminPanel() {
     <motion.div
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
+      onUpdate={sinWaapi}
       exit={{ opacity: 0, y: -5, transition: { duration: 0.18, ease: [0.4, 0, 1, 1] } }}
       transition={{ duration: 0.24, ease: EASE }}
       style={{ position: 'relative', minHeight: '100%', display: 'flex', flexDirection: 'column', fontFamily: '"Inter",system-ui,sans-serif', color: C.text1, isolation: 'isolate' }}
@@ -148,7 +149,7 @@ export default function AdminPanel() {
 
       {/* ── Header ─────────────────────────────────────────────────────────── */}
       <motion.header
-        initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}
+        initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} onUpdate={sinWaapi}
         transition={{ duration: 0.24, ease: EASE }}
         className="admin-header"
         style={{
@@ -234,7 +235,7 @@ export default function AdminPanel() {
       <AnimatePresence>
         {toast && (
           <motion.div role={toast.type === 'error' ? 'alert' : 'status'}
-            initial={{ opacity: 0, y: 16, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12, scale: 0.95 }}
+            initial={{ opacity: 0, y: 16, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12, scale: 0.95 }} onUpdate={sinWaapi}
             transition={{ duration: 0.22, ease: EASE }}
             style={{ position: 'fixed', bottom: 24, left: '50%', transform: 'translateX(-50%)', background: C.surface, border: `1px solid ${toast.type === 'error' ? 'rgb(var(--alas-red-rgb) / 0.3)' : C.border}`, borderRadius: 12, padding: '9px 20px', fontSize: 13, fontWeight: 500, color: toast.type === 'error' ? '#b91c1c' : C.text1, boxShadow: '0 8px 24px rgb(var(--alas-ink-rgb) / 0.12)', fontFamily: '"Inter",system-ui,sans-serif', zIndex: 9999, maxWidth: 'min(520px, calc(100vw - 32px))', display: 'flex', alignItems: 'center', gap: 8 }}
           >

@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { MotionConfig } from 'framer-motion'
 import { BrowserRouter, Routes, Route, Link } from 'react-router-dom'
 import { AuthProvider, useAuth } from './lib/AuthContext'
@@ -12,7 +12,10 @@ import AutoUpdate from './components/AutoUpdate'
 import { useRevealReady } from './lib/reveal'
 
 // El Panel de administración se descarga aparte, solo para quien lo usa.
-const loadAdminPanel = () => import('./pages/AdminPanel')
+// Una vez descargado se guarda acá y se muestra directo: React.lazy igual
+// suspendería un instante y se vería la pantalla de carga antes del panel.
+let AdminPanelListo = null
+const loadAdminPanel = () => import('./pages/AdminPanel').then((mod) => { AdminPanelListo = mod.default; return mod })
 const RELOAD_KEY = 'alas.chunkReload'
 const AdminPanel = lazy(() => loadAdminPanel()
   .then((mod) => { sessionStorage.removeItem(RELOAD_KEY); return mod })
@@ -57,6 +60,17 @@ function PrefetchAdminPanel() {
   return null
 }
 
+function AdminPanelRoute() {
+  // Se decide al entrar y no cambia: pasar de uno a otro volvería a montar el panel.
+  const [Listo] = useState(() => AdminPanelListo)
+  if (Listo) return <Listo />
+  return (
+    <Suspense fallback={<Splash />}>
+      <AdminPanel />
+    </Suspense>
+  )
+}
+
 function AppLoader() {
   const { appBooting } = useAuth()
   // Misma señal que usa la portada para su coreografía de entrada.
@@ -87,9 +101,7 @@ function AppRoutes() {
         element={
           <AuthGuard>
             <AdminGuard>
-              <Suspense fallback={<Splash />}>
-                <AdminPanel />
-              </Suspense>
+              <AdminPanelRoute />
             </AdminGuard>
           </AuthGuard>
         }
