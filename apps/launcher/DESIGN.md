@@ -217,6 +217,7 @@ El tablero del centro de control.
 - **Sector activo:** relleno Azul ALAS con ícono y nombre en blanco. Debajo del nombre, una rayita de 24px que se enciende y se alarga al pasar el mouse o con el foco del teclado (el foco se marca en el sector, no con un contorno).
 - **Sector en desarrollo o sin acceso:** relleno blanco translúcido, borde fino y sólido, ícono #7b8ea0 y una pastilla de estado. Nunca borde punteado: el punteado es solo del modo Ordenar.
 - **Centro:** círculo blanco con el texto "Gestión de logística" y un brillo que pasa cada 6s solo mientras Inicio está a la vista.
+- **Ventanas chicas:** si la rueda tendría que achicarse por debajo del 75% (notebooks de 1024px, ventanas bajas), en su lugar van las tarjetas del celular, de 2 a 5 columnas, entre el saludo y el panel. "Ordenar hub" usa siempre la rueda, porque se ordena arrastrando.
 
 ### Pastillas de estado
 - Fondo `rgba(11,95,141,0.07)`, borde `rgba(11,95,141,0.16)`, texto Azul ALAS y forma de pastilla.

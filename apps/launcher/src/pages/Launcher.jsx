@@ -6,7 +6,8 @@ import { AlertCircle, Home, Plus, RotateCw, X } from 'lucide-react'
 import { useAuth } from '../lib/AuthContext'
 import { useModules } from '../hooks/useModules'
 import { getModuleIcon } from '../data/icons'
-import CircularLauncher from '../components/CircularLauncher'
+import CircularLauncher, { WHEEL_SPACE } from '../components/CircularLauncher'
+import ModuleGrid from '../components/ModuleGrid'
 import LauncherHello from '../components/LauncherHello'
 import { WaveBottom, WaveTop } from '../components/LauncherWaves'
 import CommandPalette from '../components/CommandPalette'
@@ -35,6 +36,37 @@ const ROLE_LABEL = {
   acuses: 'Acuses',
   'proveedor-bg': 'Proveedor BG',
   invitado: 'Invitado',
+}
+
+// Por debajo de esta escala la letra de la rueda queda chica: se muestran tarjetas.
+const WHEEL_MIN_SCALE = 0.75
+
+// ¿Entra la rueda en el escenario a una escala legible? Mide igual que la rueda
+// (alto del escenario y ancho libre entre el saludo y el panel lateral).
+// También da el margen derecho de la grilla para no quedar debajo del panel
+// (el panel es fijo a la derecha; offsetWidth no cambia con su animación).
+function useWheelFits(stageRef, reserveX, enabled, panelOpen) {
+  const [fit, setFit] = useState({ fits: true, gridRight: 32 })
+  useLayoutEffect(() => {
+    const stage = stageRef.current
+    if (!enabled || !stage || typeof ResizeObserver === 'undefined') return undefined
+    const medir = () => {
+      const r = stage.getBoundingClientRect()
+      if (!r.width || !r.height) return
+      const s = Math.min(1, (r.width - 2 * reserveX) / WHEEL_SPACE, r.height / WHEEL_SPACE)
+      const panel = panelOpen ? document.querySelector('.launcher-side-panel') : null
+      const panelLeft = panel ? window.innerWidth - panel.offsetWidth : Infinity
+      const gridRight = Math.round(Math.max(32, r.right - panelLeft + 24))
+      setFit((prev) => (prev.fits === (s >= WHEEL_MIN_SCALE) && prev.gridRight === gridRight
+        ? prev
+        : { fits: s >= WHEEL_MIN_SCALE, gridRight }))
+    }
+    medir()
+    const ro = new ResizeObserver(medir)
+    ro.observe(stage)
+    return () => ro.disconnect()
+  }, [stageRef, reserveX, enabled, panelOpen])
+  return fit
 }
 
 function useIsMobile(breakpoint = 820) {
@@ -288,6 +320,11 @@ export default function Launcher() {
   const [pendingOrder, setPendingOrder] = useState(null)
   const [hubOrderVersion, setHubOrderVersion] = useState(0)
   const [sidebarOpen, setSidebarOpen] = useState(true)
+  const orbitStageRef = useRef(null)
+  const wheelReserveX = sidebarOpen ? (isNarrow ? 336 : 372) : 32
+  const { fits: wheelFits, gridRight } = useWheelFits(orbitStageRef, wheelReserveX, !isMobile, sidebarOpen)
+  // Ordenar se hace arrastrando en la rueda: en ese modo se muestra siempre.
+  const showGrid = !wheelFits && !hubEditMode
   const [commandOpen, setCommandOpen] = useState(false)
   const [workspaceTabs, setWorkspaceTabs] = useState([])
   const [activeWorkspaceTab, setActiveWorkspaceTab] = useState('home')
@@ -1276,7 +1313,11 @@ export default function Launcher() {
 
                   <LauncherHello saludo={saludo} nombre={nombreCorto} roleLabel={roleLabel} revealReady={revealReady} />
 
-                  <main className="launcher-orbit-stage">
+                  <main
+                    ref={orbitStageRef}
+                    className={`launcher-orbit-stage${showGrid ? ' is-grid' : ''}`}
+                    style={showGrid ? { '--grid-right': `${gridRight}px` } : undefined}
+                  >
                     {modulesLoading ? null : modules.length === 0 ? (
                       <motion.div
                         className="launcher-empty-state"
@@ -1287,13 +1328,15 @@ export default function Launcher() {
                         <strong>Sin módulos asignados</strong>
                         <span>Pedí acceso al administrador.</span>
                       </motion.div>
+                    ) : showGrid ? (
+                      <ModuleGrid modules={orderedModules} onOpen={handleOpenModule} className="launcher-module-grid" />
                     ) : (
                       <CircularLauncher
                         modules={orderedModules}
                         onOpen={handleOpenModule}
                         editMode={hubEditMode}
                         onOrderChange={setPendingOrder}
-                        reserveX={sidebarOpen ? (isNarrow ? 336 : 372) : 32}
+                        reserveX={wheelReserveX}
                       />
                     )}
                   </main>

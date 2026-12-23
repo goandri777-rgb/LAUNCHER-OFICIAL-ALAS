@@ -666,6 +666,26 @@ body::before {
   .launcher-orbit-stage { top: 64px; }
 }
 
+/* Ventana angosta o baja: la rueda quedaría con letra chica, así que van las
+   mismas tarjetas del celular, debajo del saludo y al lado del panel. */
+.launcher-orbit-stage.is-grid {
+  grid-template-columns: minmax(0, 1fr);
+  place-items: start center;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 72px var(--grid-right, 32px) 24px 32px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(11,95,141,0.25) transparent;
+}
+
+/* Doble clase: le gana a las 2 columnas fijas de .mobile-hub-grid, que está más abajo. */
+.mobile-hub-grid.launcher-module-grid {
+  width: 100%;
+  /* Hasta 5 columnas: en ventanas anchas pero bajas entran los módulos sin scroll. */
+  max-width: 960px;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+}
+
 .launcher-empty-state {
   display: flex;
   flex-direction: column;

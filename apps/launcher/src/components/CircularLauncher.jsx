@@ -32,6 +32,8 @@ const GAP    = 12    // hueco entre segmentos, constante a lo largo del radio
 const CORNER = 16    // radio de las esquinas redondeadas
 const HUB_R  = 104
 const HALO_R = 326   // anillo luminoso que se dibuja al entrar
+// Lado del cuadrado que necesita la rueda a tamaño completo (anillo + margen).
+export const WHEEL_SPACE = 2 * (HALO_R + 12)
 const RC     = (R_IN + R_OUT) / 2 + 2 // radio donde va el contenido
 const PAD    = 34    // margen de cada capa para la sombra y el hover
 const HOVER_PUSH = 7 // px que el segmento sale hacia afuera con el mouse
@@ -391,7 +393,7 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
 
   // Escala según el espacio real: alto del escenario y ancho libre entre el
   // saludo y el panel lateral (reserveX por lado).
-  const NECESARIO = 2 * (HALO_R + 12)
+  const NECESARIO = WHEEL_SPACE
   const [ajuste, setAjuste] = useState(1)
   useLayoutEffect(() => {
     const caja = rootRef.current?.parentElement
