@@ -6,6 +6,7 @@
  * su patio: camiones en los muelles, montacargas trabajando, atados de caños galvanizados y atados de chapas.
  * El pasto (pedido del usuario, 6 dic 2026) es un cantero verde plano con cordón blanco, sin árboles.
  * Medidas de escena, no reales. Lo construido y el acopio se fusionan con <Batch>; los vehículos llevan su propio Batch. */
+import { useAlmacenBloqueado } from '../data/tareas';
 import * as THREE from 'three';
 import type { Dataset, PlanProp, SitePlan } from '../domain/types';
 import { dispatcher, keepAhead, simTrucks } from './dispatch';
@@ -746,8 +747,9 @@ function FactoryOps({ w, d, lv, access, ds, place }: { w: number; d: number; lv:
 function FactoryPin({ p, name, mode, onClick }: { p: PlanProp; name: string; mode: 'demo' | 'real'; onClick?: () => void }) {
   const { bz, h, bd, HL, PH } = factoryLayout(p.w, p.d, propLevel(p));
   const snap = useErpStock(s => s.snap); const mats = useMemo(() => new Set(erpRowsOf(snap, 'FAB').map(r => r.material)).size, [snap]); const st = mats ? null : factoryStock(mode); const pcts = useSitePcts('FAB');
+  const locked = useAlmacenBloqueado()('FAB');
   return <CrispHtml avoid foot position={[0, HL + PH + h + bd * 0.06 + 2, bz]} zIndexRange={[40, 0]}>
-    <MapTag id="FAB" name={name} icon={<FactoryIcon strokeWidth={1.6} />} demo={!!st} pcts={mats ? pcts : null} onClick={onClick} action="Ver su stock"
+    <MapTag id="FAB" name={name} locked={locked} icon={<FactoryIcon strokeWidth={1.6} />} demo={!!st} pcts={mats ? pcts : null} onClick={onClick} action="Ver su stock"
       value={mats || (st ? st.units : null)} unit={mats ? 'materiales' : 'unidades'} />
   </CrispHtml>;
 }

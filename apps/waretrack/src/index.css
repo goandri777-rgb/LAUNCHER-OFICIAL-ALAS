@@ -52,3 +52,17 @@ body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antial
 /* tooltip de toda la app (Tooltips.tsx) y tecla */
 .wt-tip { background: #0A2F43; box-shadow: 0 10px 24px -10px rgba(6,32,46,.6); }
 .wt-kbd { font-family: inherit; font-size: 10.5px; font-weight: 500; line-height: 1; color: rgba(255,255,255,.55); }
+
+/* Tareas del almacén (TareasPanel, 23 dic 2026): columnas de la semana que entran desde el lado al que se avanza
+   (--dx), tarjetas en cascada (--d) y cambio suave de vista (Tareas / Stock, anotaciones del día). Solo opacidad y
+   transform: los mueve el compositor sin trabar el mapa de atrás. */
+.wt-week > [data-col] { animation: wt-col-in .55s cubic-bezier(.16,1,.3,1) both; animation-delay: var(--d, 0ms); }
+@keyframes wt-col-in { from { opacity: 0; transform: translate3d(var(--dx, 0px), 10px, 0); } }
+.wt-cards > * { animation: wt-card-in .42s cubic-bezier(.16,1,.3,1) both; animation-delay: var(--d, 0ms); }
+@keyframes wt-card-in { from { opacity: 0; transform: translate3d(0, 10px, 0) scale(.97); } }
+.wt-swap { animation: wt-swap .4s cubic-bezier(.16,1,.3,1) both; }
+@keyframes wt-swap { from { opacity: 0; transform: translate3d(var(--sx, 0px), 6px, 0); } }
+@media (prefers-reduced-motion: reduce) { .wt-week > [data-col], .wt-cards > *, .wt-swap { animation: none; } }
+/* almacén no habilitado para el usuario: cartel en gris con candado; no sube con el mouse */
+.wt-tag-locked .wt-tag-ico, .wt-tag-locked.wt-tag-on:hover .wt-tag-ico, .wt-tag-locked.wt-tag-hot .wt-tag-ico { background: #8A99A8; }
+.wt-tag-locked.wt-tag-on:hover .wt-tag-card, .wt-tag-locked.wt-tag-hot .wt-tag-card { translate: none; }

@@ -6,6 +6,7 @@
  * Todo lo que representa la operación sale del dato registrado. En DEMO se agrega la simulación (sim.ts).
  * Rendimiento: materiales/geometrías compartidos y mallas estáticas fusionadas (batch.tsx), calidad adaptativa
  * según los FPS medidos, sombras ajustadas al área visible y redibujado solo cuando hay movimiento. */
+import { useAlmacenBloqueado } from '../data/tareas';
 import { addEffect, Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Html, OrbitControls, SoftShadows } from '@react-three/drei';
 import { erpRowsOf, useErpStock } from '../data/erpStock';
@@ -736,11 +737,11 @@ function SitePin({ p, W, y }: { p: SceneProps; W: Warehouse; y: number }) {
   const mats = useMemo(() => (snap && (wh === 'CEN' || wh === 'LSB') ? new Set(erpRowsOf(snap, wh).map(r => r.material)).size : 0), [snap, wh]);
   // al entrar a un depósito el cartel se va enseguida (el detalle del predio cambia más tarde, ver LOD_IN)
   const inside = useStore(s => s.scope) !== 'ALL';
-  const pcts = useSitePcts(wh === 'CEN' ? 'CEN' : 'LSB'); if (inside || p.interior) return null;
+  const pcts = useSitePcts(wh === 'CEN' ? 'CEN' : 'LSB'); const locked = useAlmacenBloqueado()(wh === 'CEN' ? 'CEN' : 'LSB'); if (inside || p.interior) return null;
   let units = 0; if (!snap) for (const b of p.ds.balances) if (b.warehouseId === wh && b.qty > 0) units += b.qty;
   const name = wh === 'CEN' ? 'Central' : 'Luque-Sanber';
   return <CrispHtml avoid foot position={[0, y, 0]} zIndexRange={[40, 0]}>
-    <MapTag id={wh} name={name} icon={<WarehouseIcon strokeWidth={1.6} />} demo={!snap} pcts={snap ? pcts : null} onClick={() => p.onSelect('site:' + wh)} action="Entrar al almacén"
+    <MapTag id={wh} name={name} locked={locked} icon={<WarehouseIcon strokeWidth={1.6} />} demo={!snap} pcts={snap ? pcts : null} onClick={() => p.onSelect('site:' + wh)} action="Entrar al almacén"
       value={snap ? mats : units} unit={snap ? 'materiales' : 'unidades'} />
   </CrispHtml>;
 }

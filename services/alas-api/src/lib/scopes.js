@@ -12,7 +12,8 @@ import { cachedScopes } from './auth-cache.js'
 export const SCOPES = {
   'calendario-almacenes': {
     module: 'calendario',
-    label: 'Almacenes del Calendario de tareas',
+    // También decide a qué almacenes puede entrar en el mapa de Waretrack (apps/waretrack/src/data/tareas.ts).
+    label: 'Almacenes (Calendario de tareas y mapa de Waretrack)',
     values: ['Depósito Central', 'Fábrica', 'Depósito Luque Sanber'],
   },
 }

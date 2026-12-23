@@ -8,7 +8,7 @@
  * Sin ubicación (pedido del usuario: no se maneja). Al entrar a un depósito se abre sola tras el zoom; X / Esc / clic
  * afuera / Mapa vuelven al mapa general. "Otros almacenes": todos los códigos fuera del mapa, con selector por código. */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, FileSpreadsheet, Search, X } from 'lucide-react';
+import { ArrowLeft, Boxes, CalendarDays, FileSpreadsheet, Search, X } from 'lucide-react';
 import { ERP_SITES, erpCodes, erpLevels, erpRowsOf, erpSummary, levelKey, normalize, sapStatus, useErpStock, type ErpView, type StockRow } from '../data/erpStock';
 import { ROT_LABEL, rotIndex, rotSummary, useRotation, type Rot } from '../data/rotation';
 import { useStore } from '../data/store';
@@ -20,6 +20,12 @@ import { Count, sheetIn, sheetOut, useSlidePill } from '../ui/motion';
 import { pageList, type SheetCtl } from './StockSheet';
 import { useSceneCover } from '../scene/sim';
 import { eqDays, pct, rotShares, salesOf, useOverview } from '../ui/overview';
+import { TareasPanel } from './TareasPanel';
+
+/** Vista del modal del almacén: la primera vez Tareas; después, la última usada (pedido del usuario, 23 dic 2026). */
+type Vista = 'tareas' | 'stock';
+const VISTA_KEY = 'waretrack-alas:vista-almacen';
+const leerVista = (): Vista => { try { return localStorage.getItem(VISTA_KEY) === 'stock' ? 'stock' : 'tareas'; } catch { return 'tareas'; } };
 
 const PER = 25;
 const qty = (v: number | null) => (v === null ? '—' : v.toLocaleString('es-PY', { maximumFractionDigits: 3 }));
@@ -30,10 +36,14 @@ const perDays = (daily: number, d: number) => { const v = Math.round(daily * d);
 const GRP = 'px-3 pb-0 pt-3 text-center';
 const SUB = 'px-3 pb-3 pt-1.5';
 
-export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
+export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy, tareas }: {
   site: ErpView; name: string; ctl: React.MutableRefObject<SheetCtl | null>; onClose: () => void; onMap: () => void;
   /** sin planilla: abrir el stock que ya tiene el sistema (si el almacén lo tiene) */ onLegacy?: () => void;
+  /** almacén del Calendario de tareas (p. ej. "Depósito Central") si el usuario puede ver sus tareas; sin él, solo stock */ tareas?: string | null;
 }) {
+  const [pref, setPref] = useState<Vista>(leerVista);
+  const vista: Vista = tareas ? pref : 'stock';
+  const elegir = (v: Vista) => { setPref(v); try { localStorage.setItem(VISTA_KEY, v); } catch { /* sin almacenamiento: queda en esta vez */ } };
   const other = site === 'OTROS'; const code = other ? 'OTROS' : ERP_SITES[site].code;
   const snap = useErpStock(s => s.snap); const ready = useErpStock(s => s.ready); const error = useErpStock(s => s.error);
   const rotSnap = useRotation(s => s.snap); const rotErr = useRotation(s => s.error);
@@ -96,19 +106,24 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
 
   return <>
     <div ref={veil} onClick={onClose} className="absolute inset-0 z-30 bg-[radial-gradient(120%_90%_at_50%_45%,rgba(6,47,68,.14),rgba(6,47,68,.42))]" style={{ visibility: 'hidden' }} />
-    <div ref={card} role="dialog" aria-modal="true" aria-label={other ? 'Stock de otros almacenes' : `Stock en ${name}`} className="absolute left-1/2 top-[90px] bottom-5 z-40 flex w-[min(1400px,calc(100%-40px))] -translate-x-1/2 flex-col overflow-hidden rounded-[22px] bg-white shadow-[0_40px_90px_-30px_rgba(6,47,68,.55)] ring-1 ring-ink-200 max-sm:w-[calc(100%-16px)] max-sm:top-[86px] max-sm:bottom-2" style={{ visibility: 'hidden' }}>
+    <div ref={card} role="dialog" aria-modal="true" aria-label={other ? 'Stock de otros almacenes' : `${vista === 'tareas' ? 'Tareas' : 'Stock'} en ${name}`} className="absolute left-1/2 top-[90px] bottom-5 z-40 flex w-[min(1400px,calc(100%-40px))] -translate-x-1/2 flex-col overflow-hidden rounded-[22px] bg-white shadow-[0_40px_90px_-30px_rgba(6,47,68,.55)] ring-1 ring-ink-200 max-sm:w-[calc(100%-16px)] max-sm:top-[86px] max-sm:bottom-2" style={{ visibility: 'hidden' }}>
       {/* cabecera blanca con la letra de la marca (pedido del usuario, 10 dic 2026): sin franja azul ni línea del archivo */}
       <div className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-3 border-b border-ink-100 bg-gradient-to-b from-[#F6F9FC] to-white px-5 py-3.5 max-md:grid-cols-[auto_1fr_auto]">
         <div data-in className="justify-self-start"><button onClick={onMap} title="Volver al mapa" className={`group ${ghost}`}><ArrowLeft size={16} className="transition group-hover:-translate-x-0.5" />Mapa</button></div>
-        <div data-in className="min-w-0 text-center">
+        {tareas ? <div data-in className="flex min-w-0 flex-col items-center gap-2">
+          <div className="max-w-full truncate text-[28px] font-light leading-tight tracking-[-0.01em] text-brand-700/85 max-sm:text-[20px]">{name}</div>
+          <VistaToggle v={vista} set={elegir} />
+        </div> : <div data-in className="min-w-0 text-center">
           <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-brand-700/70">Stock{other ? ' · fuera del mapa' : ''}</div>
           <div className="truncate text-[30px] font-light leading-tight tracking-[-0.01em] text-brand-700/85 max-sm:text-[20px]">{name}</div>
           {!snap && <div className="text-[11.5px] text-ink-400">{ready ? 'Sin planilla cargada' : 'Buscando la última planilla…'}</div>}
-        </div>
+        </div>}
         <div data-in className="flex items-center gap-2 justify-self-end">
           <button onClick={onClose} aria-label="Cerrar" title="Cerrar (Esc)" className="grid h-9 w-9 place-items-center rounded-[12px] text-ink-500 bg-white ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)] transition hover:text-brand-700 hover:ring-brand-300 active:scale-95"><X size={17} /></button>
         </div>
       </div>
+      {vista === 'tareas' && tareas ? <div key="tareas" className="wt-swap flex min-h-0 flex-1 flex-col" style={{ ['--sx' as string]: '-28px' }}><TareasPanel deposito={tareas} conSector={site === 'FAB'} /></div>
+      : <div key="stock" className="wt-swap flex min-h-0 flex-1 flex-col" style={{ ['--sx' as string]: tareas ? '28px' : '0px' }}>
       {(error || rotErr) && <div role="alert" className="mx-6 mt-3 rounded-xl bg-red-50 px-3 py-2 text-[12px] font-semibold text-red-700 ring-1 ring-red-200">{error || rotErr}</div>}
 
       {!snap || !rows.length ? (
@@ -208,12 +223,24 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy }: {
           <span>Mostrando <b className="text-ink-800">{list.length ? pg * PER + 1 : 0}–{Math.min(list.length, pg * PER + PER)}</b> de <b className="text-ink-800">{n0(list.length)}</b> {rf === 'QUIEBRE' ? 'materiales sin stock' : 'filas'}{unitTotal && <> · libre utilización en {unitTotal.unit}: <b className="text-ink-800">{qty(unitTotal.free)}</b></>}</span>
         </div>
       </>}
+      </div>}
     </div>
   </>;
 }
 
+/** [Tareas | Stock] arriba del modal, con la píldora deslizante de los filtros. */
+function VistaToggle({ v, set }: { v: Vista; set: (v: Vista) => void }) {
+  const ref = useSlidePill(v);
+  const opt = (id: Vista, label: string, Icon: typeof Boxes) => <button role="tab" aria-selected={v === id} data-active={v === id} onClick={() => set(id)}
+    className={`relative flex h-8 items-center gap-1.5 rounded-[9px] px-3.5 text-[12.5px] font-extrabold transition-colors ${v === id ? 'text-white' : 'text-ink-600 hover:text-brand-700'}`}><Icon size={14} />{label}</button>;
+  return <div ref={ref as React.RefObject<HTMLDivElement>} role="tablist" aria-label="Ver tareas o stock" className="relative flex items-center gap-0.5 rounded-[12px] bg-white p-1 ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)]">
+    <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-[9px] bg-brand-600 shadow-[0_6px_16px_rgba(13,91,131,.28)]" />
+    {opt('tareas', 'Tareas', CalendarDays)}{opt('stock', 'Stock', Boxes)}
+  </div>;
+}
+
 /** Segmento con píldora azul deslizante (se monta cuando hay filas, así la píldora se ubica). */
-function Segment({ opts, v, set }: { opts: { id: string; label: string; n?: number; sub?: string; dot?: string; sep?: boolean; tip?: string }[]; v: string; set: (v: string) => void }) {
+export function Segment({ opts, v, set }: { opts: { id: string; label: string; n?: number; sub?: string; dot?: string; sep?: boolean; tip?: string }[]; v: string; set: (v: string) => void }) {
   const ref = useSlidePill(v);
   return <div ref={ref as React.RefObject<HTMLDivElement>} className="relative flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-0.5 [scrollbar-width:none] max-md:basis-full">
     <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-[10px] bg-brand-600 shadow-[0_6px_16px_rgba(13,91,131,.28)]" />

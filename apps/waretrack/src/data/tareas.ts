@@ -4,7 +4,8 @@
  * usuario tiene permiso sobre los dos módulos y solo de los almacenes que el admin le habilitó.
  *  - Abierto desde el launcher: tareas reales.
  *  - Desarrollo y HTML suelto (sin alas-client.js): tareas de demostración, inventadas y marcadas como tales. */
-import type { ErpSite } from './erpStock';
+import { create } from 'zustand';
+import { normalize, type ErpSite } from './erpStock';
 
 export type EstadoTarea = 'Pendiente' | 'En curso' | 'Hecho';
 export const ESTADOS: EstadoTarea[] = ['Pendiente', 'En curso', 'Hecho'];
@@ -30,6 +31,23 @@ export const DEPOSITO_DE: Record<ErpSite, string> = {
   LSB: 'Depósito Luque Sanber',
   FAB: 'Fábrica',
 };
+
+/** Sectores de Fábrica, los mismos del Calendario de tareas (apps/inventario/src/features/calendario/types.ts). */
+export const SECTORES_FABRICA = ['Depósito', 'Fábrica', 'Metalúrgica', 'Reclamos', 'Trabajo nocturno', 'Notas'] as const;
+export const SIN_SECTOR = '__sin__';
+
+export interface FiltrosTareas { q: string; estado: 'ALL' | EstadoTarea; responsable: string; sector: string }
+export const SIN_FILTROS: FiltrosTareas = { q: '', estado: 'ALL', responsable: 'ALL', sector: 'ALL' };
+/** Mismos filtros que el Calendario: búsqueda (título, responsable o anotación), estado, responsable y sector de Fábrica.
+ *  `sinEstado` deja afuera el filtro de estado (para contar cuántas hay de cada uno con los demás filtros). */
+export function filtrarTareas(rows: Tarea[], f: FiltrosTareas, sinEstado = false): Tarea[] {
+  const t = normalize(f.q);
+  return rows.filter(x =>
+    (sinEstado || f.estado === 'ALL' || x.estado === f.estado)
+    && (f.responsable === 'ALL' || (x.responsable ?? '') === f.responsable)
+    && (f.sector === 'ALL' || (f.sector === SIN_SECTOR ? !x.sector : x.sector === f.sector))
+    && (!t || normalize(`${x.titulo} ${x.responsable ?? ''} ${x.descripcion ?? ''}`).includes(t)));
+}
 
 /** demo = no hay plataforma (desarrollo, HTML suelto); sin-permiso = el usuario no tiene el Calendario de tareas. */
 export type OrigenTareas = 'plataforma' | 'demo';
@@ -133,6 +151,27 @@ export async function misAlmacenes(): Promise<string[]> {
     return todos.filter(d => p.includes(d));
   } catch { return todos; }
 }
+
+/** Almacenes con tareas para este usuario (null = todavía no se sabe). Vacío = no tiene el Calendario de tareas:
+ *  el modal del almacén muestra solo el stock, como antes. */
+let accesoPedido = false;
+export const useTareasAcceso = create<{ almacenes: string[] | null; init: () => void }>(set => ({
+  almacenes: null,
+  init: () => { if (accesoPedido) return; accesoPedido = true; misAlmacenes().then(almacenes => set({ almacenes })); },
+}));
+
+/** ¿Puede entrar a este almacén del mapa? (pedido del usuario, 23 dic 2026: con acceso solo a Fábrica ve todo el mapa
+ *  pero entra solo a Fábrica). Lo decide el mismo permiso del Panel Admin que el Calendario de tareas.
+ *  Sin restricción (los tres), sin saberlo todavía (null) o sin Calendario de tareas ([]): entra a todos.
+ *  "Otros almacenes" (fuera del mapa) queda solo para quien no tiene restricción. */
+export function almacenBloqueado(almacenes: string[] | null, site: ErpSite | 'OTROS'): boolean {
+  if (!almacenes || !almacenes.length || almacenes.length >= Object.keys(DEPOSITO_DE).length) return false;
+  return site === 'OTROS' || !almacenes.includes(DEPOSITO_DE[site]);
+}
+export const useAlmacenBloqueado = () => {
+  const a = useTareasAcceso(s => s.almacenes);
+  return (site: ErpSite | 'OTROS') => almacenBloqueado(a, site);
+};
 
 /** Contador de cambios de la tabla: si cambia, alguien cargó o editó una tarea. null = no se pudo leer. */
 export async function versionTareas(): Promise<number | null> {

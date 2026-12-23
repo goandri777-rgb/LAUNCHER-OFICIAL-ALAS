@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { demoTareas, listTareas, misAlmacenes, ordenar, semanaDe, sumarDias, versionTareas, type Tarea } from './tareas';
+import { SIN_FILTROS, SIN_SECTOR, almacenBloqueado, demoTareas, filtrarTareas, listTareas, misAlmacenes, ordenar, semanaDe, sumarDias, versionTareas, type Tarea } from './tareas';
 
 type Api = (path: string, options?: { method?: string; body?: any }) => Promise<{ status: number; ok: boolean; data: any }>;
 const g = globalThis as any;
@@ -84,5 +84,37 @@ describe('con la plataforma', () => {
       : { status: 200, ok: true, data: { ok: true, data: { version: 4 } } });
     expect(await misAlmacenes()).toEqual(['Fábrica']);
     expect(await versionTareas()).toBe(4);
+  });
+});
+
+describe('filtros como en el Calendario', () => {
+  const t = (id: number, x: Partial<Tarea>) => ({ id, titulo: 'T' + id, descripcion: null, fecha: '2026-12-21', hora: null, responsable: null, deposito: 'Fábrica', estado: 'Pendiente', ...x }) as Tarea;
+  const rows = [t(1, { titulo: 'Recepción', responsable: 'Ana', sector: 'Metalúrgica' }), t(2, { estado: 'Hecho', responsable: 'Beto', descripcion: 'revisar camión' }), t(3, { estado: 'En curso', sector: null })];
+  it('búsqueda sin tildes en título, responsable y anotación', () => {
+    expect(filtrarTareas(rows, { ...SIN_FILTROS, q: 'recepcion' }).map(x => x.id)).toEqual([1]);
+    expect(filtrarTareas(rows, { ...SIN_FILTROS, q: 'CAMION' }).map(x => x.id)).toEqual([2]);
+    expect(filtrarTareas(rows, { ...SIN_FILTROS, q: 'beto' }).map(x => x.id)).toEqual([2]);
+  });
+  it('estado, responsable y sector (con "sin sector")', () => {
+    expect(filtrarTareas(rows, { ...SIN_FILTROS, estado: 'Hecho' }).map(x => x.id)).toEqual([2]);
+    expect(filtrarTareas(rows, { ...SIN_FILTROS, estado: 'Hecho' }, true).length).toBe(3);
+    expect(filtrarTareas(rows, { ...SIN_FILTROS, responsable: 'Ana' }).map(x => x.id)).toEqual([1]);
+    expect(filtrarTareas(rows, { ...SIN_FILTROS, sector: 'Metalúrgica' }).map(x => x.id)).toEqual([1]);
+    expect(filtrarTareas(rows, { ...SIN_FILTROS, sector: SIN_SECTOR }).map(x => x.id)).toEqual([2, 3]);
+  });
+});
+
+describe('almacenes bloqueados en el mapa', () => {
+  it('con solo Fábrica: entra a Fábrica y no a los demás ni a "otros almacenes"', () => {
+    const a = ['Fábrica'];
+    expect(almacenBloqueado(a, 'FAB')).toBe(false);
+    expect(almacenBloqueado(a, 'CEN')).toBe(true);
+    expect(almacenBloqueado(a, 'LSB')).toBe(true);
+    expect(almacenBloqueado(a, 'OTROS')).toBe(true);
+  });
+  it('sin restricción, sin saberlo todavía o sin Calendario de tareas: entra a todos', () => {
+    for (const a of [['Depósito Central', 'Fábrica', 'Depósito Luque Sanber'], null, []]) {
+      expect(['CEN', 'LSB', 'FAB', 'OTROS'].some(s => almacenBloqueado(a, s as 'CEN'))).toBe(false);
+    }
   });
 });

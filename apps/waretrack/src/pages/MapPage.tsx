@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { StockSheet, type SheetCtl } from './StockSheet';
 import { ErpStockSheet } from './ErpStockSheet';
+import { DEPOSITO_DE, almacenBloqueado, useTareasAcceso } from '../data/tareas';
 import { afterBoot } from '../ui/boot';
 import { TransferSheet } from './TransferSheet';
 import { ERP_SITES, erpCodes, erpRowsOf, erpSummary, siteOfCode, useErpStock, type ErpSite, type ErpView } from '../data/erpStock';
@@ -85,6 +86,14 @@ export function whOf(ds: Dataset, k: string): WarehouseId | null {
 const simOf = (ds: Dataset, t: TruckT) => truckSim(t, ds);
 /** Abre el panel de stock del depósito (desde el panel lateral, ya dentro del depósito en 3D). */
 const OpenStock = createContext<(site: ErpSite) => void>(() => {});
+
+const NOMBRE_SITIO: Record<ErpView, string> = { CEN: 'Depósito Central', LSB: 'Luque-Sanber', FAB: 'Fábrica', OTROS: 'Otros almacenes' };
+/** true (y avisa) si el usuario no tiene habilitado ese almacén. Se ve en el mapa; no se entra. */
+function sinAcceso(site: ErpView): boolean {
+  if (!almacenBloqueado(useTareasAcceso.getState().almacenes, site)) return false;
+  useStore.getState().notify(`No tenés acceso a ${NOMBRE_SITIO[site]}. Si lo necesitás, pedile al administrador que te lo habilite.`, 'err');
+  return true;
+}
 /** Momento del vuelo de la cámara (1,6 s) en que vuelve el panel lateral del depósito: cuando ya casi llegó y está frenando.
  *  El stock ya no se abre solo (pedido del usuario, 10 dic 2026): primero la vista cercana del depósito y "Ver stock" lo abre. */
 const SHEET_AT = 1050;
@@ -113,6 +122,8 @@ export function MapPage({ active = true }: { active?: boolean }) {
   // estable: la escena 3D está en memo y no debe volver a dibujarse por cada render de la página
   const onSelect = useCallback((k: string | null) => {
     if (!k) return set({ mapSel: null });
+    // almacén no habilitado para el usuario: se ve en el mapa pero no se entra (avisa y no hace el acercamiento)
+    if (k.startsWith('site:') || k.startsWith('fab:')) { const site = (k.startsWith('fab:') ? 'FAB' : k.slice(5)) as ErpSite; if (sinAcceso(site)) return; }
     if (k.startsWith('site:')) { const wh = k.slice(5) as WarehouseId; if (useStore.getState().scope !== wh) return set({ scope: wh, mapSel: null }); }
     set({ mapSel: k });
   }, [set]);
@@ -139,7 +150,13 @@ export function MapPage({ active = true }: { active?: boolean }) {
   useEffect(() => { if (scrolled.current) { scrolled.current = false; side.current?.scrollTo({ top: 0 }); } }, [panelKey]);
   // panel de stock: lo abre "Ver stock" (stock ERP del almacén; sin planilla, el del sistema si lo pide). Cerrarlo deja la
   // vista del depósito; "Mapa" vuelve a la vista general mientras la cámara se aleja
-  const [sheet, setSheet] = useState<{ site: ErpView; legacy?: boolean } | null>(null);
+  const [sheet, setSheetRaw] = useState<{ site: ErpView; legacy?: boolean } | null>(null);
+  // toda apertura de la tabla de un almacén pasa por acá: la de uno no habilitado no se abre
+  const setSheet = useCallback((v: { site: ErpView; legacy?: boolean } | null) => { if (v && sinAcceso(v.site)) return; setSheetRaw(v); }, []);
+  const almacenes = useTareasAcceso(s => s.almacenes);
+  useEffect(() => useTareasAcceso.getState().init(), []);
+  // si algo deja la vista dentro de un depósito no habilitado (p. ej. desde otra pestaña), vuelve a la general
+  useEffect(() => { if (scope !== 'ALL' && almacenBloqueado(almacenes, scope as ErpSite)) set({ scope: 'ALL', mapSel: null }); }, [scope, almacenes, set]);
   /** tabla de traslados sugeridos abierta (horizonte y ruta elegidos) */ const [trf, setTrf] = useState<{ hz: number; route: string | null } | null>(null);
   useEffect(() => useErpStock.getState().init(), []);
   // "Otros almacenes" se pide desde la barra de arriba (Shell): el mapa lo abre cuando está activo
@@ -197,7 +214,7 @@ export function MapPage({ active = true }: { active?: boolean }) {
       {trf && <TransferSheet initial={trf.hz} route={trf.route} onClose={() => setTrf(null)} />}
       {sheet && (sheet.legacy && (sheet.site === 'CEN' || sheet.site === 'LSB')
         ? <StockSheet key={'old' + sheet.site} wh={sheet.site} ctl={sheetCtl} onBack={closeAny} onMap={backToMap} />
-        : <ErpStockSheet key={sheet.site} site={sheet.site} name={sheet.site === 'OTROS' ? 'Otros almacenes' : sheet.site === 'FAB' ? ERP_SITES.FAB.name : whName(sheet.site)} ctl={sheetCtl} onClose={closeAny} onMap={backToMap}
+        : <ErpStockSheet key={sheet.site} site={sheet.site} tareas={sheet.site !== 'OTROS' && almacenes?.includes(DEPOSITO_DE[sheet.site]) ? DEPOSITO_DE[sheet.site] : null} name={sheet.site === 'OTROS' ? 'Otros almacenes' : sheet.site === 'FAB' ? ERP_SITES.FAB.name : whName(sheet.site)} ctl={sheetCtl} onClose={closeAny} onMap={backToMap}
             onLegacy={(sheet.site === 'CEN' || sheet.site === 'LSB') && ds.balances.some(b => b.warehouseId === sheet.site) ? () => setSheet({ site: sheet.site, legacy: true }) : undefined} />)}
     </div>
   );
