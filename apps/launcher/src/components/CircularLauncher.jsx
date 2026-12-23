@@ -413,7 +413,7 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
     <div
       ref={rootRef}
       className={`alas-wheel select-none${editMode ? ' is-editing' : ''}`}
-      style={{ width: SIZE, height: SIZE, transform: `translate(-50%, -50%) scale(${ajuste})` }}
+      style={{ width: SIZE, height: SIZE, transform: `translate(-50%, -50%) scale(${ajuste})`, '--wheel-k': ajuste }}
       onPointerMove={editMode ? handleEditDragMove : undefined}
       onPointerUp={editMode ? handleEditDragEnd : undefined}
       onPointerCancel={editMode ? handleEditDragEnd : undefined}

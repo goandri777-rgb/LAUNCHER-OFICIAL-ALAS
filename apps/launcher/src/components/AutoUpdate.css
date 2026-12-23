@@ -42,7 +42,7 @@
 
 .au-tag {
   display: inline-flex; align-items: center; gap: 6px;
-  font-size: 10px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #7dd3fc;
+  font-size: 11px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #7dd3fc;
 }
 .au-tag-dot { width: 6px; height: 6px; border-radius: 50%; background: #34d399; box-shadow: 0 0 0 3px rgba(52,211,153,0.2); }
 .au-title { margin: 2px 0 0; font-size: 14px; font-weight: 700; letter-spacing: -0.01em; color: #fff; }
@@ -100,7 +100,7 @@
   position: absolute; inset: 0; display: grid; place-items: center;
   font-family: "Sora", system-ui, sans-serif; font-weight: 800; font-size: 38px; letter-spacing: -0.04em; color: #0f172a;
 }
-.au-ring-num small { display: block; margin-top: -6px; font-family: "Inter", sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #64748b; }
+.au-ring-num small { display: block; margin-top: -6px; font-family: "Inter", sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #64748b; }
 .au-card-title {
   margin: 20px 0 0; font-family: "Sora", system-ui, sans-serif; font-weight: 800; font-size: 22px; letter-spacing: -0.03em; color: #0f172a;
 }

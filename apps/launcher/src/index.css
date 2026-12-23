@@ -884,7 +884,10 @@ body::before {
   overflow: hidden;
   color: #fff;
   font-family: 'Inter', system-ui, sans-serif;
-  font-size: var(--seg-label, 14px);
+  /* La rueda entera se achica con la ventana (scale = --wheel-k): la letra lo
+     compensa para que se lea a 12 px como mínimo. Hasta 0.75 compensa entero;
+     más chica, la rueda ya no tiene lugar y se achica todo junto. */
+  font-size: max(var(--seg-label, 14px), calc(12px / max(var(--wheel-k, 1), 0.75)));
   font-weight: 600;
   line-height: 1.22;
   letter-spacing: -0.005em;
@@ -924,13 +927,13 @@ body::before {
   padding: 2px 8px;
   color: #0B5F8D;
   font-family: 'Inter', system-ui, sans-serif;
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: calc(11px / max(var(--wheel-k, 1), 0.75));
+  font-weight: 700;
+  letter-spacing: 0;
   background: rgba(11,95,141,0.07);
   border: 1px solid rgba(11,95,141,0.16);
   border-radius: 999px;
+  white-space: nowrap;
 }
 
 .alas-wheel-seg.is-blocked .alas-wheel-seg-chip {
@@ -1087,7 +1090,7 @@ body::before {
   margin: 0;
   color: #64748b;
   font-family: 'Sora', system-ui, sans-serif;
-  font-size: 11px;
+  font-size: calc(11px / max(var(--wheel-k, 1), 0.75));
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: 0.16em;
@@ -1100,7 +1103,7 @@ body::before {
 .alas-wheel-hub-sub {
   margin: 2px 0 0;
   color: #64748b;
-  font-size: 10.5px;
+  font-size: calc(11px / max(var(--wheel-k, 1), 0.75));
 }
 
 .alas-wheel-hub-spinner {
@@ -1193,11 +1196,10 @@ body::before {
   min-height: 52px;
   color: #0b3f6b;
   font-family: 'Inter', sans-serif;
-  font-size: 12.5px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -0.005em;
   text-decoration: none;
-  text-transform: uppercase;
   cursor: pointer;
   background: linear-gradient(180deg, rgba(255,255,255,0.94), rgba(238,246,252,0.8));
   border: 1px solid rgba(255,255,255,0.95);
@@ -1313,10 +1315,9 @@ body::before {
   align-items: center;
   gap: 10px;
   color: #0b3f6b;
-  font-size: 13.5px;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .side-panel-projects > header > span > svg {
@@ -1545,7 +1546,7 @@ body::before {
   margin-top: 6px;
   padding: 3px 10px 3px 8px;
   color: #0b3f6b;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1606,7 +1607,7 @@ body::before {
 .side-panel-status-options button {
   padding: 4px 9px;
   color: #4a6980;
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 800;
   text-transform: uppercase;
   cursor: pointer;
@@ -1646,9 +1647,8 @@ body::before {
   justify-content: center;
   gap: 6px;
   color: #0b3f6b;
-  font-size: 10.5px;
-  font-weight: 800;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 700;
   cursor: pointer;
   background: rgba(11,95,141,0.07);
   border: 1px solid rgba(11,95,141,0.12);
@@ -1678,10 +1678,9 @@ body::before {
   justify-content: center;
   gap: 9px;
   color: #fff;
-  font-size: 12.5px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.005em;
   cursor: pointer;
   background: linear-gradient(180deg, #1272a8, #0B5F8D 58%, #0a5482);
   border: 1px solid rgba(255,255,255,0.35);
@@ -1775,7 +1774,7 @@ body::before {
   gap: 7px;
   margin-top: 6px;
   color: #4a6980;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -1845,7 +1844,7 @@ body::before {
 .mobile-hub-brand span {
   color: #0B5F8D;
   font-family: 'Sora', sans-serif;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.18em;
   text-transform: uppercase;
@@ -1955,13 +1954,13 @@ body::before {
 .mobile-hub-card-chip {
   padding: 2px 8px;
   color: #0B5F8D;
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0;
   background: rgba(11,95,141,0.07);
   border: 1px solid rgba(11,95,141,0.16);
   border-radius: 999px;
+  white-space: nowrap;
 }
 
 .mobile-hub-card.is-blocked .mobile-hub-card-chip {
@@ -2106,7 +2105,7 @@ body::before {
   gap: 16px;
   padding: 9px 14px;
   color: #94a3b8;
-  font-size: 9px;
+  font-size: 11px;
   background: #f8fafc;
   border-top: 1px solid #eef2f6;
 }
@@ -2120,7 +2119,7 @@ body::before {
 .command-palette kbd {
   padding: 2px 4px;
   color: #64748b;
-  font-size: 8px;
+  font-size: 11px;
   background: #fff;
   border: 1px solid #dbe3ea;
   border-radius: 4px;
@@ -2902,7 +2901,7 @@ body.launcher-workspace-reordering {
   position: relative;
   margin-top: 2px;
   color: var(--alas-tip-sub);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 500;
   line-height: 1.35;
   text-wrap: balance;
