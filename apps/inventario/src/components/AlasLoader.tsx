@@ -68,12 +68,14 @@ export function AlasRingInline({ label = 'Cargando' }: { label?: string }) {
     <div className="alas-loader is-inline" role="status" aria-label={label}>
       <div className="alas-loader-stage">
         <div className="alas-loader-ring" aria-hidden="true">
-          <svg viewBox="0 0 136 136">
-            <circle className="alas-loader-track" cx="68" cy="68" r="62" />
+          <span className="alas-loader-halo" />
+          <svg viewBox="0 0 184 184">
+            <circle className="alas-loader-track" cx="92" cy="92" r="77" pathLength={100} transform="rotate(-90 92 92)" />
           </svg>
           <span className="alas-loader-arc"><span className="alas-loader-comet" /><span className="alas-loader-head" /></span>
           <div className="alas-loader-hub">
             <img src={publicUrl('logo-icon-256.png')} alt="" draggable={false} />
+            <span className="alas-loader-shine"><i /></span>
           </div>
         </div>
       </div>

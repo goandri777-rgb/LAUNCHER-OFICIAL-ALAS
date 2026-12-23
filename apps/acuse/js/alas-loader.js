@@ -3,7 +3,8 @@
  *
  * Es el mismo loader que el launcher muestra en la pestaña mientras abre el
  * módulo (ModuleLoader en apps/launcher/src/pages/Launcher.jsx): mismo hub con
- * el logo, misma pista y estela, mismos textos y tiempos. Necesita alas-loader.css.
+ * el logo, misma pista y estela, mismos textos y tiempos; es el loader de inicio
+ * del launcher a escala. Necesita alas-loader.css.
  *
  * Relevo launcher → módulo sin salto:
  *  - La estela gira con el reloj de pared (Date.now()), igual que en el launcher:
@@ -53,7 +54,7 @@
     '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>'
 
   var el = null
-  var stage, ring, svg, hub, titleEl, msgEl, btnEl
+  var stage, ring, hub, titleEl, msgEl, btnEl
   var state = 'hidden' // shown | leaving | hidden
   var firstShow = true
   var isError = false
@@ -98,7 +99,8 @@
     el.innerHTML =
       '<div class="alas-loader-stage">' +
         '<div class="alas-loader-ring" aria-hidden="true">' +
-          '<svg viewBox="0 0 136 136"><circle class="alas-loader-track" cx="68" cy="68" r="62"/>' + ARC + '</svg>' +
+          '<span class="alas-loader-halo"></span>' +
+          '<svg viewBox="0 0 184 184"><circle class="alas-loader-track" cx="92" cy="92" r="77" pathLength="100" transform="rotate(-90 92 92)"/></svg>' +
           '<div class="alas-loader-hub"></div>' +
         '</div>' +
         '<strong class="alas-loader-title"></strong>' +
@@ -106,8 +108,7 @@
       '</div>'
     stage = el.firstChild
     ring = stage.firstChild
-    svg = ring.firstChild
-    hub = ring.lastChild
+    hub = ring.querySelector('.alas-loader-hub')
     titleEl = stage.childNodes[1]
     msgEl = stage.childNodes[2]
     setHub(false)
@@ -125,14 +126,16 @@
       var arc = ring.querySelector('.alas-loader-arc')
       if (arc) ring.removeChild(arc)
     } else {
-      hub.innerHTML = '<img alt="" draggable="false">'
+      hub.innerHTML = '<img alt="" draggable="false"><span class="alas-loader-shine"><i></i></span>'
       hub.firstChild.src = LOGO
       if (!ring.querySelector('.alas-loader-arc')) hub.insertAdjacentHTML('beforebegin', ARC)
     }
   }
 
-  // Fase del arco atada al reloj de pared: igual en el launcher y en el módulo.
-  function syncRing () {
+  // Fase de la estela y del destello atada al reloj de pared: igual en el
+  // launcher y en el módulo. Las entradas (una sola vez) no se tocan, salvo con
+  // finishIntro (la pestaña volvió a verse): ahí se dan por terminadas.
+  function syncRing (finishIntro) {
     if (!ring || typeof ring.getAnimations !== 'function') return
     var perf = global.performance
     // Se fija el inicio en la línea de tiempo del documento (misma base que
@@ -144,6 +147,10 @@
       var effect = anim.effect
       if (!effect || typeof effect.getTiming !== 'function') return
       var timing = effect.getComputedTiming ? effect.getComputedTiming() : effect.getTiming()
+      if (timing.iterations !== Infinity) {
+        if (finishIntro === true) { try { anim.finish() } catch (e) { /* ya terminó */ } }
+        return
+      }
       var duration = Number(timing.duration)
       if (!(duration > 0) || !isFinite(duration)) return
       var period = duration * (/alternate/.test(effect.getTiming().direction || '') ? 2 : 1)
@@ -227,6 +234,9 @@
     // Dentro del launcher, la primera vez queda quieto debajo del loader de la pestaña.
     var intro = !(firstShow && insideLauncher())
     firstShow = false
+    // Entrada del anillo (pista que se dibuja, estela que se enciende) por CSS.
+    if (intro && !reduced()) el.classList.add('is-intro')
+    else el.classList.remove('is-intro')
     if (intro && canAnimate(stage)) {
       stage.animate(
         [{ opacity: 0, transform: 'translateY(10px) scale(0.92)' }, { opacity: 1, transform: 'translateY(0) scale(1)' }],
@@ -334,7 +344,7 @@
     var msg = event.data
     if (event.source !== global.parent || !msg) return
     if (msg.type === 'alas-launcher:loader' && typeof msg.title === 'string') setTitle(msg.title)
-    else if (msg.type === 'alas-launcher:tab-activated' && state === 'shown') syncRing()
+    else if (msg.type === 'alas-launcher:tab-activated' && state === 'shown') syncRing(true)
   })
 
   // Si el módulo navega a otra página con el loader a la vista, la pestaña del

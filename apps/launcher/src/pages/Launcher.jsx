@@ -182,14 +182,21 @@ const LOADER_STAGE_VARIANTS = {
 // texto del módulo, hasta que este avisa que terminó (hidden) o falló (error):
 // ahí los dos salen juntos y no se ve el fondo del módulo a mitad de camino.
 
-// Fase del arco atada al reloj de pared (Date.now()). alas-loader.js hace lo
-// mismo dentro del módulo: los dos arcos giran a la par y el relevo no se ve.
-function syncRingClock(node) {
+// Fase de la estela y del destello atada al reloj de pared (Date.now()).
+// alas-loader.js hace lo mismo dentro del módulo: giran a la par y el relevo no
+// se ve. Las entradas (una sola vez) no se tocan; con finishIntro (la pestaña
+// volvió a verse y display:none las reinició) se dan por terminadas.
+function syncRingClock(node, finishIntro = false) {
   if (!node?.getAnimations) return
   const now = Date.now()
   for (const anim of node.getAnimations({ subtree: true })) {
     const effect = anim.effect
-    const duration = Number(effect?.getComputedTiming?.().duration)
+    const timing = effect?.getComputedTiming?.()
+    if (timing && timing.iterations !== Infinity) {
+      if (finishIntro) { try { anim.finish() } catch { /* ya terminó */ } }
+      continue
+    }
+    const duration = Number(timing?.duration)
     if (!(duration > 0) || !Number.isFinite(duration)) continue
     const period = duration * (/alternate/.test(effect.getTiming().direction || '') ? 2 : 1)
     try { anim.currentTime = now % period } catch { /* sin sincronizar */ }
@@ -199,6 +206,7 @@ function syncRingClock(node) {
 function ModuleLoader({ tab, visible, onRetry, reduceMotion }) {
   const [slow, setSlow] = useState(false)
   const ringRef = useRef(null)
+  const introRef = useRef(false)
   // Ids propios para los degradados de la onda (puede haber varios cargadores a la vez).
   const waveId = `-loader-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   const isError = tab.status === 'error'
@@ -207,7 +215,9 @@ function ModuleLoader({ tab, visible, onRetry, reduceMotion }) {
 
   // display:none (pestaña en segundo plano) reinicia las animaciones CSS.
   useLayoutEffect(() => {
-    if (visible) syncRingClock(ringRef.current)
+    if (!visible) return
+    syncRingClock(ringRef.current, introRef.current)
+    introRef.current = true
   }, [visible, isError])
 
   useEffect(() => {
@@ -248,8 +258,9 @@ function ModuleLoader({ tab, visible, onRetry, reduceMotion }) {
         {...still}
       >
         <div className="alas-ring-loader" aria-hidden="true" ref={ringRef}>
-          <svg viewBox="0 0 136 136">
-            <circle className="alas-ring-loader-track" cx="68" cy="68" r="62" />
+          <span className="alas-ring-loader-halo" />
+          <svg viewBox="0 0 184 184">
+            <circle className="alas-ring-loader-track" cx="92" cy="92" r="77" pathLength="100" transform="rotate(-90 92 92)" />
           </svg>
           {!isError && (
             <span className="alas-ring-loader-arc"><span className="alas-ring-loader-comet" /><span className="alas-ring-loader-head" /></span>
@@ -257,7 +268,7 @@ function ModuleLoader({ tab, visible, onRetry, reduceMotion }) {
           <div className="alas-ring-loader-hub">
             {isError
               ? <AlertCircle className="alas-ring-loader-alert" />
-              : <img src="/logo-icon-256.png" alt="" draggable="false" />}
+              : <><img src="/logo-icon-256.png" alt="" draggable="false" /><span className="alas-ring-loader-shine"><i /></span></>}
           </div>
         </div>
         <strong>{tab.title}</strong>
