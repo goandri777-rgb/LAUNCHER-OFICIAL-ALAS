@@ -78,7 +78,7 @@ let logoImg: HTMLImageElement | null = null; const logoWaiters: (() => void)[] =
 function loadLogo(cb: () => void) {
   if (logoImg?.complete && logoImg.naturalWidth) return cb();
   logoWaiters.push(cb); if (logoImg) return;
-  logoImg = new Image(); logoImg.src = '/logo-alas.png'; logoImg.onload = () => logoWaiters.splice(0).forEach(f => f());
+  logoImg = new Image(); logoImg.src = `${import.meta.env.BASE_URL}logo-alas.png`; logoImg.onload = () => logoWaiters.splice(0).forEach(f => f());
 }
 /** Paneles del furgón: blanco liso. */
 function trailerBase(g: CanvasRenderingContext2D, W: number, H: number) {

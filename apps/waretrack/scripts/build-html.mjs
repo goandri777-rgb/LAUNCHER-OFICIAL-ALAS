@@ -15,7 +15,7 @@ const logo = uri('logo-alas.png', 'image/png');
 const glb = Object.fromEntries(readdirSync(pub('models/polyfork')).filter(f => f.endsWith('.glb')).map(f => [f.slice(0, -4), uri(`models/polyfork/${f}`, 'model/gltf-binary')]));
 const inlineAssets = { name: 'wt-inline-assets', enforce: 'pre', transform(code, id) {
   if (id.endsWith('/scene/polyfork.tsx')) return { code: swap(code, '`${import.meta.env.BASE_URL}models/polyfork/${name}.glb`', `(${JSON.stringify(glb)} as Record<string, string>)[name]`, 'la ruta de los modelos'), map: null };
-  if (id.endsWith('/scene/textures.ts')) return { code: swap(code, "'/logo-alas.png'", JSON.stringify(logo), 'la ruta del logo'), map: null };
+  if (id.endsWith('/scene/textures.ts')) return { code: swap(code, '`${import.meta.env.BASE_URL}logo-alas.png`', JSON.stringify(logo), 'la ruta del logo'), map: null };
 } };
 
 const dir = mkdtempSync(join(tmpdir(), 'wt-html-'));
