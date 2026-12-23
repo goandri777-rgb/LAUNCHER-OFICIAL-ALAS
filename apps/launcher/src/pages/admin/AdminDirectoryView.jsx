@@ -75,7 +75,7 @@ export default function AdminDirectoryView({
                   <button type="button" onClick={() => setFRol(null)}
                     style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 7, height: 34, padding: '0 14px', borderRadius: 9, border: 'none', background: fRol === null ? '#fff' : 'transparent', color: fRol === null ? C.brand : C.text3, fontSize: 12, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer', boxShadow: fRol === null ? '0 1px 4px rgba(15,23,42,0.12)' : 'none', transition: 'all 160ms ease' }}>
                     Todos
-                    <span style={{ minWidth: 20, height: 20, padding: '0 6px', borderRadius: 99, display: 'inline-grid', placeItems: 'center', background: fRol === null ? C.brand : 'rgba(11,95,141,0.08)', color: fRol === null ? '#fff' : C.text3, fontSize: 10.5, fontWeight: 700 }}>{users.length}</span>
+                    <span style={{ minWidth: 20, height: 20, padding: '0 6px', borderRadius: 99, display: 'inline-grid', placeItems: 'center', background: fRol === null ? C.brand : 'rgba(11,95,141,0.08)', color: fRol === null ? '#fff' : C.text3, fontSize: 11, fontWeight: 700 }}>{users.length}</span>
                   </button>
 
                   {ROLES.map(r => {
@@ -93,7 +93,7 @@ export default function AdminDirectoryView({
                         <span style={{ width: 7, height: 7, borderRadius: 99, background: on ? '#fff' : rm.fg, flexShrink: 0, transition: 'background 160ms ease' }} />
                         {rm.label}
                         <span style={{ minWidth: 20, height: 20, padding: '0 6px', borderRadius: 99, display: 'inline-grid', placeItems: 'center',
-                          background: on ? 'rgba(255,255,255,0.24)' : rm.bg, color: on ? '#fff' : rm.fg, fontSize: 10.5, fontWeight: 700 }}>
+                          background: on ? 'rgba(255,255,255,0.24)' : rm.bg, color: on ? '#fff' : rm.fg, fontSize: 11, fontWeight: 700 }}>
                           {count}
                         </span>
                       </button>
@@ -136,7 +136,7 @@ export default function AdminDirectoryView({
                     {/* Encabezado de sección por rol */}
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, padding: '0 2px' }}>
                       <span style={{ width: 8, height: 8, borderRadius: 99, background: rm.fg, flexShrink: 0 }} />
-                      <h2 style={{ fontSize: 11, fontWeight: 700, color: rm.fg, letterSpacing: '0.07em', textTransform: 'uppercase', margin: 0, fontFamily: '"JetBrains Mono",monospace' }}>
+                      <h2 style={{ fontSize: 11, fontWeight: 700, color: rm.fg, letterSpacing: '0.07em', textTransform: 'uppercase', margin: 0 }}>
                         {rm.label}
                       </h2>
                       <span style={{ fontSize: 11, fontWeight: 700, color: rm.fg, background: rm.bg, border: `1px solid ${rm.border}`, borderRadius: 99, padding: '1px 8px' }}>
@@ -160,19 +160,19 @@ export default function AdminDirectoryView({
                                 </div>
                                 <div style={{ flex: 1, minWidth: 0 }}>
                                   <div style={{ fontSize: 13.5, fontWeight: 700, color: C.text1, fontFamily: '"Sora",system-ui', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                    {u.full_name || '—'}{isSelf && <span style={{ fontWeight: 500, color: C.brand, fontSize: 10.5 }}> (vos)</span>}
+                                    {u.full_name || '—'}{isSelf && <span style={{ fontWeight: 500, color: C.brand, fontSize: 11 }}> (vos)</span>}
                                   </div>
                                   <div style={{ fontSize: 11, color: C.text3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{u.username || u.email || '—'}</div>
+                                  <div title={u.last_login ? `Último acceso: ${formatDate(u.last_login)}` : 'Todavía no entró'} style={{ marginTop: 2, fontSize: 11, color: C.text4, fontVariantNumeric: 'tabular-nums', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                    {u.last_login ? `Último acceso: ${formatDate(u.last_login)}` : 'Todavía no entró'}
+                                  </div>
                                 </div>
                               </div>
                               <div style={{ padding: '0 16px 12px 20px', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                                 <RolePill role={u.role} />
                                 <StatusPill status={st} />
                               </div>
-                              <div style={{ marginTop: 'auto', padding: '9px 16px 9px 20px', borderTop: `1px solid ${C.border}`, background: 'rgba(11,95,141,0.02)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                                <span style={{ fontSize: 10.5, color: C.text4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                  {formatDate(u.last_login)}
-                                </span>
+                              <div style={{ marginTop: 'auto', padding: '9px 16px 9px 20px', borderTop: `1px solid ${C.border}`, background: 'rgba(11,95,141,0.02)', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6 }}>
                                 {!isReadOnly && (
                                   <div style={{ display: 'flex', alignItems: 'center', gap: 0, flexShrink: 0 }}>
                                     <IconBtn title="Módulos y permisos" onClick={() => onPermissions(u)} icon={ShieldCheck} disabled={busy} />
@@ -236,8 +236,8 @@ export default function AdminDirectoryView({
                         )}
                       </div>
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 12, fontWeight: 600, color: m.is_active ? C.text1 : C.text4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.name}</div>
-                        <div style={{ fontSize: 10, color: C.text4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.is_active ? 'Activo' : 'Desactivado'}</div>
+                        <div data-tip={m.name} data-tip-overflow style={{ fontSize: 12, fontWeight: 600, color: m.is_active ? C.text1 : C.text4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.name}</div>
+                        <div style={{ fontSize: 11, color: C.text4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.is_active ? 'Activo' : 'Desactivado'}</div>
                       </div>
                       </div>
                     </div>
@@ -264,7 +264,7 @@ export default function AdminDirectoryView({
                         {emailToName[l.email] || l.email || '—'}
                       </div>
                       <div style={{ fontSize: 11, color: C.text2, marginTop: 1 }}>{String(l.action || '').replace(/_/g, ' ')}</div>
-                      <div style={{ fontSize: 10.5, color: C.text4, marginTop: 1 }}>
+                      <div style={{ fontSize: 11, color: C.text4, marginTop: 1 }}>
                         {l.module_name ? `${l.module_name} · ` : ''}{formatDate(l.created_at, false)}
                       </div>
                     </div>

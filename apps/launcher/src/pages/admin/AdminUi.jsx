@@ -66,7 +66,7 @@ export function CardHeader({ title, right, sub }) {
 
 export function Th({ children, right }) {
   return (
-    <th style={{ padding: '10px 8px', textAlign: right ? 'right' : 'left', fontWeight: 600, color: C.text4, fontSize: 10.5, fontFamily: '"JetBrains Mono", monospace', letterSpacing: '0.08em', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
+    <th style={{ padding: '10px 8px', textAlign: right ? 'right' : 'left', fontWeight: 700, color: C.text4, fontSize: 11, letterSpacing: '0.06em', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
       {children}
     </th>
   )
@@ -146,7 +146,7 @@ export function ModalBody({ children }) {
 export function Field({ label, hint, children }) {
   return (
     <div>
-      <label style={{ fontSize: 10, fontWeight: 700, color: C.text3, display: 'block', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</label>
+      <label style={{ fontSize: 11, fontWeight: 700, color: C.text3, display: 'block', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</label>
       {children}
       {hint && <p style={{ fontSize: 11, color: C.text4, margin: '5px 0 0' }}>{hint}</p>}
     </div>
@@ -167,7 +167,7 @@ export function PrimaryBtn({ onClick, disabled, children, icon: Icon }) {
   return (
     <motion.button type="button" onClick={onClick} disabled={disabled}
       whileHover={disabled ? {} : { scale: 1.03, y: -2 }} whileTap={disabled ? {} : { scale: 0.96 }} transition={SPRING}
-      style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '11px 24px', borderRadius: 12, background: disabled ? 'rgba(59,130,246,0.2)' : `linear-gradient(135deg,${C.brand},${C.brandDark})`, border: 'none', color: '#fff', fontSize: 13.5, fontWeight: 600, fontFamily: '"JetBrains Mono",monospace', cursor: disabled ? 'not-allowed' : 'pointer', boxShadow: disabled ? 'none' : `0 4px 16px rgba(59,130,246,0.25)`, letterSpacing: '-0.01em' }}
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '11px 24px', borderRadius: 12, background: disabled ? 'rgba(59,130,246,0.2)' : `linear-gradient(135deg,${C.brand},${C.brandDark})`, border: 'none', color: '#fff', fontSize: 13.5, fontWeight: 700, cursor: disabled ? 'not-allowed' : 'pointer', boxShadow: disabled ? 'none' : `0 4px 16px rgba(59,130,246,0.25)`, letterSpacing: '-0.01em' }}
     >
       {Icon && <Icon style={{ width: 14, height: 14 }} />}{children}
     </motion.button>

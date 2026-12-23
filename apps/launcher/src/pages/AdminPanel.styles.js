@@ -19,7 +19,7 @@ export const C = {
   text1: '#0f172a',
   text2: '#334155',
   text3: '#64748b',
-  text4: '#94a3b8',
+  text4: '#64748b', // antes #94a3b8 (2.6:1): el texto secundario tiene que llegar a 4.5:1 sobre blanco
   green: '#10b981',
   amber: '#f59e0b',
   red: '#ef4444',

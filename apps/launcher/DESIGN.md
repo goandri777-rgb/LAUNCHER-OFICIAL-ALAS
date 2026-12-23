@@ -41,9 +41,9 @@ typography:
     fontSize: "13.5px"
   label:
     fontFamily: "Inter, system-ui, sans-serif"
-    fontSize: "12.5px"
-    fontWeight: 800
-    letterSpacing: "0.04em"
+    fontSize: "13.5px"
+    fontWeight: 700
+    letterSpacing: "-0.005em"
   caption:
     fontFamily: "Inter, system-ui, sans-serif"
     fontSize: "12px"
@@ -147,11 +147,11 @@ Una paleta de un solo azul con sus tonos, tinta azul pizarra para el texto y dos
 - **Headline** (Sora 800, clamp(26px, 3.4vw, 36px), interlineado 1.1, tracking -0.035em): títulos del login ("Iniciar sesión", "Selecciona tu cuenta").
 - **Title** (Inter 700, 15px, tracking -0.01em): botón principal y títulos de tarjeta.
 - **Body** (Inter, 13.5px, color #334155): textos de módulos, panel y avisos.
-- **Label** (Inter 800, 12.5px, tracking 0.04em, mayúsculas): botones del panel lateral.
+- **Label** (Inter 700, 13.5px, tracking -0.005em, sin mayúsculas): botones del panel lateral.
 - **Caption** (Inter 600, 12px): ayudas, contadores y pies.
 
 ### Named Rules
-**La Regla del Piso de 11.** Ningún texto que haya que leer baja de 11px. Hoy quedan etiquetas de 9px ("EN DESARROLLO" de la rueda y de la grilla del celular, pie de la paleta de comandos) y de 9.5px (opciones de estado del panel), pendientes de corregir.
+**La Regla del Piso de 11.** Ningún texto que haya que leer baja de 11px, tampoco en el Panel de administración. La rueda se achica con la ventana, así que su letra se compensa (`--wheel-k`) para no quedar por debajo de unos 11px reales.
 
 **La Regla de las Mayúsculas Contadas.** Las mayúsculas con tracking son para etiquetas cortas de estado o de rol, nunca para frases ni para todos los botones a la vez.
 
@@ -215,11 +215,12 @@ Como las de un navegador: Inicio fija y una pestaña por módulo abierto.
 ### Rueda de módulos (firma)
 El tablero del centro de control.
 - **Sector activo:** relleno Azul ALAS con ícono y nombre en blanco. Debajo del nombre, una rayita de 24px que se enciende y se alarga al pasar el mouse o con el foco del teclado (el foco se marca en el sector, no con un contorno).
-- **Sector en desarrollo o sin acceso:** relleno blanco translúcido, ícono #7b8ea0 y una pastilla de estado.
+- **Sector en desarrollo o sin acceso:** relleno blanco translúcido, borde fino y sólido, ícono #7b8ea0 y una pastilla de estado. Nunca borde punteado: el punteado es solo del modo Ordenar.
 - **Centro:** círculo blanco con el texto "Gestión de logística" y un brillo que pasa cada 6s solo mientras Inicio está a la vista.
 
 ### Pastillas de estado
-- Fondo `rgba(11,95,141,0.07)`, borde `rgba(11,95,141,0.16)`, texto Azul ALAS en mayúsculas y forma de pastilla.
+- Fondo `rgba(11,95,141,0.07)`, borde `rgba(11,95,141,0.16)`, texto Azul ALAS y forma de pastilla.
+- En la rueda y en la grilla del celular van en tipo oración ("En desarrollo"); las de estado de proyecto del panel ("TRABAJANDO") son etiquetas cortas y van en mayúsculas.
 
 ### Loader de módulo
 El relevo entre el launcher y cada módulo.
@@ -249,4 +250,5 @@ El relevo entre el launcher y cada módulo.
 - **Don't** dejar animaciones decorativas corriendo sin fin en pantallas que se miran todo el día; si hay una, se apaga cuando la pantalla no está a la vista.
 - **Don't** animar ancho, alto o márgenes cuando alcanza con transform u opacidad (la excepción es el cierre de pestañas, que necesita correr a las vecinas).
 - **Don't** usar sombras negras puras ni contornos de colores sin desplazamiento como decoración.
-- **Don't** repetir el logo de ALAS en la misma vista: una aparición por pantalla.
+- **Don't** sumar más logos de ALAS por pantalla. En Inicio hay dos a propósito: el de arriba y la marca de agua del centro de la rueda, que pidió el equipo. No agregar un tercero.
+- **Don't** usar letra monoespaciada como adorno: solo para datos que se copian, como usuarios o códigos.

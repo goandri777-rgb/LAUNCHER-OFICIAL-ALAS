@@ -151,7 +151,7 @@ export default function AdminConnectionsView({ isReadOnly, currentUserId, notify
                 <button type="button" key={ch.label} onClick={() => setFiltro(ch.id)} aria-pressed={on}
                   style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 30, padding: '0 11px', borderRadius: 8, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 600, fontFamily: 'inherit', background: on ? '#fff' : 'transparent', color: on ? C.brand : C.text3, boxShadow: on ? '0 1px 4px rgba(11,95,141,0.16)' : 'none', transition: 'all 150ms ease' }}>
                   {ch.label}
-                  <span style={{ fontSize: 10.5, fontFamily: '"JetBrains Mono",monospace', padding: '1px 6px', borderRadius: 99, background: on ? C.brandLight : 'rgba(148,163,184,0.16)', color: on ? C.brand : C.text3 }}>{ch.n}</span>
+                  <span style={{ fontSize: 11, fontWeight: 700, fontVariantNumeric: 'tabular-nums', padding: '1px 6px', borderRadius: 99, background: on ? C.brandLight : 'rgba(148,163,184,0.16)', color: on ? C.brand : C.text3 }}>{ch.n}</span>
                 </button>
               )
             })}
@@ -202,8 +202,8 @@ export default function AdminConnectionsView({ isReadOnly, currentUserId, notify
                       {u.version ? <Pill s={VERSION[u.version]} dot={false} />
                         : u.sinAviso ? <Pill s={{ label: 'Versión anterior', fg: '#b45309', bg: 'rgba(245,158,11,0.09)', border: 'rgba(245,158,11,0.28)' }} dot={false} />
                         : <span style={{ color: C.text4 }}>—</span>}
-                      {u.sinAviso && <span data-tip="Su launcher es anterior a Conexiones: no recibe la orden. Pedile que apriete Ctrl + F5 una vez." style={{ fontSize: 10.5, fontWeight: 600, color: '#b45309', whiteSpace: 'nowrap' }}>pedile Ctrl + F5</span>}
-                      {u.pendiente && <span data-tip="En su pantalla aparece 'Actualizando el sistema' con 15 s de aviso, en su próximo aviso (máx. 2 min)" style={{ fontSize: 10.5, fontWeight: 600, color: C.brand, whiteSpace: 'nowrap' }}>actualización en camino</span>}
+                      {u.sinAviso && <span data-tip="Su launcher es anterior a Conexiones: no recibe la orden. Pedile que apriete Ctrl + F5 una vez." style={{ fontSize: 11, fontWeight: 600, color: '#b45309', whiteSpace: 'nowrap' }}>pedile Ctrl + F5</span>}
+                      {u.pendiente && <span data-tip="En su pantalla aparece 'Actualizando el sistema' con 15 s de aviso, en su próximo aviso (máx. 2 min)" style={{ fontSize: 11, fontWeight: 600, color: C.brand, whiteSpace: 'nowrap' }}>actualización en camino</span>}
                     </div>
                   </td>
                   <td style={{ padding: '10px 8px', color: C.text3, whiteSpace: 'nowrap' }}>{u.last_login ? formatDate(u.last_login) : 'Nunca'}</td>

@@ -30,7 +30,7 @@ function ModalActions({ busy, onClose, label, busyLabel, icon: Icon, danger }) {
       {danger ? (
         <motion.button type="button" onClick={label.onClick} disabled={busy}
           whileHover={busy ? {} : { scale: 1.03, y: -2 }} whileTap={busy ? {} : { scale: 0.96 }} transition={SPRING}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '11px 22px', borderRadius: 12, background: busy ? 'rgba(239,68,68,0.35)' : 'linear-gradient(135deg,#ef4444,#dc2626)', border: 'none', color: '#fff', fontSize: 13.5, fontWeight: 600, fontFamily: '"JetBrains Mono",monospace', cursor: busy ? 'not-allowed' : 'pointer', boxShadow: busy ? 'none' : '0 4px 16px rgba(239,68,68,0.28)', letterSpacing: '-0.01em' }}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '11px 22px', borderRadius: 12, background: busy ? 'rgba(239,68,68,0.35)' : 'linear-gradient(135deg,#ef4444,#dc2626)', border: 'none', color: '#fff', fontSize: 13.5, fontWeight: 700, cursor: busy ? 'not-allowed' : 'pointer', boxShadow: busy ? 'none' : '0 4px 16px rgba(239,68,68,0.28)', letterSpacing: '-0.01em' }}
         ><Trash2 style={{ width: 14, height: 14 }} />{busy ? busyLabel : label.text}</motion.button>
       ) : (
         <PrimaryBtn onClick={label.onClick} disabled={busy} icon={Icon}>{busy ? busyLabel : label.text}</PrimaryBtn>
@@ -183,7 +183,7 @@ export function PermissionsModal({ user, modules, onClose, notify }) {
                         style={{ marginLeft: 22, padding: '10px 12px', borderRadius: 11, background: '#f8fbfe', border: `1px dashed rgba(11,95,141,0.25)` }}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
                           <span style={{ fontSize: 11.5, fontWeight: 600, color: C.text2 }}>Almacenes que puede usar</span>
-                          <span style={{ fontSize: 10.5, fontWeight: 600, color: sel.length === def.values.length ? C.brand : '#b45309' }}>
+                          <span style={{ fontSize: 11, fontWeight: 600, color: sel.length === def.values.length ? C.brand : '#b45309' }}>
                             {sel.length === def.values.length ? 'Todos' : `${sel.length} de ${def.values.length}`}
                           </span>
                         </div>

@@ -101,7 +101,9 @@ export default function CommandPalette({ open, onClose, onRequestOpen, modules, 
 
             <div className="command-palette-results">
               {availableModules.length === 0 ? (
-                <p className="command-palette-empty">No hay módulos disponibles.</p>
+                <p className="command-palette-empty">
+                  {search.trim() ? `Ningún módulo coincide con “${search.trim()}”.` : 'No hay módulos disponibles.'}
+                </p>
               ) : availableModules.map((module, index) => {
                 const Icon = getModuleIcon(module.key)
                 const selected = index === selectedIndex

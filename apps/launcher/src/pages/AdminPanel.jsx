@@ -174,8 +174,8 @@ export default function AdminPanel() {
           <h1 style={{ fontFamily: '"Sora",system-ui,sans-serif', fontWeight: 800, fontSize: 15, color: C.text1, letterSpacing: '-0.03em', margin: 0 }}>
             Panel de administración
           </h1>
-          <p style={{ fontSize: 10.5, color: C.text4, margin: '1px 0 0', fontFamily: '"JetBrains Mono",monospace' }}>
-            {users.length} USUARIOS // {modules.length} MODULOS
+          <p style={{ fontSize: 11, fontWeight: 500, color: C.text4, margin: '1px 0 0', fontVariantNumeric: 'tabular-nums' }}>
+            {users.length} {users.length === 1 ? 'usuario' : 'usuarios'} · {modules.length} {modules.length === 1 ? 'módulo' : 'módulos'}
           </p>
         </div>
 
@@ -183,7 +183,7 @@ export default function AdminPanel() {
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, minWidth: 150 }}>
           {isReadOnly ? (
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 14px', borderRadius: 99, background: 'rgba(245,158,11,0.10)', border: '1px solid rgba(245,158,11,0.28)', color: '#b45309', fontSize: 11, fontWeight: 600, fontFamily: '"JetBrains Mono",monospace', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 14px', borderRadius: 99, background: 'rgba(245,158,11,0.10)', border: '1px solid rgba(245,158,11,0.28)', color: '#b45309', fontSize: 11, fontWeight: 700, letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
               SOLO LECTURA
             </span>
           ) : (

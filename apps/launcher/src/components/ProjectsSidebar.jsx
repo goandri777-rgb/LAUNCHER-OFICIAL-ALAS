@@ -328,7 +328,7 @@ export default function ProjectsSidebar({
                           <span className="side-panel-project-icon" aria-hidden="true"><FolderOpen /></span>
                           <div>
                             {isAdmin && <GripVertical aria-hidden />}
-                            <strong>{project.name}</strong>
+                            <strong data-tip={project.name} data-tip-overflow>{project.name}</strong>
                             {isAdmin && (
                               <button
                                 type="button"
