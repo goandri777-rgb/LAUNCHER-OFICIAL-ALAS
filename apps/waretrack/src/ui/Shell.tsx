@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ClipboardList, FileDown, LayoutGrid, Map as MapIcon, Settings, Warehouse, FileSpreadsheet, Truck } from 'lucide-react';
+import { CalendarDays, ClipboardList, FileDown, LayoutGrid, Map as MapIcon, Settings, Warehouse, FileSpreadsheet, Truck } from 'lucide-react';
 import { ROUTES_ON, useStore, type Route } from '../data/store';
 import { useYardLog } from '../data/yardLog';
 import { visitStats } from '../domain/visits';
@@ -9,11 +9,13 @@ import type { Scope } from '../domain/types';
 import { CLEAR, EASE, gsap, reduced, useGSAP } from './motion';
 import { afterBoot } from './boot';
 import { useIsNight } from '../scene/night';
+import { useTareasAcceso } from '../data/tareas';
 
 /** Secciones visibles (9 dic 2026, pedido del usuario: quedan solo estas). Las demás páginas siguen en el código pero no
  *  se muestran ni se puede entrar por la dirección (ver ROUTES_ON en store.ts). */
 export const MENU: { id: Route; label: string; short: string; /** detalle del tooltip */ tip: string; icon: ReactNode }[] = [
   { id: 'mapa', label: 'Gestión de almacenes', short: 'Gestión de almacenes', tip: 'Mapa 3D del predio y sus almacenes', icon: <MapIcon size={16} /> },
+  { id: 'calendario', label: 'Calendario de tareas', short: 'Calendario', tip: 'Cargá, editá y seguí las tareas de cada almacén', icon: <CalendarDays size={16} /> },
   { id: 'camiones', label: 'Registro de camiones', short: 'Camiones', tip: 'Llegadas, muelles, esperas y salidas', icon: <Truck size={16} /> },
   { id: 'stock', label: 'Stock ERP', short: 'Stock', tip: 'Cargá y consultá la planilla de stock', icon: <FileSpreadsheet size={16} /> },
   { id: 'reportes', label: 'Reportes', short: 'Reportes', tip: 'Informes para ver y descargar', icon: <FileDown size={16} /> },
@@ -41,12 +43,14 @@ function Logo({ className = '' }: { className?: string }) {
 }
 
 /** Color de cada sección (el ícono lo lleva cuando no está activa; la píldora toma ese color al llegar). */
-const NAV_COLOR: Partial<Record<Route, string>> = { mapa: '#0D5B83', camiones: '#1D6FA5', stock: '#17729E', reportes: '#0E7490', trabajos: '#475569', config: '#64748B' };
+const NAV_COLOR: Partial<Record<Route, string>> = { mapa: '#0D5B83', calendario: '#1478B8', camiones: '#1D6FA5', stock: '#17729E', reportes: '#0E7490', trabajos: '#475569', config: '#64748B' };
 
 /** Secciones: copia del selector "seg3" del Tablero de Facturación (pedido del usuario, 10 dic 2026): pastilla blanca con
  *  borde fino y sombra suave, íconos de color y una píldora que se desliza con rebote (back.out) y cambia de color. */
 function NavTabs() {
   const route = useStore(s => s.route); const go = useStore(s => s.go);
+  // Calendario: solo para quien tiene el Calendario de tareas (sin saberlo todavía, no se muestra)
+  const almacenes = useTareasAcceso(s => s.almacenes); const conCalendario = !!almacenes?.length;
   const box = useRef<HTMLElement>(null); const placed = useRef(false);
   const move = (anim: boolean) => {
     const el = box.current; if (!el) return;
@@ -55,13 +59,13 @@ function NavTabs() {
     if (anim && placed.current && !reduced()) gsap.to(pill, { ...to, duration: 0.45, ease: 'back.out(1.5)', overwrite: true }); else gsap.set(pill, to);
     placed.current = true;
   };
-  useGSAP(() => move(true), { dependencies: [route] });
+  useGSAP(() => move(true), { dependencies: [route, conCalendario] });
   useEffect(() => { const el = box.current; if (!el || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(() => move(false)); ro.observe(el); return () => ro.disconnect(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <nav ref={box} data-seg className="relative flex min-w-0 items-center overflow-x-auto rounded-[14px] bg-white p-1 ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)] [scrollbar-width:none]">
       <span data-pill className="pointer-events-none invisible absolute bottom-1 left-1 top-1 w-0 rounded-[10px] shadow-[0_6px_16px_rgba(13,91,131,.28)]" />
-      {MENU.filter(m => ROUTES_ON.includes(m.id)).map(m => { const on = route === m.id;
+      {MENU.filter(m => ROUTES_ON.includes(m.id) && (m.id !== 'calendario' || conCalendario || route === 'calendario')).map(m => { const on = route === m.id;
         return <button key={m.id} data-active={on} onClick={() => go(m.id)} title={`${m.label}\n${m.tip}`} aria-label={m.label} style={{ '--c': NAV_COLOR[m.id] ?? '#0D5B83' } as React.CSSProperties}
           className={`group relative z-[1] flex h-[38px] shrink-0 items-center gap-2 whitespace-nowrap rounded-[10px] px-[18px] text-[13.5px] font-extrabold transition-colors duration-200 max-xl:px-3 ${on ? 'text-white' : 'text-ink-600 hover:text-[var(--c)]'}`}>
           <span className={`transition-colors duration-200 [&>svg]:h-[17px] [&>svg]:w-[17px] ${on ? 'text-white' : 'text-[var(--c)]'}`}>{m.icon}</span>

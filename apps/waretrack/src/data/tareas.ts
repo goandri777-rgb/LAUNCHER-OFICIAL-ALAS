@@ -210,3 +210,90 @@ export function demoTareas(hoy: Date = new Date()): Tarea[] {
   demoCache = { semana: dias[0], rows };
   return rows;
 }
+
+/* ── escribir (sección Calendario, 23 dic 2026) ──
+ * Mismas reglas que el Calendario de tareas: el servidor pone quién la cargó (usuario) y solo deja escribir en los
+ * almacenes habilitados. Reordenar queda en el Calendario de tareas. Sin plataforma, se cambia solo la lista de
+ * demostración en memoria (nada se guarda). */
+
+/** Tipos de tarea del Calendario (apps/inventario/src/features/calendario/tipos.ts): el tipo elegido es el título. */
+export const TAREA_TIPOS = ['DESCARGA', 'REPOSICIÓN', 'ARREGLO', 'CARGA DE BASURA', 'CARGA DE CHATARRA', 'OTROS'] as const;
+export const esOtros = (titulo: string) => titulo.trim().toUpperCase() === 'OTROS';
+
+export interface DatosTarea {
+  titulo: string; descripcion: string | null; fecha: string; hora: string | null;
+  responsable: string | null; deposito: string; sector: string | null; estado: EstadoTarea;
+}
+export type Escritura = { ok: true; tarea: Tarea | null } | { ok: false; error: string };
+
+/** Revisa lo mismo que el formulario del Calendario. null = está bien. */
+export function validarTarea(d: DatosTarea): string | null {
+  if (!d.titulo.trim()) return 'Elegí el tipo de tarea.';
+  if (esOtros(d.titulo) && !d.descripcion?.trim()) return 'Con OTROS, contá en la descripción qué hay que hacer.';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.fecha)) return 'Elegí una fecha.';
+  if (!d.deposito) return 'Elegí el almacén.';
+  if (d.deposito === DEPOSITO_DE.FAB && !d.sector) return 'Elegí el sector de Fábrica.';
+  return null;
+}
+/** Lo que se manda: sin espacios de más, sector solo en Fábrica. */
+export function limpiarDatos(d: DatosTarea): DatosTarea {
+  const t = (s: string | null) => (s && s.trim() ? s.trim() : null);
+  return {
+    titulo: d.titulo.trim(), descripcion: t(d.descripcion), fecha: d.fecha, hora: d.hora || null,
+    responsable: t(d.responsable), deposito: d.deposito, sector: d.deposito === DEPOSITO_DE.FAB ? t(d.sector) : null, estado: d.estado,
+  };
+}
+
+const MSG_ESCRIBIR = 'No se pudo guardar la tarea.';
+async function escribir(body: Record<string, unknown>): Promise<Escritura> {
+  const a = alas();
+  if (!a?.api) return { ok: false, error: 'Sin conexión con la plataforma.' };
+  try {
+    const r = await a.api('/data/calendario/tareas', { method: 'POST', body: { ...body, columns: COLS, returning: true } });
+    if (r.status === 403) return { ok: false, error: r.data?.reason || 'No tenés permiso para cambiar tareas de este almacén.' };
+    if (!r.ok || !r.data?.ok) return { ok: false, error: r.data?.reason || MSG_ESCRIBIR };
+    const raw = Array.isArray(r.data.data) ? (r.data.data as unknown[]) : [];
+    const rows = raw.map(limpiar).filter((t): t is Tarea => t !== null);
+    if (body.op !== 'insert' && !raw.length) return { ok: false, error: 'La tarea ya no está (alguien la borró o la cambió de almacén).' };
+    return { ok: true, tarea: rows[0] ?? null };
+  } catch { return { ok: false, error: 'Sin conexión con el servidor.' }; }
+}
+
+let demoSeq = -1000;
+const demoLista = () => demoTareas();
+export async function createTarea(d: DatosTarea): Promise<Escritura> {
+  const err = validarTarea(d); if (err) return { ok: false, error: err };
+  const v = limpiarDatos(d);
+  if (!hayPlataforma()) { const t: Tarea = { ...v, id: demoSeq--, usuario: null, orden: null }; demoLista().push(t); return { ok: true, tarea: t }; }
+  return escribir({ op: 'insert', values: v });
+}
+/** `antes`: la tarea como estaba (si cambia el día o el almacén, pierde su lugar manual dentro del día, como en el Calendario). */
+export async function updateTarea(antes: Tarea, d: DatosTarea): Promise<Escritura> {
+  const err = validarTarea(d); if (err) return { ok: false, error: err };
+  const v: Partial<Tarea> = limpiarDatos(d);
+  if (v.fecha !== antes.fecha || v.deposito !== antes.deposito) v.orden = null;
+  if (!hayPlataforma()) return cambiarDemo(antes.id, v);
+  return escribir({ op: 'update', values: v, filters: [{ col: 'id', op: 'eq', value: antes.id }] });
+}
+export async function cambiarEstado(t: Tarea, estado: EstadoTarea): Promise<Escritura> {
+  if (!hayPlataforma()) return cambiarDemo(t.id, { estado });
+  return escribir({ op: 'update', values: { estado }, filters: [{ col: 'id', op: 'eq', value: t.id }] });
+}
+export async function deleteTarea(t: Tarea): Promise<Escritura> {
+  if (!hayPlataforma()) {
+    const l = demoLista(); const i = l.findIndex(x => x.id === t.id);
+    if (i < 0) return { ok: false, error: 'La tarea ya no está.' };
+    l.splice(i, 1); return { ok: true, tarea: null };
+  }
+  return escribir({ op: 'delete', filters: [{ col: 'id', op: 'eq', value: t.id }] });
+}
+function cambiarDemo(id: number, v: Partial<Tarea>): Escritura {
+  const t = demoLista().find(x => x.id === id);
+  if (!t) return { ok: false, error: 'La tarea ya no está.' };
+  Object.assign(t, v); return { ok: true, tarea: t };
+}
+
+/** Desde el modal del almacén se puede ir a la sección Calendario con ese almacén elegido. */
+export const useIrCalendario = create<{ deposito: string | null; pedir: (deposito: string | null) => void }>(set => ({
+  deposito: null, pedir: deposito => set({ deposito }),
+}));

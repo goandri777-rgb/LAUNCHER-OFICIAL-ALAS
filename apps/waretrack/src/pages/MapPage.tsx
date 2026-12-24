@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { StockSheet, type SheetCtl } from './StockSheet';
 import { ErpStockSheet } from './ErpStockSheet';
-import { DEPOSITO_DE, almacenBloqueado, useTareasAcceso } from '../data/tareas';
+import { DEPOSITO_DE, almacenBloqueado, useIrCalendario, useTareasAcceso } from '../data/tareas';
 import { afterBoot } from '../ui/boot';
 import { TransferSheet } from './TransferSheet';
 import { ERP_SITES, erpCodes, erpRowsOf, erpSummary, siteOfCode, useErpStock, type ErpSite, type ErpView } from '../data/erpStock';
@@ -180,6 +180,8 @@ export function MapPage({ active = true }: { active?: boolean }) {
   // desde un depósito la tabla la cierra el efecto de arriba (después del cambio de detalle); desde la general, enseguida
   const backToMap = useCallback(() => { const was = useStore.getState().scope; set({ scope: 'ALL', mapSel: null }); if (was === 'ALL') closeSheet(); }, [closeSheet, set]);
   const openStock = useCallback((site: ErpSite) => setSheet({ site }), []);
+  // "Ir a Calendario" desde el modal: la sección abre con ese almacén; el mapa vuelve a la vista general (al salir del mapa el modal se cierra solo)
+  const toCalendario = useCallback((deposito: string) => { useIrCalendario.getState().pedir(deposito); set({ scope: 'ALL', mapSel: null }); useStore.getState().go('calendario'); }, [set]);
   const hid = !!(sheet || zooming || trf); useEffect(() => { rts.keys = active && !sheet && !trf; return () => { rts.keys = false; }; }, [active, sheet, trf]); const dim = hid ? 'opacity-0' : 'opacity-100';
   // la tabla abierta al entrar a un depósito: cerrarla (X, Esc, velo o Mapa) vuelve al mapa general (ya no hay vista de depósito)
   const closeFab = useCallback(() => { closeSheet(); set({ mapSel: null }); }, [closeSheet, set]);
@@ -214,7 +216,7 @@ export function MapPage({ active = true }: { active?: boolean }) {
       {trf && <TransferSheet initial={trf.hz} route={trf.route} onClose={() => setTrf(null)} />}
       {sheet && (sheet.legacy && (sheet.site === 'CEN' || sheet.site === 'LSB')
         ? <StockSheet key={'old' + sheet.site} wh={sheet.site} ctl={sheetCtl} onBack={closeAny} onMap={backToMap} />
-        : <ErpStockSheet key={sheet.site} site={sheet.site} tareas={sheet.site !== 'OTROS' && almacenes?.includes(DEPOSITO_DE[sheet.site]) ? DEPOSITO_DE[sheet.site] : null} name={sheet.site === 'OTROS' ? 'Otros almacenes' : sheet.site === 'FAB' ? ERP_SITES.FAB.name : whName(sheet.site)} ctl={sheetCtl} onClose={closeAny} onMap={backToMap}
+        : <ErpStockSheet key={sheet.site} site={sheet.site} tareas={sheet.site !== 'OTROS' && almacenes?.includes(DEPOSITO_DE[sheet.site]) ? DEPOSITO_DE[sheet.site] : null} onCalendario={sheet.site !== 'OTROS' ? () => toCalendario(DEPOSITO_DE[sheet.site as ErpSite]) : undefined} name={sheet.site === 'OTROS' ? 'Otros almacenes' : sheet.site === 'FAB' ? ERP_SITES.FAB.name : whName(sheet.site)} ctl={sheetCtl} onClose={closeAny} onMap={backToMap}
             onLegacy={(sheet.site === 'CEN' || sheet.site === 'LSB') && ds.balances.some(b => b.warehouseId === sheet.site) ? () => setSheet({ site: sheet.site, legacy: true }) : undefined} />)}
     </div>
   );

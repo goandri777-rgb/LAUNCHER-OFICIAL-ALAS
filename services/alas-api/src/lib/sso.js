@@ -19,10 +19,12 @@ export const moduleScope = (key) => MODULE_GROUPS.find(g => g.includes(key)) || 
 // Préstamos entre módulos: el token de un módulo puede usar solo estas tablas
 // (con estas operaciones) y funciones de otro módulo, y solo si el usuario tiene
 // permiso sobre los dos. Waretrack muestra las tareas del Calendario de tareas en
-// el mapa; los almacenes habilitados (rowScope) se siguen aplicando igual.
+// el mapa y tiene su propia sección Calendario para cargarlas, editarlas y
+// borrarlas (23 dic 2026); los almacenes habilitados (rowScope) se siguen
+// aplicando igual. Reordenar (reorder_tareas) queda solo en el Calendario.
 export const MODULE_SHARES = {
   waretrack: {
-    calendario: { tables: { tareas: ['select', 'version'] }, rpc: ['mis_almacenes'] },
+    calendario: { tables: { tareas: ['select', 'version', 'insert', 'update', 'delete'] }, rpc: ['mis_almacenes'] },
   },
 }
 const shareOf = (tokenModule, moduleKey) => MODULE_SHARES[tokenModule]?.[moduleKey] || null

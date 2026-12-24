@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { SIN_FILTROS, SIN_SECTOR, almacenBloqueado, demoTareas, filtrarTareas, listTareas, misAlmacenes, ordenar, semanaDe, sumarDias, versionTareas, type Tarea } from './tareas';
+import { SIN_FILTROS, SIN_SECTOR, almacenBloqueado, cambiarEstado, createTarea, deleteTarea, isoLocal, limpiarDatos, updateTarea, validarTarea, type DatosTarea, demoTareas, filtrarTareas, listTareas, misAlmacenes, ordenar, semanaDe, sumarDias, versionTareas, type Tarea } from './tareas';
 
 type Api = (path: string, options?: { method?: string; body?: any }) => Promise<{ status: number; ok: boolean; data: any }>;
 const g = globalThis as any;
@@ -116,5 +116,67 @@ describe('almacenes bloqueados en el mapa', () => {
     for (const a of [['Depósito Central', 'Fábrica', 'Depósito Luque Sanber'], null, []]) {
       expect(['CEN', 'LSB', 'FAB', 'OTROS'].some(s => almacenBloqueado(a, s as 'CEN'))).toBe(false);
     }
+  });
+});
+
+describe('escribir tareas (sección Calendario)', () => {
+  const base: DatosTarea = { titulo: 'DESCARGA', descripcion: null, fecha: '2026-12-23', hora: null, responsable: null, deposito: 'Depósito Central', sector: null, estado: 'Pendiente' };
+  it('valida como el formulario del Calendario', () => {
+    expect(validarTarea(base)).toBeNull();
+    expect(validarTarea({ ...base, titulo: ' ' })).toMatch(/tipo/);
+    expect(validarTarea({ ...base, titulo: 'OTROS' })).toMatch(/OTROS/);
+    expect(validarTarea({ ...base, titulo: 'otros', descripcion: 'Mover estantería' })).toBeNull();
+    expect(validarTarea({ ...base, fecha: '' })).toMatch(/fecha/);
+    expect(validarTarea({ ...base, deposito: 'Fábrica' })).toMatch(/sector/);
+    expect(validarTarea({ ...base, deposito: 'Fábrica', sector: 'Metalúrgica' })).toBeNull();
+  });
+  it('limpia espacios y deja el sector solo en Fábrica', () => {
+    expect(limpiarDatos({ ...base, titulo: ' ARREGLO ', descripcion: '  ', responsable: ' Responsable A ', sector: 'Depósito' }))
+      .toEqual({ ...base, titulo: 'ARREGLO', descripcion: null, responsable: 'Responsable A', sector: null });
+  });
+  it('sin plataforma cambia solo la lista de demostración', async () => {
+    const hoy = isoLocal(new Date());
+    const c = await createTarea({ ...base, fecha: hoy, responsable: 'Responsable Z' });
+    expect(c.ok).toBe(true);
+    const t = c.ok ? c.tarea! : null!;
+    expect(t.id).toBeLessThan(0);
+    expect((await listTareas(hoy, hoy, 'Depósito Central')).rows.some(x => x.id === t.id)).toBe(true);
+    expect((await cambiarEstado(t, 'Hecho')).ok).toBe(true);
+    expect(demoTareas().find(x => x.id === t.id)?.estado).toBe('Hecho');
+    expect((await deleteTarea(t)).ok).toBe(true);
+    expect(demoTareas().some(x => x.id === t.id)).toBe(false);
+    expect((await deleteTarea(t)).ok).toBe(false);
+  });
+  it('con plataforma manda insert, update y delete por id, sin usuario (lo pone el servidor)', async () => {
+    const calls: any[] = [];
+    const fila = { id: 7, titulo: 'DESCARGA', fecha: '2026-12-23', deposito: 'Depósito Central', estado: 'Pendiente', orden: 3, hora: '08:00' };
+    conApi(async (path, o) => { calls.push({ path, body: o?.body }); return { status: 200, ok: true, data: { ok: true, data: o?.body.op === 'delete' ? [{ id: 7 }] : [fila] } }; });
+    const c = await createTarea({ ...base, usuario: 'Otro' } as DatosTarea);
+    expect(c.ok && c.tarea?.id).toBe(7);
+    expect(calls[0].path).toBe('/data/calendario/tareas');
+    expect(calls[0].body).toMatchObject({ op: 'insert', returning: true });
+    expect(calls[0].body.values).not.toHaveProperty('usuario');
+    const antes: Tarea = { ...fila, descripcion: null, responsable: null, estado: 'Pendiente' } as Tarea;
+    await updateTarea(antes, { ...base, hora: '08:00' });
+    expect(calls[1].body).toMatchObject({ op: 'update', filters: [{ col: 'id', op: 'eq', value: 7 }] });
+    expect(calls[1].body.values).not.toHaveProperty('orden');
+    expect(calls[1].body.values.hora).toBe('08:00');
+    await updateTarea(antes, { ...base, fecha: '2026-12-24' });
+    expect(calls[2].body.values.orden).toBeNull();
+    await cambiarEstado(antes, 'Hecho');
+    expect(calls[3].body.values).toEqual({ estado: 'Hecho' });
+    expect((await deleteTarea(antes)).ok).toBe(true);
+    expect(calls[4].body).toMatchObject({ op: 'delete', filters: [{ col: 'id', op: 'eq', value: 7 }] });
+  });
+  it('errores: permiso, tarea que ya no está y sin conexión', async () => {
+    const t = { id: 9, titulo: 'DESCARGA', fecha: '2026-12-23', deposito: 'Depósito Central', estado: 'Pendiente' } as Tarea;
+    conApi(async () => ({ status: 403, ok: false, data: { ok: false, reason: 'No tenés habilitado «Fábrica»' } }));
+    expect(await createTarea({ ...base, deposito: 'Fábrica', sector: 'Notas' })).toEqual({ ok: false, error: 'No tenés habilitado «Fábrica»' });
+    conApi(async () => ({ status: 200, ok: true, data: { ok: true, data: [] } }));
+    const r = await cambiarEstado(t, 'Hecho');
+    expect(r.ok).toBe(false); expect(!r.ok && r.error).toMatch(/ya no está/);
+    conApi(async () => { throw new Error('red'); });
+    expect(await deleteTarea(t)).toEqual({ ok: false, error: 'Sin conexión con el servidor.' });
+    expect((await createTarea({ ...base, titulo: '' })).ok).toBe(false);
   });
 });

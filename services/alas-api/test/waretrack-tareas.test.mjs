@@ -1,6 +1,7 @@
-// Waretrack lee las tareas del Calendario de tareas con su propio token
-// (MODULE_SHARES en lib/sso.js): solo leer tareas y mis_almacenes, solo con
-// permiso sobre los dos módulos y respetando los almacenes habilitados.
+// Waretrack usa las tareas del Calendario de tareas con su propio token
+// (MODULE_SHARES en lib/sso.js): leer, cargar, editar y borrar tareas, y
+// mis_almacenes; nada más del Calendario. Solo con permiso sobre los dos
+// módulos y respetando los almacenes habilitados.
 //   BASE_URL=... ADMIN_USER=... ADMIN_PASSWORD=... node --test test/waretrack-tareas.test.mjs
 // Escribe en la base LOCAL: un usuario de prueba y tareas en un día de 1900–1949 (se borran al final).
 import { test, before, after } from 'node:test'
@@ -92,15 +93,29 @@ test('con los dos permisos: Waretrack lee las tareas y sus almacenes', async () 
   assert.equal(m.status, 200); assert.equal(m.data.data.permitidos.length, 3)
 })
 
-test('desde Waretrack no se escribe ni se toca otra cosa del Calendario', async () => {
+test('desde Waretrack se cargan, editan y borran tareas', async () => {
+  const tok = await openOk(userLogin, 'waretrack')
+  const c = await tareas(tok, { op: 'insert', values: { titulo: 'WT nueva ' + run, fecha: DIA, deposito: 'Fábrica', sector: 'Metalúrgica', usuario: 'Otro' }, columns: 'id,usuario,estado', returning: true })
+  assert.equal(c.status, 200, JSON.stringify(c.data))
+  const nueva = c.data.data[0]
+  assert.equal(nueva.usuario, 'Prueba Waretrack', 'el servidor pone quién la cargó')
+  const u = await tareas(tok, { op: 'update', values: { estado: 'Hecho', usuario: 'Otro' }, filters: [eq('id', nueva.id)], columns: 'id,estado,usuario', returning: true })
+  assert.equal(u.status, 200, JSON.stringify(u.data))
+  assert.deepEqual(u.data.data, [{ id: nueva.id, estado: 'Hecho', usuario: 'Prueba Waretrack' }])
+  const d = await tareas(tok, { op: 'delete', filters: [eq('id', nueva.id)], columns: 'id', returning: true })
+  assert.equal(d.status, 200, JSON.stringify(d.data))
+  assert.deepEqual(d.data.data, [{ id: nueva.id }])
+  assert.equal((await dias(calTok)).data.data.length, 3, 'quedan solo las tareas de antes')
+})
+
+test('desde Waretrack no se toca otra cosa del Calendario', async () => {
   const tok = await openOk(userLogin, 'waretrack')
   const id = (await dias(tok)).data.data[0].id
-  assert.equal((await tareas(tok, { op: 'insert', values: { titulo: 'No ' + run, fecha: DIA, deposito: 'Fábrica' } })).status, 403)
-  assert.equal((await tareas(tok, { op: 'update', values: { estado: 'Hecho' }, filters: [eq('id', id)] })).status, 403)
-  assert.equal((await tareas(tok, { op: 'delete', filters: [eq('id', id)] })).status, 403)
+  assert.equal((await tareas(tok, { op: 'upsert', values: { id, titulo: 'No ' + run, fecha: DIA, deposito: 'Fábrica' } })).status, 403)
   assert.equal((await rpc(tok, 'reorder_tareas', { p_ids: [id], p_ordenes: [5] })).status, 403)
   assert.equal((await rpc(tok, 'ensure_user')).status, 403)
   assert.equal((await api('POST', '/data/calendario/incidents', { token: tok, body: { op: 'select' }, origin: ORIGIN })).status, 403)
+  assert.equal((await api('POST', '/data/calendario/acuses', { token: tok, body: { op: 'insert', values: { numero: 'x' } }, origin: ORIGIN })).status, 403)
   assert.equal((await api('POST', '/data/inventario/tareas', { token: tok, body: { op: 'select' }, origin: ORIGIN })).status, 403)
   assert.equal((await dias(calTok)).data.data.length, 3, 'las tareas siguen intactas')
 })
@@ -111,6 +126,16 @@ test('respeta los almacenes habilitados del usuario', async () => {
   const tok = await openOk(userLogin, 'waretrack')
   assert.deepEqual((await dias(tok)).data.data.map(t => t.deposito), ['Fábrica'])
   assert.deepEqual((await rpc(tok, 'mis_almacenes')).data.data.permitidos, ['Fábrica'])
+  // escribir: solo en Fábrica; las tareas de otro almacén no se ven ni se tocan
+  assert.equal((await tareas(tok, { op: 'insert', values: { titulo: 'No ' + run, fecha: DIA, deposito: 'Depósito Central' } })).status, 403)
+  const central = (await dias(calTok)).data.data.find(t => t.deposito === 'Depósito Central').id
+  const u = await tareas(tok, { op: 'update', values: { estado: 'Hecho' }, filters: [eq('id', central)], columns: 'id', returning: true })
+  assert.equal(u.status, 200); assert.deepEqual(u.data.data, [])
+  const d = await tareas(tok, { op: 'delete', filters: [eq('id', central)], columns: 'id', returning: true })
+  assert.equal(d.status, 200); assert.deepEqual(d.data.data, [])
+  const fab = (await dias(tok)).data.data[0].id
+  assert.equal((await tareas(tok, { op: 'update', values: { deposito: 'Depósito Central' }, filters: [eq('id', fab)] })).status, 403, 'no se pasa a otro almacén')
+  assert.equal((await dias(calTok)).data.data.length, 3)
   await api('PUT', `/admin/users/${userId}/scopes/${SCOPE}`, { token: admin, body: { value: null } })
 })
 

@@ -15,12 +15,13 @@ import { SettingsPage } from './pages/SettingsPage';
 import { ProductSheet } from './pages/ProductSheet';
 import { TrucksPage } from './pages/TrucksPage';
 import { StockSourcePage } from './pages/StockSourcePage';
+import { CalendarioPage } from './pages/CalendarioPage';
 import { Tooltips } from './ui/Tooltips';
 import { bootDone, bootStep } from './ui/boot';
 import { launcherActive, onLauncherActive } from './data/alasSso';
 import { simHold } from './scene/sim';
 
-const PAGES = { control: ControlCenter, camiones: TrucksPage, stock: StockSourcePage, inventario: InventoryPage, inteligencia: IntelligencePage, ventas: SalesPage, sobrestock: OverstockPage, traslados: TransfersPage, trabajos: WorksPage, recursos: ResourcesPage, reportes: ReportsPage, config: SettingsPage };
+const PAGES = { control: ControlCenter, calendario: CalendarioPage, camiones: TrucksPage, stock: StockSourcePage, inventario: InventoryPage, inteligencia: IntelligencePage, ventas: SalesPage, sobrestock: OverstockPage, traslados: TransfersPage, trabajos: WorksPage, recursos: ResourcesPage, reportes: ReportsPage, config: SettingsPage };
 
 export default function App() {
   const ready = useStore(s => s.ready); const init = useStore(s => s.init); const route = useStore(s => s.route); const toast = useStore(s => s.toast); const mode = useStore(s => s.mode);

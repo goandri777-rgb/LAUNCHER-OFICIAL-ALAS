@@ -36,10 +36,11 @@ const perDays = (daily: number, d: number) => { const v = Math.round(daily * d);
 const GRP = 'px-3 pb-0 pt-3 text-center';
 const SUB = 'px-3 pb-3 pt-1.5';
 
-export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy, tareas }: {
+export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy, tareas, onCalendario }: {
   site: ErpView; name: string; ctl: React.MutableRefObject<SheetCtl | null>; onClose: () => void; onMap: () => void;
   /** sin planilla: abrir el stock que ya tiene el sistema (si el almacén lo tiene) */ onLegacy?: () => void;
   /** almacén del Calendario de tareas (p. ej. "Depósito Central") si el usuario puede ver sus tareas; sin él, solo stock */ tareas?: string | null;
+  /** ir a la sección Calendario con este almacén */ onCalendario?: () => void;
 }) {
   const [pref, setPref] = useState<Vista>(leerVista);
   const vista: Vista = tareas ? pref : 'stock';
@@ -122,7 +123,7 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy, tarea
           <button onClick={onClose} aria-label="Cerrar" title="Cerrar (Esc)" className="grid h-9 w-9 place-items-center rounded-[12px] text-ink-500 bg-white ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)] transition hover:text-brand-700 hover:ring-brand-300 active:scale-95"><X size={17} /></button>
         </div>
       </div>
-      {vista === 'tareas' && tareas ? <div key="tareas" className="wt-swap flex min-h-0 flex-1 flex-col" style={{ ['--sx' as string]: '-28px' }}><TareasPanel deposito={tareas} conSector={site === 'FAB'} /></div>
+      {vista === 'tareas' && tareas ? <div key="tareas" className="wt-swap flex min-h-0 flex-1 flex-col" style={{ ['--sx' as string]: '-28px' }}><TareasPanel deposito={tareas} conSector={site === 'FAB'} onIrCalendario={onCalendario} /></div>
       : <div key="stock" className="wt-swap flex min-h-0 flex-1 flex-col" style={{ ['--sx' as string]: tareas ? '28px' : '0px' }}>
       {(error || rotErr) && <div role="alert" className="mx-6 mt-3 rounded-xl bg-red-50 px-3 py-2 text-[12px] font-semibold text-red-700 ring-1 ring-red-200">{error || rotErr}</div>}
 
