@@ -91,13 +91,39 @@
     });
   }
 
-  // Cambio de filtro: anillo de carga sobre el contenido mientras se recalcula; después entra la página nueva
+  // Cambio de filtro. Con "boton" (selector del botón tocado) el loader gira ADENTRO de ese botón
+  // y el contenido se atenúa; sin él, anillo de carga sobre el contenido. Si la página se vuelve a
+  // dibujar, el loader pasa al botón nuevo hasta que termina. "espera": ms antes de calcular
+  // (para que la marca del selector termine de moverse).
   var _filtrando = false;
-  function conCarga(fn) {
+  var SPIN_HTML = '<span class="btn-spin" aria-hidden="true"></span>';
+  function marcarCargando(sel, on) {
+    var b = sel && q(sel); if (!b) return;
+    b.classList.toggle('is-loading', on); b.setAttribute('aria-busy', on ? 'true' : 'false');
+    var s = q('.btn-spin', b);
+    if (on && !s) b.insertAdjacentHTML('afterbegin', SPIN_HTML); else if (!on && s) s.remove();
+  }
+  function conCarga(fn, boton, espera0) {
     var body = q('#otBody');
     if (!body || !window.gsap) { fn(); return; }
     if (_filtrando) { fn(); return; }
     _filtrando = true;
+    if (boton) {
+      marcarCargando(boton, true);
+      gsap.to(body, { opacity: .45, duration: .16, ease: 'power1.out' });
+      var t1 = performance.now();
+      setTimeout(function () { requestAnimationFrame(function () { requestAnimationFrame(function () {
+        try { fn(); } catch (e) { console.error(e); }
+        marcarCargando(boton, true);                  // la página nueva trae el botón sin loader
+        var nb = q('#otBody') || body;
+        gsap.set(nb, { opacity: .45 });
+        setTimeout(function () {
+          marcarCargando(boton, false); _filtrando = false;
+          gsap.to(nb, { opacity: 1, duration: .3, ease: 'power2.out', clearProps: 'opacity' });
+        }, Math.max(0, 420 - (performance.now() - t1)));
+      }); }); }, espera0 || 0);
+      return;
+    }
     var rc = body.getBoundingClientRect();
     var ov = el('<div class="fl-ov"><div class="fl-spin"><svg viewBox="0 0 48 48"><circle class="bg" cx="24" cy="24" r="19"/><circle class="fg" cx="24" cy="24" r="19"/></svg></div></div>');
     ov.style.left = rc.left + 'px'; ov.style.top = Math.max(rc.top, 0) + 'px'; ov.style.width = rc.width + 'px'; ov.style.height = Math.min(rc.height, window.innerHeight - Math.max(rc.top, 0)) + 'px';
@@ -566,7 +592,7 @@
     if (recalc) {
       var ob = q('#opcBtn'); if (ob) ob.disabled = true;
       conProgreso('Recalculando los pedidos', function (prog) { return reevaluarPorPartes(prog).then(function () { renderPagina(false); }); }).then(function () { var b2 = q('#opcBtn'); if (b2) b2.disabled = false; });
-    } else conCarga(function () { renderPagina(false); });
+    } else conCarga(function () { renderPagina(false); }, '#opcBtn');
     toast(msg);
   }
   function moverPillScope(animar) {
@@ -586,7 +612,7 @@
         SCOPE = bt.dataset.s;
         moverPillScope(true);
         if (GS) { var ic = bt.querySelector('svg'); if (ic) gsap.fromTo(ic, { rotate: -18, scale: .7 }, { rotate: 0, scale: 1, duration: .5, ease: 'back.out(2.6)', clearProps: 'transform' }); }
-        conCarga(function () { renderPagina(false); });
+        conCarga(function () { renderPagina(false); }, '#scopeSeg [data-s="' + SCOPE + '"]');
       });
     });
     requestAnimationFrame(function () { moverPillScope(false); });
@@ -717,7 +743,7 @@
 
   /* Indicador del Resumen: qué porcentaje muestran el anillo, la barra y la evolución mensual */
   var IND_DEF = [['ot', 'A tiempo', '#0B5F8D'], ['inf', 'Completos', '#16a34a'], ['otif', 'En tiempo y forma', '#0A4578']];
-  var IND = (function () { try { var v = localStorage.getItem('otif_ind'); return v === 'ot' || v === 'inf' ? v : 'otif'; } catch (e) { return 'otif'; } })();
+  var IND = 'otif';   // siempre abre en "En tiempo y forma" (ya no se recuerda la última elegida)
   function indLbl() { return IND_DEF.filter(function (d) { return d[0] === IND; })[0][1]; }
   function indPct(g) { return IND === 'ot' ? g.pOt : IND === 'inf' ? g.pIn : g.pOtif; }
   function indN(g) { return IND === 'ot' ? g.ot : IND === 'inf' ? g.inf : g.otif; }
@@ -737,9 +763,9 @@
     qa('#indSeg .seg3__btn', body).forEach(function (bt) {
       bt.addEventListener('click', function () {
         if (IND === bt.dataset.ind) return;
-        IND = bt.dataset.ind; try { localStorage.setItem('otif_ind', IND); } catch (e) {}
+        IND = bt.dataset.ind;
         moverPillInd(true);
-        setTimeout(function () { renderPagina(false); }, GS ? 180 : 0);
+        conCarga(function () { renderPagina(false); }, '#indSeg [data-ind="' + IND + '"]', GS ? 180 : 0);
       });
     });
     requestAnimationFrame(function () { moverPillInd(false); });
@@ -3487,7 +3513,7 @@
         if ((KPI.dest || '') === b.dataset.d) return;
         KPI.dest = b.dataset.d; KPI.limit = 150;
         qa('#kpDest button').forEach(function (x) { x.classList.toggle('on', x === b); }); pillD(true);
-        setTimeout(function () { conCarga(function () { renderPagina(false); }); }, GS ? 260 : 0);
+        conCarga(function () { renderPagina(false); }, '#kpDest button[data-d="' + b.dataset.d + '"]', GS ? 260 : 0);
       });
     });
     function lista() {
