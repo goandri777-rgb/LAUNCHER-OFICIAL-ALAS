@@ -212,9 +212,9 @@ html[data-theme="night"] .side-panel-divider { background: linear-gradient(90deg
 html[data-theme="night"] .side-panel-projects > header > span { color: var(--night-text); }
 html[data-theme="night"] .side-panel-empty { color: var(--night-text-3); }
 html[data-theme="night"] .side-panel-empty button { color: var(--night-accent); }
-html[data-theme="night"] .side-panel-skeletons i {
+html[data-theme="night"] .side-panel-skeletons i::after {
   background: linear-gradient(90deg, rgb(255 255 255 / 0.03), rgb(255 255 255 / 0.08), rgb(255 255 255 / 0.03));
-  background-size: 200% 100%;
+  background-size: 66.6667% 100%;
 }
 html[data-theme="night"] .side-panel-project {
   background: rgb(255 255 255 / 0.045);

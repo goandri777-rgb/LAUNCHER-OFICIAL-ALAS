@@ -418,8 +418,11 @@ html body .alas-seg button.on{color:#fff;background:transparent}
 html body .alas-seg button.pop svg{animation:icoPop .6s cubic-bezier(.34,1.56,.64,1)}
 @keyframes icoPop{0%{transform:rotate(-16deg) scale(.65)}100%{transform:none}}
 html body .alas-seg:not(.has-ind) button.on{background:linear-gradient(135deg,#1C8AD0,#0B5F8D)}
-html body .alas-seg button .bdg{margin-left:2px;box-shadow:0 0 0 2px #fff;animation:bdgPulse 2.4s ease-out infinite}
-@keyframes bdgPulse{0%{box-shadow:0 0 0 2px #fff,0 0 0 2px rgba(220,38,38,.55)}70%{box-shadow:0 0 0 2px #fff,0 0 0 10px rgba(220,38,38,0)}100%{box-shadow:0 0 0 2px #fff,0 0 0 2px rgba(220,38,38,0)}}
+/* Ondas de aviso (bdgPulse, turnRing): mismo dibujo que la sombra animada, con transform + opacity (compositor).
+   La onda va detrás del ícono (z-index -1), por eso el contenedor lleva isolation. */
+html body .alas-seg button .bdg{position:relative;margin-left:2px;box-shadow:0 0 0 2px #fff}
+html body .alas-seg button .bdg::before{content:"";position:absolute;inset:-2px;z-index:-1;border-radius:999px;background:rgba(220,38,38,.55);animation:bdgPulse 2.4s ease-out infinite}
+@keyframes bdgPulse{0%{transform:scale(1);opacity:1}70%,100%{transform:scale(1.6667);opacity:0}}
 .seg-ind{position:absolute;z-index:0;top:5px;left:0;height:46px;width:0;border-radius:14px;overflow:hidden;pointer-events:none;
   background:linear-gradient(135deg,#1C8AD0 0%,#0B5F8D 55%,#08486A 100%);
   box-shadow:0 12px 24px -10px rgba(11,95,141,.7),inset 0 1px 0 rgba(255,255,255,.28);
@@ -439,8 +442,13 @@ html body .alas-seg button .bdg{margin-left:2px;box-shadow:0 0 0 2px #fff;animat
 .fs-n{width:38px;height:38px;border-radius:13px;flex:none;display:grid;place-items:center;font-size:15px;font-weight:800;background:var(--gray-100);color:var(--gray-500);transition:background .3s,color .3s}
 .fs-n svg{width:18px;height:18px;stroke-width:3}
 .fstep.done .fs-n{background:linear-gradient(135deg,#22C55E,#15803D);color:#fff;box-shadow:0 8px 16px -8px rgba(21,128,61,.7)}
-.fstep.turn .fs-n{background:linear-gradient(135deg,#1C8AD0,#0B5F8D);color:#fff;animation:turnRing 2.2s ease-out infinite}
-@keyframes turnRing{0%{box-shadow:0 0 0 0 rgba(28,138,208,.5)}70%{box-shadow:0 0 0 12px rgba(28,138,208,0)}100%{box-shadow:0 0 0 0 rgba(28,138,208,0)}}
+.fstep.turn .fs-n{background:linear-gradient(135deg,#1C8AD0,#0B5F8D);color:#fff}
+.fstep.turn,.cfs.wait,.cfs.need,.vmot{isolation:isolate}
+.fstep.turn .fs-n,.cfs.wait .cfs-ic,.cfs.need .cfs-ic{position:relative}
+.fstep.turn .fs-n::before,.cfs.wait .cfs-ic::before,.cfs.need .cfs-ic::before,.vmot i::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:rgba(28,138,208,.5);animation:turnRing 2.2s ease-out infinite}
+.fstep.turn .fs-n{--ring:1.6316}.cfs .cfs-ic{--ring:2.1429}.vmot i{--ring:3.1818}
+.vmot i::before{inset:-2px}
+@keyframes turnRing{0%{transform:scale(1);opacity:1}70%,100%{transform:scale(var(--ring));opacity:0}}
 .fs-t{flex:1;min-width:0}
 .fs-t>b{display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:800;color:var(--gray-900);letter-spacing:-.15px;white-space:nowrap}
 .fs-t>small{display:block;margin-top:2px;font-size:11.5px;font-weight:600;color:var(--gray-500);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -508,7 +516,7 @@ html body .alas-seg button .bdg{margin-left:2px;box-shadow:0 0 0 2px #fff;animat
 .stp.e{background:#F8FAFC;color:#64748B;box-shadow:inset 0 0 0 1px #E2E8F0}
 .stp.popin{animation:abPop .65s cubic-bezier(.34,1.56,.64,1)}
 .trow td{text-align:left}.trow td.c-act{text-align:right}
-.ktable thead th{top:0;padding:13px 12px 7px;background:rgba(247,250,253,.96);backdrop-filter:blur(6px);border-bottom:0;font-size:10px;color:#7A8BA0}
+.ktable thead th{top:0;padding:13px 12px 7px;background:rgb(247,250,253);isolation:isolate;border-bottom:0;font-size:10px;color:#7A8BA0}
 .trow{transition:filter .25s}
 .trow td{padding:9px 12px;background:#fff;border-top:1px solid #EDF2F7;border-bottom:1px solid #EDF2F7;transition:background .2s,border-color .2s}
 .trow td:first-child{position:relative;border-left:1px solid #EDF2F7;border-radius:14px 0 0 14px;padding-left:16px}
@@ -575,10 +583,10 @@ html body .alas-seg button .bdg{margin-left:2px;box-shadow:0 0 0 2px #fff;animat
 .cfs.obs{background:#FFF1F2;color:#BE123C}.cfs.obs .cfs-ic{background:#E11D48;color:#fff}
 .cfs.resp{background:#EEF1F8;color:#334A75}.cfs.resp .cfs-ic{background:#4F5FA8;color:#fff}
 .cfs.pend{background:#F8FAFC;color:#64748B;box-shadow:inset 0 0 0 1px #E2E8F0}.cfs.pend .cfs-ic{background:#E2E8F0;color:#64748B}
-.cfs.wait{background:#EEF6FC;color:#0B5F8D;box-shadow:inset 0 0 0 1px #D3E6F4}.cfs.wait .cfs-ic{background:#fff;color:#1C8AD0;animation:turnRing 2.2s ease-out infinite}
+.cfs.wait{background:#EEF6FC;color:#0B5F8D;box-shadow:inset 0 0 0 1px #D3E6F4}.cfs.wait .cfs-ic{background:#fff;color:#1C8AD0}
 .c-conf .cf{gap:8px}
 .cfs.need{background:linear-gradient(135deg,#F0F9FF 0%,#D6EEFC 55%,#BFE3F8 100%);color:#075985;box-shadow:inset 0 0 0 1px #A5D8F5,0 3px 10px rgba(14,165,233,.16);padding-right:13px}
-.cfs.need .cfs-ic{background:#fff;color:#0284C7;box-shadow:0 1px 3px rgba(2,132,199,.25);animation:turnRing 2.2s ease-out infinite}
+.cfs.need .cfs-ic{background:#fff;color:#0284C7}
 .cfs.done{background:linear-gradient(135deg,#2A9BE0 0%,#1478B8 50%,#0B5F8D 100%);color:#fff;box-shadow:0 4px 12px rgba(11,95,141,.28),inset 0 1px 0 rgba(255,255,255,.22);padding-right:13px;position:relative;overflow:hidden}
 .cfs.done .cfs-ic{background:#fff;color:#0B5F8D}
 .cfs.done .cfs-ic svg{stroke-width:3.2}
@@ -644,7 +652,7 @@ html body .alas-seg button .bdg{margin-left:2px;box-shadow:0 0 0 2px #fff;animat
 .vmot svg{width:15px;height:15px;flex:none}
 .vmot:hover{transform:translateY(-1px);box-shadow:0 10px 20px -8px rgba(234,122,12,.8),inset 0 1px 0 rgba(255,255,255,.3);filter:saturate(1.1)}
 .vmot:active{transform:scale(.95)}
-.vmot i{position:absolute;top:-4px;right:-4px;width:11px;height:11px;border-radius:50%;background:#E11D48;border:2px solid #fff;animation:turnRing 2.2s ease-out infinite}
+.vmot i{position:absolute;top:-4px;right:-4px;width:11px;height:11px;border-radius:50%;background:#E11D48;border:2px solid #fff}
 .mopop{position:fixed;z-index:9000;width:max-content;min-width:180px;max-width:min(340px,calc(100vw - 16px));max-width:calc(100vw - 16px);padding:0;border-radius:18px;background:#fff;border:1px solid #E2E8F0;box-shadow:0 28px 56px -18px rgba(15,23,42,.38),0 2px 6px rgba(15,23,42,.06);opacity:0;pointer-events:none;transform:translateY(-6px) scale(.97);transform-origin:50% 0;transition:opacity .18s ease,transform .26s cubic-bezier(.34,1.45,.64,1)}
 .mopop.up{transform:translateY(6px) scale(.97);transform-origin:50% 100%}
 .mopop.on{opacity:1;pointer-events:auto;transform:none}
@@ -925,7 +933,7 @@ html body .alas-seg button .bdg{margin-left:2px;box-shadow:0 0 0 2px #fff;animat
 }
 @media (max-width:460px){.dnav{gap:2px;padding:5px}.dn-t small,.dn-dd{display:none}.dn-arw{width:32px}.dn-hoy{padding:0 10px}.dn-date{gap:9px;padding-right:8px}.dpick{width:296px}}
 
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media print{
   @page{size:A4;margin:14mm}
   body{background:#fff;overflow:visible;font-size:11.5px}

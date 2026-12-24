@@ -595,7 +595,7 @@ textarea.fi{height:70px;padding:10px 13px;resize:vertical}
 .mbar.cur.cl{box-shadow:none}
 .mbar.cur span::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--c);margin-right:6px;vertical-align:1px}
 .tl-bar.cur,.tl-bar.cur:hover{background:color-mix(in srgb,var(--c) 24%,#fff);color:color-mix(in srgb,var(--c) 88%,#0b1b2b);filter:none;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 45%,#fff)}
-.tl-bar.cur span::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--c);margin-right:6px;vertical-align:1px}
+.tl-bar.cur .tl-pt{position:relative;display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--c);margin-right:6px;vertical-align:1px}
 /* ===== v6 · tabla lateral ===== */
 .side-list{gap:0;padding:0 0 8px}
 .vt-h{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:minmax(0,1fr) 112px 40px;gap:10px;padding:8px 16px;background:#fff;border-bottom:1px solid var(--gray-200);font-size:10px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--gray-400)}
@@ -612,16 +612,24 @@ textarea.fi{height:70px;padding:10px 13px;resize:vertical}
 .tl-bar.okb,.tl-bar.okb:hover,.tl-bar.okb.done,.tl-bar.okb.cur{opacity:1;background:#16A34A;color:#fff;box-shadow:0 6px 14px -8px #16A34A;filter:none}
 .tl-bar.okb:hover{background:#15803d}
 .tl-bar.okb em{color:rgba(255,255,255,.85);opacity:1}
-.tl-bar.okb.cur span::before{background:#fff}
+.tl-bar.okb.cur .tl-pt{background:#fff}
 .tl-bar.okb.sal{background:#fff;color:#15803d;border:1.5px dashed #16A34A;box-shadow:none}
 /* En curso: brillo que recorre la barra y punto que late */
-.tl-bar.cur{background-image:linear-gradient(105deg,transparent 0%,transparent 38%,rgba(255,255,255,.75) 50%,transparent 62%,transparent 100%);background-size:250% 100%;background-repeat:no-repeat;animation:curSheen 2.6s ease-in-out infinite}
-@keyframes curSheen{0%{background-position:130% 0}100%{background-position:-30% 0}}
-.tl-bar.cur span::before{animation:curPulse 1.6s ease-out infinite}
-@keyframes curPulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--c) 55%,transparent)}70%{box-shadow:0 0 0 6px transparent}100%{box-shadow:0 0 0 0 transparent}}
+/* El brillo es una capa propia que se desliza con transform (compositor); antes movía background-position. */
+.tl-bar.cur{isolation:isolate}
+.tl-bar .tl-sh{position:absolute;top:0;bottom:0;left:0;width:250%;z-index:-1;pointer-events:none;background:linear-gradient(105deg,transparent 0%,transparent 38%,rgba(255,255,255,.75) 50%,transparent 62%,transparent 100%);animation:curSheen 2.6s ease-in-out infinite}
+.tl-bar.cur:hover .tl-sh{visibility:hidden}
+@keyframes curSheen{0%{transform:translateX(-78%)}100%{transform:translateX(18%)}}
+.tl-bar.cur span{isolation:isolate}
+.tl-bar.cur .tl-pt::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:50%;background:color-mix(in srgb,var(--c) 55%,transparent);animation:curPulse 1.6s ease-out infinite}
+@keyframes curPulse{0%{transform:scale(1);opacity:1}70%,100%{transform:scale(3);opacity:0}}
 .vr-f small.st-cur::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:5px;vertical-align:1px;animation:curBlink 1.6s ease-in-out infinite}
 @keyframes curBlink{50%{opacity:.25}}
-@media (prefers-reduced-motion:reduce){.tl-bar.cur,.tl-bar.cur span::before,.vr-f small.st-cur::before{animation:none}}
+/* Con una ventana desenfocada encima, lo infinito de atrás se detiene: cada cuadro obligaba a desenfocar toda la
+   pantalla de nuevo (27 → 61 fps sin placa de video). Sigue solo al cerrar la ventana. */
+body:has(.modal-backdrop.is-open) #stage .tl-sh{animation-play-state:paused}
+body:has(.modal-backdrop.is-open) #stage :is(.tl-pt,.st-cur)::before{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.tl-bar .tl-sh{animation:none;visibility:hidden}.tl-bar.cur .tl-pt::before,.vr-f small.st-cur::before{animation:none}}
 .vr-n small{display:flex;align-items:center;gap:5px;font-size:10.5px;font-weight:600;color:var(--gray-400);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vr-n small i{width:6px;height:6px;border-radius:50%;background:var(--c);flex-shrink:0}
 .vr-f{display:flex;flex-direction:column;gap:2px;font-size:12px;font-weight:700;color:var(--gray-600);white-space:nowrap}
@@ -1315,7 +1323,7 @@ function renderTL(dir){
     h+=`<div class="tl-grp" style="--c:${s0.c}"><i></i>${esc(s0.l)}${g.p0.area?` <span>· ${esc(g.p0.area)}</span>`:""}<small>${g.ps.length}</small></div>`;
     g.ps.sort((p,q)=>first(p)<first(q)?-1:1).forEach(p=>{const ok=done(p),c=ok?OK_C:sec(p.sector).c;
       const bars=evs.filter(e=>e.pid===p.id).map(e=>{const i0=idx(e.desde),i1=idx(e.hasta),st=evStat(e);
-        return `<span class="tl-bar ${st}${ok?" okb":""}${e.desde<a?" cl":""}${e.hasta>b?" cr":""}" data-ev="${e.id}" style="--c:${c};left:calc(${i0/nd*100}% + 3px);width:calc(${(i1-i0+1)/nd*100}% - 6px)" title="${esc(p.name)} · ${dm(e.desde)} al ${dm(e.hasta)} · ${e.dias} días${ok?" · vacaciones completas":""}"><span>${dm(e.desde)} – ${dm(e.hasta)}</span><em>${e.dias} días</em></span>`;}).join("")
+        return `<span class="tl-bar ${st}${ok?" okb":""}${e.desde<a?" cl":""}${e.hasta>b?" cr":""}" data-ev="${e.id}" style="--c:${c};left:calc(${i0/nd*100}% + 3px);width:calc(${(i1-i0+1)/nd*100}% - 6px)" title="${esc(p.name)} · ${dm(e.desde)} al ${dm(e.hasta)} · ${e.dias} días${ok?" · vacaciones completas":""}">${st==="cur"&&!ok?'<i class="tl-sh" aria-hidden="true"></i>':""}<span>${st==="cur"?'<i class="tl-pt" aria-hidden="true"></i>':""}${dm(e.desde)} – ${dm(e.hasta)}</span><em>${e.dias} días</em></span>`;}).join("")
         +(p.salida&&p.salida>=a&&p.salida<=b?`<span class="tl-bar sal" data-pp="${p.id}" style="--c:${c};left:calc(${idx(p.salida)/nd*100}% + 3px);width:calc(${Math.min(4,nd-idx(p.salida))/nd*100}% - 6px)" title="Salida prevista ${dm(p.salida)}, sin fecha de regreso"><span>Sale ${dm(p.salida)}</span></span>`:"");
       h+=`<div class="tl-row tl-pr${ok?" ok":""}"><div class="tl-p" data-open="${p.id}" title="${esc(p.name)}${ok?" · vacaciones completas":""}"><b>${ok?IC_OK:""}${esc(tc(p.name))}</b><small>${ok?"Vacaciones completas":fmtN.format(disp(p))+" días pendientes"}</small></div><div class="tl-track" data-pid="${p.id}">${cells}${bars}</div></div>`;});});
   const ti=days.indexOf(TODAY);

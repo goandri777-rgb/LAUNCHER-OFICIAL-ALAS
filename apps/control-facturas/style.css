@@ -828,8 +828,11 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--alas-bg);color:va
 .tbd .p2-c{gap:6px;height:24px;padding:0 10px 0 8px;border:1px solid transparent}
 .tbd .p2-c i{width:7px;height:7px;border-radius:50%;background:currentColor}
 .tbd .p2-c.ok{background:#F0FDF4;border-color:#BBF7D0}.tbd .p2-c.warn{background:#FFFBEB;border-color:#FDE68A}.tbd .p2-c.bad{background:#FEF2F2;border-color:#FECACA}.tbd .p2-c.na{background:#F8FAFC;border-color:#E2E8F0;color:#64748B}
-.tbd .p2-c.bad i{animation:p2Pulse 1.8s ease-out infinite}
-@keyframes p2Pulse{0%{box-shadow:0 0 0 0 rgba(220,38,38,.45)}100%{box-shadow:0 0 0 7px rgba(220,38,38,0)}}
+/* Onda del punto rojo: mismo dibujo que la sombra animada (0 → 7px), con transform + opacity (compositor). */
+.tbd .p2-c.bad,.tbd .h-st.bad{isolation:isolate}
+.tbd .p2-c.bad i,.tbd .h-st.bad i{position:relative}
+.tbd .p2-c.bad i::before,.tbd .h-st.bad i::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:50%;background:rgba(220,38,38,.45);animation:p2Pulse 1.8s ease-out infinite}
+@keyframes p2Pulse{0%{transform:scale(1);opacity:1}100%{transform:scale(3);opacity:0}}
 .tbd .p2-go{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px 0 13px;border-radius:999px;background:linear-gradient(135deg,#0B4F8A,#1466B0);color:#fff;font-size:11.5px;font-weight:800;text-decoration:none;box-shadow:0 6px 14px -6px rgba(11,79,138,.55);transition:transform .18s,box-shadow .18s}
 .tbd .p2-go svg{width:13px;height:13px;transition:transform .2s}
 .tbd .p2-go:hover{transform:translateY(-1px);box-shadow:0 10px 18px -8px rgba(11,79,138,.6)}
@@ -842,7 +845,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--alas-bg);color:va
 .tbd .card.hero .bar span::after,.tbd .card.accent .acc-obj-bar span::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent);transform:translateX(-100%);animation:p2Shine 3.5s ease-in-out 1.2s infinite}
 .tbd .card.accent .acc-obj-bar span{position:relative;overflow:hidden}
 @keyframes p2Shine{0%,60%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
-@media (prefers-reduced-motion: reduce){.tbd .card.hero::after,.tbd .card.hero .bar span::after,.tbd .card.accent .acc-obj-bar span::after,.tbd .p2-c.bad i{animation:none}}
+@media (prefers-reduced-motion: reduce){.tbd .card.hero::after,.tbd .card.hero .bar span::after,.tbd .card.accent .acc-obj-bar span::after,.tbd .p2-c.bad i::before{animation:none}}
 .tbd .p2-d{grid-template-columns:118px 1fr 128px}
 
 /* ═════════ Principal a una vista: dos columnas ═════════ */
@@ -870,7 +873,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--alas-bg);color:va
 .tbd .h-hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .tbd .h-st{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 10px 0 8px;border-radius:999px;font-style:normal;font-size:11px;font-weight:700;letter-spacing:0;text-transform:none;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22)}
 .tbd .h-st i{width:7px;height:7px;border-radius:50%;background:#CBD5E1}
-.tbd .h-st.ok i{background:#4ADE80}.tbd .h-st.warn i{background:#FBBF24}.tbd .h-st.bad i{background:#F87171;animation:p2Pulse 1.8s ease-out infinite}
+.tbd .h-st.ok i{background:#4ADE80}.tbd .h-st.warn i{background:#FBBF24}.tbd .h-st.bad i{background:#F87171}
 .tbd .h-pr{font-style:normal;font-size:11px;font-weight:600;letter-spacing:0;text-transform:none;color:rgba(255,255,255,.8)}
 .tbd .h-pr b{color:#fff;font-weight:800}
 .tbd .h-barw{position:relative;margin-top:18px}
@@ -1568,3 +1571,9 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--alas-bg);color:va
 @media(prefers-reduced-motion:reduce){
   .tbd .px-tr,.tbd .px-c,.tbd .px-h,.tbd .px-chev,.tbd .pq-fl__s{transition:none}
 }
+
+/* Con una ventana desenfocada encima, lo infinito de atrás se detiene: cada cuadro obligaba a desenfocar toda la
+   pantalla de nuevo (27 → 61 fps sin placa de video). Sigue solo al cerrar la ventana. */
+body:has(.modal-bd.open,.upl-ov.show) .main .tbd :is(.p3-hero,.mm-bc,.p2-c.bad i,.h-st.bad i)::before,
+body:has(.modal-bd.open,.upl-ov.show) .main .tbd :is(.card.hero,.card.hero .bar span,.card.accent .acc-obj-bar span,.p2-tbar span)::after,
+body:has(.modal-bd.open,.upl-ov.show) .main .tbd .up-drop__ico{animation-play-state:paused}
