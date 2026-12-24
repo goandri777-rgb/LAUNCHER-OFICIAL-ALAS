@@ -10,6 +10,8 @@ import { ROT_LABEL, SUG_HORIZONS, rotSummary, transferSuggestions, useRotation, 
 import { WORK_STATUS } from '../domain/types';
 import { gs, n0, whName } from '../ui/kit';
 import { PageHead } from '../ui/Shell';
+import { ROUTES_ON } from '../data/store';
+import { soloPermitidos, useSitiosPermitidos } from '../data/tareas';
 import { useSlidePill } from '../ui/motion';
 
 type View = 'ALL' | ErpView;
@@ -25,7 +27,12 @@ interface Report { id: string; title: string; desc: string; count: number; unit:
 
 export function ReportsPage() {
   const ds = useStore(s => s.ds); const go = useStore(s => s.go);
-  const snap = useErpStock(s => s.snap); const rot = useRotation(s => s.snap);
+  // solo los almacenes habilitados del usuario (los mismos del mapa); sin restricción, todo
+  const sitios = useSitiosPermitidos(); const SITES_V = sitios ?? SITES;
+  const snapAll = useErpStock(s => s.snap); const rotAll = useRotation(s => s.snap);
+  const snap = useMemo(() => soloPermitidos(snapAll, sitios, r => r.storageCode), [snapAll, sitios]);
+  const rot = useMemo(() => soloPermitidos(rotAll, sitios, r => r.code), [rotAll, sitios]);
+  const views = useMemo(() => VIEWS.filter(v => !sitios || v.id === 'ALL' || (v.id !== 'OTROS' && sitios.includes(v.id))), [sitios]);
   useEffect(() => { useErpStock.getState().init(); useRotation.getState().init(); }, []);
   const [view, setView] = useState<View>('ALL');
   const pill = useSlidePill(view);
@@ -33,11 +40,11 @@ export function ReportsPage() {
   const rows = useMemo<StockRow[]>(() => (!snap ? [] : view === 'ALL' ? snap.rows : erpRowsOf(snap, view)), [snap, view]);
   /** filas del análisis del almacén elegido (solo LDAL, LDLQ y LDFA tienen análisis) */
   const rrows = useMemo<RotRow[]>(() => { if (!rot || view === 'OTROS') return [];
-    const codes: string[] = view === 'ALL' ? SITES.map(s => ERP_SITES[s].code) : [ERP_SITES[view].code]; return rot.rows.filter(r => codes.includes(r.code)); }, [rot, view]);
+    const codes: string[] = view === 'ALL' ? SITES_V.map(s => ERP_SITES[s].code) : [ERP_SITES[view].code]; return rot.rows.filter(r => codes.includes(r.code)); }, [rot, view, SITES_V]);
   const siteOf = (code: string) => SITES.find(s => ERP_SITES[s].code === code);
   const rIdx = useMemo(() => { const m = new Map<string, RotRow>(); for (const r of rrows) m.set(`${r.code}|${r.material}`, r); return m; }, [rrows]);
   const lv = useMemo(() => erpLevels(rows), [rows]);
-  const tag = `${VIEWS.find(v => v.id === view)!.label.replace(/\s+/g, '_')}_${today()}`;
+  const tag = `${(VIEWS.find(v => v.id === view) ?? VIEWS[0]).label.replace(/\s+/g, '_')}_${today()}`;
 
   const stockRow = (r: StockRow) => { const l = lv.get(levelKey(r)); const x = rIdx.get(`${r.storageCode}|${r.material}`);
     return { Material: r.material, Descripción: r.description, EAN: r.ean ?? '', Almacén: r.storageCode, Centro: r.center, Lote: r.lot, 'Libre utilización': r.free, 'U.M.': r.unit,
@@ -56,7 +63,7 @@ export function ReportsPage() {
   const sugOf = (h: number) => { const all = transferSuggestions(rot, h); if (view === 'ALL') return all; if (view === 'OTROS') return []; const c = ERP_SITES[view].code; return all.filter(x => x.from === c || x.to === c); };
   const sugs = useMemo(() => sugOf(30), [rot, view]); // eslint-disable-line react-hooks/exhaustive-deps
   const nameOf = (code: string) => (siteOf(code) ? SITE_NAME[siteOf(code)!] : code);
-  const sumRows = () => { const sum = SITES.map(s => ({ s, e: erpSummary(erpRowsOf(snap, s)), r: rotSummary(rot, ERP_SITES[s].code) }));
+  const sumRows = () => { const sum = SITES_V.map(s => ({ s, e: erpSummary(erpRowsOf(snap, s)), r: rotSummary(rot, ERP_SITES[s].code) }));
     const mt = sum.reduce((a, x) => a + x.e.materials, 0), st = sum.reduce((a, x) => a + (x.r?.sales ?? 0), 0);
     return sum.map(({ s, e, r }) => ({ Almacén: SITE_NAME[s], 'Código SAP': ERP_SITES[s].code, Materiales: e.materials, Filas: e.rows, 'Participación materiales (%)': pctNum(e.materials, mt),
       ...(rot ? { 'Ventas del período (Gs)': r?.sales ?? 0, 'Participación ventas (%)': pctNum(r?.sales ?? 0, st), 'Materiales que vendieron': r?.sellers ?? 0,
@@ -69,7 +76,7 @@ export function ReportsPage() {
 
   const groups: { g: string; items: Report[] }[] = [
     { g: 'Stock', items: [
-      { id: 'resumen', title: 'Resumen por almacén', desc: 'Materiales, participación, ventas, rotación, sin stock y exceso de cada almacén', count: snap ? SITES.length : 0, unit: 'almacenes', need: needStock,
+      { id: 'resumen', title: 'Resumen por almacén', desc: 'Materiales, participación, ventas, rotación, sin stock y exceso de cada almacén', count: snap ? SITES_V.length : 0, unit: SITES_V.length === 1 ? 'almacén' : 'almacenes', need: needStock,
         run: () => exportXlsx(`resumen_almacenes_${today()}.xlsx`, [{ name: 'Resumen', rows: sumRows() }]) },
       { id: 'stock', title: 'Stock completo', desc: 'Todas las filas de la planilla STOCK con estado SAP y rotación', count: rows.length, unit: 'filas', need: needStock,
         run: () => exportXlsx(`stock_${tag}.xlsx`, [{ name: 'Stock', rows: rows.map(stockRow) }]) },
@@ -90,10 +97,11 @@ export function ReportsPage() {
       { id: 'top', title: 'Más vendidos', desc: 'Los 100 materiales con más ventas del período a precio de venta', count: top.length, unit: 'materiales', need: needRot,
         run: () => exportXlsx(`mas_vendidos_${tag}.xlsx`, [{ name: 'Más vendidos', rows: top.map(rotRow) }]) },
     ] },
-    { g: 'Operativo', items: [
+    // Trabajos (órdenes de demostración guardadas en el navegador): solo con su sección visible
+    ...(!ROUTES_ON.includes('trabajos') ? [] : [{ g: 'Operativo', items: [
       { id: 'trabajos', title: 'Trabajos', desc: 'Trabajos por depósito y estado, con responsables', count: ds.works.length, unit: 'trabajos',
         run: () => exportXlsx(`trabajos_${today()}.xlsx`, [{ name: 'Trabajos', rows: ds.works.map(w => ({ Número: w.number, Fecha: w.date, Depósito: whName(w.warehouseId), Categoría: w.category, Descripción: w.description, Prioridad: w.priority, Estado: WORK_STATUS[w.status], Responsable: E(w.responsibleId), Personal: w.assignedIds.map(E).join(', '), Inicio: w.start ?? '', Fin: w.end ?? '' })) }]) },
-    ] },
+    ] }]),
   ];
 
   return (
@@ -101,7 +109,7 @@ export function ReportsPage() {
       <PageHead title="Reportes" sub={<>Descargas en Excel con los datos cargados en la pestaña <button onClick={() => go('stock')} className="font-bold text-brand-700 hover:underline">Stock</button>{snap ? <> · {snap.fileName}{rot ? ` + ${rot.fileName}` : ''}</> : null}</>} />
       <div ref={pill as React.RefObject<HTMLDivElement>} className="relative inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-[14px] p-1 bg-white ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)] [scrollbar-width:none]">
         <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-[10px] bg-brand-600 shadow-[0_6px_16px_rgba(13,91,131,.28)]" />
-        {VIEWS.map(v => <button key={v.id} data-active={view === v.id} onClick={() => setView(v.id)}
+        {views.map(v => <button key={v.id} data-active={view === v.id} onClick={() => setView(v.id)}
           className={`relative h-9 shrink-0 rounded-[10px] px-3.5 text-[12.5px] font-bold transition-colors ${view === v.id ? 'text-white' : 'text-ink-600 hover:text-brand-700'}`}>{v.label}</button>)}
       </div>
       <div className="grid grid-cols-3 gap-4 max-xl:grid-cols-2 max-md:grid-cols-1">

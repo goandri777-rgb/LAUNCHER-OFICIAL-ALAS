@@ -10,6 +10,7 @@ import { Select } from '../ui/Select';
 import { RotChip, ROT_COLOR, BAR_ROTS } from '../ui/rotation';
 import { cascade, useSlidePill } from '../ui/motion';
 import { normalize, useErpStock, type StockRow } from '../data/erpStock';
+import { soloPermitidos, useSitiosPermitidos } from '../data/tareas';
 import { ROT_HINT, ROT_LABEL, SUG_HORIZONS, coverageWords, loadStockFiles, transferSuggestions, useRotation, type Rot, type RotRow } from '../data/rotation';
 
 type Group = 'ALL' | 'CENTRAL' | 'LUQUE' | 'FACTORY' | 'OTHER';
@@ -50,8 +51,14 @@ const SUB = 'px-3 pb-3 pt-1.5';
 const CAP = 'pl-1 text-[10px] font-bold uppercase tracking-[0.14em] text-brand-700/70';
 const SEG = 'relative flex items-center gap-0.5 rounded-[14px] p-1 bg-white ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)]';
 export function StockSourcePage() {
-  const snap = useErpStock(s => s.snap); const ready = useErpStock(s => s.ready); const loading = useErpStock(s => s.loading); const error = useErpStock(s => s.error);
-  const rot = useRotation(s => s.snap); const rotErr = useRotation(s => s.error);
+  // solo los almacenes habilitados del usuario (los mismos del mapa); sin restricción, todo
+  const sitios = useSitiosPermitidos();
+  const snapAll = useErpStock(s => s.snap); const snap = useMemo(() => soloPermitidos(snapAll, sitios, r => r.storageCode), [snapAll, sitios]);
+  const ready = useErpStock(s => s.ready); const loading = useErpStock(s => s.loading); const error = useErpStock(s => s.error);
+  const rotAll = useRotation(s => s.snap); const rot = useMemo(() => soloPermitidos(rotAll, sitios, r => r.code), [rotAll, sitios]);
+  /** Reponer Central: solo si ve Central */ const conCentral = !sitios || sitios.includes('CEN');
+  const groups = useMemo(() => GROUPS.filter(g => !sitios || g === 'ALL' || (g === 'CENTRAL' && sitios.includes('CEN')) || (g === 'LUQUE' && sitios.includes('LSB')) || (g === 'FACTORY' && sitios.includes('FAB'))), [sitios]);
+  const rotErr = useRotation(s => s.error);
   useEffect(() => { useErpStock.getState().init(); useRotation.getState().init(); }, []);
   const rows = useMemo(() => snap?.rows ?? [], [snap]);
   /** rotación por almacén|material (solo LDAL, LDLQ y LDFA tienen análisis) */
@@ -152,11 +159,11 @@ export function StockSourcePage() {
         <span className={CAP}>Almacén</span>
         <div className="flex"><div ref={gPill as React.RefObject<HTMLDivElement>} className={SEG}>
           <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-[10px] bg-brand-600 shadow-[0_6px_16px_rgba(13,91,131,.28)]" />
-          {GROUPS.map(g => chip(g, group === g, <><span className={`transition-colors duration-200 ${group === g ? 'text-white' : 'text-brand-600'}`}>{G_ICON[g]}</span>{groupName(g)}</>, g === 'ALL' ? n0(groupMats.ALL?.m ?? 0) : groupMats[g]?.p, () => { setGroup(g); setStorageCode(''); setUnit(''); },
-            g === 'ALL' ? 'Todos los almacenes\nMateriales distintos en la planilla' : `${groupName(g)}\n${n0(groupMats[g]?.m ?? 0)} materiales · ${groupMats[g]?.p} del total`))}
+          {groups.map(g => chip(g, group === g, <><span className={`transition-colors duration-200 ${group === g ? 'text-white' : 'text-brand-600'}`}>{G_ICON[g]}</span>{groupName(g)}</>, g === 'ALL' ? n0(groupMats.ALL?.m ?? 0) : groupMats[g]?.p, () => { setGroup(g); setStorageCode(''); setUnit(''); },
+            g === 'ALL' ? (sitios ? 'Todos tus almacenes\nMateriales distintos de los almacenes que tenés habilitados' : 'Todos los almacenes\nMateriales distintos en la planilla') : `${groupName(g)}\n${n0(groupMats[g]?.m ?? 0)} materiales · ${groupMats[g]?.p} del total`))}
         </div></div>
         <div className="flex items-center justify-end gap-2 max-xl:col-span-2 max-xl:justify-start">
-          {rot && <><span className={`${CAP} mr-1`}>Reponer Central</span>
+          {rot && conCentral && <><span className={`${CAP} mr-1`}>Reponer Central</span>
             <div ref={hPill as React.RefObject<HTMLDivElement>} className={SEG}>
               <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-[10px] bg-brand-600 shadow-[0_6px_16px_rgba(13,91,131,.28)]" />
               {SUG_HORIZONS.map(h => chip(String(h.id), hz === h.id, h.label, undefined, () => setHz(h.id), `Objetivo ${h.id === 7 ? 'semanal' : 'mensual'}\nCentral cubre ${h.id === 7 ? 'una semana' : 'un mes'} de venta`))}

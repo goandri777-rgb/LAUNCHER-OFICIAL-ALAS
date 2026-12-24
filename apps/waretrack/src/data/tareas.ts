@@ -4,8 +4,9 @@
  * usuario tiene permiso sobre los dos módulos y solo de los almacenes que el admin le habilitó.
  *  - Abierto desde el launcher: tareas reales.
  *  - Desarrollo y HTML suelto (sin alas-client.js): tareas de demostración, inventadas y marcadas como tales. */
+import { useMemo } from 'react';
 import { create } from 'zustand';
-import { normalize, type ErpSite } from './erpStock';
+import { ERP_SITES, normalize, type ErpSite } from './erpStock';
 
 export type EstadoTarea = 'Pendiente' | 'En curso' | 'Hecho';
 export const ESTADOS: EstadoTarea[] = ['Pendiente', 'En curso', 'Hecho'];
@@ -167,6 +168,19 @@ export const useTareasAcceso = create<{ almacenes: string[] | null; init: () => 
 export function almacenBloqueado(almacenes: string[] | null, site: ErpSite | 'OTROS'): boolean {
   if (!almacenes || !almacenes.length || almacenes.length >= Object.keys(DEPOSITO_DE).length) return false;
   return site === 'OTROS' || !almacenes.includes(DEPOSITO_DE[site]);
+}
+/** Almacenes del mapa que el usuario tiene habilitados; null = sin restricción (los tres, sin saberlo todavía o sin
+ *  Calendario de tareas). Stock y Reportes muestran solo estos (24 dic 2026). */
+export function sitiosPermitidos(almacenes: string[] | null): ErpSite[] | null {
+  if (!almacenes || !almacenes.length || almacenes.length >= Object.keys(DEPOSITO_DE).length) return null;
+  return (Object.keys(DEPOSITO_DE) as ErpSite[]).filter(s => almacenes.includes(DEPOSITO_DE[s]));
+}
+/** ¿Esta fila (código de almacén SAP) se muestra? Con restricción, "otros almacenes" no. */
+export const codigoPermitido = (code: string, sitios: ErpSite[] | null): boolean => !sitios || sitios.some(s => ERP_SITES[s].code === code);
+export const useSitiosPermitidos = () => { const a = useTareasAcceso(s => s.almacenes); return useMemo(() => sitiosPermitidos(a), [a]); };
+/** Las filas de una planilla (stock o rotación) solo de los almacenes habilitados; sin restricción, la misma. */
+export function soloPermitidos<T extends { rows: readonly unknown[] }>(snap: T | null, sitios: ErpSite[] | null, code: (r: T['rows'][number]) => string): T | null {
+  return snap && sitios ? { ...snap, rows: snap.rows.filter(r => codigoPermitido(code(r), sitios)) } : snap;
 }
 export const useAlmacenBloqueado = () => {
   const a = useTareasAcceso(s => s.almacenes);

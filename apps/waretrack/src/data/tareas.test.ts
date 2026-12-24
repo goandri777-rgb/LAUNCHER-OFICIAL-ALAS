@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { SIN_FILTROS, SIN_SECTOR, almacenBloqueado, cambiarEstado, createTarea, deleteTarea, isoLocal, limpiarDatos, updateTarea, validarTarea, type DatosTarea, demoTareas, filtrarTareas, listTareas, misAlmacenes, ordenar, semanaDe, sumarDias, versionTareas, type Tarea } from './tareas';
+import { SIN_FILTROS, SIN_SECTOR, almacenBloqueado, codigoPermitido, sitiosPermitidos, soloPermitidos, cambiarEstado, createTarea, deleteTarea, isoLocal, limpiarDatos, updateTarea, validarTarea, type DatosTarea, demoTareas, filtrarTareas, listTareas, misAlmacenes, ordenar, semanaDe, sumarDias, versionTareas, type Tarea } from './tareas';
 
 type Api = (path: string, options?: { method?: string; body?: any }) => Promise<{ status: number; ok: boolean; data: any }>;
 const g = globalThis as any;
@@ -178,5 +178,26 @@ describe('escribir tareas (sección Calendario)', () => {
     conApi(async () => { throw new Error('red'); });
     expect(await deleteTarea(t)).toEqual({ ok: false, error: 'Sin conexión con el servidor.' });
     expect((await createTarea({ ...base, titulo: '' })).ok).toBe(false);
+  });
+});
+
+describe('Stock y Reportes por almacén habilitado', () => {
+  it('sin restricción no filtra; con restricción, solo esos almacenes y nunca "otros"', () => {
+    expect(sitiosPermitidos(null)).toBeNull();
+    expect(sitiosPermitidos([])).toBeNull();
+    expect(sitiosPermitidos(['Depósito Central', 'Depósito Luque Sanber', 'Fábrica'])).toBeNull();
+    expect(sitiosPermitidos(['Fábrica'])).toEqual(['FAB']);
+    expect(sitiosPermitidos(['Fábrica', 'Depósito Central'])).toEqual(['CEN', 'FAB']);
+    expect(codigoPermitido('LDAL', null)).toBe(true);
+    expect(codigoPermitido('LDFA', ['FAB'])).toBe(true);
+    expect(codigoPermitido('LDAL', ['FAB'])).toBe(false);
+    expect(codigoPermitido('LF01', ['FAB'])).toBe(false);
+  });
+  it('filtra las filas de una planilla sin tocar el resto', () => {
+    const snap = { fileName: 'x.xlsx', rows: [{ c: 'LDAL' }, { c: 'LDFA' }, { c: 'LF01' }] };
+    expect(soloPermitidos(snap, null, r => r.c)).toBe(snap);
+    expect(soloPermitidos<typeof snap>(null, ['FAB'], r => r.c)).toBeNull();
+    expect(soloPermitidos(snap, ['FAB'], r => r.c)).toEqual({ fileName: 'x.xlsx', rows: [{ c: 'LDFA' }] });
+    expect(snap.rows).toHaveLength(3);
   });
 });

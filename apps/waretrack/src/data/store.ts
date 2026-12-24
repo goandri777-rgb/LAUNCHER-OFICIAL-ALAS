@@ -44,7 +44,9 @@ let saveTimer: ReturnType<typeof setTimeout> | undefined;
 const persist = (m: Mode, ds: Dataset) => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { idbSet(KEY(m), ds).catch(e => { console.error('No se pudo guardar', e); useStore.getState().notify('No se pudo guardar el último cambio en este navegador', 'err'); }); }, 250); };
 /** Secciones habilitadas (las demás se quitaron del menú el 9 dic 2026; una dirección vieja cae en el mapa). */
 /* 'camiones' (registro de camiones) quitado el 23 dic 2026, pedido del usuario: sin esa sección el mapa muestra siempre la demostración (yardLog.ts). */
-export const ROUTES_ON: Route[] = ['mapa', 'calendario', 'stock', 'reportes', 'trabajos', 'config'];
+/** "Trabajos" se ocultó el 24 dic 2026 (pedido del usuario): eran órdenes de demostración guardadas en el navegador y se
+ *  confundían con el Calendario de tareas, que es el real. La página sigue en el código. */
+export const ROUTES_ON: Route[] = ['mapa', 'calendario', 'stock', 'reportes', 'config'];
 const routeFromHash = (): Route => { const h = location.hash.replace('#/', '') as Route; if (ROUTES_ON.includes(h)) return h; if (location.hash) history.replaceState(null, '', '#/mapa'); return 'mapa'; };
 
 export const useStore = create<State>((set, get) => ({
