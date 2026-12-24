@@ -39,15 +39,17 @@ function filterModulesForRole(list, role) {
 /* Waretrack muestra las tareas del Calendario de tareas en su mapa. Quien puede
    abrir los dos ve un solo botón: en la PC, Waretrack con el nombre de ambos; en
    el celular o la tableta (el mapa 3D no anda bien ahí), el Calendario de siempre.
-   Quien tiene solo uno de los dos lo ve como siempre. El admin lo decide dando o
-   quitando el permiso de Waretrack. */
+   Waretrack nunca aparece suelto (pedido del usuario, 24 dic 2026: "tiene que vivir
+   adentro de Waretrack · Calendario de tareas"): sin los dos (desactivado, sin
+   permiso o sin Calendario) no se muestra y el Calendario queda como siempre.
+   El admin lo decide dando o quitando el permiso de Waretrack. */
 export const COMBINED_NAME = 'Waretrack · Calendario de tareas'
 const canOpen = (m) => !!m && m.is_active !== false && !m.is_blocked
 
 export function mergeWaretrackCalendario(list, onTouchDevice) {
   const wt = list.find(m => m.key === 'waretrack')
   const cal = list.find(m => m.key === 'calendario')
-  if (!canOpen(wt) || !canOpen(cal)) return list
+  if (!canOpen(wt) || !canOpen(cal)) return list.filter(m => m.key !== 'waretrack')
   const keep = onTouchDevice ? 'calendario' : 'waretrack'
   return list
     .filter(m => m.key === keep || (m.key !== 'waretrack' && m.key !== 'calendario'))
