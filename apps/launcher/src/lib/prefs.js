@@ -2,10 +2,12 @@
 // y el launcher se los avisa a cada módulo abierto con postMessage ('alas-launcher:prefs').
 // - sound: el "tic" al apretar (alas-sound.js). Arranca encendido.
 // - night: Modo noche (night.css, html[data-theme="night"]). Arranca apagado.
+// - dim / dimLevel: Modo tenue (DimLayer en App.jsx): baja el brillo de todo, módulos incluidos.
 import { useSyncExternalStore } from 'react'
 
-const KEYS = { sound: 'alas.sound', night: 'alas.night' }
-const DEFAULTS = { sound: true, night: false }
+const KEYS = { sound: 'alas.sound', night: 'alas.night', dim: 'alas.dim', dimLevel: 'alas.dim.level' }
+const DEFAULTS = { sound: true, night: false, dim: false, dimLevel: 'media' }
+export const DIM_LEVELS = ['suave', 'media', 'fuerte']
 const listeners = new Set()
 // null = cerrada; si no, las acciones que ofrece quien la abrió ({ onOrderHub, onAdmin }).
 let dialog = null
@@ -15,6 +17,7 @@ function read() {
   try {
     for (const k of Object.keys(KEYS)) {
       const v = localStorage.getItem(KEYS[k])
+      if (k === 'dimLevel') { if (DIM_LEVELS.includes(v)) out[k] = v; continue }
       if (v === 'on') out[k] = true
       else if (v === 'off') out[k] = false
     }
@@ -52,9 +55,11 @@ export function getPrefs() { return current }
 
 export function setPref(name, value) {
   if (!(name in KEYS)) return
-  const next = { ...current, [name]: Boolean(value) }
+  if (name === 'dimLevel' && !DIM_LEVELS.includes(value)) return
+  const v = name === 'dimLevel' ? value : Boolean(value)
+  const next = { ...current, [name]: v }
   if (next[name] === current[name]) return
-  try { localStorage.setItem(KEYS[name], value ? 'on' : 'off') } catch { /* igual se aplica en esta sesión */ }
+  try { localStorage.setItem(KEYS[name], name === 'dimLevel' ? v : (v ? 'on' : 'off')) } catch { /* igual se aplica en esta sesión */ }
   const commit = () => {
     current = next
     if (name === 'sound') window.AlasSound?.setEnabled?.(next.sound)

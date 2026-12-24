@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Link } from 'react-router-dom'
-import { ChevronRight, KeyRound, LayoutGrid, Moon, Settings2, SlidersHorizontal, Sun, Volume2, VolumeX, X } from 'lucide-react'
+import { ChevronRight, KeyRound, LayoutGrid, Moon, Settings2, SlidersHorizontal, SunDim, Volume2, VolumeX, X } from 'lucide-react'
 import { useAuth } from '../lib/AuthContext'
-import { closeSettings, setPref, usePrefs, useSettingsDialog } from '../lib/prefs'
+import { DIM_LEVELS, closeSettings, setPref, usePrefs, useSettingsDialog } from '../lib/prefs'
 
 // Ajustes (24 dic 2026). Arriba, la cuenta: Ordenar hub, Panel administrativo (solo admin)
 // y Clave. Abajo, las preferencias de este equipo: casillas que se activan o desactivan y
@@ -110,12 +110,33 @@ function Dialog({ actions }) {
             onToggle={toggleSound}
           />
           <Row
-            icon={prefs.night ? Moon : Sun}
+            icon={Moon}
             title="Modo noche"
             hint="Pantalla oscura para el turno tarde y noche."
             checked={prefs.night}
             onToggle={toggleNight}
           />
+          <Row
+            icon={SunDim}
+            title="Modo tenue"
+            hint="Baja el brillo de todo el sistema para descansar la vista."
+            checked={prefs.dim}
+            onToggle={() => setPref('dim', !prefs.dim)}
+          />
+          <AnimatePresence initial={false}>
+            {prefs.dim && (
+              <motion.div
+                key="dim-level"
+                initial={reduce ? false : { opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                transition={{ duration: reduce ? 0 : 0.24, ease: EASE }}
+                style={{ overflow: 'hidden' }}
+              >
+                <DimLevels value={prefs.dimLevel} onChange={(v) => setPref('dimLevel', v)} />
+              </motion.div>
+            )}
+          </AnimatePresence>
         </Section>
       </motion.div>
     </motion.div>
@@ -166,6 +187,33 @@ function Action({ as: Tag = 'button', icon, title, hint, ...rest }) {
       </span>
       <ChevronRight aria-hidden style={{ width: 16, height: 16, color: T.text3 }} />
     </Tag>
+  )
+}
+
+const DIM_LABEL = { suave: 'Suave', media: 'Media', fuerte: 'Fuerte' }
+
+// Intensidad del Modo tenue: tres opciones, una sola elegida.
+function DimLevels({ value, onChange }) {
+  return (
+    <div role="radiogroup" aria-label="Intensidad del modo tenue" style={{
+      display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4, margin: '0 0 8px 46px', padding: 3,
+      borderRadius: 11, background: 'var(--dlg-field, rgb(var(--alas-slate-rgb) / 0.08))',
+    }}>
+      {DIM_LEVELS.map((lvl) => {
+        const on = value === lvl
+        return (
+          <button
+            key={lvl} type="button" role="radio" aria-checked={on} onClick={() => onChange(lvl)}
+            style={{
+              height: 30, border: 0, borderRadius: 8, fontFamily: 'inherit', fontSize: 12.5, fontWeight: on ? 700 : 600,
+              color: on ? '#fff' : T.text3, background: on ? T.brand : 'transparent',
+              boxShadow: on ? '0 2px 8px rgb(var(--alas-blue-rgb) / 0.30)' : 'none',
+              cursor: 'var(--alas-cursor-hand, pointer)', transition: 'background-color 180ms ease, color 180ms ease',
+            }}
+          >{DIM_LABEL[lvl]}</button>
+        )
+      })}
+    </div>
   )
 }
 

@@ -9,6 +9,7 @@ import AlasTransitionLoader from './components/AlasTransitionLoader'
 import TooltipLayer from './components/TooltipLayer'
 import ChangePasswordModal from './components/ChangePasswordModal'
 import SettingsModal from './components/SettingsModal'
+import DimLayer from './components/DimLayer'
 import { themeForPath } from './lib/prefs'
 import AutoUpdate from './components/AutoUpdate'
 import { useRevealReady } from './lib/reveal'
@@ -132,6 +133,7 @@ export default function App() {
           <ChangePasswordModal />
           <SettingsModal />
           <AutoUpdate />
+          <DimLayer />
         </BrowserRouter>
       </AuthProvider>
     </MotionConfig>

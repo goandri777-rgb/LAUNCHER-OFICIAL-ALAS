@@ -3066,3 +3066,23 @@ body.launcher-workspace-reordering {
 .ajustes-action:hover { background: rgb(var(--alas-blue-rgb) / 0.06) !important; }
 .ajustes-action:active { background: rgb(var(--alas-blue-rgb) / 0.10) !important; }
 .ajustes-action:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+
+/* Modo tenue (DimLayer.jsx): capa translúcida sobre todo el sistema, debajo del cursor ALAS. */
+.alas-dim-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483600;
+  pointer-events: none;
+  background: rgb(26 20 12 / var(--dim-a, 0.18));
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 360ms cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 360ms, background-color 260ms ease;
+}
+.alas-dim-layer[data-on="true"] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 360ms cubic-bezier(0.16, 1, 0.3, 1), visibility 0s, background-color 260ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .alas-dim-layer, .alas-dim-layer[data-on="true"] { transition: none; }
+}
