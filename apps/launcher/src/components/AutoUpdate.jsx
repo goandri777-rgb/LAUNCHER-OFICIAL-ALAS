@@ -9,7 +9,7 @@ import { api, getStoredSession } from '../lib/api'
 //     de la versión publicada más reciente.
 //  2) Versión nueva publicada (/version.json distinto al de este código). Se revisa cada
 //     2 min y, además, al volver a la pantalla (foco o pestaña visible, como mucho cada 30 s).
-//     El aviso es una sola línea arriba, al centro, con el botón "Actualizar":
+//     El aviso es una pestaña que baja del borde de arriba, con el botón "Actualizar":
 //     - en el login, o al volver después de un rato sin usar (pestaña oculta o PC
 //       suspendida ≥ 15 min), se recarga sola;
 //     - mientras alguien trabaja, solo aparece un aviso con "Actualizar", para no
@@ -171,6 +171,10 @@ export default function AutoUpdate() {
   if (!updateReady || !profile) return null
   return (
     <div key="au-aviso" role="status" className="au-toast">
+      {/* Esquinas curvas que unen la pestaña con el borde de arriba, y un hilo de luz abajo. */}
+      <span className="au-ear au-ear--l" aria-hidden="true" />
+      <span className="au-ear au-ear--r" aria-hidden="true" />
+      <span className="au-line" aria-hidden="true" />
       <span className="au-dot" aria-hidden="true" />
       <p className="au-title">Nueva versión disponible</p>
       <button type="button" className="au-btn" onClick={() => window.location.reload()}>

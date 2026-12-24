@@ -275,9 +275,6 @@ html[data-theme="night"] .mobile-hub-card-chip { color: #9fdcff; background: rgb
 html[data-theme="night"] .mobile-hub-card.is-blocked .mobile-hub-card-chip { color: #fda4af; background: rgb(225 29 72 / 0.12); }
 
 /* Ajustes: filas de la cuenta */
-html[data-theme="night"] .ajustes-action:hover { background: rgb(120 186 236 / 0.08) !important; }
-html[data-theme="night"] .ajustes-action:active { background: rgb(120 186 236 / 0.14) !important; }
-html[data-theme="night"] .ajustes-action:focus-visible { outline-color: var(--night-accent); }
 
 /* ── Buscador rápido (Ctrl+K) ────────────────────────────────────────────── */
 html[data-theme="night"] .command-palette-backdrop { background: rgb(2 8 15 / 0.62); }

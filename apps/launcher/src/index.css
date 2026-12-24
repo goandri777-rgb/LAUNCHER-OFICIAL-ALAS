@@ -3076,12 +3076,6 @@ body.launcher-workspace-reordering {
 }
 @media (prefers-reduced-motion: reduce) { .launcher-workspace.is-leaving { transition: none; } }
 
-/* Ajustes (SettingsModal): fila de acción de la cuenta. */
-.ajustes-action { transition: background-color 150ms ease; }
-.ajustes-action:hover { background: rgb(var(--alas-blue-rgb) / 0.06) !important; }
-.ajustes-action:active { background: rgb(var(--alas-blue-rgb) / 0.10) !important; }
-.ajustes-action:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
-
 /* Modo tenue (DimLayer.jsx): capa translúcida sobre todo el sistema, debajo del cursor ALAS. */
 .alas-dim-layer {
   position: fixed;
