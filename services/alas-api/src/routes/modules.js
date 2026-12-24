@@ -1,6 +1,6 @@
 import { HttpError, json, readJson, clientIp, bool } from '../lib/http.js'
 import { requireUser, loadModuleAccess, moduleMeta, logAction } from '../lib/auth.js'
-import { issueModuleToken, checkModuleToken, moduleUrl, SSO_ISSUER, SSO_AUDIENCE } from '../lib/sso.js'
+import { issueModuleToken, checkModuleToken, moduleUrl, viewTarget, SSO_ISSUER, SSO_AUDIENCE } from '../lib/sso.js'
 
 // Catálogo para el launcher: todos los módulos visibles para el rol (sin URL)
 // y cuáles puede abrir el usuario.
@@ -38,7 +38,10 @@ export async function open(request, env) {
   if (!mod) await deny(403, 'No tenés acceso a este módulo')
   if (!bool(mod.is_active) || bool(mod.is_blocked)) await deny(403, 'Módulo no disponible')
   if (!allowed.some(m => m.key === moduleKey)) await deny(403, 'No tenés permiso para abrir este módulo')
-  const url = moduleUrl(env, mod)
+  // vista: "mapa" abre el Calendario de tareas dentro del mapa 3D (MODULE_VIEWS).
+  // Mismo permiso y mismo token del módulo; cambia solo la dirección.
+  const target = viewTarget(moduleKey, String(body.vista ?? ''))
+  const url = target ? moduleUrl(env, catalog.find(m => m.key === target) || { key: target }) : moduleUrl(env, mod)
   if (!url || !urlIsSafe(url, env)) await deny(503, 'El módulo no tiene una dirección HTTPS configurada')
 
   const token = await issueModuleToken(env, user, usable, moduleKey)

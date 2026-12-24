@@ -27,6 +27,9 @@
  *   'alas-launcher:active'. Los sondeos deben preguntar antes de cada consulta:
  *     if (window.Alas?.isActive?.() !== false) { ...consultar... }
  *   y escuchar window 'alas:active' (detail.active) para refrescar al volver.
+ * - Vistas: Alas.canOpenView() / Alas.openView('mapa' | 'mes') le piden al launcher
+ *   que cambie la pestaña a otra vista del mismo módulo (el Calendario de tareas en
+ *   el mapa 3D o en el mes completo). Fuera del launcher no hacen nada.
  */
 (function () {
   'use strict';
@@ -602,6 +605,17 @@
       });
     },
     logout: function () { clear(); goLauncher(); },
+    // ¿Se puede pedir otra vista? Solo dentro de una pestaña del launcher.
+    canOpenView: function () { return inFrame && LAUNCHERS.length > 0; },
+    // Pide al launcher cambiar esta pestaña a otra vista (lo valida el launcher:
+    // solo el iframe de su propia pestaña y vistas conocidas).
+    openView: function (view) {
+      if (!inFrame || !LAUNCHERS.length || typeof view !== 'string') return false;
+      (parentOrigin ? [parentOrigin] : LAUNCHERS.map(function (l) { return l.origin; })).forEach(function (origin) {
+        try { window.parent.postMessage({ type: 'alas-module:view', module: MODULES, view: view }, origin); } catch (e) {}
+      });
+      return true;
+    },
   };
 
   /* ── Cursor ALAS: una sola copia para todos los módulos (ver alas-cursor.js) ── */

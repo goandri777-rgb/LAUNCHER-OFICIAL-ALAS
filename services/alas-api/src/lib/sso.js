@@ -28,10 +28,20 @@ export const MODULE_SHARES = {
   },
 }
 const shareOf = (tokenModule, moduleKey) => MODULE_SHARES[tokenModule]?.[moduleKey] || null
-// Módulos cuyo token puede llegar a moduleKey (su grupo y los que le piden prestado).
+// Vistas de un módulo servidas por otra app (24 dic 2026, pedido del usuario: el mapa
+// 3D vive adentro del Calendario de tareas, no es un módulo aparte). Se abre con
+// el permiso y el token del módulo (calendario), en la dirección de la otra app
+// (Waretrack). No hace falta activar ni dar permiso de Waretrack.
+export const MODULE_VIEWS = {
+  calendario: { mapa: 'waretrack' },
+}
+export const viewTarget = (moduleKey, vista) => (vista && MODULE_VIEWS[moduleKey]?.[vista]) || null
+// Módulos cuyo token puede llegar a moduleKey (su grupo, los que le piden prestado
+// y las apps de sus vistas).
 export const modulesReaching = (moduleKey) => [
   ...moduleScope(moduleKey),
   ...Object.keys(MODULE_SHARES).filter(k => MODULE_SHARES[k][moduleKey]),
+  ...Object.values(MODULE_VIEWS[moduleKey] || {}),
 ]
 
 // Carpeta publicada de cada módulo en el dominio de módulos (apps/launcher/scripts/bundle-modules.mjs).

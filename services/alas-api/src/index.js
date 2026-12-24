@@ -112,7 +112,9 @@ async function moduleOrigin(env, moduleKey, requestOrigin) {
   // Incluye los módulos que le piden prestadas tablas (MODULE_SHARES).
   const keys = modulesReaching(moduleKey)
   try {
-    const results = (await loadModules(env)).filter(m => keys.includes(m.key))
+    const all = await loadModules(env)
+    // las apps de las vistas (p. ej. Waretrack) cuentan aunque no tengan fila en el catálogo
+    const results = keys.map(k => all.find(m => m.key === k) || { key: k })
     const origins = results.map(r => { try { return new URL(moduleUrl(env, r)).origin } catch { return null } }).filter(Boolean)
     return origins.find(o => o === requestOrigin) || origins[0] || null
   } catch {

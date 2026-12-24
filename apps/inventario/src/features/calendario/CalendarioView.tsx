@@ -11,7 +11,7 @@ import {
 } from '@dnd-kit/sortable';
 import {
   ChevronLeft, ChevronRight, Plus, CalendarDays, Warehouse, X, ListTodo, Search,
-  User, Users, ChevronDown, CalendarX2, LogOut, AlertTriangle, RefreshCw, Lock, CircleHelp, MousePointerClick,
+  User, Users, ChevronDown, CalendarX2, LogOut, AlertTriangle, RefreshCw, Lock, CircleHelp, MousePointerClick, Map as MapIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useMediaQuery, TOUCH_QUERY } from '@/lib/useMediaQuery';
@@ -23,6 +23,7 @@ import { listTareas, misAlmacenes, changeEstadoTarea, updateTarea, deleteTarea, 
 import { TareaFormModal } from './TareaFormModal';
 import { SlideSeg, type SlideItem } from './SlideSeg';
 import { VistaTransicion } from './VistaTransicion';
+import { VISTA_CALENDARIO } from '@/lib/vista';
 import './calendario-movil.css';
 import { TareaCardMobile } from './TareaCardMobile';
 import { TareaRowDesktop } from './TareaRowDesktop';
@@ -620,7 +621,14 @@ export function CalendarioView() {
           />
           </div>
         </div>
-        <div aria-hidden />
+        {/* "Ver mapa" (24 dic 2026): en la PC el Calendario de tareas abre en el mapa 3D (Waretrack);
+            desde el mes completo se vuelve con este botón, en la misma pestaña del launcher. */}
+        {VISTA_CALENDARIO && !isTouch && window.Alas?.canOpenView?.()
+          ? <button type="button" onClick={() => window.Alas?.openView?.('mapa')} title="Ver mapa: los almacenes en 3D con sus tareas y su stock"
+              className="inline-flex h-10 items-center gap-2 justify-self-end rounded-xl bg-white px-4 text-sm font-bold text-brand ring-1 ring-border shadow-[0_6px_16px_rgba(20,120,184,0.12)] transition hover:ring-brand/40 active:scale-[0.97]">
+              <MapIcon className="h-4 w-4" strokeWidth={2.3} />Ver mapa
+            </button>
+          : <div aria-hidden />}
       </div>
 
 

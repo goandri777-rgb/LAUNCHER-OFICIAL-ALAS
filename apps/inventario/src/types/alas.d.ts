@@ -97,6 +97,9 @@ export interface AlasGlobal {
   token(): Promise<string | null>;
   /** Launcher para volver o redirigir (el que abrió el módulo, si se sabe). */
   launcherUrl?(): string;
+  /** Otra vista del mismo módulo en la pestaña del launcher (Calendario: 'mapa' | 'mes'). */
+  canOpenView?(): boolean;
+  openView?(view: string): boolean;
   logout(): void;
 }
 

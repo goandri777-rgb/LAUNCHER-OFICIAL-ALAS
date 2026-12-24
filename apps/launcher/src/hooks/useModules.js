@@ -36,25 +36,16 @@ function filterModulesForRole(list, role) {
   return list.filter(m => m.key === exclusiveModuleKey)
 }
 
-/* Waretrack muestra las tareas del Calendario de tareas en su mapa. Quien puede
-   abrir los dos ve un solo botón: en la PC, Waretrack con el nombre de ambos; en
-   el celular o la tableta (el mapa 3D no anda bien ahí), el Calendario de siempre.
-   Waretrack nunca aparece suelto (pedido del usuario, 24 dic 2026: "tiene que vivir
-   adentro de Waretrack · Calendario de tareas"): sin los dos (desactivado, sin
-   permiso o sin Calendario) no se muestra y el Calendario queda como siempre.
-   El admin lo decide dando o quitando el permiso de Waretrack. */
-export const COMBINED_NAME = 'Waretrack · Calendario de tareas'
-const canOpen = (m) => !!m && m.is_active !== false && !m.is_blocked
-
-export function mergeWaretrackCalendario(list, onTouchDevice) {
-  const wt = list.find(m => m.key === 'waretrack')
-  const cal = list.find(m => m.key === 'calendario')
-  if (!canOpen(wt) || !canOpen(cal)) return list.filter(m => m.key !== 'waretrack')
-  const keep = onTouchDevice ? 'calendario' : 'waretrack'
-  return list
-    .filter(m => m.key === keep || (m.key !== 'waretrack' && m.key !== 'calendario'))
-    .map(m => (m.key === 'waretrack' ? { ...m, name: COMBINED_NAME, combined: true } : m))
-}
+/* El mapa 3D (app Waretrack) vive adentro del Calendario de tareas (pedido del
+   usuario, 24 dic 2026: "en Calendario de tareas tenemos que implementar, no uno
+   aparte"). En la PC el botón del Calendario abre el mapa (vista "mapa"); en el
+   celular o la tableta, el calendario de siempre (el 3D es pesado ahí). Adentro,
+   "Ver mes completo" y "Ver mapa" cambian de vista en la misma pestaña.
+   Waretrack no tiene botón propio: alcanza con el permiso del Calendario. */
+export const hideWaretrack = (list) => list.filter(m => m.key !== 'waretrack')
+/** Vista con la que abre un módulo si no se pide otra. */
+export const defaultView = (moduleKey, onTouchDevice) => (moduleKey === 'calendario' && !onTouchDevice ? 'mapa' : null)
+export const MODULE_VIEWS = { calendario: ['mapa', 'mes'] }
 
 const TOUCH_QUERY = '(pointer: coarse) and (max-width: 1100px)'
 function useTouchDevice() {
@@ -79,8 +70,8 @@ export function useModules() {
   const [loading, setLoading] = useState(true)
   const touchDevice = useTouchDevice()
   const visibleModules = useMemo(
-    () => mergeWaretrackCalendario(filterModulesForRole(modules, profile?.role), touchDevice),
-    [modules, profile?.role, touchDevice],
+    () => hideWaretrack(filterModulesForRole(modules, profile?.role)),
+    [modules, profile?.role],
   )
 
   const fetchModules = useCallback(async () => {
@@ -111,7 +102,8 @@ export function useModules() {
   }, [fetchModules, session])
 
   // Pide la URL autorizada y el token SSO para el iframe.
-  const openModule = useCallback(async (moduleKey) => {
+  // vista: 'mapa' | 'mes' (MODULE_VIEWS); sin pedirla, la de defaultView. 'mes' = la app de siempre.
+  const openModule = useCallback(async (moduleKey, vista) => {
     const exclusiveModuleKey = getExclusiveModuleKey(profile?.role)
     if (exclusiveModuleKey && moduleKey !== exclusiveModuleKey) {
       return { ok: false, reason: 'Este rol solo puede abrir su módulo asignado' }
@@ -119,7 +111,9 @@ export function useModules() {
     if (!session) return { ok: false, reason: 'Sin sesión activa' }
 
     try {
-      const { data, error } = await api('/modules/open', { method: 'POST', body: { moduleKey } })
+      const view = vista ?? defaultView(moduleKey, touchDevice)
+      const body = view && view !== 'mes' ? { moduleKey, vista: view } : { moduleKey }
+      const { data, error } = await api('/modules/open', { method: 'POST', body })
       if (error || !data?.url || !data?.token) {
         return { ok: false, reason: error?.message || 'No autorizado' }
       }
@@ -128,12 +122,12 @@ export function useModules() {
       if (destination.protocol !== 'https:' && !(isLocalDevelopment && destination.protocol === 'http:')) {
         return { ok: false, reason: 'La dirección del módulo no es segura' }
       }
-      return { ok: true, url: destination.toString(), token: data.token, keepLauncherOpen: true }
+      return { ok: true, url: destination.toString(), token: data.token, keepLauncherOpen: true, vista: view || null }
     } catch (error) {
       if (import.meta.env.DEV) console.error('[ALAS SSO] Error preparando módulo:', error)
       return { ok: false, reason: 'No se pudo abrir el módulo. Revisá la conexión e intentá de nuevo.' }
     }
-  }, [profile, session])
+  }, [profile, session, touchDevice])
 
   return { modules: visibleModules, loading, openModule, refresh: fetchModules }
 }

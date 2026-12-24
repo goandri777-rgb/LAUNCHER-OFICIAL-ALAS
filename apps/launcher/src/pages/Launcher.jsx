@@ -4,7 +4,7 @@ import gsap from 'gsap'
 import { Flip } from 'gsap/Flip'
 import { AlertCircle, Home, Plus, RotateCw, X } from 'lucide-react'
 import { useAuth } from '../lib/AuthContext'
-import { useModules } from '../hooks/useModules'
+import { MODULE_VIEWS, useModules } from '../hooks/useModules'
 import { getModuleIcon } from '../data/icons'
 import CircularLauncher, { WHEEL_SPACE } from '../components/CircularLauncher'
 import ModuleGrid from '../components/ModuleGrid'
@@ -791,9 +791,9 @@ export default function Launcher() {
   }, [activateWorkspaceTab, commitTabs, kickIndicator, reduceMotion])
 
   // Pide el token SSO y arma la dirección del módulo. No toca pestañas.
-  const requestModuleSource = useCallback(async (key) => {
+  const requestModuleSource = useCallback(async (key, vista) => {
     try {
-      const result = await openModule(key)
+      const result = await openModule(key, vista)
       if (!result?.ok) return { ok: false, reason: result?.reason || 'No se pudo abrir el módulo' }
       if (!result.url) return { ok: false, reason: 'El módulo no devolvió una dirección válida' }
       const destination = new URL(result.url)
@@ -859,7 +859,7 @@ export default function Launcher() {
 
       pending.add(tab.id)
       try {
-        const result = await openModule(tab.moduleKey)
+        const result = await openModule(tab.moduleKey, tab.vista ?? undefined)
         if (!result?.ok || !result.token || !result.url) return
         if (new URL(result.url).origin !== tabOrigin) return
         event.source?.postMessage({ type: 'alas-launcher:token', module: tab.moduleKey, token: result.token }, tabOrigin)
@@ -979,7 +979,7 @@ export default function Launcher() {
         closeWorkspaceTab(id, activeTabRef.current === id && openerExists ? openerId : undefined)
         return result
       }
-      updateTab(id, { src: result.src, status: 'loading', error: null })
+      updateTab(id, { src: result.src, vista: result.vista, status: 'loading', error: null })
       probeModuleTab(id, result.src)
       return { ...result, keepLauncherOpen: true }
     } finally {
@@ -989,22 +989,45 @@ export default function Launcher() {
 
   // Pide un token nuevo y (re)carga el módulo en la misma pestaña. Sirve para
   // "Reintentar" y para despertar una pestaña restaurada al activarla.
-  const loadWorkspaceTab = useCallback(async (id) => {
+  // `vista`: cambiar de vista (p. ej. Calendario en el mapa o en el mes); sin ella, la que tenía.
+  const loadWorkspaceTab = useCallback(async (id, vista) => {
     const tab = workspaceTabsRef.current.find((item) => item.id === id)
     if (!tab || openingModules.current.has(tab.moduleKey)) return
     openingModules.current.add(tab.moduleKey)
     updateTab(id, { src: null, status: 'preparing', error: null, moduleLoader: false, moduleMessage: null })
     try {
-      const result = await requestModuleSource(tab.moduleKey)
+      const result = await requestModuleSource(tab.moduleKey, vista ?? tab.vista ?? undefined)
       if (!isTabAlive(id)) return
       if (result.ok) {
-        updateTab(id, { src: result.src, status: 'loading', error: null })
+        updateTab(id, { src: result.src, vista: result.vista, status: 'loading', error: null })
         probeModuleTab(id, result.src)
       } else updateTab(id, { status: 'error', error: result.reason })
     } finally {
       openingModules.current.delete(tab.moduleKey)
     }
   }, [probeModuleTab, requestModuleSource, updateTab])
+
+  // Un módulo pide cambiar de vista en su misma pestaña (Alas.openView en alas-client.js):
+  // el Calendario de tareas en el mapa 3D o en el mes completo. Mismas reglas que el
+  // pedido de token: solo el iframe de esa pestaña, desde su dominio y vistas conocidas.
+  useEffect(() => {
+    const onMessage = (event) => {
+      const data = event.data
+      if (!data || data.type !== 'alas-module:view' || typeof data.view !== 'string') return
+      const frames = workspacePanelRef.current?.querySelectorAll('.launcher-module-pane[data-workspace-panel-id] iframe') || []
+      const frame = Array.from(frames).find((candidate) => candidate.contentWindow === event.source)
+      if (!frame) return
+      const panelId = frame.closest('[data-workspace-panel-id]')?.dataset.workspacePanelId
+      const tab = workspaceTabsRef.current.find((item) => item.id === panelId)
+      if (!tab?.src || !(MODULE_VIEWS[tab.moduleKey] || []).includes(data.view)) return
+      let tabOrigin
+      try { tabOrigin = new URL(tab.src).origin } catch { return }
+      if (event.origin !== tabOrigin || tab.vista === data.view) return
+      loadWorkspaceTab(tab.id, data.view)
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [loadWorkspaceTab])
 
   // ── Restaurar pestañas ─────────────────────────────────────────────────
   // Se guardan solo las claves de los módulos abiertos y cuál estaba activo.

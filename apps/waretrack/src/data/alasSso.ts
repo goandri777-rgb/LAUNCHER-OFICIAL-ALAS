@@ -12,6 +12,9 @@ interface AlasClient {
   isActive?: () => boolean;
   launcherUrl?: () => string;
   /** fetch a la API con el token del módulo (y un reintento con token nuevo). */
+  /** otra vista del mismo módulo en la pestaña del launcher (Calendario: 'mapa' | 'mes') */
+  canOpenView?: () => boolean;
+  openView?: (view: string) => boolean;
   api?: (path: string, options?: { method?: string; body?: unknown }) => Promise<{ status: number; ok: boolean; data: any }>;
 }
 declare global { interface Window { Alas?: AlasClient } }

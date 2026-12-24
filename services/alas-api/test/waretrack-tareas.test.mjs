@@ -156,3 +156,23 @@ test('sin permiso de Waretrack, su token viejo deja de servir para las tareas', 
   assert.equal((await dias(tok)).status, 403)
   assert.equal((await open(userLogin, 'waretrack')).status, 403)
 })
+
+test('el Calendario abre en el mapa con su propio permiso (sin el de Waretrack)', async () => {
+  await grant(userId, cal); await revoke(userId, wt)
+  const r = await open(userLogin, 'calendario')
+  assert.equal(r.status, 200, JSON.stringify(r.data))
+  assert.ok(!r.data.url.includes('/modulos/waretrack/'), 'sin vista: el calendario de siempre')
+  const m = await api('POST', '/modules/open', { token: userLogin, body: { moduleKey: 'calendario', vista: 'mapa' } })
+  assert.equal(m.status, 200, JSON.stringify(m.data))
+  assert.ok(m.data.url.includes('/modulos/waretrack/'), 'vista mapa: la app del mapa 3D')
+  // el token es del Calendario: lee y escribe sus tareas desde el mapa, con CORS para ese origen
+  const lista = await tareas(m.data.token, { op: 'select', columns: 'id,deposito', filters: [eq('fecha', DIA)] })
+  assert.equal(lista.status, 200, JSON.stringify(lista.data))
+  assert.equal(lista.headers.get('access-control-allow-origin'), ORIGIN)
+  const x = await api('POST', '/modules/open', { token: userLogin, body: { moduleKey: 'calendario', vista: 'otra' } })
+  assert.equal(x.status, 200); assert.equal(x.data.url, r.data.url, 'vista desconocida: la de siempre')
+  const w = await api('POST', '/modules/open', { token: userLogin, body: { moduleKey: 'waretrack', vista: 'mapa' } })
+  assert.equal(w.status, 403, 'la vista no da permiso sobre Waretrack')
+  await revoke(userId, cal)
+  assert.equal((await api('POST', '/modules/open', { token: userLogin, body: { moduleKey: 'calendario', vista: 'mapa' } })).status, 403)
+})
