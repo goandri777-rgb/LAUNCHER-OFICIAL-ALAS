@@ -763,7 +763,7 @@ export function CalendarioView() {
                   type="button"
                   onClick={() => openNewEn(selectedDay ?? tISO)}
                   aria-label={selectedDay ? `Nueva tarea para el ${fmtDiaTitulo(selectedDay)}` : 'Nueva tarea para hoy'}
-                  className="group relative ml-2 inline-flex h-10 shrink-0 items-center gap-2 overflow-hidden rounded-full bg-white pl-1.5 pr-4 text-xs font-extrabold text-brand shadow-[0_6px_16px_rgba(4,21,38,0.28)] transition-[transform,box-shadow] duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(4,21,38,0.38)] active:scale-95"
+                  className="noche-blanco group relative ml-2 inline-flex h-10 shrink-0 items-center gap-2 overflow-hidden rounded-full bg-white pl-1.5 pr-4 text-xs font-extrabold text-brand shadow-[0_6px_16px_rgba(4,21,38,0.28)] transition-[transform,box-shadow] duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(4,21,38,0.38)] active:scale-95"
                 >
                   {/* Destello que cruza el botón al pasar el mouse. */}
                   <span aria-hidden className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-sky-200/80 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-[460%]" />

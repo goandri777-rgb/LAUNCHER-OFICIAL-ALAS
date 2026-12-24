@@ -30,8 +30,9 @@ const TEXTO_MARCA_DEF = { '--azul': '#8fcaf5', '--azul-2': '#7dbdf0', '--alas-br
 let ZONA_OSCURA = new Set()
 let SALTAR = new Set(), SALTADAS = new Set()
 let TEXTO_MARCA = TEXTO_MARCA_DEF
+let VARS_COLOR = null   // con sustituirVars: { '--x': '#fff' } leídas del :root
 // Mismo selector escrito por el navegador o en style.css (comillas, espacios, mayúsculas).
-const canon = s => s.replace(/["']/g, '').replace(/\s*([>+~])\s*/g, '$1').replace(/\s+/g, ' ').trim().toLowerCase()
+const canon = s => s.replace(/\\2c\s?/gi, '\\,').replace(/["']/g, '').replace(/\s*([>+~])\s*/g, '$1').replace(/\s+/g, ' ').trim().toLowerCase()
 const enZonaOscura = sel => {
   if (SALTAR.size && SALTAR.has(canon(sel))) { SALTADAS.add(canon(sel)); return true }
   return (sel.match(/\.[\w-]+/g) || []).some(c => ZONA_OSCURA.has(c.slice(1)))
@@ -40,7 +41,17 @@ const lista = x => Array.isArray(x) ? x : String(x || '').split(/\s+/).filter(Bo
 
 // ── Colores ───────────────────────────────────────────────────────────────────
 const NAMED = { white: [255, 255, 255], black: [0, 0, 0] }
-const COLOR_RE = /#[0-9a-f]{8}\b|#[0-9a-f]{6}\b|#[0-9a-f]{3,4}\b|rgba?\([^)]*\)|\b(?:white|black)\b/gi
+// La primera opción es la forma de Tailwind: rgb(255 255 255 / var(--tw-bg-opacity, 1)).
+const COLOR_RE = /rgba?\(\s*\d+\s+\d+\s+\d+\s*\/\s*var\([^()]*\)\s*\)|#[0-9a-f]{8}\b|#[0-9a-f]{6}\b|#[0-9a-f]{3,4}\b|rgba?\([^)]*\)|\b(?:white|black)\b/gi
+const TW_RE = /^rgba?\(\s*(\d+)\s+(\d+)\s+(\d+)\s*\/\s*(var\([^()]*\))\s*\)$/i
+// Convierte un color; si es de Tailwind, convierte el rgb y deja su opacidad variable.
+function color(c, fn) {
+  const tw = c.match(TW_RE)
+  if (!tw) return fn(c)
+  const base = `rgb(${tw[1]},${tw[2]},${tw[3]})`, nv = fn(base)
+  if (nv === base) return c
+  const p = parse(nv); return p ? `rgb(${p.rgb.join(' ')} / ${tw[4]})` : c
+}
 
 function parse(c) {
   const s = c.toLowerCase()
@@ -73,9 +84,9 @@ function fromHsl([h, s, l]) {
 const out = (rgb, a) => a >= 0.999 ? '#' + rgb.map(x => x.toString(16).padStart(2, '0')).join('') : `rgba(${rgb.join(',')},${+a.toFixed(3)})`
 
 // Fondo o borde claro → oscuro (mismo tono; los blancos y grises toman el azul noche).
-function surface(c, kind) {
+function surface(c, kind, velos = false) {
   const p = parse(c); if (!p) return c
-  if (p.a < 0.6) return c                       // velos claros sobre tarjetas de color: quedan
+  if (p.a < 0.6 && !velos) return c             // velos claros sobre tarjetas de color: quedan
   let [h, s, l] = toHsl(p.rgb)
   if (l < 0.62) return c                        // ya es oscuro o de marca
   const neutral = s < 0.18
@@ -107,13 +118,19 @@ const PROPS = {
   'border-top-color': 'border', 'border-right-color': 'border', 'border-bottom-color': 'border', 'border-left-color': 'border',
   outline: 'border', 'outline-color': 'border', 'column-rule': 'border',
   'box-shadow': 'shadow', fill: 'paint', stroke: 'paint',
+  // Tailwind guarda algunos colores en variables propias
+  // (en los degradés también se pasan los velos: un via-blue-50/30 sobre fondo de noche se ve gris)
+  '--tw-gradient-from': 'grad', '--tw-gradient-via': 'grad', '--tw-gradient-to': 'grad', '--tw-gradient-stops': 'grad',
+  '--tw-ring-color': 'border', '--tw-divide-color': 'border', '--tw-shadow-color': 'shadow',
 }
 // Textos en azul de marca (oscuro): de noche no se leen sobre el fondo, pasan a celeste.
 function mapValue(kind, v) {
   if (kind === 'ink') { const m = v.match(/^var\((--[\w-]+)\)(\s*!important)?$/); if (m && TEXTO_MARCA[m[1]]) return TEXTO_MARCA[m[1]] + (m[2] || '') }
+  // var(--x) de color del :root → su valor, para convertirlo según la propiedad donde se usa
+  if (VARS_COLOR) v = v.replace(/var\((--[\w-]+)(?:\s*,[^()]*)?\)/g, (all, k) => VARS_COLOR[k] || all)
   if (/var\(/.test(v) && !COLOR_RE.test(v)) { COLOR_RE.lastIndex = 0; return v }
   COLOR_RE.lastIndex = 0
-  return v.replace(COLOR_RE, c => kind === 'ink' ? ink(c) : kind === 'paint' ? paint(c) : kind === 'border' ? surface(c, 'border') : surface(c, 'bg'))
+  return v.replace(COLOR_RE, c => color(c, x => kind === 'ink' ? ink(x) : kind === 'paint' ? paint(x) : kind === 'border' ? surface(x, 'border') : surface(x, 'bg', kind === 'grad')))
 }
 
 // ── CSS: bloques (@media se respeta; @keyframes y @font-face se saltean) ─────────
@@ -180,50 +197,81 @@ function varsDeDia(css, vars) {
 }
 
 /**
- * @param {object} o
- * @param {string} o.root          carpeta del módulo
- * @param {string} o.nombre        nombre del módulo (va en el encabezado de noche.css)
- * @param {string|string[]} o.zonaOscura   clases que de día solo están sobre fondo azul oscuro:
- *                                         las reglas que las nombran no se pasan a noche
- * @param {string[]} [o.saltar]   selectores exactos de style.css cuyos elementos de día están siempre
- *                                sobre fondo azul (medido): no se pasan a noche
- * @param {string|string[]} o.contenedores contenedores azules (clase o selector): adentro las
+ * Arma el CSS de noche para un CSS de día. Opciones:
+ * @param {string|string[]} [o.zonaOscura]  clases que de día solo están sobre fondo azul oscuro:
+ *                                         las reglas que las nombran quedan como de día
+ * @param {string[]} [o.saltar]   selectores exactos cuyos elementos de día están siempre sobre
+ *                                fondo azul (medido): quedan como de día
+ * @param {string|string[]} [o.contenedores] contenedores azules (clase o selector): adentro las
  *                                         variables vuelven a su valor de día
- * @param {object} [o.vars]        variables extra o distintas para noche
+ * @param {object} [o.vars]        valores de noche de las variables del :root (por defecto, VARS_NOCHE)
+ * @param {boolean} [o.base]       escribir el bloque de variables y el fondo de la página (true)
  * @param {string} [o.ajustes]     CSS a mano (usar NIGHT como prefijo)
  * @param {string} [o.fondo]       fondo de la página de noche
+ * @param {boolean} [o.sustituirVars] en noche, cada var(--x) de color del :root se cambia por su
+ *                                valor convertido según la propiedad donde se usa (no hace falta
+ *                                dar valores de noche a mano para esas variables)
+ * @returns {{ css: string, reglas: number, faltan: string[] }}
  */
-export function generarNoche({ root, nombre, zonaOscura = [], saltar = [], contenedores = [], vars = {}, textoMarca = {}, ajustes = '', fondo = '#0a1622', css = 'style.css', salida = 'noche.css' }) {
+export function nocheDeCss(src, { zonaOscura = [], saltar = [], contenedores = [], vars = {}, textoMarca = {}, ajustes = '', fondo = '#0a1622', base = true, sustituirVars = false } = {}) {
   ZONA_OSCURA = new Set(lista(zonaOscura))
   SALTAR = new Set(saltar.map(canon)); SALTADAS = new Set()
   TEXTO_MARCA = { ...TEXTO_MARCA_DEF, ...textoMarca }
-  const src = readFileSync(join(root, css), 'utf8')
+  const limpio = strip(src)
+  VARS_COLOR = null
+  if (sustituirVars) {
+    VARS_COLOR = {}
+    for (const b of blocks(limpio)) {
+      if (!/^:root$/.test(b.head)) continue
+      for (const d of decls(b.body)) {
+        if (!d.p.startsWith('--')) continue
+        COLOR_RE.lastIndex = 0
+        const m = d.v.match(COLOR_RE)
+        if (m && m.length === 1 && m[0].length === d.v.length) VARS_COLOR[d.p] = d.v
+      }
+    }
+  }
   const todas = { ...VARS_NOCHE, ...vars }
-  const dia = varsDeDia(src, todas)
+  const dia = varsDeDia(limpio, todas)
   const usadas = dia.map(([k]) => k)
   const cont = (Array.isArray(contenedores) ? contenedores : lista(contenedores))
     .map(c => /^[\w-]+$/.test(c) ? '.' + c : c)
     .filter(c => !/::|:hover|:focus|:active/.test(c))
-  const reglas = walk(strip(src))
-  const out = `/* ${salida}: modo noche de ${nombre}. GENERADO por tools/generar-noche.mjs a partir
-   de ${css}: no editar a mano (los ajustes van en el script). Solo vale con
-   <html data-alas-theme="night">, que pone alas-client cuando el launcher está en Modo noche. */
-${NIGHT} {
+  const reglas = walk(limpio)
+  const cabeza = !base ? '' : `${NIGHT} {
   color-scheme: dark;
   ${usadas.map(k => `${k}: ${todas[k]}`).join('; ')};
 }
-${cont.length ? `${NIGHT} :is(${cont.join(', ')}) { ${dia.map(([k, v]) => `${k}: ${v}`).join('; ')}; }\n` : ''}${NIGHT} body { background: ${fondo}; color: #e6eef7; }
-
+${cont.length && dia.length ? `${NIGHT} :is(${cont.join(', ')}) { ${dia.map(([k, v]) => `${k}: ${v}`).join('; ')}; }\n` : ''}${NIGHT} body { background: ${fondo}; color: #e6eef7; }
+`
+  const css = `${cabeza}
 ${reglas.join('\n')}
 
 /* Ajustes a mano */
-${NIGHT} ::selection { background: rgba(56,189,248,.35); color: #fff; }
+${base ? `${NIGHT} ::selection { background: rgba(56,189,248,.35); color: #fff; }
 ${NIGHT} input, ${NIGHT} select, ${NIGHT} textarea { color-scheme: dark; }
-${ajustes.trim()}
+` : ''}${ajustes.trim()}
 `
-  writeFileSync(join(root, salida), out)
-  console.log(`${salida}:`, reglas.filter(l => l.includes('{') && !l.trim().startsWith('@')).length, 'reglas ·', (out.length / 1024).toFixed(0), 'KB')
-  const todos = new Set(); (function junta(c) { for (const b of blocks(c)) { if (/^@(media|supports|container)/i.test(b.head)) junta(b.body); else if (!b.head.startsWith('@')) partes(b.head).forEach(s => todos.add(canon(s))) } })(strip(src))
+  const todos = new Set(); (function junta(c) { for (const b of blocks(c)) { if (/^@(media|supports|container)/i.test(b.head)) junta(b.body); else if (!b.head.startsWith('@')) partes(b.head).forEach(s => todos.add(canon(s))) } })(limpio)
   const faltan = [...SALTAR].filter(s => !todos.has(s))
-  if (faltan.length) console.log(`  aviso: ${faltan.length} selectores de "saltar" ya no están en ${css} (volver a medir):`, faltan.slice(0, 8).join(' | '))
+  return { css, reglas: reglas.filter(l => l.includes('{') && !l.trim().startsWith('@')).length, faltan }
+}
+
+/**
+ * Escribe noche.css de un módulo a partir de su style.css (mismas opciones que nocheDeCss, más):
+ * @param {string} o.root          carpeta del módulo
+ * @param {string} o.nombre        nombre del módulo (va en el encabezado)
+ * @param {string} [o.css]         CSS de día, relativo a root ('style.css')
+ * @param {string} [o.salida]      archivo de salida, relativo a root ('noche.css')
+ * @param {string} [o.generador]   script que lo genera (va en el encabezado)
+ */
+export function generarNoche({ root, nombre, css = 'style.css', salida = 'noche.css', generador = 'tools/generar-noche.mjs', ...opciones }) {
+  const r = nocheDeCss(readFileSync(join(root, css), 'utf8'), opciones)
+  const out = `/* ${salida}: modo noche de ${nombre}. GENERADO por ${generador} a partir
+   de ${css}: no editar a mano (los ajustes van en el script). Solo vale con
+   <html data-alas-theme="night">, que pone alas-client cuando el launcher está en Modo noche. */
+${r.css}`
+  writeFileSync(join(root, salida), out)
+  console.log(`${salida}:`, r.reglas, 'reglas ·', (out.length / 1024).toFixed(0), 'KB')
+  if (r.faltan.length) console.log(`  aviso: ${r.faltan.length} selectores de "saltar" ya no están en ${css} (volver a medir):`, r.faltan.slice(0, 8).join(' | '))
 }

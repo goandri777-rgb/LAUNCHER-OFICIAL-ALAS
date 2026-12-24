@@ -6,6 +6,10 @@ import { AlasBootLoaderSync } from '@/components/AlasLoader';
 import './index.css';
 import './styles/modelShell.css';
 import { BASE_URL, publicUrl } from '@/lib/basePath';
+import { sincronizarTemaFrames } from '@/lib/temaFrames';
+
+// Modo noche también en Acuses e Inventario (iframes del mismo origen).
+sincronizarTemaFrames();
 
 const rootEl = document.getElementById('root');
 if (!rootEl) throw new Error('No se encontró el elemento #root');
