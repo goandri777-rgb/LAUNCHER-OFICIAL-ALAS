@@ -3144,9 +3144,8 @@
       bottom: 0; left: 0; right: 0;
       height: calc(64px + env(safe-area-inset-bottom, 0px));
       padding-bottom: env(safe-area-inset-bottom, 0px);
-      background: rgba(255, 255, 255, 0.94);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
+      background: #fff;
+      isolation:isolate;
       border-top: 1px solid var(--gray-200);
       align-items: center;
       justify-content: space-around;
@@ -5327,11 +5326,17 @@ tr.tbl-row--checked > td:first-child {
   color: #f87171;
   box-shadow: 0 0 32px rgba(239,68,68,0.2), inset 0 1px 0 rgba(255,255,255,0.06);
 }
-.del-modal-overlay.is-open .del-modal-icon { animation: delIconPulse 2.4s ease-in-out infinite; }
-@keyframes delIconPulse {
-  0%,100% { box-shadow: 0 0 18px rgba(239,68,68,0.18), inset 0 1px 0 rgba(255,255,255,0.06); }
-  50%      { box-shadow: 0 0 36px rgba(239,68,68,0.36), inset 0 1px 0 rgba(255,255,255,0.06); }
+/* Dos sombras fijas que se cruzan con opacity (compositor); antes se redibujaba la sombra en cada cuadro. */
+.del-modal-overlay.is-open .del-modal-icon { position: relative; box-shadow: inset 0 1px 0 rgba(255,255,255,0.06); }
+.del-modal-overlay.is-open .del-modal-icon::before,
+.del-modal-overlay.is-open .del-modal-icon::after {
+  content: ''; position: absolute; inset: -1px; border-radius: 50%; pointer-events: none;
+  animation: delIconPulse 2.4s ease-in-out infinite;
 }
+.del-modal-overlay.is-open .del-modal-icon::before { box-shadow: 0 0 18px rgba(239,68,68,0.18); }
+.del-modal-overlay.is-open .del-modal-icon::after { box-shadow: 0 0 36px rgba(239,68,68,0.36); animation-name: delIconPulseAlto; }
+@keyframes delIconPulse { 0%,100% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes delIconPulseAlto { 0%,100% { opacity: 0; } 50% { opacity: 1; } }
 .del-modal-title {
   font: 700 20px/1.2 'DM Sans', sans-serif; color: #f1f5f9;
   margin: 0 0 10px; letter-spacing: -0.3px;

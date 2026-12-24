@@ -271,7 +271,7 @@ table.cgt{max-width:980px;margin:0 auto}table.cgt td.c,table.cgt th.c{width:190p
 .loading.on{display:flex}
 .spin{width:36px;height:36px;border:4px solid var(--line);border-top-color:var(--pri);border-radius:50%;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 /* Reducir movimiento: la regla general apaga todo, pero el que espera tiene que ver que sigue cargando. Los giros siguen, más lentos. */
-@media (prefers-reduced-motion:reduce){.loader__svg{animation:ldSpin 2.4s linear infinite!important}.spin{animation:sp 2.4s linear infinite!important}.ldx:not(.det) .ldx-bar i{animation:ldxSlide 2.2s cubic-bezier(.45,0,.25,1) infinite!important}}
+@media (prefers-reduced-motion:reduce){.loader__svg{animation:ldSpin 2.4s linear infinite!important}.spin{animation:sp 2.4s linear infinite!important}.ldx:not(.det) .ldx-bar i{animation:ldxSlideR 2.2s cubic-bezier(.45,0,.25,1) infinite!important}}
 </style>
 <style>
 /* ===== Pendientes de envío: extras ===== */
@@ -460,7 +460,9 @@ input.fsw[type=checkbox]:focus-visible{outline:2px solid var(--alas-brand);outli
 .ldx-bar i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:inherit;background:var(--pri);transition:width .45s cubic-bezier(.16,1,.3,1)}
 .ldx:not(.det) .ldx-bar i{width:32%;animation:ldxSlide 1.15s cubic-bezier(.45,0,.25,1) infinite}
 .loading:not(.on) .ldx-bar i{animation:none}
-@keyframes ldxSlide{0%{left:-32%}100%{left:100%}}
+/* Con transform sigue fluida aunque la página esté cargando datos. 312.5% = 100% de la pista. */
+@keyframes ldxSlide{0%{transform:translateX(-100%)}100%{transform:translateX(312.5%)}}
+@keyframes ldxSlideR{0%{transform:translateX(-32%)}100%{transform:translateX(100%)}}
 .ldx-pct{min-width:34px;text-align:right;font:700 12px Inter,system-ui,sans-serif;color:var(--pri);font-variant-numeric:tabular-nums}
 .ldx:not(.det) .ldx-pct{visibility:hidden}
 .ldx-msg{display:none}

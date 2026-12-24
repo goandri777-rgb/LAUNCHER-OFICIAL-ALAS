@@ -1488,7 +1488,7 @@ tfoot .val{font-weight:800;color:var(--primary);font-variant-numeric:tabular-num
 .cal-day-tsfilter__count{flex:0 0 auto;padding:3px 7px;border-radius:999px;background:#e9f2fa;color:#52718a;font-size:10px;font-weight:850;font-variant-numeric:tabular-nums}
 .cal-day-tsfilter__chev{width:15px;height:15px;flex:0 0 15px;color:#7890a2;transition:transform .2s ease}
 .cal-day-tsfilter.is-open .cal-day-tsfilter__chev{transform:rotate(180deg);color:#0b6da5}
-.cal-day-tsfilter__pop{position:absolute;top:calc(100% + 8px);left:50%;z-index:40;width:min(340px,calc(100vw - 40px));max-height:310px;padding:6px;overflow:auto;transform:translateX(-50%);border:1px solid #d8e5ef;border-radius:14px;background:rgba(255,255,255,.98);box-shadow:0 18px 42px rgba(15,50,80,.2),0 3px 10px rgba(15,50,80,.08);backdrop-filter:blur(12px);scrollbar-width:thin;scrollbar-color:#b8cbd9 transparent}
+.cal-day-tsfilter__pop{position:absolute;top:calc(100% + 8px);left:50%;z-index:40;width:min(340px,calc(100vw - 40px));max-height:310px;padding:6px;overflow:auto;transform:translateX(-50%);border:1px solid #d8e5ef;border-radius:14px;background:#fff;box-shadow:0 18px 42px rgba(15,50,80,.2),0 3px 10px rgba(15,50,80,.08);isolation:isolate;scrollbar-width:thin;scrollbar-color:#b8cbd9 transparent}
 .cal-day-tsfilter__pop[hidden]{display:none}
 .cal-day-tsfilter__option{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:8px 10px;border:0;border-radius:9px;background:transparent;color:#334b60;font:inherit;font-size:12px;font-weight:750;text-align:left;cursor:pointer;transition:background .16s,color .16s,transform .16s}
 .cal-day-tsfilter__option:hover,.cal-day-tsfilter__option:focus-visible{outline:0;background:#eef7fd;color:#075d91}
@@ -1826,7 +1826,7 @@ tfoot .val{font-weight:800;color:var(--primary);font-variant-numeric:tabular-num
 @keyframes cta-draw{to{stroke-dashoffset:0}}
 
 /* Aviso flotante de copiado */
-.cta-aviso{position:fixed;left:50%;bottom:26px;z-index:9600;display:flex;align-items:center;gap:10px;max-width:min(560px,calc(100vw - 32px));padding:10px 16px 10px 10px;border-radius:14px;background:rgba(15,23,42,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;box-shadow:0 18px 40px -14px rgba(2,6,23,.55),inset 0 1px 0 rgba(255,255,255,.08);transform:translate3d(-50%,16px,0) scale(.96);opacity:0;pointer-events:none;transition:transform .42s cubic-bezier(0.16,1,0.3,1),opacity .25s ease}
+.cta-aviso{position:fixed;left:50%;bottom:26px;z-index:9600;display:flex;align-items:center;gap:10px;max-width:min(560px,calc(100vw - 32px));padding:10px 16px 10px 10px;border-radius:14px;background:rgb(29,37,55);isolation:isolate;color:#fff;box-shadow:0 18px 40px -14px rgba(2,6,23,.55),inset 0 1px 0 rgba(255,255,255,.08);transform:translate3d(-50%,16px,0) scale(.96);opacity:0;pointer-events:none;transition:transform .42s cubic-bezier(0.16,1,0.3,1),opacity .25s ease}
 .cta-aviso.on{transform:translate3d(-50%,0,0) scale(1);opacity:1}
 .cta-aviso__ok{display:grid;place-items:center;width:26px;height:26px;flex-shrink:0;border-radius:8px;background:#1B8A5A}
 .cta-aviso__ok svg{width:15px;height:15px}
@@ -7942,6 +7942,9 @@ function showSaveAnim(text){
   .rrd-tab:not(.on):hover{background:#fff;color:var(--gray-800);box-shadow:0 2px 8px rgba(15,23,42,.08)}
   .rrd-tab.on{border-color:transparent;background:linear-gradient(135deg,#2578b8,#0B5F8D);color:#fff;box-shadow:0 8px 20px rgba(11,95,141,.34)}
   .rrd-tab__dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;animation:rrdDotPulse 1.6s ease-in-out infinite}
+  /* Con una ventana desenfocada encima, lo infinito de atrás se detiene: cada cuadro obligaba a desenfocar toda la
+   pantalla de nuevo (27 → 61 fps sin placa de video). Sigue solo al cerrar la ventana. */
+  body:has(.cal-modal-bd.open,.msl-ov,.segmodal-ov) #alas-root :is(.cf-dot,.rr-chip__dot,.rrd-tab__dot,.cal-day-editbadge i,.cal-rep-editbadge i,.rrd-edbadge i){animation-play-state:paused!important}
   @keyframes rrdDotPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.4);opacity:.65}}
   .rrd-tab.on .rrd-tab__dot{background:#fff!important}
   .rrd-tab__n{min-width:20px;height:20px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;background:var(--gray-100,#f1f5f9);color:var(--gray-500,#64748b);font-size:11px;font-weight:800;font-variant-numeric:tabular-nums}
