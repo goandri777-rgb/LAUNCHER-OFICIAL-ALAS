@@ -13,7 +13,10 @@
  *
  * La mano es una sola figura con dedos: se anima su largo, y con eso pasa de señalar a abrirse o cerrarse.
  * Va en un lienzo chico dibujado por CPU (en placas viejas los trazos por GPU traban la primera vez) y solo se redibuja
- * mientras algo se anima. En campos de texto queda la barrita del sistema. No se activa en pantallas táctiles.
+ * mientras algo se anima. Quieto (casi siempre) no se ve el lienzo: se saca una foto del dibujo y se usa como cursor
+ * del SISTEMA, que se mueve sin ningún retraso aunque la página esté ocupada; el lienzo vuelve solo mientras dura una
+ * animación (mano que se abre, aro del clic, carga, sacudida). En campos de texto queda la barrita del sistema.
+ * No se activa en pantallas táctiles.
  * Con "reducir movimiento" cambia de flecha a mano sin animación.
  */
 (function () {
@@ -27,7 +30,8 @@
     grab: '[data-cursor="grab"],[draggable="true"]',
     link: 'a[href],button,summary,select,label[for],[role=button],[role=link],[role=tab],[role=menuitem],[role=option],[role=switch],[role=checkbox],input,[data-cursor="link"]'
   };
-  var CSS = 'html.ac,html.ac *{cursor:none!important}' +
+  // html.ac lleva el cursor (none, o la foto como estilo propio de <html>) y todo lo demás lo hereda: cambiarlo no recalcula la página
+  var CSS = 'html.ac{cursor:none!important}html.ac *{cursor:inherit!important}' +
     'html.ac :where(' + SEL.text + '),html.ac :where(' + SEL.text + ') *{cursor:text!important}' +
     'html.ac :where([data-cursor="none"]),html.ac :where([data-cursor="none"]) *{cursor:default!important}' +
     '.ac-c{position:fixed;left:0;top:0;width:' + S + 'px;height:' + S + 'px;margin:' + (-Y) + 'px 0 0 ' + (-X) + 'px;z-index:2147483647;pointer-events:none;will-change:transform}' +
@@ -92,7 +96,7 @@
     var busyAnim = step(t);
     if (spinning) { A.spin += dt * 2 * Math.PI / 0.9; busyAnim = true; }
     if (seen) paint();
-    if (busyAnim) { raf = requestAnimationFrame(frame); }
+    if (busyAnim) { if (native) overlay(); raf = requestAnimationFrame(frame); } else if (seen) settle();
   }
   function mark() { loop(); }
   function hex(h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
@@ -133,6 +137,55 @@
     }
   }
 
+  /* ── quieto: la misma figura como cursor del sistema ── */
+  var native = false, nativeKey = '', shots = {}, nShots = 0, noShots = false;
+  var KEYS = ['arrow', 'hand', 'gray', 'press', 'i', 'm', 'r', 'p', 'tx', 'ty', 'ox', 'oy'];
+  /** Dibuja el estado actual en un lienzo aparte a escala r y mide dónde quedó tinta (en px de pantalla). */
+  function render(r) {
+    var w = S * r, cv = document.createElement('canvas'); cv.width = cv.height = w;
+    var x = cv.getContext('2d', { willReadFrequently: true }), g0 = g, d0 = d; g = x; d = r;
+    try { paint(); } finally { g = g0; d = d0; }
+    var px = x.getImageData(0, 0, w, w).data, x0 = w, y0 = w, x1 = -1, y1 = -1;
+    for (var yy = 0; yy < w; yy++) for (var xx = 0; xx < w; xx++) if (px[(yy * w + xx) * 4 + 3] > 2) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy; }
+    return x1 < 0 ? null : { cv: cv, r: r, l: Math.floor(x0 / r), t: Math.floor(y0 / r), rr: Math.ceil((x1 + 1) / r), b: Math.ceil((y1 + 1) / r) };
+  }
+  /** La foto recortada, normal y nítida (pantallas con escala), como valores de `cursor` del más nuevo al más viejo. */
+  function shot() {
+    var hi = Math.min(3, Math.ceil(d)), list = [render(1)]; if (!list[0]) return null; if (hi > 1) list.push(render(hi));
+    var l = X, t = Y, rr = X + 1, b = Y + 1; // la punta siempre queda adentro
+    for (var j = 0; j < list.length; j++) { var o = list[j]; if (!o) continue; l = Math.min(l, o.l); t = Math.min(t, o.t); rr = Math.max(rr, o.rr); b = Math.max(b, o.b); }
+    var w = rr - l, h = b - t; if (Math.max(w, h) > 48) return null;
+    if (hi > 1 && Math.max(w, h) * hi > 128) list.length = 1; // los navegadores no muestran cursores de más de 128 px
+    var urls = [];
+    for (var k = 0; k < list.length; k++) {
+      var q = list[k]; if (!q) continue; var out = document.createElement('canvas'); out.width = w * q.r; out.height = h * q.r;
+      out.getContext('2d').drawImage(q.cv, l * q.r, t * q.r, w * q.r, h * q.r, 0, 0, w * q.r, h * q.r); urls.push([out.toDataURL('image/png'), q.r]);
+    }
+    var hs = ' ' + (X - l) + ' ' + (Y - t) + ',default', one = 'url("' + urls[0][0] + '")' + hs;
+    var set = urls.map(function (u) { return 'url("' + u[0] + '") ' + u[1] + 'x'; }).join(',');
+    return { css: urls.length > 1 ? ['image-set(' + set + ')' + hs, '-webkit-image-set(' + set + ')' + hs, one] : [one], urls: urls, ok: false };
+  }
+  /** Antes de usar una foto nueva se carga, así no aparece la flecha de Windows un instante. */
+  function preload(s) {
+    var n = s.urls.length;
+    s.urls.forEach(function (u) { var im = new Image(); im.onload = im.onerror = function () { if (--n) return; s.ok = true; if (on && seen) mark(); }; im.src = u[0]; });
+  }
+  function settle() {
+    if (noShots) return; var key = d + ':' + KEYS.map(function (k) { return Math.round(A[k] * 100); }).join(',');
+    if (native && key === nativeKey) return;
+    var s = shots[key];
+    if (s === undefined) {
+      try { s = shot(); } catch (e) { noShots = true; return overlay(); }
+      if (++nShots > 40) { shots = {}; nShots = 1; } shots[key] = s; if (s) preload(s);
+    }
+    if (!s || !s.ok) return overlay(); // sin figura (p. ej. sobre un campo de texto) o la foto todavía cargando: sigue el lienzo
+    for (var j = 0; j < s.css.length; j++) { root.style.setProperty('cursor', s.css[j], 'important'); if (root.style.getPropertyValue('cursor')) break; }
+    if (!root.style.getPropertyValue('cursor')) { noShots = true; return overlay(); }
+    native = true; nativeKey = key; c.style.visibility = 'hidden';
+  }
+  /** Vuelve el lienzo (empieza una animación). */
+  function overlay() { if (!native) return; native = false; root.style.removeProperty('cursor'); if (seen) { place(); c.style.visibility = 'visible'; } }
+
   /* ── qué hay debajo del mouse ── */
   function read(el) {
     if (!el || !el.closest || el.tagName === 'IFRAME' || el.closest('[data-cursor="none"]')) return ['off', null];
@@ -140,11 +193,11 @@
     if (hint && el.tagName === 'CANVAS') return [hint, el];
     var t = el.closest(SEL.grab); if (t) return ['grab', t]; t = el.closest(SEL.link); return t ? ['link', t] : ['arrow', null];
   }
-  /** El aro del clic va claro sobre lo oscuro: lo dice el color del texto del elemento. */
+  /** El aro del clic va claro sobre lo oscuro: lo dice el color del texto del elemento (se mira solo al hacer clic). */
   function isDark(el) { var k = getComputedStyle(el).color.match(/[\d.]+/g) || [0, 0, 0]; return k[0] * 0.3 + k[1] * 0.59 + k[2] * 0.11 > 150; }
   function look(el) {
     if (down && mode === 'grab') return; var r = read(el), k = r[0], t = r[1];
-    if (t !== target) { target = t; light = !!t && isDark(t); } if (k === mode) return; var was = mode; mode = k;
+    if (t !== target) target = t; if (k === mode) return; var was = mode; mode = k;
     var h = k === 'link' || k === 'grab';
     if (h) { // la mano entra cerrada y extiende los dedos
       if (was !== 'link' && was !== 'grab' && A.hand < 0.05) { Object.assign(A, POSE.fist); A.ox = k === 'grab' ? -5 : 0; A.oy = k === 'grab' ? -11 : 0; }
@@ -161,8 +214,8 @@
   function real(e) { return (e.composedPath && e.composedPath()[0]) || e.target; }
   function place() { c.style.transform = 'translate(' + at.x + 'px,' + at.y + 'px)'; }
   function move(e) {
-    if (e.pointerType !== 'mouse') return hide(); at.x = e.clientX; at.y = e.clientY; place();
-    if (!seen) { seen = true; root.classList.add('ac'); c.style.visibility = 'visible'; look(real(e)); mark(); }
+    if (e.pointerType !== 'mouse') return hide(); at.x = e.clientX; at.y = e.clientY; if (!native) place(); // con el cursor del sistema no hay nada que mover
+    if (!seen) { seen = true; root.classList.add('ac'); place(); c.style.visibility = 'visible'; look(real(e)); mark(); }
   }
   function over(e) { if (e.pointerType === 'mouse' && seen) look(real(e)); }
   function press(e) {
@@ -172,13 +225,14 @@
   }
   function release(e) {
     if (!down) return; down = false; to({ press: 0 }, { duration: 0.5, ease: elastic(1.1, 0.45) }); if (mode === 'grab') to(POSE.open, { duration: 0.36, ease: back(1.8) });
-    if (seen && !calm && e.type === 'pointerup' && (mode === 'link' || mode === 'arrow')) { A.wave = 0; to({ wave: 1 }, { duration: 0.5, ease: EASE['power3.out'] }); }
+    if (seen && !calm && e.type === 'pointerup' && (mode === 'link' || mode === 'arrow')) { light = !!target && isDark(target); A.wave = 0; to({ wave: 1 }, { duration: 0.5, ease: EASE['power3.out'] }); }
     if (seen) look(document.elementFromPoint(at.x, at.y));
   }
-  function hide() { if (!c) return; seen = false; c.style.visibility = 'hidden'; root.classList.remove('ac'); }
+  function hide() { if (!c) return; seen = false; c.style.visibility = 'hidden'; root.classList.remove('ac'); if (native) { native = false; root.style.removeProperty('cursor'); } }
   function leave(e) { if (!e.relatedTarget) hide(); }
   var sc = 0;
-  function scrolled() { if (!sc && seen) sc = requestAnimationFrame(function () { sc = 0; if (seen) look(document.elementFromPoint(at.x, at.y)); }); }
+  // al desplazar se mira qué quedó debajo recién cuando para (no en cada cuadro: eso trababa el desplazamiento)
+  function scrolled() { if (!seen) return; clearTimeout(sc); sc = setTimeout(function () { sc = 0; if (seen) look(document.elementFromPoint(at.x, at.y)); }, 90); }
   function size() { var n = Math.min(3, window.devicePixelRatio || 1); if (n !== d || !c.width || c.width !== S * n) { d = n; c.width = c.height = S * d; mark(); } }
   var fine = window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)'), less = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)');
   function setCalm() { calm = !!(less && less.matches); }
