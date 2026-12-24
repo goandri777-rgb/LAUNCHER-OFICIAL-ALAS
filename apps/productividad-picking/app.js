@@ -438,9 +438,9 @@
     gsap.fromTo(filas, { opacity: 0, scale: .7 }, { opacity: 1, scale: 1, duration: .4, stagger: .03, delay: .2, ease: 'back.out(2.4)', clearProps: 'transform,opacity' });
   }
   /* Opciones globales (barra superior): "Con autorización" y "Producción" */
-  var OPC = (function () { try { var v = JSON.parse(localStorage.getItem('otif_opc') || '{}'); return { autor: !!v.autor, prod: !!v.prod, sc: v.sc !== false, pri: v.pri !== false, fac: !!v.fac }; } catch (e) { return { autor: false, prod: false, sc: true, pri: true, fac: false }; } })();
+  var OPC = (function () { try { var v = JSON.parse(localStorage.getItem('otif_opc') || '{}'); return { autor: !!v.autor, prod: !!v.prod, sc: v.sc !== false, pri: v.pri !== false, fac: !!v.fac, sd: !!v.sd }; } catch (e) { return { autor: false, prod: false, sc: true, pri: true, fac: false, sd: false }; } })();
   // pri: el plazo se mide hasta la PRIMERA entrega al cliente; el saldo que llega después cuenta como incompleto
-  function cfgEfectiva() { return Object.assign({}, CFG || {}, { medir_desde: OPC.autor ? 'carga' : 'creacion', sin_cerrar_a_tiempo: OPC.sc, medir_hasta: OPC.pri ? 'primera' : 'ultima', facturado_a_tiempo: OPC.fac }); }
+  function cfgEfectiva() { return Object.assign({}, CFG || {}, { medir_desde: OPC.autor ? 'carga' : 'creacion', sin_cerrar_a_tiempo: OPC.sc, medir_hasta: OPC.pri ? 'primera' : 'ultima', facturado_a_tiempo: OPC.fac, contar_sin_despachar: OPC.sd }); }
   function guardarOpc() { try { localStorage.setItem('otif_opc', JSON.stringify(OPC)); } catch (e) {} }
   // Recalcula todo lo que está en memoria con la regla nueva (sin volver a pedir datos)
   function reevaluarTodo() {
@@ -518,9 +518,16 @@
     ['pri', '1ª entrega', 'El plazo se mide hasta la primera entrega al cliente. Lo que llega después cuenta como incompleto, no como tarde.', 'Cuándo termina el reloj'],
     ['sc', 'Sin cerrar a tiempo', 'Salieron en transporte pero sin entrega registrada en SAP: se toman entregados a tiempo.', 'Pedidos sin cerrar en SAP'],
     ['fac', 'Facturados a tiempo', 'Facturados que todavía no registran salida en transporte: se toman entregados a tiempo.', 'Pedidos sin cerrar en SAP'],
+    ['sd', 'Contar líneas sin despachar', 'OTIF clásico: una línea que nunca salió (sin stock, rechazada o pendiente) deja el pedido incompleto. Apagado, se mide solo lo que se despachó.', 'Qué es completo'],
     ['prod', 'Producción', 'Solo pedidos con artículos de producción (FA / FAA).', 'Qué pedidos se muestran']
   ];
   function opcActivas() { return OPC_DEF.filter(function (d) { return OPC[d[0]]; }).length; }
+  // Artículos completos / total. Las líneas que nunca salieron no cuentan (salvo la opción "Contar líneas sin despachar").
+  function celdaArt(o) {
+    var p = o.p, sd = o.sinDesp || 0;
+    return '<td class="r' + (o.inf ? '' : ' warnt') + '"' + (sd ? ' title="' + nf(sd) + (sd === 1 ? ' línea no salió' : ' líneas no salieron') + ': no cuenta' + (sd === 1 ? '' : 'n') + ' para completo"' : '') + '>' +
+      nf(p.n_completas) + '/' + nf(p.n_lineas) + '</td>';
+  }
   function abrirFiltros() {
     if (q('#opcModal')) return;
     var grupos = [], htmlOpc = '';
@@ -969,7 +976,7 @@
         '<div class="ot-lbl">¿Qué se mide en cada pedido?</div>' +
         '<div class="ex-rules">' +
           '<div class="ex-r"><i>' + ICO.reloj + '</i><div><b>A tiempo</b><span>' + (OPC.autor ? 'Desde que se <u>carga el pedido</u>' : 'Desde que se <u>crea la entrega</u>') + (OPC.pri ? ' hasta la <u>primera entrega</u> al cliente (lo que llega después cuenta como incompleto)' : ' hasta la última entrega al cliente') + ', en horario laboral, dentro del plazo de su departamento o zona' + (slaN ? ' (promedio ' + plazo(Math.round(slaS / slaN * 10) / 10) + ')' : '') + '.</span></div><strong>' + pf(g.pOt) + '</strong></div>' +
-          '<div class="ex-r"><i>' + ICO.caja + '</i><div><b>Completo</b><span>Todas las líneas entregadas y facturadas con la cantidad pedida. Un solo artículo que falte lo deja incompleto.</span></div><strong>' + pf(g.pIn) + '</strong></div>' +
+          '<div class="ex-r"><i>' + ICO.caja + '</i><div><b>Completo</b><span>' + (OPC.sd ? 'Todas las líneas entregadas y facturadas con la cantidad pedida. Un solo artículo que falte, aunque no haya salido, lo deja incompleto.' : 'Todas las líneas <u>que salieron</u> entregadas y facturadas con la cantidad pedida. Las líneas que nunca se despacharon no cuentan.') + '</span></div><strong>' + pf(g.pIn) + '</strong></div>' +
           '<div class="ex-r ex-r--out"><i>' + ICO.fuera + '</i><div><b>Fuera de la cuenta</b><span>Todavía no se pueden juzgar: ' + nf(sinCerrar) + ' con entregas sin cerrar en SAP y ' + nf(sinDesp) + ' sin despachar.</span></div><strong>' + nf(sinCerrar + sinDesp) + '</strong></div>' +
         '</div>' +
       '</div>' +
@@ -3500,7 +3507,7 @@
             '<td class="cli" title="' + esc(p.cliente_nombre) + '">' + esc(p.cliente_nombre || p.cliente_cod || '—') + '</td><td class="ven">' + esc(p.vendedor_nombre || '—') + '</td>' +
             '<td class="des">' + esc(p.region_nombre || p.departamento) + '<small>' + esc(p.departamento) + '</small></td>' +
             (ES ? '<td class="r"><span class="et-t ' + (tE > mE * 2 ? 'bad' : tE > mE ? 'warn' : 'ok') + '">' + tiempo(tE, true) + '</span></td>'
-                : '<td class="r' + (p.n_completas < p.n_lineas ? ' warnt' : '') + '">' + nf(p.n_completas) + '/' + nf(p.n_lineas) + '</td>' + etapasCelda(p)) +
+                : celdaArt(o) + etapasCelda(p)) +
             '<td class="r"><b class="' + (tarde ? 'badt' : '') + '">' + (o.ciclo == null ? '—' : tiempo(o.ciclo, true)) + '</b><small> de ' + plazo(o.sla) + '</small></td>' +
             '<td>' + estadoChip(o) + '</td></tr>';
         }).join('') + '</tbody></table>' +
@@ -3847,7 +3854,7 @@
             '<td class="des" title="' + esc((p.region_nombre || '') + ' · ' + p.departamento) + '">' + esc(p.region_nombre || p.departamento) + '<small>' + esc(p.departamento) + '</small></td>' +
             '<td>' + esc(p.almacen || '—') + '</td>' +
             '<td class="r">' + nf(p.n_entregadas) + '/' + nf(p.n_entregas) + '</td>' +
-            '<td class="r' + (p.n_completas < p.n_lineas ? ' warnt' : '') + '">' + nf(p.n_completas) + '/' + nf(p.n_lineas) + '</td>' + etapasCelda(p) +
+            celdaArt(o) + etapasCelda(p) +
             '<td class="r"><b class="' + (tarde ? 'badt' : '') + '">' + (o.ciclo == null ? '—' : tiempo(o.ciclo, true)) + '</b><small> de ' + plazo(o.sla) + '</small></td>' +
             '<td>' + estadoChip(o) + '</td></tr>';
         }).join('') + '</tbody></table>' +
@@ -3974,7 +3981,7 @@
         '<div class="dw-kpis">' +
           '<div><span>Tiempo total</span><b class="' + (o.ciclo == null ? '' : o.ot ? 'ok' : 'bad') + '">' + (o.ciclo == null ? '—' : tiempo(o.ciclo, true)) + '</b></div>' +
           '<div><span>Plazo</span><b>' + plazo(o.sla) + '</b></div>' +
-          '<div><span>Artículos</span><b>' + nf(p.n_completas) + '/' + nf(p.n_lineas) + '</b></div>' +
+          '<div><span>Artículos</span><b>' + nf(p.n_completas) + '/' + nf(p.n_lineas) + (o.sinDesp ? ' <small>· ' + nf(o.sinDesp) + ' sin despachar</small>' : '') + '</b></div>' +
           '<div><span>Monto</span><b>' + gs(p.monto_pedido) + '</b></div>' +
         '</div>' +
         '<button class="modal-x" type="button" aria-label="Cerrar"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>' +

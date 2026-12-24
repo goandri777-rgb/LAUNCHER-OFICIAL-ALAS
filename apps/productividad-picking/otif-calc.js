@@ -11,7 +11,10 @@
  *  - A tiempo  = horas hábiles (carga → ÚLTIMA entrega) <= SLA.
  *    Con medir_hasta = 'primera': hasta la PRIMERA entrega al cliente; lo que
  *    llega después (saldo sin stock) cuenta como INCOMPLETO, no como tarde.
- *  - Completo  = todas sus líneas entregadas y facturadas.
+ *  - Completo  = todas las líneas QUE SALIERON entregadas y facturadas con la cantidad
+ *    pedida. Una línea que nunca entró en una entrega (sin stock, rechazada o pendiente)
+ *    no cuenta: se mide lo que se despachó. Con contar_sin_despachar = true vuelve al
+ *    OTIF clásico: esa línea deja el pedido incompleto.
  *  - Sin despacho = ninguna entrega (todas las líneas rechazadas).
  *  - Entrega en etapa 06 (no entregado) = evaluado como FUERA DE PLAZO.
  *  - Condiciones de retiro (08 salón, 09 retira el cliente): el ciclo termina en
@@ -38,6 +41,7 @@
     var habiles = cfg.horas_habiles !== false;
     var clases = new Set(cfg.clases_doc_incluidas || ['ZCRE', 'ZCOS']);
     var retiro = new Set(cfg.condiciones_retiro || ['08', '09']);
+    var contarSinDesp = cfg.contar_sin_despachar === true;
 
     // ISO → minutos "locales de Paraguay" desde epoch
     function aMin(iso) { if (!iso) return null; var t = Date.parse(iso); return isNaN(t) ? null : Math.floor(t / 60000) + PY_OFFSET; }
@@ -78,7 +82,10 @@
       var car = aMin(p.fecha_carga);
       var o = { p: p, sla: slaDe(p), estado: '', ot: false, inf: false, otif: false, ciclo: null, tramos: {} };
       if (!p.n_entregas) { o.estado = 'sin_despacho'; return o; }
-      o.inf = p.n_lineas > 0 && p.n_completas === p.n_lineas;
+      // Líneas que salieron = todas menos las que nunca entraron en una entrega.
+      o.sinDesp = contarSinDesp ? 0 : Math.max(0, +p.n_sin_entrega || 0);
+      var salieron = p.n_lineas - o.sinDesp;
+      o.inf = p.n_lineas > 0 && salieron > 0 && p.n_completas >= salieron;
       // Alguna entrega en "06 - NO ENTREGADO": el reparto falló → se evalúa como FUERA DE PLAZO
       if (p.n_no_entregado > 0) { o.estado = 'evaluado'; o.noEnt = true; o.ot = false; o.otif = false; return o; }
       var ent = aMin(p.ts_entrega);
