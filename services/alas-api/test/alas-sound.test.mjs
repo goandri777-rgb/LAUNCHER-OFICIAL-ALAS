@@ -34,7 +34,7 @@ function env({ fine = true, dataset = {}, saved = {}, framed = false } = {}) {
     getContext: () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true } }) })
   const doc = {
     currentScript: { src: API + '/client/alas-client.js', dataset: { module: 'flete', launcher: LAUNCHER, ...dataset }, hasAttribute: () => false },
-    referrer: framed ? LAUNCHER + '/' : '', visibilityState: 'visible', documentElement: { classList: { add() {}, remove() {} } },
+    referrer: framed ? LAUNCHER + '/' : '', visibilityState: 'visible', documentElement: { classList: { add() {}, remove() {} }, attrs: {}, setAttribute(k, v) { this.attrs[k] = String(v) }, getAttribute(k) { return k in this.attrs ? this.attrs[k] : null }, removeAttribute(k) { delete this.attrs[k] } },
     head: { appendChild: (n) => appended.push(n) }, body: { appendChild: (n) => appended.push(n) },
     getElementById: () => null, createElement: el, elementFromPoint: () => null,
     addEventListener: (t, fn) => { (docListeners[t] = docListeners[t] || []).push(fn) },
@@ -48,7 +48,7 @@ function env({ fine = true, dataset = {}, saved = {}, framed = false } = {}) {
     history: { state: null, replaceState() {} },
     location: { search: '', pathname: '/modulos/flete/', hash: '', replace() {} },
     addEventListener: (t, fn) => { (winListeners[t] = winListeners[t] || []).push(fn) }, removeEventListener() {},
-    dispatchEvent: () => true,
+    dispatchEvent: (ev) => { (win.__events = win.__events || []).push(ev.type); return true },
     matchMedia: (q) => ({ matches: /pointer: fine/.test(q) ? fine : false, addEventListener() {}, removeEventListener() {} }),
     Path2D: class {}, getComputedStyle: () => ({ color: 'rgb(0, 0, 0)' }), devicePixelRatio: 1,
     AudioContext: FakeAudio,
@@ -133,4 +133,23 @@ test('el aviso del launcher (alas-launcher:prefs) se aplica solo si viene del la
   assert.equal(e.win.localStorage.getItem('alas.sound'), 'off')
   send(LAUNCHER, e.parent, { type: 'alas-launcher:prefs', sound: true })
   assert.equal(e.win.AlasSound.enabled(), true)
+})
+
+test('Modo noche: el aviso del launcher pinta data-alas-theme y se recuerda', () => {
+  const e = env({ framed: true })
+  vm.runInContext(CLIENT, e.win)
+  const html = e.doc.documentElement
+  const send = (data) => e.winListeners.message.forEach(fn => fn({ origin: LAUNCHER, source: e.parent, data }))
+  assert.equal(e.win.Alas.theme(), 'day')
+  send({ type: 'alas-launcher:prefs', night: true })
+  assert.equal(html.getAttribute('data-alas-theme'), 'night')
+  assert.equal(e.win.Alas.theme(), 'night')
+  assert.equal(e.win.localStorage.getItem('alas.night'), 'on')
+  assert.ok(e.win.__events.includes('alas:theme'), 'avisa con el evento alas:theme')
+  send({ type: 'alas-launcher:prefs', night: false })
+  assert.equal(html.getAttribute('data-alas-theme'), null)
+
+  const guardado = env({ saved: { 'alas.night': 'on' } })
+  vm.runInContext(CLIENT, guardado.win)
+  assert.equal(guardado.doc.documentElement.getAttribute('data-alas-theme'), 'night', 'la próxima carga arranca de noche')
 })

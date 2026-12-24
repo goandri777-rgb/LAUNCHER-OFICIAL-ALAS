@@ -8,10 +8,13 @@ import { useAuth } from '../lib/AuthContext'
 // - Con clave provisoria (must_change_password): no se cierra; solo cambiarla o salir.
 const EASE = [0.16, 1, 0.3, 1]
 const MIN = 4
+// Colores de variables --dlg-* (night.css las cambia en Modo noche); el valor de fábrica es el de día.
 const T = {
-  brand: 'var(--brand)', brandDark: '#08486A',
-  border: 'rgba(226,232,240,0.9)', borderFocus: 'rgb(var(--alas-blue-rgb) / 0.40)',
-  text1: 'rgb(var(--alas-ink-rgb))', text2: '#334155', text3: 'rgb(var(--alas-slate-rgb))', danger: '#dc2626', ok: '#059669',
+  brand: 'var(--brand)', brandDark: '#08486A', accent: 'var(--dlg-accent, var(--brand))',
+  bg: 'var(--dlg-bg, #fff)', field: 'var(--dlg-field, #fff)',
+  border: 'var(--dlg-line, rgba(226,232,240,0.9))', borderFocus: 'rgb(var(--alas-blue-rgb) / 0.40)',
+  text1: 'var(--dlg-text, rgb(var(--alas-ink-rgb)))', text2: 'var(--dlg-text-2, #334155)', text3: 'var(--dlg-text-3, rgb(var(--alas-slate-rgb)))',
+  danger: 'var(--dlg-danger, #dc2626)', ok: 'var(--dlg-ok, #059669)',
 }
 
 export default function ChangePasswordModal() {
@@ -81,7 +84,7 @@ function Dialog({ forced, username, onClose, onSubmit, onSignOut }) {
       transition={{ duration: reduce ? 0 : 0.2 }}
       style={{
         position: 'fixed', inset: 0, zIndex: 9000, display: 'grid', placeItems: 'center', padding: 16,
-        background: 'rgb(var(--alas-ink-rgb) / 0.42)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)',
+        background: 'var(--dlg-scrim, rgb(var(--alas-ink-rgb) / 0.42))', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)',
       }}
     >
       <motion.form
@@ -93,8 +96,8 @@ function Dialog({ forced, username, onClose, onSubmit, onSignOut }) {
         transition={{ duration: reduce ? 0 : 0.32, ease: EASE }}
         style={{
           width: '100%', maxWidth: 400, boxSizing: 'border-box', position: 'relative',
-          background: '#fff', borderRadius: 18, padding: '24px 22px 20px',
-          boxShadow: '0 24px 60px rgb(var(--alas-ink-rgb) / 0.22), 0 0 0 1px rgb(var(--alas-ink-rgb) / 0.04)',
+          background: T.bg, borderRadius: 18, padding: '24px 22px 20px',
+          boxShadow: 'var(--dlg-shadow, 0 24px 60px rgb(var(--alas-ink-rgb) / 0.22), 0 0 0 1px rgb(var(--alas-ink-rgb) / 0.04))',
           fontFamily: '"Inter", system-ui, sans-serif', color: T.text1,
         }}
       >
@@ -137,7 +140,7 @@ function Dialog({ forced, username, onClose, onSubmit, onSignOut }) {
 
             <button type="button" onClick={() => setShow(s => !s)} style={{
               marginTop: 8, display: 'inline-flex', alignItems: 'center', gap: 6, padding: 0, border: 0,
-              background: 'none', color: T.brand, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
+              background: 'none', color: T.accent, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
             }}>
               {show ? <EyeOff style={{ width: 14, height: 14 }} /> : <Eye style={{ width: 14, height: 14 }} />}
               {show ? 'Ocultar' : 'Mostrar'} contraseñas
@@ -202,7 +205,7 @@ function Field({ label, value, onChange, show, inputRef, autoComplete }) {
         onBlur={() => setFocused(false)}
         style={{
           width: '100%', boxSizing: 'border-box', borderRadius: 11, padding: '10px 12px',
-          border: `1px solid ${focused ? T.borderFocus : T.border}`, background: '#fff',
+          border: `1px solid ${focused ? T.borderFocus : T.border}`, background: T.field,
           fontSize: 13.5, color: T.text1, outline: 'none', fontFamily: 'inherit',
           boxShadow: focused ? '0 0 0 3px rgb(var(--alas-blue-rgb) / 0.08)' : 'none',
           transition: 'border-color 150ms ease, box-shadow 150ms ease',
@@ -214,11 +217,11 @@ function Field({ label, value, onChange, show, inputRef, autoComplete }) {
 
 const iconBtn = {
   position: 'absolute', top: 14, right: 14, width: 30, height: 30, borderRadius: 9, border: 0,
-  display: 'grid', placeItems: 'center', background: 'rgb(var(--alas-slate-rgb) / 0.08)', color: T.text3, cursor: 'pointer',
+  display: 'grid', placeItems: 'center', background: 'var(--dlg-chip, rgb(var(--alas-slate-rgb) / 0.08))', color: T.text3, cursor: 'pointer',
 }
 const secondaryBtn = {
   flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-  padding: '11px 16px', borderRadius: 11, border: `1px solid ${T.border}`, background: '#fff',
+  padding: '11px 16px', borderRadius: 11, border: `1px solid ${T.border}`, background: T.field,
   color: T.text2, fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: '"Inter", system-ui, sans-serif',
 }
 const primaryBtn = {

@@ -1,0 +1,352 @@
+/* ── Modo noche (24 dic 2026) ────────────────────────────────────────────────
+   Se activa con la casilla "Modo noche" de Ajustes (lib/prefs.js pone
+   html[data-theme="night"]). Para el turno de la tarde y la noche: baja el brillo
+   sin perder lectura. El predio queda de noche, iluminado en azul ALAS desde la
+   rueda, con bordes encendidos en celeste. El modo día no se toca: todo lo de
+   acá vive bajo html[data-theme="night"]. */
+
+html[data-theme="night"] {
+  color-scheme: dark;
+  --night-0: #050d17;                 /* fondo más hondo */
+  --night-1: #081626;                 /* fondo */
+  --night-2: #0d2135;                 /* superficie */
+  --night-3: #13304a;                 /* superficie elevada */
+  --night-line: rgb(120 186 236 / 0.16);
+  --night-line-strong: rgb(120 186 236 / 0.28);
+  --night-text: #e4eef7;
+  --night-text-2: #a9c2d8;
+  --night-text-3: #7d98b0;
+  --night-accent: #5cc0f7;            /* celeste encendido: íconos y foco */
+  --night-glow: rgb(56 170 240 / 0.22);
+
+  --surface: var(--night-2);
+  --bg: var(--night-1);
+  --border: var(--night-line);
+  --border-hover: var(--night-line-strong);
+  --text-1: var(--night-text);
+  --text-2: var(--night-text-2);
+  --text-3: var(--night-text-3);
+
+  /* Ventanas (Ajustes, Clave): ver SettingsModal y ChangePasswordModal. */
+  --dlg-bg: linear-gradient(180deg, #10253a 0%, #0b1c2e 100%);
+  --dlg-border: rgb(120 186 236 / 0.18);
+  --dlg-text: var(--night-text);
+  --dlg-text-2: var(--night-text-2);
+  --dlg-text-3: var(--night-text-3);
+  --dlg-line: rgb(120 186 236 / 0.12);
+  --dlg-field: rgb(255 255 255 / 0.04);
+  --dlg-chip: rgb(120 186 236 / 0.08);
+  --dlg-accent: var(--night-accent);
+  --dlg-shadow: 0 30px 80px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(120 186 236 / 0.10);
+  --dlg-scrim: rgb(2 8 15 / 0.62);
+  --dlg-danger: #fca5a5;
+  --dlg-ok: #34d399;
+
+  /* Globito de ayuda */
+  --alas-tip-top: #1a6fa6;
+  --alas-tip-glow: rgb(56 170 240 / 0.30);
+}
+
+html[data-theme="night"] ::selection { background: rgb(92 192 247 / 0.32); color: #fff; }
+html[data-theme="night"] ::-webkit-scrollbar-thumb { background: rgb(120 186 236 / 0.24); }
+
+html[data-theme="night"] body {
+  color: var(--night-text-2);
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 46%, rgb(30 120 190 / 0.16), transparent 65%),
+    linear-gradient(160deg, var(--night-1) 0%, var(--night-0) 100%);
+}
+html[data-theme="night"] body::before {
+  background-image: radial-gradient(circle, rgb(120 186 236 / 0.07) 1px, transparent 1px);
+}
+
+/* ── Portada: el predio de noche ─────────────────────────────────────────── */
+html[data-theme="night"] .launcher-background {
+  background:
+    /* luz azul que sale desde la rueda */
+    radial-gradient(ellipse 46% 52% at 50% 55%, rgb(24 112 182 / 0.30), rgb(24 112 182 / 0.08) 55%, transparent 75%),
+    linear-gradient(165deg, #0a1b2d 0%, #071322 50%, #040b14 100%);
+}
+html[data-theme="night"] .launcher-vignette {
+  background: radial-gradient(circle at 50% 54%, transparent 38%, rgb(1 6 12 / 0.62) 100%);
+}
+
+html[data-theme="night"] .launcher-photo img {
+  opacity: 0.42;
+  /* La aérea pasa a "hora azul": sin color propio, oscura y con contraste. */
+  filter: grayscale(1) brightness(0.62) contrast(1.15);
+}
+html[data-theme="night"] .launcher-photo::after {
+  background:
+    radial-gradient(ellipse 46% 52% at 50% 54%, rgb(20 104 172 / 0.30), transparent 72%),
+    linear-gradient(180deg, rgb(6 16 28 / 0.78), rgb(8 30 52 / 0.38) 60%, rgb(6 22 40 / 0.55)),
+    /* tinte azul de la hora azul sobre la foto gris */
+    linear-gradient(0deg, rgb(26 98 160 / 0.28), rgb(26 98 160 / 0.28));
+  mix-blend-mode: normal;
+}
+@media (max-width: 1280px) {
+  html[data-theme="night"] .launcher-photo img { opacity: 0.34; }
+}
+
+/* Ondas: azul hondo con el borde encendido. */
+html[data-theme="night"] .launcher-wave-top linearGradient:first-of-type stop:first-child { stop-color: #0f3557; stop-opacity: 0.25; }
+html[data-theme="night"] .launcher-wave-top linearGradient:first-of-type stop:last-child  { stop-color: #134b7c; stop-opacity: 0.70; }
+html[data-theme="night"] .launcher-wave-top linearGradient:last-of-type stop:first-child  { stop-color: #1a5f99; stop-opacity: 0.20; }
+html[data-theme="night"] .launcher-wave-top linearGradient:last-of-type stop:last-child   { stop-color: #0b5f8d; stop-opacity: 0.85; }
+html[data-theme="night"] .launcher-wave-bottom linearGradient:first-of-type stop:first-child { stop-color: #134b7c; stop-opacity: 0.40; }
+html[data-theme="night"] .launcher-wave-bottom linearGradient:first-of-type stop:last-child  { stop-color: #0d3f6b; stop-opacity: 0.75; }
+html[data-theme="night"] .launcher-wave-bottom linearGradient:last-of-type stop:first-child  { stop-color: #0b5f8d; stop-opacity: 0.85; }
+html[data-theme="night"] .launcher-wave-bottom linearGradient:last-of-type stop:last-child   { stop-color: #072f50; stop-opacity: 0.92; }
+html[data-theme="night"] .launcher-wave path[stroke] { stroke: #6cc8ff; stroke-opacity: 0.45; }
+
+/* Logo: el triángulo azul se pierde sobre el fondo oscuro; un halo suave lo separa. */
+html[data-theme="night"] .launcher-brand img,
+html[data-theme="night"] .mobile-hub-brand img {
+  filter: drop-shadow(0 0 1px rgb(200 232 255 / 0.55)) drop-shadow(0 4px 18px rgb(56 170 240 / 0.28)) brightness(1.18);
+}
+
+html[data-theme="night"] .launcher-hello-title,
+html[data-theme="night"] .launcher-hello-title span { color: #c9dcec; }
+html[data-theme="night"] .launcher-hello-title b { color: #ffffff; }
+html[data-theme="night"] .launcher-hello-role { color: var(--night-text-3); }
+html[data-theme="night"] .launcher-hello-role i { box-shadow: 0 0 0 3px rgb(34 197 94 / 0.18), 0 0 10px rgb(34 197 94 / 0.55); }
+
+html[data-theme="night"] .launcher-empty-state strong { color: var(--night-text); }
+html[data-theme="night"] .launcher-empty-state { color: var(--night-text-3); }
+
+/* ── Rueda ───────────────────────────────────────────────────────────────── */
+html[data-theme="night"] #alas-wheel-fill stop:first-of-type { stop-color: #0a5a8c; }
+html[data-theme="night"] #alas-wheel-fill stop:last-of-type  { stop-color: #1584c4; }
+html[data-theme="night"] #alas-wheel-pale stop:first-of-type { stop-color: #0c1d2f; stop-opacity: 0.94; }
+html[data-theme="night"] #alas-wheel-pale stop:last-of-type  { stop-color: #102840; stop-opacity: 0.92; }
+
+/* El que se abre: azul encendido con borde de luz y un resplandor que cae debajo. */
+html[data-theme="night"] .alas-wheel-seg-art {
+  filter: drop-shadow(0 8px 18px rgb(0 0 0 / 0.45)) drop-shadow(0 6px 22px rgb(40 160 235 / 0.42));
+}
+html[data-theme="night"] .alas-wheel-seg-edge { stroke: rgb(150 215 255 / 0.55); }
+html[data-theme="night"] .alas-wheel-seg.is-blocked .alas-wheel-seg-edge,
+html[data-theme="night"] .alas-wheel-seg.is-inactive .alas-wheel-seg-edge { stroke: rgb(120 186 236 / 0.18); }
+html[data-theme="night"] .alas-wheel-seg.is-blocked .alas-wheel-seg-art,
+html[data-theme="night"] .alas-wheel-seg.is-inactive .alas-wheel-seg-art {
+  filter: drop-shadow(0 8px 16px rgb(0 0 0 / 0.40));
+}
+html[data-theme="night"] .alas-wheel-seg.is-inactive .alas-wheel-seg-icon { color: #4fa6dc; }
+html[data-theme="night"] .alas-wheel-seg.is-blocked .alas-wheel-seg-icon { color: #6f8aa3; }
+html[data-theme="night"] .alas-wheel-seg.is-blocked .alas-wheel-seg-label,
+html[data-theme="night"] .alas-wheel-seg.is-inactive .alas-wheel-seg-label { color: #b3c8da; }
+html[data-theme="night"] .alas-wheel-seg-chip {
+  color: #9fdcff;
+  background: rgb(92 192 247 / 0.10);
+  border-color: rgb(92 192 247 / 0.26);
+}
+html[data-theme="night"] .alas-wheel-seg.is-blocked .alas-wheel-seg-chip {
+  color: #fda4af;
+  background: rgb(225 29 72 / 0.12);
+  border-color: rgb(253 164 175 / 0.28);
+}
+html[data-theme="night"] .alas-wheel-seg-lock { background: #13253a; border-color: rgb(253 164 175 / 0.35); color: #fda4af; }
+html[data-theme="night"] .alas-wheel-seg-dash { background: rgb(150 214 255 / 0.40); }
+
+html[data-theme="night"] .alas-wheel-hub-face {
+  background:
+    radial-gradient(circle at 50% 0%, rgb(92 192 247 / 0.16), transparent 62%),
+    linear-gradient(160deg, #12304b, #0a1b2d);
+  border-color: rgb(120 200 255 / 0.22);
+  box-shadow:
+    0 22px 56px -14px rgb(0 0 0 / 0.70),
+    0 0 46px rgb(40 150 225 / 0.20),
+    inset 0 1px 0 rgb(170 220 255 / 0.20);
+}
+html[data-theme="night"] .alas-wheel-hub-mark { filter: grayscale(1) brightness(0) invert(1); opacity: 0.06; }
+html[data-theme="night"] .alas-wheel-hub-shine > i {
+  background: linear-gradient(90deg, rgb(150 214 255 / 0) 0%, rgb(150 214 255 / 0.20) 50%, rgb(150 214 255 / 0) 100%);
+}
+html[data-theme="night"] .alas-wheel-hub-title,
+html[data-theme="night"] .alas-wheel-hub-sub { color: var(--night-text-2); }
+html[data-theme="night"] .alas-wheel-hub-title.is-edit { color: #fbbf24; }
+html[data-theme="night"] .alas-wheel-hub-title.is-alert { color: #fca5a5; }
+html[data-theme="night"] .alas-wheel-hub-spinner { border-color: rgb(120 186 236 / 0.18); border-top-color: var(--night-accent); }
+
+/* ── Panel lateral ───────────────────────────────────────────────────────── */
+html[data-theme="night"] .launcher-panel-trigger {
+  color: var(--night-accent);
+  background: linear-gradient(180deg, #13304a, #0d2135);
+  border-color: var(--night-line);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.45);
+}
+html[data-theme="night"] .launcher-side-panel {
+  color: var(--night-text);
+  background: linear-gradient(160deg, rgb(16 38 60 / 0.78), rgb(8 22 38 / 0.72));
+  border-color: var(--night-line);
+  box-shadow: -18px 20px 60px rgb(0 0 0 / 0.50), inset 1px 1px 0 rgb(170 220 255 / 0.08);
+}
+html[data-theme="night"] .launcher-side-panel.is-moving {
+  background: linear-gradient(160deg, #10263c, #0a1a2c);
+}
+html[data-theme="night"] .side-panel-order,
+html[data-theme="night"] .side-panel-close,
+html[data-theme="night"] .side-panel-edit-actions button,
+html[data-theme="night"] .side-panel-account-actions a,
+html[data-theme="night"] .side-panel-account-actions button {
+  color: var(--night-text);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.03));
+  border-color: var(--night-line);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.25), inset 0 1px 0 rgb(170 220 255 / 0.06);
+}
+html[data-theme="night"] .side-panel-order:hover,
+html[data-theme="night"] .side-panel-close:hover,
+html[data-theme="night"] .side-panel-edit-actions button:hover,
+html[data-theme="night"] .side-panel-account-actions a:hover,
+html[data-theme="night"] .side-panel-account-actions button:hover {
+  color: #fff;
+  border-color: var(--night-line-strong);
+  box-shadow: 0 10px 22px rgb(0 0 0 / 0.35), 0 0 0 1px rgb(92 192 247 / 0.10), inset 0 1px 0 rgb(170 220 255 / 0.10);
+}
+html[data-theme="night"] .side-panel-account-actions svg,
+html[data-theme="night"] .side-panel-projects > header > span > svg,
+html[data-theme="night"] .side-panel-project-icon { color: var(--night-accent); }
+html[data-theme="night"] .side-panel-edit-actions button.primary,
+html[data-theme="night"] .side-panel-form-actions button.primary { color: #fff; border-color: rgb(120 200 255 / 0.30); }
+html[data-theme="night"] .side-panel-divider { background: linear-gradient(90deg, transparent, var(--night-line-strong), transparent); }
+html[data-theme="night"] .side-panel-projects > header > span { color: var(--night-text); }
+html[data-theme="night"] .side-panel-empty { color: var(--night-text-3); }
+html[data-theme="night"] .side-panel-empty button { color: var(--night-accent); }
+html[data-theme="night"] .side-panel-skeletons i {
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.03), rgb(255 255 255 / 0.08), rgb(255 255 255 / 0.03));
+  background-size: 200% 100%;
+}
+html[data-theme="night"] .side-panel-project {
+  background: rgb(255 255 255 / 0.045);
+  border-color: var(--night-line);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.22);
+}
+html[data-theme="night"] .side-panel-project:focus-within { background: rgb(255 255 255 / 0.08); }
+html[data-theme="night"] .side-panel-project strong { color: var(--night-text); }
+html[data-theme="night"] .side-panel-project > div > svg { color: rgb(170 210 240 / 0.40); }
+html[data-theme="night"] .side-panel-project > div > button { color: #fda4af; background: rgb(244 63 94 / 0.14); }
+html[data-theme="night"] .side-panel-status {
+  color: var(--night-text);
+  background: color-mix(in srgb, var(--project-status) 16%, rgb(255 255 255 / 0.03));
+}
+html[data-theme="night"] .side-panel-add-form { background: rgb(255 255 255 / 0.05); border-color: var(--night-line); }
+html[data-theme="night"] .side-panel-add-form input {
+  color: var(--night-text);
+  background: rgb(0 0 0 / 0.22);
+  border-color: var(--night-line-strong);
+}
+html[data-theme="night"] .side-panel-add-form input::placeholder { color: var(--night-text-3); }
+html[data-theme="night"] .side-panel-status-options button { color: var(--night-text-2); background: rgb(255 255 255 / 0.05); }
+html[data-theme="night"] .side-panel-status-options button.selected { color: #fff; background: var(--brand); }
+html[data-theme="night"] .side-panel-add-form > p { color: #fda4af; }
+html[data-theme="night"] .side-panel-form-actions button { color: var(--night-text); background: rgb(255 255 255 / 0.05); border-color: var(--night-line); }
+html[data-theme="night"] .side-panel-footer button {
+  border-color: rgb(120 200 255 / 0.28);
+  box-shadow: 0 10px 26px rgb(11 95 141 / 0.45), 0 0 22px rgb(40 150 225 / 0.18), inset 0 1px 0 rgb(255 255 255 / 0.18);
+}
+
+/* ── Celular ─────────────────────────────────────────────────────────────── */
+html[data-theme="night"] .mobile-hub-hello h1 { color: #c9dcec; }
+html[data-theme="night"] .mobile-hub-hello h1 b { color: #fff; }
+html[data-theme="night"] .mobile-hub-hello small { color: var(--night-text-3); }
+html[data-theme="night"] .mobile-hub-action {
+  color: var(--night-accent);
+  background: linear-gradient(180deg, #13304a, #0d2135);
+  border-color: var(--night-line);
+  box-shadow: 0 5px 14px rgb(0 0 0 / 0.35);
+}
+html[data-theme="night"] .mobile-hub-action.is-danger { color: #fca5a5; }
+html[data-theme="night"] .mobile-hub-brand span { color: var(--night-accent); }
+html[data-theme="night"] .mobile-hub-empty { color: var(--night-text-3); }
+html[data-theme="night"] .mobile-hub-card {
+  border-color: rgb(120 200 255 / 0.32);
+  box-shadow: 0 12px 26px rgb(0 0 0 / 0.45), 0 0 20px rgb(40 150 225 / 0.14), inset 0 1px 0 rgb(255 255 255 / 0.14);
+}
+html[data-theme="night"] .mobile-hub-card.is-inactive {
+  color: #c3d6e7;
+  background: linear-gradient(180deg, #13304a, #0e2337);
+  border-color: var(--night-line);
+  box-shadow: 0 8px 18px rgb(0 0 0 / 0.35);
+}
+html[data-theme="night"] .mobile-hub-card.is-inactive .mobile-hub-card-icon { color: var(--night-accent); }
+html[data-theme="night"] .mobile-hub-card.is-blocked .mobile-hub-card-icon { color: #6f8aa3; }
+html[data-theme="night"] .mobile-hub-card-lock { background: #13253a; color: #fda4af; border-color: rgb(253 164 175 / 0.35); }
+html[data-theme="night"] .mobile-hub-card-chip { color: #9fdcff; background: rgb(92 192 247 / 0.10); border-color: rgb(92 192 247 / 0.26); }
+html[data-theme="night"] .mobile-hub-card.is-blocked .mobile-hub-card-chip { color: #fda4af; background: rgb(225 29 72 / 0.12); }
+
+/* Ajustes: filas de la cuenta */
+html[data-theme="night"] .ajustes-action:hover { background: rgb(120 186 236 / 0.08) !important; }
+html[data-theme="night"] .ajustes-action:active { background: rgb(120 186 236 / 0.14) !important; }
+html[data-theme="night"] .ajustes-action:focus-visible { outline-color: var(--night-accent); }
+
+/* ── Buscador rápido (Ctrl+K) ────────────────────────────────────────────── */
+html[data-theme="night"] .command-palette-backdrop { background: rgb(2 8 15 / 0.62); }
+html[data-theme="night"] .command-palette {
+  background: #0d2135;
+  border-color: var(--night-line-strong);
+  box-shadow: 0 30px 80px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(120 186 236 / 0.06);
+}
+html[data-theme="night"] .command-palette-search { border-color: var(--night-line); }
+html[data-theme="night"] .command-palette-search > svg { color: var(--night-text-3); }
+html[data-theme="night"] .command-palette-search input { color: var(--night-text); }
+html[data-theme="night"] .command-palette-search input::placeholder { color: var(--night-text-3); }
+html[data-theme="night"] .command-palette-search button { color: var(--night-text-3); background: rgb(255 255 255 / 0.06); }
+html[data-theme="night"] .command-palette-results > button { color: var(--night-text-2); }
+html[data-theme="night"] .command-palette-results > button.is-selected { color: #fff; background: rgb(92 192 247 / 0.12); }
+html[data-theme="night"] .command-palette-icon { color: var(--night-text-2); background: rgb(255 255 255 / 0.06); }
+html[data-theme="night"] .command-palette-empty { color: var(--night-text-3); }
+html[data-theme="night"] .command-palette footer { color: var(--night-text-3); background: #0a1b2d; border-color: var(--night-line); }
+html[data-theme="night"] .command-palette kbd { color: var(--night-text-2); background: #13304a; border-color: var(--night-line-strong); box-shadow: none; }
+
+/* ── Barra de pestañas y módulos ─────────────────────────────────────────── */
+html[data-theme="night"] .launcher-workspace-tabs {
+  color: var(--night-text);
+  background: linear-gradient(180deg, #0d2135, #0a1a2b);
+  border-bottom-color: var(--night-line);
+  box-shadow: inset 0 1px 0 rgb(170 220 255 / 0.06);
+}
+html[data-theme="night"] .launcher-home-tab,
+html[data-theme="night"] .launcher-workspace-tab-item,
+html[data-theme="night"] .launcher-workspace-new { color: var(--night-text-2); }
+html[data-theme="night"] .launcher-home-tab::before,
+html[data-theme="night"] .launcher-workspace-tab-item::before,
+html[data-theme="night"] .launcher-workspace-new {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.03));
+  border-color: var(--night-line);
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.25);
+}
+html[data-theme="night"] .launcher-workspace-tab svg,
+html[data-theme="night"] .launcher-workspace-new { color: var(--night-accent); }
+html[data-theme="night"] .launcher-home-tab:not(.is-active):hover,
+html[data-theme="night"] .launcher-workspace-tab-item:not(.is-active):hover { color: #fff; }
+html[data-theme="night"] .launcher-workspace-tab-item.is-active,
+html[data-theme="night"] .launcher-workspace-tab-item.is-active svg { color: #fff; }
+html[data-theme="night"] .launcher-workspace-tab-indicator {
+  box-shadow: 0 6px 18px rgb(11 95 141 / 0.55), 0 0 18px rgb(40 150 225 / 0.25), inset 0 1px 0 rgb(255 255 255 / 0.20);
+}
+html[data-theme="night"] .launcher-workspace-tab-close:hover { color: #fff; }
+html[data-theme="night"] .launcher-workspace-tab-error { color: #fca5a5; }
+
+html[data-theme="night"] .launcher-module-pane,
+html[data-theme="night"] .launcher-module-frame { background: var(--night-1); }
+html[data-theme="night"] .launcher-module-loader { color: var(--night-text); }
+html[data-theme="night"] .launcher-module-loader-stage > strong { color: var(--night-text); }
+html[data-theme="night"] .launcher-module-loader-stage > span { color: var(--night-text-3); }
+html[data-theme="night"] .alas-ring-loader-track { stroke: rgb(120 186 236 / 0.14); }
+html[data-theme="night"] .alas-ring-loader-hub {
+  background: linear-gradient(160deg, #12304b, #0a1b2d);
+  border-color: rgb(120 200 255 / 0.22);
+  box-shadow: 0 18px 46px -14px rgb(0 0 0 / 0.70), 0 0 36px rgb(40 150 225 / 0.18), inset 0 1px 0 rgb(170 220 255 / 0.18);
+}
+html[data-theme="night"] .alas-ring-loader-head { background: var(--night-accent); }
+html[data-theme="night"] .alas-ring-loader-shine > i {
+  background: linear-gradient(90deg, rgb(150 214 255 / 0) 0%, rgb(150 214 255 / 0.22) 50%, rgb(150 214 255 / 0) 100%);
+}
+
+/* ── Cambio de día a noche: un fundido corto de toda la pantalla ─────────── */
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: 420ms; animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) { animation: none; }
+}

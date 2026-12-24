@@ -912,8 +912,9 @@ export default function Launcher() {
     const active = !document.hidden && activeTabRef.current === tab.id
     try {
       frame.contentWindow.postMessage({ type: 'alas-launcher:active', active }, tabOrigin)
-      // Ajustes del usuario (casilla Sonido): el módulo los toma al cargar y en cada cambio.
-      frame.contentWindow.postMessage({ type: 'alas-launcher:prefs', sound: getPrefs().sound }, tabOrigin)
+      // Ajustes del usuario (Sonido, Modo noche): el módulo los toma al cargar y en cada cambio.
+      const { sound, night } = getPrefs()
+      frame.contentWindow.postMessage({ type: 'alas-launcher:prefs', sound, night }, tabOrigin)
     } catch {
       // Iframe navegando o ya cerrado: el próximo aviso lo corrige.
     }

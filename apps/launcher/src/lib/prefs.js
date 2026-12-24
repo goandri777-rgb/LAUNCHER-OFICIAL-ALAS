@@ -1,31 +1,71 @@
 // Ajustes del usuario en este equipo (24 dic 2026). Se guardan en localStorage del launcher
 // y el launcher se los avisa a cada módulo abierto con postMessage ('alas-launcher:prefs').
 // - sound: el "tic" al apretar (alas-sound.js). Arranca encendido.
+// - night: Modo noche (night.css, html[data-theme="night"]). Arranca apagado.
 import { useSyncExternalStore } from 'react'
 
-const KEYS = { sound: 'alas.sound' }
+const KEYS = { sound: 'alas.sound', night: 'alas.night' }
+const DEFAULTS = { sound: true, night: false }
 const listeners = new Set()
 // null = cerrada; si no, las acciones que ofrece quien la abrió ({ onOrderHub, onAdmin }).
 let dialog = null
 
 function read() {
-  let sound = true
-  try { sound = localStorage.getItem(KEYS.sound) !== 'off' } catch { /* sin storage: encendido */ }
-  return { sound }
+  const out = { ...DEFAULTS }
+  try {
+    for (const k of Object.keys(KEYS)) {
+      const v = localStorage.getItem(KEYS[k])
+      if (v === 'on') out[k] = true
+      else if (v === 'off') out[k] = false
+    }
+  } catch { /* sin storage: valores de fábrica */ }
+  return out
 }
 let current = read()
 
 function emit() { listeners.forEach((fn) => fn()) }
+
+// El Panel administrativo y el ingreso todavía no tienen versión de noche: ahí se ven de día
+// aunque la casilla esté marcada (ThemeScope en App.jsx avisa en cada cambio de página).
+const DAY_ONLY = /^\/(admin|login)(\/|$)/
+let dayOnly = typeof location !== 'undefined' && DAY_ONLY.test(location.pathname)
+export function themeForPath(pathname) {
+  const v = DAY_ONLY.test(pathname || '')
+  if (v === dayOnly) return
+  dayOnly = v
+  applyTheme(current.night)
+}
+
+// Pinta el tema en <html>. Se llama al arrancar (antes de dibujar, sin destello) y al cambiar.
+function applyTheme(wanted) {
+  if (typeof document === 'undefined') return
+  const night = wanted && !dayOnly
+  const html = document.documentElement
+  if (night) html.dataset.theme = 'night'
+  else delete html.dataset.theme
+  const meta = document.querySelector('meta[name="theme-color"]')
+  if (meta) meta.setAttribute('content', night ? '#081626' : '#0B5F8D')
+}
+applyTheme(current.night)
 
 export function getPrefs() { return current }
 
 export function setPref(name, value) {
   if (!(name in KEYS)) return
   const next = { ...current, [name]: Boolean(value) }
+  if (next[name] === current[name]) return
   try { localStorage.setItem(KEYS[name], value ? 'on' : 'off') } catch { /* igual se aplica en esta sesión */ }
-  current = next
-  if (name === 'sound') window.AlasSound?.setEnabled?.(next.sound)
-  emit()
+  const commit = () => {
+    current = next
+    if (name === 'sound') window.AlasSound?.setEnabled?.(next.sound)
+    if (name === 'night') applyTheme(next.night)
+    emit()
+  }
+  // Día ↔ noche con un fundido corto de toda la pantalla (night.css), si el navegador lo tiene.
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  if (name === 'night' && !dayOnly && document.startViewTransition && !reduce) {
+    document.startViewTransition(commit)
+  } else commit()
 }
 
 function subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn) }
@@ -42,9 +82,10 @@ export function useSettingsDialog() { return useSyncExternalStore(subscribe, get
 // Otra pestaña del navegador cambió un ajuste: se toma acá también.
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (e) => {
-    if (e.key !== KEYS.sound) return
+    if (!Object.values(KEYS).includes(e.key)) return
     current = read()
     window.AlasSound?.setEnabled?.(current.sound)
+    applyTheme(current.night)
     emit()
   })
 }

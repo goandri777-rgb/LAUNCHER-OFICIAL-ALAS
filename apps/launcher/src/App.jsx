@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { MotionConfig } from 'framer-motion'
-import { BrowserRouter, Routes, Route, Link } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Link, useLocation } from 'react-router-dom'
 import { AuthProvider, useAuth } from './lib/AuthContext'
 import { AuthGuard, AdminGuard, Splash } from './guards/Guards'
 import Login from './pages/Login'
@@ -9,6 +9,7 @@ import AlasTransitionLoader from './components/AlasTransitionLoader'
 import TooltipLayer from './components/TooltipLayer'
 import ChangePasswordModal from './components/ChangePasswordModal'
 import SettingsModal from './components/SettingsModal'
+import { themeForPath } from './lib/prefs'
 import AutoUpdate from './components/AutoUpdate'
 import { useRevealReady } from './lib/reveal'
 import { cargarPanelAdmin, panelAdminListo } from './lib/panelAdmin'
@@ -85,6 +86,13 @@ function AppLoader() {
 // location y renderice la página destino durante la animación de salida,
 // causando doble render (dos AdminPanel simultáneos → pantalla vacía/corrupta).
 // Cada página maneja su propia animación de entrada via Framer Motion initial/animate.
+// Modo noche solo donde ya tiene su versión oscura (ver lib/prefs.js).
+function ThemeScope() {
+  const { pathname } = useLocation()
+  useEffect(() => { themeForPath(pathname) }, [pathname])
+  return null
+}
+
 function AppRoutes() {
   return (
     <Routes>
@@ -116,6 +124,7 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <AuthProvider>
         <BrowserRouter>
+          <ThemeScope />
           <AppLoader />
           <AppRoutes />
           <PrefetchAdminPanel />

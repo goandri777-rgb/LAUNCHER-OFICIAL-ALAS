@@ -1,18 +1,23 @@
 import { useEffect, useRef } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Link } from 'react-router-dom'
-import { ChevronRight, KeyRound, LayoutGrid, Settings2, SlidersHorizontal, Volume2, VolumeX, X } from 'lucide-react'
+import { ChevronRight, KeyRound, LayoutGrid, Moon, Settings2, SlidersHorizontal, Sun, Volume2, VolumeX, X } from 'lucide-react'
 import { useAuth } from '../lib/AuthContext'
 import { closeSettings, setPref, usePrefs, useSettingsDialog } from '../lib/prefs'
 
 // Ajustes (24 dic 2026). Arriba, la cuenta: Ordenar hub, Panel administrativo (solo admin)
 // y Clave. Abajo, las preferencias de este equipo: casillas que se activan o desactivan y
 // valen para el launcher y para todos los módulos abiertos.
+// Los colores salen de variables --dlg-* (modo día por defecto; night.css las cambia de noche).
 const EASE = [0.16, 1, 0.3, 1]
 const T = {
   brand: 'var(--brand)', brandDark: '#08486A',
-  border: 'rgba(226,232,240,0.9)',
-  text1: 'rgb(var(--alas-ink-rgb))', text3: 'rgb(var(--alas-slate-rgb))',
+  accent: 'var(--dlg-accent, var(--brand))',
+  bg: 'var(--dlg-bg, #fff)',
+  text1: 'var(--dlg-text, rgb(var(--alas-ink-rgb)))', text3: 'var(--dlg-text-3, rgb(var(--alas-slate-rgb)))',
+  chip: 'var(--dlg-chip, rgb(var(--alas-blue-rgb) / 0.10))',
+  shadow: 'var(--dlg-shadow, 0 24px 60px rgb(var(--alas-ink-rgb) / 0.22), 0 0 0 1px rgb(var(--alas-ink-rgb) / 0.04))',
+  scrim: 'var(--dlg-scrim, rgb(var(--alas-ink-rgb) / 0.42))',
 }
 
 export default function SettingsModal() {
@@ -38,6 +43,8 @@ function Dialog({ actions }) {
     }
   }, [])
 
+  const toggleNight = () => setPref('night', !prefs.night)
+
   const toggleSound = () => {
     const next = !prefs.sound
     setPref('sound', next)
@@ -53,7 +60,7 @@ function Dialog({ actions }) {
       transition={{ duration: reduce ? 0 : 0.2 }}
       style={{
         position: 'fixed', inset: 0, zIndex: 9000, display: 'grid', placeItems: 'center', padding: 16,
-        background: 'rgb(var(--alas-ink-rgb) / 0.42)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)',
+        background: T.scrim, backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)',
       }}
     >
       <motion.div
@@ -64,8 +71,8 @@ function Dialog({ actions }) {
         transition={{ duration: reduce ? 0 : 0.32, ease: EASE }}
         style={{
           width: '100%', maxWidth: 400, boxSizing: 'border-box', position: 'relative',
-          background: '#fff', borderRadius: 18, padding: '24px 22px 18px',
-          boxShadow: '0 24px 60px rgb(var(--alas-ink-rgb) / 0.22), 0 0 0 1px rgb(var(--alas-ink-rgb) / 0.04)',
+          background: T.bg, borderRadius: 18, padding: '24px 22px 18px',
+          boxShadow: T.shadow,
           fontFamily: '"Inter", system-ui, sans-serif', color: T.text1,
         }}
       >
@@ -102,6 +109,13 @@ function Dialog({ actions }) {
             checked={prefs.sound}
             onToggle={toggleSound}
           />
+          <Row
+            icon={prefs.night ? Moon : Sun}
+            title="Modo noche"
+            hint="Pantalla oscura para el turno tarde y noche."
+            checked={prefs.night}
+            onToggle={toggleNight}
+          />
         </Section>
       </motion.div>
     </motion.div>
@@ -123,8 +137,8 @@ function Badge({ icon: Icon, on = true }) {
   return (
     <span aria-hidden style={{
       width: 34, height: 34, flex: '0 0 auto', borderRadius: 10, display: 'grid', placeItems: 'center',
-      background: on ? 'rgb(var(--alas-blue-rgb) / 0.10)' : 'rgb(var(--alas-slate-rgb) / 0.10)',
-      color: on ? T.brand : T.text3, transition: 'background-color 180ms ease, color 180ms ease',
+      background: on ? T.chip : 'rgb(var(--alas-slate-rgb) / 0.10)',
+      color: on ? T.accent : T.text3, transition: 'background-color 180ms ease, color 180ms ease',
     }}>
       <Icon style={{ width: 17, height: 17 }} />
     </span>
@@ -186,5 +200,5 @@ function Row({ icon, title, hint, checked, onToggle }) {
 
 const iconBtn = {
   position: 'absolute', top: 14, right: 14, width: 30, height: 30, borderRadius: 9, border: 0,
-  display: 'grid', placeItems: 'center', background: 'rgb(var(--alas-slate-rgb) / 0.08)', color: T.text3, cursor: 'pointer',
+  display: 'grid', placeItems: 'center', background: 'var(--dlg-field, rgb(var(--alas-slate-rgb) / 0.08))', color: T.text3, cursor: 'pointer',
 }

@@ -22,8 +22,10 @@
  *   animadas, el mismo del launcher). data-cursor="off" en este <script> lo deja afuera.
  * - Sonido ALAS: carga /client/alas-sound.js (un "tic" corto al apretar botones, el
  *   mismo del launcher). data-sound="off" en este <script> lo deja afuera.
- * - Ajustes del usuario: el launcher avisa con 'alas-launcher:prefs' ({ sound }) lo que
- *   el usuario eligió en Ajustes; se aplica y se recuerda para la próxima carga.
+ * - Ajustes del usuario: el launcher avisa con 'alas-launcher:prefs' ({ sound, night }) lo
+ *   que el usuario eligió en Ajustes; se aplica y se recuerda para la próxima carga.
+ *   Modo noche: <html data-alas-theme="night"> y evento window 'alas:theme' (detail.night);
+ *   cada módulo pinta su versión oscura con ese atributo. Alas.theme() → 'night' | 'day'.
  * - Compatibilidad: expone window.AlasAuthClient y alas.sso.session como el
  *   alas-auth-client.js anterior.
  * - Pestaña activa: el launcher deja montados los iframes de las pestañas que no
@@ -216,12 +218,26 @@
     return function () { activeListeners = activeListeners.filter(function (f) { return f !== fn; }); };
   }
   // Mismas reglas que el token: solo del launcher que contiene a este iframe.
-  // Ajustes del launcher (casilla Sonido): se aplica ahora y queda para la próxima carga.
+  // Ajustes del launcher (Sonido, Modo noche): se aplican ahora y quedan para la próxima carga.
+  function applyTheme(night) {
+    var html = document.documentElement;
+    if (!html) return;
+    var was = html.getAttribute('data-alas-theme') === 'night';
+    if (night) html.setAttribute('data-alas-theme', 'night'); else html.removeAttribute('data-alas-theme');
+    if (was !== night) {
+      try { window.dispatchEvent(new CustomEvent('alas:theme', { detail: { night: night } })); } catch (err) {}
+    }
+  }
+  try { applyTheme(localStorage.getItem('alas.night') === 'on'); } catch (err) {}
   window.addEventListener('message', function (e) {
     if (!fromLauncher(e) || !e.data || e.data.type !== 'alas-launcher:prefs') return;
     if (typeof e.data.sound === 'boolean') {
       try { localStorage.setItem('alas.sound', e.data.sound ? 'on' : 'off'); } catch (err) {}
       if (window.AlasSound) window.AlasSound.setEnabled(e.data.sound);
+    }
+    if (typeof e.data.night === 'boolean') {
+      try { localStorage.setItem('alas.night', e.data.night ? 'on' : 'off'); } catch (err) {}
+      applyTheme(e.data.night);
     }
   });
   window.addEventListener('message', function (e) {
@@ -602,6 +618,8 @@
     isActive: isActive,
     // fn(active) en cada cambio; devuelve la función para dejar de escuchar.
     onActiveChange: onActiveChange,
+    // 'night' si el usuario eligió Modo noche en Ajustes del launcher; si no, 'day'.
+    theme: function () { return document.documentElement.getAttribute('data-alas-theme') === 'night' ? 'night' : 'day'; },
     // API propia del módulo (/m/<módulo>/...): fetch con token y reintento.
     api: function (path, options) {
       options = options || {};
