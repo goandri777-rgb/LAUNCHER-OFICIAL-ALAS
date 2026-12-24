@@ -7,7 +7,9 @@ import { api, getStoredSession } from '../lib/api'
 // Mantiene el launcher al día aunque la ventana quede abierta por días:
 //  1) Sesión vencida (12 h, la fija alas-api): se recarga la página y aparece el login
 //     de la versión publicada más reciente.
-//  2) Versión nueva publicada (/version.json distinto al de este código):
+//  2) Versión nueva publicada (/version.json distinto al de este código). Se revisa cada
+//     2 min y, además, al volver a la pantalla (foco o pestaña visible, como mucho cada 30 s).
+//     El aviso muestra las novedades (primera línea del commit publicado, ver vite.config.js):
 //     - en el login, o al volver después de un rato sin usar (pestaña oculta o PC
 //       suspendida ≥ 15 min), se recarga sola;
 //     - mientras alguien trabaja, solo aparece un aviso con "Actualizar", para no
@@ -17,8 +19,12 @@ import { api, getStoredSession } from '../lib/api'
 // Las pestañas de módulos abiertas se conservan al recargar (Launcher las restaura).
 
 const BUILD = typeof __APP_BUILD__ !== 'undefined' ? __APP_BUILD__ : 'dev'
-const TICK_MS = 60 * 1000
-const CHECK_EVERY_MS = 5 * 60 * 1000
+// El reloj da una vuelta cada 30 s; cada control mira cuánto pasó desde la última vez (con un
+// margen, para que "cada 2 min" no se vaya a 2 min y medio por cómo caen las vueltas).
+const TICK_MS = 30 * 1000
+const SLACK_MS = 2 * 1000
+const CHECK_EVERY_MS = 2 * 60 * 1000
+const RECHECK_MS = 30 * 1000   // al volver a la pantalla
 const AWAY_MS = 15 * 60 * 1000
 const BEAT_MS = 2 * 60 * 1000
 const FORCED_S = 15
@@ -32,7 +38,8 @@ async function publishedBuild() {
     const res = await fetch(`/version.json?t=${Date.now()}`, { cache: 'no-store' })
     if (!res.ok) return null
     const data = await res.json()
-    return typeof data?.build === 'string' ? data.build : null
+    if (typeof data?.build !== 'string') return null
+    return { build: data.build, notes: typeof data.notes === 'string' ? data.notes.slice(0, 200) : '' }
   } catch {
     return null
   }
@@ -41,6 +48,7 @@ async function publishedBuild() {
 export default function AutoUpdate() {
   const { profile, loading } = useAuth()
   const [updateReady, setUpdateReady] = useState(false)
+  const [notes, setNotes] = useState('')
   const [forced, setForced] = useState(null) // segundos que faltan para recargar (pedido del admin)
   const st = useRef({ lastTick: Date.now(), lastCheck: 0, hiddenAt: null, reloading: false, ready: false, logged: false, onLogin: false, build: null, lastBeat: 0, since: null, beating: false })
   st.current.logged = !!profile
@@ -55,7 +63,7 @@ export default function AutoUpdate() {
       window.location.reload()
     }
 
-    const tick = async (away = false) => {
+    const tick = async (away = false, back = false) => {
       if (s.reloading) return
       const now = Date.now()
       // Un salto grande entre ticks = la PC estuvo suspendida.
@@ -66,7 +74,7 @@ export default function AutoUpdate() {
       if (s.logged && !getStoredSession()) { reload(); return }
 
       // 3) Aviso al servidor (y ¿el admin pidió actualizar?).
-      if (s.logged && !s.beating && (away || now - s.lastBeat >= BEAT_MS)) {
+      if (s.logged && !s.beating && (away || now - s.lastBeat >= BEAT_MS - SLACK_MS)) {
         s.lastBeat = now; s.beating = true
         api('/auth/heartbeat', { method: 'POST', body: { build: BUILD, since: s.since } })
           .then(({ data }) => {
@@ -77,11 +85,17 @@ export default function AutoUpdate() {
           .finally(() => { s.beating = false })
       }
 
-      // 2) ¿Hay una versión nueva publicada?
-      if (BUILD !== 'dev' && !s.ready && (away || now - s.lastCheck >= CHECK_EVERY_MS)) {
+      // 2) ¿Hay una versión nueva publicada? (con el aviso ya puesto se sigue mirando: si sale
+      //    otra más nueva, se actualizan las novedades).
+      const every = back ? RECHECK_MS : CHECK_EVERY_MS
+      if (BUILD !== 'dev' && (away || now - s.lastCheck >= every - SLACK_MS)) {
         s.lastCheck = now
-        const build = await publishedBuild()
-        if (build && build !== BUILD) { s.ready = true; s.build = build; setUpdateReady(true) }
+        const pub = await publishedBuild()
+        if (pub && pub.build !== BUILD && pub.build !== s.build) {
+          s.ready = true; s.build = pub.build
+          setNotes(pub.notes)
+          setUpdateReady(true)
+        }
       }
       if (s.ready && (s.onLogin || away) && !alreadyTried(s.build)) {
         try { sessionStorage.setItem(RELOADED_FOR, s.build) } catch {}
@@ -93,9 +107,9 @@ export default function AutoUpdate() {
       if (document.hidden) { s.hiddenAt = Date.now(); return }
       const away = s.hiddenAt !== null && Date.now() - s.hiddenAt >= AWAY_MS
       s.hiddenAt = null
-      tick(away)
+      tick(away, true)
     }
-    const onFocus = () => tick(false)
+    const onFocus = () => tick(false, true)
 
     const timer = setInterval(() => tick(false), TICK_MS)
     document.addEventListener('visibilitychange', onVisibility)
@@ -166,6 +180,7 @@ export default function AutoUpdate() {
       <span className="au-text">
         <span className="au-tag"><span className="au-tag-dot" />Nueva versión</span>
         <p className="au-title">Hay una versión nueva del sistema</p>
+        {notes && <p className="au-notes"><b>Novedades:</b> {notes}</p>}
         <p className="au-sub">Guardá lo que estés cargando y actualizá.</p>
       </span>
       <button type="button" className="au-btn" onClick={() => window.location.reload()}>
