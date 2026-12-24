@@ -16,6 +16,7 @@ import ProjectsSidebar from '../components/ProjectsSidebar'
 import LauncherDespedida from '../components/LauncherDespedida'
 import { SOFT_EASE, SOFT_GSAP, useRevealReady } from '../lib/reveal'
 import { cargarPanelAdmin, marcarPasoDesdeLauncher } from '../lib/panelAdmin'
+import { getPrefs, usePrefs } from '../lib/prefs'
 import { useNavigate } from 'react-router-dom'
 
 const EASE = [0.16, 1, 0.3, 1]
@@ -911,6 +912,8 @@ export default function Launcher() {
     const active = !document.hidden && activeTabRef.current === tab.id
     try {
       frame.contentWindow.postMessage({ type: 'alas-launcher:active', active }, tabOrigin)
+      // Ajustes del usuario (casilla Sonido): el módulo los toma al cargar y en cada cambio.
+      frame.contentWindow.postMessage({ type: 'alas-launcher:prefs', sound: getPrefs().sound }, tabOrigin)
     } catch {
       // Iframe navegando o ya cerrado: el próximo aviso lo corrige.
     }
@@ -927,6 +930,12 @@ export default function Launcher() {
   useEffect(() => {
     broadcastModuleActivity()
   }, [activeWorkspaceTab, broadcastModuleActivity])
+
+  // Cambió un ajuste en la ventana Ajustes: se avisa a los módulos abiertos.
+  const prefs = usePrefs()
+  useEffect(() => {
+    broadcastModuleActivity()
+  }, [prefs, broadcastModuleActivity])
 
   useEffect(() => {
     document.addEventListener('visibilitychange', broadcastModuleActivity)
@@ -1383,7 +1392,6 @@ export default function Launcher() {
                   modules={orderedModules}
                   onOpen={handleOpenModule}
                   onSignOut={salir}
-                  canAdmin={profile?.role === 'admin'}
                   roleLabel={roleLabel}
                   onAdminNav={irAlAdmin}
                   saludo={saludo}

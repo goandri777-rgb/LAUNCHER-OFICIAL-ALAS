@@ -7,6 +7,7 @@ import * as sidebar from './routes/sidebar.js'
 import * as data from './routes/data.js'
 import CLIENT_JS from './generated/alas-client-text.js'
 import CURSOR_JS from './generated/alas-cursor-text.js'
+import SOUND_JS from './generated/alas-sound-text.js'
 import * as files from './routes/files.js'
 import { checkModuleToken, modulesReaching, moduleUrl } from './lib/sso.js'
 import * as monitoreoPedidos from './modules/monitoreo-pedidos.js'
@@ -38,6 +39,7 @@ const ROUTES = [
   ['POST', '/sso/refresh', modules.refreshSso, 'open'],
   ['GET', '/client/alas-client.js', serveClient, 'open'],
   ['GET', '/client/alas-cursor.js', serveCursor, 'open'],
+  ['GET', '/client/alas-sound.js', serveSound, 'open'],
   ['POST', '/data/:module/:table', data.query, 'module'],
   ['POST', '/rpc/:module/:fn', data.rpc, 'module'],
   ['*', '/m/:module/*', moduleApi, 'module'],
@@ -93,6 +95,7 @@ async function moduleApi(request, env, { module: moduleKey, rest }) {
 }
 
 function serveCursor() { return serveScript(CURSOR_JS) }
+function serveSound() { return serveScript(SOUND_JS) }
 function serveClient() { return serveScript(CLIENT_JS) }
 function serveScript(text) {
   return new Response(text, {

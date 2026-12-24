@@ -20,6 +20,10 @@
  * - Datos: Alas.db imita supabase-js → Alas.db.from('tabla').select().eq()...
  * - Cursor ALAS: en una PC con mouse carga /client/alas-cursor.js (flecha y mano
  *   animadas, el mismo del launcher). data-cursor="off" en este <script> lo deja afuera.
+ * - Sonido ALAS: carga /client/alas-sound.js (un "tic" corto al apretar botones, el
+ *   mismo del launcher). data-sound="off" en este <script> lo deja afuera.
+ * - Ajustes del usuario: el launcher avisa con 'alas-launcher:prefs' ({ sound }) lo que
+ *   el usuario eligió en Ajustes; se aplica y se recuerda para la próxima carga.
  * - Compatibilidad: expone window.AlasAuthClient y alas.sso.session como el
  *   alas-auth-client.js anterior.
  * - Pestaña activa: el launcher deja montados los iframes de las pestañas que no
@@ -212,6 +216,14 @@
     return function () { activeListeners = activeListeners.filter(function (f) { return f !== fn; }); };
   }
   // Mismas reglas que el token: solo del launcher que contiene a este iframe.
+  // Ajustes del launcher (casilla Sonido): se aplica ahora y queda para la próxima carga.
+  window.addEventListener('message', function (e) {
+    if (!fromLauncher(e) || !e.data || e.data.type !== 'alas-launcher:prefs') return;
+    if (typeof e.data.sound === 'boolean') {
+      try { localStorage.setItem('alas.sound', e.data.sound ? 'on' : 'off'); } catch (err) {}
+      if (window.AlasSound) window.AlasSound.setEnabled(e.data.sound);
+    }
+  });
   window.addEventListener('message', function (e) {
     if (!fromLauncher(e)) return;
     if (!e.data || e.data.type !== 'alas-launcher:active' || typeof e.data.active !== 'boolean') return;
@@ -628,4 +640,14 @@
       (document.head || document.documentElement).appendChild(cursorJs);
     }
   } catch (e) { /* sin cursor propio: queda el del sistema */ }
+
+  /* ── Sonido ALAS: una sola copia para todos los módulos (ver alas-sound.js) ── */
+  try {
+    if (script.dataset.sound !== 'off' && !window.AlasSound) {
+      var soundJs = document.createElement('script');
+      soundJs.src = API + '/client/alas-sound.js';
+      soundJs.async = true;
+      (document.head || document.documentElement).appendChild(soundJs);
+    }
+  } catch (e) { /* sin sonido */ }
 })();

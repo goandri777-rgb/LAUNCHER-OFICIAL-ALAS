@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { AnimatePresence, motion, Reorder, useReducedMotion } from 'framer-motion'
 import gsap from 'gsap'
 import {
@@ -8,15 +7,14 @@ import {
   ChevronRight,
   FolderOpen,
   GripVertical,
-  KeyRound,
-  LayoutGrid,
   LogOut,
   Plus,
-  Settings2,
+  SlidersHorizontal,
   X,
 } from 'lucide-react'
 import { useAuth } from '../lib/AuthContext'
 import { api } from '../lib/api'
+import { openSettings } from '../lib/prefs'
 import { SOFT_EASE, useRevealReady } from '../lib/reveal'
 
 const EASE = [0.16, 1, 0.3, 1]
@@ -82,7 +80,7 @@ export default function ProjectsSidebar({
   onSignOut,
   onAdminNav,
 }) {
-  const { profile, openPasswordDialog } = useAuth()
+  const { profile } = useAuth()
   const reduceMotion = useReducedMotion()
   // El panel entra último en la coreografía de la portada; después, abrir y
   // cerrar usa el deslizamiento normal.
@@ -240,17 +238,21 @@ export default function ProjectsSidebar({
                     <button type="button" className="primary" onClick={onSaveEdit}><Check aria-hidden />Guardar</button>
                   </motion.div>
                 ) : (
-                  <motion.button
-                    key="order"
-                    type="button"
-                    className="side-panel-order"
+                  <motion.div
+                    key="account"
+                    className="side-panel-account-actions"
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    onClick={onStartEdit}
                   >
-                    <LayoutGrid aria-hidden /> Ordenar hub
-                  </motion.button>
+                    {/* Ordenar hub, Panel administrativo y Clave viven adentro de Ajustes. */}
+                    <button type="button" onClick={() => openSettings({ onOrderHub: onStartEdit, onAdmin: onAdminNav })} data-tip="Clave, ordenar hub, sonido">
+                      <SlidersHorizontal aria-hidden /> Ajustes
+                    </button>
+                    <button type="button" onClick={onSignOut}>
+                      <LogOut aria-hidden /> Salir
+                    </button>
+                  </motion.div>
                 )}
               </AnimatePresence>
               <button
@@ -265,19 +267,6 @@ export default function ProjectsSidebar({
               </button>
               </div>
 
-              <div className="side-panel-account-actions">
-                {isAdmin && (
-                  <Link to="/admin" onClick={onAdminNav}>
-                    <Settings2 aria-hidden /> Admin
-                  </Link>
-                )}
-                <button type="button" onClick={openPasswordDialog} data-tip="Cambiar mi contraseña">
-                  <KeyRound aria-hidden /> Clave
-                </button>
-                <button type="button" onClick={onSignOut}>
-                  <LogOut aria-hidden /> Salir
-                </button>
-              </div>
             </div>
 
             <div className="side-panel-divider" />

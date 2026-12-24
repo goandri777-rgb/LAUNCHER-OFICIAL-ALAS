@@ -199,7 +199,7 @@ export function MapPage({ active = true }: { active?: boolean }) {
 
   return (
     <div ref={root} className="relative h-full min-h-[640px] overflow-hidden">
-      <div className="absolute inset-0 isolate"><WarehouseScene active={active} ds={ds} scope={scope} intel={intel} interior={interior} visible={visible} status={status} selected={sel} onSelect={onSelect} cmd={cmd} highlight={highlight} panelRight={428} panelLeft={railNat > 0 ? RAIL_W + 16 : 0} panelBottom={16} panelTop={90} panelSheet={sheetPanel ? sheetH + 12 : 0} /></div>
+      {/* el mapa 3D en silencio (reglas del mapa: sin sonido); los botones de la interfaz sí hacen el tic ALAS */}<div className="absolute inset-0 isolate" data-sound="off"><WarehouseScene active={active} ds={ds} scope={scope} intel={intel} interior={interior} visible={visible} status={status} selected={sel} onSelect={onSelect} cmd={cmd} highlight={highlight} panelRight={428} panelLeft={railNat > 0 ? RAIL_W + 16 : 0} panelBottom={16} panelTop={90} panelSheet={sheetPanel ? sheetH + 12 : 0} /></div>
       {/* capa de inteligencia */}
       <div className={`pointer-events-none absolute bottom-5 left-0 right-[428px] transition-opacity duration-300 flex flex-col-reverse items-center gap-2 px-4 max-xl:right-0 2xl:right-0 ${sheetPanel ? 'max-xl:bottom-[calc(42%+20px)]' : ''} ${sheet || zooming || trf ? 'opacity-0 [&_*]:!pointer-events-none' : '[&>*]:pointer-events-auto'}`}><div className="flex flex-wrap items-center justify-center gap-2"><SceneControls scope={scope} racks={interior} onRacks={single ? undefined : () => { set({ mapSel: null }); setInterior(v => !v); }} onCmd={k => setCmd(c => ({ n: c.n + 1, kind: k }))} /><NightControls /></div>
         {interior && !single && <RackLegend demo={ds.mode === 'demo'} />}

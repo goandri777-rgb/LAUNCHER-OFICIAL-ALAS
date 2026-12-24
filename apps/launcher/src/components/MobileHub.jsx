@@ -1,8 +1,7 @@
 import { motion, useReducedMotion } from 'framer-motion'
-import { Link } from 'react-router-dom'
-import { LogOut, Settings2, KeyRound } from 'lucide-react'
-import { useAuth } from '../lib/AuthContext'
+import { LogOut, SlidersHorizontal } from 'lucide-react'
 import ModuleGrid from './ModuleGrid'
+import { openSettings } from '../lib/prefs'
 
 const EASE = [0.22, 1, 0.36, 1]
 
@@ -12,8 +11,7 @@ const EASE = [0.22, 1, 0.36, 1]
  * pueden abrir, vidrio claro para los no disponibles). Reemplaza al
  * CircularLauncher, que en pantallas chicas queda incómodo.
  */
-export default function MobileHub({ profile, modules, onOpen, onSignOut, canAdmin, roleLabel, onAdminNav, saludo }) {
-  const { openPasswordDialog } = useAuth()
+export default function MobileHub({ profile, modules, onOpen, onSignOut, roleLabel, onAdminNav, saludo }) {
   const reduceMotion = useReducedMotion()
   const nombre = (profile?.full_name || profile?.username || 'Usuario').trim().split(/[\s-]+/)[0]
   const enter = (delay = 0) => (reduceMotion
@@ -28,13 +26,9 @@ export default function MobileHub({ profile, modules, onOpen, onSignOut, canAdmi
           <small><i aria-hidden="true" />{roleLabel || '—'}</small>
         </div>
         <div className="mobile-hub-actions">
-          {canAdmin && (
-            <Link to="/admin" onClick={onAdminNav} aria-label="Admin" className="mobile-hub-action">
-              <Settings2 aria-hidden="true" />
-            </Link>
-          )}
-          <button type="button" onClick={openPasswordDialog} aria-label="Cambiar mi contraseña" className="mobile-hub-action">
-            <KeyRound aria-hidden="true" />
+          {/* Panel administrativo y Clave viven adentro de Ajustes. */}
+          <button type="button" onClick={() => openSettings({ onAdmin: onAdminNav })} aria-label="Ajustes" className="mobile-hub-action">
+            <SlidersHorizontal aria-hidden="true" />
           </button>
           <button type="button" onClick={onSignOut} aria-label="Cerrar sesión" className="mobile-hub-action is-danger">
             <LogOut aria-hidden="true" />

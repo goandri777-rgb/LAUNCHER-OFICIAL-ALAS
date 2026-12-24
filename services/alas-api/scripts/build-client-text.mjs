@@ -1,7 +1,8 @@
 // Genera src/generated/alas-client-text.js: el TEXTO de src/client/alas-client.js
 // como módulo ES (`export default "<contenido>"`). Lo importa src/index.js para
 // servir GET /client/alas-client.js. Igual con src/client/alas-cursor.js →
-// src/generated/alas-cursor-text.js (GET /client/alas-cursor.js, el cursor ALAS).
+// src/generated/alas-cursor-text.js (GET /client/alas-cursor.js, el cursor ALAS) y con
+// src/client/alas-sound.js → src/generated/alas-sound-text.js (GET /client/alas-sound.js).
 //
 // Por qué: Workers lo resolvía con una regla "Text" de wrangler, pero Node/Vercel
 // no tienen esa regla (y los hooks de carga no son confiables en Vercel). Un módulo
@@ -24,7 +25,9 @@ export const CLIENT_SOURCE = path.join(ROOT, 'src', 'client', 'alas-client.js')
 export const CLIENT_TEXT_MODULE = path.join(ROOT, 'src', 'generated', 'alas-client-text.js')
 export const CURSOR_SOURCE = path.join(ROOT, 'src', 'client', 'alas-cursor.js')
 export const CURSOR_TEXT_MODULE = path.join(ROOT, 'src', 'generated', 'alas-cursor-text.js')
-const FILES = [[CLIENT_SOURCE, CLIENT_TEXT_MODULE], [CURSOR_SOURCE, CURSOR_TEXT_MODULE]]
+export const SOUND_SOURCE = path.join(ROOT, 'src', 'client', 'alas-sound.js')
+export const SOUND_TEXT_MODULE = path.join(ROOT, 'src', 'generated', 'alas-sound-text.js')
+const FILES = [[CLIENT_SOURCE, CLIENT_TEXT_MODULE], [CURSOR_SOURCE, CURSOR_TEXT_MODULE], [SOUND_SOURCE, SOUND_TEXT_MODULE]]
 
 export function renderClientTextModule(text, name = 'alas-client.js') {
   return `// GENERADO por scripts/build-client-text.mjs a partir de src/client/${name}.\n` +

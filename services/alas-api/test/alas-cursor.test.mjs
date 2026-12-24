@@ -42,7 +42,7 @@ function env({ fine = true, dataset = {} } = {}) {
 test('alas-client pide el cursor en una PC con mouse', () => {
   const { win, appended } = env()
   vm.runInContext(CLIENT, win)
-  const s = appended.find(n => n.tagName === 'SCRIPT')
+  const s = appended.find(n => n.tagName === 'SCRIPT' && String(n.src).endsWith('/client/alas-cursor.js'))
   assert.ok(s, 'agrega el <script> del cursor')
   assert.equal(s.src, API + '/client/alas-cursor.js')
 })
@@ -51,7 +51,8 @@ test('no lo pide en pantallas táctiles ni con data-cursor="off"', () => {
   for (const opts of [{ fine: false }, { dataset: { cursor: 'off' } }]) {
     const { win, appended } = env(opts)
     vm.runInContext(CLIENT, win)
-    assert.equal(appended.filter(n => n.tagName === 'SCRIPT').length, 0, JSON.stringify(opts))
+    // Solo el cursor: alas-client también pide el sonido (alas-sound.test.mjs).
+    assert.equal(appended.filter(n => n.tagName === 'SCRIPT' && String(n.src).endsWith('/client/alas-cursor.js')).length, 0, JSON.stringify(opts))
   }
 })
 

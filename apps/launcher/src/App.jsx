@@ -8,6 +8,7 @@ import Launcher from './pages/Launcher'
 import AlasTransitionLoader from './components/AlasTransitionLoader'
 import TooltipLayer from './components/TooltipLayer'
 import ChangePasswordModal from './components/ChangePasswordModal'
+import SettingsModal from './components/SettingsModal'
 import AutoUpdate from './components/AutoUpdate'
 import { useRevealReady } from './lib/reveal'
 import { cargarPanelAdmin, panelAdminListo } from './lib/panelAdmin'
@@ -120,6 +121,7 @@ export default function App() {
           <PrefetchAdminPanel />
           <TooltipLayer />
           <ChangePasswordModal />
+          <SettingsModal />
           <AutoUpdate />
         </BrowserRouter>
       </AuthProvider>
