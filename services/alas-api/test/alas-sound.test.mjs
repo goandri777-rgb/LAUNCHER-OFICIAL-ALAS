@@ -153,3 +153,43 @@ test('Modo noche: el aviso del launcher pinta data-alas-theme y se recuerda', ()
   vm.runInContext(CLIENT, guardado.win)
   assert.equal(guardado.doc.documentElement.getAttribute('data-alas-theme'), 'night', 'la próxima carga arranca de noche')
 })
+
+// Con OfflineAudioContext y Audio, el sonido se arma una vez y sale por audio común: el primer
+// clic no abre la placa de sonido (new AudioContext congelaba la página 150 a 500 ms).
+function armed(playResult) {
+  const e = env({})
+  const st = { live: 0, rendered: 0, played: 0 }
+  class Offline extends FakeAudio {
+    constructor(ch, n) { super(); this.n = n }
+    startRendering() { st.rendered++; return Promise.resolve({ getChannelData: () => new Float32Array(this.n) }) }
+  }
+  e.win.OfflineAudioContext = Offline
+  e.win.Float32Array = Float32Array
+  e.win.AudioContext = class extends FakeAudio { constructor() { super(); st.live++ } }
+  e.win.Audio = class { play() { st.played++; return playResult() } }
+  e.win.URL = Object.assign(function () {}, { createObjectURL: () => 'blob:x' })
+  vm.runInContext(SOUND, e.win)
+  return { ...e, st }
+}
+const settle = () => new Promise(r => setImmediate(r))
+
+test('el sonido armado no abre la placa de sonido y se arma una sola vez', async () => {
+  const e = armed(() => Promise.resolve())
+  let t = 1000
+  e.win.Date = { now: () => (t += 100) }
+  press(e, target()); await settle()
+  press(e, target()); await settle()
+  assert.deepEqual(e.st, { live: 0, rendered: 1, played: 2 })
+})
+
+test('si el módulo no acepta el audio armado, suena con Web Audio como antes', async () => {
+  const e = armed(() => Promise.reject(Object.assign(new Error('x'), { name: 'NotSupportedError' })))
+  press(e, target()); await settle()
+  assert.equal(e.st.live, 1)
+})
+
+test('si el navegador todavía no deja sonar, no insiste por otro camino', async () => {
+  const e = armed(() => Promise.reject(Object.assign(new Error('x'), { name: 'NotAllowedError' })))
+  press(e, target()); await settle()
+  assert.equal(e.st.live, 0)
+})

@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { motion } from 'framer-motion'
 import { AlertTriangle, Ban, CheckCircle2, KeyRound, Pencil, RefreshCw, ShieldCheck, ShieldX, Trash2, PauseCircle, PlayCircle, Search, X } from 'lucide-react'
 import { getModuleIcon } from '../../data/icons'
@@ -27,11 +28,61 @@ function EsperaUsuarios() {
   )
 }
 
+// Tarjeta de un usuario. Con memo: al escribir en el buscador o marcar un filtro
+// solo se rehacen las que cambian, no todo el directorio.
+const UserCard = memo(function UserCard({ u, busy, isSelf, isReadOnly, acciones }) {
+  const st = u.is_blocked ? 'blocked' : u.is_active ? 'active' : 'inactive'
+  return (
+    // Fuera de la pantalla el navegador no calcula estilos ni ubicación de la tarjeta hasta que se acerca
+    // (content-visibility): al entrar al panel solo se arman las que se ven (28 dic 2026, "se traba al inicio").
+    <div data-cascada="usuarios" style={{ height: '100%', contentVisibility: 'auto', containIntrinsicSize: 'auto 176px' }}>
+      <Card className="admin-user-card" style={{ position: 'relative', overflow: 'hidden', opacity: busy ? 0.55 : 1, height: '100%', display: 'flex', flexDirection: 'column' }}>
+        <div style={{ padding: '16px 16px 12px', display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div className="admin-avatar">
+            <Avatar user={u} size={42} radius={12} />
+          </div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 13.5, fontWeight: 700, color: C.text1, fontFamily: '"Sora",system-ui', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {u.full_name || '—'}{isSelf && <span style={{ fontWeight: 500, color: C.brand, fontSize: 11 }}> (vos)</span>}
+            </div>
+            <div style={{ fontSize: 11, color: C.text3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{u.username || u.email || '—'}</div>
+            <div title={u.last_login ? `Último acceso: ${formatDate(u.last_login)}` : 'Todavía no entró'} style={{ marginTop: 2, fontSize: 11, color: C.text4, fontVariantNumeric: 'tabular-nums', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {u.last_login ? `Último acceso: ${formatDate(u.last_login)}` : 'Todavía no entró'}
+            </div>
+          </div>
+        </div>
+        <div style={{ padding: '0 16px 12px', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <RolePill role={u.role} />
+          <StatusPill status={st} />
+        </div>
+        <div style={{ marginTop: 'auto', padding: '9px 16px', borderTop: `1px solid ${C.border}`, background: 'rgb(var(--alas-blue-rgb) / 0.02)', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6 }}>
+          {!isReadOnly && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 0, flexShrink: 0 }}>
+              <IconBtn title="Módulos y permisos" onClick={() => acciones.onPermissions(u)} icon={ShieldCheck} disabled={busy} />
+              <IconBtn title="Editar usuario" onClick={() => acciones.onEditUser(u)} icon={Pencil} disabled={busy} />
+              <IconBtn title="Cambiar contraseña" onClick={() => acciones.onResetPassword(u)} icon={KeyRound} disabled={busy} />
+              <IconBtn title={isSelf ? 'No podés desactivar tu propia cuenta' : (u.is_active ? 'Desactivar' : 'Activar')}
+                onClick={() => acciones.onToggleActive(u)} icon={u.is_active ? ShieldX : CheckCircle2} variant={u.is_active ? 'ghost' : 'success'}
+                disabled={busy || isSelf} />
+              <IconBtn title={isSelf ? 'No podés bloquear tu propia cuenta' : (u.is_blocked ? 'Desbloquear' : 'Bloquear')}
+                onClick={() => acciones.onToggleBlocked(u)} icon={u.is_blocked ? CheckCircle2 : Ban} variant={u.is_blocked ? 'success' : 'danger'}
+                disabled={busy || isSelf} />
+              {u.role !== 'admin' && (
+                <IconBtn title="Eliminar usuario" onClick={() => acciones.onDeleteUser(u)} icon={Trash2} variant="danger" disabled={busy} />
+              )}
+            </div>
+          )}
+        </div>
+      </Card>
+    </div>
+  )
+})
+
 // Vista de directorio: filtros + tarjetas por rol + columna lateral de módulos y actividad.
 export default function AdminDirectoryView({
   users, vistos, modules, logs, loading, error, onRetry,
   isReadOnly, currentUserId, busyIds,
-  onToggleActive, onToggleBlocked, onToggleModule, onPermissions, onEditUser, onResetPassword, onDeleteUser, onEditModule,
+  acciones, onToggleModule, onEditModule,
   activeMods, emailToName,
   q, setQ, fRol, setFRol, fEst, toggleEst, hayFiltro, limpiar,
 }) {
@@ -170,55 +221,9 @@ export default function AdminDirectoryView({
                       <span style={{ flex: 1, height: 1, background: `linear-gradient(90deg, ${rm.border}, transparent)` }} />
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(260px,1fr))', gap: 14 }}>
-                      {grupo.map((u, i) => {
-                        const st = u.is_blocked ? 'blocked' : u.is_active ? 'active' : 'inactive'
-                        const busy = busyIds.has(u.id)
-                        const isSelf = u.id === currentUserId
-                        return (
-                          // Fuera de la pantalla el navegador no calcula estilos ni ubicación de la tarjeta hasta que se acerca
-                          // (content-visibility): al entrar al panel solo se arman las que se ven (28 dic 2026, "se traba al inicio").
-                          <div key={u.id} data-cascada="usuarios" style={{ height: '100%', contentVisibility: 'auto', containIntrinsicSize: 'auto 176px' }}>
-                            <Card className="admin-user-card" style={{ position: 'relative', overflow: 'hidden', opacity: busy ? 0.55 : 1, height: '100%', display: 'flex', flexDirection: 'column' }}>
-                              <div style={{ padding: '16px 16px 12px', display: 'flex', alignItems: 'center', gap: 12 }}>
-                                <div className="admin-avatar">
-                                  <Avatar user={u} size={42} radius={12} />
-                                </div>
-                                <div style={{ flex: 1, minWidth: 0 }}>
-                                  <div style={{ fontSize: 13.5, fontWeight: 700, color: C.text1, fontFamily: '"Sora",system-ui', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                    {u.full_name || '—'}{isSelf && <span style={{ fontWeight: 500, color: C.brand, fontSize: 11 }}> (vos)</span>}
-                                  </div>
-                                  <div style={{ fontSize: 11, color: C.text3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{u.username || u.email || '—'}</div>
-                                  <div title={u.last_login ? `Último acceso: ${formatDate(u.last_login)}` : 'Todavía no entró'} style={{ marginTop: 2, fontSize: 11, color: C.text4, fontVariantNumeric: 'tabular-nums', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                    {u.last_login ? `Último acceso: ${formatDate(u.last_login)}` : 'Todavía no entró'}
-                                  </div>
-                                </div>
-                              </div>
-                              <div style={{ padding: '0 16px 12px', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                                <RolePill role={u.role} />
-                                <StatusPill status={st} />
-                              </div>
-                              <div style={{ marginTop: 'auto', padding: '9px 16px', borderTop: `1px solid ${C.border}`, background: 'rgb(var(--alas-blue-rgb) / 0.02)', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6 }}>
-                                {!isReadOnly && (
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: 0, flexShrink: 0 }}>
-                                    <IconBtn title="Módulos y permisos" onClick={() => onPermissions(u)} icon={ShieldCheck} disabled={busy} />
-                                    <IconBtn title="Editar usuario" onClick={() => onEditUser(u)} icon={Pencil} disabled={busy} />
-                                    <IconBtn title="Cambiar contraseña" onClick={() => onResetPassword(u)} icon={KeyRound} disabled={busy} />
-                                    <IconBtn title={isSelf ? 'No podés desactivar tu propia cuenta' : (u.is_active ? 'Desactivar' : 'Activar')}
-                                      onClick={() => onToggleActive(u)} icon={u.is_active ? ShieldX : CheckCircle2} variant={u.is_active ? 'ghost' : 'success'}
-                                      disabled={busy || isSelf} />
-                                    <IconBtn title={isSelf ? 'No podés bloquear tu propia cuenta' : (u.is_blocked ? 'Desbloquear' : 'Bloquear')}
-                                      onClick={() => onToggleBlocked(u)} icon={u.is_blocked ? CheckCircle2 : Ban} variant={u.is_blocked ? 'success' : 'danger'}
-                                      disabled={busy || isSelf} />
-                                    {u.role !== 'admin' && (
-                                      <IconBtn title="Eliminar usuario" onClick={() => onDeleteUser(u)} icon={Trash2} variant="danger" disabled={busy} />
-                                    )}
-                                  </div>
-                                )}
-                              </div>
-                            </Card>
-                          </div>
-                        )
-                      })}
+                      {grupo.map((u) => (
+                        <UserCard key={u.id} u={u} busy={busyIds.has(u.id)} isSelf={u.id === currentUserId} isReadOnly={isReadOnly} acciones={acciones} />
+                      ))}
                     </div>
                   </section>
                 )

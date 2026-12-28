@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, Reorder, useReducedMotion } from 'framer-motion'
 import gsap from 'gsap'
 import {
@@ -69,7 +69,7 @@ function CountUp({ value, start, delay = 0, reduceMotion }) {
   )
 }
 
-export default function ProjectsSidebar({
+function ProjectsSidebar({
   open,
   setOpen,
   roleLabel,
@@ -410,3 +410,5 @@ export default function ProjectsSidebar({
     </>
   )
 }
+
+export default memo(ProjectsSidebar)

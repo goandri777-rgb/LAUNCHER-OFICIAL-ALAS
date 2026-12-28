@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef, useDeferredValue, startTransition } from 'react'
+import { useEffect, useState, useCallback, useMemo, useRef, useDeferredValue, startTransition } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import gsap from 'gsap'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -127,6 +127,17 @@ export default function AdminPanel() {
     loadModules,
   )
 
+  // Acciones de las tarjetas: el objeto no cambia entre renders (así el memo de
+  // UserCard sirve) y siempre llama a la versión vigente de cada función.
+  const alternar = useRef(null)
+  alternar.current = { toggleActive, toggleBlocked }
+  const acciones = useMemo(() => ({
+    onToggleActive: (u) => alternar.current.toggleActive(u),
+    onToggleBlocked: (u) => alternar.current.toggleBlocked(u),
+    onPermissions: setSelected, onEditUser: setEditingUser,
+    onResetPassword: setResetUser, onDeleteUser: setDeletingUser,
+  }), [])
+
   const active = users.filter(u => u.is_active && !u.is_blocked).length
   const blocked = users.filter(u => u.is_blocked).length
   const activeMods = modules.filter(m => m.is_active).length
@@ -153,9 +164,7 @@ export default function AdminPanel() {
     vistos, terms, hayFiltro, fEst, fRol, setFRol, toggleEst, q, setQ, limpiar,
     rolesPresentes, active, blocked, activeMods, emailToName,
     isReadOnly, currentUserId, busyIds,
-    onToggleActive: toggleActive, onToggleBlocked: toggleBlocked, onToggleModule: toggleModule,
-    onPermissions: setSelected, onEditUser: setEditingUser, onResetPassword: setResetUser,
-    onDeleteUser: setDeletingUser, onEditModule: setEditing,
+    acciones, onToggleModule: toggleModule, onEditModule: setEditing,
   }
 
   return (

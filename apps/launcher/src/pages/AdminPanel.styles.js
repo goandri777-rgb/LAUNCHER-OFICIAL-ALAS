@@ -58,15 +58,17 @@ export function normalizeUsernameInput(value) {
 /** Texto normalizado para búsqueda (sin tildes, minúsculas). */
 export const normText = t => String(t ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 
+// El formateador se arma una sola vez: crearlo en cada fecha (toLocaleString)
+// era lo más caro de escribir en el buscador del panel.
+const FECHA = { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }
+const FECHA_CORTA = new Intl.DateTimeFormat('es-AR', FECHA)
+const FECHA_CON_ANIO = new Intl.DateTimeFormat('es-AR', { ...FECHA, year: '2-digit' })
+
 export function formatDate(value, withYear = true) {
   if (!value) return 'Sin acceso'
   const d = new Date(value)
   if (isNaN(+d)) return '—'
-  return d.toLocaleString('es-AR', {
-    day: '2-digit', month: '2-digit',
-    ...(withYear ? { year: '2-digit' } : {}),
-    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  })
+  return (withYear ? FECHA_CON_ANIO : FECHA_CORTA).format(d)
 }
 
 // Framer Motion 11 anima la opacidad con el navegador (WAAPI) y, al terminar,

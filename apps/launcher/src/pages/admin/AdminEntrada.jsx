@@ -70,9 +70,22 @@ const GRUPOS = {
   actividad: { x: -10, y: 0,  scale: 1,    delay: 0.34 },
 }
 
+// power3.out de GSAP, punto por punto, para Web Animations: mismo movimiento.
+// Los navegadores sin linear() usan la curva equivalente más cercana.
+const CURVA_CASCADA = (() => {
+  const puntos = Array.from({ length: 33 }, (_, i) => +(1 - (1 - i / 32) ** 4).toFixed(4))
+  const exacta = `linear(${puntos.join(', ')})`
+  return typeof CSS !== 'undefined' && CSS.supports?.('animation-timing-function', exacta)
+    ? exacta
+    : 'cubic-bezier(0.25, 1, 0.5, 1)'
+})()
+
 // Cascada de tarjetas: en cada render busca las que se agregaron y las hace entrar.
 // La primera tanda de cada grupo (los datos recién llegados) entra más lenta y
 // escalonada. Las siguientes, por ejemplo al filtrar o crear un usuario, entran rápido.
+// Corre con Web Animations: con GSAP, medir y escribir tarjeta por tarjeta obligaba
+// a recalcular la página en cada una y trababa la entrada. Solo se animan las
+// tarjetas a la vista; las de más abajo ya están en su lugar.
 export function useCascada(raizRef) {
   const vistos = useRef(new WeakSet())
   const gruposVistos = useRef(new Set())
@@ -87,18 +100,28 @@ export function useCascada(raizRef) {
     if (sinMovimiento()) return
     const porGrupo = {}
     nuevos.forEach((el) => { (porGrupo[el.dataset.cascada] ||= []).push(el) })
+    // Todas las medidas juntas, antes de animar nada: un solo cálculo de página.
+    const alto = window.innerHeight
+    const aLaVista = new Set(nuevos.filter((el) => {
+      const r = el.getBoundingClientRect()
+      return r.bottom > -40 && r.top < alto + 40
+    }))
     Object.entries(porGrupo).forEach(([grupo, els]) => {
       const g = GRUPOS[grupo] || GRUPOS.usuarios
       const primera = !gruposVistos.current.has(grupo)
       gruposVistos.current.add(grupo)
       // Si los datos tardaron, no se suma espera: entran apenas llegan.
-      const base = primera ? Math.max(0, g.delay - (performance.now() - montado.current) / 1000) : 0
-      const paso = primera ? (els.length > 1 ? Math.min(0.45, els.length * 0.04) / (els.length - 1) : 0) : 0.035
-      els.forEach((el, i) => entrar(el, {
-        x: g.x, y: primera ? g.y : g.y * 0.6, s: primera ? g.scale : 1,
-        dur: primera ? 0.5 : 0.32,
-        delay: base + (primera ? i : Math.min(i, 6)) * paso,
-      }))
+      const espera = primera ? Math.max(0, g.delay - (performance.now() - montado.current) / 1000) : 0
+      const total = Math.min(0.45, els.length * 0.04)
+      const turno = (i) => (primera ? (els.length > 1 ? (total * i) / (els.length - 1) : 0) : Math.min(i, 6) * 0.035)
+      const desde = `translate(${g.x}px, ${primera ? g.y : g.y * 0.6}px) scale(${primera ? g.scale : 1})`
+      els.forEach((el, i) => {
+        if (!aLaVista.has(el) || typeof el.animate !== 'function') return
+        el.animate(
+          [{ opacity: 0, transform: desde }, { opacity: 1, transform: 'translate(0px, 0px) scale(1)' }],
+          { duration: primera ? 500 : 320, delay: (espera + turno(i)) * 1000, easing: CURVA_CASCADA, fill: 'backwards' },
+        )
+      })
     })
   })
 }
