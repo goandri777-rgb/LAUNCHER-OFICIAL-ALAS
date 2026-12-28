@@ -267,6 +267,9 @@ body::before {
 }
 .admin-backdrop .launcher-wave-top { width: min(46vw, 820px); opacity: 0.85; }
 .admin-backdrop .launcher-wave-bottom { width: min(40vw, 720px); opacity: 0.8; }
+/* Las ondas del panel van en su propia capa: pintadas junto con el resto, la placa repintaba
+   todo el fondo al entrar al panel (~140 + 80 ms en una GT 710; en su capa, ~60 + 45 ms). */
+.admin-backdrop .launcher-wave { will-change: transform; }
 .admin-header-logo {
   display: block;
   height: 30px;
