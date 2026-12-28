@@ -50,7 +50,7 @@ export function SceneControls({ onCmd, scope, racks, onRacks }: { onCmd: (k: Cam
   const cls = 'grid h-10 w-10 place-items-center rounded-xl transition duration-200 active:scale-90 [&_svg]:h-[19px] [&_svg]:w-[19px]';
   const b = (k: CamCmd['kind'], icon: React.ReactNode, t: string, tecla: string, d: string) => <button key={k} title={`${t}\n${d}`} data-key={tecla} aria-label={t} onClick={() => onCmd(k)} className={`${cls} text-ink-600 hover:bg-brand-50 hover:text-brand-700`}>{icon}</button>;
   const sep = <span className="mx-1 h-5 w-px bg-ink-200/80" />;
-  // horizontal, en la barra de abajo (pedido del usuario, 10 dic 2026); la casa al final, destacada y con su nombre (24 dic 2026)
+  // horizontal, en la barra de abajo (pedido del usuario, 10 dic 2026); la casa al final, destacada y con su nombre (24 dic 2026; los nombres desde 1600 px: a 1536 la barra no entraba en una fila entre las dos columnas)
   const view = useHomeView(); const shared = useOnShared(), hasShared = useHasShared();
   // el botón recorre las vistas de fábrica; si un administrador fijó la de todos, el recorrido termina en ella
   const now = shared ? 'Ver el patio de Central' : hasShared && view === 'frontal' ? 'Volver a la vista de inicio' : VIEWS[view].t; const nextView = () => { if (shared) setHomeView('patio'); else if (hasShared && view === 'frontal') backToShared(); else setHomeView(VIEWS[view].next); };
@@ -60,9 +60,9 @@ export function SceneControls({ onCmd, scope, racks, onRacks }: { onCmd: (k: Cam
     {b('in', <Plus size={17} strokeWidth={2.2} />, 'Acercar', '+', 'También con la rueda del mouse')}{b('out', <Minus size={17} strokeWidth={2.2} />, 'Alejar', '−', 'También con la rueda del mouse')}
     {sep}{b('left', <RotateCcw size={16} />, 'Girar a la izquierda', 'Q', 'O arrastrando con el botón derecho')}{b('right', <RotateCw size={16} />, 'Girar a la derecha', 'E', 'O arrastrando con el botón derecho')}
     {scope === 'ALL' && !saved && !racks && <button title={`${now}\nCambia el punto de vista del mapa`} aria-label={now} onClick={nextView} className={`${cls} text-ink-600 hover:bg-brand-50 hover:text-brand-700`}><Box size={16} /></button>}
-    {onRacks && <>{sep}<button title={racks ? 'Cerrar el techo\nVuelve a la vista exterior' : 'Ver las estanterías\nAbre el techo y las pinta según el estado de su stock'} aria-pressed={racks} onClick={onRacks} className={`flex h-10 items-center gap-2 rounded-xl px-3 text-[13px] font-bold transition duration-200 active:scale-95 ${racks ? 'bg-brand-600 text-white' : 'text-ink-700 hover:bg-brand-50 hover:text-brand-700'}`}><LayoutGrid size={18} /><span className="max-2xl:hidden">Estanterías</span></button></>}
+    {onRacks && <>{sep}<button title={racks ? 'Cerrar el techo\nVuelve a la vista exterior' : 'Ver las estanterías\nAbre el techo y las pinta según el estado de su stock'} aria-pressed={racks} onClick={onRacks} className={`flex h-10 items-center gap-2 rounded-xl px-3 text-[13px] font-bold transition duration-200 active:scale-95 ${racks ? 'bg-brand-600 text-white' : 'text-ink-700 hover:bg-brand-50 hover:text-brand-700'}`}><LayoutGrid size={18} /><span className="max-[1599px]:hidden">Estanterías</span></button></>}
     <button title={'Inicio\nCentra el mapa en la vista configurada en Ajustes'} data-key="Inicio" aria-label="Volver a la vista de inicio" onClick={goHome}
-      className="ml-1.5 flex h-10 min-w-10 items-center justify-center gap-2 rounded-xl px-3.5 text-[13px] font-bold bg-gradient-to-b from-brand-500 to-brand-600 text-white shadow-[0_8px_18px_-8px_rgba(13,91,131,.9)] ring-1 ring-brand-700/30 transition duration-200 hover:from-brand-600 hover:to-brand-700 active:scale-90"><Home size={19} strokeWidth={2.2} /><span className="max-2xl:hidden">Inicio</span></button>
+      className="ml-1.5 flex h-10 min-w-10 items-center justify-center gap-2 rounded-xl px-3.5 text-[13px] font-bold bg-gradient-to-b from-brand-500 to-brand-600 text-white shadow-[0_8px_18px_-8px_rgba(13,91,131,.9)] ring-1 ring-brand-700/30 transition duration-200 hover:from-brand-600 hover:to-brand-700 active:scale-90"><Home size={19} strokeWidth={2.2} /><span className="max-[1599px]:hidden">Inicio</span></button>
   </div>;
 }
 
@@ -200,18 +200,30 @@ export function MapPage({ active = true, inView = true }: { active?: boolean; in
     const ro = new ResizeObserver(() => setSideNat(c.offsetHeight)); ro.observe(c); return () => ro.disconnect(); }, [panelKey]);
   const eqH = !sel && railNat && sideNat ? Math.max(railNat, sideNat) : 0;
   useEffect(() => { const el = side.current; if (!el || typeof ResizeObserver === 'undefined') return; const ro = new ResizeObserver(() => setSheetH(Math.ceil(el.offsetHeight / 16) * 16)); ro.observe(el); return () => ro.disconnect(); }, []);
+  /* todas las resoluciones (28 dic 2026, pedido del usuario: "que se vea bien en todas"): las columnas angostan en notebooks,
+     la barra de botones se centra en el área libre entre ellas (antes, a 1280-1440 px quedaba corrida y encima de la columna
+     izquierda) y el minimapa se ubica según dónde quedó la barra */
+  const { colW, wide, vw } = useCols();
+  const padL = wide && railNat > 0 ? colW + 16 : 0, padR = wide ? colW + 28 : 0;
+  const bar = useRef<HTMLDivElement>(null); const [barAt, setBarAt] = useState({ x: 0, top: 0 });
+  useEffect(() => { const el = bar.current, r = root.current; if (!el || !r || typeof ResizeObserver === 'undefined') return;
+    const m = () => { const b = r.getBoundingClientRect(); let x = Infinity, t = Infinity; for (const c of el.children) { const q = c.getBoundingClientRect(); if (!q.width) continue; x = Math.min(x, q.left); t = Math.min(t, q.top); }
+      if (x === Infinity) return; const n = { x: Math.round(x - b.left), top: Math.round(b.bottom - t) }; setBarAt(o => (o.x === n.x && o.top === n.top ? o : n)); };
+    const ro = new ResizeObserver(m); ro.observe(el); for (const c of el.children) ro.observe(c); ro.observe(r); return () => ro.disconnect(); }, [interior, single]);
+  /** minimapa: al pie del área libre; si choca con la barra, encima de ella; si el área libre es muy angosta, no se muestra */
+  const miniL = padL ? padL + 12 : 16, miniUp = miniL + MINI_W + 12 > barAt.x, miniOff = wide && vw - padL - padR < 560;
 
   return (
     <div ref={root} className="relative h-full min-h-[640px] overflow-hidden">
-      {/* el mapa 3D en silencio (reglas del mapa: sin sonido); los botones de la interfaz sí hacen el tic ALAS */}<div className="absolute inset-0 isolate" data-sound="off"><WarehouseScene active={drawing} studio={st?.scene} ds={ds} scope={st ? st.scope : scope} intel={intel} interior={interior && !st} visible={visible} status={status} selected={st ? null : sel} onSelect={st ? noSelect : onSelect} cmd={cmd} highlight={highlight} panelRight={editing ? RIGHT_W + 28 : 428} panelLeft={editing ? LEFT_W + 28 : railNat > 0 ? RAIL_W + 16 : 0} panelBottom={16} panelTop={90} panelSheet={sheetPanel ? sheetH + 12 : 0} /></div>
+      {/* el mapa 3D en silencio (reglas del mapa: sin sonido); los botones de la interfaz sí hacen el tic ALAS */}<div className="absolute inset-0 isolate" data-sound="off"><WarehouseScene active={drawing} studio={st?.scene} ds={ds} scope={st ? st.scope : scope} intel={intel} interior={interior && !st} visible={visible} status={status} selected={st ? null : sel} onSelect={st ? noSelect : onSelect} cmd={cmd} highlight={highlight} panelRight={editing ? RIGHT_W + 28 : colW + 28} panelLeft={editing ? LEFT_W + 28 : railNat > 0 ? colW + 16 : 0} panelBottom={16} panelTop={90} panelSheet={sheetPanel ? sheetH + 12 : 0} /></div>
       {/* capa de inteligencia */}
-      <div className={`pointer-events-none absolute bottom-5 left-0 right-[428px] transition-opacity duration-300 flex flex-col-reverse items-center gap-2 px-4 max-xl:right-0 2xl:right-0 ${sheetPanel ? 'max-xl:bottom-[calc(42%+20px)]' : ''} ${hid ? 'opacity-0 [&_*]:!pointer-events-none' : '[&>*]:pointer-events-auto'}`}><div className="flex flex-wrap items-center justify-center gap-2"><SceneControls scope={scope} racks={interior} onRacks={single ? undefined : () => { set({ mapSel: null }); setInterior(v => !v); }} onCmd={k => setCmd(c => ({ n: c.n + 1, kind: k }))} /><NightControls /></div>
+      <div ref={bar} style={{ left: padL, right: padR }} className={`pointer-events-none absolute bottom-5 transition-opacity duration-300 flex flex-col-reverse items-center gap-2 px-2 ${sheetPanel ? 'max-xl:bottom-[calc(42%+20px)]' : ''} ${hid ? 'opacity-0 [&_*]:!pointer-events-none' : '[&>*]:pointer-events-auto'}`}><div className="flex flex-wrap items-center justify-center gap-2"><SceneControls scope={scope} racks={interior} onRacks={single ? undefined : () => { set({ mapSel: null }); setInterior(v => !v); }} onCmd={k => setCmd(c => ({ n: c.n + 1, kind: k }))} /><NightControls /></div>
         {interior && !single && <RackLegend demo={ds.mode === 'demo'} />}
       </div>
-      <div className={`${dim} pointer-events-none absolute inset-0 transition-opacity duration-300 ${hid ? '[&_*]:!pointer-events-none' : ''}`}><MiniMap ds={ds} left={railNat > 0 ? RAIL_W + 28 : 16} /></div>
+      <div className={`${dim} pointer-events-none absolute inset-0 transition-opacity duration-300 ${hid ? '[&_*]:!pointer-events-none' : ''}`}><MiniMap ds={ds} left={miniL} bottom={miniUp ? barAt.top + 12 : 20} off={miniOff} /></div>
       {/* las dos columnas centradas a lo alto, del mismo ancho y alto, letra un escalón más chica (pedido del usuario, 11 dic 2026) */}
-      <div className={`${dim} pointer-events-none absolute bottom-4 left-4 top-[90px] flex flex-col justify-center transition-opacity duration-300 max-xl:hidden`} style={{ width: RAIL_W }}><div ref={rail} className={`max-h-full overflow-y-auto ${hid ? '' : 'pointer-events-auto'}`}><LeftRail onOpen={setTrf} minH={eqH} onNat={setRailNat} fill={sideNat} /></div></div>
-      <div className={`${dim} pointer-events-none absolute bottom-4 right-4 top-[90px] flex w-[400px] flex-col justify-center transition-opacity duration-300 ${sheetPanel ? 'max-xl:inset-x-3 max-xl:bottom-3 max-xl:top-[58%] max-xl:w-auto max-xl:justify-end' : 'max-xl:hidden'}`}>
+      <div className={`${dim} pointer-events-none absolute bottom-4 left-4 top-[90px] flex flex-col justify-center transition-opacity duration-300 max-xl:hidden`} style={{ width: colW }}><div ref={rail} className={`max-h-full overflow-y-auto ${hid ? '' : 'pointer-events-auto'}`}><LeftRail onOpen={setTrf} minH={eqH} onNat={setRailNat} fill={sideNat} /></div></div>
+      <div className={`${dim} pointer-events-none absolute bottom-4 right-4 top-[90px] flex w-[var(--cw)] flex-col justify-center transition-opacity duration-300 ${sheetPanel ? 'max-xl:inset-x-3 max-xl:bottom-3 max-xl:top-[58%] max-xl:w-auto max-xl:justify-end' : 'max-xl:hidden'}`} style={{ '--cw': colW + 'px' } as React.CSSProperties}>
       <aside ref={side} onScroll={e => { scrolled.current = e.currentTarget.scrollTop > 0; }} style={{ minHeight: eqH || undefined }} className={`flex max-h-full flex-col overflow-y-auto rounded-2xl ${sel ? "" : "justify-center"} bg-white/95 shadow-card ring-1 ring-ink-200 ${hid ? '' : 'pointer-events-auto'}`}>
         <OpenStock.Provider value={openStock}><Enter k={panelKey} from="right">
           {sel ? <Inspector k={sel} onClose={() => set({ mapSel: null })} /> : <OverviewPanel />}
@@ -360,7 +372,15 @@ function Stat({ l, v, s, bar }: { l: string; v: string; s?: string; bar?: number
  *  datos principales"). Sin pestañas: una tarjeta por almacén con materiales, participación, rotación (barra apilada
  *  Alta · Normal · Baja · Sin ventas), ventas, exceso y quiebres, y avisos de SAP. Todo sale de los Excel de la pestaña
  *  Stock; montos a precio de venta (la planilla no trae costo). Sin planilla STOCK quedan las unidades DEMO, marcadas. */
-const RAIL_W = 400;
+/** ancho de las dos columnas del mapa: 400 px; en notebooks (menos de 1440 px de ancho) 360, para que el mapa tenga lugar */
+const colWOf = (w: number) => (w < 1440 ? 360 : 400);
+const MINI_W = 156;
+/** ancho de la ventana (solo cambia al redimensionar, nunca por cuadro) */
+function useCols() {
+  const [vw, setVw] = useState(() => innerWidth);
+  useEffect(() => { const f = () => setVw(innerWidth); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []);
+  return { vw, colW: colWOf(vw), wide: vw >= 1280 };
+}
 const SHORT: Record<ErpSite, string> = { CEN: 'Central', LSB: 'Luque', FAB: 'Fábrica' };
 /** días enteros: "4 días", "1 día", "menos de 1 día" */
 const days = (d: number | null) => (d === null || !Number.isFinite(d) ? '—' : d < 1 ? 'menos de 1 día' : `${n0(Math.floor(d))} ${Math.floor(d) === 1 ? 'día' : 'días'}`);

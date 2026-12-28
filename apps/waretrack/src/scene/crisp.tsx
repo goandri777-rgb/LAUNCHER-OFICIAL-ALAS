@@ -16,7 +16,7 @@ export function snapPos(el: THREE.Object3D, cam: THREE.Camera, size: { width: nu
 /* Carteles que no se pisan (12 dic 2026: a 1600×900 el de Fábrica tapaba la última fila del de Central). Cada cartel con
  * `avoid` guarda su punto en pantalla (lo da la proyección de cada cuadro) y su tamaño (ResizeObserver, sin leer el DOM por
  * cuadro). Si choca con otro que está más abajo en pantalla (más cerca de la cámara), el de arriba sube lo justo. */
-interface Tag { x: number; y: number; w: number; h: number; dy: number; /** apoyado en su punto (con tallo) en lugar de centrado */ foot: boolean; el: HTMLDivElement | null }
+interface Tag { x: number; y: number; w: number; h: number; dy: number; /** apoyado en su punto (con tallo) en lugar de centrado */ foot: boolean; el: HTMLDivElement | null; /** su punto quedó fuera de la pantalla: oculto */ out?: boolean }
 const tags = new Set<Tag>();
 const GAP = 6;
 /** largo mínimo del tallo (px): el cartel flota sobre el techo sin taparlo; si choca con otro, el tallo se estira */
@@ -24,10 +24,14 @@ export const STEM = 26;
 function lift(t: Tag) {
   let dy = 0;
   for (const o of tags) {
-    if (o === t || !o.w || o.y <= t.y) continue;
+    if (o === t || !o.w || o.out || o.y <= t.y) continue;
     if (Math.abs(o.x - t.x) * 2 >= o.w + t.w) continue; // no se tocan a lo ancho
     const over = t.y + (t.foot ? -STEM : t.h / 2) - (o.y + o.dy - (o.foot ? o.h : o.h / 2)) + GAP; if (over > 0) dy = Math.min(dy, -over);
   }
+  // pantallas bajas o con poco lugar libre (1280×720 con las dos columnas, vista de todo el predio): al subir, el cartel quedaba
+  // detrás del menú y no se leía ni el nombre. Sube como mucho hasta debajo del menú; si no alcanza, se superpone un poco con
+  // el de adelante, pero su nombre y su cifra siguen a la vista (28 dic 2026)
+  if (t.foot) dy = Math.max(dy, Math.min(0, HEAD + t.h - t.y));
   if (dy !== t.dy) { t.dy = dy; place(t); }
 }
 const place = (t: Tag) => { if (!t.el) return;
@@ -54,6 +58,11 @@ export function CrispHtml({ position, zIndexRange, avoid = false, foot = false, 
   const tag = useMemo<Tag>(() => ({ x: 0, y: 0, w: 0, h: 0, dy: 0, foot, el: null }), [foot]);
   useLayoutEffect(() => { if (!avoid) return; tags.add(tag); return () => { tags.delete(tag); }; }, [avoid, tag]);
   const calc = useMemo(() => (el: THREE.Object3D, cam: THREE.Camera, size: { width: number; height: number }) => {
-    const p = snapPos(el, cam, size); if (foot) p[1] = under(p[1], tag.h); if (avoid) { tag.x = p[0]; tag.y = p[1]; lift(tag); } return p; }, [avoid, tag]);
+    const p = snapPos(el, cam, size);
+    // edificio fuera de la pantalla (a un costado o abajo): su cartel no queda colgando cortado en el borde, debajo de la
+    // barra de botones o de las columnas (28 dic 2026). Solo se escribe el estilo cuando cambia, no en cada cuadro
+    const out = foot && (p[0] < 0 || p[0] > size.width || p[1] > size.height);
+    if (tag.el && out !== !!tag.out) { tag.out = out; tag.el.style.visibility = out ? 'hidden' : ''; }
+    if (foot) p[1] = under(p[1], tag.h); if (avoid) { tag.x = p[0]; tag.y = p[1]; lift(tag); } return p; }, [avoid, tag]);
   return <Html position={position} calculatePosition={calc} zIndexRange={zIndexRange}><Center tag={tag}>{children}</Center></Html>;
 }

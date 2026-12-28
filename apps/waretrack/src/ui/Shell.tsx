@@ -61,7 +61,7 @@ function NavTabs() {
   useEffect(() => { const el = box.current; if (!el || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(() => move(false)); ro.observe(el); return () => ro.disconnect(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <nav ref={box} data-seg className="relative flex min-w-0 items-center overflow-x-auto rounded-[14px] bg-white p-1 ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)] [scrollbar-width:none]">
+    <nav ref={box} data-seg className="relative flex min-w-0 items-center justify-self-center overflow-x-auto rounded-[14px] bg-white p-1 ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)] [scrollbar-width:none]">
       <span data-pill className="pointer-events-none invisible absolute bottom-1 left-1 top-1 w-0 rounded-[10px] shadow-[0_6px_16px_rgba(13,91,131,.28)]" />
       {MENU.filter(m => ROUTES_ON.includes(m.id)).map(m => { const on = route === m.id;
         return <button key={m.id} data-active={on} onClick={() => go(m.id)} title={`${m.label}\n${m.tip}`} aria-label={m.label} style={{ '--c': NAV_COLOR[m.id] ?? '#0D5B83' } as React.CSSProperties}
