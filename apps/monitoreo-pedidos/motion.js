@@ -53,6 +53,10 @@
   'use strict';
   var gsap = window.gsap;
   if (!gsap) return;
+  /* Las entradas en cascada van por el kit (WAAPI, una sola lectura de la
+   * página) en vez de que GSAP lea el estilo de cada elemento. */
+  var KIT = window.ALASVista && ALASVista.cascada ? ALASVista : null;
+  if (KIT && KIT.acelerarGsap) KIT.acelerarGsap(gsap);
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)');
   var calm = function () { return !!(reduce && reduce.matches); };
   var EASE = 'power3.out';
@@ -384,12 +388,20 @@
   /* ── 7. Entrada inicial ─────────────────────────────────────────────────── */
   function intro() {
     if (calm()) return;
-    var tl = gsap.timeline({ defaults: { ease: EASE } });
     var aside = document.querySelector('aside');
     var header = document.querySelector('.mainc > header');
+    var cabeza = header ? $$(':scope > *, .acts > *', header).filter(function (el) { return !el.classList.contains('acts') && el.type !== 'file'; }) : [];
+    if (KIT) {
+      if (aside) KIT.cascada([aside], { opacity: 0, x: -18 }, { duration: 0.5, ease: EASE });
+      if (aside) KIT.cascada($$('#nav .dp button', aside), { opacity: 0, x: -8 }, { duration: 0.35, delay: 0.12, stagger: 0.025, ease: EASE });
+      if (cabeza.length) KIT.cascada(cabeza, { opacity: 0, y: -8 }, { duration: 0.4, delay: 0.08, stagger: 0.04, ease: EASE });
+      setTimeout(function () { enter(document.querySelector('section.tab.on')); }, 180);
+      return;
+    }
+    var tl = gsap.timeline({ defaults: { ease: EASE } });
     if (aside) tl.fromTo(aside, { opacity: 0, x: -18 }, { opacity: 1, x: 0, duration: 0.5, clearProps: 'opacity,transform' }, 0);
     if (aside) tl.fromTo($$('#nav .dp button', aside), { opacity: 0, x: -8 }, { opacity: 1, x: 0, duration: 0.35, stagger: 0.025, clearProps: 'opacity,transform' }, 0.12);
-    if (header) tl.fromTo($$(':scope > *, .acts > *', header).filter(function (el) { return !el.classList.contains('acts') && el.type !== 'file'; }),
+    if (cabeza.length) tl.fromTo(cabeza,
       { opacity: 0, y: -8 }, { opacity: 1, y: 0, duration: 0.4, stagger: 0.04, clearProps: 'opacity,transform' }, 0.08);
     tl.add(function () { enter(document.querySelector('section.tab.on')); }, 0.18);
   }
