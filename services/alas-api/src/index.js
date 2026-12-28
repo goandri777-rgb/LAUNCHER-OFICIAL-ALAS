@@ -43,6 +43,7 @@ const ROUTES = [
   ['GET', '/client/alas-client.js', serveClient, 'open'],
   ['GET', '/client/alas-cursor.js', serveCursor, 'open'],
   ['GET', '/client/alas-sound.js', serveSound, 'open'],
+  ['GET', '/client/version.json', serveClientVersion, 'open'],
   ['POST', '/data/:module/:table', data.query, 'module'],
   ['POST', '/rpc/:module/:fn', data.rpc, 'module'],
   ['*', '/m/:module/*', moduleApi, 'module'],
@@ -97,16 +98,37 @@ async function moduleApi(request, env, { module: moduleKey, rest }) {
   return api.handle(request, env, access, rest)
 }
 
-function serveCursor() { return serveScript(CURSOR_JS) }
-function serveSound() { return serveScript(SOUND_JS) }
-function serveClient() { return serveScript(CLIENT_JS) }
-function serveScript(text) {
-  return new Response(text, {
-    headers: {
-      'Content-Type': 'application/javascript; charset=utf-8',
-      'Cache-Control': 'public, max-age=300',
-      'X-Content-Type-Options': 'nosniff',
-    },
+// Huella de cada script del cliente (cambia cuando se publica una versión nueva).
+// El launcher compara la del cursor y la del sonido (/client/version.json) para avisar
+// "Nueva versión" también cuando cambian ellos, aunque el launcher siga igual (28 dic 2026).
+function huella(text) {
+  let h = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) }
+  return (h >>> 0).toString(36) + text.length.toString(36)
+}
+const TAG = { client: huella(CLIENT_JS), cursor: huella(CURSOR_JS), sound: huella(SOUND_JS) }
+
+function serveCursor(request) { return serveScript(request, CURSOR_JS, TAG.cursor) }
+function serveSound(request) { return serveScript(request, SOUND_JS, TAG.sound) }
+function serveClient(request) { return serveScript(request, CLIENT_JS, TAG.client) }
+// no-cache + ETag: el navegador pregunta en cada carga y, si no cambió, recibe un 304 sin
+// cuerpo. Antes (max-age=300) una recarga justo después de publicar seguía con el script viejo.
+function serveScript(request, text, tag) {
+  const etag = `"${tag}"`
+  const headers = {
+    'Content-Type': 'application/javascript; charset=utf-8',
+    'Cache-Control': 'no-cache',
+    ETag: etag,
+    'X-Content-Type-Options': 'nosniff',
+  }
+  // W/: algunos intermediarios lo marcan como débil al comprimir
+  const pedido = (request?.headers.get('If-None-Match') || '').split(',').map(t => t.trim().replace(/^W\//, ''))
+  if (pedido.includes(etag)) return new Response(null, { status: 304, headers })
+  return new Response(text, { headers })
+}
+function serveClientVersion() {
+  return new Response(JSON.stringify({ cursor: TAG.cursor, sound: TAG.sound }), {
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
   })
 }
 

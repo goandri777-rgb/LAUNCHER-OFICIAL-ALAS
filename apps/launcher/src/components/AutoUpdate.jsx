@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import './AutoUpdate.css'
 import { useAuth } from '../lib/AuthContext'
-import { api, getStoredSession } from '../lib/api'
+import { api, getStoredSession, API_URL } from '../lib/api'
 
 // Mantiene el launcher al día aunque la ventana quede abierta por días:
 //  1) Sesión vencida (12 h, la fija alas-api): se recarga la página y aparece el login
 //     de la versión publicada más reciente.
-//  2) Versión nueva publicada (/version.json distinto al de este código). Se revisa cada
+//  2) Versión nueva publicada (/version.json distinto al de este código, o un cursor o
+//     sonido nuevo en alas-api: /client/version.json distinto al de la carga). Se revisa cada
 //     2 min y, además, al volver a la pantalla (foco o pestaña visible, como mucho cada 30 s).
 //     El aviso es una pestaña que baja del borde de arriba, con el botón "Actualizar":
 //     - en el login, o al volver después de un rato sin usar (pestaña oculta o PC
@@ -45,11 +46,27 @@ async function publishedBuild() {
   }
 }
 
+// El cursor y el sonido los sirve alas-api aparte del launcher (lib/cursor.js, lib/sound.js):
+// una versión nueva de ellos no cambia BUILD. Su huella sale de /client/version.json (28 dic 2026,
+// "en la app instalada se traba": la ventana seguía días con el cursor viejo en memoria).
+async function publishedClient() {
+  if (!API_URL) return null
+  try {
+    const res = await fetch(`${API_URL}/client/version.json`, { cache: 'no-store' })
+    if (!res.ok) return null
+    const data = await res.json()
+    if (typeof data?.cursor !== 'string' || typeof data?.sound !== 'string') return null
+    return data.cursor + '.' + data.sound
+  } catch {
+    return null
+  }
+}
+
 export default function AutoUpdate() {
   const { profile, loading } = useAuth()
   const [updateReady, setUpdateReady] = useState(false)
   const [forced, setForced] = useState(null) // segundos que faltan para recargar (pedido del admin)
-  const st = useRef({ lastTick: Date.now(), lastCheck: 0, hiddenAt: null, reloading: false, ready: false, logged: false, onLogin: false, build: null, lastBeat: 0, since: null, beating: false })
+  const st = useRef({ lastTick: Date.now(), lastCheck: 0, hiddenAt: null, reloading: false, ready: false, logged: false, onLogin: false, build: null, client: null, lastBeat: 0, since: null, beating: false })
   st.current.logged = !!profile
   st.current.onLogin = !loading && !profile   // pantalla de login (no mientras arranca)
   st.current.ready = updateReady
@@ -89,9 +106,13 @@ export default function AutoUpdate() {
       const every = back ? RECHECK_MS : CHECK_EVERY_MS
       if (BUILD !== 'dev' && (away || now - s.lastCheck >= every - SLACK_MS)) {
         s.lastCheck = now
-        const pub = await publishedBuild()
-        if (pub && pub !== BUILD && pub !== s.build) {
-          s.ready = true; s.build = pub
+        const [pub, cli] = await Promise.all([publishedBuild(), publishedClient()])
+        // La primera huella que se ve es la del cursor y el sonido que cargó esta pantalla.
+        if (cli && !s.client) s.client = cli
+        const nuevo = (pub && pub !== BUILD) || (cli && cli !== s.client)
+        const clave = (pub || BUILD) + '|' + (cli || s.client || '')
+        if (nuevo && clave !== s.build) {
+          s.ready = true; s.build = clave
           setUpdateReady(true)
         }
       }
