@@ -34,7 +34,7 @@ import { STATUS_META, TRANSIT, type StockStatus } from '../domain/calc';
 import { dockX, floorLift, RAMP_L, RAMP_W, rampX, locationSlot, stagingSlots, LEVEL_H, zoneCell, type Slot } from './layout';
 import { arrowTex, asphaltTex, blueWallTex, crateTex, doorTex, floorTex, numberTex, STUDIO_EDGE, whiteWallTex, woodTex } from './textures';
 import { Batch, TOY_METAL, TOY_ROUGH, UNIT_PLANE, basicMat, setCheap, setMetalScale, stdMat, useCheap } from './batch';
-import { Blob, Bollard, Box, Cyl, Dumpster, ForkliftModel, PAL, PalletModel, Plane, REG, Round, SelectBox, TruckModel, rigForklift, rigTruck, setHeadOn } from './models';
+import { Blob, Bollard, Box, Cyl, ForkliftModel, PAL, PalletModel, Plane, REG, Round, SelectBox, TruckModel, rigForklift, rigTruck, setHeadOn } from './models';
 import { liveCrew } from './live';
 import { isDemo, type DockState, dockStateOf, PHASE_LABEL, SIM, simFrame, depotFade, depotNow, dockClock, isRest, opForklifts, restBlending, restW, simNow, transitSim, transitsOf, truckDrive, truckSim, useSimPlaying } from './sim';
 import { MapTag, hotTag } from './tag';
@@ -663,10 +663,10 @@ function SiteImpl({ p, W, detail, actors, g, forkMap }: { p: SceneProps; W: Ware
         {/* límite del patio: cordón bajo y macizo (estilo maqueta; el cerco translúcido con postes se veía fotográfico) */}
         {[-1, 1].map(s => <Round key={'fn' + s} p={[s * (yard.w / 2 + 0.4), 0.3, b.d / 2 + yard.d / 2]} s={[0.5, 0.6, yard.d]} rad={0.24} color={curbC} />)}
         {[[-yard.w / 2, ga], [gb, yard.w / 2]].filter(([a, b2]) => b2 - a > 1).map(([a, b2]) => <Round key={'cf' + a} p={[(a + b2) / 2, 0.3, yf + 0.3]} s={[b2 - a, 0.6, 0.5]} rad={0.24} color={curbC} />)}
-        {/* residuos y pallets vacíos (equipamiento, no stock). Autos y estacionamiento del personal quitados a pedido (6 dic 2026) */}
+        {/* pallets vacíos (equipamiento, no stock). Autos y estacionamiento del personal quitados a pedido (6 dic 2026);
+            el contenedor de residuos verde de atrás del depósito, también (28 dic 2026) */}
         {/* siempre (también lejos): son pocas piezas y así su material con textura ya está compilado al entrar */}
         {<>
-          <Dumpster p={[b.w / 2 - 3, 0, -b.d / 2 - 3]} />
           <group position={[FL ? rampX(b.w) + RAMP_W / 2 + 1.0 : -b.w / 2 + 2.6, 0, b.d / 2 + (FL ? 2.0 : 3.4)]}>{[0, 1, 2, 3, 4, 5].map(k => <Box key={k} p={[0, 0.08 + k * 0.15, 0]} s={[1.2, 0.13, 1.0]} map={woodTex()} rough={0.9} />)}</group>
           {/* balanza de pallets junto a la entrada peatonal de Central (pedido del usuario, 10 dic 2026; Polyfork) */}
           {pfScale && wh === 'CEN' && <PfPiece m={pfScale} p={[rampX(b.w) + RAMP_W / 2 + 3.0, 1.82 / 2 - 0.04, b.d / 2 + 5.2]} s={[2.82, 1.82, 3.7]} />}
