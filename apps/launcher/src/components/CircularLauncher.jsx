@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from 'react'
+import { memo, useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import gsap from 'gsap'
 import { CustomEase } from 'gsap/CustomEase'
@@ -107,7 +107,7 @@ function buildSegment(i, n) {
   }
 }
 
-export default function CircularLauncher({ modules, onOpen, editMode = false, onOrderChange, reserveX = 0 }) {
+function CircularLauncher({ modules, onOpen, editMode = false, onOrderChange, reserveX = 0 }) {
   // Entra con la coreografía de la portada, cuando el loader empieza a irse.
   const revealReady = useRevealReady()
   const [busyKey,    setBusyKey]    = useState(null)
@@ -365,10 +365,13 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
     if (!fx || fx.el !== glow) {
       fx = pointerFx.current[key] = {
         el: glow,
+        // Con el brillo apagado por diseño (display:none) no hay nada que mover.
+        off: getComputedStyle(glow).display === 'none',
         x: gsap.quickTo(glow, 'x', { duration: 0.5, ease: 'power3.out' }),
         y: gsap.quickTo(glow, 'y', { duration: 0.5, ease: 'power3.out' }),
       }
     }
+    if (fx.off) return
     const r = node.getBoundingClientRect()
     const scale = r.width / node.offsetWidth || 1
     fx.x((e.clientX - r.left) / scale)
@@ -587,3 +590,5 @@ export default function CircularLauncher({ modules, onOpen, editMode = false, on
     </div>
   )
 }
+
+export default memo(CircularLauncher)

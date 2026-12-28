@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { CornerDownLeft, Search, X } from 'lucide-react'
 import { getModuleIcon } from '../data/icons'
 
 const EASE = [0.16, 1, 0.3, 1]
 
-export default function CommandPalette({ open, onClose, onRequestOpen, modules, onOpen }) {
+function CommandPalette({ open, onClose, onRequestOpen, modules, onOpen }) {
   const [search, setSearch] = useState('')
   const [selectedIndex, setSelectedIndex] = useState(0)
   const inputRef = useRef(null)
@@ -134,3 +134,5 @@ export default function CommandPalette({ open, onClose, onRequestOpen, modules, 
     </AnimatePresence>
   )
 }
+
+export default memo(CommandPalette)

@@ -186,7 +186,7 @@ const LOADER_STAGE_VARIANTS = {
 // Fase de la estela y del destello atada al reloj de pared (Date.now()).
 // alas-loader.js hace lo mismo dentro del módulo: giran a la par y el relevo no
 // se ve. Las entradas (una sola vez) no se tocan; con finishIntro (la pestaña
-// volvió a verse y display:none las reinició) se dan por terminadas.
+// volvió a verse) se dan por terminadas.
 function syncRingClock(node, finishIntro = false) {
   if (!node?.getAnimations) return
   const now = Date.now()
@@ -214,7 +214,7 @@ function ModuleLoader({ tab, visible, onRetry, reduceMotion }) {
   // Iframe cargado pero el módulo sigue con su loader: se muestra su texto.
   const waitingModule = tab.status === 'ready' && Boolean(tab.moduleLoader)
 
-  // display:none (pestaña en segundo plano) reinicia las animaciones CSS.
+  // En segundo plano las animaciones CSS quedan detenidas: se ponen en hora.
   useLayoutEffect(() => {
     if (!visible) return
     syncRingClock(ringRef.current, introRef.current)
@@ -365,6 +365,9 @@ export default function Launcher() {
     // Varias piezas traen su transición CSS de la entrada (la foto, 1,8 s): sin
     // apagarla, el navegador suavizaría cada cuadro de GSAP y la salida se arrastra.
     gsap.set([...rueda, ...arriba, ...lateral, ...movil, ...fondo, ...ondas.map(([el]) => el)], { transition: 'none' })
+    // La foto va en su propia capa mientras se apaga: si no, el navegador la vuelve
+    // a pintar entera, con su filtro y sus máscaras, en cada cuadro.
+    gsap.set(fondo, { willChange: 'opacity' })
     // Arranca rápido y se apaga suave: el clic se nota en el primer cuadro.
     const tl = gsap.timeline({ defaults: { duration: 0.32, ease: 'power2.out', overwrite: 'auto' } })
     tl.to(rueda, { autoAlpha: 0, scale: 0.94, transformOrigin: '50% 50%' }, 0)
@@ -685,7 +688,7 @@ export default function Launcher() {
   }, [activeWorkspaceTab, outgoingWorkspaceTab, reduceMotion])
 
   // Algunos módulos calculan su distribución según el alto del iframe. Al
-  // volver a una pestaña, display:none no dispara window.resize dentro del
+  // volver a una pestaña, ocultar el panel no dispara window.resize dentro del
   // iframe; avisamos después de que el navegador haya aplicado su geometría.
   useEffect(() => {
     if (activeWorkspaceTab === 'home') return undefined
@@ -732,19 +735,30 @@ export default function Launcher() {
     return applyOrder(modules, loadOrder(profile.id))
   }, [modules, profile?.id, hubOrderVersion])
 
-  const handleSaveHubOrder = () => {
+  // Los iframes se dibujan en el orden en que se abrieron, no en el de la barra:
+  // si un iframe cambia de lugar en el DOM el navegador lo recarga, y al
+  // arrastrar una pestaña se perdía lo que el módulo tenía cargado.
+  const workspacePanes = useMemo(() => [...workspaceTabs].sort((a, b) => a.seq - b.seq), [workspaceTabs])
+
+  // Estas funciones no cambian entre renders: la rueda, el panel lateral y el
+  // buscador (memo) no se rehacen al cambiar, mover o cerrar una pestaña.
+  const handleSaveHubOrder = useCallback(() => {
     if (profile?.id && pendingOrder?.length) {
       saveOrder(profile.id, pendingOrder.map((module) => module.key))
       setHubOrderVersion((version) => version + 1)
     }
     setHubEditMode(false)
     setPendingOrder(null)
-  }
+  }, [profile?.id, pendingOrder])
 
-  const handleCancelHubOrder = () => {
+  const handleCancelHubOrder = useCallback(() => {
     setHubEditMode(false)
     setPendingOrder(null)
-  }
+  }, [])
+
+  const handleStartHubEdit = useCallback(() => setHubEditMode(true), [])
+  const handleCloseCommand = useCallback(() => setCommandOpen(false), [])
+  const handleOpenCommand = useCallback(() => setCommandOpen(true), [])
 
   const closeWorkspaceTab = useCallback((id, preferredNextId) => {
     const tabs = workspaceTabsRef.current
@@ -902,7 +916,7 @@ export default function Launcher() {
   }, [updateTab])
 
   // Pestaña a la vista → módulo. Los iframes de pestañas ocultas siguen montados
-  // (display:none no cambia document.hidden adentro), así que se les avisa para
+  // (ocultar el panel no cambia document.hidden adentro), así que se les avisa para
   // que pausen sus sondeos (alas-client.js: Alas.isActive() y evento 'alas:active').
   // Solo hacia el dominio que el launcher abrió en esa pestaña.
   const postModuleActivity = useCallback((frame, tab) => {
@@ -966,12 +980,14 @@ export default function Launcher() {
     // La pestaña aparece al instante, con spinner, mientras se autoriza el
     // acceso: el clic tiene respuesta inmediata aunque el SSO tarde.
     const module = modules.find((item) => item.key === key)
-    const id = `module-${++tabSequence.current}`
+    const seq = ++tabSequence.current
+    const id = `module-${seq}`
     const openerId = activeTabRef.current
     openingModules.current.add(key)
     pendingWorkspaceTabEnterRef.current = id
     commitTabs((tabs) => [...tabs, {
       id,
+      seq,
       moduleKey: key,
       title: module?.name || key,
       src: null,
@@ -1058,14 +1074,18 @@ export default function Launcher() {
 
     // Las pestañas vuelven "dormidas": se ven en la barra, pero el módulo
     // se autoriza y se carga recién cuando se activa (como Chrome).
-    const restored = keys.map((key) => ({
-      id: `module-${++tabSequence.current}`,
-      moduleKey: key,
-      title: openable.get(key).name || key,
-      src: null,
-      status: 'idle',
-      error: null,
-    }))
+    const restored = keys.map((key) => {
+      const seq = ++tabSequence.current
+      return {
+        id: `module-${seq}`,
+        seq,
+        moduleKey: key,
+        title: openable.get(key).name || key,
+        src: null,
+        status: 'idle',
+        error: null,
+      }
+    })
     commitTabs(() => restored)
     const activeTab = restored.find((tab) => tab.moduleKey === saved.active)
     if (activeTab) activateWorkspaceTab(activeTab.id)
@@ -1445,7 +1465,7 @@ export default function Launcher() {
                     setOpen={setSidebarOpen}
                     roleLabel={roleLabel}
                     editMode={hubEditMode}
-                    onStartEdit={() => setHubEditMode(true)}
+                    onStartEdit={handleStartHubEdit}
                     onSaveEdit={handleSaveHubOrder}
                     onCancelEdit={handleCancelHubOrder}
                     onSignOut={salir}
@@ -1454,8 +1474,8 @@ export default function Launcher() {
 
                   <CommandPalette
                     open={commandOpen}
-                    onClose={() => setCommandOpen(false)}
-                    onRequestOpen={() => setCommandOpen(true)}
+                    onClose={handleCloseCommand}
+                    onRequestOpen={handleOpenCommand}
                     modules={orderedModules}
                     onOpen={handleOpenModule}
                   />
@@ -1464,16 +1484,15 @@ export default function Launcher() {
             </div>
           </motion.div>
 
-          {workspaceTabs.map((tab) => (
+          {workspacePanes.map((tab) => (
             <div
               key={tab.id}
-              className="launcher-module-pane"
+              // Oculto con is-parked y no con display:none: el módulo conserva su
+              // distribución y al volver no tiene que rearmarla (ver index.css).
+              className={`launcher-module-pane${activeWorkspaceTab === tab.id || outgoingWorkspaceTab === tab.id ? '' : ' is-parked'}`}
               data-workspace-panel-id={tab.id}
               data-workspace-active={activeWorkspaceTab === tab.id}
-              style={{
-                display: activeWorkspaceTab === tab.id || outgoingWorkspaceTab === tab.id ? 'block' : 'none',
-                zIndex: activeWorkspaceTab === tab.id ? 2 : 1,
-              }}
+              style={{ zIndex: activeWorkspaceTab === tab.id ? 2 : 1 }}
             >
               {tab.src && (
                 <iframe

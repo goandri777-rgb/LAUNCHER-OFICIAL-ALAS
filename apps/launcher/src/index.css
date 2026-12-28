@@ -2672,6 +2672,15 @@ body.launcher-workspace-reordering {
   background: #f4f7fa;
 }
 
+/* Pestaña en segundo plano: no se pinta ni recibe clics, y el navegador frena
+   los cuadros del módulo igual que con display:none, pero el módulo no pierde
+   su distribución: al volver aparece ya armado. */
+.launcher-module-pane.is-parked {
+  visibility: hidden;
+  content-visibility: hidden;
+  pointer-events: none;
+}
+
 .launcher-module-frame {
   display: block;
   background: #f4f7fa;
