@@ -125,6 +125,147 @@
     })
   }
 
+  // ── Cascada: entradas escalonadas sin leer el estilo de cada elemento ─────
+  // (28 dic 2026, "60 fps estables"). GSAP lee el estilo calculado de cada
+  // elemento antes de animarlo; con muchas filas o tarjetas eso obliga al
+  // navegador a recalcular la página una vez por elemento y traba el cambio de
+  // vista. Acá se mide todo junto (una sola vez) y se anima con Web Animations:
+  // solo lo que se ve, solo transparencia y transform, sin estilos en línea.
+
+  // Curvas de GSAP con la misma forma (linear() punto por punto si el navegador
+  // la tiene; si no, la cubic-bezier más parecida).
+  var CURVAS = {}
+  var FORMAS = {
+    none: function (t) { return t },
+    linear: function (t) { return t },
+    'power1.out': function (t) { return 1 - Math.pow(1 - t, 2) },
+    'power2.out': function (t) { return 1 - Math.pow(1 - t, 3) },
+    'power3.out': function (t) { return 1 - Math.pow(1 - t, 4) },
+    'power4.out': function (t) { return 1 - Math.pow(1 - t, 5) },
+    'expo.out': function (t) { return t === 1 ? 1 : 1 - Math.pow(2, -10 * t) },
+    'sine.out': function (t) { return Math.sin((t * Math.PI) / 2) },
+    'circ.out': function (t) { return Math.sqrt(1 - Math.pow(t - 1, 2)) },
+    'power1.inout': function (t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2 },
+    'power2.inout': function (t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2 },
+  }
+  var PARECIDA = { 'power1.out': 'cubic-bezier(0.25,0.46,0.45,0.94)', 'power2.out': 'cubic-bezier(0.215,0.61,0.355,1)', 'power3.out': 'cubic-bezier(0.165,0.84,0.44,1)', 'power4.out': 'cubic-bezier(0.23,1,0.32,1)', 'expo.out': 'cubic-bezier(0.19,1,0.22,1)', 'sine.out': 'cubic-bezier(0.39,0.575,0.565,1)', 'circ.out': 'cubic-bezier(0.075,0.82,0.165,1)', 'power1.inout': 'cubic-bezier(0.455,0.03,0.515,0.955)', 'power2.inout': 'cubic-bezier(0.645,0.045,0.355,1)', none: 'linear', linear: 'linear' }
+  // global.CSS: más abajo hay una variable CSS (los estilos del kit) que tapa la del navegador
+  var conLinear = (function () { try { var C = global.CSS; return !!(C && C.supports && C.supports('animation-timing-function', 'linear(0, 1)')) } catch (e) { return false } })()
+  function curva (nombre) {
+    var n = String(nombre || 'power1.out').toLowerCase().replace(/\s+/g, '')
+    if (CURVAS[n]) return CURVAS[n]
+    var base = n.replace(/\(.*\)$/, ''), f, parecida
+    if (base.indexOf('.') < 0 && base !== 'none' && base !== 'linear') base += '.out'
+    if (base === 'back.out') {
+      var m = n.match(/\(([\d.]+)\)/), s = m ? parseFloat(m[1]) : 1.70158
+      f = function (t) { var u = t - 1; return 1 + (s + 1) * u * u * u + s * u * u }
+      parecida = 'cubic-bezier(0.34,' + (1 + s * 0.33).toFixed(2) + ',0.64,1)'
+    } else {
+      f = FORMAS[base]; parecida = PARECIDA[base]
+      if (!f) { f = FORMAS['power1.out']; parecida = PARECIDA['power1.out'] }
+    }
+    var out = parecida
+    if (conLinear && base !== 'none' && base !== 'linear') {
+      var pts = []
+      for (var i = 0; i <= 40; i++) pts.push(+f(i / 40).toFixed(4))
+      out = 'linear(' + pts.join(', ') + ')'
+    }
+    CURVAS[n] = out
+    return out
+  }
+
+  function lista (t) {
+    if (!t) return []
+    if (typeof t === 'string') { try { return [].slice.call(doc.querySelectorAll(t)) } catch (e) { return [] } }
+    if (t.nodeType === 1) return [t]
+    if (typeof t.length === 'number') return [].slice.call(t).filter(function (e) { return e && e.nodeType === 1 })
+    return []
+  }
+  function px (v) { return typeof v === 'number' ? v + 'px' : String(v) }
+
+  /**
+   * Hace entrar `objetivos` desde `inicio` ({ opacity, x, y, scale, scaleX, scaleY, transformOrigin }) hasta como están en la página.
+   * opts: { duration (s, 0.5), delay (s), stagger (s | { each | amount, from: 'end'|'center' }), ease (nombre GSAP), onComplete }
+   * Lo que está fuera de la pantalla no se anima (ya queda en su lugar). Devuelve { kill, then }.
+   */
+  function cascada (objetivos, inicio, opts) {
+    opts = opts || {}; inicio = inicio || {}
+    var els = lista(objetivos), anims = []
+    var listo = new Promise(function (res) {
+      if (!els.length || !puede(els[0])) { res(); return }
+      // 1) leer todo junto: un solo cálculo de página
+      var alto = global.innerHeight, ancho = global.innerWidth
+      var vis = els.map(function (el) {
+        var r = el.getBoundingClientRect()
+        return (r.width || r.height) && r.bottom > -40 && r.top < alto + 40 && r.right > -40 && r.left < ancho + 40
+      })
+      // 2) escribir: solo animaciones (ni estilos en línea ni lecturas)
+      var n = els.length, st = opts.stagger, cada = 0, desdeDonde = 'start'
+      if (typeof st === 'number') cada = st
+      else if (st && typeof st === 'object') { desdeDonde = st.from || 'start'; cada = st.each != null ? +st.each : st.amount != null ? +st.amount / Math.max(1, n - 1) : 0 }
+      var dur = Math.max(0, (opts.duration != null ? +opts.duration : 0.5) * 1000), espera = (+opts.delay || 0) * 1000, easing = curva(opts.ease)
+      var op = inicio.opacity, x = inicio.x || 0, y = inicio.y || 0, sc = inicio.scale != null ? +inicio.scale : 1
+      var sx = inicio.scaleX != null ? +inicio.scaleX : 1, sy = inicio.scaleY != null ? +inicio.scaleY : 1, origen = inicio.transformOrigin
+      var mueve = !!(x || y || sc !== 1 || sx !== 1 || sy !== 1), funde = op != null && +op !== 1
+      els.forEach(function (el, i) {
+        if (!vis[i]) return
+        var idx = desdeDonde === 'end' ? n - 1 - i : desdeDonde === 'center' ? Math.abs(i - (n - 1) / 2) : i
+        var t = { duration: dur, delay: espera + idx * cada * 1000, easing: easing, fill: 'backwards' }
+        cortar(el)
+        var propias = []
+        // opacidad: un solo cuadro clave al inicio; el final es el valor de la página
+        if (funde) propias.push(el.animate([{ opacity: +op, offset: 0 }], t))
+        // transform sumado al que ya tenga el elemento (centrados con translate, etc.)
+        if (mueve) propias.push(el.animate([{ transform: 'translate(' + px(x) + ',' + px(y) + ') scale(' + (sc * sx) + ',' + (sc * sy) + ')' }, { transform: 'translate(0px,0px) scale(1,1)' }], { duration: t.duration, delay: t.delay, easing: t.easing, fill: 'backwards', composite: 'add' }))
+        // barras que crecen desde un costado: el origen solo mientras dura (al final la escala es 1 y no importa)
+        if (mueve && origen) propias.push(el.animate([{ transformOrigin: origen }, { transformOrigin: origen }], { duration: t.duration, delay: t.delay, fill: 'backwards' }))
+        if (propias.length) { guardar(el, propias); anims.push.apply(anims, propias) }
+      })
+      if (!anims.length) { res(); return }
+      Promise.all(anims.map(function (a) { return a.finished.catch(function () {}) })).then(function () { res() })
+    })
+    if (typeof opts.onComplete === 'function') listo.then(function () { try { opts.onComplete() } catch (e) { setTimeout(function () { throw e }) } })
+    return {
+      kill: function () { anims.forEach(function (a) { try { a.cancel() } catch (e) { /* ya terminó */ } }); return this },
+      then: function (a, b) { return listo.then(a, b) },
+    }
+  }
+
+  /**
+   * Pasa a cascada() las entradas escalonadas simples de GSAP de esta página:
+   * gsap.from / gsap.fromTo sobre 2 o más elementos que solo tocan opacity, x, y y scale
+   * (y terminan en su estado normal). Todo lo demás (colores, alto, sombras, un solo
+   * elemento, timelines, repeat...) sigue con GSAP sin cambios. Cada módulo lo enciende
+   * una vez: ALASVista.acelerarGsap().
+   */
+  function acelerarGsap (g) {
+    g = g || global.gsap
+    if (!g || g.__alasAcelerado) return false
+    var from0 = g.from, fromTo0 = g.fromTo, kill0 = g.killTweensOf
+    var VALE = { opacity: 1, x: 1, y: 1, scale: 1, scaleX: 1, scaleY: 1, transformOrigin: 1, duration: 1, delay: 1, stagger: 1, ease: 1, clearProps: 1, overwrite: 1, onComplete: 1, immediateRender: 1, force3D: 1 }
+    function apto (v) {
+      if (!v || typeof v !== 'object') return false
+      for (var k in v) if (Object.prototype.hasOwnProperty.call(v, k) && !VALE[k]) return false
+      if (v.ease != null && typeof v.ease !== 'string') return false
+      if (v.stagger != null && typeof v.stagger !== 'number' && typeof v.stagger !== 'object') return false
+      if (v.stagger && typeof v.stagger === 'object' && (v.stagger.grid || typeof v.stagger.each === 'function' || v.stagger.ease)) return false
+      var num = function (k) { return v[k] == null || typeof v[k] === 'number' }
+      if (v.transformOrigin != null && typeof v.transformOrigin !== 'string') return false
+      return num('opacity') && num('scale') && num('scaleX') && num('scaleY') && (v.x == null || typeof v.x === 'number' || /^-?[\d.]+px$/.test(v.x)) && (v.y == null || typeof v.y === 'number' || /^-?[\d.]+px$/.test(v.y))
+    }
+    function normal (v) { return (v.opacity == null || v.opacity === 1) && !parseFloat(v.x || 0) && !parseFloat(v.y || 0) && (v.scale == null || v.scale === 1) && (v.scaleX == null || v.scaleX === 1) && (v.scaleY == null || v.scaleY === 1) }
+    function pasar (t, inicio, v) {
+      var els = lista(t)
+      if (els.length < 2) return null
+      return cascada(els, { opacity: inicio.opacity, x: inicio.x, y: inicio.y, scale: inicio.scale, scaleX: inicio.scaleX, scaleY: inicio.scaleY, transformOrigin: inicio.transformOrigin || v.transformOrigin }, { duration: v.duration, delay: v.delay, stagger: v.stagger, ease: v.ease, onComplete: v.onComplete })
+    }
+    g.from = function (t, v) { if (arguments.length === 2 && apto(v)) { var r = pasar(t, v, v); if (r) return r } return from0.apply(this, arguments) }
+    g.fromTo = function (t, a, v) { if (arguments.length === 3 && apto(a) && apto(v) && normal(v)) { var r = pasar(t, a, v); if (r) return r } return fromTo0.apply(this, arguments) }
+    g.killTweensOf = function (t) { lista(t).forEach(cortar); return kill0.apply(this, arguments) }
+    g.__alasAcelerado = true
+    return true
+  }
+
   /** Dirección según la posición en una lista (orden de los botones). */
   function dir (orden, a, b) {
     var i = orden.indexOf(a), j = orden.indexOf(b)
@@ -199,5 +340,5 @@
     if (si) btn.setAttribute('aria-busy', 'true'); else btn.removeAttribute('aria-busy')
   }
 
-  global.ALASVista = { T: T, entrar: entrar, cambiar: cambiar, dir: dir, esqueleto: esqueleto, ocupado: ocupado, version: '3.0' }
+  global.ALASVista = { T: T, entrar: entrar, cambiar: cambiar, cascada: cascada, acelerarGsap: acelerarGsap, curva: curva, dir: dir, esqueleto: esqueleto, ocupado: ocupado, version: '3.1' }
 })(typeof window !== 'undefined' ? window : this)

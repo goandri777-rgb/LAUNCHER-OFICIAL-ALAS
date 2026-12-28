@@ -12,6 +12,7 @@
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
 <!-- ALAS Motion Kit (shared/alas-vista.js): lo copia el empaquetado del launcher. Si falta, nada se anima y todo funciona igual. -->
 <script src="alas-vista.js"></script>
+<script>/* 60 fps estables (28 dic 2026): las entradas escalonadas de GSAP pasan a Web Animations (alas-vista.js · cascada): se mide todo junto y se anima solo lo que se ve, sin recalcular la página por cada fila */if(window.ALASVista&&ALASVista.acelerarGsap)ALASVista.acelerarGsap();</script>
 <script>/* 60 fps: los escalonados GSAP de filas animan como mucho las primeras 16 (las visibles) */window._capRows=function(x,n){var a=typeof x==='string'?document.querySelectorAll(x):x;return Array.prototype.slice.call(a||[],0,n||16)};</script>
 <script>
   (function(){
@@ -1029,7 +1030,7 @@ tfoot .val{font-weight:800;color:var(--primary);font-variant-numeric:tabular-num
 @media (prefers-reduced-motion:reduce){.ts3c-in{animation:none}}
 .ts-3d__stage{position:relative;width:100%;height:100%;transform-style:preserve-3d;cursor:grab}
 .ts-3d__stage:active{cursor:grabbing}
-.ts-3d__card{position:absolute;top:50%;left:50%;width:620px;max-width:88vw;height:auto;max-height:86%;min-height:300px;background:#fff;border:1.5px solid var(--gray-200);border-radius:18px;box-shadow:0 30px 70px -24px rgba(15,23,42,.42);display:flex;flex-direction:column;overflow:hidden;cursor:pointer;transition:box-shadow .4s var(--alas-ease,cubic-bezier(.2,.7,.3,1)),border-color .4s var(--alas-ease,cubic-bezier(.2,.7,.3,1))}
+.ts-3d__card{position:absolute;inset:0;margin:auto;width:620px;max-width:88vw;height:fit-content;max-height:86%;min-height:300px;background:#fff;border:1.5px solid var(--gray-200);border-radius:18px;box-shadow:0 30px 70px -24px rgba(15,23,42,.42);display:flex;flex-direction:column;overflow:hidden;cursor:pointer;transition:border-color .4s var(--alas-ease,cubic-bezier(.2,.7,.3,1))} /* la sombra cambia junto con el giro, sin transición: animarla redibujaba la sombra grande en cada cuadro */
 /* El velo de las tarjetas de atras va como capa, no como filter: un filter
    obliga a una superficie aparte que se rasteriza a 1x y emborrona el texto. */
 .ts-3d__card::after{content:'';position:absolute;inset:0;z-index:5;border-radius:inherit;background:rgba(236,242,248,.26);pointer-events:none;transition:opacity .45s var(--alas-ease,cubic-bezier(.2,.7,.3,1))}
@@ -4517,7 +4518,10 @@ function _tsMarcarFila(){
   if(_ts3dRow>filas.length-1)_ts3dRow=filas.length-1;
   const f=filas[_ts3dRow];
   f.classList.add('sel');
-  try{f.scrollIntoView({block:'nearest'});}catch(_){}
+  // Al cambiar de tarjeta la fila es la primera: el cuerpo vuelve arriba sin medir nada. scrollIntoView
+  // (que obliga a recalcular toda la escena 3D a mitad del giro) queda para moverse entre filas con ↑ ↓.
+  if(_ts3dRow===0){const bd=f.closest('.ts-3d__body');if(bd)bd.scrollTop=0;}
+  else{try{f.scrollIntoView({block:'nearest'});}catch(_){}}
   return f;
 }
 // Camión elegido ahora mismo (el que copia la tecla C).
@@ -4639,7 +4643,8 @@ function renderTs3D(terms){
   if(!(typeof reduce==='function'&&reduce())){
     const act=stage.querySelector('.ts-3d__card.is-active');
     if(act){
-      if(window.gsap)gsap.from(act,{scale:.86,duration:.6,ease:'back.out(1.7)'});
+      // salto de la del centro: sumado a su transform (no lo pisa), lo dibuja la placa
+      if(act.animate)act.animate([{transform:'scale(.86)'},{transform:'scale(1)'}],{duration:600,easing:(window.ALASVista&&ALASVista.curva)?ALASVista.curva('back.out(1.7)'):'cubic-bezier(0.34,1.56,0.64,1)',composite:'add'});
       let i=0;
       act.querySelectorAll('.ts3c__tr,.ts-3d__foot>*').forEach(function(e){
         e.style.setProperty('--i',Math.min(i++,10));
@@ -4656,9 +4661,27 @@ function renderTs3DDots(){
   if(p)p.textContent=ts3dList.length?((ts3dIndex+1)+' / '+ts3dList.length):'';
 }
 
+/* 60 fps (28 dic 2026): antes cada tarjeta escribía su estilo y enseguida GSAP leía el
+   estilo calculado de esa misma tarjeta, así que el navegador recalculaba la página una vez por
+   tarjeta (era lo más caro de Flete al entrar a Transportistas). Ahora: primero se lee todo junto
+   (solo si una tarjeta está a mitad de un giro), después se escribe todo, y el giro lo dibuja la
+   placa con Web Animations. Mismos tiempos, curva y escalonado que antes. */
+const TS3D_CURVA=(window.ALASVista&&ALASVista.curva)?ALASVista.curva('power3.out'):'cubic-bezier(0.165,0.84,0.44,1)';
+// Centrada por la página (inset:0 + margin:auto), no con translate(-50%): un transform en porcentaje
+// depende del tamaño de la tarjeta y Chrome no lo puede animar en la placa (lo recalculaba en cada cuadro).
+function _ts3dTf(x,z,rotY,scale){return 'translate3d('+x+'px,0px,'+z+'px) rotateY('+rotY+'deg) scale('+scale+')';}
 function layout3D(animate){
   const stage=document.getElementById('ts3dStage'); if(!stage)return;
   const cards=[].slice.call(stage.querySelectorAll('.ts-3d__card'));
+  const mover=!!animate&&typeof stage.animate==='function'&&!(typeof reduce==='function'&&reduce());
+  // 1) Lecturas, todas juntas: de dónde parte cada tarjeta.
+  const desde=cards.map(function(el){
+    if(!mover)return null;
+    const an=el._ts3dAnim;
+    if(an&&an.playState==='running'){const cs=getComputedStyle(el);return {t:cs.transform,o:+cs.opacity};}
+    return el._ts3d||null;
+  });
+  // 2) Escrituras, todas juntas.
   cards.forEach(function(el,i){
     const off=i-ts3dIndex, a=Math.abs(off), sign=off<0?-1:1;
     let x,rotY,z,scale,opacity,zi,pe;
@@ -4669,28 +4692,23 @@ function layout3D(animate){
     // rasteriza, y con 24 transportistas eso son 24 capas en el primer pintado.
     el.style.visibility=(a>5)?'hidden':'visible';
     el.classList.toggle('is-active',off===0);
-    const props={xPercent:-50,yPercent:-50,x:x,z:z,rotationY:rotY,scale:scale,opacity:opacity,force3D:true};
-    if(animate&&window.gsap){
-      // will-change solo durante el giro. Si queda puesto, Chrome congela la
-      // textura de la tarjeta y el texto se ve borroso al quedarse quieta.
+    const t3=_ts3dTf(x,z,rotY,scale);
+    // La del frente queda en transform 2D: dentro del contexto 3D Chrome apaga el
+    // antialiasing subpixel y el texto se ve blando.
+    const fin=off===0?'none':t3;
+    const prev=desde[i];
+    if(el._ts3dAnim){try{el._ts3dAnim.cancel();}catch(_){}el._ts3dAnim=null;}
+    el.style.transform=fin; el.style.opacity=opacity;
+    el._ts3d={t:t3,o:opacity};
+    // Las que siguen invisibles (afuera antes y después) se ubican sin animar: igual se calculaban en cada cuadro.
+    if(mover&&prev&&(prev.o>0||opacity>0)&&(prev.t!==t3||prev.o!==opacity)){
+      // will-change solo durante el giro: si queda puesto, Chrome congela la textura y el texto se ve borroso.
       el.style.willChange='transform';
-      gsap.to(el,Object.assign({
-        duration:.62,
-        ease:'power3.out',
-        // Las de mas afuera salen un toque despues: el movimiento se escalona
-        // en vez de moverse todo en bloque.
-        delay:Math.min(a,3)*0.022,
-        overwrite:'auto',
-        onComplete:function(){
-          el.style.willChange='auto';
-          // La del frente queda en transform 2D: dentro del contexto 3D Chrome
-          // apaga el antialiasing subpixel y el texto se ve blando.
-          if(off===0)gsap.set(el,{force3D:false});
-        }
-      },props));
-    }
-    else if(window.gsap){ el.style.willChange='auto'; gsap.set(el,props); }
-    else{el.style.opacity=opacity;el.style.transform='translate(-50%,-50%) translateX('+x+'px) translateZ('+z+'px) rotateY('+rotY+'deg) scale('+scale+')';}
+      // Las de más afuera salen un toque después: el movimiento se escalona en vez de moverse en bloque.
+      const an=el.animate([{transform:prev.t,opacity:prev.o},{transform:t3,opacity:opacity}],{duration:620,delay:Math.min(a,3)*22,easing:TS3D_CURVA,fill:'backwards'});
+      el._ts3dAnim=an;
+      an.onfinish=function(){if(el._ts3dAnim===an){el._ts3dAnim=null;el.style.willChange='auto';}};
+    } else el.style.willChange='auto';
   });
 }
 
