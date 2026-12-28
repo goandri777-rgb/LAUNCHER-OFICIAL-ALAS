@@ -31,33 +31,44 @@ const CHIP = {
 } as const;
 const DOT = { red: '#EF4444', green: '#10B981', neutral: '#A8B6C3' } as const;
 const ENTRA = 'wt-row-in .5s cubic-bezier(.16,1,.3,1) both';
-function Chip({ tone, title, i = 0, children }: { tone: keyof typeof CHIP; title?: string; i?: number; children: ReactNode }) {
-  return <span title={title} className={`inline-flex h-[22px] items-center gap-[6px] rounded-full px-[9px] text-[11px] font-semibold tabular-nums ring-1 ring-inset ${CHIP[tone]}`}
+/** Chip de estado. El texto va en una sola pieza: el número y la palabra separados por la brecha del chip se veían
+ *  con doble espacio ("20  atrasadas"). Lo usan el cartel y el panel Almacenes ALAS (28 dic 2026). */
+export function Chip({ tone, title, i = 0, children }: { tone: keyof typeof CHIP; title?: string; i?: number; children: ReactNode }) {
+  return <span title={title} className={`inline-flex h-[22px] shrink-0 items-center gap-[6px] whitespace-nowrap rounded-full px-[9px] text-[11px] font-semibold leading-none tabular-nums ring-1 ring-inset ${CHIP[tone]}`}
     style={reduced() ? undefined : { animation: ENTRA, animationDelay: `${0.35 + i * 0.07}s` }}>
-    <i aria-hidden className="h-[6px] w-[6px] rounded-full" style={{ background: DOT[tone] }} />{children}
+    <i aria-hidden className="h-[6px] w-[6px] shrink-0 rounded-full" style={{ background: DOT[tone] }} /><span>{children}</span>
   </span>;
 }
-function TaskBody({ r }: { r: ResumenTareas }) {
-  const W = r.hoy || 1;
+/** Atrasadas, al día o sin tareas hoy, con los mismos chips en el cartel y en el panel. */
+export function chipsDelDia(r: ResumenTareas): ReactNode[] {
   const chips: ReactNode[] = [];
   if (!r.hoy) chips.push(<Chip key="hoy" tone="neutral" i={chips.length}>Sin tareas hoy</Chip>);
   if (r.atrasadas > 0) chips.push(<Chip key="atr" tone="red" i={chips.length} title="Tareas de días anteriores que todavía no se terminaron">
     <Count v={r.atrasadas} fmt={int} />{r.atrasadas === 1 ? ' atrasada' : ' atrasadas'}</Chip>);
   else chips.push(<Chip key="ok" tone="green" i={chips.length} title="No quedó nada pendiente de días anteriores">Al día</Chip>);
+  return chips;
+}
+/** Barra partida y las tres cifras del día (hechas, en curso, pendientes). vacio: también sin tareas hoy (barra gris, ceros). */
+export function TaskStats({ r, vacio = false, delay = 0.2 }: { r: ResumenTareas; vacio?: boolean; delay?: number }) {
+  const W = r.hoy || 1;
+  if (!r.hoy && !vacio) return null;
+  return <>
+    <span aria-hidden className="flex h-[5px] gap-[2px] overflow-hidden rounded-full bg-[#E1EAF0]">
+      {EST_ROWS.map(([k, , c], j) => r[k] > 0 && <i key={k} className="h-full origin-left rounded-full transition-[flex-grow] duration-500 ease-out"
+        style={{ flexGrow: r[k] / W, background: c, ...(reduced() ? null : { animation: 'wt-grow .7s cubic-bezier(.16,1,.3,1) both', animationDelay: `${delay + j * 0.08}s` }) }} />)}
+    </span>
+    <span className="flex justify-between gap-[18px]">
+      {EST_ROWS.map(([k, label, c]) => <span key={k} className="flex flex-col gap-[5px]">
+        <span className="text-[10px] font-normal text-ink-500">{label}</span>
+        <span className="flex items-center gap-[5px] text-[12px] font-medium tabular-nums text-ink-900"><i aria-hidden className="h-[5px] w-[5px] rounded-full" style={{ background: c }} />{int(r[k])}</span>
+      </span>)}
+    </span>
+  </>;
+}
+function TaskBody({ r }: { r: ResumenTareas }) {
   return <span className="mt-2 flex flex-col gap-2.5 rounded-xl bg-[#F2F7FA] px-[11px] pb-2.5 pt-[10px] leading-none max-sm:hidden">
-    {r.hoy > 0 && <>
-      <span aria-hidden className="flex h-[5px] gap-[2px] overflow-hidden rounded-full bg-[#E1EAF0]">
-        {EST_ROWS.map(([k, , c], j) => r[k] > 0 && <i key={k} className="h-full origin-left rounded-full transition-[flex-grow] duration-500 ease-out"
-          style={{ flexGrow: r[k] / W, background: c, ...(reduced() ? null : { animation: 'wt-grow .7s cubic-bezier(.16,1,.3,1) both', animationDelay: `${0.2 + j * 0.08}s` }) }} />)}
-      </span>
-      <span className="flex justify-between gap-[18px]">
-        {EST_ROWS.map(([k, label, c]) => <span key={k} className="flex flex-col gap-[5px]">
-          <span className="text-[10px] font-normal text-ink-500">{label}</span>
-          <span className="flex items-center gap-[5px] text-[12px] font-medium tabular-nums text-ink-900"><i aria-hidden className="h-[5px] w-[5px] rounded-full" style={{ background: c }} />{int(r[k])}</span>
-        </span>)}
-      </span>
-    </>}
-    <span className="flex flex-wrap items-center gap-1.5">{chips}</span>
+    <TaskStats r={r} />
+    <span className="flex flex-wrap items-center gap-1.5">{chipsDelDia(r)}</span>
   </span>;
 }
 

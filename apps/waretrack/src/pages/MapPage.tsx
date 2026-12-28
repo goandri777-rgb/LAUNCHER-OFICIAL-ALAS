@@ -7,7 +7,8 @@ import { afterBoot } from '../ui/boot';
 import { TransferSheet } from './TransferSheet';
 import { ERP_SITES, erpCodes, erpRowsOf, erpSummary, siteOfCode, useErpStock, type ErpSite, type ErpView } from '../data/erpStock';
 import { ROTS, SUG_HORIZONS, transferSuggestions, type Rot } from '../data/rotation';
-import { ChevronRight, Factory } from 'lucide-react';
+import { Factory } from 'lucide-react';
+import { TaskStats, chipsDelDia } from '../scene/tag';
 import { planOf, propName } from '../scene/yard';
 import { Home, LayoutGrid, Minus, Plus, RotateCcw, RotateCw, Truck, Forklift as ForkliftIcon, ArrowRight, ArrowLeft, Check, MapPin, DoorOpen, User as UserIcon, Sun, Sunset, Moon, Clock3, Table2 } from 'lucide-react';
 import { backToShared, useCamViews, useHasShared, useHomeView, useOnShared } from '../scene/camView';
@@ -497,22 +498,18 @@ const ENTRA = (i: number) => ({ animation: 'wt-row-in .5s cubic-bezier(.16,1,.3,
 function MiniChip({ tone, children, title }: { tone: 'red' | 'green' | 'neutral' | 'amber'; children: ReactNode; title?: string }) {
   const c = { red: 'bg-[#FEF2F2] text-[#B42318] ring-[#FBD5D1]', green: 'bg-[#ECFDF5] text-[#05704F] ring-[#BCEBD6]', neutral: 'bg-white text-ink-600 ring-[#DCE6EE]', amber: 'bg-[#FFFBEB] text-[#B45309] ring-[#FCE3B0]' }[tone];
   const d = { red: '#EF4444', green: '#10B981', neutral: '#A8B6C3', amber: '#F59E0B' }[tone];
-  return <span title={title} className={`inline-flex h-[22px] items-center gap-[6px] rounded-full px-[9px] text-caption font-semibold tabular-nums ring-1 ring-inset ${c}`}>
-    <i aria-hidden className="h-[6px] w-[6px] rounded-full" style={{ background: d }} />{children}</span>;
+  return <span title={title} className={`inline-flex h-[22px] shrink-0 items-center gap-[6px] whitespace-nowrap rounded-full px-[9px] text-caption font-semibold leading-none tabular-nums ring-1 ring-inset ${c}`}>
+    <i aria-hidden className="h-[6px] w-[6px] shrink-0 rounded-full" style={{ background: d }} /><span>{children}</span></span>;
 }
+/** Panel Almacenes ALAS sin planilla de stock (28 dic 2026, pedido del usuario: sin el aviso de planilla, chips como los
+ *  del cartel y cada almacén con sus tareas completas: barra partida y hechas, en curso y pendientes). La planilla se carga en Stock. */
 function SinPlanilla({ units }: { units: number }) {
-  const go = useStore(s => s.go);
   const cen = useCartelTareas('CEN'), fab = useCartelTareas('FAB'), lsb = useCartelTareas('LSB');
   const por: Record<ErpSite, CartelTareas | null> = { CEN: cen, FAB: fab, LSB: lsb };
   const listos = PANEL_ORDER.every(s => por[s]?.r);
-  const cargar = <div className="mt-3 flex items-center justify-between gap-3 border-t border-ink-100 pt-3" style={reduced() ? undefined : ENTRA(5)}>
-    <span className="flex items-center gap-1.5 text-caption text-ink-500"><i aria-hidden className="h-[6px] w-[6px] rounded-full bg-amber-400" />Stock sin cargar</span>
-    <button type="button" onClick={() => go('stock')} className="inline-flex h-7 items-center gap-1 rounded-lg bg-brand-600 px-3 text-caption font-semibold text-white shadow-pill transition-colors duration-1 hover:bg-brand-700 active:bg-brand-800">Cargar planilla<ChevronRight size={13} strokeWidth={2.4} /></button>
-  </div>;
   if (!cen) return <div className="p-4"> {/* sin el Calendario de tareas: el total de ejemplo, marcado */}
     <div className="text-caption font-bold uppercase tracking-[.04em] text-ink-400">Almacenes ALAS</div>
     <div className="mt-1 flex items-baseline gap-2"><span className="text-[34px] font-light leading-none tabular-nums tracking-tight text-brand-800"><Count v={units} fmt={n0} /></span><span className="text-caption text-ink-400">unidades de ejemplo</span><MiniChip tone="amber">Demo</MiniChip></div>
-    {cargar}
   </div>;
   const t = PANEL_ORDER.reduce((a, s) => { const r = por[s]?.r; if (r) { a.hoy += r.hoy; a.hechas += r.hechas; a.atr += r.atrasadas; } return a; }, { hoy: 0, hechas: 0, atr: 0 });
   return <div className="p-4">
@@ -531,22 +528,16 @@ function SinPlanilla({ units }: { units: number }) {
         {!t.hoy && <MiniChip tone="neutral">Sin tareas hoy</MiniChip>}
       </div>
       <div className="mt-3 flex flex-col gap-2">
-        {PANEL_ORDER.map((s, i) => { const r = por[s]!.r!; const p = r.hoy ? r.hechas / r.hoy : 0;
-          return <div key={s} className="rounded-xl bg-[#F4F8FB] px-3 py-2.5 ring-1 ring-inset ring-[#E6EEF4]" style={reduced() ? undefined : ENTRA(i + 1)}>
-            <div className="flex items-center justify-between gap-2 text-meta">
-              <span className="font-semibold text-ink-800">{SITIO_NOMBRE[s]}</span>
-              <span className="flex items-center gap-2">
-                {r.atrasadas > 0 && <span className="rounded-full bg-[#FEF2F2] px-1.5 text-caption font-semibold leading-[18px] text-[#B42318] ring-1 ring-inset ring-[#FBD5D1]" title="Atrasadas de días anteriores">{n0(r.atrasadas)} atr.</span>}
-                <span className="tabular-nums text-ink-500"><b className="font-semibold text-ink-900">{n0(r.hechas)}</b>/{n0(r.hoy)}</span>
-              </span>
+        {PANEL_ORDER.map((s, i) => { const r = por[s]!.r!;
+          return <div key={s} className="flex flex-col gap-2.5 rounded-xl bg-[#F2F7FA] px-[11px] pb-2.5 pt-[10px] leading-none ring-1 ring-inset ring-[#E6EEF4]" style={reduced() ? undefined : ENTRA(i + 1)}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-meta font-semibold text-ink-800">{SITIO_NOMBRE[s]}</span>
+              <span className="flex flex-wrap justify-end gap-1.5">{chipsDelDia(r)}</span>
             </div>
-            <div aria-hidden className="mt-2 h-[4px] overflow-hidden rounded-full bg-[#E1EAF0]">
-              <div className="h-full origin-left rounded-full bg-[#10B981] transition-[width] duration-500 ease-out" style={{ width: `${Math.round(p * 100)}%`, ...(reduced() ? null : { animation: 'wt-grow .7s cubic-bezier(.16,1,.3,1) both', animationDelay: `${0.2 + i * 0.08}s` }) }} />
-            </div>
+            <TaskStats r={r} vacio delay={0.2 + i * 0.08} />
           </div>; })}
       </div>
     </>}
-    {cargar}
   </div>;
 }
 
