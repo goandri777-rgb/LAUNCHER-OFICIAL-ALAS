@@ -36,6 +36,7 @@ const HALO_R = 326   // anillo luminoso que se dibuja al entrar
 export const WHEEL_SPACE = 2 * (HALO_R + 12)
 const RC     = (R_IN + R_OUT) / 2 + 2 // radio donde va el contenido
 const PAD    = 34    // margen de cada capa para la sombra y el hover
+const CAPAS_SOMBRA = [0, 1, 2, 3, 4, 5, 6, 7] // trazos de la sombra en capas (index.css)
 const HOVER_PUSH = 7 // px que el segmento sale hacia afuera con el mouse
 
 const slotAngle = (i, n) => (i / n) * 2 * Math.PI - Math.PI / 2
@@ -504,6 +505,11 @@ function CircularLauncher({ modules, onOpen, editMode = false, onOrderChange, re
                 viewBox={`${seg.box.x} ${seg.box.y} ${seg.box.w} ${seg.box.h}`}
                 aria-hidden="true"
               >
+                {/* Sombra en capas (sin filtro): un drop-shadow por sector costaba ~330 ms de
+                    pintado en placas chicas al entrar a la portada. Ocho trazos que se abren
+                    y se apagan imitan el desenfoque; luz solo la usa el modo noche. */}
+                <g className="alas-wheel-seg-luz">{CAPAS_SOMBRA.map(k => <path key={k} d={seg.d} />)}</g>
+                <g className="alas-wheel-seg-sombra">{CAPAS_SOMBRA.map(k => <path key={k} d={seg.d} />)}</g>
                 <path d={seg.d} className="alas-wheel-seg-fill" />
                 <path d={seg.d} className="alas-wheel-seg-edge" />
                 <path d={seg.d} className="alas-wheel-seg-mark" />

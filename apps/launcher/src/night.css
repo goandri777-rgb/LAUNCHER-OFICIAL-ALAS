@@ -121,16 +121,15 @@ html[data-theme="night"] #alas-wheel-pale stop:first-of-type { stop-color: #0c1d
 html[data-theme="night"] #alas-wheel-pale stop:last-of-type  { stop-color: #102840; stop-opacity: 0.92; }
 
 /* El que se abre: azul encendido con borde de luz y un resplandor que cae debajo. */
-html[data-theme="night"] .alas-wheel-seg-art {
-  filter: drop-shadow(0 8px 18px rgb(0 0 0 / 0.45)) drop-shadow(0 6px 22px rgb(40 160 235 / 0.42));
-}
+html[data-theme="night"] .alas-wheel-seg-sombra { --c: 0 0 0; --a: 0.45; --y: 8px; --r: 18px; }
+html[data-theme="night"] .alas-wheel-seg-luz { display: inline; --c: 40 160 235; --a: 0.42; --y: 6px; --r: 22px; }
 html[data-theme="night"] .alas-wheel-seg-edge { stroke: rgb(150 215 255 / 0.55); }
 html[data-theme="night"] .alas-wheel-seg.is-blocked .alas-wheel-seg-edge,
 html[data-theme="night"] .alas-wheel-seg.is-inactive .alas-wheel-seg-edge { stroke: rgb(120 186 236 / 0.18); }
-html[data-theme="night"] .alas-wheel-seg.is-blocked .alas-wheel-seg-art,
-html[data-theme="night"] .alas-wheel-seg.is-inactive .alas-wheel-seg-art {
-  filter: drop-shadow(0 8px 16px rgb(0 0 0 / 0.40));
-}
+html[data-theme="night"] .alas-wheel-seg.is-blocked .alas-wheel-seg-sombra,
+html[data-theme="night"] .alas-wheel-seg.is-inactive .alas-wheel-seg-sombra { --c: 0 0 0; --a: 0.40; --y: 8px; --r: 16px; }
+html[data-theme="night"] .alas-wheel-seg.is-blocked .alas-wheel-seg-luz,
+html[data-theme="night"] .alas-wheel-seg.is-inactive .alas-wheel-seg-luz { display: none; }
 html[data-theme="night"] .alas-wheel-seg.is-inactive .alas-wheel-seg-icon { color: #4fa6dc; }
 html[data-theme="night"] .alas-wheel-seg.is-blocked .alas-wheel-seg-icon { color: #6f8aa3; }
 html[data-theme="night"] .alas-wheel-seg.is-blocked .alas-wheel-seg-label,

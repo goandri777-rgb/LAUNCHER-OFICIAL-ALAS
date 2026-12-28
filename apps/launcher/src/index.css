@@ -818,8 +818,39 @@ body::before {
   position: absolute;
   inset: 0;
   overflow: visible;
-  filter: drop-shadow(0 4px 10px rgba(8,52,92,0.14));
 }
+
+/* Sombra sin filtro: equivale a drop-shadow(0 var(--y) var(--r) rgb(var(--c) / var(--a))).
+   Ocho trazos del contorno, del más ancho y tenue al más fino y marcado, siguen la
+   caída de un desenfoque (sin relleno: su borde duro se veía como una línea de noche). */
+.alas-wheel-seg-sombra,
+.alas-wheel-seg-luz {
+  --c: 8 52 92; --a: 0.14; --y: 4px; --r: 10px;
+  transform: translateY(var(--y));
+}
+.alas-wheel-seg-luz { display: none; }
+.alas-wheel-seg-sombra path,
+.alas-wheel-seg-luz path {
+  fill: none;
+  stroke: rgb(var(--c));
+  stroke-linejoin: round;
+}
+.alas-wheel-seg-sombra path:nth-child(1),
+.alas-wheel-seg-luz path:nth-child(1) { stroke-width: calc(var(--r) * 2.2); stroke-opacity: calc(var(--a) * 0.02); }
+.alas-wheel-seg-sombra path:nth-child(2),
+.alas-wheel-seg-luz path:nth-child(2) { stroke-width: calc(var(--r) * 1.9); stroke-opacity: calc(var(--a) * 0.02); }
+.alas-wheel-seg-sombra path:nth-child(3),
+.alas-wheel-seg-luz path:nth-child(3) { stroke-width: calc(var(--r) * 1.6); stroke-opacity: calc(var(--a) * 0.033); }
+.alas-wheel-seg-sombra path:nth-child(4),
+.alas-wheel-seg-luz path:nth-child(4) { stroke-width: calc(var(--r) * 1.3); stroke-opacity: calc(var(--a) * 0.052); }
+.alas-wheel-seg-sombra path:nth-child(5),
+.alas-wheel-seg-luz path:nth-child(5) { stroke-width: calc(var(--r) * 1); stroke-opacity: calc(var(--a) * 0.066); }
+.alas-wheel-seg-sombra path:nth-child(6),
+.alas-wheel-seg-luz path:nth-child(6) { stroke-width: calc(var(--r) * 0.75); stroke-opacity: calc(var(--a) * 0.075); }
+.alas-wheel-seg-sombra path:nth-child(7),
+.alas-wheel-seg-luz path:nth-child(7) { stroke-width: calc(var(--r) * 0.5); stroke-opacity: calc(var(--a) * 0.088); }
+.alas-wheel-seg-sombra path:nth-child(8),
+.alas-wheel-seg-luz path:nth-child(8) { stroke-width: calc(var(--r) * 0.25); stroke-opacity: calc(var(--a) * 0.096); }
 
 .alas-wheel-seg-fill { fill: url(#alas-wheel-fill); }
 
@@ -845,9 +876,9 @@ body::before {
   stroke: rgb(var(--alas-blue-rgb) / 0.22);
 }
 
-.alas-wheel-seg.is-blocked .alas-wheel-seg-art,
-.alas-wheel-seg.is-inactive .alas-wheel-seg-art {
-  filter: drop-shadow(0 8px 14px rgb(var(--alas-navy-rgb) / 0.12));
+.alas-wheel-seg.is-blocked .alas-wheel-seg-sombra,
+.alas-wheel-seg.is-inactive .alas-wheel-seg-sombra {
+  --c: var(--alas-navy-rgb); --a: 0.12; --y: 8px; --r: 14px;
 }
 
 /* Modo ordenar: borde ámbar punteado; el que se arrastra, sólido; el destino, blanco. */
