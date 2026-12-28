@@ -286,7 +286,14 @@ body::before {
 }
 
 /* ── Admin Panel — interacciones fluidas (solo transform/opacity/color) ──── */
-/* Las entradas de tarjetas y actividad las anima GSAP (admin/AdminEntrada.jsx). */
+/* Entradas del panel (admin/AdminEntrada.jsx): animaciones CSS que el navegador corre solo, sin leer
+   estilos (con GSAP eso congelaba el primer cuadro con 24 tarjetas). Cada elemento trae sus variables:
+   desde dónde viene (--ex, --ey, --es), duración (--ed), espera (--ew) y curva (--ee). */
+@keyframes admin-entra { from { opacity: 0; transform: translate(var(--ex, 0px), var(--ey, 0px)) scale(var(--es, 1)); } }
+@keyframes admin-funde { from { opacity: 0; } }
+.admin-entra { animation: admin-entra var(--ed, 0.5s) var(--ee, ease-out) var(--ew, 0s) both; }
+.admin-funde { animation: admin-funde var(--ed, 0.4s) var(--ee, ease-out) var(--ew, 0s) both; }
+@media (prefers-reduced-motion: reduce) { .admin-entra, .admin-funde { animation: none; } }
 
 /* Tarjetas de espera mientras llegan los datos: mismo tamaño que las reales. */
 .admin-espera-card,

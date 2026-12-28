@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef, useDeferredValue } from 'react'
+import { useEffect, useState, useCallback, useRef, useDeferredValue, startTransition } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import gsap from 'gsap'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -81,11 +81,14 @@ export default function AdminPanel() {
       adminApi.listLogs(8),
     ])
     const errs = [u.error, m.error, l.error].filter(Boolean)
-    if (!u.error) setUsers(u.data || [])
-    if (!m.error) setModules(m.data || [])
-    if (!l.error) setLogs(l.data || [])
-    setError(errs.length ? (errs[0].message || 'No se pudieron cargar los datos del panel') : '')
-    setLoading(false)
+    // En una transición: React arma las tarjetas de a pedacitos, sin congelar la entrada del panel.
+    startTransition(() => {
+      if (!u.error) setUsers(u.data || [])
+      if (!m.error) setModules(m.data || [])
+      if (!l.error) setLogs(l.data || [])
+      setError(errs.length ? (errs[0].message || 'No se pudieron cargar los datos del panel') : '')
+      setLoading(false)
+    })
   }, [])
 
   const loadUsers = useCallback(async () => { const { data, error: e } = await adminApi.listUsers(); if (!e) setUsers(data || []) }, [])
@@ -174,8 +177,9 @@ export default function AdminPanel() {
       <header
         className="admin-header"
         style={{
-          background: 'rgba(255, 255, 255, 0.72)',
-          backdropFilter: 'blur(14px) saturate(1.2)', WebkitBackdropFilter: 'blur(14px) saturate(1.2)',
+          // Sin desenfoque de fondo (28 dic 2026): el encabezado se mueve al entrar y al salir, y en PCs sin
+          // placa de video el desenfoque se recalculaba en cada cuadro. Sobre la foto tan lavada, casi opaco se ve igual.
+          background: 'rgba(255, 255, 255, 0.9)',
           borderBottom: `1px solid ${C.border}`,
           boxShadow: '0 6px 24px rgb(var(--alas-blue-rgb) / 0.08)',
           display: 'grid', gridTemplateColumns: 'auto 1fr auto',

@@ -44,7 +44,9 @@ function Dialog({ actions }) {
     window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('keydown', onKey)
-      if (prev instanceof HTMLElement) prev.focus()
+      // al cuadro siguiente y sin mover la página: enfocar en el mismo clic obligaba a recalcular
+      // estilos mientras arranca la salida hacia el panel o el modal que se abre
+      if (prev instanceof HTMLElement) requestAnimationFrame(() => { if (prev.isConnected) prev.focus({ preventScroll: true }) })
     }
   }, [])
 

@@ -2,45 +2,64 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
 import { vieneDelLauncher } from '../../lib/panelAdmin'
 
-// Coreografía de entrada del Panel de administración (GSAP).
+// Coreografía de entrada del Panel de administración.
 // El fondo aparece sobre el mismo celeste en el que terminó la salida del launcher.
 // Después baja el encabezado, suben las pestañas y los filtros, y entran los costados.
 // Las tarjetas entran en cascada cuando llegan los datos.
-// GSAP escribe los estilos por su cuenta: no usa WAAPI, así no aparece el hueco de
-// Framer Motion 11 que hacía parpadear el panel (ver sinWaapi).
+// Con animaciones CSS (28 dic 2026, "se traba al inicio"): GSAP lee el estilo de cada
+// elemento antes de moverlo, y justo después de dibujar 24 tarjetas eso obligaba al
+// navegador a recalcular toda la página varias veces en el mismo cuadro (~140 ms de
+// pantalla congelada en una PC común). Acá solo se escriben clases y variables: el
+// navegador anima por su cuenta, sin lecturas. Mismos movimientos y tiempos que antes.
 
 const sinMovimiento = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
-const LIMPIAR = 'opacity,visibility,transform'
+const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)' // como power3.out
+/** Hace entrar un elemento desde (x, y, escala) con una animación CSS (index.css, .admin-entra) y, al
+ *  terminar, le saca la clase y las variables: queda limpio para los hover y la salida (GSAP). */
+function entrar(el, { x = 0, y = 0, s = 1, dur = 0.5, delay = 0, fundido = false }) {
+  const st = el.style
+  st.setProperty('--ex', x + 'px'); st.setProperty('--ey', y + 'px'); st.setProperty('--es', String(s))
+  st.setProperty('--ed', dur + 's'); st.setProperty('--ew', delay + 's'); st.setProperty('--ee', EASE_OUT)
+  const cls = fundido ? 'admin-funde' : 'admin-entra'
+  el.classList.add(cls)
+  const fin = (e) => {
+    if (e.target !== el) return // también llegan las de adentro (burbujean)
+    el.removeEventListener('animationend', fin); el.removeEventListener('animationcancel', fin)
+    el.classList.remove(cls); ['--ex', '--ey', '--es', '--ed', '--ew', '--ee'].forEach((v) => st.removeProperty(v))
+  }
+  el.addEventListener('animationend', fin); el.addEventListener('animationcancel', fin)
+  return () => fin({ target: el })
+}
 
 // Entrada del armazón del panel: corre una vez, al montarse.
 export function useEntradaPanel(raizRef) {
   useLayoutEffect(() => {
     const raiz = raizRef.current
     if (!raiz || sinMovimiento()) return undefined
-    const ctx = gsap.context(() => {
-      const q = gsap.utils.selector(raiz)
-      const tl = gsap.timeline({ defaults: { ease: 'power3.out', clearProps: LIMPIAR } })
-      if (vieneDelLauncher()) {
-        // Desde la portada: el celeste y las ondas ya están en su lugar. Solo
-        // falta la foto, que aparece cuando la imagen está lista para pintarse
-        // (si no, se vería de golpe a mitad del fundido).
-        const foto = q('.admin-backdrop-photo')[0]
-        const img = foto?.querySelector('img')
-        if (foto && img) {
-          gsap.set(foto, { autoAlpha: 0 })
-          const mostrar = () => ctx.add(() => gsap.to(foto, { autoAlpha: 1, duration: 0.5, ease: 'power1.out', clearProps: LIMPIAR }))
-          ;(img.decode ? img.decode() : Promise.resolve()).then(mostrar, mostrar)
-        }
-      } else {
-        tl.fromTo(q('.admin-backdrop'), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.4, ease: 'power1.out' }, 0)
+    const q = (sel) => [...raiz.querySelectorAll(sel)]
+    const fines = []
+    let vivo = true
+    if (vieneDelLauncher()) {
+      // Desde la portada: el celeste y las ondas ya están en su lugar. Solo
+      // falta la foto, que aparece cuando la imagen está lista para pintarse
+      // (si no, se vería de golpe a mitad del fundido).
+      const foto = q('.admin-backdrop-photo')[0]
+      const img = foto?.querySelector('img')
+      if (foto && img) {
+        foto.style.opacity = '0'
+        const mostrar = () => { if (!vivo) return; foto.style.opacity = ''; fines.push(entrar(foto, { dur: 0.5, fundido: true })) }
+        ;(img.decode ? img.decode() : Promise.resolve()).then(mostrar, mostrar)
+        fines.push(() => { foto.style.opacity = '' })
       }
-      tl.fromTo(q('.admin-header'), { autoAlpha: 0, y: -14 }, { autoAlpha: 1, y: 0, duration: 0.55 }, 0.04)
-        .fromTo(q('[data-entra="arriba"]'), { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.55, stagger: 0.07 }, 0.1)
-        .fromTo(q('[data-entra="lado"]'), { autoAlpha: 0, x: 20 }, { autoAlpha: 1, x: 0, duration: 0.6, stagger: 0.08 }, 0.16)
-    }, raiz)
-    return () => ctx.revert()
+    } else {
+      q('.admin-backdrop').forEach((el) => fines.push(entrar(el, { dur: 0.4, fundido: true })))
+    }
+    q('.admin-header').forEach((el) => fines.push(entrar(el, { y: -14, dur: 0.55, delay: 0.04 })))
+    q('[data-entra="arriba"]').forEach((el, i) => fines.push(entrar(el, { y: 14, dur: 0.55, delay: 0.1 + i * 0.07 })))
+    q('[data-entra="lado"]').forEach((el, i) => fines.push(entrar(el, { x: 20, dur: 0.6, delay: 0.16 + i * 0.08 })))
+    return () => { vivo = false; fines.forEach((f) => f()) }
   }, [raizRef])
 }
 
@@ -72,18 +91,14 @@ export function useCascada(raizRef) {
       const g = GRUPOS[grupo] || GRUPOS.usuarios
       const primera = !gruposVistos.current.has(grupo)
       gruposVistos.current.add(grupo)
-      gsap.fromTo(els,
-        { autoAlpha: 0, x: g.x, y: primera ? g.y : g.y * 0.6, scale: primera ? g.scale : 1 },
-        {
-          autoAlpha: 1, x: 0, y: 0, scale: 1,
-          duration: primera ? 0.5 : 0.32,
-          ease: 'power3.out',
-          // Si los datos tardaron, no se suma espera: entran apenas llegan.
-          delay: primera ? Math.max(0, g.delay - (performance.now() - montado.current) / 1000) : 0,
-          stagger: primera ? { amount: Math.min(0.45, els.length * 0.04) } : (i) => Math.min(i, 6) * 0.035,
-          overwrite: 'auto',
-          clearProps: LIMPIAR,
-        })
+      // Si los datos tardaron, no se suma espera: entran apenas llegan.
+      const base = primera ? Math.max(0, g.delay - (performance.now() - montado.current) / 1000) : 0
+      const paso = primera ? (els.length > 1 ? Math.min(0.45, els.length * 0.04) / (els.length - 1) : 0) : 0.035
+      els.forEach((el, i) => entrar(el, {
+        x: g.x, y: primera ? g.y : g.y * 0.6, s: primera ? g.scale : 1,
+        dur: primera ? 0.5 : 0.32,
+        delay: base + (primera ? i : Math.min(i, 6)) * paso,
+      }))
     })
   })
 }

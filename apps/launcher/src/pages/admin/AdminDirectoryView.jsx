@@ -175,7 +175,9 @@ export default function AdminDirectoryView({
                         const busy = busyIds.has(u.id)
                         const isSelf = u.id === currentUserId
                         return (
-                          <div key={u.id} data-cascada="usuarios" style={{ height: '100%' }}>
+                          // Fuera de la pantalla el navegador no calcula estilos ni ubicación de la tarjeta hasta que se acerca
+                          // (content-visibility): al entrar al panel solo se arman las que se ven (28 dic 2026, "se traba al inicio").
+                          <div key={u.id} data-cascada="usuarios" style={{ height: '100%', contentVisibility: 'auto', containIntrinsicSize: 'auto 176px' }}>
                             <Card className="admin-user-card" style={{ position: 'relative', overflow: 'hidden', opacity: busy ? 0.55 : 1, height: '100%', display: 'flex', flexDirection: 'column' }}>
                               <div style={{ padding: '16px 16px 12px', display: 'flex', alignItems: 'center', gap: 12 }}>
                                 <div className="admin-avatar">
