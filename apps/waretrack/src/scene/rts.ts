@@ -26,12 +26,21 @@ export function zoomAbout(cam: THREE.Vector3, target: THREE.Vector3, A: { x: num
 /** Nitidez en reposo y al mover el mapa (23 dic 2026, pedido del usuario: "se ve todo borroso"): un píxel del lienzo por cada
  *  píxel real de la pantalla, también con el zoom del navegador en 110 % o 125 %, hasta 2,1 millones de píxeles. */
 export const sharpDpr = (w: number, h: number, screen: number) => Math.max(1, Math.min(screen, 2, Math.sqrt(2.1e6 / Math.max(1, w * h))));
-/** Resolución en los vuelos largos de cámara (entrar o salir de un almacén): nunca menos del 85 %. Si en un vuelo se pierde más del 8 % de los cuadros, el siguiente usa menos. */
-export const motion = { px: 1.1e6, n: 0, bad: 0 };
-export const moveDpr = (w: number, h: number) => Math.max(0.85, Math.min(1, Math.sqrt(motion.px / Math.max(1, w * h))));
+/** Resolución en los vuelos largos de cámara (entrar o salir de un almacén): nunca menos del 85 %. Arranca completa, también al pasear (pedido del
+ *  usuario, 23 dic 2026); si en un movimiento se pierde más del 4 % de los cuadros, el siguiente usa menos. */
+export const motion = { px: 2.1e6, n: 0, bad: 0, /** es un vuelo o la entrada: ahí se cruzan la carga y la apertura de paneles, no sirve para juzgar a la placa */ fly: false };
+/** En ventanas de más de 1080p el piso es la misma cantidad de píxeles que el 85 % de 1080p (1,5 millones): un monitor grande con una placa
+ *  modesta pedía el doble de trabajo y no llegaba a 60 (28 dic 2026). Si a la placa le sobra, moveScale dibuja completo igual. */
+export const moveDpr = (w: number, h: number) => Math.max(Math.min(0.85, Math.sqrt(1.5e6 / Math.max(1, w * h))), Math.min(1, Math.sqrt((motion.fly ? Math.min(FLY_PX, motion.px) : motion.px) / Math.max(1, w * h))));
+/** Vuelos largos: llevan desenfoque de movimiento, la diferencia no se ve. */ const FLY_PX = 1.3e6;
+/** Lo que tarda la placa por cuadro con la cámara en movimiento (ms, ver useGpuTime). Infinity: todavía no se sabe. */
+export const moveGpu = { ms: Infinity, full: false };
+/** Escala con que se dibuja el cuadro en movimiento: completa si a la placa le sobra, si no la de moveDpr. Con margen para no oscilar. `full`
+ *  también decide el suavizado: SMAA si sobra, una sola pasada si no (LastPass). */
+export function moveScale(w: number, h: number) { const k = moveDpr(w, h); moveGpu.full = moveGpu.full ? moveGpu.ms < 13 : moveGpu.ms < 8.5; return moveGpu.full ? 1 : k; }
 /** un cuadro en movimiento (dt en segundos); los primeros no cuentan: ahí se rearman los búferes */
 export function motionFrame(dt: number) { if (++motion.n > 4 && dt > 0.021) motion.bad++; }
-export function motionEnd() { const n = motion.n - 4; if (n >= 24 && motion.bad / n > 0.08) motion.px = Math.max(0.9e6, motion.px * 0.85); motion.n = motion.bad = 0; }
+export function motionEnd() { const n = motion.n - 4; if (!motion.fly && n >= 24 && motion.bad / n > 0.04) motion.px = Math.max(0.9e6, motion.px * 0.72); motion.n = motion.bad = 0; motion.fly = false; }
 export function backInside(t: { x: number; z: number }, b: { x0: number; x1: number; z0: number; z1: number }) {
   return { x: t.x < b.x0 ? b.x0 - t.x : t.x > b.x1 ? b.x1 - t.x : 0, z: t.z < b.z0 ? b.z0 - t.z : t.z > b.z1 ? b.z1 - t.z : 0 };
 }

@@ -79,13 +79,13 @@ export function SiteScoreboard({ onPick, active }: { onPick?: (s: ErpSite) => vo
   const { erp, rotSnap, info } = useOverview(); if (!erp) return null;
   const matSum = SITES.reduce((a, s) => a + (info[s].sum?.materials ?? 0), 0), sales = salesOf(info), days = rotSnap?.days ?? 0;
   const exc = SITES.reduce((a, s) => a + (info[s].rs?.excessValue ?? 0), 0), q = SITES.reduce((a, s) => a + (info[s].rs?.by.QUIEBRE ?? 0), 0);
-  const th = 'px-3 py-2.5 text-right text-[10px] font-bold uppercase tracking-[0.12em] text-brand-700/75';
+  const th = 'px-3 py-2.5 text-right text-caption font-bold uppercase tracking-[.04em] text-brand-700';
   const cell = (s: ErpSite | null) => { const i = s ? info[s] : null; const rs = i?.rs; const sh = rotShares(rs ?? null);
     const m = s ? i?.sum?.materials ?? 0 : matSum, sv = s ? rs?.sales ?? 0 : sales, ex = s ? rs?.excessValue ?? 0 : exc, ag = s ? rs?.by.QUIEBRE ?? 0 : q, d = eqDays(ex, sv, days);
     return <>
-      <td className="px-3 py-2 text-right tabular-nums"><span className="font-semibold text-brand-800">{n0(m)}</span> <span className="text-[10.5px] text-ink-400">{pct(m, matSum)}</span></td>
+      <td className="px-3 py-2 text-right tabular-nums"><span className="font-semibold text-brand-800">{n0(m)}</span> <span className="text-caption text-ink-400">{pct(m, matSum)}</span></td>
       {rotSnap && <>
-        <td className="px-3 py-2 text-right tabular-nums">{sv ? <><span className="font-semibold text-brand-800">{n0(sv)}</span> <span className="text-[10.5px] text-ink-400">{pct(sv, sales)}</span></> : <span className="text-ink-400">sin ventas</span>}</td>
+        <td className="px-3 py-2 text-right tabular-nums">{sv ? <><span className="font-semibold text-brand-800">{n0(sv)}</span> <span className="text-caption text-ink-400">{pct(sv, sales)}</span></> : <span className="text-ink-400">sin ventas</span>}</td>
         <td className="px-3 py-2 text-right tabular-nums text-brand-800">{s ? (sh ? pct(sh.rotan * sh.t, sh.t) : '—') : '—'}</td>
         <td className="px-3 py-2 text-right tabular-nums text-brand-800">{s ? (sh ? pct(sh.sinVentas * sh.t, sh.t) : '—') : '—'}</td>
         <td className={`px-3 py-2 text-right font-semibold tabular-nums ${ag ? 'text-red-600' : 'text-brand-800'}`}>{n0(ag)}</td>
@@ -94,9 +94,9 @@ export function SiteScoreboard({ onPick, active }: { onPick?: (s: ErpSite) => vo
       </>}
     </>; };
   return <div data-anim className="overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-ink-200/80">
-    <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-[12px]">
+    <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-meta">
       <thead className="bg-brand-50"><tr>
-        <th className="px-4 py-2.5 text-left text-[10px] font-bold uppercase tracking-[0.12em] text-brand-700/75">Almacén</th>
+        <th className="px-4 py-2.5 text-left text-caption font-bold uppercase tracking-[.04em] text-brand-700">Almacén</th>
         <th className={th} title="Materiales distintos con stock">Materiales</th>
         {rotSnap && <>
           <th className={th} title={`Ventas netas del ${rotSnap.period} a precio de venta (Gs)`}>Ventas Gs</th>
@@ -110,7 +110,7 @@ export function SiteScoreboard({ onPick, active }: { onPick?: (s: ErpSite) => vo
       <tbody className="divide-y divide-ink-100">
         {SITES.map(s => <tr key={s} onClick={onPick ? () => onPick(s) : undefined} className={`${onPick ? 'cursor-pointer' : ''} transition-colors hover:bg-brand-50/50 ${active === s ? 'bg-brand-50/70' : ''}`}>
           <td className="px-4 py-2"><span className="flex items-center gap-1.5 font-semibold text-brand-800">{SITE_LABEL[s]}{onPick && <ArrowRight size={12} className="text-brand-600/40" />}</span></td>{cell(s)}</tr>)}
-        <tr className="bg-ink-50/60"><td className="px-4 py-2 text-[10.5px] font-bold uppercase tracking-[0.12em] text-ink-500">Total</td>{cell(null)}</tr>
+        <tr className="bg-ink-50/60"><td className="px-4 py-2 text-caption font-bold uppercase tracking-[.04em] text-ink-500">Total</td>{cell(null)}</tr>
       </tbody>
     </table></div>
   </div>;
@@ -119,9 +119,9 @@ export function SiteScoreboard({ onPick, active }: { onPick?: (s: ErpSite) => vo
 /** "Mayor sobrestock": lista corta reutilizable. */
 export function TopExcessList({ rows, label }: { rows: ReturnType<typeof topExcess>; label: (code: string) => string }) {
   return <div className="divide-y divide-ink-100 rounded-xl ring-1 ring-ink-200/80">{rows.map(x => <div key={x.code + x.material} className="flex items-center gap-2 px-3 py-1.5">
-    <div className="min-w-0 flex-1"><div className="truncate text-[11.5px] font-semibold text-brand-800" title={`${x.material} · ${x.description}`}>{x.description}</div>
-      <div className="truncate text-[10px] text-ink-400">{label(x.code)} · stock para {coverageWords(x.coverage)}</div></div>
-    <span className="shrink-0 text-[11px] font-semibold tabular-nums text-amber-700">{gs(x.excessValue)}</span>
+    <div className="min-w-0 flex-1"><div className="truncate text-meta font-semibold text-brand-800" title={`${x.material} · ${x.description}`}>{x.description}</div>
+      <div className="truncate text-caption text-ink-400">{label(x.code)} · stock para {coverageWords(x.coverage)}</div></div>
+    <span className="shrink-0 text-caption font-semibold tabular-nums text-amber-700">{gs(x.excessValue)}</span>
   </div>)}</div>;
 }
 

@@ -22,7 +22,7 @@ export function RotBar({ by, className = '', legend = true }: { by: Record<Rot, 
         className={`h-full min-w-[3px] rounded-full ${ringed(p.k) ? 'ring-1 ring-inset ring-ink-300/70' : ''}`} style={{ width: `${pct(p.v)}%`, background: ROT_COLOR[p.k] }} />)}
     </div>
     {legend && <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
-      {parts.map(p => <span key={p.k} title={ROT_HINT[p.k]} className="flex items-center gap-1.5 text-[11.5px] text-ink-500">
+      {parts.map(p => <span key={p.k} title={ROT_HINT[p.k]} className="flex items-center gap-1.5 text-meta text-ink-500">
         <span className={`h-2 w-2 shrink-0 rounded-full ${ringed(p.k) ? 'ring-1 ring-inset ring-ink-300' : ''}`} style={{ background: ROT_COLOR[p.k] }} />
         <span className="min-w-0 flex-1 truncate">{ROT_LABEL[p.k]}</span><b className="tabular-nums text-ink-800">{n0(p.v)}</b></span>)}
     </div>}
@@ -31,7 +31,7 @@ export function RotBar({ by, className = '', legend = true }: { by: Record<Rot, 
 
 /** Leyenda única de la barra de rotación (para varias barras sin leyenda propia). */
 export function RotLegend({ className = '' }: { className?: string }) {
-  return <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink-500 ${className}`}>
+  return <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink-500 ${className}`}>
     {BAR_ROTS.map(k => <span key={k} title={ROT_HINT[k]} className="flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full ${ringed(k) ? 'ring-1 ring-inset ring-ink-300' : ''}`} style={{ background: ROT_COLOR[k] }} />{ROT_LABEL[k]}</span>)}
   </div>;
 }
@@ -39,8 +39,8 @@ export function RotLegend({ className = '' }: { className?: string }) {
 /** Chip de rotación para tablas: punto de color + texto (el color nunca va solo). */
 export function RotChip({ rot }: { rot: Rot | undefined }) {
   if (!rot) return <span className="text-ink-300">—</span>;
-  if (rot === 'QUIEBRE') return <span title={ROT_HINT[rot]} className="inline-flex items-center gap-1.5 whitespace-nowrap text-[12px] font-semibold text-red-600"><AlertTriangle size={12} />Sin stock</span>;
+  if (rot === 'QUIEBRE') return <span title={ROT_HINT[rot]} className="inline-flex items-center gap-1.5 whitespace-nowrap text-meta font-semibold text-red-600"><AlertTriangle size={12} />Sin stock</span>;
   // minimalista: punto de color + texto en tinta, sin caja (11 dic 2026)
-  return <span title={ROT_HINT[rot]} className={`inline-flex items-center gap-2 whitespace-nowrap text-[12px] font-semibold ${ringed(rot) ? 'text-ink-400' : 'text-ink-700'}`}>
+  return <span title={ROT_HINT[rot]} className={`inline-flex items-center gap-2 whitespace-nowrap text-meta font-semibold ${ringed(rot) ? 'text-ink-400' : 'text-ink-700'}`}>
     <span className="h-[7px] w-[7px] shrink-0 rounded-full" style={{ background: ROT_COLOR[rot] }} />{ROT_LABEL[rot]}</span>;
 }

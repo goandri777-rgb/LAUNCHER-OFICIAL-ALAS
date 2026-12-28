@@ -3,7 +3,7 @@
  * las partes que se mueven solas (carro de horquillas, carga, selección) quedan fuera de la fusión. */
 import { useFrame, useThree } from '@react-three/fiber';
 import { CrispHtml } from './crisp';
-import { useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three-stdlib';
 import { WheelAnchor, type Part } from './wheels';
@@ -448,7 +448,7 @@ export function SelectBox({ size, center = [0, size[1] / 2, 0], label }: { size:
     }
     return out;
   }, [w, h, d, L]);
-  const plate = useMemo(() => new THREE.MeshBasicMaterial({ color: '#2F6BE6', transparent: true, opacity: 0.15, depthWrite: false }), []);
+  const plate = useMemo(() => new THREE.MeshBasicMaterial({ color: '#2F6BE6', transparent: true, opacity: 0.15, depthWrite: false }), []); useEffect(() => () => plate.dispose(), [plate]);
   const fade = useRef({ k: reduced() ? 1 : 0 });
   useFrame(({ clock }) => { plate.opacity = (0.12 + (Math.sin(clock.elapsedTime * 3) + 1) * 0.06) * fade.current.k; });
   // "enganche": los corchetes llegan desde afuera y se cierran sobre el objeto con un leve rebote

@@ -2,8 +2,39 @@
 @tailwind components;
 @tailwind utilities;
 
-html, body, #root { height: 100%; }
-body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; color: #0F172A; }
+/* ───────── Tokens (28 dic 2026) ─────────
+ * Única fuente de superficies, texto, líneas, sombras, radios, tiempos y foco; tailwind.config.js los toma de acá.
+ * La escala de azules (brand) e ink sigue en tailwind.config.js porque se usa con transparencia (brand-50/50). */
+:root {
+  --brand: #0D5B83; --brand-soft: #EBF4F8;
+  --surface: #FFFFFF; --surface-2: #F8FAFC; --surface-tint: #F2F7FA; --page-1: #EEF2F9; --page-2: #E6EBF4;
+  --text-1: #132437; --text-2: #34495E; --text-3: #5B6B7C; /* text-3: 5,5:1 sobre blanco y 4,6:1 sobre el fondo de página */
+  --line: #E2E8F0; --line-strong: #CBD5E1;
+  --e1: 0 1px 2px rgba(19,36,55,.06), 0 4px 14px -4px rgba(19,36,55,.08);
+  --e2: 0 1px 2px rgba(19,36,55,.08), 0 10px 26px -10px rgba(19,36,55,.24);
+  --e3: 0 2px 6px rgba(19,36,55,.08), 0 24px 52px -16px rgba(19,36,55,.32);
+  --r1: 8px; --r2: 12px; --r3: 16px;
+  --t1: 120ms; --t2: 220ms; --t3: 420ms; --ease: cubic-bezier(.16,1,.3,1);
+  --focus: #17729E;
+  --bar-btn: 40px; /* botones de la barra del mapa */
+}
+/* ventana baja, o ancho justo con las dos columnas puestas (1280-1359): botones de 36 px para que la barra quede en una fila */
+@media (max-height: 719px), (min-width: 1280px) and (max-width: 1359px) { :root { --bar-btn: 36px; } }
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; color: var(--text-1); }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+}
+@layer components {
+  /* superficie única de lo que flota sobre el mapa. Opaca y SIN backdrop-blur ni filtros: sobre un canvas que se redibuja
+     cada cuadro cuestan FPS. El borde es una sombra de 1 px: no cambia las medidas que lee el ResizeObserver */
+  .wt-panel { background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--e2); }
+}
+/* paneles del mapa que se ocultan: al terminar el fundido quedan con visibility:hidden, fuera del Tab y del lector de pantalla.
+   Visible = heredar (no "visible"): con el mapa oculto por GSAP, un hijo "visible" se vería igual */
+.wt-ver { transition: opacity var(--t2) linear, visibility var(--t2) linear; }
+.wt-ver[data-oculto="true"] { opacity: 0; visibility: hidden; }
 .tabular-nums { font-variant-numeric: tabular-nums; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 99px; border: 2px solid transparent; background-clip: content-box; }
@@ -51,7 +82,7 @@ body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antial
 @media (prefers-reduced-motion: reduce) { .wt-tag-card, .wt-tag-ico { transition: none; } }
 /* tooltip de toda la app (Tooltips.tsx) y tecla */
 .wt-tip { background: #0A2F43; box-shadow: 0 10px 24px -10px rgba(6,32,46,.6); }
-.wt-kbd { font-family: inherit; font-size: 10.5px; font-weight: 500; line-height: 1; color: rgba(255,255,255,.55); }
+.wt-kbd { font-family: inherit; font-size: 11px; font-weight: 500; line-height: 1; color: rgba(255,255,255,.6); }
 
 /* Tareas del almacén (TareasPanel, 23 dic 2026): columnas de la semana que entran desde el lado al que se avanza
    (--dx), tarjetas en cascada (--d) y cambio suave de vista (Tareas / Stock, anotaciones del día). Solo opacidad y
@@ -82,4 +113,16 @@ body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antial
 .wt-range::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: #fff; border: 2px solid #0D5B83; box-shadow: 0 2px 6px rgba(13,91,131,.3); transition: scale .15s; }
 .wt-range::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 2px solid #0D5B83; box-shadow: 0 2px 6px rgba(13,91,131,.3); }
 .wt-range:active::-webkit-slider-thumb { scale: 1.2; }
-.wt-range:focus-visible { outline: 2px solid #73B1CF; outline-offset: 2px; border-radius: 8px; }
+.wt-range:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 8px; }
+
+/* Popover (calidad gráfica): entra desde la esquina del botón. En CSS y no con GSAP: autoAlpha lo dejaría oculto al darle el foco */
+.wt-pop { transform-origin: 100% 0; animation: wt-pop var(--t2) var(--ease) both; }
+@keyframes wt-pop { from { opacity: 0; transform: translate3d(0, -6px, 0) scale(.98); } }
+/* Espera de una sección que se carga por primera vez: aparece solo si tarda */
+.wt-espera { animation: wt-espera var(--t2) linear 160ms both; }
+@keyframes wt-espera { from { opacity: 0; } }
+
+/* Menos movimiento: todo llega a su estado final sin recorrido. Solo dentro de la aplicación (la pantalla de carga tiene su regla) */
+@media (prefers-reduced-motion: reduce) {
+  #root *, #root *::before, #root *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; scroll-behavior: auto !important; }
+}

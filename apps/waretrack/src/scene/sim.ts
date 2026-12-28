@@ -19,6 +19,7 @@
  * Con el registro de camiones (ds.visits) no se simula nada: la agenda sale de lo registrado (live.ts). En modo REAL sin
  * registro, el camión se muestra quieto en su muelle. */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { freeze, frozen, onFreeze } from './freeze';
 import { TRANSIT } from '../domain/calc';
 import { cycleOf, doneAt as doneOf, PALLETS, type DockCycle } from './dockops';
 import type { Dataset, Transfer, Truck, Warehouse } from '../domain/types';
@@ -83,15 +84,14 @@ export function simHold(key: string, on: boolean) {
   else if (!has && had && C.auto) { C.auto = false; C.anchor = clock(); C.playing = true; emit(); }
 }
 /** Tabla a pantalla casi completa sobre el mapa (12 dic 2026, pedido "60 FPS estables en todos los apartados"): con la
- *  escena tapada no tiene sentido dibujarla. A los `after` ms de abrirse (ya pasaron la entrada, el vuelo de cámara y el
- *  cambio de detalle) la simulación se pausa sola: sin animación el lienzo dibuja solo a pedido y el 3D queda como imagen
- *  fija detrás del velo. La función devuelta la suelta (llamarla apenas empieza la salida); al desmontar se suelta sola.
+ *  escena tapada no tiene sentido dibujarla. Cuando la tabla empieza a entrar (sheetIn → freeze; a más tardar a los `after` ms) el
+ *  lienzo queda como imagen fija detrás del velo y el reloj de la simulación se detiene: al volver, nada salta de lugar. La función devuelta la suelta (llamarla cuando la tabla ya se fue: el 3D arranca con la pantalla libre); al desmontar se suelta sola.
  *  Medido en una GT 710: con la tabla de Central abierta, 20-44 FPS → 60. */
 let coverN = 0;
-export function useSceneCover(after = 2000) {
+export function useSceneCover(after = 1300) {
   const key = useMemo(() => 'cover' + ++coverN, []); const done = useRef(false);
-  useEffect(() => { const t = setTimeout(() => { if (!done.current) simHold(key, true); }, after); return () => { clearTimeout(t); simHold(key, false); }; }, [key, after]);
-  return useCallback(() => { done.current = true; simHold(key, false); }, [key]);
+  useEffect(() => { const hold = () => { if (!done.current && frozen()) simHold(key, true); }; const off = onFreeze(hold), t = setTimeout(() => { if (!done.current) freeze(true); }, after); hold(); return () => { off(); clearTimeout(t); simHold(key, false); freeze(false); }; }, [key, after]);
+  return useCallback(() => { done.current = true; simHold(key, false); freeze(false); }, [key]);
 }
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => simHidden(document.hidden));
 /* ───────── Noche: los depósitos descansan (pedido del usuario, 9 dic 2026) ─────────

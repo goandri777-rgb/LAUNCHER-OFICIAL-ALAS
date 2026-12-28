@@ -9,6 +9,7 @@ import { EffectComposerContext } from '@react-three/postprocessing';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Effect, EffectAttribute, EffectPass } from 'postprocessing';
 import * as THREE from 'three';
+import { still } from './still';
 
 const SAMPLES = 6; // muestras a lo largo del trazo; 6 equilibra suavidad y costo en la GT 710
 
@@ -69,7 +70,7 @@ export function MotionBlurPass({ strength = 0.6, when }: { strength?: number; /*
     s.prev.copy(s.cur); s.t = now; s.has = true;
     // quieta, el pase entero se saltea (23 dic 2026): aunque el shader saliera en la primera línea, copiar la pantalla
     // costaba ~1,5 ms por cuadro. El pase anterior (suavizado y color) va entonces directo a la pantalla.
-    s.idle = moved ? 0 : s.idle + 1; const on = s.idle < 3; const i = composer.passes.indexOf(pass);
+    s.idle = moved ? 0 : s.idle + 1; const on = s.idle < 3; const i = composer.passes.indexOf(pass); still.blur = i > 0 && on;
     if (i > 0 && pass.enabled !== on) { pass.enabled = on; pass.renderToScreen = on; composer.passes[i - 1].renderToScreen = !on; }
   });
   useEffect(() => () => pass.dispose(), [pass]);

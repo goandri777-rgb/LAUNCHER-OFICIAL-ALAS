@@ -10,7 +10,7 @@
  *    Lo que se anima por su cuenta (portones, horquillas, selección) se marca con userData.noMerge
  *    o tiene su propio <Batch> interno.
  *  Si el contenido cambia (otra cantidad de muelles, interior/exterior, puertas del camión), se vuelve a fusionar. */
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { unitTex } from './textures';
@@ -93,6 +93,12 @@ export function setCheap(v: boolean) {
 }
 /** Para materiales que no pasan por <Batch> (instancias): true en calidad baja. */
 export const useCheap = () => useSyncExternalStore(f => { cheapSubs.add(f); return () => cheapSubs.delete(f); }, () => cheap);
+const BOX = new THREE.Box3();
+/** Hasta este alto (m) una pieza grande es piso: calles, veredas, patios, marcas. */
+const FLOOR_TOP = 0.6;
+type Sorted = { groupOrder: number; renderOrder: number; z: number; id: number; object: THREE.Object3D };
+/** Orden de lo opaco: primero lo cercano, el piso al final. three ordena por material, que ahorra cambios de estado pero pinta de más. */
+export const byDepth = (a: Sorted, b: Sorted) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || (a.object.userData.low ? 1 : 0) - (b.object.userData.low ? 1 : 0) || a.z - b.z || a.id - b.id;
 const rel = new THREE.Matrix4(); const inv = new THREE.Matrix4();
 
 function collect(o: THREE.Object3D, root: THREE.Object3D, out: THREE.Mesh[]) {
@@ -127,14 +133,17 @@ function rebuild(root: THREE.Group, st: BState) {
   st.sig = sig;
   // Los materiales estándar se agrupan por textura/rugosidad/metal/emisión (no por color): el color pasa a los
   // vértices. Así un camión entero queda en ~5 llamadas de dibujo en lugar de una por color.
-  const groups = new Map<string, { mat: THREE.Material; lam: THREE.Material | null; cast: boolean; recv: boolean; order: number; geos: THREE.BufferGeometry[]; src: THREE.Mesh[] }>();
-  meshes.forEach((m, i) => {
+  const groups = new Map<string, { mat: THREE.Material; lam: THREE.Material | null; cast: boolean; recv: boolean; order: number; low: boolean; geos: THREE.BufferGeometry[]; src: THREE.Mesh[] }>();
+  // de lo más alto a lo más bajo: la cámara siempre mira desde arriba, así la placa descarta el piso que queda tapado en vez de pintarlo y
+  // taparlo después. El piso grande va en su propia malla, que se dibuja al final (ver byDepth). 28 dic 2026: en una GT 710 el límite son los píxeles
+  const tops = meshes.map((m, i) => { const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox(); const b = BOX.copy(g.boundingBox!).applyMatrix4(rels[i]); return { y: b.max.y, big: Math.max(b.max.x - b.min.x, b.max.z - b.min.z) > 6 }; });
+  meshes.map((_, i) => i).sort((a, b) => tops[b].y - tops[a].y || a - b).forEach(i => { const m = meshes[i];
     const r = rels[i]; if (r.determinant() <= 0) return; // espejados: se dejan como están
     const src = m.material as THREE.Material; const std = (src as THREE.MeshStandardMaterial).isMeshStandardMaterial ? src as THREE.MeshStandardMaterial : null;
     // textura de una familia que se repite: la repetición pasa a las UV y se comparte la textura de repetición 1
     const fam = std?.map?.userData.fam as string | undefined, tex = fam && std!.map!.wrapS === THREE.RepeatWrapping ? unitTex(fam) : null;
-    const mk = std ? vcKey(std, tex) : src.uuid; const k = `${mk}|${m.renderOrder}`;
-    let g = groups.get(k); if (!g) { g = { mat: std ? vcMat(std, mk, tex) : src, lam: std ? vcLam(std, mk, tex) : null, cast: false, recv: true, order: m.renderOrder, geos: [], src: [] }; groups.set(k, g); }
+    const mk = std ? vcKey(std, tex) : src.uuid; const low = tops[i].big && tops[i].y < FLOOR_TOP, k = `${mk}|${m.renderOrder}${low ? '|piso' : ''}`;
+    let g = groups.get(k); if (!g) { g = { mat: std ? vcMat(std, mk, tex) : src, lam: std ? vcLam(std, mk, tex) : null, cast: false, recv: true, order: m.renderOrder, low, geos: [], src: [] }; groups.set(k, g); }
     if (m.castShadow) g.cast = true; if (!m.receiveShadow && !std) g.recv = false;
     // copia directa: clone() de three hace new this.constructor() y vuelve a generar la caja (o la caja redondeada) entera
     // antes de copiarla; era la mayor parte del tirón al cambiar de vista (12 dic 2026)
@@ -152,7 +161,7 @@ function rebuild(root: THREE.Group, st: BState) {
     if (!merged) continue;
     const mesh = new THREE.Mesh(merged, cheap && g.lam ? g.lam : g.mat); if (g.lam) { mesh.userData.std = g.mat; mesh.userData.lam = g.lam; live.add(mesh); }
     mesh.castShadow = g.cast; mesh.receiveShadow = g.recv; mesh.renderOrder = g.order;
-    mesh.userData.merged = true; mesh.raycast = () => {}; mesh.matrixAutoUpdate = false; mesh.updateMatrix();
+    mesh.userData.merged = true; mesh.userData.low = g.low; mesh.raycast = () => {}; mesh.matrixAutoUpdate = false; mesh.updateMatrix();
     root.add(mesh); st.merged.push(mesh);
     for (const s of g.src) { s.visible = false; s.userData.batched = true; st.hidden.push(s); }
   }
@@ -177,7 +186,9 @@ function clear(root: THREE.Group, st: BState) {
 export function Batch({ children, position, rotation }: { children: ReactNode; position?: [number, number, number]; rotation?: [number, number, number] }) {
   const ref = useRef<THREE.Group>(null); const st = useRef<BState>({ sig: '', merged: [], hidden: [], cache: new Map() });
   useLayoutEffect(() => { if (ref.current) rebuild(ref.current, st.current); });
-  useEffect(() => () => { if (ref.current) clear(ref.current, st.current); }, []);
+  // el grupo se guarda al montar: en la limpieza React ya puso ref.current en null, clear() no corría y la geometría fusionada
+  // (hasta decenas de MB) quedaba para siempre en la placa y en `live`
+  useLayoutEffect(() => { const root = ref.current!, s = st.current; return () => clear(root, s); }, []);
   return <group ref={ref} position={position} rotation={rotation} userData={{ batchRoot: true }}>{children}</group>;
 }
 /** Grupo que <Batch> no debe fusionar (se anima por su cuenta). */

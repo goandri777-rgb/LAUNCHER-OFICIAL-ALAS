@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { demoDataset } from '../domain/seed';
 import { mergeRects, type Rect } from './movers';
-import { along, backInside, carry, damp, flightAt, flightDur, glide, mapKey, motion, onFlight, motionEnd, motionFrame, moveDpr, rts, sharpDpr, zoomAbout } from './rts';
+import { along, backInside, carry, damp, flightAt, flightDur, glide, mapKey, motion, onFlight, motionEnd, motionFrame, moveDpr, moveGpu, moveScale, rts, sharpDpr, zoomAbout } from './rts';
 import { routeAhead, truckDrive, truckSim } from './sim';
 import { AXLE } from './yard';
 
@@ -56,10 +56,19 @@ describe('cámara de estrategia', () => {
   it('baja la resolución del próximo movimiento solo si se perdieron cuadros, con un piso', () => {
     const px = motion.px, play = (n: number, bad: number) => { for (let i = 0; i < n; i++) motionFrame(i >= n - bad ? 0.033 : 0.0167); motionEnd(); };
     try {
-      expect(moveDpr(800, 600)).toBe(1); expect(moveDpr(1920, 1080)).toBe(0.85); // nunca menos del 85 %: por debajo se ve borroso (23 dic 2026)
+      expect(moveDpr(800, 600)).toBe(1); expect(moveDpr(1920, 1080)).toBe(1); // al pasear no baja la nitidez (pedido del usuario, 23 dic 2026)
       play(80, 3); expect(motion.px).toBe(px); play(10, 10); expect(motion.px).toBe(px); // pocos tropiezos o un movimiento cortísimo: igual
-      play(80, 20); expect(motion.px).toBeCloseTo(px * 0.85, 3); for (let i = 0; i < 20; i++) play(80, 40); expect(motion.px).toBe(0.9e6); expect(moveDpr(1920, 1080)).toBe(0.85);
+      play(80, 20); expect(motion.px).toBeCloseTo(px * 0.72, 3); for (let i = 0; i < 20; i++) play(80, 40); expect(motion.px).toBe(0.9e6); expect(moveDpr(1920, 1080)).toBe(0.85); // y con cuadros perdidos, nunca menos del 85 %
+      motion.px = px; motion.fly = true; expect(moveDpr(1920, 950)).toBe(0.85); play(80, 40); expect(motion.px).toBe(px); expect(moveDpr(1920, 950)).toBe(1); play(80, 40); expect(motion.px).toBeLessThan(px); // un vuelo no cuenta; el movimiento siguiente, sí
     } finally { motion.px = px; }
+  });
+  it('en movimiento: completo si a la placa le sobra, y sin saltar de una escala a otra', () => {
+    const { ms, full } = moveGpu, px = motion.px; try { motion.px = 0.9e6; // equipo que ya perdió cuadros
+      moveGpu.ms = Infinity; moveGpu.full = false; expect(moveScale(1920, 950)).toBe(0.85); // todavía no se sabe: la liviana
+      moveGpu.ms = 12; expect(moveScale(1920, 950)).toBe(0.85); moveGpu.ms = 6; expect(moveScale(1920, 950)).toBe(1);
+      moveGpu.ms = 10; expect(moveScale(1920, 950)).toBe(1); moveGpu.ms = 14; expect(moveScale(1920, 950)).toBe(0.85); // con margen entre subir y bajar
+      const k = moveScale(2560, 1440); expect(2560 * 1440 * k * k).toBeCloseTo(1.5e6, -2); // monitor grande: nunca más píxeles que en 1080p
+    } finally { moveGpu.ms = ms; moveGpu.full = full; motion.px = px; }
   });
   it('el lienzo usa los píxeles reales de la pantalla, también con zoom del navegador', () => {
     expect(sharpDpr(1920, 950, 1)).toBe(1); expect(sharpDpr(1536, 760, 1.25)).toBe(1.25); expect(sharpDpr(2133, 1055, 0.9)).toBe(1); // 100 %, 125 % y 90 %

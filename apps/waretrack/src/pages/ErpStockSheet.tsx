@@ -86,8 +86,8 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy, tarea
   useEffect(() => {
     const v = veil.current, c = card.current; if (!v || !c) return;
     const self: SheetCtl = { exiting: false, exit: then => {
-      if (self.exiting) return; self.exiting = true; uncover();
-      sheetOut(v, c, then);
+      if (self.exiting) return; self.exiting = true;
+      sheetOut(v, c, () => { uncover(); then(); }); // el mapa vuelve a moverse recién con la tabla afuera
     } };
     ctl.current = self;
     sheetIn(v, c);

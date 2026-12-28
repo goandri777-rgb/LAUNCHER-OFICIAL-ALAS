@@ -47,7 +47,7 @@ export function Tooltips() {
   return <div ref={box} role="tooltip" className="group pointer-events-none invisible fixed left-0 top-0 z-[9999] w-max max-w-[280px] opacity-0">
     <div data-card className="wt-tip relative rounded-[9px] px-3 py-2">
       <span className="flex items-baseline gap-3"><span data-text className="text-[12px] font-medium leading-tight text-white" /><kbd data-kbd className="wt-kbd ml-auto shrink-0" /></span>
-      <span data-detail className="mt-1 block whitespace-pre-line text-[11px] leading-[1.4] text-white/60" />
+      <span data-detail className="mt-1 block whitespace-pre-line text-[11px] leading-[1.4] text-white/70" />
       <span data-arrow className="absolute h-2 w-2 -translate-x-1/2 rotate-45 rounded-[1.5px] bg-[#0A2F43] group-data-[side=bottom]:-top-[3px] group-data-[side=top]:-bottom-[3px]" />
     </div>
   </div>;

@@ -18,8 +18,6 @@ const PCT_ROWS = [['rot', 'Rotan', 'bg-[#2F9BD0]'], ['out', 'Sin stock', 'bg-red
 /** Tareas de hoy (24 dic 2026, pedido del usuario): mismos colores de estado que el Calendario de tareas
  *  (pages/TareasPanel.tsx EST), en una barra fina partida y tres cifras, en la misma franja clara que los porcentajes. */
 const EST_ROWS = [['hechas', 'Hechas', '#10B981'], ['enCurso', 'En curso', '#3B82F6'], ['pendientes', 'Pendientes', '#FBBF24']] as const;
-/** "REPOSICIÓN" → "Reposición" (los tipos del Calendario vienen en mayúsculas) */
-const prolijo = (s: string) => (s === s.toUpperCase() ? s.charAt(0) + s.slice(1).toLowerCase() : s);
 export function resumenTxt(r: ResumenTareas): string {
   const p = [r.hoy ? `${r.hoy} ${r.hoy === 1 ? 'tarea' : 'tareas'} hoy, ${r.hechas} ${r.hechas === 1 ? 'hecha' : 'hechas'}` : 'sin tareas hoy'];
   if (r.atrasadas) p.push(`${r.atrasadas} ${r.atrasadas === 1 ? 'atrasada' : 'atrasadas'}`);
@@ -58,11 +56,6 @@ function TaskBody({ r }: { r: ResumenTareas }) {
           <span className="flex items-center gap-[5px] text-[12px] font-medium tabular-nums text-ink-900"><i aria-hidden className="h-[5px] w-[5px] rounded-full" style={{ background: c }} />{int(r[k])}</span>
         </span>)}
       </span>
-      {r.proxima && <span className="flex max-w-[236px] items-baseline gap-1.5 border-t border-[#E1EAF0] pt-2 text-[11px] text-ink-500">
-        <span className="shrink-0 text-[9.5px] font-semibold uppercase tracking-[.06em] text-ink-400">{r.enCurso ? 'Ahora' : 'Sigue'}</span>
-        <span className="truncate font-medium text-ink-800">{prolijo(r.proxima.titulo)}</span>
-        {r.proxima.hora && <span className="shrink-0 tabular-nums text-ink-500">· {r.proxima.hora}</span>}
-      </span>}
     </>}
     <span className="flex flex-wrap items-center gap-1.5">{chips}</span>
   </span>;

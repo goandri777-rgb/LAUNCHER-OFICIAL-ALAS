@@ -10,7 +10,11 @@
  * Se calcula de a franjas, así ningún cuadro se pasa de tiempo, y aparece fundida en menos de un segundo.
  * Con la cámara en movimiento lo fijo se dibuja en cada cuadro, sin refinar.
  *
- * Los vehículos dan sombra real y suave sobre todo lo fijo (piso, muelles, muros), quietos o en marcha. */
+ * Los vehículos dan sombra real y suave sobre todo lo fijo (piso, muelles, muros), quietos o en marcha.
+ *
+ * 28 dic 2026: también corre con mapa de sombras del sol (Equilibrado y Ultra). Ese mapa tiene SOLO lo fijo, así que se dibuja
+ * una vez y se guarda: antes se rehacía cada uno o dos cuadros con todo el predio (unos 270 mil triángulos) aunque nada
+ * hubiera cambiado. Se rehace cuando cambia el sol, el encuadre de la sombra o alguna pieza fija. */
 import { useContext, useEffect, useMemo } from 'react';
 import { useThree } from '@react-three/fiber';
 import { EffectComposerContext } from '@react-three/postprocessing';
@@ -19,16 +23,18 @@ import * as THREE from 'three';
 import type { Rect } from './movers';
 import { screenRect } from './screenRect';
 import { sunPos, skyNow, nightK } from './night';
+import { WORLD_S } from './atmosphere';
+import { motionEnd, motionFrame, moveGpu, moveScale } from './rts';
 
 /** Muestras por píxel, franjas por muestra (una por cuadro; si el cuadro no llega a 60, más finas) y cuadros quieta antes de empezar. */
-const SAMPLES = 24, STRIPS = 3, MAX_STRIPS = 8, SETTLE = 2;
+const SAMPLES = 24, STRIPS = 3, MAX_STRIPS = 12, SETTLE = 2;
 /** Cada cuántos cuadros se revisa qué piezas hay en la escena. */
 const SCAN = 10;
 /** Una cosa que se dibuja en vivo: su caja propia (centro y medio tamaño) y dónde está ahora. */
 type Live = { o: THREE.Object3D; c: THREE.Vector3; e: THREE.Vector3; rig: boolean; x: number; y: number; z: number; r: number };
 function locate(l: Live) { AT.copy(l.c).applyMatrix4(l.o.matrixWorld); l.x = AT.x; l.y = AT.y; l.z = AT.z; }
 /** Lo lee el suavizado de bordes: la parte fija ya está lista y no necesita nada más. */
-export const still = { ready: false, on: false, samples: 0, restarts: 0, why: '', /** pruebas de costo: letras de lo que se apaga */ off: '', tiles: 0, strips: 0, zones: 0, /** dónde está cada cosa que se dibuja en vivo (centro en el mundo y radio) */ live: [] as Live[] };
+export const still = { ready: false, on: false, samples: 0, restarts: 0, why: '', /** pruebas de costo: letras de lo que se apaga */ off: '', /** la cámara (o la hora del día) está cambiando: se redibuja todo */ moving: false, /** cuadro en movimiento de las placas modestas (liviano y, si hace falta, más chico): el pase final (LastPass) lo suaviza y lo agranda. null = no hay */ small: null as THREE.WebGLRenderTarget | null, /** hasta cuándo no se refina: al aterrizar vuelven paneles y carteles, la placa es para eso */ calm: 0, /** el desenfoque de los vuelos va a leer la profundidad */ blur: false, tiles: 0, strips: 0, zones: 0, /** dónde está cada cosa que se dibuja en vivo (centro en el mundo y radio) */ live: [] as Live[] };
 
 const VERT = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 /** muestra → promedio: suma la luz ambiental tapada y la sombra de contacto de esta muestra */
@@ -103,7 +109,7 @@ function matKey(m: THREE.Material) {
 }
 
 class StillRender {
-  private base = target(); private work = target(); private fine = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  private base = target(); /** cuadro en movimiento */ private low = lowTarget(); private work = target(); private fine = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
   private cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); private quad = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))); private qs = new THREE.Scene();
   private resolve = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: RESOLVE, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor /* opaca: el lienzo mezcla con la página */, toneMapped: false, uniforms: { tColor: { value: null }, tDepth: { value: null }, uP: { value: new THREE.Matrix4() }, uIP: { value: new THREE.Matrix4() }, uSun: { value: new THREE.Vector3() }, uPx: { value: new THREE.Vector2() }, uN: { value: 0 }, uW: { value: 1 }, uK: { value: new THREE.Vector2(1, 0.6) } } });
   private fadeMat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FADE, depthTest: false, depthWrite: false, transparent: true, toneMapped: false, uniforms: { tFine: { value: null }, uMix: { value: 0 } } });
@@ -113,7 +119,8 @@ class StillRender {
   /** escena de paso: apunta a las mismas piezas sin sacarlas de su lugar. Es una sola, con la lista que toque: con dos, three
    *  creía que cambiaban las luces y revisaba cada material compartido en cada cuadro */ private pass = new THREE.Scene(); private fix: THREE.Object3D[] = []; private mov: THREE.Object3D[] = [];
   private items: Item[] = []; private sticky = new WeakSet<THREE.Object3D>(); private zone: Rect | null = null; private hits: Rect[] = []; private camera: THREE.Camera | null = null; private m4 = new THREE.Matrix4(); private b3 = new THREE.Box3(); private v3 = new THREE.Vector3(); private lively = new WeakMap<THREE.Material, number>(); private fixed = 0; private hash = 0;
-  private view = new THREE.Matrix4(); private last = new THREE.Matrix4(); private proj = new THREE.Matrix4(); private quiet = 0; private frame = 0; private n = 0; private strip = 0; private strips = STRIPS; private slow = 0; private busy = false; private have = false; private fade = 0; private t = 0; private light = -1; private w = 0; private h = 0;
+  /** sol con mapa de sombras (si la calidad lo usa), si hay que rehacerlo y el difuminado que pidió la escena */ private sunL: THREE.DirectionalLight | null = null; private due = true; private soft = 1;
+  private view = new THREE.Matrix4(); private last = new THREE.Matrix4(); private proj = new THREE.Matrix4(); private quiet = 0; private frame = 0; private n = 0; private strip = 0; private strips = STRIPS; private floor = 1; private fast = 0; private slow = 0; private busy = false; private rest = 0; private have = false; private fade = 0; private t = 0; private light = -1; private w = 0; private h = 0;
   constructor() {
     this.tiles.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3)); this.tiles.setIndex([0, 1, 2, 0, 2, 3]); this.tileAt.setUsage(THREE.DynamicDrawUsage); this.tiles.setAttribute('aAt', this.tileAt); this.tileMesh.frustumCulled = false; this.ts.add(this.tileMesh);
     this.quad.frustumCulled = false; this.qs.add(this.quad); this.pass.matrixWorldAutoUpdate = this.sSun.matrixWorldAutoUpdate = false; this.sSun.overrideMaterial = this.sunMat; }
@@ -128,7 +135,8 @@ class StillRender {
   /** Pedazo de pantalla de una pieza (con margen para su sombra de contacto). */
   private hit(o: THREE.Mesh, m: ArrayLike<number>) {
     const b = (o as unknown as THREE.InstancedMesh).isInstancedMesh ? (o as unknown as THREE.InstancedMesh).boundingSphere : null, g = o.geometry; if (!b && !g.boundingSphere) g.computeBoundingSphere(); const q = b ?? g.boundingSphere!;
-    this.m4.fromArray(m as number[]); AT.copy(q.center).applyMatrix4(this.m4); const k = q.radius * this.m4.getMaxScaleOnAxis() + 2; this.hits.push(screenRect(this.camera!, this.b3.set(this.v3.copy(AT).subScalar(k), AT.addScalar(k))));
+    this.m4.fromArray(m as number[]); AT.copy(q.center).applyMatrix4(this.m4); const k = q.radius * this.m4.getMaxScaleOnAxis() + 2, y = AT.y; this.hits.push(screenRect(this.camera!, this.b3.set(this.v3.copy(AT).subScalar(k), AT.addScalar(k))));
+    if (this.sunL) { const s = sunPos(skyNow.g), t = Math.max(0, y) / s[1]; AT.subScalar(k); AT.x -= s[0] * t; AT.z -= s[2] * t; AT.y = 0; this.hits.push(screenRect(this.camera!, this.b3.set(this.v3.copy(AT).subScalar(k), AT.addScalar(k)))); } // y donde cae su sombra
   }
   drop(why: string) { this.zone = null; if (this.have) { still.restarts++; still.why = why; } this.have = false; this.n = 0; this.strip = 0; this.fade = 0; still.ready = false; still.samples = 0; }
   private blit(gl: THREE.WebGLRenderer, m: THREE.Material, to: THREE.WebGLRenderTarget | null) { this.quad.material = m; gl.setRenderTarget(to); gl.render(this.qs, this.cam); }
@@ -148,7 +156,7 @@ class StillRender {
       }
       for (const c of o.children) walk(c, r);
     };
-    walk(scene, false);
+    walk(scene, false); this.sunL = (lights.find(l => (l as THREE.DirectionalLight).isDirectionalLight && l.castShadow) as THREE.DirectionalLight | undefined) ?? null;
     if (hash !== this.hash) { const a = new Set(items.map(i => i.o)), b = new Set(this.items.map(i => i.o)); for (const i of this.items) if (!a.has(i.o)) this.hit(i.o, i.m); for (const i of items) if (!b.has(i.o)) this.hit(i.o, i.m); }
     this.items = items; for (const l of live) locate(l);
     // la carga y las piezas sueltas de un vehículo ya están dentro de su caja
@@ -172,7 +180,7 @@ class StillRender {
   }
   /** Dibuja el cuadro completo en `out`. */
   render(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, out: THREE.WebGLRenderTarget) {
-    const gap = performance.now() - this.t; if (this.busy) this.slow += ((gap > 18.5 ? 1 : 0) - this.slow) * 0.15; this.busy = false;
+    const gap = performance.now() - this.t; if (this.busy) { this.slow += ((gap > 18.5 ? 1 : 0) - this.slow) * 0.15; if (gap > 18.5) this.rest = 2; } this.busy = false; // un cuadro tarde: los dos siguientes van sin refinar
     const now = performance.now(), dt = Math.min(0.1, (now - this.t) / 1000); this.t = now; this.frame++;
     camera.updateMatrixWorld(); this.view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     let mv = still.off.includes('q'); for (let i = 0; i < 16; i++) if (Math.abs(this.view.elements[i] - this.last.elements[i]) > 1e-6) { mv = true; break; } this.last.copy(this.view);
@@ -180,22 +188,28 @@ class StillRender {
     if (this.w !== out.width || this.h !== out.height) { this.w = out.width; this.h = out.height; this.base.setSize(this.w, this.h); mv = true; }
     if (mv) { this.quiet = 0; this.drop('camara'); } else this.quiet++;
     this.hits.length = 0; this.camera = camera; scene.updateMatrixWorld(); scene.onBeforeRender(gl, scene, camera, out as never, null as never, null as never); // las ruedas copian ahí su posición
-    if (mv) { if (!this.items.length || this.frame % SCAN === 0) this.scan(scene); }
-    else { const c = this.changed(), p = (c || !this.have || this.frame % SCAN === 0) && this.scan(scene); if ((c || p) && this.have) this.redo(c ? still.why : 'piezas'); }
+    if (mv) { if ((!this.items.length || this.frame % SCAN === 0) && this.scan(scene)) this.due = true; }
+    else { const c = this.changed(), p = (c || !this.have || this.frame % SCAN === 0) && this.scan(scene); if (p || (c && still.why !== 'material')) this.due = true; if ((c || p) && this.have) this.redo(c ? still.why : 'piezas'); }
+    const sl = this.sunL; if (sl) { sl.shadow.autoUpdate = false; if (sl.shadow.needsUpdate) { sl.shadow.needsUpdate = false; this.due = true; if (this.have) this.drop('sombra'); } } // lo pide la escena; se dibuja con lo fijo (drawFixed), nunca con los vehículos
     const auto = gl.autoClear, bg = scene.background; this.pass.fog = scene.fog; this.pass.environment = scene.environment; this.pass.environmentIntensity = scene.environmentIntensity;
+    // en movimiento: sombra del sol con filtro corto y, si a la placa no le sobra, el cuadro se dibuja más chico y se agranda al final.
+    // Los dos búferes ya existen: cambiar el tamaño del lienzo, como antes, los rearmaba y daba un tirón al arrancar y otro al frenar
+    const W = this.w, H = this.h, k0 = still.off.includes('k') ? 1 : still.off.includes('j') ? 0.925 : moveScale(W, H), full = out; if (mv && !moveGpu.full && !still.off.includes('z')) { const w = Math.round(W * k0), h = Math.round(H * k0); if (this.low.width !== w || this.low.height !== h) this.low.setSize(w, h); out = this.low; this.w = w; this.h = h; }
+    WORLD_S[0] = mv && !still.off.includes('f') ? 1 : 0; if (mv) motionFrame(gap / 1000); else if (still.moving) motionEnd(); still.moving = mv;
     if (mv) { this.drawFixed(gl, camera, bg, out); if (!out.depthTexture) this.copy(gl, out, this.base, false); }
     else {
       if (!this.have) { this.drawFixed(gl, camera, bg, this.base); this.have = true; still.on = true; }
-      else if (this.n < SAMPLES && this.quiet >= SETTLE && !still.off.includes('r')) this.refine(gl, camera, bg);
+      else if (this.n < SAMPLES && this.quiet >= SETTLE && now > still.calm && this.rest-- <= 0 && !still.off.includes('r')) this.refine(gl, camera, bg);
       if (this.n >= 4) this.fade = Math.min(1, this.fade + dt / 0.45);
       this.copy(gl, this.base, out, true, this.fade >= 1 ? this.fine : this.base);
     }
     const k = this.fade; gl.autoClear = false;
     if (k > 0 && k < 1) { this.fadeMat.uniforms.tFine.value = this.fine.texture; this.fadeMat.uniforms.uMix.value = k * k * (3 - 2 * k); this.blit(gl, this.fadeMat, out); }
     for (const l of still.live) locate(l); this.shade(gl, out, mv); gl.autoClear = false; gl.setRenderTarget(out); this.pass.background = null; this.pass.children = this.mov; if (!still.off.includes('v')) gl.render(this.pass, camera); gl.autoClear = auto;
+    still.small = out !== full ? out : null; if (out !== full) { this.w = W; this.h = H; if (still.blur) this.deep(gl, out, full); }
     still.ready = k >= 1; still.samples = this.n;
   }
-  private drawFixed(gl: THREE.WebGLRenderer, camera: THREE.Camera, bg: THREE.Scene['background'], to: THREE.WebGLRenderTarget) { this.pass.background = bg; this.pass.children = this.fix; gl.autoClear = true; gl.setRenderTarget(to); gl.render(this.pass, camera); }
+  private drawFixed(gl: THREE.WebGLRenderer, camera: THREE.Camera, bg: THREE.Scene['background'], to: THREE.WebGLRenderTarget) { if (this.due && this.sunL) { this.sunL.shadow.needsUpdate = true; this.due = false; } this.pass.background = bg; this.pass.children = this.fix; gl.autoClear = true; gl.setRenderTarget(to); gl.render(this.pass, camera); }
   /** Escribe en el color de `out` sin su profundidad enganchada, así el shader puede leerla sin copiarla antes. */
   private flat(gl: THREE.WebGLRenderer, out: THREE.WebGLRenderTarget) {
     const g = gl.getContext(), t = (gl.properties.get(out.texture) as { __webglTexture: WebGLTexture }).__webglTexture;
@@ -207,6 +221,13 @@ class StillRender {
     gl.initRenderTarget(from); gl.initRenderTarget(to); gl.initRenderTarget(color); const g = gl.getContext() as WebGL2RenderingContext, fb = (r: THREE.WebGLRenderTarget) => (gl.properties.get(r) as { __webglFramebuffer: WebGLFramebuffer }).__webglFramebuffer;
     gl.setRenderTarget(null); g.disable(g.SCISSOR_TEST); const go = (r: THREE.WebGLRenderTarget, bits: number) => { gl.state.bindFramebuffer(g.READ_FRAMEBUFFER, fb(r)); gl.state.bindFramebuffer(g.DRAW_FRAMEBUFFER, fb(to)); g.blitFramebuffer(0, 0, this.w, this.h, 0, 0, this.w, this.h, bits, g.NEAREST); };
     gl.state.setScissorTest(false); if (withColor && color === from) go(from, g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); else { go(from, g.DEPTH_BUFFER_BIT); if (withColor) go(color, g.COLOR_BUFFER_BIT); }
+    gl.state.bindFramebuffer(g.READ_FRAMEBUFFER, null); gl.state.bindFramebuffer(g.DRAW_FRAMEBUFFER, null);
+  }
+  /** Pasa la profundidad del cuadro chico al grande: la usa el desenfoque de los vuelos. */
+  private deep(gl: THREE.WebGLRenderer, from: THREE.WebGLRenderTarget, to: THREE.WebGLRenderTarget) {
+    gl.initRenderTarget(from); gl.initRenderTarget(to); const g = gl.getContext() as WebGL2RenderingContext, fb = (r: THREE.WebGLRenderTarget) => (gl.properties.get(r) as { __webglFramebuffer: WebGLFramebuffer }).__webglFramebuffer;
+    gl.setRenderTarget(null); gl.state.setScissorTest(false); gl.state.bindFramebuffer(g.READ_FRAMEBUFFER, fb(from)); gl.state.bindFramebuffer(g.DRAW_FRAMEBUFFER, fb(to));
+    if (to.depthBuffer) g.blitFramebuffer(0, 0, from.width, from.height, 0, 0, to.width, to.height, g.DEPTH_BUFFER_BIT, g.NEAREST);
     gl.state.bindFramebuffer(g.READ_FRAMEBUFFER, null); gl.state.bindFramebuffer(g.DRAW_FRAMEBUFFER, null);
   }
   /** Marca los recuadros de pantalla donde puede caer la sombra de cada vehículo: el contorno de su caja y de esa caja
@@ -264,13 +285,15 @@ class StillRender {
     const x0 = Math.floor(z.x0 * this.w), x1 = Math.ceil(z.x1 * this.w), Y = Math.floor(z.y0 * this.h), H = Math.ceil(z.y1 * this.h) - Y, y0 = Y + Math.floor((H * this.strip) / S), y1 = Y + Math.floor((H * (this.strip + 1)) / S);
     this.proj.copy(P); P.elements[8] += (jx * 2) / this.w; P.elements[9] += (jy * 2) / this.h; const u = this.resolve.uniforms; u.uP.value.copy(P); u.uIP.value.copy(P).invert();
     for (const r of [this.work, this.fine]) { r.scissorTest = true; r.scissor.set(x0, y0, x1 - x0, y1 - y0); }
-    this.drawFixed(gl, camera, bg, this.work); P.copy(this.proj);
+    // borde de sombra: cada muestra lo difumina distinto y el promedio da una penumbra continua, sin las bandas de un solo filtro
+    const sh = this.sunL?.shadow; if (sh) { this.soft = sh.radius; sh.radius = this.soft * (0.35 + 1.5 * halton(i, 5)); }
+    this.drawFixed(gl, camera, bg, this.work); P.copy(this.proj); if (sh) sh.radius = this.soft;
     u.tColor.value = this.work.texture; u.tDepth.value = this.work.depthTexture; u.uPx.value.set(1 / this.w, 1 / this.h); u.uN.value = this.n; u.uW.value = 1 / (this.n + 1);
-    const s = sunPos(skyNow.g); u.uSun.value.set(s[0], s[1], s[2]).transformDirection(camera.matrixWorldInverse); u.uK.value.set(1, 0.6 * (1 - 0.75 * nightK.v));
+    const s = sunPos(skyNow.g); u.uSun.value.set(s[0], s[1], s[2]).transformDirection(camera.matrixWorldInverse); u.uK.value.set(1, (sh ? 0.22 : 0.6) * (1 - 0.75 * nightK.v)); // con sombra real la de contacto solo completa lo muy chico
     gl.autoClear = false; this.blit(gl, this.resolve, this.fine);
-    this.busy = true; if (++this.strip >= S) { this.strip = 0; this.n++; if (this.slow > 0.2 && this.strips < MAX_STRIPS) { this.strips++; this.slow = 0; } still.strips = this.strips; if (this.n >= SAMPLES) this.zone = null; }
+    this.busy = true; if (++this.strip >= S) { this.strip = 0; this.n++; if (this.slow > 0.2 && this.strips < MAX_STRIPS) { this.strips = Math.min(MAX_STRIPS, this.strips + (this.slow > 0.45 ? 3 : 1)); this.floor = this.strips; this.slow = 0; this.fast = 0; } else if (this.slow < 0.02 && this.strips > this.floor && ++this.fast >= 6) { this.strips--; this.fast = 0; } /* si sobra placa, franjas más grandes: termina antes */ still.strips = this.strips; if (this.n >= SAMPLES) this.zone = null; }
   }
-  dispose(gl: THREE.WebGLRenderer) { if (this.fbo) gl.getContext().deleteFramebuffer(this.fbo); this.fbo = this.fboTex = null; for (const r of [this.base, this.work, this.fine, this.sun]) { r.depthTexture?.dispose(); r.dispose(); } this.sunMat.dispose(); this.resolve.dispose(); this.fadeMat.dispose(); this.shadeMat.dispose(); this.tiles.dispose(); this.quad.geometry.dispose(); still.ready = still.on = false; }
+  dispose(gl: THREE.WebGLRenderer) { if (this.fbo) gl.getContext().deleteFramebuffer(this.fbo); this.fbo = this.fboTex = null; for (const r of [this.base, this.low, this.work, this.fine, this.sun]) { r.depthTexture?.dispose(); r.dispose(); } this.sunMat.dispose(); this.resolve.dispose(); this.fadeMat.dispose(); this.shadeMat.dispose(); this.tiles.dispose(); this.quad.geometry.dispose(); still.ready = still.on = false; }
 }
 /** Piezas chicas (faros, manijas, tornillos): su sombra no se distingue y dibujarlas cuesta igual. */
 function casts(o: THREE.Mesh) { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); return o.name === 'ruedas' || (o as unknown as THREE.InstancedMesh).isInstancedMesh || g.boundingSphere!.radius * o.matrixWorld.getMaxScaleOnAxis() > 0.55; }
@@ -279,17 +302,24 @@ const shells = new WeakMap<THREE.Object3D, THREE.Object3D>();
 function shell(o: THREE.Object3D) { if (!o.children.length) return o; let s = shells.get(o); if (!s) { s = Object.create(o) as THREE.Object3D; Object.defineProperty(s, 'children', { value: [] }); shells.set(o, s); } return s; }
 function target() { const r = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); r.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType); return r; }
 
+/** El cuadro en movimiento: color de 32 bits por píxel (R11F_G11F_B10F) en vez de 64. En placas con memoria lenta es lo que más pesa, y
+ *  sigue siendo lineal y con rango extendido. Se agranda al final, por eso el filtro lineal. */
+function lowTarget() { const r = target(), t = r.texture; t.format = THREE.RGBFormat; t.internalFormat = 'R11F_G11F_B10F'; t.minFilter = t.magFilter = THREE.LinearFilter; return r; }
+
 /** Lado del mapa de sombras de los vehículos. */
 const SUN_PX = 1024;
 function sunTarget() { const r = new THREE.WebGLRenderTarget(SUN_PX, SUN_PX, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); const d = r.depthTexture = new THREE.DepthTexture(SUN_PX, SUN_PX, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; return r; }
 
 /** Se engancha en el primer pase del compositor. */
 export function StillPass() {
-  const { composer } = useContext(EffectComposerContext)!; const scene = useThree(s => s.scene); const camera = useThree(s => s.camera) as THREE.PerspectiveCamera; const impl = useMemo(() => new StillRender(), []);
+  const { composer } = useContext(EffectComposerContext)!; const scene = useThree(s => s.scene); const camera = useThree(s => s.camera) as THREE.PerspectiveCamera; const invalidate = useThree(s => s.invalidate); const impl = useMemo(() => new StillRender(), []);
   useEffect(() => {
     const pass = composer.passes.find(p => p instanceof RenderPass); if (!pass) return; 
-    pass.render = (gl, input) => impl.render(gl, scene, camera, input as THREE.WebGLRenderTarget);
+    // con el mapa quieto (sin simulación) nadie pide cuadros: se piden hasta terminar el refinado, y ahí se corta
+    pass.render = (gl, input) => { impl.render(gl, scene, camera, input as THREE.WebGLRenderTarget); if (!still.ready || still.samples < SAMPLES) invalidate(); };
     return () => { delete (pass as { render?: unknown }).render; impl.dispose(composer.getRenderer()); };
-  }, [composer, scene, camera, impl]);
+  }, [composer, scene, camera, impl, invalidate]);
+  // el compositor se rehace al cambiar de perfil y la librería no libera sus dos búferes: quedaban ~11 MB de placa por cambio (28 dic 2026)
+  useEffect(() => () => { composer.inputBuffer.dispose(); composer.outputBuffer.dispose(); }, [composer]);
   return null;
 }

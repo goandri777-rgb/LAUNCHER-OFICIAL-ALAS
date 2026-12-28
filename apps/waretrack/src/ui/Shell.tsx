@@ -22,7 +22,7 @@ export const MENU: { id: Route; label: string; short: string; /** detalle del to
 /** Alto de la cabecera flotante (las secciones dejan este espacio arriba). */
 export const HEADER_H = 86;
 /** Estilo de todo lo que flota sobre el mapa. SIN backdrop-blur: sobre un canvas 3D que se redibuja cada cuadro, cada desenfoque cuesta FPS (medido: 60 → 41 en GT 710). */
-export const GLASS = 'bg-white/95 ring-1 ring-ink-200/80 shadow-[0_8px_24px_-12px_rgba(15,23,42,.28)]';
+export const GLASS = 'wt-panel';
 
 export const SCOPES: { id: Scope; label: string; short: string; code: string; icon: ReactNode }[] = [
   { id: 'ALL', label: 'Vista general ALAS', short: 'Total', code: 'ALAS', icon: <LayoutGrid size={16} /> },
@@ -33,8 +33,8 @@ export const SCOPES: { id: Scope; label: string; short: string; code: string; ic
 function Logo({ className = '' }: { className?: string }) {
   // de noche el mapa queda oscuro detrás: la marca va sobre una pastilla blanca para que se lea
   const night = useIsNight(); const route = useStore(s => s.route); const tab3d = useStudio(s => TABS_3D.includes(s.tab)); const dark = night && (route === 'mapa' || (route === 'config' && tab3d));
-  return <div data-logo className={`${className} flex h-[52px] shrink-0 items-center gap-3.5 rounded-2xl px-2 transition-colors duration-300 ${dark ? 'bg-white/95 pr-4 shadow-card ring-1 ring-ink-200' : ''}`}>
-    <span className="text-[27px] font-light leading-none tracking-[-0.01em] text-brand-700/75">Waretrack</span>
+  return <div data-logo className={`${className} flex h-[52px] shrink-0 items-center gap-3.5 rounded-2xl px-2 transition-colors duration-300 ${dark ? 'wt-panel pr-4' : ''}`}>
+    <span className="text-[27px] font-light leading-none tracking-[-0.01em] text-brand-700">Waretrack</span>
   </div>;
 }
 
@@ -43,7 +43,7 @@ const NAV_COLOR: Partial<Record<Route, string>> = { mapa: '#0D5B83', calendario:
 
 /** Secciones: copia del selector "seg3" del Tablero de Facturación (pedido del usuario, 10 dic 2026): pastilla blanca con
  *  borde fino y sombra suave, íconos de color y una píldora que se desliza con rebote (back.out) y cambia de color. */
-function NavTabs() {
+function NavTabs({ onIntent }: { onIntent?: (r: Route) => void }) {
   const route = useStore(s => s.route); const go = useStore(s => s.go);
   const box = useRef<HTMLElement>(null); const placed = useRef(false);
   const move = (anim: boolean) => {
@@ -57,11 +57,11 @@ function NavTabs() {
   useEffect(() => { const el = box.current; if (!el || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(() => move(false)); ro.observe(el); return () => ro.disconnect(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <nav ref={box} data-seg className="relative flex min-w-0 items-center justify-self-center overflow-x-auto rounded-[14px] bg-white p-1 ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)] [scrollbar-width:none]">
-      <span data-pill className="pointer-events-none invisible absolute bottom-1 left-1 top-1 w-0 rounded-[10px] shadow-[0_6px_16px_rgba(13,91,131,.28)]" />
+    <nav ref={box} data-seg aria-label="Secciones" className="relative flex min-w-0 items-center justify-self-center overflow-x-auto rounded-xl wt-panel p-1 [scrollbar-width:none]">
+      <span data-pill className="pointer-events-none invisible absolute bottom-1 left-1 top-1 w-0 rounded-lg shadow-pill" />
       {MENU.filter(m => ROUTES_ON.includes(m.id)).map(m => { const on = route === m.id;
-        return <button key={m.id} data-active={on} onClick={() => go(m.id)} title={`${m.label}\n${m.tip}`} aria-label={m.label} style={{ '--c': NAV_COLOR[m.id] ?? '#0D5B83' } as React.CSSProperties}
-          className={`group relative z-[1] flex h-[38px] shrink-0 items-center gap-2 whitespace-nowrap rounded-[10px] px-[18px] text-[13.5px] font-extrabold transition-colors duration-200 max-xl:px-3 ${on ? 'text-white' : 'text-ink-600 hover:text-[var(--c)]'}`}>
+        return <button key={m.id} data-active={on} aria-current={on ? 'page' : undefined} onPointerEnter={() => onIntent?.(m.id)} onFocus={() => onIntent?.(m.id)} onClick={() => go(m.id)} title={`${m.label}\n${m.tip}`} aria-label={m.label} style={{ '--c': NAV_COLOR[m.id] ?? '#0D5B83' } as React.CSSProperties}
+          className={`group relative z-[1] flex h-[38px] shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-[18px] text-body font-bold transition-colors duration-2 max-xl:px-3 ${on ? 'text-white' : 'text-ink-600 hover:text-[var(--c)]'}`}>
           <span className={`transition-colors duration-200 [&>svg]:h-[17px] [&>svg]:w-[17px] ${on ? 'text-white' : 'text-[var(--c)]'}`}>{m.icon}</span>
           <span className={on ? 'max-sm:hidden' : 'max-xl:hidden'}>{m.short}</span>
         </button>; })}
@@ -73,7 +73,7 @@ function NavTabs() {
  *  (la fila 2 de indicadores se quitó el 10 dic 2026, pedido del usuario). Sin buscadores, período, categoría ni reloj (pedido: quitar lo innecesario).
  *  Flota sobre el mapa: solo las píldoras reciben clics. Sin el botón MODO DEMO / DATOS REALES (pedido del usuario,
  *  10 dic 2026): el modo guardado queda como está. */
-export function Topbar() {
+export function Topbar({ onIntent }: { /** el mouse o el foco llegó a una sección: se adelanta su descarga */ onIntent?: (r: Route) => void }) {
   const ref = useRef<HTMLElement>(null);
   useGSAP(() => afterBoot(() => { // la entrada se ve al irse la pantalla de carga
     if (reduced()) return;
@@ -86,14 +86,14 @@ export function Topbar() {
     <header ref={ref} className="pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col gap-2.5 px-4 pt-3 max-sm:px-2 [&>*]:pointer-events-auto">
       <div data-row className="pointer-events-none grid h-[62px] grid-cols-[1fr_auto_1fr] items-center gap-2.5 px-2.5 max-sm:grid-cols-[auto_minmax(0,1fr)_auto] max-sm:gap-1.5 max-sm:px-1.5 [&>*]:pointer-events-auto">
         <Logo className="justify-self-start" />
-        <NavTabs />
+        <NavTabs onIntent={onIntent} />
         {/* la píldora del patio ("Movimiento de demostración") se quitó a pedido del usuario (28 dic 2026) */}
-        <div aria-hidden />
+        {/* celda vacía: mantiene el menú centrado */}<div aria-hidden className="justify-self-end" />
       </div>
     </header>
   );
 }
 
 export function PageHead({ title, sub, right }: { title: string; sub?: ReactNode; right?: ReactNode }) {
-  return <div data-anim className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-[28px] font-light leading-none tracking-[-0.01em] text-brand-700/80">{title}</h1>{sub && <p className="mt-1.5 text-[12.5px] text-ink-400">{sub}</p>}</div>{right && <div className="flex flex-wrap gap-2">{right}</div>}</div>;
+  return <div data-anim className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-[28px] font-light leading-none tracking-[-0.01em] text-brand-700/80">{title}</h1>{sub && <p className="mt-1.5 text-body text-ink-400">{sub}</p>}</div>{right && <div className="flex flex-wrap gap-2">{right}</div>}</div>;
 }

@@ -29,6 +29,81 @@ export function Ribs({ c, len, dir, out, y0, y1, skip = [], step = 2.6 }: { c: [
   })}</>;
 }
 
+/* ───────── Relieve barato (28 dic 2026) ─────────
+ * Muchas piezas chicas del mismo color van en UNA geometría armada una vez, con solo las caras que se ven: un nervio de techo son
+ * 6 triángulos en lugar de los 12 de un <Box>, y React y el <Batch> manejan una malla en vez de cientos. */
+type V = [number, number, number];
+export type Quad = [V, V, V, V];
+/** Caja: f = caras que lleva (r +x, l -x, t arriba, b abajo, f +z, k -z); sin dato, todas menos la de abajo. ry: giro sobre su centro. */
+export interface Pz { p: V; s: V; f?: string; ry?: number }
+/** Caño vertical sin tapas. */
+export interface Tube { x: number; z: number; y0: number; y1: number; r: number }
+const FACE: Record<string, [V, V, V]> = { r: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], l: [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], t: [[0, 1, 0], [0, 0, 1], [1, 0, 0]], b: [[0, -1, 0], [1, 0, 0], [0, 0, 1]], f: [[0, 0, 1], [1, 0, 0], [0, 1, 0]], k: [[0, 0, -1], [0, 1, 0], [1, 0, 0]] };
+const TUBE_SEG = 8;
+export function piecesGeo({ boxes = [], tubes = [], quads = [] }: { boxes?: Pz[]; tubes?: Tube[]; /** cuadriláteros sueltos, en sentido antihorario vistos de frente */ quads?: Quad[] }) {
+  const P: number[] = [], N: number[] = [], I: number[] = [];
+  const quad = (c: V[], n: V[]) => { const o = P.length / 3; c.forEach((q, i) => { P.push(...q); N.push(...n[i]); }); I.push(o, o + 1, o + 2, o, o + 2, o + 3); };
+  for (const { p, s, f = 'rltfk', ry = 0 } of boxes) { const co = Math.cos(ry), si = Math.sin(ry); const rot = ([x, y, z]: V): V => [x * co + z * si, y, -x * si + z * co];
+    for (const k of f) { const [n, u, v] = FACE[k], nn = rot(n);
+      quad(([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([a, b]) => { const q = rot([0, 1, 2].map(i => (n[i] + a * u[i] + b * v[i]) * s[i] / 2) as V); return [p[0] + q[0], p[1] + q[1], p[2] + q[2]] as V; }), [nn, nn, nn, nn]); } }
+  for (const { x, z, y0, y1, r } of tubes) for (let i = 0; i < TUBE_SEG; i++) {
+    const [a, b] = [i, i + 1].map(k => { const t = (k / TUBE_SEG) * Math.PI * 2; return [Math.cos(t), 0, Math.sin(t)] as V; }); const at = (q: V, y: number): V => [x + q[0] * r, y, z + q[2] * r];
+    quad([at(a, y0), at(a, y1), at(b, y1), at(b, y0)], [a, a, b, b]); }
+  const e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+  for (const q of quads) { e1.set(...q[1]).sub(e2.set(...q[0])); const w = new THREE.Vector3(...q[2]).sub(e2); const n = e1.cross(w).normalize().toArray() as V; quad(q, [n, n, n, n]); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I); return g;
+}
+/** Malla de relieve: recibe sombra pero no proyecta (a esta escala no se vería y costaría en el pase de sombras). */
+export function Relief({ g, color, rough, p, r }: { g: THREE.BufferGeometry; color: string; rough?: number; p?: V; r?: V }) {
+  return <mesh geometry={g} material={stdMat({ color, rough })} position={p} rotation={r} receiveShadow />;
+}
+
+/* Números y letras con trazos rectos: son geometría, no textura, así se fusionan y no suman una llamada de dibujo por cartel. */
+const STROKES: Record<string, string> = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgcde', 7: 'abc', 8: 'abcdefg', 9: 'abfgcd', P: 'abefg', A: 'abcefg', R: 'abefgx', E: 'adefg' };
+/** Trazos de un texto corto, centrado en (0, 0), de frente a +z y a la altura z. */
+export function glyphs(text: string, hh: number, z: number, w = hh * 0.5): Quad[] {
+  const t = hh * 0.17, adv = w + hh * 0.26, out: Quad[] = []; const bar = (cx: number, cy: number, sx: number, sy: number) => out.push([[cx - sx / 2, cy - sy / 2, z], [cx + sx / 2, cy - sy / 2, z], [cx + sx / 2, cy + sy / 2, z], [cx - sx / 2, cy + sy / 2, z]]);
+  [...text].forEach((ch, i) => { const x = (i - (text.length - 1) / 2) * adv, e = (w - t) / 2, half = hh / 2;
+    for (const k of STROKES[ch] ?? '') {
+      if (k === 'a' || k === 'd' || k === 'g') bar(x, k === 'a' ? half - t / 2 : k === 'd' ? t / 2 - half : 0, w, t);
+      else if (k === 'x') out.push([[x + e - t / 2, -half, z], [x + e + t / 2, -half, z], [x + t / 2, 0, z], [x - t / 2, 0, z]]); // pata inclinada de la R
+      else bar(x + (k === 'b' || k === 'c' ? e : -e), k === 'b' || k === 'f' ? half / 2 : -half / 2, t, half);
+    } });
+  return out;
+}
+export const plate = (s: number, z: number): Quad => [[-s / 2, -s / 2, z], [s / 2, -s / 2, z], [s / 2, s / 2, z], [-s / 2, s / 2, z]];
+
+/* Desagüe pluvial: bajadas de Ø 0,16 cada ~12 m, siempre en el medio de dos nervaduras del muro para no pisarlas. */
+const RIB_STEP = 2.6;
+export function spoutSpots(len: number, skip: number[] = []): number[] {
+  const n = Math.max(1, Math.floor((len - 2.4) / RIB_STEP)), m = Math.max(1, Math.round(len / 12)), s0 = (-n * RIB_STEP) / 2; // s0: medio paso antes de la primera nervadura
+  const out = Array.from({ length: m }, (_, i) => { const t = -len / 2 + (len * (i + 0.5)) / m; return s0 + Math.max(0, Math.min(n, Math.round((t - s0) / RIB_STEP))) * RIB_STEP; });
+  return [...new Set(out)].filter(u => skip.every(v => Math.abs(u - v) > 1.2));
+}
+/** Bajada en (x, z), con el muro hacia -(nx, nz): embudo bajo la canaleta, caño y codo que tira el agua hacia afuera. */
+export interface Spout { x: number; z: number; nx: number; nz: number; y0: number; y1: number }
+export const spoutPieces = (list: Spout[]): { boxes: Pz[]; tubes: Tube[] } => ({
+  tubes: list.map(({ x, z, y0, y1 }) => ({ x, z, y0: y0 + 0.1, y1, r: 0.08 })),
+  boxes: list.flatMap(({ x, z, nx, nz, y0, y1 }): Pz[] => [
+    { p: [x, y1 - 0.12, z], s: [0.28, 0.24, 0.28], f: 'rlfkb' },
+    { p: [x + nx * 0.1, y0 + 0.09, z + nz * 0.1], s: [0.17 + Math.abs(nx) * 0.22, 0.18, 0.17 + Math.abs(nz) * 0.22] },
+  ]),
+});
+export const SPOUT = '#B9C6E2', GUTTER = '#5C8AF0';
+/** Canaleta al pie de un hastial (los aleros ya la tienen en su remate): cx = cara del muro + 0,2. */
+export const sideGutter = (cx: number, y: number, cz: number, len: number): Pz => ({ p: [cx, y, cz], s: [0.24, 0.24, len], f: 'rltbfk' });
+
+/* Chapa engrafada: nervios a lo largo del faldón. El color es apenas más claro que la chapa: de lejos cada nervio mide menos de un
+ * píxel y con más contraste titilaría al mover la cámara. */
+const SEAM = '#92BDFC', SEAM_STEP = 1.3;
+/** Nervios sobre una cara de ancho w (x), entre za y zb (z), apoyados en la altura y. */
+export const seamPieces = (w: number, za: number, zb: number, y: number): Pz[] => { const n = Math.max(1, Math.floor((w - 1.2) / SEAM_STEP) + 1);
+  return Array.from({ length: n }, (_, i) => ({ p: [(i - (n - 1) / 2) * SEAM_STEP, y + 0.05, (za + zb) / 2] as V, s: [0.1, 0.12, Math.abs(zb - za)] as V, f: 'rlt' })); };
+export function Seams({ w, za, zb, y }: { w: number; za: number; zb: number; y: number }) {
+  const g = useMemo(() => piecesGeo({ boxes: seamPieces(w, za, zb, y) }), [w, za, zb, y]); useEffect(() => () => g.dispose(), [g]);
+  return <Relief g={g} color={SEAM} rough={TOY_R} />;
+}
+
 /** Pendiente del techo (~6°, típica de un galpón de chapa). */
 export const PITCH = 0.1;
 export const roofRise = (d: number) => Math.tan(PITCH) * (d / 2 + 0.7);
@@ -53,6 +128,8 @@ export function GableRoof({ w, d, h, toy = false }: { w: number; d: number; h: n
       {[-1, 1].map(sd => (
         <group key={sd} position={[0, rise / 2 + 0.15, sd * half / 2]} rotation={[sd * PITCH, 0, 0]}>
           <Box p={[0, 0, 0]} s={[w + 1.2, 0.45, L]} {...sheet} />
+          {/* nervios: nacen bajo el escalón de la cumbrera y mueren bajo el remate de la canaleta (las puntas no se ven) */}
+          {toy && <Seams w={w} za={sd * (-L / 2 + sw / 2 / Math.cos(PITCH) - 0.2)} zb={sd * (L / 2 - 0.3)} y={0.225} />}
           {/* remates gruesos y redondeados (estilo maqueta): canaleta y bordes de los hastiales */}
           <Round rad={0.3} p={[0, 0, sd * (L / 2 - 0.15)]} s={[w + 1.7, 0.75, 0.6]} color="#5C8AF0" />
           {[-1, 1].map(sx => <Round rad={0.3} key={sx} p={[sx * (w / 2 + 0.6), 0.05, 0]} s={[0.55, 0.7, L + 0.2]} color="#5C8AF0" />)}
@@ -62,6 +139,9 @@ export function GableRoof({ w, d, h, toy = false }: { w: number; d: number; h: n
         <Round rad={0.35} p={[0, (sy + rise + 1.5) / 2, 0]} s={[w + 0.4, rise + 1.5 - sy + 0.3, sw]} color={TP.roofStep} rough={TOY_R} />
         {/* bordes blancos finos del escalón (el techo del escalón queda azul) */}
         {[-1, 1].map(sz => <Round key={sz} rad={0.2} p={[0, rise + 1.62, sz * sw / 2]} s={[w + 0.9, 0.4, 0.5]} color={TP.roof} rough={TOY_R} />)}
+        {/* los nervios siguen sobre el escalón y los cierra el caballete de la cumbrera */}
+        <group position={[0, rise + 1.65, 0]}><Seams w={w} za={-sw / 2} zb={sw / 2} y={0} /></group>
+        <Box p={[0, rise + 1.72, 0]} s={[w + 0.3, 0.2, 0.7]} color={TP.roof} rough={TOY_R} cast={false} />
       </> : <Round rad={0.3} p={[0, rise + 0.42, 0]} s={[w + 1.6, 0.5, 1.3]} color="#F4F7FB" />}
       {[-1, 1].map(sx => <mesh key={sx} geometry={gable} material={wallMat} position={[sx * w / 2, 0, 0]} castShadow receiveShadow />)}
     </group>

@@ -9,8 +9,9 @@ import { ERP_SITES, erpCodes, erpRowsOf, erpSummary, siteOfCode, useErpStock, ty
 import { ROTS, SUG_HORIZONS, transferSuggestions, type Rot } from '../data/rotation';
 import { ChevronRight, Factory } from 'lucide-react';
 import { planOf, propName } from '../scene/yard';
-import { Box, Home, LayoutGrid, Minus, Plus, RotateCcw, RotateCw, Truck, Forklift as ForkliftIcon, ArrowRight, ArrowLeft, Check, MapPin, DoorOpen, User as UserIcon, Sun, Sunset, Moon, Clock3, Table2 } from 'lucide-react';
-import { backToShared, setHomeView, useCamViews, useHasShared, useHomeView, useOnShared, type HomeView } from '../scene/camView';
+import { Home, LayoutGrid, Minus, Plus, RotateCcw, RotateCw, Truck, Forklift as ForkliftIcon, ArrowRight, ArrowLeft, Check, MapPin, DoorOpen, User as UserIcon, Sun, Sunset, Moon, Clock3, Table2 } from 'lucide-react';
+import { backToShared, useCamViews, useHasShared, useHomeView, useOnShared } from '../scene/camView';
+import { ViewPicker } from '../ui/ViewPicker';
 import { LEFT_W, RIGHT_W, useStudioScene } from '../studio/studio';
 import { samePlan } from '../studio/planOps';
 import { setStagePins } from '../scene/stage';
@@ -34,13 +35,12 @@ import { SITES, SITE_LABEL, pct, rotPcts, salesOf, useOverview, useSalesHistory 
 
 
 
-const VIEWS: Record<HomeView, { t: string; next: HomeView }> = { patio: { t: 'Ver todo el predio', next: 'iso' }, iso: { t: 'Vista frontal', next: 'frontal' }, frontal: { t: 'Volver al patio de Central', next: 'patio' } };
 /** Qué significa cada color de estantería. */
 function RackLegend({ demo }: { demo: boolean }) {
   const L: StockStatus[] = ['CRITICO', 'SOBRESTOCK', 'BAJA', 'NORMAL', 'ALTA', 'SIN_MOVIMIENTO'];
-  return <div data-anim className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-2xl bg-white/95 px-3 py-1.5 text-[11.5px] font-semibold text-ink-700 shadow-card ring-1 ring-ink-200">
+  return <div data-anim className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-2xl wt-panel px-3 py-1.5 text-meta font-semibold text-ink-700">
     {L.map(s => <span key={s} className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-[3px]" style={{ background: STATUS_META[s].color }} />{STATUS_META[s].label}</span>)}
-    {demo && <span className="rounded-md bg-amber-50 px-1.5 text-[10.5px] font-bold text-amber-800 ring-1 ring-amber-200">DEMO</span>}
+    {demo && <span className="rounded-md bg-amber-50 px-1.5 text-caption font-bold text-amber-800 ring-1 ring-amber-200">DEMO</span>}
   </div>;
 }
 
@@ -48,30 +48,28 @@ function RackLegend({ demo }: { demo: boolean }) {
  *  acá ya no hay "Guardar esta vista"). */
 export function SceneControls({ onCmd, scope, racks, onRacks }: { onCmd: (k: CamCmd['kind']) => void; scope?: string; racks?: boolean; onRacks?: () => void }) {
   const own = useCamViews()[scope ?? '']; const homeNow = useHomeView(); const saved = !!own && (scope !== 'ALL' || own.v === 2 || homeNow !== 'patio');
-  const cls = 'grid h-10 w-10 place-items-center rounded-xl transition duration-200 active:scale-90 [&_svg]:h-[19px] [&_svg]:w-[19px]';
+  const cls = 'grid h-[var(--bar-btn)] w-[var(--bar-btn)] place-items-center rounded-xl transition-colors duration-1 active:bg-brand-100 [&_svg]:h-[19px] [&_svg]:w-[19px]';
   const b = (k: CamCmd['kind'], icon: React.ReactNode, t: string, tecla: string, d: string) => <button key={k} title={`${t}\n${d}`} data-key={tecla} aria-label={t} onClick={() => onCmd(k)} className={`${cls} text-ink-600 hover:bg-brand-50 hover:text-brand-700`}>{icon}</button>;
   const sep = <span className="mx-1 h-5 w-px bg-ink-200/80" />;
   // horizontal, en la barra de abajo (pedido del usuario, 10 dic 2026); la casa al final, destacada y con su nombre (24 dic 2026; los nombres desde 1600 px: a 1536 la barra no entraba en una fila entre las dos columnas)
-  const view = useHomeView(); const shared = useOnShared(), hasShared = useHasShared();
-  // el botón recorre las vistas de fábrica; si un administrador fijó la de todos, el recorrido termina en ella
-  const now = shared ? 'Ver el patio de Central' : hasShared && view === 'frontal' ? 'Volver a la vista de inicio' : VIEWS[view].t; const nextView = () => { if (shared) setHomeView('patio'); else if (hasShared && view === 'frontal') backToShared(); else setHomeView(VIEWS[view].next); };
+  const shared = useOnShared(), hasShared = useHasShared();
   // la casa lleva siempre a la vista configurada en Ajustes, aunque se esté recorriendo las de fábrica con el cubo
   const goHome = () => { if (scope === 'ALL' && hasShared && !shared && !saved) { backToShared(); requestAnimationFrame(() => requestAnimationFrame(() => onCmd('reset'))); } else onCmd('reset'); };
-  return <div data-anim className="flex items-center gap-0.5 rounded-[18px] bg-white/95 p-1.5 shadow-card ring-1 ring-ink-200">
+  return <div data-anim className="flex items-center gap-0.5 rounded-2xl wt-panel p-1.5 bajo:p-1">
     {b('in', <Plus size={17} strokeWidth={2.2} />, 'Acercar', '+', 'También con la rueda del mouse')}{b('out', <Minus size={17} strokeWidth={2.2} />, 'Alejar', '−', 'También con la rueda del mouse')}
     {sep}{b('left', <RotateCcw size={16} />, 'Girar a la izquierda', 'Q', 'O arrastrando con el botón derecho')}{b('right', <RotateCw size={16} />, 'Girar a la derecha', 'E', 'O arrastrando con el botón derecho')}
-    {scope === 'ALL' && !saved && !racks && <button title={`${now}\nCambia el punto de vista del mapa`} aria-label={now} onClick={nextView} className={`${cls} text-ink-600 hover:bg-brand-50 hover:text-brand-700`}><Box size={16} /></button>}
-    {onRacks && <>{sep}<button title={racks ? 'Cerrar el techo\nVuelve a la vista exterior' : 'Ver las estanterías\nAbre el techo y las pinta según el estado de su stock'} aria-pressed={racks} onClick={onRacks} className={`flex h-10 items-center gap-2 rounded-xl px-3 text-[13px] font-bold transition duration-200 active:scale-95 ${racks ? 'bg-brand-600 text-white' : 'text-ink-700 hover:bg-brand-50 hover:text-brand-700'}`}><LayoutGrid size={18} /><span className="max-[1599px]:hidden">Estanterías</span></button></>}
+    {scope === 'ALL' && !saved && !racks && <ViewPicker className={cls} />}
+    {onRacks && <>{sep}<button title={racks ? 'Cerrar el techo\nVuelve a la vista exterior' : 'Ver las estanterías\nAbre el techo y las pinta según el estado de su stock'} aria-label="Estanterías" aria-pressed={racks} onClick={onRacks} className={`flex h-[var(--bar-btn)] items-center gap-2 rounded-xl px-3 text-body font-bold transition-colors duration-1 ${racks ? 'bg-brand-600 text-white hover:bg-brand-700' : 'text-ink-700 hover:bg-brand-50 hover:text-brand-700 active:bg-brand-100'}`}><LayoutGrid size={18} /><span className="max-[1599px]:hidden">Estanterías</span></button></>}
     <button title={'Inicio\nCentra el mapa en la vista configurada en Ajustes'} data-key="Inicio" aria-label="Volver a la vista de inicio" onClick={goHome}
-      className="ml-1.5 flex h-10 min-w-10 items-center justify-center gap-2 rounded-xl px-3.5 text-[13px] font-bold bg-gradient-to-b from-brand-500 to-brand-600 text-white shadow-[0_8px_18px_-8px_rgba(13,91,131,.9)] ring-1 ring-brand-700/30 transition duration-200 hover:from-brand-600 hover:to-brand-700 active:scale-90"><Home size={19} strokeWidth={2.2} /><span className="max-[1599px]:hidden">Inicio</span></button>
+      className="ml-1.5 flex h-[var(--bar-btn)] min-w-[var(--bar-btn)] items-center justify-center gap-2 rounded-xl bg-brand-600 px-3.5 text-body font-bold text-white shadow-pill transition-colors duration-1 hover:bg-brand-700 active:bg-brand-800"><Home size={19} strokeWidth={2.2} /><span className="max-[1599px]:hidden">Inicio</span></button>
   </div>;
 }
 
 /** Día / Noche / Auto (según la hora de la computadora). */
 function NightControls() {
   const { mode, setMode } = useNightMode(); const sky = useSky(); const ref = useSlidePill(mode);
-  const b = (m: NightMode, icon: React.ReactNode, t: string) => <button title={t} aria-label={t.split('\n')[0]} aria-pressed={mode === m} data-active={mode === m} onClick={() => setMode(m)} className={`relative flex h-10 min-w-10 items-center justify-center gap-2 rounded-xl px-2.5 text-[13px] font-bold transition-colors active:scale-95 [&_svg]:h-[18px] [&_svg]:w-[18px] ${mode === m ? 'text-white' : 'text-ink-700 hover:bg-ink-100'}`}>{icon}{m === 'auto' && <span>Auto</span>}</button>;
-  return <div ref={ref as React.RefObject<HTMLDivElement>} data-anim className="relative flex items-center gap-1 rounded-[18px] bg-white/95 p-1.5 shadow-card ring-1 ring-ink-200">
+  const b = (m: NightMode, icon: React.ReactNode, t: string) => <button title={t} aria-label={t.split('\n')[0]} aria-pressed={mode === m} data-active={mode === m} onClick={() => setMode(m)} className={`relative flex h-[var(--bar-btn)] min-w-[var(--bar-btn)] items-center justify-center gap-2 rounded-xl px-2 text-body font-bold transition-colors duration-1 [&_svg]:h-[18px] [&_svg]:w-[18px] ${mode === m ? 'text-white' : 'text-ink-700 hover:bg-brand-50 hover:text-brand-700'}`}>{icon}{m === 'auto' && <span className="min-[1280px]:max-[1360px]:hidden">Auto</span>}</button>;
+  return <div ref={ref as React.RefObject<HTMLDivElement>} data-anim className="relative flex items-center gap-1 rounded-2xl wt-panel p-1.5 bajo:p-1">
     <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-xl bg-brand-600" />
     {b('dia', <Sun size={15} />, 'Día\nDeja el mapa siempre de día')}{b('atardecer', <Sunset size={15} />, 'Atardecer\nLuz cálida y sombras largas')}{b('noche', <Moon size={15} />, 'Noche\nCon las luces del predio encendidas')}{b('auto', <Clock3 size={15} />, `Automático por hora\nAhora: ${sky === 'dia' ? 'día' : sky}. Atardecer desde las 17:30 y noche de ${NIGHT_FROM} a ${NIGHT_TO} h`)}
   </div>;
@@ -135,7 +133,7 @@ export function MapPage({ active = true, inView = true }: { active?: boolean; in
   const prevSel = useRef(sel);
   useEffect(() => { const was = prevSel.current; prevSel.current = sel; if (was?.startsWith('fab:') && !sel && scope === 'ALL' && !reduced()) { setZooming(true); const off = onFlight('llego', () => setZooming(false)); return () => { off(); setZooming(false); }; }
     if (!sel?.startsWith('fab:') || was === sel || !active) return;
-    setZooming(true); const off = onFlight('cerca', () => { setZooming(false); setSheet({ site: 'FAB' }); }, reduced() ? 0 : undefined); return () => { off(); setZooming(false); };
+    setZooming(true); const off = onFlight('llego', () => { setZooming(false); setSheet({ site: 'FAB' }); }, reduced() ? 0 : undefined); return () => { off(); setZooming(false); };
   }, [sel, scope]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => set({ mapSel: null }), [set]);
   const single = scope !== 'ALL';
@@ -180,16 +178,19 @@ export function MapPage({ active = true, inView = true }: { active?: boolean; in
       setZooming(true); requestAnimationFrame(() => requestAnimationFrame(closeSheet)); const off = onFlight('llego', () => setZooming(false)); return () => { off(); setZooming(false); }; }
     if (scope === was) return;
     setZooming(true);
-    const off = onFlight('cerca', () => { set({ mapSel: null }); setZooming(false); setSheet({ site: scope as ErpSite }); }, reduced() ? 0 : undefined);
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') set({ scope: 'ALL', mapSel: null }); }; addEventListener('keydown', esc); // se arrepintió en pleno vuelo: vuelve desde donde está
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') set({ scope: 'ALL', mapSel: null }); };
+    const off = onFlight('llego', () => { removeEventListener('keydown', esc); /* desde acá Esc es de la tabla: si no, la cámara salía con ella encima */ set({ mapSel: null }); setZooming(false); setSheet({ site: scope as ErpSite }); }, reduced() ? 0 : undefined); addEventListener('keydown', esc); // se arrepintió en pleno vuelo: vuelve desde donde está
     const t = setTimeout(() => removeEventListener('keydown', esc), 3000); return () => { off(); clearTimeout(t); removeEventListener('keydown', esc); };
   }, [scope, active]); // eslint-disable-line react-hooks/exhaustive-deps
   // desde un depósito la tabla la cierra el efecto de arriba (después del cambio de detalle); desde la general, enseguida
-  const backToMap = useCallback(() => { const was = useStore.getState().scope; set({ scope: 'ALL', mapSel: null }); if (was === 'ALL') closeSheet(); }, [closeSheet, set]);
+  // salida en dos tiempos (28 dic 2026): primero se va la tabla sobre el mapa quieto y recién entonces la cámara se aleja. Juntas no entraban en 16 ms
+  // `vuela`: hay que alejarse. Tres cuadros de respiro entre que se desarma la tabla y arranca la cámara
+  const salir = useCallback((vuela: boolean, luego: () => void) => { if (!vuela || reduced()) { setSheet(null); luego(); return; } setZooming(true); setSheet(null); setTimeout(luego, 50); }, [setSheet]);
+  const backToMap = useCallback(() => { const c = sheetCtl.current, was = useStore.getState().scope, go = () => salir(was !== 'ALL', () => set({ scope: 'ALL', mapSel: null })); if (c) c.exit(go); else go(); }, [salir, set]);
   const openStock = useCallback((site: ErpSite) => setSheet({ site }), []);
-  const editing = !!st && !st.preview; const hid = !!(sheet || zooming || trf || editing); useEffect(() => { rts.keys = drawing && !sheet && !trf && !st?.preview; return () => { rts.keys = false; }; }, [drawing, sheet, trf, st?.preview]); const dim = hid ? 'opacity-0' : 'opacity-100';
+  const editing = !!st && !st.preview; const hid = !!(sheet || zooming || trf || editing); useEffect(() => { rts.keys = drawing && !sheet && !trf && !st?.preview; return () => { rts.keys = false; }; }, [drawing, sheet, trf, st?.preview]);
   // la tabla abierta al entrar a un depósito: cerrarla (X, Esc, velo o Mapa) vuelve al mapa general (ya no hay vista de depósito)
-  const closeFab = useCallback(() => { closeSheet(); set({ mapSel: null }); }, [closeSheet, set]);
+  const closeFab = useCallback(() => { const c = sheetCtl.current, go = () => salir(true, () => set({ mapSel: null })); if (c) c.exit(go); else go(); }, [salir, set]);
   const closeAny = sheet && single && sheet.site === scope ? backToMap : sheet?.site === 'FAB' && sel?.startsWith('fab:') ? closeFab : closeSheet;
   // pantallas angostas (< 1280 px): sin columna lateral; el panel del depósito o de la selección aparece como hoja abajo
   const sheetPanel = !!sel && !sel.startsWith('site:');
@@ -220,17 +221,17 @@ export function MapPage({ active = true, inView = true }: { active?: boolean; in
   const miniL = padL0 ? padL0 + 12 : 16, miniUp = miniL + MINI_W + 12 > barAt.x, miniOff = wide && vw - padL0 - padR0 < 560;
 
   return (
-    <div ref={root} className="relative h-full min-h-[640px] overflow-hidden">
+    <div ref={root} className="relative h-full overflow-hidden">
       {/* el mapa 3D en silencio (reglas del mapa: sin sonido); los botones de la interfaz sí hacen el tic ALAS */}<div className="absolute inset-0 isolate" data-sound="off"><WarehouseScene active={drawing} studio={st?.scene} ds={ds} scope={st ? st.scope : scope} intel={intel} interior={interior && !st} visible={visible} status={status} selected={st ? null : sel} onSelect={st ? noSelect : onSelect} cmd={cmd} highlight={highlight} panelRight={editing ? RIGHT_W + 28 : colW + 28} panelLeft={editing ? LEFT_W + 28 : railNat > 0 ? colW + 16 : 0} panelBottom={16} panelTop={90} panelSheet={sheetPanel ? sheetH + 12 : 0} /></div>
       {/* capa de inteligencia */}
-      <div ref={bar} style={{ left: padL, right: padR }} className={`pointer-events-none absolute bottom-5 transition-opacity duration-300 flex flex-col-reverse items-center gap-2 px-2 ${sheetPanel ? 'max-xl:bottom-[calc(42%+20px)]' : ''} ${hid ? 'opacity-0 [&_*]:!pointer-events-none' : '[&>*]:pointer-events-auto'}`}><div className="flex flex-wrap items-center justify-center gap-2"><SceneControls scope={scope} racks={interior} onRacks={single ? undefined : () => { set({ mapSel: null }); setInterior(v => !v); }} onCmd={k => setCmd(c => ({ n: c.n + 1, kind: k }))} /><NightControls /></div>
+      <div ref={bar} data-oculto={hid} style={{ left: padL, right: padR }} className={`wt-ver pointer-events-none absolute bottom-5 bajo:bottom-3 flex flex-col-reverse items-center gap-2 px-2 ${sheetPanel ? 'max-xl:bottom-[calc(42%+20px)]' : ''} ${hid ? '[&_*]:!pointer-events-none' : '[&>*]:pointer-events-auto'}`}><div className="flex flex-wrap items-center justify-center gap-2"><SceneControls scope={scope} racks={interior} onRacks={single ? undefined : () => { set({ mapSel: null }); setInterior(v => !v); }} onCmd={k => setCmd(c => ({ n: c.n + 1, kind: k }))} /><NightControls /></div>
         {interior && !single && <RackLegend demo={ds.mode === 'demo'} />}
       </div>
-      <div className={`${dim} pointer-events-none absolute inset-0 transition-opacity duration-300 ${hid ? '[&_*]:!pointer-events-none' : ''}`}><MiniMap ds={ds} left={miniL} bottom={miniUp ? barAt.top + 12 : 20} off={miniOff} /></div>
+      <div data-oculto={hid} className={`wt-ver pointer-events-none absolute inset-0 ${hid ? '[&_*]:!pointer-events-none' : ''}`}><MiniMap ds={ds} left={miniL} bottom={miniUp ? barAt.top + 12 : 20} off={miniOff} /></div>
       {/* las dos columnas centradas a lo alto, del mismo ancho y alto, letra un escalón más chica (pedido del usuario, 11 dic 2026) */}
-      <div className={`${dim} pointer-events-none absolute bottom-4 left-4 top-[90px] flex flex-col justify-center transition-opacity duration-300 max-xl:hidden`} style={{ width: colW }}><div ref={rail} className={`max-h-full overflow-y-auto ${hid ? '' : 'pointer-events-auto'}`}><LeftRail onOpen={setTrf} minH={eqH} onNat={setRailNat} fill={sideNat} /></div></div>
-      <div className={`${dim} pointer-events-none absolute bottom-4 right-4 top-[90px] flex w-[var(--cw)] flex-col justify-center transition-opacity duration-300 ${sheetPanel ? 'max-xl:inset-x-3 max-xl:bottom-3 max-xl:top-[58%] max-xl:w-auto max-xl:justify-end' : 'max-xl:hidden'}`} style={{ '--cw': colW + 'px' } as React.CSSProperties}>
-      <aside ref={side} onScroll={e => { scrolled.current = e.currentTarget.scrollTop > 0; }} style={{ minHeight: eqH || undefined }} className={`flex max-h-full flex-col overflow-y-auto rounded-2xl ${sel ? "" : "justify-center"} bg-white/95 shadow-card ring-1 ring-ink-200 ${hid ? '' : 'pointer-events-auto'}`}>
+      <div data-oculto={hid} className="wt-ver pointer-events-none absolute bottom-4 left-4 top-[90px] flex flex-col justify-center max-xl:hidden" style={{ width: colW }}><div ref={rail} className={`max-h-full overflow-y-auto rounded-2xl wt-panel empty:hidden ${hid ? '' : 'pointer-events-auto'}`}><LeftRail onOpen={setTrf} minH={eqH} onNat={setRailNat} fill={sideNat} /></div></div>
+      <div data-oculto={hid} className={`wt-ver pointer-events-none absolute bottom-4 right-4 top-[90px] flex w-[var(--cw)] flex-col justify-center ${sheetPanel ? 'max-xl:inset-x-3 max-xl:bottom-3 max-xl:top-[58%] max-xl:w-auto max-xl:justify-end' : 'max-xl:hidden'}`} style={{ '--cw': colW + 'px' } as React.CSSProperties}>
+      <aside ref={side} aria-label={sel ? 'Detalle de la selección' : 'Resumen de almacenes'} onScroll={e => { scrolled.current = e.currentTarget.scrollTop > 0; }} style={{ minHeight: eqH || undefined }} className={`flex max-h-full flex-col overflow-y-auto rounded-2xl ${sel ? "" : "justify-center"} wt-panel ${hid ? '' : 'pointer-events-auto'}`}>
         <OpenStock.Provider value={openStock}><Enter k={panelKey} from="right">
           {sel ? <Inspector k={sel} onClose={() => set({ mapSel: null })} /> : <OverviewPanel />}
         </Enter></OpenStock.Provider>
@@ -256,13 +257,13 @@ function Inspector({ k, onClose }: { k: string; onClose: () => void }) {
   return <SelectionPanel k={k} onClose={onClose} />;
 }
 function Head({ icon, over, title, sub, onClose }: { icon: React.ReactNode; over: string; title: string; sub?: React.ReactNode; onClose: () => void }) {
-  return <div className="flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl wt-icon text-brand-600">{icon}</span><div className="min-w-0 flex-1"><div className="text-[10.5px] font-bold uppercase tracking-wide text-brand-600">{over}</div><div className="truncate text-[17px] font-extrabold text-ink-900">{title}</div>{sub && <div className="text-[11.5px] text-ink-500">{sub}</div>}</div><Close onClose={onClose} /></div>;
+  return <div className="flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl wt-icon text-brand-600">{icon}</span><div className="min-w-0 flex-1"><div className="text-caption font-bold uppercase tracking-wide text-brand-600">{over}</div><div className="truncate text-[17px] font-extrabold text-ink-900">{title}</div>{sub && <div className="text-meta text-ink-500">{sub}</div>}</div><Close onClose={onClose} /></div>;
 }
 const Row = ({ l, v }: { l: string; v: React.ReactNode }) => <><dt className="text-ink-500">{l}</dt><dd className="text-right font-semibold text-ink-900">{v}</dd></>;
 function Progress({ done, total }: { done: number; total: number }) {
-  return <div className="mt-1 flex items-center gap-2"><div className="wt-track h-2 flex-1 overflow-hidden rounded-full bg-ink-100"><Meter frac={done / total} /></div><b className="text-[12px] text-ink-900">{done}/{total}</b></div>;
+  return <div className="mt-1 flex items-center gap-2"><div className="wt-track h-2 flex-1 overflow-hidden rounded-full bg-ink-100"><Meter frac={done / total} /></div><b className="text-meta text-ink-900">{done}/{total}</b></div>;
 }
-const DemoNote = () => <div className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200">DEMO · ciclo de muelle simulado para mostrar la operación. No modifica el inventario.</div>;
+const DemoNote = () => <div className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-caption font-semibold text-amber-800 ring-1 ring-amber-200">DEMO · ciclo de muelle simulado para mostrar la operación. No modifica el inventario.</div>;
 
 function TruckPanel({ id, onClose }: { id: string; onClose: () => void }) {
   const ds = useStore(s => s.ds); const set = useStore(s => s.set); const demo = ds.mode === 'demo'; useSimTick(demo);
@@ -274,19 +275,19 @@ function TruckPanel({ id, onClose }: { id: string; onClose: () => void }) {
   return <div className="p-4">
     <Head icon={<Truck size={20} />} over={`${t.carrier} · camión`} title={t.plate} sub={t.driver ? <span className="inline-flex items-center gap-1"><UserIcon size={12} />{t.driver}</span> : undefined} onClose={onClose} />
     <div className="mt-3 flex flex-wrap gap-1.5"><Pill tone={s ? PHASE_TONE(s) : t.status === 'en_ruta' ? 'brand' : 'slate'} live={s?.phase === 'operando'}>{st}</Pill>{t.dock && <Pill>Muelle {t.dock}</Pill>}<Pill>{whName(t.warehouseId)}</Pill></div>
-    {s && s.done !== null && s.total !== null && <div className="mt-3 rounded-xl bg-ink-50 p-3 ring-1 ring-ink-100"><div className="text-[11px] font-semibold text-ink-500">{s.op === 'carga' ? 'Pallets cargados' : 'Pallets descargados'}</div><Progress done={s.done} total={s.total} /><div className="mt-1 text-[11px] text-ink-500">{s.left === null ? (s.op === 'carga' ? 'Carga terminada' : 'Descarga terminada') : `Termina en ${inWords(s.left)}`}</div></div>}
-    <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-[12.5px]">
+    {s && s.done !== null && s.total !== null && <div className="mt-3 rounded-xl bg-ink-50 p-3 ring-1 ring-ink-100"><div className="text-caption font-semibold text-ink-500">{s.op === 'carga' ? 'Pallets cargados' : 'Pallets descargados'}</div><Progress done={s.done} total={s.total} /><div className="mt-1 text-caption text-ink-500">{s.left === null ? (s.op === 'carga' ? 'Carga terminada' : 'Descarga terminada') : `Termina en ${inWords(s.left)}`}</div></div>}
+    <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-body">
       <Row l="Operación" v={t.operation || '—'} />
       <Row l="Transportista" v={t.carrier} />
       <Row l="Chofer" v={t.driver || '—'} />
       {fork && <Row l="Autoelevador" v={<button className="text-brand-700 hover:underline" onClick={() => set({ mapSel: 'fork:' + fork.id })}>{fork.code}</button>} />}
     </dl>
     {tr && <button onClick={() => set({ mapSel: 'trf:' + tr.id })} className="mt-3 flex w-full items-center gap-3 rounded-xl bg-brand-50 p-3 text-left ring-1 ring-brand-100 hover:ring-brand-300">
-      <ArrowRight size={18} className="text-brand-600" /><span className="min-w-0 flex-1"><b className="block text-[13px] text-ink-900">{tr.number}</b><span className="block text-[11.5px] text-ink-600">{whName(tr.origin)} → {whName(tr.dest)} · {TRANSFER_STATUS[tr.status]}</span></span><span className="text-[11px] font-semibold text-brand-700">Ver</span>
+      <ArrowRight size={18} className="text-brand-600" /><span className="min-w-0 flex-1"><b className="block text-body text-ink-900">{tr.number}</b><span className="block text-meta text-ink-600">{whName(tr.origin)} → {whName(tr.dest)} · {TRANSFER_STATUS[tr.status]}</span></span><span className="text-caption font-semibold text-brand-700">Ver</span>
     </button>}
-    {!s && t.status === 'en_ruta' && <p className="mt-3 text-[11.5px] text-ink-500">Posición en el mapa ilustrativa: no hay GPS conectado.</p>}
+    {!s && t.status === 'en_ruta' && <p className="mt-3 text-meta text-ink-500">Posición en el mapa ilustrativa: no hay GPS conectado.</p>}
     {demo && s && <DemoNote />}
-    {!demo && s && <p className="mt-3 text-[11.5px] text-ink-500">El avance pallet a pallet no se registra todavía: se muestra el camión en el muelle informado.</p>}
+    {!demo && s && <p className="mt-3 text-meta text-ink-500">El avance pallet a pallet no se registra todavía: se muestra el camión en el muelle informado.</p>}
   </div>;
 }
 
@@ -300,15 +301,15 @@ function ForkPanel({ id, onClose }: { id: string; onClose: () => void }) {
     <Head icon={<ForkliftIcon size={20} />} over={`Autoelevador · ${whName(f.warehouseId)}`} title={f.code} sub={zone?.name} onClose={onClose} />
     <div className="mt-3 flex flex-wrap gap-1.5"><Pill tone={f.status === 'en_uso' || s ? 'brand' : f.status === 'mantenimiento' ? 'amber' : 'green'}>{f.status === 'mantenimiento' ? 'Mantenimiento' : f.status === 'en_uso' || s ? 'Trabajando' : 'Disponible'}</Pill></div>
     {t && s && <button onClick={() => set({ mapSel: 'truck:' + t.id })} className="mt-3 block w-full rounded-xl bg-ink-50 p-3 text-left ring-1 ring-ink-100 hover:ring-brand-200">
-      <div className="text-[11px] font-semibold text-ink-500">Tarea actual</div><div className="text-[13px] font-bold text-ink-900">{PHASE_LABEL(s)} · {t.plate} · muelle {t.dock}</div>
+      <div className="text-caption font-semibold text-ink-500">Tarea actual</div><div className="text-body font-bold text-ink-900">{PHASE_LABEL(s)} · {t.plate} · muelle {t.dock}</div>
       {s.done !== null && s.total !== null && <Progress done={s.done} total={s.total} />}
     </button>}
-    <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-[12.5px]">
+    <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-body">
       <Row l="Operador" v={resp?.name ?? 'Sin asignar'} />
       <Row l="Actividad registrada" v={f.activity || '—'} />
       <Row l="Sector" v={zone?.name ?? '—'} />
     </dl>
-    {works.length > 0 && <div className="mt-3"><div className="text-[12px] font-bold text-ink-900">Trabajos en el sector</div>{works.map(w => <div key={w.id} className="flex items-center gap-2 py-1 text-[12px]"><b>{w.number}</b><span className="flex-1 truncate text-ink-500">{w.description}</span><Pill tone={w.status === 'proceso' ? 'brand' : 'slate'}>{WORK_STATUS[w.status]}</Pill></div>)}</div>}
+    {works.length > 0 && <div className="mt-3"><div className="text-meta font-bold text-ink-900">Trabajos en el sector</div>{works.map(w => <div key={w.id} className="flex items-center gap-2 py-1 text-meta"><b>{w.number}</b><span className="flex-1 truncate text-ink-500">{w.description}</span><Pill tone={w.status === 'proceso' ? 'brand' : 'slate'}>{WORK_STATUS[w.status]}</Pill></div>)}</div>}
     {demo && s && <DemoNote />}
   </div>;
 }
@@ -321,9 +322,9 @@ function DockPanel({ wh, n, onClose }: { wh: WarehouseId; n: number; onClose: ()
     <Head icon={<DoorOpen size={20} />} over={`Muelle · ${whName(wh)}`} title={`Muelle ${n}`} onClose={onClose} />
     <div className="mt-3"><Pill tone={occ ? (s!.phase === 'operando' ? 'green' : 'brand') : 'slate'} live={occ && s!.phase === 'operando'}>{occ ? PHASE_LABEL(s!) : 'Libre'}</Pill></div>
     {t ? <button onClick={() => set({ mapSel: 'truck:' + t.id })} className="mt-3 block w-full rounded-xl bg-ink-50 p-3 text-left ring-1 ring-ink-100 hover:ring-brand-200">
-      <div className="text-[11px] font-semibold text-ink-500">Camión asignado</div><div className="font-mono text-[14px] font-bold text-brand-700">{t.plate}</div><div className="text-[12px] text-ink-600">{t.carrier} · {t.operation}</div>
+      <div className="text-caption font-semibold text-ink-500">Camión asignado</div><div className="font-mono text-[14px] font-bold text-brand-700">{t.plate}</div><div className="text-meta text-ink-600">{t.carrier} · {t.operation}</div>
       {s && s.done !== null && s.total !== null && s.phase === 'operando' && <Progress done={s.done} total={s.total} />}
-    </button> : <p className="mt-3 text-[12px] text-ink-500">Sin camión asignado. Asigná un camión a este muelle desde Personal y equipos.</p>}
+    </button> : <p className="mt-3 text-meta text-ink-500">Sin camión asignado. Asigná un camión a este muelle desde Personal y equipos.</p>}
     {ds.mode === 'demo' && t && <DemoNote />}
   </div>;
 }
@@ -342,10 +343,10 @@ function FactoryPanel({ id, onClose }: { id: string; onClose: () => void }) {
   const q = (v: number) => v.toLocaleString('es-PY', { maximumFractionDigits: 2 });
   return <div className="p-4">
     <div className="mb-3 flex items-center justify-between gap-2">
-      <button onClick={onClose} className="flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-[12px] font-bold text-brand-600 hover:bg-brand-50"><ArrowLeft size={14} />Vista general</button>
-      <button onClick={() => openStock('FAB')} className="flex items-center gap-1.5 rounded-lg bg-brand-600 px-2.5 py-1.5 text-[12px] font-bold text-white transition hover:bg-brand-700 active:scale-95"><Table2 size={14} />Ver stock</button>
+      <button onClick={onClose} className="flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-meta font-bold text-brand-600 transition-colors duration-1 hover:bg-brand-50 active:bg-brand-100"><ArrowLeft size={14} />Vista general</button>
+      <button onClick={() => openStock('FAB')} className="flex items-center gap-1.5 rounded-lg bg-brand-600 px-2.5 py-1.5 text-meta font-bold text-white transition-colors duration-1 hover:bg-brand-700 active:bg-brand-800"><Table2 size={14} />Ver stock</button>
     </div>
-    <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl wt-icon text-brand-600"><Factory size={20} /></span><div><div className="text-[17px] font-extrabold text-ink-900">{name}</div><div className="text-[11.5px] text-ink-500">{snap ? <>Planilla {snap.fileName} · {new Date(snap.loadedAt).toLocaleDateString('es-PY')}</> : 'Sin planilla STOCK cargada'}</div></div></div>
+    <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl wt-icon text-brand-600"><Factory size={20} /></span><div><div className="text-[17px] font-extrabold text-ink-900">{name}</div><div className="text-meta text-ink-500">{snap ? <>Planilla {snap.fileName} · {new Date(snap.loadedAt).toLocaleDateString('es-PY')}</> : 'Sin planilla STOCK cargada'}</div></div></div>
     {rows.length ? <>
       <div className="mt-3 flex flex-wrap gap-1.5"><Pill tone="brand">{n0(sum.units.length)} unidades de medida</Pill>{sum.blocked > 0 && <Pill tone="red">{sum.blocked} con bloqueo</Pill>}</div>
       <div className="mt-3 grid grid-cols-2 gap-2">
@@ -354,24 +355,24 @@ function FactoryPanel({ id, onClose }: { id: string; onClose: () => void }) {
         <Stat l="Bajo mínimo" v={sum.withMin ? n0(sum.below) : '—'} s={sum.withMin ? `de ${n0(sum.withMin)} con mínimo` : 'sin mínimos cargados'} />
         <Stat l="Con bloqueo" v={n0(sum.blocked)} s="filas" />
       </div>
-      <div className="mt-4 flex items-center justify-between text-[13px] font-bold text-ink-900">Libre utilización por unidad<span className="text-[11px] font-semibold text-ink-400">no se suman entre sí</span></div>
-      <div className="mt-1 divide-y divide-ink-100">{sum.units.slice(0, 6).map(u => <div key={u.unit} className="flex items-center justify-between gap-2 py-1.5 text-[12.5px]">
-        <span className="flex items-center gap-2"><b className="w-10 font-mono text-[11.5px] text-brand-700">{u.unit}</b><span className="text-ink-500">{n0(u.rows)} filas</span></span><b className="tabular-nums text-ink-900">{q(u.free)} {u.unit}</b></div>)}</div>
+      <div className="mt-4 flex items-center justify-between text-body font-bold text-ink-900">Libre utilización por unidad<span className="text-caption font-semibold text-ink-400">no se suman entre sí</span></div>
+      <div className="mt-1 divide-y divide-ink-100">{sum.units.slice(0, 6).map(u => <div key={u.unit} className="flex items-center justify-between gap-2 py-1.5 text-body">
+        <span className="flex items-center gap-2"><b className="w-10 font-mono text-meta text-brand-700">{u.unit}</b><span className="text-ink-500">{n0(u.rows)} filas</span></span><b className="tabular-nums text-ink-900">{q(u.free)} {u.unit}</b></div>)}</div>
       {blocked.length > 0 && <>
-        <div className="mt-4 text-[13px] font-bold text-ink-900">Materiales con bloqueo</div>
+        <div className="mt-4 text-body font-bold text-ink-900">Materiales con bloqueo</div>
         <div className="mt-1 divide-y divide-ink-100">{blocked.map(r => <div key={r.sourceRow} className="flex items-center gap-2 py-2">
-          <span className="min-w-0 flex-1"><span className="block truncate text-[12.5px] font-semibold text-ink-900">{r.description || r.material}</span><span className="block font-mono text-[10.5px] text-ink-400">{r.material}{r.lot ? ` · ${r.lot}` : ''}</span></span>
-          <b className="shrink-0 text-[12px] tabular-nums text-red-600">{q(r.blocked ?? 0)} {r.unit}</b></div>)}</div>
+          <span className="min-w-0 flex-1"><span className="block truncate text-body font-semibold text-ink-900">{r.description || r.material}</span><span className="block font-mono text-caption text-ink-400">{r.material}{r.lot ? ` · ${r.lot}` : ''}</span></span>
+          <b className="shrink-0 text-meta tabular-nums text-red-600">{q(r.blocked ?? 0)} {r.unit}</b></div>)}</div>
       </>}
-    </> : <div className="mt-4 rounded-xl bg-ink-50 p-3 text-[12px] text-ink-600 ring-1 ring-ink-100">{snap ? 'La planilla no tiene filas de la fábrica.' : <>Cargá la planilla STOCK desde la pestaña <b>Stock</b> para ver el stock de la fábrica.</>}</div>}
-    {demo && <div className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200">DEMO · los camiones y autoelevadores de la fábrica son una simulación; el stock es el de la planilla.</div>}
+    </> : <div className="mt-4 rounded-xl bg-ink-50 p-3 text-meta text-ink-600 ring-1 ring-ink-100">{snap ? 'La planilla no tiene filas de la fábrica.' : <>Cargá la planilla STOCK desde la pestaña <b>Stock</b> para ver el stock de la fábrica.</>}</div>}
+    {demo && <div className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-caption font-semibold text-amber-800 ring-1 ring-amber-200">DEMO · los camiones y autoelevadores de la fábrica son una simulación; el stock es el de la planilla.</div>}
   </div>;
 }
 
 function useWhCtx(wh: WarehouseId) { const ds = useStore(s => s.ds); const period = usePeriod(); return useMemo(() => makeCtx(ds, wh, period), [ds, wh, period]); }
 
 function Stat({ l, v, s, bar }: { l: string; v: string; s?: string; bar?: number }) {
-  return <div className="rounded-xl bg-ink-50 p-2.5 ring-1 ring-ink-100"><div className="text-[11px] font-semibold text-ink-500">{l}</div><div className="truncate text-[15px] font-extrabold text-ink-900">{v}</div>{bar !== undefined && <div className="wt-track mt-1 h-1.5 overflow-hidden rounded-full bg-ink-200"><Meter frac={bar} /></div>}{s && <div className="text-[10.5px] text-ink-400">{s}</div>}</div>;
+  return <div className="rounded-xl bg-ink-50 p-2.5 ring-1 ring-ink-100"><div className="text-caption font-semibold text-ink-500">{l}</div><div className="truncate text-[15px] font-extrabold text-ink-900">{v}</div>{bar !== undefined && <div className="wt-track mt-1 h-1.5 overflow-hidden rounded-full bg-ink-200"><Meter frac={bar} /></div>}{s && <div className="text-caption text-ink-400">{s}</div>}</div>;
 }
 
 /** Resumen de almacenes (rehecho 10 dic 2026 para gerencia, pedido del usuario: "a una vista, los 3 almacenes con los
@@ -395,10 +396,10 @@ const shortOf = (code: string) => { const s = siteOfCode(code); return s ? SHORT
 /** Semana · Mes: misma píldora deslizante que los filtros. */
 function HorizonToggle({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   const ref = useSlidePill(value);
-  return <div ref={ref as React.RefObject<HTMLDivElement>} className="relative flex shrink-0 rounded-[12px] bg-white p-0.5 ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)]">
-    <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-[10px] bg-brand-600 shadow-[0_6px_16px_rgba(13,91,131,.28)]" />
+  return <div ref={ref as React.RefObject<HTMLDivElement>} className="relative flex shrink-0 rounded-xl bg-white p-0.5 ring-1 ring-ink-200 shadow-e1">
+    <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-lg bg-brand-600 shadow-pill" />
     {SUG_HORIZONS.map(h => <button key={h.id} data-active={value === h.id} onClick={() => onChange(h.id)}
-      className={`relative h-7 rounded-[10px] px-2.5 text-[11.5px] font-bold transition-colors duration-200 ${value === h.id ? 'text-white' : 'text-ink-600 hover:text-brand-700'}`}>{h.label}</button>)}
+      className={`relative h-7 rounded-lg px-2.5 text-meta font-bold transition-colors duration-200 ${value === h.id ? 'text-white' : 'text-ink-600 hover:text-brand-700'}`}>{h.label}</button>)}
   </div>;
 }
 
@@ -435,40 +436,40 @@ function LeftRail({ onOpen, minH = 0, onNat, fill = 0 }: { onOpen: (o: { hz: num
     const want = fill - nat >= rh ? Math.min(shown.length, rows + Math.floor((fill - nat) / rh)) : nat > fill + 2 ? Math.max(4, rows - Math.ceil((nat - fill - 2) / rh)) : rows;
     if (want !== rows) setRows(want); }, [fill, rows, shown, hz]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!erp || !rotSnap) return null;
-  return <section ref={body} style={{ minHeight: minH || undefined }} className="flex flex-col rounded-2xl bg-white/95 p-4 shadow-card ring-1 ring-ink-200">
+  return <section ref={body} style={{ minHeight: minH || undefined }} aria-label="Traslados sugeridos" className="flex flex-col p-4 bajo:p-3">
     {/* cabecera como la de Almacenes ALAS: número grande y fino y una franja con los totales */}
     <div data-in>
       {/* título y número a la izquierda, Semana · Mes a la derecha, alineados al centro */}
       <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0"><div className="text-[10px] font-bold uppercase tracking-[0.16em] text-brand-700/70">Traslados sugeridos</div>
-          <div className="mt-1 flex items-baseline gap-1.5"><span className="text-[30px] font-light leading-none tabular-nums tracking-tight text-brand-800"><Count v={sugs.length} fmt={n0} /></span><span className="text-[11.5px] font-semibold text-ink-400">según ventas</span></div></div>
+        <div className="min-w-0"><div className="text-caption font-bold uppercase tracking-[.04em] text-brand-700">Traslados sugeridos</div>
+          <div className="mt-1 flex items-baseline gap-1.5"><span className="text-[30px] font-light leading-none tabular-nums tracking-tight text-brand-800"><Count v={sugs.length} fmt={n0} /></span><span className="text-meta font-semibold text-ink-400">según ventas</span></div></div>
         <HorizonToggle value={hz} onChange={setHz} />
       </div>
       {routes.length > 0 && <div className="mt-2.5 grid grid-cols-2 gap-2">
         {routes.slice(0, 2).map(x => { const share = totalVal ? x.val / totalVal : 0;
           const k = x.from + '>' + x.to, on = cur === k;
           return <button key={k} onClick={() => setPick(on ? null : k)} aria-pressed={on}
-            className={`rounded-xl px-3.5 py-2.5 text-left transition duration-200 active:scale-[.98] ${on ? 'bg-white ring-2 ring-brand-500 shadow-[0_8px_20px_-12px_rgba(13,91,131,.55)]' : 'bg-brand-50/50 ring-1 ring-brand-100/70 hover:ring-brand-300'} ${cur && !on ? 'opacity-55' : ''}`}>
-            <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.12em] text-brand-700/70">{shortOf(x.from)}<ArrowRight size={10} className="text-brand-500" />{shortOf(x.to)}</div>
-            <div className="mt-0.5 flex items-baseline gap-1"><span className="text-[22px] font-light leading-none tabular-nums text-brand-800"><Count v={x.n} fmt={n0} /></span><span className="text-[11px] font-semibold text-ink-400">traslados</span></div>
-            <div className="mt-1 truncate text-[11.5px] font-semibold tabular-nums text-brand-700">{gs(x.val)}</div>
-            <div className="mt-1.5 flex items-center gap-1.5"><span className="h-1 flex-1 overflow-hidden rounded-full bg-white ring-1 ring-brand-100"><span data-grow className="block h-full rounded-full bg-brand-600" style={{ width: `${share * 100}%` }} /></span><span className="text-[10px] font-semibold tabular-nums text-ink-400">{pct(x.val, totalVal)}</span></div>
+            className={`rounded-xl px-3.5 py-2.5 text-left transition duration-1 ${on ? 'bg-white shadow-e1 ring-2 ring-brand-500' : 'bg-brand-50/50 ring-1 ring-brand-100/70 hover:ring-brand-300'} ${cur && !on ? 'opacity-55' : ''}`}>
+            <div className="flex items-center gap-1 text-caption font-bold uppercase tracking-[.04em] text-brand-700">{shortOf(x.from)}<ArrowRight size={10} className="text-brand-500" />{shortOf(x.to)}</div>
+            <div className="mt-0.5 flex items-baseline gap-1"><span className="text-[22px] font-light leading-none tabular-nums text-brand-800"><Count v={x.n} fmt={n0} /></span><span className="text-caption font-semibold text-ink-400">traslados</span></div>
+            <div className="mt-1 truncate text-meta font-semibold tabular-nums text-brand-700">{gs(x.val)}</div>
+            <div className="mt-1.5 flex items-center gap-1.5"><span className="h-1 flex-1 overflow-hidden rounded-full bg-white ring-1 ring-brand-100"><span data-grow className="block h-full rounded-full bg-brand-600" style={{ width: `${share * 100}%` }} /></span><span className="text-caption font-semibold tabular-nums text-ink-400">{pct(x.val, totalVal)}</span></div>
           </button>; })}
       </div>}
     </div>
     {sugs.length ? <>
       <div data-in className="mt-2.5 divide-y divide-ink-100 rounded-xl bg-white ring-1 ring-ink-200/80">{shown.slice(0, rows).map(x => <div data-row key={x.material + x.from + x.to} className="px-3.5 py-2.5">
         <div className="flex items-baseline gap-3">
-          <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-brand-800">{x.description}</span>
-          <span className="shrink-0 whitespace-nowrap"><span className="text-[15px] font-light tabular-nums text-brand-800">{n0(x.qty)}</span> <span className="text-[10px] font-semibold text-ink-400">{x.unit}</span></span>
+          <span className="min-w-0 flex-1 truncate text-body font-semibold text-brand-800">{x.description}</span>
+          <span className="shrink-0 whitespace-nowrap"><span className="text-[15px] font-light tabular-nums text-brand-800">{n0(x.qty)}</span> <span className="text-caption font-semibold text-ink-400">{x.unit}</span></span>
         </div>
-        <div className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-ink-500"><b className="font-semibold text-ink-700">{shortOf(x.from)}</b><ArrowRight size={11} className="shrink-0 text-brand-500" /><b className="font-semibold text-ink-700">{shortOf(x.to)}</b><span className="text-ink-300">·</span>
+        <div className="mt-0.5 flex items-center gap-1 truncate text-caption text-ink-500"><b className="font-semibold text-ink-700">{shortOf(x.from)}</b><ArrowRight size={11} className="shrink-0 text-brand-500" /><b className="font-semibold text-ink-700">{shortOf(x.to)}</b><span className="text-ink-300">·</span>
           {x.toRot === 'QUIEBRE' ? <span className="font-semibold text-red-600">destino sin stock</span> : <span>cobertura actual {days(x.toCoverage)}</span>}</div>
       </div>)}</div>
       <div ref={spacer} className="flex-1" />
-      <div data-in className="mt-2.5 flex justify-center"><button onClick={() => onOpen({ hz, route: cur })} className="group flex h-9 items-center gap-1.5 rounded-[10px] bg-brand-600 px-4 text-[11.5px] font-bold text-white shadow-[0_6px_16px_rgba(13,91,131,.28)] transition hover:bg-brand-700 active:scale-95">
+      <div data-in className="mt-2.5 flex justify-center"><button onClick={() => onOpen({ hz, route: cur })} className="group flex h-9 items-center gap-1.5 rounded-lg bg-brand-600 px-4 text-meta font-bold text-white shadow-pill transition-colors duration-1 hover:bg-brand-700 active:bg-brand-800">
         {cur ? `Ver los ${n0(shown.length)}` : 'Ver todos'}<ArrowRight size={13} className="transition group-hover:translate-x-0.5" /></button></div>
-    </> : <p data-in className="mt-2 text-center text-[11.5px] text-ink-400">No hay traslados para sugerir con las ventas del período.</p>}
+    </> : <p data-in className="mt-2 text-center text-meta text-ink-400">No hay traslados para sugerir con las ventas del período.</p>}
   </section>;
 }
 
@@ -496,7 +497,7 @@ const ENTRA = (i: number) => ({ animation: 'wt-row-in .5s cubic-bezier(.16,1,.3,
 function MiniChip({ tone, children, title }: { tone: 'red' | 'green' | 'neutral' | 'amber'; children: ReactNode; title?: string }) {
   const c = { red: 'bg-[#FEF2F2] text-[#B42318] ring-[#FBD5D1]', green: 'bg-[#ECFDF5] text-[#05704F] ring-[#BCEBD6]', neutral: 'bg-white text-ink-600 ring-[#DCE6EE]', amber: 'bg-[#FFFBEB] text-[#B45309] ring-[#FCE3B0]' }[tone];
   const d = { red: '#EF4444', green: '#10B981', neutral: '#A8B6C3', amber: '#F59E0B' }[tone];
-  return <span title={title} className={`inline-flex h-[22px] items-center gap-[6px] rounded-full px-[9px] text-[11px] font-semibold tabular-nums ring-1 ring-inset ${c}`}>
+  return <span title={title} className={`inline-flex h-[22px] items-center gap-[6px] rounded-full px-[9px] text-caption font-semibold tabular-nums ring-1 ring-inset ${c}`}>
     <i aria-hidden className="h-[6px] w-[6px] rounded-full" style={{ background: d }} />{children}</span>;
 }
 function SinPlanilla({ units }: { units: number }) {
@@ -505,23 +506,23 @@ function SinPlanilla({ units }: { units: number }) {
   const por: Record<ErpSite, CartelTareas | null> = { CEN: cen, FAB: fab, LSB: lsb };
   const listos = PANEL_ORDER.every(s => por[s]?.r);
   const cargar = <div className="mt-3 flex items-center justify-between gap-3 border-t border-ink-100 pt-3" style={reduced() ? undefined : ENTRA(5)}>
-    <span className="flex items-center gap-1.5 text-[11px] text-ink-500"><i aria-hidden className="h-[6px] w-[6px] rounded-full bg-amber-400" />Stock sin cargar</span>
-    <button type="button" onClick={() => go('stock')} className="inline-flex h-7 items-center gap-1 rounded-full bg-brand-700 px-3 text-[11px] font-semibold text-white shadow-[0_6px_14px_-8px_rgba(11,95,141,.9)] transition-colors hover:bg-brand-600">Cargar planilla<ChevronRight size={13} strokeWidth={2.4} /></button>
+    <span className="flex items-center gap-1.5 text-caption text-ink-500"><i aria-hidden className="h-[6px] w-[6px] rounded-full bg-amber-400" />Stock sin cargar</span>
+    <button type="button" onClick={() => go('stock')} className="inline-flex h-7 items-center gap-1 rounded-lg bg-brand-600 px-3 text-caption font-semibold text-white shadow-pill transition-colors duration-1 hover:bg-brand-700 active:bg-brand-800">Cargar planilla<ChevronRight size={13} strokeWidth={2.4} /></button>
   </div>;
   if (!cen) return <div className="p-4"> {/* sin el Calendario de tareas: el total de ejemplo, marcado */}
-    <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-400">Almacenes ALAS</div>
-    <div className="mt-1 flex items-baseline gap-2"><span className="text-[34px] font-light leading-none tabular-nums tracking-tight text-brand-800"><Count v={units} fmt={n0} /></span><span className="text-[11px] text-ink-400">unidades de ejemplo</span><MiniChip tone="amber">Demo</MiniChip></div>
+    <div className="text-caption font-bold uppercase tracking-[.04em] text-ink-400">Almacenes ALAS</div>
+    <div className="mt-1 flex items-baseline gap-2"><span className="text-[34px] font-light leading-none tabular-nums tracking-tight text-brand-800"><Count v={units} fmt={n0} /></span><span className="text-caption text-ink-400">unidades de ejemplo</span><MiniChip tone="amber">Demo</MiniChip></div>
     {cargar}
   </div>;
   const t = PANEL_ORDER.reduce((a, s) => { const r = por[s]?.r; if (r) { a.hoy += r.hoy; a.hechas += r.hechas; a.atr += r.atrasadas; } return a; }, { hoy: 0, hechas: 0, atr: 0 });
   return <div className="p-4">
     <div className="flex items-center justify-between gap-2">
-      <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-400">Almacenes ALAS · hoy</span>
+      <span className="text-caption font-bold uppercase tracking-[.04em] text-ink-400">Almacenes ALAS · hoy</span>
       {cen.demo && <MiniChip tone="amber" title="Tareas inventadas: Waretrack está abierto fuera del launcher">Demo</MiniChip>}
     </div>
     <div className="mt-1 flex items-baseline gap-2">
-      {listos ? <><span className="text-[34px] font-light leading-none tabular-nums tracking-tight text-brand-800"><Count v={t.hoy} fmt={n0} /></span><span className="text-[11px] text-ink-400">{t.hoy === 1 ? 'tarea' : 'tareas'} · {n0(t.hechas)} {t.hechas === 1 ? 'hecha' : 'hechas'}</span></>
-        : <span className="text-[13px] leading-[34px] text-ink-500">{cen.error ? 'No se pudieron leer las tareas' : 'Leyendo tareas…'}</span>}
+      {listos ? <><span className="text-[34px] font-light leading-none tabular-nums tracking-tight text-brand-800"><Count v={t.hoy} fmt={n0} /></span><span className="text-caption text-ink-400">{t.hoy === 1 ? 'tarea' : 'tareas'} · {n0(t.hechas)} {t.hechas === 1 ? 'hecha' : 'hechas'}</span></>
+        : <span className="text-body leading-[34px] text-ink-500">{cen.error ? 'No se pudieron leer las tareas' : 'Leyendo tareas…'}</span>}
     </div>
     {listos && <>
       <div className="mt-2.5 flex flex-wrap gap-1.5" style={reduced() ? undefined : ENTRA(0)}>
@@ -532,10 +533,10 @@ function SinPlanilla({ units }: { units: number }) {
       <div className="mt-3 flex flex-col gap-2">
         {PANEL_ORDER.map((s, i) => { const r = por[s]!.r!; const p = r.hoy ? r.hechas / r.hoy : 0;
           return <div key={s} className="rounded-xl bg-[#F4F8FB] px-3 py-2.5 ring-1 ring-inset ring-[#E6EEF4]" style={reduced() ? undefined : ENTRA(i + 1)}>
-            <div className="flex items-center justify-between gap-2 text-[12px]">
+            <div className="flex items-center justify-between gap-2 text-meta">
               <span className="font-semibold text-ink-800">{SITIO_NOMBRE[s]}</span>
               <span className="flex items-center gap-2">
-                {r.atrasadas > 0 && <span className="rounded-full bg-[#FEF2F2] px-1.5 text-[10.5px] font-semibold leading-[18px] text-[#B42318] ring-1 ring-inset ring-[#FBD5D1]" title="Atrasadas de días anteriores">{n0(r.atrasadas)} atr.</span>}
+                {r.atrasadas > 0 && <span className="rounded-full bg-[#FEF2F2] px-1.5 text-caption font-semibold leading-[18px] text-[#B42318] ring-1 ring-inset ring-[#FBD5D1]" title="Atrasadas de días anteriores">{n0(r.atrasadas)} atr.</span>}
                 <span className="tabular-nums text-ink-500"><b className="font-semibold text-ink-900">{n0(r.hechas)}</b>/{n0(r.hoy)}</span>
               </span>
             </div>
@@ -564,25 +565,25 @@ function OverviewPanel() {
   const cut = new Date(erp.loadedAt).toLocaleString('es-PY', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   /* Mismo lenguaje que Traslados sugeridos (12 dic 2026, pedido: "que combine con los otros paneles, sin tanto texto"):
      rótulo en mayúscula, números livianos, fichas celestes con barra fina y una lista blanca. Solo información. */
-  const capS = 'text-[10px] font-bold uppercase tracking-[0.12em] text-brand-700/70';
+  const capS = 'text-caption font-bold uppercase tracking-[.04em] text-brand-700';
   /** ficha: rótulo, valor (con unidad), barra fina opcional y una nota corta que dice qué mide (el % va en la nota, una sola vez) */
   const tile = (label: string, value: React.ReactNode, unit: string, bar: number | null, color: string, note: string, tone = 'text-brand-800', size = 'text-[22px]') =>
     <div className="flex flex-col rounded-xl bg-brand-50/50 px-3.5 py-2.5 ring-1 ring-brand-100/70">
       <div className={capS}>{label}</div>
-      <div className="mt-0.5 flex items-baseline gap-1 truncate"><span className={`${size} font-light leading-tight tabular-nums ${tone}`}>{value}</span>{unit && <span className="text-[10.5px] font-semibold text-ink-400">{unit}</span>}</div>
+      <div className="mt-0.5 flex items-baseline gap-1 truncate"><span className={`${size} font-light leading-tight tabular-nums ${tone}`}>{value}</span>{unit && <span className="text-caption font-semibold text-ink-400">{unit}</span>}</div>
       <div className="mt-auto pt-1.5">
         {bar !== null && <span className="block h-1 overflow-hidden rounded-full bg-white ring-1 ring-brand-100"><span className="block h-full rounded-full" style={{ width: `${Math.max(bar * 100, bar ? 2 : 0)}%`, background: color }} /></span>}
-        <div className={`${bar !== null ? 'mt-1' : ''} truncate text-[10.5px] tabular-nums text-ink-500`}>{note}</div>
+        <div className={`${bar !== null ? 'mt-1' : ''} text-caption leading-tight tabular-nums text-ink-500`}>{note}</div>
       </div>
     </div>;
   const withSales = PANEL_ORDER.filter(s => info[s].rs?.sellers && info[s].st);
   const trend = withSales.map(s => ({ s, pts: hist.filter(h => h.v[s] != null).map(h => h.v[s]!) })).filter(x => x.pts.length > 1);
-  return <div className="p-4">
+  return <div className="p-4 bajo:p-3">
     <div className="flex items-baseline justify-between gap-2">
-      <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-brand-700/70">Almacenes ALAS</div>
-      <div className="text-[10.5px] tabular-nums text-ink-400">Corte {cut}</div>
+      <div className="text-caption font-bold uppercase tracking-[.04em] text-brand-700">Almacenes ALAS</div>
+      <div className="text-caption tabular-nums text-ink-400">Corte {cut}</div>
     </div>
-    <div className="mt-1 flex items-baseline gap-1.5"><span className="text-[30px] font-light leading-none tabular-nums tracking-tight text-brand-800"><Count v={total} fmt={n0} /></span><span className="text-[11.5px] font-semibold text-ink-400">materiales en stock</span></div>
+    <div className="mt-1 flex items-baseline gap-1.5"><span className="text-[30px] font-light leading-none tabular-nums tracking-tight text-brand-800"><Count v={total} fmt={n0} /></span><span className="text-meta font-semibold text-ink-400">materiales en stock</span></div>
 
     <div className="mt-2.5 grid grid-cols-2 gap-2">
       {tile('Ventas', rotSnap ? <Count v={salesTotal} fmt={gs} /> : '—', '', null, '', rotSnap ? `período ${rotSnap.period}` : 'sin análisis de ventas', 'text-brand-800', 'text-[17px]')}
@@ -591,29 +592,29 @@ function OverviewPanel() {
       {tile('Sobrestock', all ? <Count v={all.excN} fmt={n0} /> : '—', 'materiales', all ? all.exc : null, '#D98A0B', all ? `${pctFmt(all.exc * 100)} · más de 90 días` : '', all?.excN ? 'text-amber-700' : 'text-brand-800')}
     </div>
 
-    <div className="mt-3.5 flex items-baseline justify-between px-0.5"><span className={capS}>Ventas por almacén</span><span className="text-[10px] font-semibold text-ink-400">% del total</span></div>
+    <div className="mt-3.5 flex items-baseline justify-between px-0.5"><span className={capS}>Ventas por almacén</span><span className="text-caption font-semibold text-ink-400">% del total</span></div>
     <div className="mt-1.5 divide-y divide-ink-100 rounded-xl bg-white ring-1 ring-ink-200/80">
       {PANEL_ORDER.map(s => { const i = info[s]; const ok = withSales.includes(s); const name = SITE_LABEL[s]; const sales = i.rs?.sales ?? 0;
         return <div key={s} className="px-3.5 py-2.5">
           <div className="flex items-baseline gap-3">
-            <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-brand-800">{name}</span>
-            {ok ? <span className="shrink-0 text-[15px] font-light tabular-nums text-brand-800">{gs(sales)}</span> : <span className="shrink-0 text-[11px] text-ink-400">sin ventas en el período</span>}
+            <span className="min-w-0 flex-1 truncate text-body font-semibold text-brand-800">{name}</span>
+            {ok ? <span className="shrink-0 text-[15px] font-light tabular-nums text-brand-800">{gs(sales)}</span> : <span className="shrink-0 text-caption text-ink-400">sin ventas en el período</span>}
           </div>
-          <div className="mt-0.5 flex items-center gap-2 text-[11px] text-ink-500">
+          <div className="mt-0.5 flex items-center gap-2 text-caption text-ink-500">
             <span className="tabular-nums">{n0(i.sum?.materials ?? 0)} materiales</span>
             {ok && <><span className="ml-auto h-1 w-16 overflow-hidden rounded-full bg-brand-50 ring-1 ring-brand-100"><span className="block h-full rounded-full bg-brand-600" style={{ width: `${Math.max((salesTotal ? sales / salesTotal : 0) * 100, 2)}%` }} /></span>
-              <span className="w-10 text-right text-[10px] font-semibold tabular-nums text-ink-400">{pct(sales, salesTotal)}</span></>}
+              <span className="w-10 text-right text-caption font-semibold tabular-nums text-ink-400">{pct(sales, salesTotal)}</span></>}
           </div>
         </div>; })}
       {others > 0 && <div className="flex items-baseline gap-3 px-3.5 py-2.5">
-        <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-brand-800">Otros almacenes</span>
+        <span className="min-w-0 flex-1 truncate text-body font-semibold text-brand-800">Otros almacenes</span>
         <span className="shrink-0"><span className="text-[15px] font-light tabular-nums text-brand-800">{n0(others)}</span></span>
       </div>}
     </div>
     {trend.length > 0 && <div className="mt-2.5 space-y-1.5 rounded-xl bg-brand-50/50 px-3.5 py-2.5 ring-1 ring-brand-100/70">
       <div className={capS}>Venta diaria por período</div>
       {trend.map(({ s, pts }) => { const d = pts[pts.length - 2] ? pts[pts.length - 1] / pts[pts.length - 2] - 1 : 0;
-        return <div key={s} className="flex items-center gap-2.5 text-[11.5px]">
+        return <div key={s} className="flex items-center gap-2.5 text-meta">
           <span className="w-[80px] shrink-0 font-semibold text-brand-800">{SITE_LABEL[s]}</span><span className="ml-auto"><Spark pts={pts} /></span>
           <span className={`w-11 shrink-0 text-right font-semibold tabular-nums ${d >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>{d >= 0 ? '+' : ''}{pctFmt(d * 100)}</span></div>; })}
     </div>}
@@ -634,14 +635,14 @@ function SelectionPanel({ k, onClose }: { k: string; onClose: () => void }) {
   return (
     <div className="p-4">
       <Close onClose={onClose} />
-      <div className="flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-wide text-brand-600"><MapPin size={13} />{kind === 'loc' ? `${whName(wh)} · ${zone?.name}` : `${whName(wh)} · Recepción`}</div>
+      <div className="flex items-center gap-2 text-caption font-bold uppercase tracking-wide text-brand-600"><MapPin size={13} />{kind === 'loc' ? `${whName(wh)} · ${zone?.name}` : `${whName(wh)} · Recepción`}</div>
       <div className="text-[18px] font-extrabold text-ink-900">{kind === 'loc' ? `Ubicación ${loc?.code}` : 'Pendiente de ubicación'}</div>
-      {kind === 'pend' && <p className="mt-1 text-[12px] text-ink-500">Mercadería registrada sin ubicación. Asignale una ubicación libre para que aparezca en su lugar del depósito.</p>}
+      {kind === 'pend' && <p className="mt-1 text-meta text-ink-500">Mercadería registrada sin ubicación. Asignale una ubicación libre para que aparezca en su lugar del depósito.</p>}
       <div className="mt-3 space-y-3">
         {bals.map(b => { const p = ds.products.find(x => x.id === b.productId)!; const a = analyze(ctx, p);
           return <div key={b.id} className="rounded-2xl bg-ink-50 p-3 ring-1 ring-ink-100">
-            <div className="flex items-start justify-between gap-2"><div className="min-w-0"><div className="font-mono text-[11px] text-brand-700">{p.code}</div><div className="truncate text-[13.5px] font-bold text-ink-900">{p.description}</div></div><StatusBadge s={b.blocked ? 'CRITICO' : a.status} /></div>
-            <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[12px]">
+            <div className="flex items-start justify-between gap-2"><div className="min-w-0"><div className="font-mono text-caption text-brand-700">{p.code}</div><div className="truncate text-body font-bold text-ink-900">{p.description}</div></div><StatusBadge s={b.blocked ? 'CRITICO' : a.status} /></div>
+            <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-meta">
               <dt className="text-ink-500">Cantidad aquí</dt><dd className="text-right font-bold text-ink-900">{n0(b.qty)} {p.uom}{b.blocked ? <span className="text-red-600"> · {b.blocked} bloq.</span> : null}</dd>
               <dt className="text-ink-500">Valor de stock</dt><dd className="text-right font-semibold">{a.cost !== null ? gs(b.qty * a.cost) : 'NO VALORIZADO'}</dd>
               <dt className="text-ink-500">Promedio de ventas</dt><dd className="text-right font-semibold">{n1(a.daily)} u./día</dd>
@@ -657,21 +658,21 @@ function SelectionPanel({ k, onClose }: { k: string; onClose: () => void }) {
               </>}
             </div>
           </div>; })}
-        {!bals.length && <p className="text-[12px] text-ink-500">Sin mercadería.</p>}
+        {!bals.length && <p className="text-meta text-ink-500">Sin mercadería.</p>}
       </div>
     </div>
   );
 }
-const Close = ({ onClose }: { onClose: () => void }) => <button onClick={onClose} className="float-right rounded-lg px-2 py-1 text-[12px] font-semibold text-ink-500 hover:bg-ink-100">Cerrar</button>;
+const Close = ({ onClose }: { onClose: () => void }) => <button onClick={onClose} className="float-right rounded-lg px-2 py-1 text-meta font-semibold text-ink-500 transition-colors duration-1 hover:bg-brand-50 hover:text-brand-700">Cerrar</button>;
 
 export function TransferCard({ t }: { t: Transfer }) {
   const ds = useStore(s => s.ds); const steps = [...FLOW, 'recibido' as const];
   const cur = ['recibido', 'diferencias', 'finalizado'].includes(t.status) ? steps.length - 1 : steps.indexOf(t.status as never);
   return <div>
-    <div className="text-[10.5px] font-bold uppercase tracking-wide text-brand-600">Traslado {t.number}</div>
+    <div className="text-caption font-bold uppercase tracking-wide text-brand-600">Traslado {t.number}</div>
     <div className="text-[16px] font-extrabold text-ink-900">{whName(t.origin)} → {whName(t.dest)}</div>
     <div className="mt-1"><Pill tone={t.status === 'diferencias' ? 'amber' : TRANSIT.includes(t.status) ? 'brand' : 'slate'}>{TRANSFER_STATUS[t.status]}</Pill></div>
-    <ol className="mt-3 space-y-1.5">{steps.map((s, i) => <li key={s} className={`flex items-center gap-2 text-[12px] ${i <= cur ? 'font-semibold text-ink-900' : 'text-ink-400'}`}><span className={`grid h-5 w-5 place-items-center rounded-full text-[10px] ${i < cur ? 'bg-brand-600 text-white' : i === cur ? 'bg-brand-100 text-brand-700 ring-2 ring-brand-500' : 'bg-ink-100'}`}>{i < cur ? '✓' : i + 1}</span>{TRANSFER_STATUS[s]}</li>)}</ol>
-    <div className="mt-3 text-[12px] text-ink-500">{t.items.map(i => { const p = ds.products.find(x => x.id === i.productId); return <div key={i.productId}>{p?.code} · {p?.description} — <b className="text-ink-900">{n0(i.qty)}</b></div>; })}</div>
+    <ol className="mt-3 space-y-1.5">{steps.map((s, i) => <li key={s} className={`flex items-center gap-2 text-meta ${i <= cur ? 'font-semibold text-ink-900' : 'text-ink-400'}`}><span className={`grid h-5 w-5 place-items-center rounded-full text-caption ${i < cur ? 'bg-brand-600 text-white' : i === cur ? 'bg-brand-100 text-brand-700 ring-2 ring-brand-500' : 'bg-ink-100'}`}>{i < cur ? '✓' : i + 1}</span>{TRANSFER_STATUS[s]}</li>)}</ol>
+    <div className="mt-3 text-meta text-ink-500">{t.items.map(i => { const p = ds.products.find(x => x.id === i.productId); return <div key={i.productId}>{p?.code} · {p?.description} — <b className="text-ink-900">{n0(i.qty)}</b></div>; })}</div>
   </div>;
 }

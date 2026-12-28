@@ -12,6 +12,8 @@ import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { useEffect, useRef, type ReactNode, type CSSProperties } from 'react';
 
+import { freeze } from '../scene/freeze';
+
 gsap.registerPlugin(useGSAP);
 // si un cuadro se traba (armar una vista, abrir una tabla) las animaciones siguen desde donde estaban en lugar de saltar
 // el tiempo perdido: con más de 100 ms de atraso cuentan solo 33 ms (11 dic 2026, transiciones fluidas)
@@ -41,25 +43,39 @@ export function cascade(els: ArrayLike<Element>, o: { x?: number; y?: number; fr
  *  el hilo principal y Chrome volvía a rasterizar la tarjeta entera en cada cuadro (cuadros de 50-150 ms sin JavaScript en
  *  una GT 710). Así la anima el compositor sobre una sola rasterización. Usa las propiedades translate y scale, que se
  *  suman al transform de la clase (-translate-x-1/2) sin pisarlo. */
-/** La primera vez que la tabla se desvanece sobre el mapa, el navegador prepara esa mezcla en la placa de video y la pantalla se
- *  frenaba ~300 ms en plena salida. Se ensaya una vez, sin que se note, con la tabla ya abierta y quieta. */
-let rehearsed = false;
-function rehearseOut(veil: HTMLElement, card: HTMLElement) {
-  if (rehearsed || !card.isConnected || card.getAnimations().length) return; rehearsed = true;
-  card.animate([{ opacity: 0.99, translate: '0 0.5px', scale: '0.9995' }], { duration: 120 }); veil.animate([{ opacity: 0.99 }], { duration: 120 });
-}
 export function sheetIn(veil: HTMLElement, card: HTMLElement) {
   veil.style.visibility = 'visible'; card.style.visibility = 'visible';
   if (reduced() || !card.animate) return;
-  veil.animate([{ offset: 0, opacity: 0 }], { duration: 550, easing: 'cubic-bezier(.33,1,.68,1)', fill: 'backwards' });
   card.style.transformOrigin = '50% 30%';
-  card.animate([{ offset: 0, opacity: 0, translate: '0 46px', scale: '0.93' }], { duration: 700, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
-  cascade(card.querySelectorAll('[data-in]'), { y: 14, dur: 0.5, step: 0.05, delay: 0.12 });
-  if (!rehearsed) setTimeout(() => rehearseOut(veil, card), 1150);
+  // primero se pinta casi transparente, con el mapa ya quieto: ese trabajo (texto, tarjetas) trababa la animación. Recién cuando los
+  // cuadros vuelven a ser parejos arranca el fundido, que así corre entero en la placa
+  const hold = [veil, card].map(e => e.animate([{ opacity: 0.004, translate: '0 0.5px', scale: '0.9995' }, { opacity: 0.004, translate: '0 0.5px', scale: '0.9995' }], { duration: 1e5 })); // con la misma mezcla que el fundido: la primera vez la placa la prepara acá (~150 ms) y no en plena salida
+  settled(() => { whole(card, hold); hold.forEach(a => a.cancel()); if (!card.isConnected) return;
+    veil.animate([{ offset: 0, opacity: 0 }], { duration: 380, easing: 'cubic-bezier(.33,1,.68,1)', fill: 'backwards' });
+    card.animate([{ offset: 0, opacity: 0, translate: '0 40px', scale: '0.955' }], { duration: 560, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
+  }, () => whole(card, hold));
 }
-export function sheetOut(veil: HTMLElement, card: HTMLElement, then: () => void, veilMs = 420) {
+/** La tabla entra de una pieza: lo que se anima adentro (tarjetas, días, filas) ya aparece en su lugar. Una capa en vez de treinta. */
+function whole(card: HTMLElement, keep: Animation[]) { for (const a of card.getAnimations({ subtree: true })) if (!keep.includes(a) && Number.isFinite(a.effect?.getComputedTiming().endTime as number)) a.finish(); }
+/** Ensayo durante la pantalla de carga: la primera tabla que se funde sobre el mapa hace que la placa prepare esa mezcla, las esquinas, las
+ *  sombras y las letras (hasta ~450 ms trabados). Se hace una vez con una hoja de muestra casi transparente, que se retira sola. */
+let warm = false;
+export function warmSheet() {
+  if (warm || typeof document === 'undefined' || reduced() || !Element.prototype.animate) return; warm = true;
+  const abc = 'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ abcdefghijklmnñopqrstuvwxyz áéíóú 0123456789 ·,.%/', d = document.createElement('div'); d.setAttribute('aria-hidden', 'true');
+  d.className = 'pointer-events-none fixed inset-0 z-[9999] overflow-hidden'; d.style.opacity = '0.004';
+  d.innerHTML = `<div class="absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_45%,rgba(6,47,68,.14),rgba(6,47,68,.42))]"></div><div class="absolute inset-0 flex flex-col overflow-hidden bg-white"><div class="border-b border-ink-100 bg-gradient-to-b from-[#F6F9FC] to-white px-5 py-3.5 text-[28px] font-light text-brand-700/85">${abc}</div><div class="wt-fade m-4 flex flex-wrap gap-3" data-fl data-fr>${[['11px', 800], ['12px', 400], ['12.5px', 700], ['13px', 800], ['15px', 700], ['19px', 300]].map(([s, w]) => `<div class="relative overflow-hidden rounded-2xl bg-white p-4 text-brand-800 shadow-[0_10px_28px_-20px_rgba(13,91,131,.55)] ring-1 ring-ink-200" style="font-size:${s};font-weight:${w}"><span class="mr-2 inline-block h-12 w-12 rounded-xl bg-gradient-to-br from-[#1A86C8] to-brand-600 shadow-[0_8px_18px_-8px_rgba(20,120,184,.8)]"></span>${abc}<span class="rounded-full bg-amber-50 px-3 py-1 text-amber-800 ring-1 ring-amber-200">${abc}</span></div>`).join('')}${[1.75, 2, 2.4].map((w, i) => `<svg width="${16 + i * 5}" height="${16 + i * 5}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3M3 7l9-4 9 4v10l-9 4-9-4zM12 22V12"/><rect x="3" y="4" width="18" height="18" rx="2"/></svg>`).join('')}<div class="wt-sello rounded-lg border-2 border-dashed border-emerald-600 px-3 py-1 font-extrabold text-emerald-700">${abc}</div><i class="h-2 w-2 rounded-full bg-emerald-600"></i></div></div>`;
+  document.body.append(d); for (const c of d.children) c.animate([{ opacity: 0.99, translate: '0 0.5px', scale: '0.9995' }, { opacity: 0.98, translate: '0 1px', scale: '0.999' }], { duration: 400 }); setTimeout(() => d.remove(), 350);
+}
+/** Corre `f` cuando la pantalla ya va pareja: dos cuadros seguidos a tiempo (o a los `max` ms). Congela el mapa después del primero. */
+function settled(f: () => void, each: () => void, max = 420) {
+  const t0 = performance.now(); let l = t0, ok = 0, n = 0;
+  const step = (t: number) => { const d = t - l; l = t; each(); if (++n === 2) freeze(true); ok = n > 2 && d < 21 ? ok + 1 : 0; if (ok >= 2 || t - t0 > max) f(); else requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+export function sheetOut(veil: HTMLElement, card: HTMLElement, then: () => void, veilMs = 260) {
   if (reduced() || !card.animate) { then(); return; }
-  card.animate([{ opacity: 0, translate: '0 22px', scale: '0.94' }], { duration: 260, easing: 'cubic-bezier(.55,0,1,.45)', fill: 'forwards' });
+  card.animate([{ opacity: 0, translate: '0 26px', scale: '0.965' }], { duration: 230, easing: 'cubic-bezier(.4,0,.8,.4)', fill: 'forwards' });
   veil.animate([{ opacity: 0 }], { duration: veilMs, easing: 'cubic-bezier(.33,1,.68,1)', fill: 'forwards' }).onfinish = then;
 }
 

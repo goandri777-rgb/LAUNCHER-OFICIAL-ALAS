@@ -9,7 +9,7 @@
  *    diferencia); al frenar, las franjas lo llevan a la calidad máxima en una fracción de segundo.
  * Quieta, la imagen es la misma que recalculando todo. */
 import { useFrame, useThree } from '@react-three/fiber';
-import { ClearPass, EdgeDetectionMaterial, EdgeDetectionMode, ShaderPass, SMAAEffect, SMAAPreset, SMAAWeightsMaterial } from 'postprocessing';
+import { ClearPass, EdgeDetectionMaterial, EdgeDetectionMode, Effect, EffectAttribute, EffectMaterial, EffectPass, ShaderPass, SMAAEffect, SMAAPreset, SMAAWeightsMaterial } from 'postprocessing';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { area, mergeRects, movers, type Rect } from './movers';
@@ -73,6 +73,43 @@ export class RegionSMAA extends SMAAEffect {
     this.strip = (this.strip + 1) % STRIPS; const sw = (R.x1 - R.x0) / STRIPS, x0 = R.x0 + sw * this.strip; run({ x0, x1: x0 + sw, y0: R.y0, y1: R.y1 }, g.weightsPass);
   }
   dispose() { this.quick.dispose(); this.quickEdge.dispose(); super.dispose(); }
+}
+
+/** FXAA (Lottes): cinco lecturas para saber si hay borde y cuatro más solo donde lo hay. La luminosidad va en raíz cuadrada porque el
+ *  búfer es lineal: sin eso no veía los bordes de las zonas oscuras. */
+class QuickAA extends Effect {
+  constructor() {
+    super('QuickAA', /* glsl */ `
+float qL(const in vec3 c) { return sqrt(dot(min(c, vec3(1.0)), vec3(0.299, 0.587, 0.114))); }
+vec3 qT(const in vec2 p) { return textureLod(inputBuffer, p, 0.0).rgb; }
+void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
+  outputColor = inputColor;
+  float nw = qL(qT(uv + vec2(-1.0, 1.0) * texelSize)), ne = qL(qT(uv + texelSize)), sw = qL(qT(uv - texelSize)), se = qL(qT(uv + vec2(1.0, -1.0) * texelSize)), m = qL(inputColor.rgb);
+  float lo = min(m, min(min(nw, ne), min(sw, se))), hi = max(m, max(max(nw, ne), max(sw, se)));
+  if (hi - lo < max(0.03, hi * 0.08)) return;
+  vec2 d = vec2((nw + ne) - (sw + se), (nw + sw) - (ne + se));
+  d = clamp(d / (min(abs(d.x), abs(d.y)) + max((nw + ne + sw + se) * 0.03125, 0.0078125)), -8.0, 8.0) * texelSize;
+  vec3 a = 0.5 * (qT(uv - d / 6.0) + qT(uv + d / 6.0)), b = a * 0.5 + 0.25 * (qT(uv - d * 0.5) + qT(uv + d * 0.5)); float l = qL(b);
+  outputColor.rgb = l < lo || l > hi ? a : b;
+}`, { attributes: EffectAttribute.CONVOLUTION });
+  }
+}
+
+/** Pase final. Con el mapa en movimiento la escena viene más chica (still.small): se suaviza a ese tamaño y se agranda acá, una sola
+ *  vez, directo a la pantalla. En ese caso el suavizado es FXAA (una sola pasada, junto con el color): el SMAA son cuatro y costaba 4 ms de
+ *  los 17 del cuadro en una GT 710. Apenas la cámara se detiene vuelve el camino completo. */
+export class LastPass extends EffectPass {
+  private quick: EffectPass; private warm = false;
+  constructor(camera: THREE.Camera, smaa: RegionSMAA, ...color: Effect[]) { super(camera, smaa, ...color); this.quick = new EffectPass(camera, new QuickAA(), ...color); }
+  initialize(gl: THREE.WebGLRenderer, alpha: boolean, type: THREE.TextureDataType) { super.initialize(gl, alpha, type); this.quick.initialize(gl, alpha, type); }
+  dispose() { this.quick.dispose(); super.dispose(); }
+  render(gl: THREE.WebGLRenderer, input: THREE.WebGLRenderTarget, output: THREE.WebGLRenderTarget, dt?: number, stencil?: boolean) {
+    const s = still.small, q = this.quick;
+    // la primera vez se dibuja en un punto, para que el shader ya esté compilado cuando la cámara arranque
+    if (!this.warm) { this.warm = true; const t = new THREE.WebGLRenderTarget(1, 1); q.renderToScreen = false; q.render(gl, input, t, dt); t.dispose(); }
+    if (!s) { super.render(gl, input, output, dt, stencil); return; }
+    q.renderToScreen = this.renderToScreen; (q.fullscreenMaterial as EffectMaterial).setSize(s.width, s.height); q.render(gl, s, output, dt, stencil);
+  }
 }
 
 /** En cada cuadro, después de mover cámara y vehículos y antes del posproceso: qué zonas hay que recalcular.

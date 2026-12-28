@@ -90,12 +90,7 @@ Qué se hizo:
 - **Unión de geometría** (`src/scene/batch.tsx` → `Batch`): las piezas fijas de cada modelo se unen en una sola malla por tipo de material, con el color en los vértices. Las piezas originales quedan ocultas, pero siguen respondiendo al clic. Lo que se mueve (portones, horquillas, carga) se marca con `userData.noMerge`.
 - **Materiales y geometrías compartidos**: una caché por color y una geometría unitaria escalada, en lugar de crear una por pieza.
 - **Instancias** para racks, pallets y cajas. La carga usa cajas simples, no redondeadas.
-- **Niveles de calidad** (`TIERS` en `Scene.tsx`):
-  - *bajo*: resolución completa (nunca menos: se ve borroso), sin pase de posproceso, material mate (Lambert) en las mallas fusionadas, sin sombras en tiempo real (usa sombras precalculadas según la posición del sol) y sin mapa de entorno.
-  - *medio*: sombras y suavizado de bordes.
-  - *alto*: mapa de entorno, sombras suaves y oclusión ambiental.
-
-  La escena arranca en *bajo* y sube sola si la PC lo permite. Si una ventana de 2 s promedia más de 24 ms, o dos seguidas más de 18,5 ms, baja de nivel y recuerda ese límite en esa PC. En la GT 710 el nivel *alto* da unos 19 FPS, por eso la escena se queda en *bajo* o *medio*. Se puede forzar con `?q=bajo|medio|alto`.
+- **Perfiles de calidad** (`TIERS` en `Scene.tsx`, `quality.ts`): se usa siempre Rendimiento (28 dic 2026). Ver `DIGITAL_TWIN.md`.
 - **Sin redibujar en reposo**: la escena solo se redibuja continuamente mientras la simulación DEMO corre. Si no, únicamente al mover la cámara o cuando algo cambia.
 - **Sin estado de React por cuadro**: las animaciones mueven los objetos por referencia.
 
@@ -160,7 +155,7 @@ Los archivos van en `public/models/`, sin descargas remotas, comprimidos con Dra
 - Sombras PCSS (`SoftShadows` de drei) en calidad media y alta: nítidas donde el objeto toca el piso y más difusas a medida que se alejan. Calidad baja sigue con las sombras pre-calculadas (un poco más marcadas).
 - Más sol y menos relleno: antes la sombra quedaba al ~82 % del piso iluminado y casi no se leía; ahora ~45 % (medido en píxeles). Sol apenas cálido (`#FFF8F0`), cielo apenas frío, rebote tibio del piso.
 - Luz envolvente (`WRAP` en `softLight.ts`) de 0,55 a 0,35: más volumen en las caras, sin el contraste duro del Lambert físico.
-- Costo: PCSS resta ~15 % de cuadros por segundo en calidad media; si la PC no da, el regulador automático baja a calidad baja.
+- **28 dic 2026:** PCSS, N8AO, tilt-shift y FXAA en reposo se quitaron de los niveles medio y alto. Ver `DIGITAL_TWIN.md`.
 
 ## Depósitos más anchos, sin costados grises, pallets en el patio y showroom (9 dic 2026)
 - Galpones 10 m más anchos (Central 74 m, Luque-Sanber 58 m). Los muelles quedan donde estaban (`dockSpan`), y el portón también (`gateMax` ahora a 14 m del borde): la simulación no cambia.

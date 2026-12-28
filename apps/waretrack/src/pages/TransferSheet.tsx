@@ -46,9 +46,9 @@ export function TransferSheet({ initial = 30, route: route0 = null, onClose }: {
   useLayoutEffect(() => { const v = veil.current, c = card.current; if (!v || !c) return;
     sheetIn(v, c);
   }, []);
-  const close = () => { const v = veil.current, c = card.current; if (closing.current) return; closing.current = true; uncover();
-    if (!v || !c) return onClose();
-    sheetOut(v, c, onClose, 500); };
+  const close = () => { const v = veil.current, c = card.current; if (closing.current) return; closing.current = true; const fin = () => { uncover(); onClose(); };
+    if (!v || !c) return fin();
+    sheetOut(v, c, fin); };
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const el = body.current; if (el) cascade(el.querySelectorAll('tr'), { y: 8, dur: 0.36, total: 0.4, max: 30 }); }, [hz, route, q, onlyOut]);
 

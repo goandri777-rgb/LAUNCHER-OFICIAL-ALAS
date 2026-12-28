@@ -19,7 +19,7 @@ import { live, truckNear } from './traffic';
 import { plan as maneuver, type Step } from './maneuver';
 import { Factory as FactoryIcon } from 'lucide-react';
 import { MapTag } from './tag';
-import { PfPiece, usePf } from './polyfork';
+import { PfPiece, usePf, type PfModel } from './polyfork';
 import { factoryStock } from '../domain/factory';
 import { erpRowsOf, useErpStock } from '../data/erpStock';
 import { useSitePcts } from '../ui/overview';
@@ -27,7 +27,7 @@ import { useCartelTareas } from '../data/tareasResumen';
 import { blueWallTex, brickTex, metalRoofTex, whiteWallTex } from './textures';
 import { memo, useEffect, useMemo, useRef } from 'react';
 import { CROSS, DOCK_GAP, GATE, SPEED, END_IN, K, ROAD_Z, TOY, enclosure, factoryApron, mainProf, propBox, propLevel, propName, propRot, rounded, siteGeo, toLocal, toWorld, wallGaps } from './yard';
-import { DockCanopy, GableRoof, PITCH, Ribs, WaterTower } from './architecture';
+import { DockCanopy, GableRoof, GUTTER, PITCH, piecesGeo, Relief, Ribs, Seams, sideGutter, SPOUT, spoutPieces, spoutSpots, WaterTower, type Pz, type Spout } from './architecture';
 import { TOY_FAB, TOY_ON, TOY_R, TP } from './toyTheme';
 /** Estilo juguete: colores planos en lugar de texturas (fábrica y murallas). */
 const blueP = (len: number) => (TOY_FAB ? { color: TP.blue, rough: TOY_R } : { map: blueWallTex(Math.max(1, Math.round(len / 5))), rough: 0.45 });
@@ -73,9 +73,13 @@ export function Props({ plan, pins = false, mode = 'real', ds, onSelect, selecte
 /** Edificios y elementos fijos del predio, fusionados. Memorizado (12 dic 2026): mostrar u ocultar los carteles al entrar o
  *  salir de un depósito redibujaba Props entero y el Batch revisaba todas sus piezas en el cuadro del clic (~60 ms). */
 const PropsBatch = memo(function PropsBatch({ ps, plan, live }: { ps: PlanProp[]; plan: SitePlan; live: boolean }) {
+  /* Las piezas que llegan por red se piden ACÁ y no dentro de <Factory>: el <Batch> solo vuelve a fusionar cuando se redibuja quien
+     lo contiene. Pedidas adentro, lo que llegaba tarde quedaba suelto, con una llamada de dibujo por pieza (28 dic 2026).
+     Sello y nivelador van juntos: hasta que no están los dos no cambia nada y no se refusiona de más. */
+  const cant = usePf('cantilever-rack'), shelter = usePf('dock-shelter'), lev = usePf('dock-leveller'); const dock = useMemo(() => (shelter && lev ? { shelter, lev } : null), [shelter, lev]);
   return <Batch>{[...ps].sort((a, b) => Number(b.kind === 'pasto') - Number(a.kind === 'pasto')).map(p => (
       <group key={p.id} position={[p.x, 0, p.z]} rotation={[0, propRot(p, plan), 0]}>
-        {p.kind === 'corporativo' ? <Corporate w={p.w} d={p.d} /> : p.kind === 'fabrica' ? <Factory w={p.w} d={p.d} lv={propLevel(p)} live={live} /> : p.kind === 'pasto' ? <Grass w={p.w} d={p.d} /> : p.kind === 'tanque' ? <WaterTower p={[0, 0, 0]} /> : p.kind === 'bobinas' ? <Coils w={p.w} d={p.d} /> : p.kind === 'camiones' ? <ParkedTrucks w={p.w} d={p.d} /> : <Wall p={p} plan={plan} />}
+        {p.kind === 'corporativo' ? <Corporate w={p.w} d={p.d} /> : p.kind === 'fabrica' ? <Factory w={p.w} d={p.d} lv={propLevel(p)} live={live} pfCant={cant} pfDock={dock} /> : p.kind === 'pasto' ? <Grass w={p.w} d={p.d} /> : p.kind === 'tanque' ? <WaterTower p={[0, 0, 0]} /> : p.kind === 'bobinas' ? <Coils w={p.w} d={p.d} /> : p.kind === 'camiones' ? <ParkedTrucks w={p.w} d={p.d} /> : <Wall p={p} plan={plan} />}
       </group>))}
     </Batch>;
 });
@@ -202,6 +206,7 @@ function SplitRoof({ w, d, h, xa, zt }: { w: number; d: number; h: number; xa: n
   const slope = (k: string, x0: number, x1: number, t1: number, sd: 1 | -1, sides: number[]) => { const L = t1 / Math.cos(PITCH);
     return <group key={k} position={[(x0 + x1) / 2, h + rise - (T * t1) / 2 + 0.15, (sd * t1) / 2]} rotation={[sd * PITCH, 0, 0]}>
       <Box p={[0, 0, 0]} s={[x1 - x0, 0.45, L]} {...(TOY_FAB ? { color: TP.roof, rough: TOY_R } : { map: tex })} />
+      {TOY_FAB && <Seams w={x1 - x0 - 1.2} za={sd * (-L / 2 + 0.4)} zb={sd * (L / 2 - 0.3)} y={0.225} />}
       <Round rad={0.3} p={[0, 0, sd * (L / 2 - 0.15)]} s={[x1 - x0 + 0.5, 0.75, 0.6]} color={TRIM} />
       {sides.map(x => <Round key={x} rad={0.3} p={[x - (x0 + x1) / 2, 0.05, 0]} s={[0.55, 0.7, L + 0.2]} color={TRIM} />)}
     </group>; };
@@ -303,9 +308,33 @@ function Casita({ p }: { p: [number, number, number] }) {
     <Box p={[0, 1.3, D / 2 + 0.02]} s={[1.45, 0.08, 0.06]} color={SLAB} cast={false} />
   </group>;
 }
-function Factory({ w, d, lv = 0, live = false }: { w: number; d: number; lv?: number; /** el portón de largos lo anima FactoryOps */ live?: boolean }) {
+/** Ventanal corrido alto, de frente a +z: vidrio que se enciende de noche, parantes cada 1,5 m y marco arriba y abajo.
+ *  Geometría en caché por largo, como la de la rampa. */
+const paneCache = new Map<string, THREE.BufferGeometry>();
+function Clerestory({ p, ry, len }: { p: [number, number, number]; ry: number; len: number }) {
+  const k = len.toFixed(2); let g = paneCache.get(k);
+  if (!g) { const n = Math.max(1, Math.round(len / 1.5)); const boxes: Pz[] = Array.from({ length: n + 1 }, (_, i) => ({ p: [-len / 2 + (len * i) / n, 0, 0.06], s: [0.1, 1.1, 0.1], f: 'frl' }));
+    for (const s of [-1, 1]) boxes.push({ p: [0, s * 0.57, 0.05], s: [len + 0.1, 0.12, 0.14], f: 'ftb' }); g = piecesGeo({ boxes }); paneCache.set(k, g); }
+  return <group position={p} rotation={[0, ry, 0]}>
+    <Box p={[0, 0, 0]} s={[len, 1.1, 0.06]} color="#C3C9D1" glow="#FFE3B0" cast={false} />
+    <Relief g={g} color={SLAB} />
+  </group>;
+}
+/** Desagüe de un galpón de la fábrica (coordenadas del galpón): bajadas atrás y en los costados que dan afuera; en los hastiales,
+ *  además, la canaleta. ext: la ampliación de la fábrica 2 sigue el costado derecho hasta z1. */
+function Drains({ w, d, h, sides, ext }: { w: number; d: number; h: number; sides: (-1 | 1)[]; ext?: number }) {
+  const key = sides.join(); const G = useMemo(() => {
+    const O = 0.35, y0 = 0.6, y1 = h - 0.05, sp: Spout[] = spoutSpots(w).map(x => ({ x, z: -d / 2 - O, nx: 0, nz: -1, y0, y1 })), gut: Pz[] = []; const z1 = ext ?? d / 2;
+    for (const s of sides) { const x = s * (w / 2 + O); for (const z of spoutSpots(d)) sp.push({ x, z, nx: s, nz: 0, y0, y1 });
+      if (s > 0 && z1 - d / 2 > 8) for (const z of spoutSpots(z1 - d / 2)) sp.push({ x, z: (d / 2 + z1) / 2 + z, nx: s, nz: 0, y0, y1 });
+      const e = s > 0 ? z1 : d / 2; gut.push(sideGutter(s * (w / 2 + 0.42), h + 0.02, (e - d / 2) / 2, e + d / 2 + 0.4)); }
+    return { sp: piecesGeo(spoutPieces(sp)), gut: piecesGeo({ boxes: gut }) };
+  }, [w, d, h, key, ext]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { G.sp.dispose(); G.gut.dispose(); }, [G]);
+  return <><Relief g={G.sp} color={SPOUT} /><Relief g={G.gut} color={GUTTER} /></>;
+}
+function Factory({ w, d, lv = 0, live = false, pfCant, pfDock }: { w: number; d: number; lv?: number; /** el portón de largos lo anima FactoryOps */ live?: boolean; pfCant: PfModel | null; /** sello y nivelador de los muelles, los mismos de Central */ pfDock: { shelter: PfModel; lev: PfModel } | null }) {
   const L = factoryLayout(w, d, lv); const { A, bd, fz, bz, h, zw, cx0, cx1, doors, G, H1, halls, hallDoors, two, PH, HL, yOf, rx0, rx1, rz0, box, flat, lg, GW, GH, gateX, ax0, az1 } = L;
-  const pfCant = usePf('cantilever-rack');
   const yardZ = fz + A / 2, x0 = -w / 2 + 1.5;
   // acopios: columnas de estibas a lo ancho de cada zona y filas hacia el frente, con pasillo entre filas
   const cols = zw >= PL + 1 ? Math.floor((zw + 0.7) / (PL + 0.7)) : 0;
@@ -360,8 +389,9 @@ function Factory({ w, d, lv = 0, live = false }: { w: number; d: number; lv?: nu
           <Box p={[0, h - 0.4, bd / 2 + 0.22]} s={[hw + 0.4, 0.8, 0.16]} color="#2F6BE6" cast={false} />
           {[-1, 1].map(s => <Box key={'zs' + s} p={[s * (hw / 2 + 0.2), 0.45, 0]} s={[0.12, 0.9, bd + 0.3]} color={SLAB} cast={false} />)}
           {/* ventanales altos a los costados (luz natural del galpón) */}
+          <Drains w={hw} d={bd} h={h} sides={halls.length === 1 ? [-1, 1] : [k ? 1 : -1]} ext={flush ? az1 - bz : undefined} />
           {!flush && <>
-            {[-1, 1].map(s => <Box key={'cl' + s} p={[s * (hw / 2 + 0.17), h - 2.2, 0]} s={[0.06, 1.1, Math.max(2, bd - 5)]} color="#C3C9D1" cast={false} />)}
+            {[-1, 1].map(s => <Clerestory key={'cl' + s} p={[s * (hw / 2 + 0.17), h - 2.2, 0]} ry={(s * Math.PI) / 2} len={Math.max(2, bd - 5)} />)}
             <Roof><Batch><GableRoof w={hw} d={bd} h={h} toy={TOY_FAB} /></Batch></Roof>
           </>}
           {flush && (() => { // fábrica 2: un solo galpón hasta la calle (pedido del usuario: que se vea unido), con un solo techo
@@ -373,9 +403,9 @@ function Factory({ w, d, lv = 0, live = false }: { w: number; d: number; lv?: nu
               <Box p={[xa, h / 2, za]} s={[0.3, h, ad]} {...whiteP(ad)} />
               <Box p={[xa + aw / 2, h / 2, zf]} s={[aw, h, 0.3]} {...whiteP(aw)} />
               <Box p={[xa + aw / 2, h - 0.4, zf + 0.22]} s={[aw + 0.4, 0.8, 0.16]} color="#2F6BE6" cast={false} />
-              <Box p={[hw / 2 + 0.17, h - 2.2, zc]} s={[0.06, 1.1, D2 - 5]} color="#C3C9D1" cast={false} />
-              <Box p={[-hw / 2 - 0.17, h - 2.2, 0]} s={[0.06, 1.1, Math.max(2, bd - 5)]} color="#C3C9D1" cast={false} />
-              <Box p={[xa + aw / 2, h - 2.2, zf + 0.17]} s={[Math.max(2, aw - 6), 1.1, 0.06]} color="#C3C9D1" cast={false} />
+              <Clerestory p={[hw / 2 + 0.17, h - 2.2, zc]} ry={Math.PI / 2} len={D2 - 5} />
+              <Clerestory p={[-hw / 2 - 0.17, h - 2.2, 0]} ry={-Math.PI / 2} len={Math.max(2, bd - 5)} />
+              <Clerestory p={[xa + aw / 2, h - 2.2, zf + 0.17]} ry={0} len={Math.max(2, aw - 6)} />
               <Roof position={[0, 0, zc]}><Batch><SplitRoof w={hw} d={D2} h={h} xa={xa} zt={bd / 2 - zc} /></Batch></Roof>
             </>; })()}
           {ds.length > 0 && (() => { const a = Math.min(ds[0] - 2.6, lg && ds.includes(doors[lg.i]) ? lg.x - lg.HO - 0.2 : Infinity), b = ds[ds.length - 1] + 2.6;
@@ -407,8 +437,10 @@ function Factory({ w, d, lv = 0, live = false }: { w: number; d: number; lv?: nu
         return <group key={'d' + i} position={[x, yOf(x) + HL + 0.36, bd / 2]} scale={K}>
           <Box p={[0, 4.35, 0.32]} s={[4.5, 0.55, 0.5]} color={PAL.blue} />
           {[-1, 1].map(s => <Box key={s} p={[s * 2.05, 2.2, 0.32]} s={[0.42, 4.4, 0.5]} color={PAL.blue} />)}
-          {[-1, 1].map(s => <Box key={'sh' + s} p={[s * 1.78, 2.4, 0.72]} s={[0.18, 3.4, 0.44]} color="#55607A" cast={false} />)}
-          <Box p={[0, 4.02, 0.72]} s={[3.7, 0.22, 0.44]} color="#55607A" cast={false} />
+          {/* sello y nivelador de Central; los topes quedan en caja: la pieza de red son 660 triángulos cada una y acá no se distingue */}
+          {pfDock ? <PfPiece m={pfDock.shelter} p={[0, 2.1, 0.72]} s={[3.74, 4.2, 0.44]} /> : <>
+            {[-1, 1].map(s => <Box key={'sh' + s} p={[s * 1.78, 2.4, 0.72]} s={[0.18, 3.4, 0.44]} color="#55607A" cast={false} />)}
+            <Box p={[0, 4.02, 0.72]} s={[3.7, 0.22, 0.44]} color="#55607A" cast={false} /></>}
           {open ? <>
             <Box p={[0, 2.0, 0.22]} s={[3.6, 4.0, 0.05]} color="#2A3242" cast={false} />
             <Box p={[0, 3.72, 0.3]} s={[3.6, 0.56, 0.12]} color="#C6D3EE" cast={false} />
@@ -417,7 +449,7 @@ function Factory({ w, d, lv = 0, live = false }: { w: number; d: number; lv?: nu
             {[0.8, 1.6, 2.4, 3.2].map(y => <Box key={y} p={[0, y, 0.26]} s={[3.6, 0.05, 0.02]} color="#A9B5C6" cast={false} />)}
           </>}
           <Box p={[0, (0.144 - Lk) / 2, 1.05]} s={[3.6, Lk + 0.144, 1.7]} color="#D3DAE5" />
-          <Box p={[0, 0.16, 1.05]} s={[2.4, 0.03, 1.6]} color="#AEB8C7" cast={false} />
+          {pfDock ? <PfPiece m={pfDock.lev} p={[0, 0.07, 1.05]} s={[2.6, 0.2, 1.62]} /> : <Box p={[0, 0.16, 1.05]} s={[2.4, 0.03, 1.6]} color="#AEB8C7" cast={false} />}
           {[-1.55, 1.55].map(s => <Box key={'yb' + s} p={[s, -0.42, 1.93]} s={[0.4, 0.9, 0.22]} color="#1F2937" cast={false} />)}
         </group>; })}
       {/* portón grande de la fábrica 2: adonde llega la rampa (se entra con vehículos al nivel de la loma) */}

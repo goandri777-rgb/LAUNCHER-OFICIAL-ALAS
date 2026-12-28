@@ -36,13 +36,13 @@ export function MiniMap({ ds, left, bottom = 20, off = false }: { ds: Dataset; l
   }, [open, off, ds, box, k, W, H]);
   const go = (e: React.PointerEvent) => { const r = ref.current!.getBoundingClientRect(); rts.goal = { x: box.x0 + (e.clientX - r.left) / k, z: box.z0 + (e.clientY - r.top) / k }; };
   // la altura la decide el mapa según dónde quedó la barra de botones (antes, saltos fijos a 1536 y 1760 px de ancho)
-  const card = 'pointer-events-auto absolute rounded-2xl bg-white/95 shadow-card ring-1 ring-ink-200 max-md:hidden';
+  const card = 'pointer-events-auto absolute wt-panel max-md:hidden';
   if (off) return null;
-  if (!open) return <button onClick={() => toggle(true)} title="Mostrar minimapa" aria-label="Mostrar minimapa" className={`${card} grid h-10 w-10 place-items-center text-ink-600 transition hover:text-brand-700 active:scale-90`} style={{ left, bottom }}><MapIcon size={17} /></button>;
-  return <div className={`${card} group p-1`} style={{ left, bottom }}>
-    <canvas ref={ref} width={W * DPR} height={H * DPR} style={{ width: W, height: H }} aria-label="Minimapa: tocá un punto para llevar la cámara" className="block cursor-crosshair touch-none rounded-xl"
+  if (!open) return <button onClick={() => toggle(true)} title="Mostrar minimapa" aria-label="Mostrar minimapa" className={`${card} grid h-10 w-10 place-items-center rounded-xl text-ink-600 transition-colors duration-1 hover:text-brand-700`} style={{ left, bottom }}><MapIcon size={17} /></button>;
+  return <div className={`${card} group rounded-2xl p-1`} style={{ left, bottom }}>
+    <canvas ref={ref} width={W * DPR} height={H * DPR} style={{ width: W, height: H }} role="img" aria-label="Minimapa: tocá un punto para llevar la cámara" className="block cursor-crosshair touch-none rounded-xl"
       onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); go(e); }} onPointerMove={e => { if (e.buttons) go(e); }} />
-    <button onClick={() => toggle(false)} title="Ocultar minimapa" aria-label="Ocultar minimapa" className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-white text-ink-500 opacity-0 shadow-card ring-1 ring-ink-200 transition hover:text-ink-900 focus-visible:opacity-100 group-hover:opacity-100"><X size={11} /></button>
+    <button onClick={() => toggle(false)} title="Ocultar minimapa" aria-label="Ocultar minimapa" className="absolute -right-2 -top-2 grid h-7 w-7 place-items-center rounded-full wt-panel text-ink-600 opacity-0 transition duration-1 hover:text-brand-700 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"><X size={14} /></button>
   </div>;
 }
 

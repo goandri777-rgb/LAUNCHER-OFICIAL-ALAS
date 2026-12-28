@@ -21,6 +21,30 @@ export const WORLD_A = new Float32Array([0, 0, 0, 0.3]);
 /** rgb: color de la luz de contorno · w: fuerza */
 export const WORLD_R = new Float32Array([0.8, 0.9, 1, 0.22]);
 
+/** Entrada del mapa: x = avance (0 a 1; 1 = todo en pie) · y, z = de dónde a dónde barre en x (mundo) · w = alto que no se toca (calles y marcas del piso).
+ *  Va en el vértice y con una rama que en marcha normal no se toma: no cuesta nada por píxel ni recompila shaders. */
+export const RISE = new Float32Array([1, 0, 1, 0.35]);
+const riseV = /* glsl */ `
+#include <project_vertex>
+if ( wtRise.x < 1.0 ) {
+  vec4 wtW = vec4( transformed, 1.0 );
+  #ifdef USE_INSTANCING
+    wtW = instanceMatrix * wtW;
+  #endif
+  wtW = modelMatrix * wtW;
+  float wtE = clamp( wtRise.x * 1.75 - 0.75 * clamp( ( wtW.x - wtRise.y ) / ( wtRise.z - wtRise.y ), 0.0, 1.0 ), 0.0, 1.0 ); wtE = 1.0 - pow( 1.0 - wtE, 3.0 );
+  wtW.y = min( wtW.y, wtRise.w ) + max( wtW.y - wtRise.w, 0.0 ) * mix( 0.08, 1.0, wtE ); // crece en proporción: el orden entre capas se conserva y no parpadean
+  mvPosition = viewMatrix * wtW; gl_Position = projectionMatrix * mvPosition;
+}
+`;
+
+/** x: 1 con la cámara en movimiento. La sombra del sol se filtra con 5 lecturas en vez de 17: en una GT 710 son ~4 ms por cuadro, y en
+ *  movimiento no se distingue; quieta, still.tsx la promedia en 24 muestras. En los materiales que no lo reciben vale 0. */
+export const WORLD_S = new Float32Array([0, 0, 0, 0]);
+const PCF = 'shadow = (\n\t\t\t\ttexture2DCompare( shadowMap, shadowCoord.xy + vec2( dx0, dy0 )';
+const fastPcf = /* glsl */ `if ( wtS.x > 0.5 ) { shadow = ( texture2DCompare( shadowMap, shadowCoord.xy, shadowCoord.z ) + texture2DCompare( shadowMap, shadowCoord.xy + vec2( dx0, dy2 ), shadowCoord.z ) + texture2DCompare( shadowMap, shadowCoord.xy + vec2( dx3, dy0 ), shadowCoord.z ) + texture2DCompare( shadowMap, shadowCoord.xy + vec2( dx1, dy3 ), shadowCoord.z ) + texture2DCompare( shadowMap, shadowCoord.xy + vec2( dx2, dy1 ), shadowCoord.z ) ) * 0.2; }
+			else `;
+
 const decl = '\nuniform vec4 wtA;\nuniform vec4 wtR;\n';
 const body = /* glsl */ `
 #if defined( LAMBERT ) || defined( STANDARD )
@@ -32,6 +56,9 @@ const body = /* glsl */ `
   reflectedLight.directDiffuse *= wtAo;
   reflectedLight.indirectDiffuse *= wtAo;
   float wtF = 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) );
+  #ifdef STANDARD // destellos de un píxel en los cantos: en el búfer HDR quedaban como puntitos blancos
+  reflectedLight.directSpecular = min( reflectedLight.directSpecular, vec3( 0.6 ) );
+  #endif
   reflectedLight.indirectDiffuse += wtR.rgb * ( wtR.w * wtF * wtF * wtF * wtSide );
 }
 #endif
@@ -42,8 +69,12 @@ function install() {
   C.aomap_fragment += body;
   C.lights_lambert_pars_fragment = decl + C.lights_lambert_pars_fragment;
   C.lights_physical_pars_fragment = decl + C.lights_physical_pars_fragment;
+  // si una versión futura de three cambia ese texto no se rompe nada: queda el filtro completo
+  if (C.shadowmap_pars_fragment.includes(PCF)) C.shadowmap_pars_fragment = '#ifdef USE_SHADOWMAP\nuniform vec4 wtS;\n#endif\n' + C.shadowmap_pars_fragment.replace(PCF, fastPcf + PCF);
+  (THREE.ShaderLib.shadow.uniforms as Record<string, THREE.IUniform>).wtS = { value: WORLD_S };
   for (const k of ['lambert', 'standard', 'physical'] as const) {
-    const u = THREE.ShaderLib[k].uniforms as Record<string, THREE.IUniform>; u.wtA = { value: WORLD_A }; u.wtR = { value: WORLD_R };
+    const L = THREE.ShaderLib[k], u = L.uniforms as Record<string, THREE.IUniform>; u.wtA = { value: WORLD_A }; u.wtR = { value: WORLD_R }; u.wtRise = { value: RISE }; u.wtS = { value: WORLD_S };
+    L.vertexShader = 'uniform vec4 wtRise;\n' + L.vertexShader.replace('#include <project_vertex>', riseV);
   }
 }
 install();
