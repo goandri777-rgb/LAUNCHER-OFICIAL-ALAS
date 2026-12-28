@@ -83,6 +83,19 @@ export function semanaDe(iso: string): string[] {
   return Array.from({ length: 7 }, (_, i) => sumarDias(lunes, i));
 }
 
+/** Todos los días del mes que contiene `iso`. */
+export function mesDe(iso: string): string[] {
+  const d = fechaDe(iso), y = d.getFullYear(), m = d.getMonth();
+  return Array.from({ length: new Date(y, m + 1, 0).getDate() }, (_, i) => isoLocal(new Date(y, m, i + 1)));
+}
+/** 'AAAA-MM' corrido n meses. */
+export const moverMes = (mes: string, n: number): string => { const d = fechaDe(mes + '-01'); return isoLocal(new Date(d.getFullYear(), d.getMonth() + n, 1)).slice(0, 7); };
+/** «No terminada»: el día siguiente al de la tarea; si ese día ya pasó (tarea atrasada), mañana. Igual que el Calendario de tareas. */
+export function diaSiguiente(fecha: string, hoy = isoLocal(new Date())): string {
+  const a = sumarDias(fecha, 1), manana = sumarDias(hoy, 1);
+  return a < manana ? manana : a;
+}
+
 /** Orden del Calendario: por día, después `orden`, después hora (sin hora al final). */
 export function ordenar(rows: Tarea[]): Tarea[] {
   return [...rows].sort((a, b) =>
@@ -91,6 +104,10 @@ export function ordenar(rows: Tarea[]): Tarea[] {
     || (a.hora ?? '99:99').localeCompare(b.hora ?? '99:99')
     || a.id - b.id);
 }
+
+/** Lista del día: las terminadas van al final; lo demás conserva su orden (pedido del usuario, 24 dic 2026). Es solo cómo se
+ *  muestra: no cambia el `orden` guardado del Calendario de tareas. */
+export const terminadasAbajo = (rows: Tarea[]): Tarea[] => [...rows.filter(t => t.estado !== 'Hecho'), ...rows.filter(t => t.estado === 'Hecho')];
 
 /* ── plataforma ── */
 const alas = () => (typeof window !== 'undefined' ? window.Alas : undefined);
@@ -198,34 +215,39 @@ export async function versionTareas(): Promise<number | null> {
   } catch { return null; }
 }
 
-/* ── demostración: inventadas, relativas a la semana actual ── */
-const DEMO: [number, string, string | null, string | null, string, EstadoTarea, string | null, string | null][] = [
-  // [día desde el lunes, título, descripción, hora, almacén, estado, responsable, sector]
-  [0, 'Recepción de contenedor', 'Controlar precintos y cantidad de bultos', '07:30', 'CEN', 'Hecho', 'Responsable A', null],
-  [0, 'Conteo cíclico pasillo 3', null, '10:00', 'CEN', 'Hecho', 'Responsable B', null],
-  [1, 'Armar pedidos del interior', 'Prioridad: clientes con entrega el miércoles', '08:00', 'CEN', 'En curso', 'Responsable C', null],
-  [1, 'Revisión de montacargas', null, '14:00', 'LSB', 'Pendiente', 'Responsable D', null],
-  [2, 'Reubicar sobrestock', 'Pasar a racks altos lo que no rota', '09:30', 'LSB', 'Pendiente', 'Responsable A', null],
-  [2, 'Control de calidad de lote', null, '11:00', 'FAB', 'En curso', 'Responsable E', 'Metalúrgica'],
-  [3, 'Despacho a sucursales', null, '06:30', 'CEN', 'Pendiente', 'Responsable B', null],
-  [3, 'Limpieza de playa de maniobras', null, null, 'LSB', 'Pendiente', 'Responsable D', null],
-  [4, 'Inventario de insumos', 'Contar y registrar faltantes', '15:00', 'FAB', 'Pendiente', 'Responsable E', 'Depósito'],
-  [4, 'Cierre semanal', null, '17:00', 'CEN', 'Pendiente', 'Responsable C', null],
-  [5, 'Orden de pasillos', null, '08:00', 'LSB', 'Pendiente', 'Responsable A', null],
-];
-let demoCache: { semana: string; rows: Tarea[] } | null = null;
+/* ── demostración: inventadas, de tres semanas antes a tres después de hoy ── */
+type Muestra = [titulo: string, descripcion: string | null, sector?: string];
+const MUESTRAS: Record<ErpSite, Muestra[]> = {
+  CEN: [['DESCARGA', 'Contenedor: controlar precintos y cantidad de bultos'], ['REPOSICIÓN', 'Pasillo 3, del rack alto al piso'], ['ARREGLO', 'Revisar la baranda del muelle 4'], ['CARGA DE BASURA', null],
+    ['REPOSICIÓN', 'Armar los pedidos del interior\nPrioridad: entregas de mañana'], ['OTROS', 'Conteo cíclico del pasillo 7'], ['DESCARGA', 'Dos camiones de sucursales'], ['CARGA DE CHATARRA', 'Racks dados de baja']],
+  LSB: [['REPOSICIÓN', 'Pasar a racks altos lo que no rota'], ['ARREGLO', 'Revisión del montacargas'], ['DESCARGA', null], ['OTROS', 'Ordenar la playa de maniobras'], ['CARGA DE BASURA', 'Pallets rotos y cartón']],
+  FAB: [['REPOSICIÓN', 'Insumos para la línea de armado', 'Depósito'], ['ARREGLO', 'Cambiar las luces del galpón 2', 'Fábrica'], ['ARREGLO', 'Soldar los soportes del rack', 'Metalúrgica'], ['DESCARGA', 'Bobinas y perfiles', 'Depósito'],
+    ['OTROS', 'Cerrar el turno y dejar cargadas las baterías', 'Trabajo nocturno'], ['OTROS', 'Revisar el reclamo de la entrega anterior', 'Reclamos'], ['OTROS', 'Pedir guantes y precintos', 'Notas'], ['CARGA DE CHATARRA', 'Recortes de chapa', 'Metalúrgica']],
+};
+/** cuántas tareas por día, para que el mes no se vea parejo (los domingos, ninguna) */
+const POR_DIA = [2, 1, 3, 0, 2, 4, 1, 2, 3, 1];
+let demoCache: { hoy: string; rows: Tarea[] } | null = null;
 export function demoTareas(hoy: Date = new Date()): Tarea[] {
-  const dias = semanaDe(isoLocal(hoy));
-  if (demoCache?.semana === dias[0]) return demoCache.rows;
-  const rows = DEMO.map(([dia, titulo, descripcion, hora, sitio, estado, responsable, sector], i): Tarea => ({
-    id: -(i + 1), titulo, descripcion, fecha: dias[dia], hora, responsable,
-    deposito: DEPOSITO_DE[sitio as ErpSite], sector, estado, usuario: null, orden: i,
-  }));
-  demoCache = { semana: dias[0], rows };
+  const h = isoLocal(hoy);
+  if (demoCache?.hoy === h) return demoCache.rows;
+  const rows: Tarea[] = [];
+  (Object.keys(MUESTRAS) as ErpSite[]).forEach((sitio, s) => {
+    const M = MUESTRAS[sitio]; let k = s;
+    for (let o = -21; o <= 21; o++) {
+      const fecha = sumarDias(h, o); if (o && fechaDe(fecha).getDay() === 0) continue;
+      const n = o === 0 ? (sitio === 'LSB' ? 3 : 6) : POR_DIA[(o + 21 + s * 3) % POR_DIA.length];
+      for (let i = 0; i < n; i++, k++) {
+        const [titulo, descripcion, sector] = M[k % M.length];
+        const estado: EstadoTarea = o < 0 ? (o === -1 && i === 0 ? 'Pendiente' : 'Hecho') : o === 0 && i < 2 ? (i ? 'En curso' : 'Hecho') : 'Pendiente';
+        rows.push({ id: -(rows.length + 1), titulo, descripcion, fecha, hora: null, responsable: k % 9 === 4 ? null : 'Responsable ' + 'ABCDE'[(k * 3 + s) % 5], deposito: DEPOSITO_DE[sitio], sector: sector ?? null, estado, usuario: null, orden: i });
+      }
+    }
+  });
+  demoCache = { hoy: h, rows };
   return rows;
 }
 
-/* ── escribir (sección Calendario, 23 dic 2026) ──
+/* ── escribir (23 dic 2026) ──
  * Mismas reglas que el Calendario de tareas: el servidor pone quién la cargó (usuario) y solo deja escribir en los
  * almacenes habilitados. Reordenar queda en el Calendario de tareas. Sin plataforma, se cambia solo la lista de
  * demostración en memoria (nada se guarda). */
@@ -293,6 +315,12 @@ export async function cambiarEstado(t: Tarea, estado: EstadoTarea): Promise<Escr
   if (!hayPlataforma()) return cambiarDemo(t.id, { estado });
   return escribir({ op: 'update', values: { estado }, filters: [{ col: 'id', op: 'eq', value: t.id }] });
 }
+/** «No terminada»: queda pendiente en otro día (pierde su lugar manual). No pasa por el formulario: una tarea vieja sin sector también se puede correr. */
+export async function pasarAlDia(t: Tarea, fecha: string): Promise<Escritura> {
+  const v = { fecha, estado: 'Pendiente' as const, orden: null };
+  if (!hayPlataforma()) return cambiarDemo(t.id, v);
+  return escribir({ op: 'update', values: v, filters: [{ col: 'id', op: 'eq', value: t.id }] });
+}
 export async function deleteTarea(t: Tarea): Promise<Escritura> {
   if (!hayPlataforma()) {
     const l = demoLista(); const i = l.findIndex(x => x.id === t.id);
@@ -306,8 +334,3 @@ function cambiarDemo(id: number, v: Partial<Tarea>): Escritura {
   if (!t) return { ok: false, error: 'La tarea ya no está.' };
   Object.assign(t, v); return { ok: true, tarea: t };
 }
-
-/** Desde el modal del almacén se puede ir a la sección Calendario con ese almacén elegido. */
-export const useIrCalendario = create<{ deposito: string | null; pedir: (deposito: string | null) => void }>(set => ({
-  deposito: null, pedir: deposito => set({ deposito }),
-}));

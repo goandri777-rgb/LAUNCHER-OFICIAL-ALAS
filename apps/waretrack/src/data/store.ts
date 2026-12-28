@@ -7,6 +7,7 @@ import { get as idbGet, set as idbSet, del as idbDel } from 'idb-keyval';
 import type { Dataset, Scope, SitePlan } from '../domain/types';
 import { withAudit } from '../domain/ops';
 import { WAREHOUSES, demoDataset, emptyDataset } from '../domain/seed';
+import { alCambiarPlano, planCompartido } from './predio';
 import { iso, periodRange, type Period, type Preset } from '../domain/calc';
 
 export type Mode = 'demo' | 'real';
@@ -18,7 +19,8 @@ const storedPlan = (): SitePlan | null => { try { const p = JSON.parse(localStor
 /** La geometría de cada depósito (medidas, muelles, nivel de andén, showroom) la define el código, no el usuario: un dataset
  *  guardado antes de un cambio de layout la toma igual al cargarse (antes quedaba con la versión vieja en el navegador). */
 const withLayout = (ds: Dataset): Dataset => ({ ...ds, warehouses: ds.warehouses.map(w => { const s = WAREHOUSES.find(x => x.id === w.id); return s ? { ...w, layout: s.layout } : w; }) });
-const withPlan = (ds: Dataset): Dataset => { const p = storedPlan(); const d = withLayout(ds); return p ? { ...d, plan: p } : d; };
+/** Manda el plano de todos (el del servidor, ver predio.ts); sin él, el guardado en este navegador. */
+const withPlan = (ds: Dataset): Dataset => { const c = planCompartido(); const p = c ? c.plan : storedPlan(); const d = withLayout(ds); if (p) return { ...d, plan: p }; if (!c) return d; const { plan: _old, ...rest } = d; void _old; return rest; };
 
 export type Route = 'control' | 'mapa' | 'calendario' | 'camiones' | 'stock' | 'inventario' | 'inteligencia' | 'ventas' | 'sobrestock' | 'traslados' | 'trabajos' | 'recursos' | 'reportes' | 'config';
 
@@ -34,7 +36,7 @@ interface State {
   replace: (ds: Dataset) => void;
   resetCurrent: () => Promise<void>;
   /** Guarda el plano del predio (null = volver al estándar). */
-  savePlan: (plan: SitePlan | null) => void;
+  savePlan: (plan: SitePlan | null, quiet?: boolean) => void;
   go: (r: Route) => void;
   set: (p: Partial<Pick<State, 'scope' | 'preset' | 'custom' | 'categoryId' | 'query' | 'sheet' | 'transferDraft' | 'mapSel'>>) => void;
   notify: (text: string, kind?: 'ok' | 'err') => void;
@@ -46,7 +48,8 @@ const persist = (m: Mode, ds: Dataset) => { clearTimeout(saveTimer); saveTimer =
 /* 'camiones' (registro de camiones) quitado el 23 dic 2026, pedido del usuario: sin esa sección el mapa muestra siempre la demostración (yardLog.ts). */
 /** "Trabajos" se ocultó el 24 dic 2026 (pedido del usuario): eran órdenes de demostración guardadas en el navegador y se
  *  confundían con el Calendario de tareas, que es el real. La página sigue en el código. */
-export const ROUTES_ON: Route[] = ['mapa', 'calendario', 'stock', 'reportes', 'config'];
+/* 'calendario' quitado el 24 dic 2026 (pedido del usuario): las tareas se ven y se cargan solo dentro de cada almacén (TareasPanel). */
+export const ROUTES_ON: Route[] = ['mapa', 'stock', 'reportes', 'config'];
 const routeFromHash = (): Route => { const h = location.hash.replace('#/', '') as Route; if (ROUTES_ON.includes(h)) return h; if (location.hash) history.replaceState(null, '', '#/mapa'); return 'mapa'; };
 
 export const useStore = create<State>((set, get) => ({
@@ -89,9 +92,9 @@ export const useStore = create<State>((set, get) => ({
     const m = get().mode; await idbDel(KEY(m)); const ds = m === 'demo' ? demoDataset() : emptyDataset(); await idbSet(KEY(m), ds);
     set({ ds: withPlan(ds), sheet: null }); get().notify(m === 'demo' ? 'DEMO regenerado' : 'Datos reales borrados');
   },
-  savePlan(plan) {
+  savePlan(plan, quiet) {
     if (plan) localStorage.setItem(PLAN_KEY, JSON.stringify(plan)); else localStorage.removeItem(PLAN_KEY);
-    get().commit(d => { const { plan: _old, ...rest } = d; void _old; return withAudit(plan ? { ...rest, plan } : rest, 'configurar', 'plano', plan ? 'Plano del predio actualizado' : 'Plano del predio vuelto al estándar'); }, plan ? 'Plano guardado: el mapa ya usa la nueva ubicación' : 'Plano estándar restablecido');
+    get().commit(d => { const { plan: _old, ...rest } = d; void _old; return withAudit(plan ? { ...rest, plan } : rest, 'configurar', 'plano', plan ? 'Plano del predio actualizado' : 'Plano del predio vuelto al estándar'); }, quiet ? undefined : plan ? 'Plano guardado: el mapa ya usa la nueva ubicación' : 'Plano estándar restablecido');
   },
   go(r) { if (!ROUTES_ON.includes(r)) r = 'mapa'; location.hash = '#/' + r; set({ route: r }); },
   set(p) { set(p); },
@@ -104,3 +107,5 @@ export const usePeriod = (): Period => {
   return useMemo(() => periodRange(preset, iso(new Date()), custom), [preset, custom]);
 };
 export const useUser = () => useStore(s => s.ds.users.find(u => u.id === s.ds.currentUserId));
+/* Llegó del servidor otro plano para todos: el mapa lo toma sin recargar. */
+alCambiarPlano(() => { const { ready, ds } = useStore.getState(); if (ready && planCompartido()) useStore.setState({ ds: withPlan(ds) }); });

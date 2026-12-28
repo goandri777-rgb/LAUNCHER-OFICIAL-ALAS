@@ -10,11 +10,11 @@ import { UNIT_PLANE } from './batch';
 import { castOf, type Caster, type Pt } from './shadowGeo';
 import { bakedK, skyNow, sunPos } from './night';
 
-const MAX_PX = 1280, PAD = 10;
+const MAX_PX = 2048, PAD = 10;
 /** se pinta en memoria común: con lienzos grandes en la placa (GT 710) cada cuadro costaba 4 a 9 ms más */
 const CPU: CanvasRenderingContext2DSettings = { willReadFrequently: true };
 /** [radio de difuminado en metros, fuerza] */
-const CAST: [number, number][] = [[0.35, 0.24], [2.4, 0.2]], FOOT: [number, number] = [1.7, 0.4];
+const CAST: [number, number][] = [[0.3, 0.34], [2.2, 0.24]], FOOT: [number, number] = [1.7, 0.42];
 
 function paint(casters: Caster[], gold: boolean) {
   const sun = sunPos(gold ? 1 : 0); const cast = casters.map(c => castOf(c, sun)); const all = cast.flat();
@@ -29,7 +29,7 @@ function paint(casters: Caster[], gold: boolean) {
   // un solo canal (R8): cuatro veces menos memoria que la imagen; los lienzos se sueltan enseguida
   const rgba = o.getImageData(0, 0, W, H).data, r8 = new Uint8Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) r8[(H - 1 - y) * W + x] = rgba[(y * W + x) * 4];
   for (const c of [cs, fs, out]) c.width = c.height = 0;
-  const tex = new THREE.DataTexture(r8, W, H, THREE.RedFormat); tex.unpackAlignment = 1; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = true; tex.anisotropy = 4; tex.needsUpdate = true;
+  const tex = new THREE.DataTexture(r8, W, H, THREE.RedFormat); tex.unpackAlignment = 1; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = true; tex.anisotropy = 2; tex.needsUpdate = true;
   return { tex, x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0 };
 }
 

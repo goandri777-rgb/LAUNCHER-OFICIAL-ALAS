@@ -1,14 +1,15 @@
-/* Formulario de una tarea en la sección Calendario de Waretrack (23 dic 2026).
+/* Formulario de una tarea en el modal del almacén (23 dic 2026). Se abre al tocar su tarjeta: arriba, el estado se cambia con un
+ * toque (guarda y cierra); "No terminada" la pasa al día siguiente como pendiente, igual que el launcher (24 dic 2026).
  * Los mismos campos y reglas que el Calendario de tareas (apps/inventario/src/features/calendario/TareaFormModal.tsx):
  *  - tipo de tarea (es el título); con OTROS la descripción es obligatoria;
  *  - descripción, responsable, fecha;
- *  - al editar: estado y almacén (solo los habilitados); en Fábrica, el sector es obligatorio;
+ *  - al editar: almacén (solo los habilitados); en Fábrica, el sector es obligatorio;
  *  - la hora ya no se pide: la de una tarea vieja se conserva;
  *  - borrar pide confirmación en dos pasos. */
 import { useId, useMemo, useState } from 'react';
-import { AlertTriangle, Check, PackageOpen, PackagePlus, PenLine, Recycle, Tag, Trash2, Wrench, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, Check, PackageOpen, PackagePlus, PenLine, Recycle, Tag, Trash2, Wrench, X, type LucideIcon } from 'lucide-react';
 import {
-  DEPOSITO_DE, ESTADOS, SECTORES_FABRICA, TAREA_TIPOS, createTarea, deleteTarea, esOtros, isoLocal, updateTarea, validarTarea,
+  DEPOSITO_DE, ESTADOS, SECTORES_FABRICA, TAREA_TIPOS, cambiarEstado, createTarea, deleteTarea, esOtros, diaSiguiente, isoLocal, pasarAlDia, updateTarea, validarTarea,
   type DatosTarea, type EstadoTarea, type Tarea,
 } from '../data/tareas';
 import { useStore } from '../data/store';
@@ -20,20 +21,25 @@ const TIPO_ICON: Record<string, LucideIcon> = {
 };
 export const iconoTipo = (titulo: string): LucideIcon => TIPO_ICON[titulo.trim().toUpperCase()] ?? Tag;
 
-export function TareaForm({ tarea, deposito, fecha, almacenes, responsables, demo, onClose, onSaved }: {
+const EN_FRASE: Record<EstadoTarea, string> = { Pendiente: 'pendiente', 'En curso': 'en curso', Hecho: 'hecha' };
+const diaCorto = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
+
+export function TareaForm({ tarea, deposito, fecha, sector = null, almacenes, responsables, demo, onClose, onSaved }: {
   /** null = nueva */ tarea: Tarea | null;
   /** almacén de la tarea nueva (el elegido arriba) */ deposito: string;
-  /** día de la tarea nueva (el elegido en la semana) */ fecha: string;
+  /** día de la tarea nueva (el elegido en el mes) */ fecha: string;
+  /** sector de la tarea nueva (el filtrado en Fábrica) */ sector?: string | null;
   /** almacenes habilitados del usuario (para mover una tarea) */ almacenes: string[];
   /** responsables que ya aparecen (sugerencias) */ responsables: string[];
   demo: boolean;
   onClose: () => void;
-  /** `cambio` = la tarea guardada (null si se borró) */ onSaved: (cambio: Tarea | null, msg: string) => void;
+  /** `cambio` = la tarea guardada (null si se borró) */ onSaved: (cambio: Tarea | null, msg: string, /** seguir en el mismo día aunque la tarea haya cambiado de fecha */ quedarse?: boolean) => void;
 }) {
   const notify = useStore(s => s.notify);
   const [d, setD] = useState<DatosTarea>(() => tarea
     ? { titulo: tarea.titulo, descripcion: tarea.descripcion, fecha: tarea.fecha, hora: tarea.hora, responsable: tarea.responsable, deposito: tarea.deposito, sector: tarea.sector ?? null, estado: tarea.estado }
-    : { titulo: '', descripcion: null, fecha: fecha || isoLocal(new Date()), hora: null, responsable: null, deposito, sector: null, estado: 'Pendiente' });
+    : { titulo: '', descripcion: null, fecha: fecha || isoLocal(new Date()), hora: null, responsable: null, deposito, sector: deposito === DEPOSITO_DE.FAB ? sector : null, estado: 'Pendiente' });
+  const [d0] = useState(d); // como se abrió: si no se editó nada, un botón de estado cambia solo eso
   const up = (p: Partial<DatosTarea>) => setD(x => ({ ...x, ...p }));
   const [saving, setSaving] = useState(false);
   const [confirmar, setConfirmar] = useState(false);
@@ -44,13 +50,24 @@ export function TareaForm({ tarea, deposito, fecha, almacenes, responsables, dem
   const libre = d.titulo.trim() && !TAREA_TIPOS.includes(d.titulo.trim().toUpperCase() as typeof TAREA_TIPOS[number]) ? d.titulo.trim() : '';
   const opcionesAlmacen = useMemo(() => Array.from(new Set([...almacenes, d.deposito])), [almacenes, d.deposito]);
 
-  async function guardar() {
-    const err = validarTarea(d); if (err) { setError(err); return; }
+  /** Botones de estado: guardan y cierran. Sin otras ediciones cambian solo el estado (una tarea vieja sin sector también se
+   *  puede marcar); si se editó algo, va todo junto y se revisa como siempre. */
+  async function mover(estado: EstadoTarea, msg: string, fecha?: string) {
+    if (!tarea) return;
+    if (d !== d0 && JSON.stringify(d) !== JSON.stringify(d0)) return guardar({ estado, ...(fecha ? { fecha } : {}) }, msg, !!fecha);
     setSaving(true); setError(null);
-    const r = tarea ? await updateTarea(tarea, d) : await createTarea(d);
+    const r = fecha ? await pasarAlDia(tarea, fecha) : await cambiarEstado(tarea, estado);
     setSaving(false);
     if (!r.ok) { setError(r.error); return; }
-    onSaved(r.tarea, tarea ? 'Tarea actualizada' : 'Tarea creada');
+    onSaved(r.tarea ?? { ...tarea, estado, ...(fecha ? { fecha, orden: null } : {}) }, msg, !!fecha);
+  }
+  async function guardar(p: Partial<DatosTarea> = {}, msg?: string, quedarse = false) {
+    const x = { ...d, ...p }; const err = validarTarea(x); if (err) { setError(err); return; }
+    setSaving(true); setError(null);
+    const r = tarea ? await updateTarea(tarea, x) : await createTarea(x);
+    setSaving(false);
+    if (!r.ok) { setError(r.error); return; }
+    onSaved(r.tarea, msg ?? (tarea ? 'Tarea actualizada' : 'Tarea creada'), quedarse);
   }
   async function borrar() {
     if (!tarea) return;
@@ -61,6 +78,7 @@ export function TareaForm({ tarea, deposito, fecha, almacenes, responsables, dem
     onSaved(null, 'Tarea eliminada');
   }
 
+  const sig = tarea ? diaSiguiente(tarea.fecha) : '';
   const chip = (on: boolean) => `inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-3 text-[12.5px] font-bold ring-1 transition active:scale-[0.97] ${on ? 'bg-brand-600 text-white ring-brand-600 shadow-pill' : 'bg-white text-ink-700 ring-ink-200 hover:ring-brand-300 hover:text-brand-700'}`;
 
   return <Modal wide title={tarea ? 'Editar tarea' : 'Nueva tarea'}
@@ -75,8 +93,15 @@ export function TareaForm({ tarea, deposito, fecha, almacenes, responsables, dem
           <button type="button" disabled={saving} onClick={borrar} className="h-8 rounded-lg bg-red-600 px-3 text-xs font-bold text-white hover:bg-red-700">Sí, eliminar</button>
         </div>)}
       <Btn kind="ghost" disabled={saving} onClick={onClose}>Cancelar</Btn>
-      <Btn kind="primary" disabled={saving} onClick={guardar}><Check size={15} />{saving ? 'Guardando…' : 'Guardar'}</Btn>
+      <Btn kind="primary" disabled={saving} onClick={() => void guardar()}><Check size={15} />{saving ? 'Guardando…' : 'Guardar'}</Btn>
     </>}>
+    {tarea && <div role="group" aria-label="Estado de la tarea" className="mb-5 grid grid-cols-4 gap-2 max-sm:grid-cols-2">
+      {ESTADOS.map(e => { const on = tarea.estado === e, E = EST[e];
+        return <button key={e} type="button" aria-pressed={on} disabled={saving} onClick={() => { if (on) return; void mover(e, e === 'Hecho' ? 'Tarea hecha' : e === 'En curso' ? 'Tarea en curso' : 'Tarea pendiente'); }} title={on ? `Está ${EN_FRASE[e]}` : `Pasar a ${EN_FRASE[e]}\nSe guarda al tocar`}
+          className={`flex min-h-[52px] items-center justify-center gap-2 rounded-xl text-[13px] font-bold ring-1 transition active:scale-[.97] disabled:opacity-50 ${on ? `${E.chip} ring-transparent` : 'bg-white text-ink-700 ring-ink-200 hover:ring-brand-300 hover:text-brand-700'}`}><E.icon size={17} strokeWidth={2.4} style={on ? undefined : { color: E.dot }} />{e}</button>; })}
+      <button type="button" disabled={saving} onClick={() => void mover('Pendiente', `No terminada: pasó al ${diaCorto(sig)}`, sig)} title={`No terminada\nPasa al ${diaCorto(sig)}, pendiente`}
+        className="flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-white text-[13px] font-bold text-ink-700 ring-1 ring-ink-200 transition hover:text-rose-600 hover:ring-rose-300 active:scale-[.97] disabled:opacity-50"><X size={17} strokeWidth={2.6} className="text-rose-500" />No terminada</button>
+    </div>}
     <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_340px]">
       <div className="min-w-0 space-y-4">
         <div>
@@ -92,7 +117,7 @@ export function TareaForm({ tarea, deposito, fecha, almacenes, responsables, dem
           </div>
           {libre && <p className="mt-1.5 text-[11.5px] text-ink-500">Título actual: <b className="text-ink-700">{libre}</b> (de antes de los tipos). Si elegís un tipo, se reemplaza.</p>}
         </div>
-        <Field label={esOtros(d.titulo) ? 'Descripción * (contá qué hay que hacer)' : 'Descripción (opcional)'} hint="Se muestra en las anotaciones del día.">
+        <Field label={esOtros(d.titulo) ? 'Descripción * (contá qué hay que hacer)' : 'Descripción (opcional)'} hint="Se muestra debajo de la tarea en la lista del día.">
           <textarea value={d.descripcion ?? ''} onChange={e => up({ descripcion: e.target.value })} rows={4} placeholder="Agregá instrucciones o detalles importantes…" className={`${inputCls} min-h-[104px] resize-y`} />
         </Field>
         <Field label="Responsable">
@@ -103,10 +128,6 @@ export function TareaForm({ tarea, deposito, fecha, almacenes, responsables, dem
 
       <aside className="min-w-0 space-y-4 self-start rounded-2xl bg-ink-50/70 p-4 ring-1 ring-ink-200">
         <Field label="Fecha *"><input type="date" value={d.fecha} onChange={e => up({ fecha: e.target.value })} className={`${inputCls} bg-white`} /></Field>
-        {tarea && <div>
-          <span className="mb-1.5 block text-xs font-semibold text-ink-700">Estado</span>
-          <div className="grid grid-cols-3 gap-1.5">{ESTADOS.map(e => <EstadoBtn key={e} e={e} on={d.estado === e} onClick={() => up({ estado: e })} />)}</div>
-        </div>}
         {tarea && opcionesAlmacen.length > 1 && <div>
           <span className="mb-1.5 block text-xs font-semibold text-ink-700">Almacén</span>
           <div className="grid gap-1.5">{opcionesAlmacen.map(a => <button key={a} type="button" aria-pressed={d.deposito === a} onClick={() => up({ deposito: a })} className={`${chip(d.deposito === a)} justify-start`}>{a}</button>)}</div>
@@ -123,12 +144,4 @@ export function TareaForm({ tarea, deposito, fecha, almacenes, responsables, dem
     </div>
     {error && <div role="alert" className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-[12.5px] font-semibold text-red-700 ring-1 ring-red-200">{error}</div>}
   </Modal>;
-}
-
-export function EstadoBtn({ e, on, onClick, small, disabled }: { e: EstadoTarea; on: boolean; onClick: () => void; small?: boolean; disabled?: boolean }) {
-  const E = EST[e];
-  return <button type="button" aria-pressed={on} disabled={disabled} onClick={onClick} title={on ? `Estado: ${e}` : `Pasar a ${e}`}
-    className={`inline-flex items-center justify-center gap-1 rounded-lg font-bold ring-1 transition active:scale-[0.96] disabled:opacity-50 ${small ? 'h-7 px-2 text-[11px]' : 'min-h-[40px] px-2 text-[12px]'} ${on ? `${E.chip} ring-transparent` : 'bg-white text-ink-500 ring-ink-200 hover:text-ink-800'}`}>
-    <E.icon size={small ? 12 : 14} />{e}
-  </button>;
 }

@@ -13,9 +13,11 @@ import { ClearPass, EdgeDetectionMaterial, EdgeDetectionMode, ShaderPass, SMAAEf
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { area, mergeRects, movers, type Rect } from './movers';
+import { still } from './still';
+import { screenRect } from './screenRect';
 
 const FULL: Rect = { x0: 0, y0: 0, x1: 1, y1: 1 };
-const state = { region: { ...FULL }, dirty: [] as Rect[], moving: true };
+const state = { region: { ...FULL }, dirty: [] as Rect[], /** todo lo que se dibuja en vivo, parado o no */ live: [] as Rect[], moving: true };
 const PAD = 6, STRIPS = 10, MAX_RECTS = 5; // píxeles de margen · franjas · recálculos por cuadro
 /** Tope por cuadro (parte de la pantalla). De cerca, un camión ocupa media pantalla: lo que no entra se rehace en el cuadro
  *  siguiente (16 ms después no se nota) y el mapa no pierde fluidez. */
@@ -35,12 +37,13 @@ export class RegionSMAA extends SMAAEffect {
   private quick = new SMAAWeightsMaterial(); private quickPass = new ShaderPass(this.quick) as unknown as Pass;
   /** bordes por luminosidad: la mitad de lecturas que por color */
   private quickEdge = new EdgeDetectionMaterial(undefined, EdgeDetectionMode.LUMA); private quickEdgePass = new ShaderPass(this.quickEdge) as unknown as Pass;
-  private strip = 0; private odd = false; private wait: Rect[] = []; private w = 0; private h = 0; private settle = 0;
+  private strip = 0; private odd = false; private wait: Rect[] = []; private fine = false; private turn = 0; private w = 0; private h = 0; private settle = 0;
   constructor(preset: SMAAPreset) {
     super({ preset }); this.zero.overrideClearColor = new THREE.Color(0); this.zero.overrideClearAlpha = 0;
     direct(this.quick); direct((this as unknown as Guts).weightsMaterial); this.quickEdge.edgeDetectionThreshold = 0.07; this.quick.orthogonalSearchSteps = 4; this.quick.diagonalDetection = false; (this.quick as unknown as { cornerDetection: boolean }).cornerDetection = false;
   }
   update(gl: THREE.WebGLRenderer, input: THREE.WebGLRenderTarget) {
+    if (still.off.includes('a')) return;
     const g = this as unknown as Guts, E = g.renderTargetEdges, W = g.renderTargetWeights, R = state.region;
     if (!this.quick.areaTexture && g.weightsMaterial.areaTexture) { this.quick.areaTexture = g.weightsMaterial.areaTexture; this.quick.searchTexture = g.weightsMaterial.searchTexture; }
     if (this.w !== E.width || this.h !== E.height) { this.w = E.width; this.h = E.height; this.quick.setSize(E.width, E.height); this.quickEdge.setSize(E.width, E.height); this.settle = 2; }
@@ -55,24 +58,23 @@ export class RegionSMAA extends SMAAEffect {
       this.settle--; E.scissorTest = W.scissorTest = false; g.clearPass.render(gl, E); (this.zero as unknown as Pass).render(gl, W);
       E.scissorTest = W.scissorTest = true; run(R, this.quick.areaTexture ? this.quickPass : g.weightsPass, this.quickEdgePass); return;
     }
+    // imagen quieta en calidad de estudio (still.tsx): lo fijo ya viene sin dientes; se borra lo calculado y solo se suaviza
+    // lo que se mueve
+    if (still.ready !== this.fine) {
+      this.fine = still.ready; this.turn = 0;
+      if (this.fine) { E.scissorTest = W.scissorTest = false; g.clearPass.render(gl, E); (this.zero as unknown as Pass).render(gl, W); E.scissorTest = W.scissorTest = true; for (const r of mergeRects(state.live, 8)) run(r, g.weightsPass); this.wait = []; return; }
+    }
+    // los vehículos parados: uno por cuadro, por si algo pasó por delante
+    if (this.fine && state.live.length) state.dirty.push(state.live[this.turn++ % state.live.length]);
     E.scissorTest = W.scissorTest = true; const list = mergeRects([...this.wait, ...state.dirty], MAX_RECTS); let used = 0; this.wait = [];
     for (const r of list) { if (used > 0 && used + area(r) > BUDGET) { this.wait.push(r); continue; } used += area(r); run(r, g.weightsPass); }
+    if (this.fine) return;
     this.odd = !this.odd; if (used > BUDGET / 2 && this.odd) return; // cuadro cargado: la franja espera al siguiente
     this.strip = (this.strip + 1) % STRIPS; const sw = (R.x1 - R.x0) / STRIPS, x0 = R.x0 + sw * this.strip; run({ x0, x1: x0 + sw, y0: R.y0, y1: R.y1 }, g.weightsPass);
   }
   dispose() { this.quick.dispose(); this.quickEdge.dispose(); super.dispose(); }
 }
 
-/** Rectángulo de pantalla de una caja del mundo, recortado a la pantalla. Con una esquina detrás de la cámara, toda. */
-export function screenRect(cam: THREE.Camera, box: THREE.Box3, v = new THREE.Vector4()): Rect {
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (let i = 0; i < 8; i++) {
-    v.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z, 1).applyMatrix4(cam.matrixWorldInverse).applyMatrix4(cam.projectionMatrix);
-    if (v.w <= 0.01) return { ...FULL };
-    const x = v.x / v.w / 2 + 0.5, y = v.y / v.w / 2 + 0.5; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
-  }
-  return { x0: Math.max(0, x0), y0: Math.max(0, y0), x1: Math.min(1, x1), y1: Math.min(1, y1) };
-}
 /** En cada cuadro, después de mover cámara y vehículos y antes del posproceso: qué zonas hay que recalcular.
  *  changing: la luz está cambiando (paso de día a noche), así que cambia toda la imagen. */
 export function AARegion({ x0, x1, z0, z1, h = 24, changing }: { x0: number; x1: number; z0: number; z1: number; h?: number; changing?: () => boolean }) {
@@ -86,6 +88,7 @@ export function AARegion({ x0, x1, z0, z1, h = 24, changing }: { x0: number; x1:
     // en cada cuadro, y de cerca siempre hay alguno
     frus.setFromProjectionMatrix(cur);
     const now = state.moving ? [] : movers.filter(m => frus.intersectsSphere(ball.set(b.min.set(m.x, m.y, m.z), m.r * 1.3))).map(m => { b.min.set(m.x - m.r, m.y - m.r, m.z - m.r); b.max.set(m.x + m.r, m.y + m.r, m.z + m.r); return screenRect(camera, b); }).filter(r => area(r) > 0);
+    if (still.on) state.live = still.live.filter(m => frus.intersectsSphere(ball.set(b.min.set(m.x, m.y, m.z), m.r * 1.3))).map(m => { b.min.set(m.x - m.r, m.y - m.r, m.z - m.r); b.max.set(m.x + m.r, m.y + m.r, m.z + m.r); return screenRect(camera, b); }).filter(r => area(r) > 0);
     // también donde estaba en el cuadro anterior: ahí quedó el borde viejo
     state.dirty = mergeRects([...now, ...prev.current], MAX_RECTS); prev.current = now; movers.length = 0;
   });

@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import type { Dataset, PlanCross, PlanSite, SitePlan, Warehouse, PlanProp } from '../domain/types';
 import { dockX } from './layout';
+import { STANDARD_PLAN } from './standardPlan';
 import { Track, drive, dubins, hold, slice, type P2, type Run } from './drive';
 export { join, type Run } from './drive';
 
@@ -81,8 +82,14 @@ export const SITE_BACK = 14;
 /** Lo construido a cada lado del edificio (estacionamientos, tanque): lo que no se puede pisar. */
 export const SITE_KEEP = 13; // con el galpón 10 m más ancho, la zona protegida queda igual que antes (18 + 5)
 
-/** Ubicación estándar: los depósitos uno al lado del otro arriba de la calle, con una calle transversal entre ellos. */
+/** Ubicación estándar: el plano real del predio (standardPlan.ts). Si el dataset tiene un depósito que ese plano no ubica,
+ *  se usa la ubicación básica. */
 export function defaultPlan(ds: Pick<Dataset, 'warehouses'>): SitePlan {
+  if (ds.warehouses.every(w => STANDARD_PLAN.sites[w.id])) return structuredClone(STANDARD_PLAN);
+  return basicPlan(ds);
+}
+/** Ubicación básica: los depósitos uno al lado del otro arriba de la calle, con una calle transversal entre ellos. */
+export function basicPlan(ds: Pick<Dataset, 'warehouses'>): SitePlan {
   const sites: Record<string, PlanSite> = {};
   ds.warehouses.forEach((w, i) => { const b = w.layout.building; sites[w.id] = { x: i === 0 ? -(b.w / 2 + 21) : b.w / 2 + 21 + (i - 1) * (b.w + 60), side: 'arriba', tower: w.id === 'CEN' ? 'izq' : null }; });
   return { road: { from: -280, to: 280 }, cross: [{ id: 'c1', x: 0, up: 175, down: 0 }], sites, props: [] };
@@ -619,7 +626,8 @@ export function planIssues(ds: Pick<Dataset, 'warehouses'>, plan: SitePlan): Pla
   const crossBoxes = P.cross.flatMap(c => ([[-1, c.up], [1, c.down]] as const).filter(([, l]) => l > 12).map(([sg, len]) => ({ x0: c.x - CROSS.hw - WALK, x1: c.x + CROSS.hw + WALK, z0: sg < 0 ? ROAD_Z - len : ROAD_Z, z1: sg < 0 ? ROAD_Z : ROAD_Z + len })));
   (P.props ?? []).forEach((p, i) => {
     const nm = propName(p, P.props!); const pb = propBox(p);
-    for (const { W, bs } of S) if (bs.some(b => hit(b, pb))) out.push({ level: p.kind === 'muralla' ? 'aviso' : 'error', text: `${nm} pisa ${W.name}.` });
+    // la muralla puede cerrarse contra el edificio del depósito (así es el plano estándar); lo que no va es que cruce su patio
+    for (const { W, bs } of S) { const wall = p.kind === 'muralla'; if ((wall ? bs.slice(1) : bs).some(b => hit(b, pb))) out.push(wall ? { level: 'aviso', text: `${nm} cruza el patio de ${W.name}.` } : { level: 'error', text: `${nm} pisa ${W.name}.` }); }
     if (p.kind !== 'muralla' && [mainBox, ...crossBoxes].some(r => hit(r, pb))) out.push({ level: 'error', text: `${nm} queda sobre una calle: corrélo.` });
     (P.props ?? []).forEach((q, j) => { if (j > i && ![p.kind, q.kind].some(k => k === 'muralla' || k === 'pasto') && hit(pb, propBox(q))) out.push({ level: 'aviso', text: `${nm} y ${PROP_NAME[q.kind].toLowerCase()} se superponen.` }); });
   });
@@ -667,13 +675,26 @@ export function enclosure(plan: SitePlan): Box | null {
 export function propBox(p: PlanProp): Box { const w = p.rot90 ? p.d : p.w, d = p.rot90 ? p.w : p.d; return { x0: p.x - w / 2, x1: p.x + w / 2, z0: p.z - d / 2, z1: p.z + d / 2 }; }
 /** Huecos de la muralla donde la cruza una calle (en su eje, desde el centro): ahí va el portón. */
 export function wallGaps(p: PlanProp, plan: SitePlan): [number, number][] {
-  const half = p.w / 2; const out: [number, number][] = []; const MP = mainProf(plan);
-  if (p.rot90) { // muralla vertical: la cruza la principal
-    if (p.x > plan.road.from && p.x < plan.road.to && Math.abs(ROAD_Z - p.z) < half) out.push([ROAD_Z - p.z - MP.hw - WALK, ROAD_Z - p.z + MP.hw + WALK]);
-  } else for (const c of plan.cross) { // horizontal: la cruzan las transversales
-    if (Math.abs(c.x - p.x) >= half) continue; const inUp = c.up > 0 && p.z < ROAD_Z && p.z > ROAD_Z - c.up, inDown = c.down > 0 && p.z > ROAD_Z && p.z < ROAD_Z + c.down;
-    if (inUp || inDown) out.push([c.x - p.x - CROSS.hw - WALK, c.x - p.x + CROSS.hw + WALK]);
-  }
+  const auto = autoGaps(p, plan); if (p.gateW === undefined) return auto;
+  // a medida (Ajustes → Predio 3D): uno por calle, siempre con el eje de la calle adentro
+  const half = p.w / 2, w = Math.min(p.w, Math.max(GATE.min, p.gateW)), at = wallStreets(p, plan).map(s => s.at), lim = w / 2 - GATE.min / 2, dx = Math.min(lim, Math.max(-lim, p.gateDx ?? 0));
+  return mergeGaps([...at.map(s => [s + dx - w / 2, s + dx + w / 2] as [number, number]), ...auto.filter(([a, b]) => !at.some(s => s >= a && s <= b))], half);
+}
+/** Medidas del portón de la muralla, en metros. */
+export const GATE = { min: 6, hMin: 2, hMax: 6, h: 3.9 };
+/** Calles que cruzan la muralla: dónde (sobre el eje del muro, desde su centro) y media calzada. */
+export function wallStreets(p: PlanProp, plan: SitePlan): { at: number; hw: number }[] {
+  const half = p.w / 2;
+  if (p.rot90) return p.x > plan.road.from && p.x < plan.road.to && Math.abs(ROAD_Z - p.z) < half ? [{ at: ROAD_Z - p.z, hw: mainProf(plan).hw }] : [];
+  return plan.cross.filter(c => Math.abs(c.x - p.x) < half && ((c.up > 0 && p.z < ROAD_Z && p.z > ROAD_Z - c.up) || (c.down > 0 && p.z > ROAD_Z && p.z < ROAD_Z + c.down))).map(c => ({ at: c.x - p.x, hw: CROSS.hw }));
+}
+function mergeGaps(gs: [number, number][], half: number) {
+  const cut = gs.map(([a, b]) => [Math.max(-half, a), Math.min(half, b)] as [number, number]).filter(([a, b]) => b - a > 0.05).sort((a, b) => a[0] - b[0]);
+  const merged: [number, number][] = []; for (const g of cut) { const l = merged[merged.length - 1]; if (l && g[0] <= l[1] + 1.5) l[1] = Math.max(l[1], g[1]); else merged.push([...g] as [number, number]); }
+  return merged.filter(([a, b]) => b - a > 1);
+}
+function autoGaps(p: PlanProp, plan: SitePlan): [number, number][] {
+  const out = wallStreets(p, plan).map(s => [s.at - s.hw - WALK, s.at + s.hw + WALK] as [number, number]);
   // acceso para camiones (pedido del usuario, 9 dic 2026: "pasan encima de la muralla"): donde la huella que barre un
   // camión al doblar en un cruce toca la muralla, el portón se abre hasta cubrirla. Un camión de 18,6 m no puede doblar
   // sin barrer la esquina; en la realidad el portón de un predio sobre la calle se hace igual de ancho.
@@ -682,9 +703,7 @@ export function wallGaps(p: PlanProp, plan: SitePlan): [number, number][] {
     const r = p.rot90 ? clipRange(o, 'x', b.x0 - m, b.x1 + m) : clipRange(o, 'z', b.z0 - m, b.z1 + m); if (!r) continue;
     out.push(p.rot90 ? [r[0] - p.z - 0.6, r[1] - p.z + 0.6] : [r[0] - p.x - 0.6, r[1] - p.x + 0.6]);
   }
-  const cut = out.map(([a, b]) => [Math.max(-half, a), Math.min(half, b)] as [number, number]).filter(([a, b]) => b - a > 0.05).sort((a, b) => a[0] - b[0]);
-  const merged: [number, number][] = []; for (const g of cut) { const l = merged[merged.length - 1]; if (l && g[0] <= l[1] + 1.5) l[1] = Math.max(l[1], g[1]); else merged.push([...g] as [number, number]); }
-  return merged.filter(([a, b]) => b - a > 1);
+  return mergeGaps(out, p.w / 2);
 }
 /** Rectángulo de un camión (cola + rumbo) como 4 esquinas (mundo), con un margen a cada lado. */
 /** ¿Se tocan dos polígonos convexos? (ejes separadores) */
@@ -712,7 +731,7 @@ export function truckCorners(q: { x: number; z: number; h: number }, m = 0): XZ[
   return [[l0, -w], [l1, -w], [l1, w], [l0, w]].map(([l, s]) => ({ x: q.x + fx * l + fz * s, z: q.z + fz * l - fx * s }));
 }
 /** Rango (en el otro eje) de un polígono convexo recortado a la franja ax ∈ [lo, hi]; null si no la toca. */
-function clipRange(poly: XZ[], ax: 'x' | 'z', lo: number, hi: number): [number, number] | null {
+export function clipRange(poly: XZ[], ax: 'x' | 'z', lo: number, hi: number): [number, number] | null {
   const o: 'x' | 'z' = ax === 'x' ? 'z' : 'x'; let P = poly;
   for (const [k, sg] of [[lo, 1], [hi, -1]] as const) {
     const Q: XZ[] = []; const inside = (q: XZ) => sg * (q[ax] - k) >= 0;

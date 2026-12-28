@@ -64,7 +64,7 @@ export type YardPlan = ReturnType<typeof yardPlan>;
 /** Pallets que esperan frente al muelle: 2 columnas × 2 filas (coordenadas del predio). */
 export function stageSpots(W: Warehouse, g: SiteGeo, dock: number) {
   const X = g.gs * dockX(W.layout, dock), z0 = W.layout.building.d / 2;
-  return [[-1, 11.6], [1, 11.6], [-1, 8.4], [1, 8.4]].map(([s, z]) => ({ x: X + s * 1.55, z: z0 + z }));
+  return [...(floorLift(W.layout) ? [[-1, 11.6], [1, 11.6]] : []) /* Luque-Sanber: solo dos en espera (24 dic 2026) */, [-1, 8.4], [1, 8.4]].map(([s, z]) => ({ x: X + s * 1.55, z: z0 + z }));
 }
 /** Lugares de los montacargas estacionados: adelante, junto a la esquina del patio, a la vista. */
 export const parkSpot = (W: Warehouse, i: number) => ({ x: W.layout.building.w / 2 - 4, z: W.layout.building.d / 2 + 17.9 + i * 3.1 });

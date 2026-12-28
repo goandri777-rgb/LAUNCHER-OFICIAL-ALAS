@@ -6,11 +6,11 @@ import { CLOSE, liveClock, liveKey, livePlans, liveReset, liveTrucks, PAUSE } fr
 import type { Plan } from './sim';
 import { truckDrive, type TruckSim } from './sim';
 import { USER_PLAN } from './testPlan';
-import { AXLE, polyHit, siteGeo, toWorld, truckCorners } from './yard';
+import { basicPlan, AXLE, polyHit, siteGeo, toWorld, truckCorners } from './yard';
 
 const at = (m: number) => new Date(Date.UTC(2026, 11, 23, 8, m)).toISOString(); let n = 0;
 const V = (wh: WarehouseId, dock: number, op: Visit['op'] = 'carga', left: string | null = null, id = 'v' + ++n): Visit => ({ id, plate: id, carrier: 'ALAS', wh, op, dock, arrived: at(n % 60), docked: at(n % 60), left });
-const PLANS = [['por defecto', undefined], ['del usuario', USER_PLAN]] as const; const base = demoDataset('2026-12-04');
+const PLANS = [['básico', basicPlan(demoDataset('2026-12-04'))], ['del usuario', USER_PLAN]] as const; const base = demoDataset('2026-12-04');
 /** un "mapa": cada set() es un cambio en el registro */
 const world = (plan?: typeof USER_PLAN) => { let rev = 0, ds: Dataset = { ...base, ...(plan ? { plan } : {}) }, plans = new Map<string, Plan>(); const geo = siteGeo(ds);
   return { set(visits: Visit[], now: number, o = {}) { ds = { ...ds, visits, yardRev: ++rev, trucks: liveTrucks(visits, now) }; plans = livePlans(ds, now, o); return plans; }, get plans() { return plans; }, get ds() { return ds; }, geo }; };

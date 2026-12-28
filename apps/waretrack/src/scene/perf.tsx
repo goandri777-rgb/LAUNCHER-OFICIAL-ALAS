@@ -6,6 +6,7 @@
  * producción) se ve además <DebugHud>: un panel chico con esos números y un botón para copiarlos. */
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useState } from 'react';
+import { still } from './still';
 
 /** Panel de diagnóstico pedido con ?debug en la dirección. */
 export const DEBUG_HUD = typeof location !== 'undefined' && /[?&]debug\b/.test(location.search);
@@ -26,7 +27,7 @@ export function PerfProbe({ tier }: { tier: string }) {
     const c = gl.getContext(); const px = new Uint8Array(4); const wait = () => c.readPixels(0, 0, 1, 1, c.RGBA, c.UNSIGNED_BYTE, px);
     advance(performance.now()); wait(); const t = performance.now(); for (let i = 0; i < n; i++) { advance(performance.now()); wait(); } return (performance.now() - t) / n;
   }; }, [gl, advance]);
-  useEffect(() => { (window as unknown as { __wtScene: unknown }).__wtScene = scene; }, [scene]);
+  useEffect(() => { (window as unknown as { __wtScene: unknown }).__wtScene = scene; (window as unknown as { __wtStill: unknown }).__wtStill = still; }, [scene]);
   // cámara y controles para encuadrar vistas fijas en las pruebas (capturas antes/después)
   useEffect(() => { (window as unknown as { __wtCam: unknown }).__wtCam = { camera, controls, invalidate }; }, [camera, controls, invalidate]);
   useEffect(() => { gl.info.autoReset = false; (window as unknown as { __wtPerf: PerfStats; __wtGL: unknown }).__wtPerf = perf; (window as unknown as { __wtGL: unknown }).__wtGL = gl; return () => { gl.info.autoReset = true; }; }, [gl]);

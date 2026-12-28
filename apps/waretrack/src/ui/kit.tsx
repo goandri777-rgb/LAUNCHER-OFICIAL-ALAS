@@ -103,7 +103,7 @@ export function Modal({ title, sub, onClose, children, wide, footer }: { title: 
       .from(back.current.firstElementChild, { autoAlpha: 0, y: 22, scale: 0.97, duration: 0.42, ease: EASE.pop, clearProps: CLEAR }, 0.04);
   }, { scope: back });
   return (
-    <div ref={back} className="fixed inset-0 z-50 grid place-items-center bg-ink-900/40 p-4 backdrop-blur-sm" onMouseDown={e => e.target === e.currentTarget && onClose()}>
+    <div ref={back} className="fixed inset-0 z-50 grid place-items-center bg-ink-900/45 p-4" onMouseDown={e => e.target === e.currentTarget && onClose()}>
       <div className={`flex max-h-[92vh] w-full flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ${wide ? 'max-w-5xl' : 'max-w-xl'}`}>
         <header className="flex items-start justify-between gap-4 border-b border-ink-200 px-6 py-4"><div><h2 className="text-lg font-bold text-ink-900">{title}</h2>{sub && <p className="text-xs text-ink-500">{sub}</p>}</div><button onClick={onClose} className="rounded-lg p-1.5 text-ink-500 hover:bg-ink-100" aria-label="Cerrar"><X size={18} /></button></header>
         <div className="overflow-y-auto px-6 py-5">{children}</div>

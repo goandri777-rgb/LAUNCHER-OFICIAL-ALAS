@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Lock } from 'lucide-react';
+import { AlertTriangle, Lock } from 'lucide-react';
 import { Count, gsap, reduced } from '../ui/motion';
+import type { CartelTareas, ResumenTareas } from '../data/tareasResumen';
 
 /** Desplazamientos en píxeles enteros y sin capa 3D: el texto del cartel nunca se desenfoca. */
 const PX = gsap.utils.unitize((n: number) => Math.round(n));
@@ -14,28 +15,69 @@ const pctTxt = (v: number) => `${(v * 100).toLocaleString('es-PY', { minimumFrac
 /** porcentajes (pedido del usuario, 12 dic 2026): rotan, sin stock y sobrestock */
 export type TagPcts = { rot: number; out: number; exc: number } | 'nodata' | null;
 const PCT_ROWS = [['rot', 'Rotan', 'bg-[#2F9BD0]'], ['out', 'Sin stock', 'bg-red-500'], ['exc', 'Sobrestock', 'bg-amber-500']] as const;
+/** Tareas de hoy (24 dic 2026, pedido del usuario): mismos colores de estado que el Calendario de tareas
+ *  (pages/TareasPanel.tsx EST), en una barra fina partida y tres cifras, en la misma franja clara que los porcentajes. */
+const EST_ROWS = [['hechas', 'Hechas', '#10B981'], ['enCurso', 'En curso', '#3B82F6'], ['pendientes', 'Pendientes', '#FBBF24']] as const;
+/** "REPOSICIÓN" → "Reposición" (los tipos del Calendario vienen en mayúsculas) */
+const prolijo = (s: string) => (s === s.toUpperCase() ? s.charAt(0) + s.slice(1).toLowerCase() : s);
+export function resumenTxt(r: ResumenTareas): string {
+  const p = [r.hoy ? `${r.hoy} ${r.hoy === 1 ? 'tarea' : 'tareas'} hoy, ${r.hechas} ${r.hechas === 1 ? 'hecha' : 'hechas'}` : 'sin tareas hoy'];
+  if (r.atrasadas) p.push(`${r.atrasadas} ${r.atrasadas === 1 ? 'atrasada' : 'atrasadas'}`);
+  return p.join(', ');
+}
+function TaskBody({ r }: { r: ResumenTareas }) {
+  const W = r.hoy || 1;
+  return <span className="mt-2 flex flex-col gap-2 rounded-xl bg-[#F2F7FA] px-[11px] pb-2.5 pt-[9px] leading-none max-sm:hidden">
+    {r.hoy > 0 ? <>
+      <span aria-hidden className="flex h-[5px] gap-[2px] overflow-hidden rounded-full bg-[#E1EAF0]">
+        {EST_ROWS.map(([k, , c]) => r[k] > 0 && <i key={k} className="h-full rounded-full transition-[flex-grow] duration-500 ease-out" style={{ flexGrow: r[k] / W, background: c }} />)}
+      </span>
+      <span className="flex justify-between gap-[18px]">
+        {EST_ROWS.map(([k, label, c]) => <span key={k} className="flex flex-col gap-[5px]">
+          <span className="text-[10px] font-normal text-ink-500">{label}</span>
+          <span className="flex items-center gap-[5px] text-[12px] font-medium tabular-nums text-ink-900"><i aria-hidden className="h-[5px] w-[5px] rounded-full" style={{ background: c }} />{int(r[k])}</span>
+        </span>)}
+      </span>
+      {r.proxima && <span className="flex max-w-[236px] items-baseline gap-1.5 border-t border-[#E1EAF0] pt-2 text-[11px] text-ink-500">
+        <span className="shrink-0 text-[9.5px] font-semibold uppercase tracking-[.06em] text-ink-400">{r.enCurso ? 'Ahora' : 'Sigue'}</span>
+        <span className="truncate font-medium text-ink-800">{prolijo(r.proxima.titulo)}</span>
+        {r.proxima.hora && <span className="shrink-0 tabular-nums text-ink-500">· {r.proxima.hora}</span>}
+      </span>}
+    </> : <span className="text-[11px] text-ink-500">{r.atrasadas ? 'Nada cargado para hoy' : 'Nada cargado para hoy · al día'}</span>}
+    {r.atrasadas > 0 && <span className="flex items-center gap-1.5 text-[11px] font-medium text-red-700"><AlertTriangle aria-hidden className="h-3 w-3" strokeWidth={2.2} />
+      {int(r.atrasadas)} {r.atrasadas === 1 ? 'atrasada' : 'atrasadas'} de días anteriores</span>}
+  </span>;
+}
+
 /** El techo de un almacén está bajo el mouse: su cartel se resalta igual que si lo tocaran a él. */
 let hotEl: HTMLElement | null = null;
 export function hotTag(id: string | null) {
   const el = id ? document.querySelector<HTMLElement>(`[data-site="${id}"]`) : null; if (el === hotEl) return;
   hotEl?.classList.remove('wt-tag-hot'); hotEl = el; el?.classList.add('wt-tag-hot');
 }
-export function MapTag({ id, name, icon, value, unit, onClick, action, demo, pcts, locked }: {
+export function MapTag({ id, name, icon, value, unit, onClick, action, demo, pcts, locked, tareas }: {
   id: string; name: string; icon: ReactNode; /** cifra principal; null = sin datos */ value: number | null; unit: string;
+  /** con el Calendario de tareas, el cartel muestra las tareas del almacén en vez del stock (null/undefined = stock) */
+  tareas?: CartelTareas | null;
   onClick?: () => void; /** qué pasa al tocarlo */ action: string; demo?: boolean; pcts?: TagPcts;
   /** el usuario no tiene habilitado este almacén: se ve, con candado, y al tocarlo solo avisa */ locked?: boolean;
 }) {
+  const tk = tareas && !locked ? tareas : null, tr = tk?.r ?? null; if (tk) demo = tk.demo;
+  const big = tk ? <span className="mt-1.5 flex items-baseline gap-1.5 max-sm:hidden">{tr
+    ? <><span className="text-[25px] font-light leading-5 tracking-[-.03em] text-brand-800"><Count v={tr.hoy} fmt={int} /></span><span className="text-[11px] font-normal text-ink-500">{tr.hoy === 1 ? 'tarea hoy' : 'tareas hoy'}</span></>
+    : <span className="text-[12px] font-normal leading-5 text-ink-500">{tk.error ? 'No se pudieron leer las tareas' : 'Leyendo tareas…'}</span>}</span> : null;
   const body = <>
     <span className="flex items-center gap-[13px] pr-3 max-sm:gap-2 max-sm:pr-2">
       <span aria-hidden className="wt-tag-ico relative grid h-12 w-12 shrink-0 place-items-center rounded-xl text-white max-sm:h-7 max-sm:w-7 max-sm:rounded-lg [&>svg]:h-6 [&>svg]:w-6 max-sm:[&>svg]:h-4 max-sm:[&>svg]:w-4">{icon}
         {locked && <span className="absolute -bottom-1 -right-1 grid h-5 w-5 place-items-center rounded-full bg-white text-ink-600 shadow-[0_2px_6px_rgba(19,36,55,.25)] ring-1 ring-ink-200 [&>svg]:!h-3 [&>svg]:!w-3"><Lock strokeWidth={2.4} /></span>}</span>
       <span className="leading-none">
         <span className="flex items-center gap-[7px] text-[12.5px] font-semibold leading-none text-brand-600">{name}{locked ? <span className="text-[9px] font-semibold uppercase tracking-[.06em] text-ink-500">Sin acceso</span> : demo && <span className="text-[9px] font-semibold uppercase tracking-[.06em] text-amber-700">Demo</span>}</span>
-        <span className="mt-1.5 flex items-baseline gap-1.5 max-sm:hidden">{value === null ? <span className="text-[12px] font-normal leading-5 text-ink-500">Sin datos de stock</span>
-          : <><span className="text-[25px] font-light leading-5 tracking-[-.03em] text-brand-800"><Count v={value} fmt={int} /></span><span className="text-[11px] font-normal text-ink-500">{unit}</span></>}</span>
+        {big ?? <span className="mt-1.5 flex items-baseline gap-1.5 max-sm:hidden">{value === null ? <span className="text-[12px] font-normal leading-5 text-ink-500">Sin datos de stock</span>
+          : <><span className="text-[25px] font-light leading-5 tracking-[-.03em] text-brand-800"><Count v={value} fmt={int} /></span><span className="text-[11px] font-normal text-ink-500">{unit}</span></>}</span>}
       </span>
     </span>
-    {pcts && <span className="mt-2 flex justify-between gap-[18px] rounded-xl bg-[#F2F7FA] px-[11px] pb-2.5 pt-[9px] leading-none max-sm:hidden">
+    {tr && <TaskBody r={tr} />}
+    {!tk && pcts && <span className="mt-2 flex justify-between gap-[18px] rounded-xl bg-[#F2F7FA] px-[11px] pb-2.5 pt-[9px] leading-none max-sm:hidden">
       {pcts === 'nodata' ? <span className="text-[11px] text-ink-500">Sin datos de ventas</span> : PCT_ROWS.map(([k, label, color]) => <span key={k} className="flex flex-col gap-[5px]">
         <span className="text-[10px] font-normal text-ink-500">{label}</span>
         <span className="flex items-center gap-[5px] text-[12px] font-medium tabular-nums text-ink-900"><i aria-hidden className={`h-[5px] w-[5px] rounded-full ${color}`} />{pctTxt(pcts[k])}</span>
@@ -54,7 +96,7 @@ export function MapTag({ id, name, icon, value, unit, onClick, action, demo, pct
   const cls = 'wt-tag-card relative z-[1] block whitespace-nowrap rounded-[18px] bg-white p-2 text-left max-sm:rounded-xl max-sm:p-1';
   return <span data-site={id} className={`wt-tag flex flex-col items-center ${onClick ? 'wt-tag-on' : ''} ${locked ? 'wt-tag-locked' : ''}`}>
     {onClick
-      ? <button ref={card as React.RefObject<HTMLButtonElement>} onClick={onClick} aria-label={locked ? `Sin acceso: ${name}` : `${action}: ${name}`} title={locked ? 'No tenés acceso a este almacén' : undefined} className={`${cls} ${locked ? 'cursor-not-allowed' : ''}`}>{body}</button>
+      ? <button ref={card as React.RefObject<HTMLButtonElement>} onClick={onClick} aria-label={locked ? `Sin acceso: ${name}` : `${action}: ${name}${tr ? ' · ' + resumenTxt(tr) : ''}`} title={locked ? 'No tenés acceso a este almacén' : undefined} className={`${cls} ${locked ? 'cursor-not-allowed' : ''}`}>{body}</button>
       : <span ref={card as React.RefObject<HTMLSpanElement>} className={`${cls} pointer-events-none`}>{body}</span>}
     <span ref={tail} aria-hidden className="wt-stem w-[1.5px] bg-white" />
     <span ref={dot} aria-hidden className="h-[7px] w-[7px] rounded-full bg-brand-600 shadow-[0_0_0_3px_rgba(255,255,255,.5)]" />

@@ -12,6 +12,7 @@ import * as files from './routes/files.js'
 import { checkModuleToken, modulesReaching, moduleUrl } from './lib/sso.js'
 import * as monitoreoPedidos from './modules/monitoreo-pedidos.js'
 import * as personal from './modules/personal.js'
+import * as waretrack from './modules/waretrack.js'
 import { withDatabases, releaseDatabases } from './lib/db/index.js'
 import { loadModules } from './lib/auth.js'
 
@@ -20,6 +21,8 @@ import { loadModules } from './lib/auth.js'
 const MODULE_APIS = {
   'monitoreo-pedidos': { handle: monitoreoPedidos.handle, accessKeys: ['monitoreo-pedidos'] },
   personal: { handle: personal.handle, accessKeys: ['personal', 'estibadores-bg'] },
+  // el mapa 3D también se abre dentro del Calendario de tareas (MODULE_VIEWS en lib/sso.js)
+  waretrack: { handle: waretrack.handle, accessKeys: ['waretrack', 'calendario'] },
 }
 
 

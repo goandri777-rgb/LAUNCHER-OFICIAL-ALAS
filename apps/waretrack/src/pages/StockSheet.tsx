@@ -80,7 +80,7 @@ export function StockSheet({ wh, ctl, onBack, onMap }: { wh: WarehouseId; ctl: R
   return <>
     {/* velo sobre la escena (sin blur sobre el 3D): la apaga y la empuja al fondo */}
     <div ref={veil} onClick={onBack} className="absolute inset-0 z-30 bg-[radial-gradient(120%_90%_at_50%_45%,rgba(15,30,55,.16),rgba(15,30,55,.42))]" style={{ visibility: 'hidden' }} />
-    <div ref={card} role="dialog" aria-modal="true" aria-label={`Stock en ${W.name}`} className="absolute left-1/2 top-[90px] bottom-5 z-40 flex w-[min(1180px,calc(100%-40px))] -translate-x-1/2 flex-col overflow-hidden rounded-[22px] bg-white shadow-[0_40px_90px_-30px_rgba(8,24,52,.55)] ring-1 ring-ink-200" style={{ visibility: 'hidden' }}>
+    <div ref={card} role="dialog" aria-modal="true" aria-label={`Stock en ${W.name}`} className="absolute inset-0 z-40 flex flex-col overflow-hidden bg-white" style={{ visibility: 'hidden' }}>
       {/* cabecera */}
       <div className="flex items-start gap-4 border-b border-ink-100 px-6 pb-4 pt-5">
         <button data-in onClick={onMap ?? onBack} title="Volver a la vista general" className="group mt-0.5 flex h-10 items-center gap-1.5 rounded-xl bg-brand-600 px-3 text-[12.5px] font-bold text-white shadow-[0_6px_16px_-6px_rgba(13,91,131,.6)] transition hover:bg-brand-700 active:scale-95"><ArrowLeft size={16} className="transition group-hover:-translate-x-0.5" />Mapa</button>

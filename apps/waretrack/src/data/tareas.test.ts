@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { SIN_FILTROS, SIN_SECTOR, almacenBloqueado, codigoPermitido, sitiosPermitidos, soloPermitidos, cambiarEstado, createTarea, deleteTarea, isoLocal, limpiarDatos, updateTarea, validarTarea, type DatosTarea, demoTareas, filtrarTareas, listTareas, misAlmacenes, ordenar, semanaDe, sumarDias, versionTareas, type Tarea } from './tareas';
+import { terminadasAbajo, SIN_FILTROS, SIN_SECTOR, almacenBloqueado, codigoPermitido, sitiosPermitidos, soloPermitidos, cambiarEstado, createTarea, deleteTarea, isoLocal, limpiarDatos, updateTarea, validarTarea, type DatosTarea, demoTareas, diaSiguiente, filtrarTareas, listTareas, mesDe, moverMes, pasarAlDia, misAlmacenes, ordenar, semanaDe, sumarDias, versionTareas, type Tarea } from './tareas';
 
 type Api = (path: string, options?: { method?: string; body?: any }) => Promise<{ status: number; ok: boolean; data: any }>;
 const g = globalThis as any;
@@ -11,6 +11,16 @@ describe('fechas', () => {
     expect(semanaDe('2026-12-23')).toEqual(['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27']);
     expect(semanaDe('2026-12-27')[0]).toBe('2026-12-21');
     expect(semanaDe('2026-12-28')[0]).toBe('2026-12-28');
+  });
+  it('el mes entero, también febrero bisiesto, y pasar de mes cruzando el año', () => {
+    const d = mesDe('2026-12-24'); expect([d.length, d[0], d[30]]).toEqual([31, '2026-12-01', '2026-12-31']);
+    expect(mesDe('2028-02-10').length).toBe(29);
+    expect([moverMes('2026-12', 1), moverMes('2026-01', -1)]).toEqual(['2027-01', '2025-12']);
+  });
+  it('no terminada: al día siguiente; si está atrasada, a mañana', () => {
+    expect(diaSiguiente('2026-12-24', '2026-12-24')).toBe('2026-12-25');
+    expect(diaSiguiente('2026-12-10', '2026-12-24')).toBe('2026-12-25');
+    expect(diaSiguiente('2026-12-31', '2026-12-24')).toBe('2027-01-01');
   });
   it('suma días cruzando mes y año', () => {
     expect(sumarDias('2026-12-30', 3)).toBe('2027-01-02');
@@ -28,10 +38,12 @@ describe('orden', () => {
 });
 
 describe('sin plataforma: demostración', () => {
-  it('tareas inventadas de la semana, filtradas por almacén', async () => {
-    const dias = semanaDe('2026-12-23');
+  it('tareas inventadas alrededor de hoy, filtradas por almacén; en Fábrica, siempre con sector', async () => {
     const todas = demoTareas(new Date(2026, 11, 23));
-    expect(todas.every(t => dias.includes(t.fecha) && t.id < 0)).toBe(true);
+    expect(todas.every(t => t.fecha >= '2026-12-02' && t.fecha <= '2027-01-13' && t.id < 0)).toBe(true);
+    expect(new Set(todas.map(t => t.id)).size).toBe(todas.length);
+    expect(todas.every(t => (t.deposito === 'Fábrica') === !!t.sector)).toBe(true);
+    for (const d of ['Depósito Central', 'Depósito Luque Sanber', 'Fábrica']) expect(todas.filter(t => t.deposito === d && t.fecha === '2026-12-23').length).toBeGreaterThan(2);
     const hoy = new Date();
     const sem = semanaDe(`${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`);
     const r = await listTareas(sem[0], sem[6], 'Fábrica');
@@ -167,6 +179,9 @@ describe('escribir tareas (sección Calendario)', () => {
     expect(calls[3].body.values).toEqual({ estado: 'Hecho' });
     expect((await deleteTarea(antes)).ok).toBe(true);
     expect(calls[4].body).toMatchObject({ op: 'delete', filters: [{ col: 'id', op: 'eq', value: 7 }] });
+    await pasarAlDia(antes, '2026-12-24');
+    expect(calls[5].body).toMatchObject({ op: 'update', filters: [{ col: 'id', op: 'eq', value: 7 }] });
+    expect(calls[5].body.values).toEqual({ fecha: '2026-12-24', estado: 'Pendiente', orden: null });
   });
   it('errores: permiso, tarea que ya no está y sin conexión', async () => {
     const t = { id: 9, titulo: 'DESCARGA', fecha: '2026-12-23', deposito: 'Depósito Central', estado: 'Pendiente' } as Tarea;
@@ -199,5 +214,12 @@ describe('Stock y Reportes por almacén habilitado', () => {
     expect(soloPermitidos<typeof snap>(null, ['FAB'], r => r.c)).toBeNull();
     expect(soloPermitidos(snap, ['FAB'], r => r.c)).toEqual({ fileName: 'x.xlsx', rows: [{ c: 'LDFA' }] });
     expect(snap.rows).toHaveLength(3);
+  });
+});
+
+describe('lista del día', () => {
+  it('las terminadas van al final y el resto conserva su orden', () => {
+    const base = demoTareas(new Date(2026, 11, 24))[0]; const l = (['Hecho', 'Pendiente', 'Hecho', 'En curso'] as const).map((estado, i) => ({ ...base, id: i + 1, estado }));
+    expect(terminadasAbajo(l).map(x => x.id)).toEqual([2, 4, 1, 3]); expect(l.map(x => x.id)).toEqual([1, 2, 3, 4]);
   });
 });

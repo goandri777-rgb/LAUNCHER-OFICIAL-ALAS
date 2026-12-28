@@ -2,9 +2,33 @@ import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { demoDataset } from '../domain/seed';
 import { mergeRects, type Rect } from './movers';
-import { backInside, damp, mapKey, motion, motionEnd, motionFrame, moveDpr, rts, sharpDpr, zoomAbout } from './rts';
+import { along, backInside, carry, damp, flightAt, flightDur, glide, mapKey, motion, onFlight, motionEnd, motionFrame, moveDpr, rts, sharpDpr, zoomAbout } from './rts';
 import { routeAhead, truckDrive, truckSim } from './sim';
 import { AXLE } from './yard';
+
+describe('vuelo al entrar y salir de un almacén', () => {
+  it('arranca y frena sin tirones, y nunca va más del doble de la velocidad media', () => {
+    const N = 400, v = Array.from({ length: N }, (_, i) => (glide((i + 1) / N) - glide(i / N)) * N);
+    expect([glide(0), glide(0.5), glide(1), glide(2)]).toEqual([0, 0.5, 1, 1]);
+    expect(Math.min(...v)).toBeGreaterThanOrEqual(0); expect(Math.max(...v)).toBeLessThan(1.9); expect(v[0]).toBeLessThan(0.01); expect(v[N - 1]).toBeLessThan(0.01);
+  });
+  it('con el zoom de una vista a la otra, la cámara va en línea recta', () => {
+    // distancia = 1/zoom; mirando siempre en la misma dirección, la posición tiene que quedar sobre la recta entre las dos puntas
+    for (const [z0, z1] of [[2, 9], [9, 2], [5, 5.01]]) for (const k of [0, 0.2, 0.5, 0.8, 1]) {
+      const T = 40 * along(k, z0, z1), d = 100 / (z0 * (z1 / z0) ** k); const w = (d - 100 / z0) / (100 / z1 - 100 / z0); expect(T).toBeCloseTo(40 * w, z1 === 5.01 ? 0 : 6);
+    }
+  });
+  it('un vuelo cortado sigue con la velocidad que traía y la pierde del todo al llegar', () => {
+    expect(carry(0)).toBe(0); expect(carry(1e-4) / 1e-4).toBeCloseTo(1, 2); expect(carry(1)).toBe(0); expect(carry(0.999)).toBeLessThan(1e-6);
+  });
+  it('dura más cuanto más lejos va, entre 1,1 y 1,75 s', () => {
+    expect(flightDur(5, 5, 0, 0)).toBe(1.1); expect(flightDur(1, 60, 20, 3)).toBe(1.75); expect(flightDur(2, 8, 4, 0)).toBeGreaterThan(flightDur(4, 8, 1, 0));
+  });
+  it('avisa una sola vez; "llego" también despierta a quien esperaba "cerca"', () => {
+    const o: string[] = []; onFlight('cerca', () => o.push('a')); onFlight('llego', () => o.push('b')); onFlight('cerca', () => o.push('x'))();
+    flightAt('cerca'); expect(o).toEqual(['a']); onFlight('cerca', () => o.push('c')); flightAt('llego'); flightAt('llego'); expect(o).toEqual(['a', 'b', 'c']);
+  });
+});
 
 describe('cámara de estrategia', () => {
   it('el zoom deja quieto en pantalla el punto que está bajo el cursor', () => {

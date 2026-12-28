@@ -23,9 +23,10 @@ import { PfPiece, usePf } from './polyfork';
 import { factoryStock } from '../domain/factory';
 import { erpRowsOf, useErpStock } from '../data/erpStock';
 import { useSitePcts } from '../ui/overview';
+import { useCartelTareas } from '../data/tareasResumen';
 import { blueWallTex, brickTex, metalRoofTex, whiteWallTex } from './textures';
 import { memo, useEffect, useMemo, useRef } from 'react';
-import { CROSS, DOCK_GAP, SPEED, END_IN, K, ROAD_Z, TOY, enclosure, factoryApron, mainProf, propBox, propLevel, propName, propRot, rounded, siteGeo, toLocal, toWorld, wallGaps } from './yard';
+import { CROSS, DOCK_GAP, GATE, SPEED, END_IN, K, ROAD_Z, TOY, enclosure, factoryApron, mainProf, propBox, propLevel, propName, propRot, rounded, siteGeo, toLocal, toWorld, wallGaps } from './yard';
 import { DockCanopy, GableRoof, PITCH, Ribs, WaterTower } from './architecture';
 import { TOY_FAB, TOY_ON, TOY_R, TP } from './toyTheme';
 /** Estilo juguete: colores planos en lugar de texturas (fábrica y murallas). */
@@ -33,7 +34,6 @@ const blueP = (len: number) => (TOY_FAB ? { color: TP.blue, rough: TOY_R } : { m
 const whiteP = (len: number) => (TOY_FAB ? { color: TP.white, rough: TOY_R } : { map: whiteWallTex(Math.max(2, Math.round(len / 3))), rough: 0.5 });
 
 const GLASS = '#B4BCC6', SLAB = '#F6F8FC';
-/** luz de las ventanas de noche (cálida) */ const LIT = '#FFC27A';
 
 /** Volúmenes que dan sombra en calidad baja (sombras pre-calculadas), en coordenadas del mundo. */
 export function propShadows(plan: SitePlan): { x: number; z: number; w: number; d: number; h: number }[] {
@@ -105,7 +105,7 @@ function Corporate({ w, d }: { w: number; d: number }) {
   return <>
     <Round p={[0, 0.3, 0]} s={[w + 1.2, 0.6, d + 1.2]} rad={0.25} color="#E3E8F0" />
     {Array.from({ length: floors }, (_, i) => <group key={i}>
-      <Box p={[0, 0.6 + i * fh + fh / 2, 0]} s={[w - 0.6, fh - 0.8, d - 0.6]} color={GLASS} glow={LIT} />
+      <Box p={[0, 0.6 + i * fh + fh / 2, 0]} s={[w - 0.6, fh - 0.8, d - 0.6]} color={GLASS} />
       <Round p={[0, 0.6 + i * fh + 0.2, 0]} s={[w + 0.5, 0.7, d + 0.5]} rad={0.3} color={SLAB} />
     </group>)}
     <Round p={[0, 0.6 + H - 0.1, 0]} s={[w + 0.4, 0.9, d + 0.4]} rad={0.35} color={SLAB} />
@@ -298,8 +298,8 @@ function Casita({ p }: { p: [number, number, number] }) {
     <mesh position={[0, 0.2 + H, 0]} geometry={CASITA_ROOF} material={stdMat({ color: '#F4F6FA', rough: 0.6 })} castShadow receiveShadow />
     {[-1, 1].map(s => <Box key={'t' + s} p={[s * (W / 4 + 0.09), 0.2 + H + R / 2 + 0.05, 0]} s={[Ls, 0.14, D + 0.6]} r={[0, 0, -s * T]} color="#5B6B84" />)}
     <Box p={[W / 2 + 0.01, 1.25, D / 2 - 1.0]} s={[0.04, 2.0, 0.9]} color={PAL.blueDark} cast={false} />
-    <Box p={[W / 2 + 0.01, 1.75, -0.7]} s={[0.04, 0.8, 1.1]} color="#C3C9D1" glow={LIT} cast={false} />
-    <Box p={[0, 1.75, D / 2 + 0.01]} s={[1.3, 0.8, 0.04]} color="#C3C9D1" glow={LIT} cast={false} />
+    <Box p={[W / 2 + 0.01, 1.75, -0.7]} s={[0.04, 0.8, 1.1]} color="#C3C9D1" cast={false} />
+    <Box p={[0, 1.75, D / 2 + 0.01]} s={[1.3, 0.8, 0.04]} color="#C3C9D1" cast={false} />
     <Box p={[0, 1.3, D / 2 + 0.02]} s={[1.45, 0.08, 0.06]} color={SLAB} cast={false} />
   </group>;
 }
@@ -361,7 +361,7 @@ function Factory({ w, d, lv = 0, live = false }: { w: number; d: number; lv?: nu
           {[-1, 1].map(s => <Box key={'zs' + s} p={[s * (hw / 2 + 0.2), 0.45, 0]} s={[0.12, 0.9, bd + 0.3]} color={SLAB} cast={false} />)}
           {/* ventanales altos a los costados (luz natural del galpón) */}
           {!flush && <>
-            {[-1, 1].map(s => <Box key={'cl' + s} p={[s * (hw / 2 + 0.17), h - 2.2, 0]} s={[0.06, 1.1, Math.max(2, bd - 5)]} color="#C3C9D1" glow={LIT} cast={false} />)}
+            {[-1, 1].map(s => <Box key={'cl' + s} p={[s * (hw / 2 + 0.17), h - 2.2, 0]} s={[0.06, 1.1, Math.max(2, bd - 5)]} color="#C3C9D1" cast={false} />)}
             <Roof><Batch><GableRoof w={hw} d={bd} h={h} toy={TOY_FAB} /></Batch></Roof>
           </>}
           {flush && (() => { // fábrica 2: un solo galpón hasta la calle (pedido del usuario: que se vea unido), con un solo techo
@@ -373,9 +373,9 @@ function Factory({ w, d, lv = 0, live = false }: { w: number; d: number; lv?: nu
               <Box p={[xa, h / 2, za]} s={[0.3, h, ad]} {...whiteP(ad)} />
               <Box p={[xa + aw / 2, h / 2, zf]} s={[aw, h, 0.3]} {...whiteP(aw)} />
               <Box p={[xa + aw / 2, h - 0.4, zf + 0.22]} s={[aw + 0.4, 0.8, 0.16]} color="#2F6BE6" cast={false} />
-              <Box p={[hw / 2 + 0.17, h - 2.2, zc]} s={[0.06, 1.1, D2 - 5]} color="#C3C9D1" glow={LIT} cast={false} />
-              <Box p={[-hw / 2 - 0.17, h - 2.2, 0]} s={[0.06, 1.1, Math.max(2, bd - 5)]} color="#C3C9D1" glow={LIT} cast={false} />
-              <Box p={[xa + aw / 2, h - 2.2, zf + 0.17]} s={[Math.max(2, aw - 6), 1.1, 0.06]} color="#C3C9D1" glow={LIT} cast={false} />
+              <Box p={[hw / 2 + 0.17, h - 2.2, zc]} s={[0.06, 1.1, D2 - 5]} color="#C3C9D1" cast={false} />
+              <Box p={[-hw / 2 - 0.17, h - 2.2, 0]} s={[0.06, 1.1, Math.max(2, bd - 5)]} color="#C3C9D1" cast={false} />
+              <Box p={[xa + aw / 2, h - 2.2, zf + 0.17]} s={[Math.max(2, aw - 6), 1.1, 0.06]} color="#C3C9D1" cast={false} />
               <Roof position={[0, 0, zc]}><Batch><SplitRoof w={hw} d={D2} h={h} xa={xa} zt={bd / 2 - zc} /></Batch></Roof>
             </>; })()}
           {ds.length > 0 && (() => { const a = Math.min(ds[0] - 2.6, lg && ds.includes(doors[lg.i]) ? lg.x - lg.HO - 0.2 : Infinity), b = ds[ds.length - 1] + 2.6;
@@ -474,10 +474,11 @@ function Factory({ w, d, lv = 0, live = false }: { w: number; d: number; lv?: nu
         <Box p={[0, 3.3, 0.5]} s={[1.9, 0.1, 0.9]} color={SLAB} />
       </group>
     </>}
-    {(two ? [-1] : [-1, 1]).map(s => <Round key={'cb' + s} p={[s * (w / 2 - 0.25), yOf(s) + 0.2, yardZ]} s={[0.5, 0.4, A]} rad={0.16} color="#F7F9FC" cast={false} />)}
+    {(two ? [-1] : [-1, 1]).map(s => <Round key={'cb' + s} p={[s * (w / 2 - 0.25), yOf(s * w / 2) + 0.2, yardZ]} s={[0.5, 0.4, A]} rad={0.16} color="#F7F9FC" cast={false} />)}
     {/* demarcación: carriles de cada muelle y recuadros de los acopios */}
-    {doors.map((x0, i) => { const wide = lg && i === lg.i, x = wide ? lg.x : x0, hw = wide ? lg.Wk * K / 2 + 0.3 : 2.4, ll = laneLen(x); return <group key={'ln' + i}>{[-hw, hw].map(s => <Box key={s} p={[x + s, yOf(x) + 0.045, fz + 0.5 + ll / 2]} s={[0.16, 0.02, ll]} color={PAL.yellow} cast={false} recv={false} />)}</group>; })}
-    {cols > 0 && (two ? [-1] : [-1, 1]).map(s => { const a = s < 0 ? x0 : cx1 + 1, b = s < 0 ? cx0 - 1 : w / 2 - 1.5; const z0 = fz + 3.4, z1 = two ? d / 2 - 1.2 : fz + A - 1; const y = yOf(s) + 0.045;
+    {doors.map((x0, i) => { const wide = lg && i === lg.i, x = wide ? lg.x : x0, hw = wide ? lg.Wk * K / 2 + 0.3 : 2.4, ll = laneLen(x); return <group key={'ln' + i}>{[-hw, hw].filter(s => !(cols > 0 && x + s < cx0 - 0.4)) /* el carril del portón de largos no pisa el acopio: ahí ya está el borde de su recuadro */.map(s => <Box key={s} p={[x + s, yOf(x) + 0.045, fz + 0.5 + ll / 2]} s={[0.16, 0.02, ll]} color={PAL.yellow} cast={false} recv={false} />)}</group>; })}
+    {cols > 0 && (two ? [-1] : [-1, 1]).map(s => { const a = s < 0 ? x0 - 0.45 : cx1 + 1, b = s < 0 ? cx0 - 1 : w / 2 - 1.05; const y = yOf(s * w / 2) + 0.045; // a la altura del piso donde está (en la loma quedaba flotando a 5 m)
+      const z0 = fz + 3.3, z1 = Math.min(fz + A - 1, fz + 4 + Math.max(PD + (pipeRows - 1) * RP, SD + (sheetRows - 1) * RS) + 0.7); // justo alrededor de las estibas
       return <group key={'zn' + s}>
         {[z0, z1].map(z => <Box key={z} p={[(a + b) / 2, y, z]} s={[b - a, 0.02, 0.16]} color={PAL.yellow} cast={false} recv={false} />)}
         {[a, b].map(x => <Box key={x} p={[x, y, (z0 + z1) / 2]} s={[0.16, 0.02, z1 - z0]} color={PAL.yellow} cast={false} recv={false} />)}
@@ -747,9 +748,9 @@ function FactoryOps({ w, d, lv, access, ds, place }: { w: number; d: number; lv:
 function FactoryPin({ p, name, mode, onClick }: { p: PlanProp; name: string; mode: 'demo' | 'real'; onClick?: () => void }) {
   const { bz, h, bd, HL, PH } = factoryLayout(p.w, p.d, propLevel(p));
   const snap = useErpStock(s => s.snap); const mats = useMemo(() => new Set(erpRowsOf(snap, 'FAB').map(r => r.material)).size, [snap]); const st = mats ? null : factoryStock(mode); const pcts = useSitePcts('FAB');
-  const locked = useAlmacenBloqueado()('FAB');
+  const locked = useAlmacenBloqueado()('FAB'); const tareas = useCartelTareas('FAB');
   return <CrispHtml avoid foot position={[0, HL + PH + h + bd * 0.06 + 2, bz]} zIndexRange={[40, 0]}>
-    <MapTag id="FAB" name={name} locked={locked} icon={<FactoryIcon strokeWidth={1.6} />} demo={!!st} pcts={mats ? pcts : null} onClick={onClick} action="Ver su stock"
+    <MapTag id="FAB" name={name} locked={locked} icon={<FactoryIcon strokeWidth={1.6} />} demo={!!st} pcts={mats ? pcts : null} tareas={tareas} onClick={onClick} action="Ver su stock"
       value={mats || (st ? st.units : null)} unit={mats ? 'materiales' : 'unidades'} />
   </CrispHtml>;
 }
@@ -791,8 +792,8 @@ function ParkedTrucks({ w, d }: { w: number; d: number }) {
 }
 
 /** Hoja de portón corredizo industrial: chapa gris nervada (gris medio, pedido del usuario), marco, ruedas sobre el riel. */
-function GateLeaf({ len }: { len: number }) {
-  const H = 3.9, n = Math.max(4, Math.round(len / 0.55)); // casi a la altura de la muralla
+function GateLeaf({ len, H }: { len: number; H: number }) {
+  const n = Math.max(4, Math.round(len / 0.55)); // casi a la altura de la muralla
   return <Batch>
     <Box p={[0, 0.2 + H / 2, 0]} s={[len, H, 0.08]} color="#6B7380" rough={0.55} metal={0.3} />
     {[-1, 1].map(s => Array.from({ length: n }, (_, i) => <Box key={`${s}${i}`} p={[-len / 2 + (len * (i + 0.5)) / n, 0.2 + H / 2, s * 0.055]} s={[0.07, H - 0.2, 0.03]} color="#7A828F" cast={false} />))}
@@ -804,7 +805,7 @@ function GateLeaf({ len }: { len: number }) {
 /** Portón corredizo de la muralla: se abre solo cuando se acerca un camión y se cierra cuando no viene ninguno.
  *  Abierto queda detrás del muro (nunca sobresale): una hoja hacia el lado con muro suficiente o, si ninguno alcanza,
  *  dos hojas que se abren a los dos lados. room = largo de muro libre a la izquierda y a la derecha de la abertura. */
-function WallGate({ g0, g1, room }: { g0: number; g1: number; room: { l: number; r: number } }) {
+function WallGate({ g0, g1, H, room }: { g0: number; g1: number; /** alto de la hoja */ H: number; room: { l: number; r: number } }) {
   const len = g1 - g0, cx = (g0 + g1) / 2, z = -WALL_T / 2 - 0.4;
   const one = room.l >= len + 0.8 ? -1 : room.r >= len + 0.8 ? 1 : 0;
   const leaves = one ? [{ L: len + 0.3, c: cx, o: cx + one * (len + 0.6) }]
@@ -821,21 +822,21 @@ function WallGate({ g0, g1, room }: { g0: number; g1: number; room: { l: number;
   return <>
     <group ref={mark} position={[cx, 0, 0]} />
     <Box p={[(x0 + x1) / 2, 0.03, z]} s={[x1 - x0, 0.06, 0.12]} color="#3A414C" cast={false} />
-    {leaves.map((lf, i) => <group key={i} ref={el => (refs.current[i] = el)} position={[lf.c, 0, z]} userData={{ noMerge: true }}><GateLeaf len={lf.L} /></group>)}
+    {leaves.map((lf, i) => <group key={i} ref={el => (refs.current[i] = el)} position={[lf.c, 0, z]} userData={{ noMerge: true }}><GateLeaf len={lf.L} H={H} /></group>)}
   </>;
 }
 
 /** Muralla de ladrillo visto con coronamiento, pilares cada ~12 y un portón abierto donde la cruza una calle. */
 const WALL_H = 4.2, WALL_T = 0.55; // más alta (pedido del usuario, 9 dic 2026)
 function Wall({ p, plan }: { p: PlanProp; plan: SitePlan }) {
-  const half = p.w / 2; const gaps = wallGaps(p, plan);
+  const half = p.w / 2; const gaps = wallGaps(p, plan); const GH = Math.min(GATE.hMax, Math.max(GATE.hMin, p.gateH ?? GATE.h));
   const segs: [number, number][] = []; let a = -half;
   for (const [g0, g1] of gaps) { if (g0 > a) segs.push([a, g0]); a = Math.max(a, g1); }
   if (a < half) segs.push([a, half]);
   const gray = p.finish === 'gris'; const CAP = gray ? '#E4E7EC' : '#EFE7DD';
   // ladrillo: textura y blanco; gris: color plano de revoque (sin textura)
   const face = (len: number) => (gray ? { color: '#C3CFEA' } : TOY_ON ? { color: TP.brick, rough: TOY_R } : { map: brickTex(Math.max(1, Math.round(len / 3))), color: '#FFFFFF' });
-  const pier = (x: number, k: string, big = false) => { const s = big ? 1.3 : 0.95, hh = big ? WALL_H + 0.7 : WALL_H + 0.25;
+  const pier = (x: number, k: string, big = false) => { const s = big ? 1.3 : 0.95, hh = big ? Math.max(WALL_H, GH) + 0.7 : WALL_H + 0.25;
     return <group key={k}>
       <Box p={[x, hh / 2, 0]} s={[s, hh, s]} {...(gray ? { color: '#B4C2E2' } : face(3))} />
       <Round p={[x, hh + 0.12, 0]} s={[s + 0.3, 0.3, s + 0.3]} rad={0.1} color={CAP} />
@@ -850,7 +851,7 @@ function Wall({ p, plan }: { p: PlanProp; plan: SitePlan }) {
       </group>; })}
     {gaps.map(([g0, g1]) => <group key={'g' + g0}>
       {pier(g0, 'l', true)}{pier(g1, 'r', true)}
-      <WallGate g0={g0} g1={g1} room={{ l: (segs.find(q => Math.abs(q[1] - g0) < 1e-6) ?? [g0, g0]).reduce((a, b) => b - a), r: (segs.find(q => Math.abs(q[0] - g1) < 1e-6) ?? [g1, g1]).reduce((a, b) => b - a) }} />
+      <WallGate g0={g0} g1={g1} H={GH} room={{ l: (segs.find(q => Math.abs(q[1] - g0) < 1e-6) ?? [g0, g0]).reduce((a, b) => b - a), r: (segs.find(q => Math.abs(q[0] - g1) < 1e-6) ?? [g1, g1]).reduce((a, b) => b - a) }} />
     </group>)}
   </>;
 }

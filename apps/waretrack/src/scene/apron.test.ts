@@ -6,7 +6,7 @@ import { apronLayout } from './apron';
 import { dockedOf, truckDrive, truckSim } from './sim';
 import { USER_PLAN } from './testPlan';
 import { dockX } from './layout';
-import { FRONT, TOY, siteGeo } from './yard';
+import { basicPlan, FRONT, TOY, siteGeo } from './yard';
 
 type OB = { c: number[]; ax: number[][]; h: number[] };
 const truckBox = (d: { x: number; z: number; h: number }): OB => { const L = FRONT - 0.4, Wd = (2.5 * TOY) / 2; const fx = Math.sin(d.h), fz = Math.cos(d.h); return { c: [d.x + (fx * L) / 2, d.z + (fz * L) / 2], ax: [[fx, fz], [fz, -fx]], h: [L / 2, Wd] }; };
@@ -19,7 +19,7 @@ function sat(A: OB, B: OB) {
 }
 
 describe('playas de pallets fuera del camino de los camiones', () => {
-  for (const [name, plan] of [['plano por defecto', undefined], ['plano del usuario', USER_PLAN]] as const) {
+  for (const [name, plan] of [['plano básico', basicPlan(demoDataset('2026-12-04'))], ['plano del usuario', USER_PLAN]] as const) {
     it(name, () => {
       const ds: Dataset = { ...demoDataset('2026-12-04'), ...(plan ? { plan } : {}) };
       const hits: string[] = []; const geo = siteGeo(ds); let control = 0;

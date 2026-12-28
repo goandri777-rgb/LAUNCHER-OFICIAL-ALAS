@@ -41,6 +41,13 @@ export function cascade(els: ArrayLike<Element>, o: { x?: number; y?: number; fr
  *  el hilo principal y Chrome volvía a rasterizar la tarjeta entera en cada cuadro (cuadros de 50-150 ms sin JavaScript en
  *  una GT 710). Así la anima el compositor sobre una sola rasterización. Usa las propiedades translate y scale, que se
  *  suman al transform de la clase (-translate-x-1/2) sin pisarlo. */
+/** La primera vez que la tabla se desvanece sobre el mapa, el navegador prepara esa mezcla en la placa de video y la pantalla se
+ *  frenaba ~300 ms en plena salida. Se ensaya una vez, sin que se note, con la tabla ya abierta y quieta. */
+let rehearsed = false;
+function rehearseOut(veil: HTMLElement, card: HTMLElement) {
+  if (rehearsed || !card.isConnected || card.getAnimations().length) return; rehearsed = true;
+  card.animate([{ opacity: 0.99, translate: '0 0.5px', scale: '0.9995' }], { duration: 120 }); veil.animate([{ opacity: 0.99 }], { duration: 120 });
+}
 export function sheetIn(veil: HTMLElement, card: HTMLElement) {
   veil.style.visibility = 'visible'; card.style.visibility = 'visible';
   if (reduced() || !card.animate) return;
@@ -48,8 +55,9 @@ export function sheetIn(veil: HTMLElement, card: HTMLElement) {
   card.style.transformOrigin = '50% 30%';
   card.animate([{ offset: 0, opacity: 0, translate: '0 46px', scale: '0.93' }], { duration: 700, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
   cascade(card.querySelectorAll('[data-in]'), { y: 14, dur: 0.5, step: 0.05, delay: 0.12 });
+  if (!rehearsed) setTimeout(() => rehearseOut(veil, card), 1150);
 }
-export function sheetOut(veil: HTMLElement, card: HTMLElement, then: () => void, veilMs = 750) {
+export function sheetOut(veil: HTMLElement, card: HTMLElement, then: () => void, veilMs = 420) {
   if (reduced() || !card.animate) { then(); return; }
   card.animate([{ opacity: 0, translate: '0 22px', scale: '0.94' }], { duration: 260, easing: 'cubic-bezier(.55,0,1,.45)', fill: 'forwards' });
   veil.animate([{ opacity: 0 }], { duration: veilMs, easing: 'cubic-bezier(.33,1,.68,1)', fill: 'forwards' }).onfinish = then;
@@ -210,11 +218,13 @@ export function useSlidePill(active: unknown) {
   // si cambia el tamaño (carga de fuentes, ventana) se recoloca sin animar
   useEffect(() => {
     const box = ref.current; if (!box || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => {
+    let live = true; const put = () => {
       const pill = box.querySelector<HTMLElement>('[data-pill]'); const on = box.querySelector<HTMLElement>('[data-active="true"]');
       if (pill && on && !gsap.isTweening(pill)) gsap.set(pill, { x: on.offsetLeft, y: on.offsetTop, width: on.offsetWidth, height: on.offsetHeight, autoAlpha: 1 });
-    });
-    ro.observe(box); return () => ro.disconnect();
+    };
+    // las letras al cargar corren los botones sin cambiar el tamaño de la caja: se vuelve a ubicar
+    const ro = new ResizeObserver(put); ro.observe(box); void document.fonts?.ready.then(() => { if (live) put(); });
+    return () => { live = false; ro.disconnect(); };
   }, []);
   return ref;
 }

@@ -40,6 +40,10 @@ export const useNightMode = create<{ mode: NightMode; setMode: (m: NightMode) =>
   mode: stored(),
   setMode: m => { try { localStorage.setItem(KEY, m); } catch { /* sin almacenamiento: vale para esta sesión */ } set({ mode: m }); },
 }));
+/** Luz con que abre el mapa para quien no eligió otra con los botones (la fija un administrador en Ajustes). */
+export function setLightDefault(m: NightMode) { let own = true; try { own = localStorage.getItem(KEY) !== null; } catch { own = false; } if (!own) useNightMode.setState({ mode: m }); }
+/** Muestra una luz sin guardarla como preferencia (mientras se arma la vista de inicio). null = la que corresponde. */
+export const previewLight = (m: NightMode | null, def: NightMode = 'auto') => { let k: string | null = null; try { k = localStorage.getItem(KEY); } catch { /* sin almacenamiento */ } useNightMode.setState({ mode: m ?? (k === null ? def : stored()) }); };
 /** Momento del día que muestra la escena. En Auto revisa la hora cada minuto. */
 export function useSky(): Sky {
   const mode = useNightMode(s => s.mode); const [byClock, setByClock] = useState<Sky>(() => skyAt());
@@ -67,7 +71,7 @@ const I_DAY = TOY_ON ? { amb: 0.3, sun: 1.8, back: 0.3, front: 0.85, env: 0.45 }
 const I_GOLD = { hemi: 0.72, amb: 0.14, sun: 2.35, back: 0.4, front: 0.34, env: 0.36 };
 const I_NIGHT = { hemi: 0.34, amb: 0.1, sun: 0.62, back: 0.16, front: 0.16, env: 0.08 };
 const GRADES: Record<Sky, Grade> = {
-  dia: { con: 0.08, sat: 1.06, vig: 0.05, low: [-0.006, 0, 0.012], high: [0.008, 0.004, -0.004] },
+  dia: { con: 0.3, sat: 1.1, vig: 0, low: [-0.01, -0.004, 0.012], high: [0.016, 0.01, 0] },
   atardecer: { con: 0.2, sat: 1.06, vig: 0.08, low: [0, -0.002, 0.022], high: [0.01, 0.004, -0.006] },
   noche: { con: 0, sat: 1.08, vig: 0.2, low: [0.05, 0.042, 0.03], high: [0.012, 0.008, 0.004] },
 };

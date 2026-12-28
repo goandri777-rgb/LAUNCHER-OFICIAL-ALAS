@@ -130,6 +130,19 @@ CREATE TABLE IF NOT EXISTS core.reload_requests (
   requested_by text
 );
 
+-- 0007_module_config.sql · configuración compartida de un módulo, con historial (src/modules/waretrack.js).
+-- Hoy: 'waretrack' / 'predio' = plano, vistas de cámara de inicio y luz con que abre el mapa 3D para todos.
+CREATE TABLE IF NOT EXISTS core.module_config (
+  module          text NOT NULL,
+  key             text NOT NULL,
+  version         integer NOT NULL,
+  value           text NOT NULL,
+  updated_at      text NOT NULL,
+  updated_by      text,
+  updated_by_name text,
+  PRIMARY KEY (module, key, version)
+);
+
 -- ── Seguridad Supabase ────────────────────────────────────────────────
 -- RLS activo SIN políticas: anon/authenticated (API REST de Supabase) no ven nada.
 -- La API de ALAS entra como postgres (dueño de las tablas: no le aplica RLS).
@@ -144,6 +157,7 @@ ALTER TABLE core.data_versions    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE core.user_scopes      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE core.client_presence  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE core.reload_requests  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE core.module_config    ENABLE ROW LEVEL SECURITY;
 
 -- Sin permisos para los roles de la API REST (si existen: en PGlite/local no).
 DO $$

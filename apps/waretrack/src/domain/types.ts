@@ -57,6 +57,8 @@ export interface PlanProp {
   /** girado 90° */ rot90?: boolean;
   /** frente hacia el lado opuesto (180° más); lo usa el almacén de fábrica para mirar a su calle */ flip?: boolean;
   /** muralla: terminación gris (revoque) en vez de ladrillo visto */ finish?: 'gris';
+  /** muralla: portón a medida donde la cruza una calle. gateW = ancho de la abertura; gateDx = cuánto se corre del eje de la
+   *  calle; gateH = alto de la hoja. Sin gateW va automático (cubre cualquier giro de un camión en el cruce). */ gateW?: number; gateDx?: number; gateH?: number;
   /** almacén de fábrica: altura del piso de la fábrica 2 (galpón en la subida) sobre la calle, en metros (sin dato: 5) */ level?: number;
 }
 export interface PlanCross {

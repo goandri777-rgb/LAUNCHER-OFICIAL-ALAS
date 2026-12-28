@@ -4,10 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { demoDataset } from '../domain/seed';
 import type { Dataset, SitePlan } from '../domain/types';
 import { SIM, dockedOf, transitSim, transitsOf, truckDrive, truckSim, type Drive, type TruckSim } from './sim';
-import { CROSS, FRONT, K, SPEED, TOY, WALK, defaultPlan, planEnds, planIssues, planOf, siteGeo, toWorld, wallGaps } from './yard';
+import { CROSS, FRONT, K, SPEED, TOY, WALK, basicPlan, defaultPlan, planEnds, planIssues, planOf, siteGeo, toWorld, wallGaps } from './yard';
+import { USER_PLAN } from './testPlan';
 
 const base = demoDataset('2026-12-04');
-const std = defaultPlan(base);
+const std = basicPlan(base);
 const PLANS: [string, SitePlan][] = [
   ['plano estándar', std],
   ['Luque-Sanber abajo de la calle', { road: { from: -300, to: 260 }, cross: [{ id: 'c1', x: 180, up: 175, down: 60 }], sites: { CEN: { x: -58, side: 'arriba', tower: 'izq' }, LSB: { x: 80, side: 'abajo', tower: 'der' } } }],
@@ -37,8 +38,11 @@ function overlap(a: Drive, b: Drive) {
 }
 
 describe('plano del predio', () => {
-  it('el plano estándar ubica los depósitos como siempre', () => {
-    const g = siteGeo(base);
+  it('el plano estándar es el del predio real (sin plano guardado se usa ese)', () => {
+    expect(defaultPlan(base)).toEqual(USER_PLAN); expect(siteGeo(base)).toEqual(siteGeo(base, USER_PLAN));
+  });
+  it('la ubicación básica ubica los depósitos como siempre', () => {
+    const g = siteGeo(base, std);
     expect([g.CEN.x, g.CEN.endL, g.LSB.x, g.LSB.endL]).toEqual([-58, -214, 50, 222]); // 9 dic 2026: calles más anchas, depósitos 1 más afuera del cruce
     // el patio crece con la escala de los vehículos (K): Central queda más atrás de la calle, a la misma x
     expect(g.CEN.z).toBeCloseTo(7.5 - 26 * (K - 1) - (6.2 - 5.3)); // y la calle principal más ancha (media calzada 6,2)

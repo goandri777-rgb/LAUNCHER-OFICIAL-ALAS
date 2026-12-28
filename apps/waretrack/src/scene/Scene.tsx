@@ -7,6 +7,7 @@
  * Rendimiento: materiales/geometrías compartidos y mallas estáticas fusionadas (batch.tsx), calidad adaptativa
  * según los FPS medidos, sombras ajustadas al área visible y redibujado solo cuando hay movimiento. */
 import { useAlmacenBloqueado } from '../data/tareas';
+import { useCartelTareas } from '../data/tareasResumen';
 import { addEffect, Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Html, OrbitControls, SoftShadows } from '@react-three/drei';
 import { erpRowsOf, useErpStock } from '../data/erpStock';
@@ -28,7 +29,7 @@ import { ReceptionOps, receptionAt, receptionFits, receptionFor } from './recept
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import './softLight';
 import type { OrbitControls as OC } from 'three-stdlib';
-import type { Dataset, Scope, WarehouseId, Truck as TruckT, Forklift as ForkliftT, ZoneLayout, Warehouse, SitePlan, PlanCross } from '../domain/types';
+import type { Dataset, Scope, WarehouseId, Truck as TruckT, Forklift as ForkliftT, ZoneLayout, Warehouse, SitePlan, PlanProp, PlanCross } from '../domain/types';
 import { STATUS_META, TRANSIT, type StockStatus } from '../domain/calc';
 import { dockX, floorLift, RAMP_L, RAMP_W, rampX, locationSlot, stagingSlots, LEVEL_H, zoneCell, type Slot } from './layout';
 import { arrowTex, asphaltTex, blueWallTex, crateTex, doorTex, floorTex, numberTex, STUDIO_EDGE, whiteWallTex, woodTex } from './textures';
@@ -39,7 +40,7 @@ import { isDemo, type DockState, dockStateOf, PHASE_LABEL, SIM, simFrame, depotF
 import { MapTag, hotTag } from './tag';
 import { Warehouse as WarehouseIcon } from 'lucide-react';
 import { PfPiece, usePf } from './polyfork';
-import { DOCK_GAP, K, enclosure, yardD, CROSS, CROSS_W, ROAD_Z, SITE_BACK, TOWER_DX, TOWER_DZ, lotSides, TOY, WALK, mainProf, planOf, poseOn, propBox, roundIsland, roundPave, siteBoxes, siteGeo, gateSpan, toWorld, transitRoute, type Box as SiteBox, type SiteGeo } from './yard';
+import { DOCK_GAP, K, enclosure, yardD, CROSS, CROSS_W, ROAD_Z, SITE_BACK, TOWER_DX, TOWER_DZ, lotSides, TOY, WALK, mainProf, planOf, poseOn, propBox, propFront, roundIsland, roundPave, siteBoxes, siteGeo, gateSpan, toWorld, transitRoute, type Box as SiteBox, type SiteGeo } from './yard';
 import { DockCanopy, GableRoof, Ribs, WaterTower, roofRise, styleOf } from './architecture';
 import { DEBUG_HUD, DebugHud, PerfProbe } from './perf';
 import { isToy, TOY_ON, TOY_R, TP } from './toyTheme';
@@ -51,22 +52,25 @@ import { footOf, type Caster } from './shadowGeo';
 import { DayNight, StreetLamps, envIntensity, nightK, skyNow, sunPos, useSky } from './night';
 import { FLOOR_SIZE, floorMat, GradeEffect } from './atmosphere';
 import { MotionBlurPass } from './motionBlur';
-import { backInside, damp, mapKey, motionEnd, motionFrame, moveDpr, sharpDpr, rts, zoomAbout } from './rts';
+import { along, backInside, carry, damp, flightAt, flightDur, glide, mapKey, motionEnd, motionFrame, moveDpr, onFlight, sharpDpr, rts, zoomAbout } from './rts';
 import { Units } from './units';
 import { MiniMapPainter } from './minimap';
 import { AARegion, RegionSMAA } from './aa';
+import { StillPass } from './still';
 import { Props, propShadows, RAMP_MAT, rampGeo } from './props';
-import { saveCamView, useCamViews, useHomeView, type CamView } from './camView';
+import { useHomeView, useStartView, type CamView, type CamViews, type HomeView } from './camView';
+import { setLanded, stage, stageMoved, useLanded, useStagePins, type FrameKind, type RigApi } from './stage';
 import { gsap, Pop, reduced } from '../ui/motion';
 
 export type StatusMaps = Record<WarehouseId, Map<string, StockStatus>>;
-export type CamCmd = { n: number; kind: 'in' | 'out' | 'left' | 'right' | 'reset' | 'save' };
+export type CamCmd = { n: number; kind: 'in' | 'out' | 'left' | 'right' | 'reset' };
 export interface SceneProps {
   ds: Dataset; scope: Scope; intel: boolean; interior: boolean; visible: Set<StockStatus> | null;
   status: StatusMaps; selected: string | null; onSelect: (key: string | null) => void; cmd: CamCmd; highlight?: Set<string>;
   /** false = la escena sigue armada pero oculta (otra sección): no dibuja nada hasta volver */ active?: boolean;
   /** píxeles que tapa un panel a la derecha / abajo: se corre el encuadre la mitad */ panelRight?: number; panelBottom?: number; panelTop?: number; /** columna fija a la izquierda */ panelLeft?: number;
   /** pantallas angostas (< 1280 px): alto de la hoja inferior que tapa el mapa (0 = sin hoja) */ panelSheet?: number;
+  /** Ajustes: free = la cámara queda donde la deja el usuario; views = vistas en edición (las que verían todos) */ studio?: { free: boolean; views: CamViews; /** se está armando la entrada a la Fábrica */ fab?: boolean };
   /** (interno) zonas del mundo ocupadas por otros predios y calles: ahí no van pallets de adorno */ keepOut?: Record<string, SiteBox[]>;
 }
 
@@ -122,8 +126,12 @@ function forcedTier(): number | null {
 /** Ajuste automático de calidad según el tiempo real de cada cuadro (ventanas de 2 s mientras hay animación).
  *  Baja apenas el promedio supera 24 ms (< 42 FPS) y ese nivel queda como techo (se recuerda en el equipo);
  *  sube solo si se sostiene en 60 FPS durante 6 s y el techo lo permite. Así no oscila ni se traba al cambiar de vista. */
-/** v2 (12 dic 2026): el tope viejo se guardó con umbrales de 60 FPS; se ignora para que vuelva a medir */
-const MAX_KEY = 'wt-calidad-max-2';
+/** v3 (24 dic 2026): el tope viejo se guardó sin medir la placa; se ignora para que vuelva a medir */
+const MAX_KEY = 'wt-calidad-max-3';
+/** Tiempo real de la placa por cuadro (ms) por debajo del cual conviene subir de calidad. Contar cuadros no alcanza: una GT 710
+ *  llega justo a 60 en 'bajo', subía a 'medio', no daba, y volvía a bajar, con dos congelamientos al abrir el mapa. Además
+ *  'bajo' ya tiene la imagen quieta en calidad de estudio (still.tsx): subir solo vale la pena si sobra placa. */
+const GPU_ROOM = 4; const perfGpu = { ms: Infinity }; if (DEBUG_HUD) (window as unknown as { __wtGpu: unknown }).__wtGpu = perfGpu;
 /** Hasta cuándo la escena está en movimiento a propósito (vuelo de cámara, arrastre, entrada a un depósito). En ese lapso
  *  el regulador de calidad no mide ni cambia nada: subir de calidad recompila todos los shaders (en una GT 710, ~4 s con la
  *  pantalla congelada) y caía justo en medio del zoom al abrir un almacén (11 dic 2026). */
@@ -132,8 +140,25 @@ export const markBusy = (ms: number) => { busyUntil = Math.max(busyUntil, perfor
 /** Hasta cuándo vuela la cámara: en el vuelo el mapa de sombras queda quieto (el sol y casi todo están fijos). Volver a
  *  la vista general bajaba a ~25 FPS en una GT 710 por el pase de sombras de todo el predio (11 dic 2026). */
 let flyUntil = 0; const flying = () => performance.now() < flyUntil;
+/** Mide lo que tarda la placa en cada cuadro, sin frenarla (consulta asíncrona). Infinity si el navegador no lo permite. */
+function useGpuTime(on: boolean) {
+  const gl = useThree(s => s.gl); const ms = useRef(Infinity); const st = useRef<{ q: WebGLQuery | null; open: boolean; wait: number; list: number[] }>({ q: null, open: false, wait: 0, list: [] });
+  const ext = useMemo(() => (on ? (gl.getContext().getExtension('EXT_disjoint_timer_query_webgl2') as { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null) : null), [gl, on]);
+  useFrame(() => {
+    const g = gl.getContext() as WebGL2RenderingContext, s = st.current; if (!ext) return;
+    if (s.q && !s.open) { // el resultado llega unos cuadros después
+      if (!g.getQueryParameter(s.q, g.QUERY_RESULT_AVAILABLE)) return;
+      if (!g.getParameter(ext.GPU_DISJOINT_EXT)) { s.list.push(g.getQueryParameter(s.q, g.QUERY_RESULT) / 1e6); if (s.list.length > 9) s.list.shift(); if (s.list.length >= 5) ms.current = [...s.list].sort((a, b) => a - b)[s.list.length >> 1]; }
+      g.deleteQuery(s.q); s.q = null; s.wait = 12;
+    }
+    if (s.wait-- > 0 || s.q) return; s.q = g.createQuery(); if (s.q) { g.beginQuery(ext.TIME_ELAPSED_EXT, s.q); s.open = true; }
+  }, 0.5);
+  useFrame(() => { const s = st.current; if (ext && s.open) { (gl.getContext() as WebGL2RenderingContext).endQuery(ext.TIME_ELAPSED_EXT); s.open = false; perfGpu.ms = ms.current; } }, 2);
+  return ms;
+}
 function QualityGovernor({ tier, setTier }: { tier: number; setTier: (t: number) => void }) {
   const acc = useRef({ t: 0, n: 0, good: 0, skip: 1.5, slow: 0 });
+  const gpu = useGpuTime(tier === 0);
   useFrame((_, dt) => {
     const a = acc.current;
     if (performance.now() < busyUntil) { a.t = 0; a.n = 0; a.good = 0; a.slow = 0; return; } // en movimiento: no se mide
@@ -147,7 +172,7 @@ function QualityGovernor({ tier, setTier }: { tier: number; setTier: (t: number)
     a.slow = ms > 18.5 ? a.slow + 1 : 0;
     if (tier > 0 && (ms > 24 || a.slow >= 2)) { localStorage.setItem(MAX_KEY, String(tier - 1)); a.good = 0; a.slow = 0; a.skip = 1.5; setTier(tier - 1); return; }
     if (ms < 17.6) a.good++; else a.good = 0;
-    if (a.good >= 3 && tier < max) { a.good = 0; a.slow = 0; a.skip = 1.5; setTier(tier + 1); }
+    if (a.good >= 3 && tier < max && (tier > 0 || gpu.current < GPU_ROOM)) { a.good = 0; a.slow = 0; a.skip = 1.5; setTier(tier + 1); }
   });
   return null;
 }
@@ -738,12 +763,14 @@ function SitePin({ p, W, y }: { p: SceneProps; W: Warehouse; y: number }) {
   const wh = W.id; const snap = useErpStock(s => s.snap);
   const mats = useMemo(() => (snap && (wh === 'CEN' || wh === 'LSB') ? new Set(erpRowsOf(snap, wh).map(r => r.material)).size : 0), [snap, wh]);
   // al entrar a un depósito el cartel se va enseguida (el detalle del predio cambia más tarde, ver LOD_IN)
-  const inside = useStore(s => s.scope) !== 'ALL';
-  const pcts = useSitePcts(wh === 'CEN' ? 'CEN' : 'LSB'); const locked = useAlmacenBloqueado()(wh === 'CEN' ? 'CEN' : 'LSB'); if (inside || p.interior) return null;
+  const inside = useStore(s => s.scope !== 'ALL' || !!s.mapSel?.startsWith('fab:')), landed = useLanded();
+  const pcts = useSitePcts(wh === 'CEN' ? 'CEN' : 'LSB'); const locked = useAlmacenBloqueado()(wh === 'CEN' ? 'CEN' : 'LSB'); const hide = !useStagePins();
+  // tareas del Calendario de tareas (24 dic 2026, pedido del usuario); sin el Calendario, el stock como antes
+  const tareas = useCartelTareas(wh === 'CEN' ? 'CEN' : 'LSB'); if (inside || !landed || p.interior || hide) return null;
   let units = 0; if (!snap) for (const b of p.ds.balances) if (b.warehouseId === wh && b.qty > 0) units += b.qty;
   const name = wh === 'CEN' ? 'Central' : 'Luque-Sanber';
   return <CrispHtml avoid foot position={[0, y, 0]} zIndexRange={[40, 0]}>
-    <MapTag id={wh} name={name} locked={locked} icon={<WarehouseIcon strokeWidth={1.6} />} demo={!snap} pcts={snap ? pcts : null} onClick={() => p.onSelect('site:' + wh)} action="Entrar al almacén"
+    <MapTag id={wh} name={name} locked={locked} icon={<WarehouseIcon strokeWidth={1.6} />} demo={!snap} pcts={snap ? pcts : null} tareas={tareas} onClick={() => p.onSelect('site:' + wh)} action="Entrar al almacén"
       value={snap ? mats : units} unit={snap ? 'materiales' : 'unidades'} />
   </CrispHtml>;
 }
@@ -908,7 +935,7 @@ function Sun({ cx, cz, half, mapSize, light, radius = 1, every = 1 }: { cx: numb
 /* 23 dic 2026: la vista isométrica usa un lente largo (24°, líneas casi paralelas, como un juego de estrategia); la frontal
  * conserva los 38° con que el usuario la encuadró. */
 const LENS = { patio: 26, iso: 24, frontal: 38 }; export let FOV = LENS.iso; let TAN = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
-const setLens = (f: number) => { FOV = f; TAN = Math.tan(THREE.MathUtils.degToRad(f / 2)); };
+const lensNow = () => FOV; const setLens = (f: number) => { FOV = f; TAN = Math.tan(THREE.MathUtils.degToRad(f / 2)); };
 /** efecto tilt-shift vivo: su desenfoque baja al acercarse (pedido del usuario: con mucho zoom se veía borroso) */
 const tiltFx: { current: { uniforms: Map<string, THREE.Uniform> } | null } = { current: null };
 const TILT_BLUR = 0.07;
@@ -934,6 +961,8 @@ const OPEN_ROOF = new THREE.Object3D();
 /** Con el techo abierto: más alta, para ver los pasillos. */
 const RACK_DIR = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - 50), Math.atan2(0.55, 1.08));
 const YARD_DIR = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - 36), Math.atan2(0.72, 1.08));
+/** desde arriba, con la calle principal horizontal, como un plano */
+const TOP_DIR = new THREE.Vector3().setFromSphericalCoords(1, 0.03, 0);
 const HOME_DIR = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - HOME_EL), THREE.MathUtils.degToRad(HOME_AZ));
 /* 22 dic 2026: el corrimiento a la derecha compensa la columna izquierda; si está vacía (sin planilla cargada) la escena se
  * centra en el área libre y no queda debajo del panel derecho. */
@@ -975,19 +1004,21 @@ const RTS_TOUCH = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
 /** Marca de la selección actual. La anterior queda registrada pero suelta (sin padre): no sirve para ubicar la cámara. */
 const selObj = () => { const o = REG.get('__sel'); return o?.parent ? o : undefined; };
 interface Frame { target: THREE.Vector3; zoom: number; /** ángulo de la cámara (sin dato: el estándar) */ dir?: THREE.Vector3 }
-function CameraRig({ cmd, home, onSave, panel = 0, left = 0, bottom = 0, top = 0, sheet = 0, selected, routeFrame, onLowRes, world, roam, onEsc }: { /** hasta dónde se puede pasear */ world: SiteBox; /** vista general: al seguir un camión no vuelve sola */ roam: boolean; /** Esc: soltar la selección */ onEsc: () => void; /** pide bajar la resolución durante un vuelo largo (la aplica el Canvas) */ onLowRes?: (on: boolean) => void; cmd: CamCmd; home: (w: number, h: number, W?: number, H?: number) => Frame; onSave: (v: CamView) => void; panel?: number; left?: number; bottom?: number; top?: number; /** hoja inferior en pantallas angostas */ sheet?: number; selected: string | null; routeFrame: ((w: number, h: number) => Frame) | null }) {
+function CameraRig({ free = false, frames, cmd, home, panel = 0, left = 0, bottom = 0, top = 0, sheet = 0, selected, routeFrame, onLowRes, world, roam, onEsc }: { /** Ajustes: no vuelve sola al inicio */ free?: boolean; /** vistas listas */ frames: (k: FrameKind, w: number, h: number, W: number, H: number) => Frame & { fov?: number }; /** hasta dónde se puede pasear */ world: SiteBox; /** vista general: al seguir un camión no vuelve sola */ roam: boolean; /** Esc: soltar la selección */ onEsc: () => void; /** pide bajar la resolución durante un vuelo largo (la aplica el Canvas) */ onLowRes?: (on: boolean) => void; cmd: CamCmd; home: (w: number, h: number, W?: number, H?: number) => Frame; panel?: number; left?: number; bottom?: number; top?: number; /** hoja inferior en pantallas angostas */ sheet?: number; selected: string | null; routeFrame: ((w: number, h: number) => Frame) | null }) {
   const ctl = useRef<OC>(null); const { camera, size, invalidate, scene } = useThree();
   // resolución adaptativa (11 dic 2026): en los vuelos largos se dibuja al 70 % y al aterrizar vuelve la nitidez completa.
   // Volver a la vista general caía a ~25 FPS en una GT 710 (sombras + efecto maqueta a pantalla completa).
   const low = useRef(false); const lastMove = useRef(0); const lowRes = (on: boolean) => { if (low.current === on) return; low.current = on; if (!on) motionEnd(); onLowRes?.(on); }; const cam = camera as THREE.PerspectiveCamera;
-  const tw = useRef<gsap.core.Tween | null>(null); const first = useRef(true); const pend = useRef(false);
+  const tw = useRef<gsap.core.Tween | null>(null); /** velocidad del vuelo en curso (por segundo): si otro lo corta, arranca con ella */ const vel = useRef({ x: 0, z: 0, l: 0, p: 0, a: 0 }); const first = useRef(true); const pend = useRef(false);
   /** cámara de seguimiento: última posición del vehículo elegido (null = no sigue) */ const follow = useRef<THREE.Vector3 | null>(null);
   const wide = size.width >= 1280; const aw = size.width - (wide ? panel + left : 0), ah = size.height - (wide ? bottom + top : top + sheet);
   const H = home(aw, ah, size.width, size.height); const homeRef = useRef(H); homeRef.current = H; const intro = useRef(false);
-  const distOf = (z: number) => size.height / (2 * TAN * z);
-  const zoomNow = () => { const c = ctl.current; return c ? size.height / (2 * TAN * cam.position.distanceTo(c.target)) : H.zoom; };
-  // cambio de lente: se corrige la distancia para que lo que se mira conserve su tamaño
-  useLayoutEffect(() => { const c = ctl.current; if (!c || cam.fov === FOV) return; const k = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) / TAN; cam.fov = FOV; cam.position.sub(c.target).multiplyScalar(k).add(c.target); fit(cam.position.distanceTo(c.target)); }); // eslint-disable-line react-hooks/exhaustive-deps
+  /** lente que se está viendo (en un vuelo pasa de a poco del de una vista al de la otra); TAN y FOV son los de la vista de destino */
+  const tan = () => Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)); const distOf = (z: number) => size.height / (2 * tan() * z);
+  const zoomNow = () => { const c = ctl.current; return c ? size.height / (2 * tan() * cam.position.distanceTo(c.target)) : H.zoom; };
+  // cambio de lente: se corrige la distancia para que lo que se mira conserve su tamaño. Entre vistas lo mezcla el vuelo
+  // (antes cambiaba de golpe en el primer cuadro y la escena daba un salto)
+  useLayoutEffect(() => { const c = ctl.current; if (!c || cam.fov === FOV || !(free || first.current || intro.current || reduced())) return; const k = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) / TAN; cam.fov = FOV; cam.position.sub(c.target).multiplyScalar(k).add(c.target); fit(cam.position.distanceTo(c.target)); }); // eslint-disable-line react-hooks/exhaustive-deps
   /** plano cercano/lejano y niebla según la distancia: precisión de profundidad y horizonte que se funde con el fondo */
   const fit = (d: number) => {
     cam.near = Math.max(0.5, d * 0.03); cam.far = d * 10 + 600; cam.updateProjectionMatrix();
@@ -998,31 +1029,42 @@ function CameraRig({ cmd, home, onSave, panel = 0, left = 0, bottom = 0, top = 0
   };
   const place = (c: OC, tgt: THREE.Vector3, dir: THREE.Vector3, z: number) => { const d = distOf(z); c.target.copy(tgt); cam.position.copy(tgt).addScaledVector(dir, d); fit(d); c.update(); };
   /** dirTo: ángulo final de la cámara (el botón de inicio vuelve siempre al ángulo estándar, aunque el usuario la haya girado o inclinado) */
-  const go = (to: () => THREE.Vector3, z1: number, dur = 1.3, rot = 0, dirTo?: THREE.Vector3, done?: () => void, ease?: string, noLow = false) => {
+  const go = (to: () => THREE.Vector3, z1: number, dur = 1.3, rot = 0, dirTo?: THREE.Vector3, done?: () => void, ease?: string, noLow = false, fov1 = FOV) => { // sin ease y de 1 s o más: el vuelo suave (glide)
     const c = ctl.current; if (!c) return;
-    tw.current?.kill(); follow.current = null; markBusy((reduced() ? 0 : dur * 1000) + 3000); if (dur >= 1) flyUntil = performance.now() + (reduced() ? 0 : dur * 1000);
+    const was = tw.current ? vel.current : null; tw.current?.kill(); c.minDistance = 0; c.maxDistance = Infinity; // los topes de zoom son de la vista de destino: aplicados desde el primer cuadro, la escena daba un salto
+    follow.current = null; markBusy((reduced() ? 0 : dur * 1000) + 3000); if (dur >= 1) flyUntil = performance.now() + (reduced() ? 0 : dur * 1000);
     lowRes(dur >= 1 && !reduced() && !noLow);
-    const from = c.target.clone(); const z0 = zoomNow(); const dir0 = cam.position.clone().sub(c.target).normalize(); const st = { k: 0 };
+    const from = c.target.clone(); const z0 = zoomNow(); const dir0 = cam.position.clone().sub(c.target).normalize(); const st = { s: 0 }; const fov0 = cam.fov;
     // giro por el camino más corto: se interpolan acimut e inclinación por separado
     const s0 = new THREE.Spherical().setFromVector3(dir0), s1 = dirTo ? new THREE.Spherical().setFromVector3(dirTo) : null;
     if (s1) { let d = s1.theta - s0.theta; d = Math.atan2(Math.sin(d), Math.cos(d)); s1.theta = s0.theta + d; }
-    const sk = new THREE.Spherical(1);
+    const sk = new THREE.Spherical(1), dir = new THREE.Vector3(), tg = new THREE.Vector3(); const D = reduced() ? 0.01 : dur; const E = !ease && dur >= 1 ? glide : gsap.parseEase(ease ?? (rot ? 'power2.inOut' : 'power3.inOut'));
+    const V = vel.current = { x: 0, z: 0, l: 0, p: 0, a: 0 }; let near = false, ls = 0; const last = { x: from.x, z: from.z, l: Math.log(z0), p: s0.phi, a: s0.theta };
     tw.current = gsap.to(st, {
-      k: 1, duration: reduced() ? 0.01 : dur, ease: ease ?? (rot ? 'power2.inOut' : 'power3.inOut'),
+      s: 1, duration: D, ease: 'none',
       onUpdate: () => {
-        const k = st.k; const dir = s1 ? new THREE.Vector3().setFromSpherical(sk.set(1, s0.phi + (s1.phi - s0.phi) * k, s0.theta + (s1.theta - s0.theta) * k)) : rot ? dir0.clone().applyAxisAngle(Y_AXIS, rot * k) : dir0;
-        place(c, from.clone().lerp(to(), k), dir, z0 * Math.pow(z1 / z0, k)); invalidate(); // zoom en escala logarítmica
+        const s = st.s, k = E(s), h = was ? carry(s) * D : 0; if (fov1 !== fov0) { cam.fov = fov0 + (fov1 - fov0) * k; if (free) { setLens(cam.fov); stage.lens = FOV; } }
+        // zoom en escala logarítmica y el objetivo sobre la recta (along); más lo que traía del vuelo que se cortó
+        const l = Math.log(z0) + Math.log(z1 / z0) * k + (was?.l ?? 0) * h, p = s0.phi + (s1 ? s1.phi - s0.phi : 0) * k + (was?.p ?? 0) * h, a = s0.theta + (s1 ? s1.theta - s0.theta : rot) * k + (was?.a ?? 0) * h;
+        tg.copy(from).lerp(to(), along(k, z0, z1)); tg.x += (was?.x ?? 0) * h; tg.z += (was?.z ?? 0) * h;
+        const dt = (s - ls) * D; if (dt > 1e-4) { V.x = (tg.x - last.x) / dt; V.z = (tg.z - last.z) / dt; V.l = (l - last.l) / dt; V.p = (p - last.p) / dt; V.a = (a - last.a) / dt; last.x = tg.x; last.z = tg.z; last.l = l; last.p = p; last.a = a; ls = s; }
+        place(c, tg, dir.setFromSpherical(sk.set(1, p, a)), Math.exp(l)); invalidate();
+        if (!near && s >= 0.86) { near = true; flightAt('cerca'); }
       },
-      onComplete: () => { tw.current = null; flyUntil = 0; lowRes(false); done?.(); },
+      onComplete: () => { tw.current = null; limits(); flyUntil = 0; lowRes(false); done?.(); flightAt('llego'); },
     });
   };
   useEffect(() => () => { tw.current?.kill(); }, []);
+  /** topes de acercamiento de la vista actual (en vuelo no rigen) */ const limits = () => { const c = ctl.current; if (!c) return; c.minDistance = size.height / (2 * TAN * lim.current.hi * 1.03); c.maxDistance = size.height / (2 * TAN * lim.current.lo * 0.78); };
   /** el usuario tomó el control: se corta cualquier vuelo en curso */
-  const take = () => { tw.current?.kill(); tw.current = null; intro.current = false; flyUntil = 0; lowRes(false); markBusy(2500); invalidate(); };
-  const lim = useRef({ lo: 1, hi: 1 }); lim.current = { lo: H.zoom * 0.45, hi: H.zoom * 9 }; const takeRef = useRef(take); takeRef.current = take; const zoomRef = useRef(zoomNow); zoomRef.current = zoomNow;
+  const take = () => { const cut = !!tw.current; tw.current?.kill(); tw.current = null; limits(); if (cut) flightAt('llego'); intro.current = false; flyUntil = 0; lowRes(false); markBusy(2500); invalidate(); };
+  const lim = useRef({ lo: 1, hi: 1 }); const Z = free ? Math.min(H.zoom, frames('iso', aw, ah, size.width, size.height).zoom) : H.zoom; lim.current = { lo: Z * 0.45, hi: Z * (free ? 14 : 9) }; const takeRef = useRef(take); takeRef.current = take; const zoomRef = useRef(zoomNow); zoomRef.current = zoomNow;
   /** movimiento libre: teclas apretadas, velocidades (se frenan solas), zoom pendiente con su punto fijo y arrastre */
   const mv = useRef({ keys: new Set<string>(), vx: 0, vz: 0, vr: 0, vk: 0, zt: 0, ax: 0, az: 0, drag: null as null | { x: number; z: number; px: number; py: number; sx: number; sy: number; on: boolean }, ix: 0, iz: 0 });
-  const gl = useThree(s => s.gl); const onHome = useRef(() => {}); onHome.current = () => { const T = homeRef.current.target.clone(); go(() => T, homeRef.current.zoom, 1.1, 0, homeRef.current.dir ?? ISO, undefined, 'power2.inOut'); };
+  const gl = useThree(s => s.gl); const onHome = useRef(() => {}); onHome.current = () => { toHome(); };
+  /** vuelo a la vista que corresponde ahora (la de inicio configurada, o la del almacén elegido), con duración según el viaje */
+  const toHome = () => { const c = ctl.current; if (!c) return; const h = homeRef.current, T = h.target.clone(), dir = h.dir ?? ISO, z = zoomNow(), a = new THREE.Spherical().setFromVector3(cam.position.clone().sub(c.target)), b = new THREE.Spherical().setFromVector3(dir), dt = b.theta - a.theta;
+    go(() => T, h.zoom, flightDur(z, h.zoom, (c.target.distanceTo(T) * Math.min(z, h.zoom) * 2) / size.height, Math.hypot(Math.atan2(Math.sin(dt), Math.cos(dt)), b.phi - a.phi)), 0, dir); };
   const selRef = useRef(selected); selRef.current = selected; const escRef = useRef(onEsc); escRef.current = onEsc;
   useEffect(() => {
     const el = gl.domElement, m = mv.current; const ray = new THREE.Raycaster(), nd = new THREE.Vector2(), plane = new THREE.Plane(Y_AXIS, 0);
@@ -1053,7 +1095,7 @@ function CameraRig({ cmd, home, onSave, panel = 0, left = 0, bottom = 0, top = 0
     m.vx += (ix - m.vx) * a; m.vz += (iz - m.vz) * a; m.vr += (on('ccw', 'cw') - m.vr) * a; m.vk += (on('in', 'out') - m.vk) * a; let live = false;
     const slide = (x: number, z: number) => { c.target.x += x; c.target.z += z; cam.position.x += x; cam.position.z += z; live = true; };
     const d = cam.position.distanceTo(c.target);
-    if (Math.abs(m.vx) + Math.abs(m.vz) > 0.004) { follow.current = null; rts.goal = null; const fx = c.target.x - cam.position.x, fz = c.target.z - cam.position.z, l = Math.hypot(fx, fz) || 1, v = d * TAN * 1.5 * (K.has('fast') ? 2 : 1) * dt; slide(((fx * m.vz - fz * m.vx) / l) * v, ((fz * m.vz + fx * m.vx) / l) * v); }
+    if (Math.abs(m.vx) + Math.abs(m.vz) > 0.004) { follow.current = null; rts.goal = null; const fx = c.target.x - cam.position.x, fz = c.target.z - cam.position.z, l = Math.hypot(fx, fz) || 1, v = d * tan() * 1.5 * (K.has('fast') ? 2 : 1) * dt; slide(((fx * m.vz - fz * m.vx) / l) * v, ((fz * m.vz + fx * m.vx) / l) * v); }
     if (Math.abs(m.vr) > 0.004) { cam.position.sub(c.target).applyAxisAngle(Y_AXIS, m.vr * 1.5 * dt).add(c.target); cam.lookAt(c.target); live = true; }
     if (Math.abs(m.vk) > 0.004) { m.zt = Math.max(lim.current.lo, Math.min(lim.current.hi, zoomNow() * Math.exp(m.vk * 0.16))); m.ax = c.target.x; m.az = c.target.z; }
     if (m.drag?.on) { if (grab.current(m.drag.px, m.drag.py, G)) { const k = damp(32, dt), x = (m.drag.x - G.x) * k, z = (m.drag.z - G.z) * k; if (Math.hypot(x, z) < d) { slide(x, z); const q = damp(14, dt); m.ix += (x / dt - m.ix) * q; m.iz += (z / dt - m.iz) * q; } } }
@@ -1077,30 +1119,47 @@ function CameraRig({ cmd, home, onSave, panel = 0, left = 0, bottom = 0, top = 0
       afterBoot(() => { if (!intro.current) return; intro.current = false; const h = homeRef.current; go(() => h.target.clone(), h.zoom, 1.5, 0, h.dir ?? ISO, undefined, 'power2.out', true); });
       return;
     }
+    if (free) { intro.current = false; return; } // en Ajustes la cámara es de quien edita
     if (intro.current) { place(c, H.target.clone(), H.dir ?? ISO, H.zoom * 0.88); invalidate(); return; } // cambió el área libre durante la carga
-    // seleccionar un almacén / volver a la vista general (12 dic 2026: "más fluido y suave, el zoom es pesado"):
-    // vuelo más corto con ease ágil (power2 en vez de power3, que se arrastraba). Se mantiene el modo liviano durante el
-    // vuelo (sin él, o a más resolución, la GT 710 baja a ~48 FPS al arrancar sobre la escena completa = se siente más pesado)
-    const zin = H.zoom > zoomNow() * 1.1;
-    const T = H.target.clone(); go(() => T, H.zoom, zin ? 1.05 : 1.2, 0, H.dir ?? ISO, undefined, 'power2.inOut');
-  }, [H.target.x, H.target.z, H.zoom, H.dir]); // eslint-disable-line
+    // entrar a un almacén / volver a la vista de inicio: un solo vuelo recto y suave (ver toHome y rts.ts)
+    toHome();
+  }, [H.target.x, H.target.z, H.zoom, H.dir, FOV, free]); // eslint-disable-line
   useEffect(() => {
     const c = ctl.current; if (!c || !cmd.n) return; const here = c.target.clone(); const z = zoomNow();
-    if (cmd.kind === 'save') { const d = cam.position.clone().sub(c.target).normalize(); onSave({ t: [here.x, here.y, here.z], dir: [d.x, d.y, d.z], zoom: z, aw, ah }); return; }
     if (cmd.kind === 'in') go(() => here, Math.min(H.zoom * 7, z * 1.35), 0.5);
     else if (cmd.kind === 'out') go(() => here, Math.max(H.zoom * 0.35, z / 1.35), 0.5);
     else if (cmd.kind === 'left' || cmd.kind === 'right') go(() => here, z, 0.7, cmd.kind === 'left' ? 0.45 : -0.45);
-    else { const T = H.target.clone(); go(() => T, H.zoom, 1.2, 0, H.dir ?? ISO); }
+    else toHome();
   }, [cmd]); // eslint-disable-line
+  // manejo de la cámara desde Ajustes (ver stage.ts)
+  const api = useRef<RigApi | null>(null); const goal = useRef<{ t: THREE.Vector3; z: number; d: THREE.Vector3; f: number } | null>(null);
+  const frameTo = (to: FrameKind | CamView): Frame & { fov?: number } => (typeof to === 'string' ? frames(to, aw, ah, size.width, size.height) : { target: new THREE.Vector3(...to.t), zoom: to.zoom * Math.min(aw / to.aw, ah / to.ah), dir: new THREE.Vector3(...to.dir).normalize(), fov: to.fov });
+  const deg = THREE.MathUtils.radToDeg, rad = THREE.MathUtils.degToRad;
+  api.current = {
+    view: () => { const c = ctl.current!; const d = cam.position.clone().sub(c.target).normalize(); return { t: [c.target.x, c.target.y, c.target.z], dir: [d.x, d.y, d.z], zoom: zoomNow(), aw, ah, fov: FOV }; },
+    pose: () => { const c = ctl.current; if (!c) return { az: 0, el: 45, zoom: 1, fov: FOV }; const s = new THREE.Spherical().setFromVector3(cam.position.clone().sub(c.target)); return { az: deg(s.theta), el: 90 - deg(s.phi), zoom: zoomNow(), fov: FOV }; },
+    set: q => { const c = ctl.current; if (!c) return; take(); const p0 = api.current!.pose(), n = { ...p0, ...q }; mv.current.zt = 0;
+      if (n.fov !== FOV) { setLens(n.fov); cam.fov = FOV; stage.lens = FOV; }
+      place(c, c.target.clone(), new THREE.Vector3().setFromSphericalCoords(1, rad(90 - n.el), rad(n.az)), Math.max(lim.current.lo, Math.min(lim.current.hi, n.zoom))); lastMove.current = performance.now(); invalidate(); },
+    isAt: to => { const c = ctl.current; if (!c) return true; const f = frameTo(to), g = tw.current && goal.current, t = g ? g.t : c.target, z = g ? g.z : zoomNow(), d = g ? g.d : cam.position.clone().sub(c.target).normalize();
+      return t.distanceTo(f.target) * f.zoom < 6 && Math.abs(Math.log(z / f.zoom)) < 0.012 && d.angleTo(f.dir ?? ISO) < 0.006 && Math.abs((g ? g.f : FOV) - (f.fov ?? FOV)) < 0.4; },
+    fly: (to, dur = 1.1) => { intro.current = false; // si el mapa todavía estaba por entrar, esto lo reemplaza
+      const f = frameTo(to);
+      const T = f.target.clone(); goal.current = { t: T, z: f.zoom, d: (f.dir ?? ISO).clone(), f: f.fov ?? FOV }; go(() => T, f.zoom, dur, 0, f.dir ?? ISO, undefined, 'power2.inOut', false, f.fov ?? FOV); },
+    replay: () => { const c = ctl.current; if (!c) return; const h = homeRef.current; take(); place(c, h.target.clone(), h.dir ?? ISO, h.zoom * 0.8); invalidate(); go(() => homeRef.current.target.clone(), h.zoom, 1.7, 0, h.dir ?? ISO, undefined, 'power2.out'); },
+    step: k => { const c = ctl.current; if (!c) return; const T = c.target.clone(); go(() => T, Math.max(lim.current.lo, Math.min(lim.current.hi, zoomNow() * k)), 0.45); },
+  };
+  useEffect(() => { stage.rig = { view: () => api.current!.view(), pose: () => api.current!.pose(), set: q => api.current!.set(q), isAt: t => api.current!.isAt(t), fly: (t, d) => api.current!.fly(t, d), replay: () => api.current!.replay(), step: k => api.current!.step(k) }; stage.cam = cam; stage.el = gl.domElement; return () => { stage.rig = null; stage.cam = null; stage.el = null; }; }, [cam, gl]);
+  stage.limits = lim.current; stage.free = wide ? { x: left, y: top, w: aw, h: ah } : { x: 0, y: top, w: aw, h: ah };
   useEffect(() => {
     if (routeFrame) { const f = routeFrame(aw, ah); pend.current = false; go(() => f.target, f.zoom, 1.5); return; }
-    follow.current = null; pend.current = !!selected && !selected.startsWith('site:'); if (pend.current) invalidate();
+    follow.current = null; pend.current = !!selected && !selected.startsWith('site:') && !selected.startsWith('fab:'); if (pend.current) invalidate();
   }, [selected, !!routeFrame]); // eslint-disable-line
   // el área libre (sin paneles) es la que se encuadra: se corre el centro óptico
   useEffect(() => { const ox = wide ? (panel - left) / 2 : 0, oy = wide ? (bottom - top) / 2 : (sheet - top) / 2; cam.setViewOffset(size.width, size.height, ox, oy, size.width, size.height); cam.updateProjectionMatrix(); invalidate(); return () => { cam.clearViewOffset(); }; }, [cam, size.width, size.height, panel, left, bottom, top, sheet, wide, invalidate]);
   // sin deriva en reposo ni arco en los vuelos (pedido del usuario, 10 dic 2026: "que no se mueva la cámara, marea")
   useFrame(() => {
-    if (pend.current) { const o = selObj(); if (o) { pend.current = false; const kind = selected?.split(':')[0]; const f = kind === 'fab' ? 2.1 : kind === 'loc' || kind === 'pend' ? 2.4 : kind === 'fork' ? 2.3 : kind === 'truck' ? 1.8 : kind === 'dock' ? 1.5 : 1.25; const moving = kind === 'truck' || kind === 'fork';
+    if (pend.current) { const o = selObj(); if (o) { pend.current = false; const kind = selected?.split(':')[0]; const f = kind === 'loc' || kind === 'pend' ? 2.4 : kind === 'fork' ? 2.3 : kind === 'truck' ? 1.8 : kind === 'dock' ? 1.5 : 1.25; const moving = kind === 'truck' || kind === 'fork';
         go(() => o.getWorldPosition(new THREE.Vector3()).setY(0), Math.max(zoomNow(), H.zoom * f), 1.5, 0, moving ? closeFor(H.dir ?? ISO) : undefined, moving ? () => { follow.current = o.getWorldPosition(new THREE.Vector3()).setY(0); } : undefined); } else invalidate(); }
     const fl = follow.current; const c = ctl.current;
     if (fl && c && !tw.current) {
@@ -1109,13 +1168,13 @@ function CameraRig({ cmd, home, onSave, panel = 0, left = 0, bottom = 0, top = 0
       const p = o.getWorldPosition(new THREE.Vector3()).setY(0); const d = p.clone().sub(fl);
       // se va del predio por la calle: la cámara vuelve, suave, a la vista del depósito (no lo acompaña hasta el fin del mapa)
       const away = p.distanceTo(H.target), was = fl.distanceTo(H.target);
-      if (!roam && away > 48 && away > was + 1e-3) { follow.current = null; const T = H.target.clone(); go(() => T, H.zoom, 1.8, 0, H.dir ?? ISO); return; }
+      if (!roam && away > 48 && away > was + 1e-3) { follow.current = null; const T = H.target.clone(); go(() => T, H.zoom, 1.8, 0, H.dir ?? ISO, undefined, 'power3.inOut'); return; }
       if (d.lengthSq() > 1e-6 && d.lengthSq() < 400) { c.target.add(d); cam.position.add(d); cam.updateMatrixWorld(); }
       fl.copy(p);
     }
   });
-  return <OrbitControls ref={ctl as never} onStart={() => { tw.current?.kill(); tw.current = null; flyUntil = 0; follow.current = null; lastMove.current = performance.now(); markBusy(3000); }} onEnd={() => markBusy(2000)} onChange={() => { const c = ctl.current; if (low.current) lastMove.current = performance.now(); if (c && !tw.current) fit(cam.position.distanceTo(c.target)); }}
-    makeDefault enableDamping dampingFactor={0.06} rotateSpeed={0.82} zoomSpeed={0.8} panSpeed={1} minPolarAngle={0.4} maxPolarAngle={1.12} minDistance={distOf(H.zoom * 9.2)} maxDistance={distOf(H.zoom * 0.35)} screenSpacePanning={false} mouseButtons={RTS_BUTTONS} touches={RTS_TOUCH} />;
+  return <OrbitControls ref={ctl as never} onStart={() => { const cut = !!tw.current; tw.current?.kill(); tw.current = null; limits(); if (cut) flightAt('llego'); flyUntil = 0; follow.current = null; lastMove.current = performance.now(); markBusy(3000); }} onEnd={() => markBusy(2000)} onChange={() => { const c = ctl.current; if (low.current) lastMove.current = performance.now(); if (c && !tw.current) fit(cam.position.distanceTo(c.target)); }}
+    makeDefault enableDamping dampingFactor={0.06} rotateSpeed={0.82} zoomSpeed={0.8} panSpeed={1} minPolarAngle={free ? 0.02 : 0.4} maxPolarAngle={free ? 1.3 : 1.12} minDistance={size.height / (2 * TAN * lim.current.hi * 1.03)} maxDistance={size.height / (2 * TAN * lim.current.lo * 0.78)} screenSpacePanning={false} mouseButtons={RTS_BUTTONS} touches={RTS_TOUCH} />;
 }
 
 /** Al volver a la sección del mapa: un cuadro nuevo enseguida (en modo "demand" no se dibuja solo). */
@@ -1187,6 +1246,14 @@ function ComposerFit({ target, dpr }: { target: React.MutableRefObject<{ setSize
   useEffect(() => { target.current?.setSize(size.width, size.height); inv(); }, [dpr, size, target, inv]);
   return null;
 }
+/** Avisa a lo que se dibuja encima del mapa cuando la cámara se movió, en el mismo cuadro. En Ajustes la escena no recibe el
+ *  mouse (lo que se toca lo resuelve el editor). */
+function StageLink({ on }: { on: boolean }) {
+  const cam = useThree(s => s.camera), setEvents = useThree(s => s.setEvents); const last = useRef({ a: new THREE.Matrix4(), b: new THREE.Matrix4() });
+  useEffect(() => { setEvents({ enabled: on }); if (!on) cursor(false); }, [on, setEvents]);
+  useFrame(() => { cam.updateMatrixWorld(); const l = last.current; if (l.a.equals(cam.matrixWorld) && l.b.equals(cam.projectionMatrix)) return; l.a.copy(cam.matrixWorld); l.b.copy(cam.projectionMatrix); stageMoved(); });
+  return null;
+}
 function Wake({ on }: { on: boolean }) { const { invalidate } = useThree(); useEffect(() => { if (on) invalidate(); }, [on, invalidate]); return null; }
 
 /** ¿La luz está cambiando? (paso entre día, atardecer y noche) */
@@ -1209,7 +1276,9 @@ function WarehouseSceneImpl(p: SceneProps) {
     return Object.fromEntries(p.ds.warehouses.map(W => [W.id, [...arms, ...props, ...p.ds.warehouses.filter(o => o.id !== W.id).flatMap(o => siteBoxes(o, geo[o.id]))]]));
   }, [p.ds.warehouses, plan, geo]);
   // solo lo que usan los predios: así un cambio de alcance, cámara o paneles no los vuelve a dibujar
-  const ps = useMemo(() => ({ ...p, keepOut }), [p.ds, p.highlight, p.intel, p.interior, p.onSelect, p.selected, p.status, p.visible, keepOut]); // eslint-disable-line react-hooks/exhaustive-deps
+  const inFab = p.selected?.startsWith('fab:') ? (plan.props ?? []).find(q => 'fab:' + q.id === p.selected) : undefined; // Fábrica elegida: vista propia, como un depósito
+  /** la vista de Fábrica fijada en Ajustes es una sola: vale para la primera del plano */ const fab0 = plan.props?.find(q => q.kind === 'fabrica'); const fab = p.studio ? (p.studio.fab ? fab0 : undefined) : inFab;
+  const psSel = inFab ? null : p.selected; const ps = useMemo(() => ({ ...p, selected: psSel, keepOut }), [p.ds, p.highlight, p.intel, p.interior, p.onSelect, psSel, p.status, p.visible, keepOut]); // eslint-disable-line react-hooks/exhaustive-deps
   const playing = useSimPlaying(); const animated = (p.ds.mode === 'demo' || !!p.ds.visits) && playing;
   const forced = useMemo(forcedTier, []); const [tier, setTier] = useState(() => forced ?? Math.min(1, Number(localStorage.getItem(MAX_KEY) ?? 0))); const T = TIERS[tier];
   const single = p.scope !== 'ALL' ? p.ds.warehouses.find(x => x.id === p.scope) : undefined;
@@ -1222,37 +1291,54 @@ function WarehouseSceneImpl(p: SceneProps) {
   /** al salir a la vista general el detalle se quita en el mismo cuadro (no espera al efecto) */ const lodNow = p.scope === 'ALL' ? 'ALL' : lod;
   // carteles de los almacenes: al volver a la vista general aparecen cuando la cámara aterriza (recolocar sus HTML en cada
   // cuadro del vuelo costaba ~30 ms por cuadro en una GT 710); al entrar se ocultan enseguida
-  const [pinsOn, setPinsOn] = useState(!single);
-  useEffect(() => { if (single) { setPinsOn(false); return; } const t = setTimeout(() => setPinsOn(true), reduced() ? 0 : 1650); return () => clearTimeout(t); }, [!!single]); // eslint-disable-line react-hooks/exhaustive-deps
+  const inside = !!single || !!fab; const [pinsOn, setPinsOn] = useState(!inside);
+  useEffect(() => { if (inside) { setPinsOn(false); setLanded(false); return; } if (pinsOn) return; return onFlight('llego', () => { setPinsOn(true); setLanded(true); }, reduced() ? 0 : 2600); }, [inside]); // eslint-disable-line react-hooks/exhaustive-deps
   const sky = useSky(); const sunRef = useRef<THREE.DirectionalLight>(null);
   useLayoutEffect(() => { setMetalScale(T.env ? 1 : 0.4); setCheap(T.name === 'bajo'); }, [T.env, T.name]);
 
   // vista guardada por el usuario con el botón de la cámara (una por alcance: general o cada depósito)
-  const saved = useCamViews()[p.scope]; const view = useHomeView(); setLens(LENS[view]);
+  const camKey = fab ? (fab === fab0 ? 'FAB' : 'otra') : p.scope; const start = useStartView(camKey); const studio = p.studio; const saved = studio ? studio.views[camKey] : start; const view = useHomeView();
+  if (!studio?.free) stage.lens = null; const pinsShown = useStagePins();
+  setLens(studio?.free ? stage.lens ?? FOV : ((fab || !p.interior) && saved?.fov) || LENS[studio && !single ? 'patio' : view]);
   const savedDir = useMemo(() => saved && new THREE.Vector3(...saved.dir).normalize(), [saved]);
   const fitCache = useMemo(() => new Map<string, Frame>(), [geo, plan, p.ds.warehouses]); // eslint-disable-line react-hooks/exhaustive-deps
   /** patio de Central en primer plano: la fila de muelles en diagonal arriba y los camiones entrando por abajo */
   const yardFrame = (w: number, h: number): Frame => { const Wh = p.ds.warehouses[0], g = geo[Wh.id], b = Wh.layout.building; if (p.interior) { const q = toWorld(g, { x: 0, z: 2, h: 0 }); return { target: new THREE.Vector3(q.x, 0, q.z), zoom: Math.max(3, Math.min(w, h * 1.7) / (b.w * 1.12)), dir: isoFor(g.rot, RACK_DIR) }; }
     const t = toWorld(g, { x: b.w * 0.03, z: b.d / 2 + 9, h: 0 });
     return { target: new THREE.Vector3(t.x, 0, t.z), zoom: Math.max(4, Math.min(w, h * 1.6) / (b.w * 0.95)), dir: isoFor(g.rot, YARD_DIR) }; };
+  /** la Fábrica de frente, con sus muelles a la vista (pedido del usuario, 24 dic 2026): la cámara gira hacia el lado al que mira
+   *  el frente. De las dos diagonales posibles se elige la que está más cerca de la vista general: el giro es el menor posible. */
+  const fabFrame = (q: PlanProp, w: number, h: number): Frame => { const base = TOY_ON ? ISO_TOY : ISO, f = propFront(q, plan), b = propBox(q), r = Math.hypot(base.x, base.z), A = 0.7;
+    const [sx, sz] = [A, -A].map(a => [f.x * Math.cos(a) + f.z * Math.sin(a), f.z * Math.cos(a) - f.x * Math.sin(a)]).sort((p, q) => q[0] * base.x + q[1] * base.z - p[0] * base.x - p[1] * base.z)[0];
+    const wide = (b.x1 - b.x0) * Math.abs(sz) + (b.z1 - b.z0) * Math.abs(sx);
+    return { target: new THREE.Vector3(q.x + f.x * q.d * 0.3, 0, q.z + f.z * q.d * 0.3), zoom: Math.max(2, Math.min(w, h * 1.45) / (wide * 0.9)), dir: new THREE.Vector3(sx * r, base.y, sz * r).normalize() }; };
   const home = (w: number, h: number, W?: number, H?: number): Frame => {
-    if (saved && savedDir && !p.interior && (single || view !== 'patio')) return { target: new THREE.Vector3(...saved.t), zoom: saved.zoom * Math.min(w / saved.aw, h / saved.ah), dir: savedDir };
+    if (saved && savedDir && (fab || !p.interior)) return { target: new THREE.Vector3(...saved.t), zoom: saved.zoom * Math.min(w / saved.aw, h / saved.ah), dir: savedDir };
+    if (fab) return fabFrame(fab, w, h);
+    return factory(studio && !single ? 'patio' : view, w, h, W, H);
+  };
+  /** vistas de fábrica */
+  const factory = (view: HomeView | 'arriba', w: number, h: number, W?: number, H?: number): Frame => {
     if (!single && (view === 'patio' || p.interior)) return yardFrame(w, h);
-    if (!single) {
+    if (!single || view === 'arriba') {
       // todo lo construido (terrenos de los depósitos y elementos del predio, a nivel del piso y a la altura de techos y
       // carteles) encuadrado exacto con la perspectiva real de la cámara estándar
-      const iso = view === 'iso'; const key = [view, w, h, W, H, p.panelLeft ? 1 : 0].join('x'); const hit = fitCache.get(key); if (hit) return hit;
+      const iso = view === 'iso'; const key = [view, w, h, W, H, p.panelLeft ? 1 : 0, FOV].join('x'); const hit = fitCache.get(key); if (hit) return hit;
       const bs = [...p.ds.warehouses.flatMap(Wh => siteBoxes(Wh, geo[Wh.id])), ...(plan.props ?? []).map(propBox)];
       const pts = bs.flatMap(b => [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1]]).flatMap(([x, z]) => [new THREE.Vector3(x, 0, z), new THREE.Vector3(x, 12, z)]);
       const xs = bs.flatMap(b => [b.x0, b.x1]); for (const x of [Math.min(...xs), Math.max(...xs)]) pts.push(new THREE.Vector3(x, 0, ROAD_Z + 9)); // la avenida, a la vista
       for (const Wh of p.ds.warehouses) pts.push(new THREE.Vector3(geo[Wh.id].x, Wh.layout.building.h + 16, geo[Wh.id].z)); // carteles
-      const fr = fitFrame(pts, iso ? RTS_DIR : HOME_DIR, w, h, W ?? w, H ?? h); if (!iso) shiftFrame(fr, w, h, p.panelLeft ? 1 : 0); fitCache.set(key, fr); return fr;
+      const fr = fitFrame(pts, iso ? RTS_DIR : view === 'arriba' ? TOP_DIR : HOME_DIR, w, h, W ?? w, H ?? h); if (view === 'frontal') shiftFrame(fr, w, h, p.panelLeft ? 1 : 0); fitCache.set(key, fr); return fr;
     }
     const g = geo[single.id]; const b = single.layout.building;
     // el depósito protagonista: fachada, muelles y patio ocupan la pantalla (la cámara lo mira desde su calle)
     // estilo juguete: más cerca y más bajo, centrado en el frente de muelles (los muelles y el patio en primer plano)
     const t = toWorld(g, { x: 0, z: b.d * (TOY_ON ? 0.45 : 0.3) + 4, h: 0 });
     return { target: new THREE.Vector3(t.x, 0, t.z), zoom: Math.max(2, Math.min(w, h * 1.45) / (b.w * (TOY_ON ? 0.7 : 0.84) + 6)), dir: isoFor(g.rot, TOY_ON ? ISO_TOY : ISO) };
+  };
+  const frames = (k: FrameKind, w: number, h: number, W: number, H: number): Frame & { fov?: number } => {
+    if (k === 'inicio') return { ...home(w, h, W, H), fov: saved?.fov ?? LENS.patio };
+    const v = k === 'todo' ? 'iso' : k; const fov = LENS[v === 'arriba' ? 'iso' : v]; const f0 = lensNow(); setLens(fov); try { return { ...factory(v, w, h, W, H), fov }; } finally { setLens(f0); }
   };
   // traslado: camión en ruta o traslado seleccionado → encuadre origen–destino con el recorrido
   const route = useMemo<RouteT | null>(() => {
@@ -1305,14 +1391,15 @@ function WarehouseSceneImpl(p: SceneProps) {
       {p.ds.warehouses.map(W => <Site key={W.id} p={ps} W={W} detail={lodNow === W.id} actors={lodNow === 'ALL' || lodNow === W.id} g={geo[W.id]} forkMap={forkMap} />)}
       <StreetsM plan={plan} geo={geo} />
       <StreetLampsM plan={plan} geo={geo} warehouses={p.ds.warehouses} />
-      <Props plan={plan} pins={!single && pinsOn} mode={p.ds.visits ? 'real' : p.ds.mode} ds={p.ds} onSelect={p.onSelect} selected={p.selected} />
+      <Props plan={plan} pins={!single && pinsOn && pinsShown} mode={p.ds.visits ? 'real' : p.ds.mode} ds={p.ds} onSelect={p.onSelect} selected={p.selected} />
       <TransitTrucksM ds={p.ds} sel={p.selected} onSelect={p.onSelect} />
       {route && <Route r={route} />}
-      <CameraRig onLowRes={setFlyLow} cmd={p.cmd} home={home} onSave={v => saveCamView(p.scope, v)} panel={p.panelRight} left={p.panelLeft} bottom={p.panelBottom} top={p.panelTop} sheet={p.panelSheet} selected={p.selected} routeFrame={routeFrame} world={world} roam={!single} onEsc={() => p.onSelect(null)} />
+      <CameraRig free={!!studio?.free} frames={frames} onLowRes={setFlyLow} cmd={p.cmd} home={home} panel={p.panelRight} left={p.panelLeft} bottom={p.panelBottom} top={p.panelTop} sheet={p.panelSheet} selected={p.selected} routeFrame={routeFrame} world={world} roam={!single} onEsc={() => p.onSelect(null)} />
+      <StageLink on={!studio?.free} />
       <Units ds={p.ds} />
       <MiniMapPainter pad={[p.panelLeft ?? 0, p.panelRight ?? 0]} />
       {T.post && !dbg.has('nopost') && <ComposerFit target={composerRef} dpr={dprNow} />}
-      {T.post && !dbg.has('nopost') && <EffectComposer ref={composerRef as never} multisampling={dbg.has('msaa') ? Number(dbg.get('msaa')) : T.msaa} enableNormalPass={false}>{T.smaa && !T.ao && !T.tilt && !T.fxaa && !dbg.has('nosmaa') ? [<OnePass key="op" preset={SMAAPreset.HIGH} />, (!dbg.has('nomb') && !reduced() && <MotionBlurPass key="mb" when={flying} strength={dbg.has('mb') ? Number(dbg.get('mb')) : undefined} />)].filter(Boolean) as JSX.Element[] : effects}</EffectComposer>}
+      {T.post && !dbg.has('nopost') && <EffectComposer ref={composerRef as never} multisampling={dbg.has('msaa') ? Number(dbg.get('msaa')) : T.msaa} enableNormalPass={false}>{T.smaa && !T.ao && !T.tilt && !T.fxaa && !dbg.has('nosmaa') ? [T.shadow === 0 && !dbg.has('nostill') && <StillPass key="st" />, <OnePass key="op" preset={SMAAPreset.HIGH} />, (!dbg.has('nomb') && !reduced() && <MotionBlurPass key="mb" when={flying} strength={dbg.has('mb') ? Number(dbg.get('mb')) : undefined} />)].filter(Boolean) as JSX.Element[] : effects}</EffectComposer>}
       <AARegion {...world} changing={skyMoving} />
       <WheelPool />
       {(import.meta.env.DEV || DEBUG_HUD) && <PerfProbe tier={T.name} />}

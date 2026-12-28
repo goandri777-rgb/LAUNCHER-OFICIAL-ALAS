@@ -9,7 +9,7 @@ import type { Scope } from '../domain/types';
 import { CLEAR, EASE, gsap, reduced, useGSAP } from './motion';
 import { afterBoot } from './boot';
 import { useIsNight } from '../scene/night';
-import { useTareasAcceso } from '../data/tareas';
+import { TABS_3D, useStudio } from '../studio/studio';
 
 /** Secciones visibles (9 dic 2026, pedido del usuario: quedan solo estas). Las demás páginas siguen en el código pero no
  *  se muestran ni se puede entrar por la dirección (ver ROUTES_ON en store.ts). */
@@ -36,7 +36,7 @@ export const SCOPES: { id: Scope; label: string; short: string; code: string; ic
 
 function Logo({ className = '' }: { className?: string }) {
   // de noche el mapa queda oscuro detrás: la marca va sobre una pastilla blanca para que se lea
-  const night = useIsNight(); const route = useStore(s => s.route); const dark = night && route === 'mapa';
+  const night = useIsNight(); const route = useStore(s => s.route); const tab3d = useStudio(s => TABS_3D.includes(s.tab)); const dark = night && (route === 'mapa' || (route === 'config' && tab3d));
   return <div data-logo className={`${className} flex h-[52px] shrink-0 items-center gap-3.5 rounded-2xl px-2 transition-colors duration-300 ${dark ? 'bg-white/95 pr-4 shadow-card ring-1 ring-ink-200' : ''}`}>
     <span className="text-[27px] font-light leading-none tracking-[-0.01em] text-brand-700/75">Waretrack</span>
   </div>;
@@ -49,8 +49,6 @@ const NAV_COLOR: Partial<Record<Route, string>> = { mapa: '#0D5B83', calendario:
  *  borde fino y sombra suave, íconos de color y una píldora que se desliza con rebote (back.out) y cambia de color. */
 function NavTabs() {
   const route = useStore(s => s.route); const go = useStore(s => s.go);
-  // Calendario: solo para quien tiene el Calendario de tareas (sin saberlo todavía, no se muestra)
-  const almacenes = useTareasAcceso(s => s.almacenes); const conCalendario = !!almacenes?.length;
   const box = useRef<HTMLElement>(null); const placed = useRef(false);
   const move = (anim: boolean) => {
     const el = box.current; if (!el) return;
@@ -59,13 +57,13 @@ function NavTabs() {
     if (anim && placed.current && !reduced()) gsap.to(pill, { ...to, duration: 0.45, ease: 'back.out(1.5)', overwrite: true }); else gsap.set(pill, to);
     placed.current = true;
   };
-  useGSAP(() => move(true), { dependencies: [route, conCalendario] });
+  useGSAP(() => move(true), { dependencies: [route] });
   useEffect(() => { const el = box.current; if (!el || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(() => move(false)); ro.observe(el); return () => ro.disconnect(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <nav ref={box} data-seg className="relative flex min-w-0 items-center overflow-x-auto rounded-[14px] bg-white p-1 ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)] [scrollbar-width:none]">
       <span data-pill className="pointer-events-none invisible absolute bottom-1 left-1 top-1 w-0 rounded-[10px] shadow-[0_6px_16px_rgba(13,91,131,.28)]" />
-      {MENU.filter(m => ROUTES_ON.includes(m.id) && (m.id !== 'calendario' || conCalendario || route === 'calendario')).map(m => { const on = route === m.id;
+      {MENU.filter(m => ROUTES_ON.includes(m.id)).map(m => { const on = route === m.id;
         return <button key={m.id} data-active={on} onClick={() => go(m.id)} title={`${m.label}\n${m.tip}`} aria-label={m.label} style={{ '--c': NAV_COLOR[m.id] ?? '#0D5B83' } as React.CSSProperties}
           className={`group relative z-[1] flex h-[38px] shrink-0 items-center gap-2 whitespace-nowrap rounded-[10px] px-[18px] text-[13.5px] font-extrabold transition-colors duration-200 max-xl:px-3 ${on ? 'text-white' : 'text-ink-600 hover:text-[var(--c)]'}`}>
           <span className={`transition-colors duration-200 [&>svg]:h-[17px] [&>svg]:w-[17px] ${on ? 'text-white' : 'text-[var(--c)]'}`}>{m.icon}</span>

@@ -10,7 +10,7 @@ import { receptionAt, receptionFits, receptionFor } from './reception';
 import { dockedOf, truckDrive, truckSim } from './sim';
 import { USER_PLAN } from './testPlan';
 import { factoryAccess, factoryOps } from './props';
-import { AXLE, propLevel, siteGeo, toWorld } from './yard';
+import { basicPlan, AXLE, propLevel, siteGeo, toWorld } from './yard';
 import { simTrucks } from './dispatch';
 import { zonePlan, zoneSpots } from './zoneops';
 
@@ -46,7 +46,7 @@ describe('manejo creíble', () => {
       if (hit({ ...body(F), b: 1.9 }, T)) bad.add(`autoelevador/camión t=${t.toFixed(0)} (${F.x.toFixed(1)},${F.z.toFixed(1)})`); }
     if (bad.size) console.warn('MAL ' + [...bad].join('\nMAL ')); expect([...bad]).toEqual([]); forkOk('fábrica', m);
   });
-  for (const [name, plan] of [['plano por defecto', undefined], ['plano del usuario', USER_PLAN]] as const) {
+  for (const [name, plan] of [['plano básico', basicPlan(demoDataset('2026-12-04'))], ['plano del usuario', USER_PLAN]] as const) {
     const ds: Dataset = { ...demoDataset('2026-12-04'), ...(plan ? { plan } : {}) }, geo = siteGeo(ds);
     it(`camiones: ruedas, giro y frenado posibles (${name})`, () => {
       const bad: string[] = []; const L = 11.5, dt = 0.05; const M = { rueda: 0, giro: 0, lat: 0, acc: 0, patina: 0, v: 0 };

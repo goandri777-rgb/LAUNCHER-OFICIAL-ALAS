@@ -6,6 +6,7 @@
  *    y lo que no tiene la forma esperada se rechaza con un mensaje que dice qué y dónde.
  *  - Esto revisa la FORMA. Si el plano tiene sentido en el predio (superposiciones, portones) lo dice planIssues al
  *    cargarlo en el editor, igual que con un plano dibujado a mano. */
+import { CAM_SCOPES, type CamView, type CamViews } from '../scene/camView';
 import type { PlanCross, PlanLamp, PlanProp, PlanSite, PropKind, SitePlan } from '../domain/types';
 
 export const PLAN_FORMAT = 'waretrack-plano';
@@ -16,11 +17,27 @@ export const PLAN_MAX_BYTES = 512 * 1024;
 const PROP_KINDS: PropKind[] = ['corporativo', 'fabrica', 'muralla', 'pasto', 'tanque', 'bobinas', 'camiones'];
 const LIMIT = 100000; // medidas de escena: fuera de esto es un dato roto
 
-export type PlanRead = { ok: true; plan: SitePlan } | { ok: false; error: string };
+/** Además del plano: con qué vista de cámara y qué luz abre el mapa. */
+export type Light = 'auto' | 'dia' | 'atardecer' | 'noche';
+export interface PlanExtras { views: CamViews; light: Light }
+export type PlanRead = { ok: true; plan: SitePlan; extras?: PlanExtras } | { ok: false; error: string };
 
 /** Texto del archivo a descargar. */
-export function planToFile(plan: SitePlan, now = new Date()): string {
-  return JSON.stringify({ formato: PLAN_FORMAT, version: PLAN_VERSION, exportado: now.toISOString(), plano: plan }, null, 2);
+export function planToFile(plan: SitePlan, now = new Date(), extras?: PlanExtras): string {
+  return JSON.stringify({ formato: PLAN_FORMAT, version: PLAN_VERSION, exportado: now.toISOString(), plano: plan, ...(extras ? { vistas: extras.views, luz: extras.light } : {}) }, null, 2);
+}
+
+const LIGHTS: Light[] = ['auto', 'dia', 'atardecer', 'noche'];
+/** Una vista de cámara con números sanos, o null. */
+export function readView(v: unknown): CamView | null {
+  if (!isObj(v)) return null; const n = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x) && Math.abs(x) <= LIMIT; const v3 = (x: unknown): x is [number, number, number] => Array.isArray(x) && x.length === 3 && x.every(n);
+  if (!v3(v.t) || !v3(v.dir) || Math.hypot(...v.dir) < 1e-6 || v.dir[1] <= 0 || !n(v.zoom) || v.zoom <= 0 || !n(v.aw) || v.aw <= 0 || !n(v.ah) || v.ah <= 0) return null;
+  return { t: v.t, dir: v.dir, zoom: v.zoom, aw: v.aw, ah: v.ah, ...(n(v.fov) && v.fov >= 10 && v.fov <= 60 ? { fov: v.fov } : {}) };
+}
+/** Vistas y luz leídas de un archivo o del servidor: lo que no sirve se descarta (queda la vista de fábrica). */
+export function readExtras(views: unknown, light: unknown): PlanExtras {
+  const out: CamViews = {}; if (isObj(views)) for (const k of CAM_SCOPES) { const v = readView(views[k]); if (v) out[k] = v; }
+  return { views: out, light: LIGHTS.includes(light as Light) ? (light as Light) : 'auto' };
 }
 
 /** Nombre sugerido para el archivo: waretrack-plano-AAAA-MM-DD.json */
@@ -87,6 +104,7 @@ function readProp(v: unknown, i: number): PlanProp {
     x: num(v.x, `${w} · posición`), z: num(v.z, `${w} · posición`), w: num(v.w, `${w} · largo`, 0), d: num(v.d, `${w} · fondo`, 0),
     rot90: optBool(v.rot90, `${w} · girado`), flip: optBool(v.flip, `${w} · dado vuelta`),
     finish: v.finish === undefined ? undefined : oneOf(v.finish, ['gris'] as const, `${w} · terminación`),
+    gateW: optNum(v.gateW, `${w} · ancho del portón`), gateDx: optNum(v.gateDx, `${w} · posición del portón`), gateH: optNum(v.gateH, `${w} · alto del portón`),
     level: optNum(v.level, `${w} · altura`),
   });
 }
@@ -103,9 +121,11 @@ export function planFromFile(text: string, warehouses: { id: string; name: strin
   let raw: unknown;
   try { raw = JSON.parse(text); } catch { return { ok: false, error: 'El archivo no es un JSON válido. Elegí un archivo exportado desde «Exportar plano».' }; }
   try {
+    let extras: PlanExtras | undefined;
     if (isObj(raw) && 'formato' in raw) {
       if (raw.formato !== PLAN_FORMAT) throw new Bad('El archivo no es un plano de Waretrack.');
       if (typeof raw.version !== 'number' || raw.version > PLAN_VERSION) throw new Bad('El plano es de una versión más nueva de Waretrack: actualizá esta página y probá de nuevo.');
+      if ('vistas' in raw || 'luz' in raw) extras = readExtras(raw.vistas, raw.luz);
       raw = raw.plano;
     }
     if (!isObj(raw)) throw new Bad('El archivo no tiene un plano adentro.');
@@ -128,7 +148,7 @@ export function planFromFile(text: string, warehouses: { id: string; name: strin
     const plan: SitePlan = { road: clean({ from, to, lanes }), cross, sites };
     if (raw.props !== undefined) plan.props = arr(raw.props, 'Elementos del predio', 200).map(readProp);
     if (raw.lamps !== undefined) plan.lamps = arr(raw.lamps, 'Faroles', 300).map(readLamp);
-    return { ok: true, plan };
+    return extras ? { ok: true, plan, extras } : { ok: true, plan };
   } catch (e) {
     if (e instanceof Bad) return { ok: false, error: e.message };
     throw e;
