@@ -66,6 +66,11 @@ body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antial
 .wt-sello { rotate: -12deg; opacity: .9; animation: wt-sello .45s cubic-bezier(.2,1.3,.4,1) both; animation-delay: calc(var(--d, 0ms) * .6); }
 @keyframes wt-sello { from { opacity: 0; scale: 1.8; } }
 @media (prefers-reduced-motion: reduce) { .wt-week > [data-col], .wt-cards > *, .wt-swap, .wt-sello { animation: none; } }
+/* filas que se desplazan de costado (tira del mes, sectores, estados; 28 dic 2026): si hay más a un lado, ese borde se
+   desvanece (data-fl / data-fr los pone useCarril en TareasPanel) para que se note que sigue */
+.wt-fade { --fl: 0px; --fr: 0px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent); mask-image: linear-gradient(90deg, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent); }
+.wt-fade[data-fl] { --fl: 28px; }
+.wt-fade[data-fr] { --fr: 28px; }
 /* almacén no habilitado para el usuario: cartel en gris con candado; no sube con el mouse */
 .wt-tag-locked .wt-tag-ico, .wt-tag-locked.wt-tag-on:hover .wt-tag-ico, .wt-tag-locked.wt-tag-hot .wt-tag-ico { background: #8A99A8; }
 .wt-tag-locked.wt-tag-on:hover .wt-tag-card, .wt-tag-locked.wt-tag-hot .wt-tag-card { translate: none; }

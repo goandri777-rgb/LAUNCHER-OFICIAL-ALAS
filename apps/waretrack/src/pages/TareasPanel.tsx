@@ -32,6 +32,10 @@ const DIA = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const POLL_MS = 30000;
 const AZUL = 'bg-gradient-to-r from-[#1A86C8] to-brand-600';
+/* ancho máximo del contenido (2048 px): en 2560 y 4K queda centrado en vez de estirarse de punta a punta */
+const GUTTER = 'px-[max(1rem,calc((100%_-_2048px)/2))] max-sm:px-3';
+const MARGEN = 'mx-[max(1rem,calc((100%_-_2048px)/2))] max-sm:mx-3';
+const RESUMEN = 'inline-flex items-center gap-1 max-sm:flex-col max-sm:justify-center max-sm:gap-0 max-sm:rounded-lg max-sm:bg-ink-50 max-sm:py-1 max-sm:leading-tight';
 
 const diaNombre = (iso: string) => fechaDe(iso).toLocaleDateString('es-PY', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
 const diaLargo = (iso: string) => { const s = diaNombre(iso); return s.charAt(0).toUpperCase() + s.slice(1); };
@@ -124,20 +128,24 @@ export function TareasPanel({ deposito, conSector, almacenes = [] }: {
   // las tareas vuelven a entrar en cascada con cada día y filtro (y no con cada lectura en segundo plano)
   const listKey = [dia, f.q, f.estado, f.responsable, f.sector, cargando].join('|');
   const lista = useAcomodo(listKey, delDia.map(t => t.id).join());
-  const icono = 'grid h-9 w-9 place-items-center rounded-[10px] text-brand-700 transition hover:bg-brand-50 active:scale-95';
+  const icono = 'grid h-9 w-9 place-items-center rounded-[10px] text-brand-700 transition hover:bg-brand-50 active:scale-95 max-md:h-10 max-md:w-10';
 
-  return <div className="flex min-h-0 flex-1 flex-col bg-[#F6F9FC]">
+  /* Todas las resoluciones (28 dic 2026, pedido del usuario): en celular y en ventanas muy bajas se desplaza el panel
+     entero (no una lista chiquita adentro); en pantallas muy anchas el contenido no pasa de ANCHO y queda centrado;
+     en alturas cortas (1366×768, 1280×720) los márgenes se achican para que entren más tareas. */
+  return <div className="flex min-h-0 flex-1 flex-col overflow-x-hidden bg-[#F6F9FC] max-md:overflow-y-auto max-md:overscroll-contain [@media(max-height:620px)]:overflow-y-auto [@media(max-height:620px)]:overscroll-contain">
     {/* el mes, en una sola fila */}
-    <div data-in className="border-b border-ink-100 bg-white px-4 pb-3 pt-3">
-      <div className="mb-2 flex flex-wrap items-center gap-x-1 gap-y-2">
+    <div data-in className={`shrink-0 border-b border-ink-100 bg-white pb-3 pt-3 [@media(max-height:800px)]:pb-2 [@media(max-height:800px)]:pt-2 ${GUTTER}`}>
+      <div className="mb-2 flex flex-wrap items-center gap-x-1 gap-y-2 max-sm:mb-2.5">
         <button onClick={() => irMes(-1)} aria-label="Mes anterior" title="Mes anterior" className={icono}><ChevronLeft size={19} /></button>
-        <h3 className="min-w-[168px] text-center text-[19px] font-light tracking-tight text-brand-700" aria-live="polite">{MESES[+mes.slice(5) - 1]} <span className="text-brand-700/60">{mes.slice(0, 4)}</span></h3>
+        <h3 className="min-w-[168px] text-center text-[19px] font-light tracking-tight text-brand-700 max-sm:min-w-[132px] max-sm:text-[17px]" aria-live="polite">{MESES[+mes.slice(5) - 1]} <span className="text-brand-700/60">{mes.slice(0, 4)}</span></h3>
         <button onClick={() => irMes(1)} aria-label="Mes siguiente" title="Mes siguiente" className={icono}><ChevronRight size={19} /></button>
-        <button onClick={() => elegir(hoy)} disabled={dia === hoy} className="ml-1 h-9 rounded-[10px] px-3.5 text-[12.5px] font-bold text-brand-700 ring-1 ring-ink-200 transition hover:ring-brand-300 active:scale-95 disabled:opacity-40">Hoy</button>
-        {res?.origen === 'demo' && <span className="ml-2 rounded-full bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-800 ring-1 ring-amber-200" title="Sin el launcher no se leen las tareas reales: estas son inventadas y los cambios no se guardan.">Tareas de demostración</span>}
-        <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-ink-500">
-          {!cargando && <><span><b className="text-[13px] text-brand-800">{n0(vis.length)}</b> en el mes</span>
-            {ESTADOS.map(e => <span key={e} className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full" style={{ background: EST[e].dot }} />{n0(vis.filter(t => t.estado === e).length)} {EN_LISTA[e].toLowerCase()}</span>)}</>}
+        <button onClick={() => elegir(hoy)} disabled={dia === hoy} className="ml-1 h-9 rounded-[10px] px-3.5 text-[12.5px] font-bold text-brand-700 ring-1 ring-ink-200 transition hover:ring-brand-300 active:scale-95 disabled:opacity-40 max-md:h-10">Hoy</button>
+        {res?.origen === 'demo' && <span className="ml-2 whitespace-nowrap rounded-full bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-800 ring-1 ring-amber-200 max-sm:ml-auto max-sm:px-2.5" title="Sin el launcher no se leen las tareas reales: estas son inventadas y los cambios no se guardan."><span className="sm:hidden">Demo</span><span className="max-sm:hidden">Tareas de demostración</span></span>}
+        {/* resumen del mes: en una línea a la derecha; en celular, cuatro cifras parejas debajo del mes */}
+        <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-ink-500 max-sm:ml-0 max-sm:grid max-sm:basis-full max-sm:grid-cols-4 max-sm:gap-1 max-sm:text-[11px]">
+          {!cargando && <><span className={RESUMEN}><b className="text-[13px] text-brand-800">{n0(vis.length)}</b> en el mes</span>
+            {ESTADOS.map(e => <span key={e} className={RESUMEN}><span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full" style={{ background: EST[e].dot }} /><span className="max-sm:text-[13px] max-sm:font-bold max-sm:text-brand-800">{n0(vis.filter(t => t.estado === e).length)}</span></span> {EN_LISTA[e].toLowerCase()}</span>)}</>}
         </div>
       </div>
       <TiraMes dias={dias} dia={dia} hoy={hoy} dir={dirMes} porDia={porDia} cargando={cargando} onDia={elegir} />
@@ -145,33 +153,34 @@ export function TareasPanel({ deposito, conSector, almacenes = [] }: {
 
     {conSector && <Sectores items={sectores} v={f.sector} set={v => set('sector', v)} />}
 
-    {res?.sinPermiso && <div role="alert" className="mx-4 mt-3 rounded-xl bg-amber-50 px-3 py-2 text-[12px] font-semibold text-amber-800 ring-1 ring-amber-200">No tenés habilitado el Calendario de tareas. Si lo necesitás, pedile al administrador que te lo habilite.</div>}
-    {res?.error && <div role="alert" className="mx-4 mt-3 rounded-xl bg-red-50 px-3 py-2 text-[12px] font-semibold text-red-700 ring-1 ring-red-200">{res.error} Las tareas pueden estar; probá de nuevo en un momento.</div>}
+    {res?.sinPermiso && <div role="alert" className={`${MARGEN} mt-3 rounded-xl bg-amber-50 px-3 py-2 text-[12px] font-semibold text-amber-800 ring-1 ring-amber-200`}>No tenés habilitado el Calendario de tareas. Si lo necesitás, pedile al administrador que te lo habilite.</div>}
+    {res?.error && <div role="alert" className={`${MARGEN} mt-3 rounded-xl bg-red-50 px-3 py-2 text-[12px] font-semibold text-red-700 ring-1 ring-red-200`}>{res.error} Las tareas pueden estar; probá de nuevo en un momento.</div>}
 
     {/* la lista del día elegido */}
-    <section data-in aria-label={diaLargo(dia)} className="m-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-ink-200 shadow-[0_10px_28px_-20px_rgba(13,91,131,.55)]">
-      <header className={`flex flex-wrap items-center gap-3 px-4 py-3 text-white ${AZUL}`}>
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/15 ring-1 ring-white/25"><ListChecks size={21} /></span>
+    <section data-in aria-label={diaLargo(dia)} className={`${MARGEN} my-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-ink-200 shadow-[0_10px_28px_-20px_rgba(13,91,131,.55)] max-md:flex-none max-sm:my-3 [@media(max-height:800px)]:my-3 [@media(max-height:620px)]:flex-none`}>
+      <header className={`flex items-center gap-3 px-4 py-3 text-white max-sm:px-3 [@media(max-height:800px)]:py-2.5 ${AZUL}`}>
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/15 ring-1 ring-white/25 max-sm:hidden [@media(max-height:800px)]:h-10 [@media(max-height:800px)]:w-10"><ListChecks size={21} /></span>
         <div key={dia} className="wt-swap min-w-0 flex-1" style={{ ['--sx' as string]: `${dir * 24}px` }}>
-          <h4 className="flex items-center gap-2 truncate text-[18px] font-extrabold leading-tight tracking-tight">{diaLargo(dia)}{dia === hoy && <span className="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-bold">Hoy</span>}</h4>
+          <h4 className="flex min-w-0 items-center gap-2 text-[18px] font-extrabold leading-tight tracking-tight max-sm:text-[16px]"><span className="truncate">{diaLargo(dia)}</span>{dia === hoy && <span className="shrink-0 rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-bold">Hoy</span>}</h4>
           <p className="truncate text-[12.5px] text-white/85">{cargando ? 'Leyendo tareas…' : `${cuantas(porEstado.ALL)} · ${lugar}`}</p>
         </div>
         <button onClick={() => setForm('nueva')} disabled={bloqueado} title={`Nueva tarea para el ${diaNombre(dia)}`}
-          className="inline-flex h-10 items-center gap-1.5 rounded-full bg-white px-4 text-[13px] font-extrabold text-brand-700 shadow-[0_8px_18px_-10px_rgba(0,0,0,.5)] transition hover:bg-brand-50 active:scale-95 disabled:opacity-60"><Plus size={17} strokeWidth={2.8} />Nueva tarea</button>
+          className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-white px-4 text-[13px] font-extrabold text-brand-700 shadow-[0_8px_18px_-10px_rgba(0,0,0,.5)] transition hover:bg-brand-50 active:scale-95 disabled:opacity-60 max-[479px]:h-11 max-[479px]:w-11 max-[479px]:px-0"><Plus size={17} strokeWidth={2.8} className="max-[479px]:h-5 max-[479px]:w-5" /><span className="max-[479px]:sr-only">Nueva tarea</span></button>
       </header>
-      <div className="flex flex-wrap items-center gap-2 border-b border-ink-100 px-4 py-3">
-        <label className="flex h-10 min-w-[260px] flex-1 items-center gap-2.5 rounded-xl bg-ink-50 px-3.5 ring-1 ring-ink-200 transition focus-within:bg-white focus-within:ring-2 focus-within:ring-brand-400">
+      {/* búsqueda arriba de los filtros cuando no entran en una fila; en celular cada cosa ocupa todo el ancho */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-ink-100 px-4 py-3 max-sm:px-3 [@media(max-height:800px)]:py-2.5">
+        <label className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-xl bg-ink-50 px-3.5 ring-1 ring-ink-200 transition focus-within:bg-white focus-within:ring-2 focus-within:ring-brand-400 max-lg:basis-full lg:min-w-[260px] max-md:h-11">
           <Search size={17} className="shrink-0 text-brand-600" />
-          <input value={f.q} onChange={e => set('q', e.target.value)} placeholder="Buscar tarea o responsable…" aria-label="Buscar tarea o responsable" className="w-full bg-transparent text-[13.5px] text-ink-900 outline-none placeholder:text-ink-400" />
-          {f.q && <button onClick={() => set('q', '')} aria-label="Borrar búsqueda" className="text-ink-400 hover:text-ink-700"><X size={15} /></button>}
+          <input value={f.q} onChange={e => set('q', e.target.value)} placeholder="Buscar tarea o responsable…" aria-label="Buscar tarea o responsable" className="w-full min-w-0 bg-transparent text-[13.5px] text-ink-900 outline-none placeholder:text-ink-400 max-md:text-[16px]" />
+          {f.q && <button onClick={() => set('q', '')} aria-label="Borrar búsqueda" className="-mr-2 grid h-9 w-9 shrink-0 place-items-center text-ink-400 hover:text-ink-700"><X size={15} /></button>}
         </label>
         <EstadoChips v={f.estado} n={porEstado} set={v => set('estado', v)} />
-        <Select label="Responsable" placeholder="Responsable" value={f.responsable} onChange={v => set('responsable', v)} width="w-[180px]" menuWidth="w-[260px]" align="right" tone="field"
+        <Select label="Responsable" placeholder="Responsable" value={f.responsable} onChange={v => set('responsable', v)} width="w-full sm:w-[180px]" menuWidth="w-[260px] max-w-[calc(100vw-2.5rem)]" align="right" tone="field" className="ml-auto max-sm:ml-0 max-sm:basis-full"
           options={[{ id: 'ALL', label: 'Todos los responsables' }, ...responsables.map(([r, n]) => ({ id: r, label: r, n }))]} />
       </div>
-      <div className="min-h-[200px] flex-1 overflow-y-auto overscroll-contain [scrollbar-width:thin]">
-        {cargando ? <div className="grid gap-3 p-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(430px, 100%), 1fr))' }}>{[0, 1, 2].map(k => <div key={k} className="h-[140px] animate-pulse rounded-2xl bg-ink-100/70" />)}</div>
-          : delDia.length ? <ol key={listKey} ref={lista} className="wt-cards grid gap-3 p-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(430px, 100%), 1fr))' }}>
+      <div className="min-h-[200px] flex-1 overflow-y-auto overscroll-contain [scrollbar-width:thin] max-md:flex-none max-md:overflow-visible [@media(max-height:620px)]:flex-none [@media(max-height:620px)]:overflow-visible">
+        {cargando ? <div className="grid gap-3 p-4 max-sm:p-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(430px, 100%), 1fr))' }}>{[0, 1, 2].map(k => <div key={k} className="h-[140px] animate-pulse rounded-2xl bg-ink-100/70" />)}</div>
+          : delDia.length ? <ol key={listKey} ref={lista} className="wt-cards grid gap-3 p-4 max-sm:p-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(430px, 100%), 1fr))' }}>
             {delDia.map((t, i) => <Fila key={t.id} t={t} i={i} sector={conSector} ocupado={cambiando === t.id} onAbrir={() => setForm(t)} onEstado={(e, fecha) => rapido(t, e, fecha)} />)}
             <li data-id="nueva" style={{ ['--d' as string]: `${Math.min(delDia.length, 10) * 40}ms` }}><button onClick={() => setForm('nueva')} disabled={bloqueado} title={`Nueva tarea para el ${diaNombre(dia)}`}
               className="group flex h-full min-h-[92px] w-full items-center justify-center gap-2.5 rounded-2xl border-[1.5px] border-dashed border-ink-300 text-[13px] font-bold text-ink-500 outline-none transition hover:border-brand-400 hover:bg-brand-50/60 hover:text-brand-700 focus-visible:ring-2 focus-visible:ring-brand-400 disabled:opacity-50">
@@ -191,26 +200,50 @@ export function TareasPanel({ deposito, conSector, almacenes = [] }: {
   </div>;
 }
 
-/** Todos los días del mes en una fila. Con el teclado: ← → cambian de día, Inicio y Fin van a las puntas. */
+/** Fila que se desplaza de costado (tira del mes, sectores, estados): el borde del lado donde hay más se desvanece,
+ *  la rueda del mouse la corre de costado (sin barra a la vista no habría cómo en una computadora) y el elegido
+ *  ([data-active=true]) queda centrado cada vez que cambia `activo`. Con movimiento reducido salta sin deslizar. */
+function useCarril<T extends HTMLElement>(activo: unknown) {
+  const ref = useRef<T>(null); const montado = useRef(false);
+  const centrar = useCallback((suave: boolean) => {
+    const c = ref.current, b = c?.querySelector<HTMLElement>('[data-active=true]'); if (!c || !b || c.scrollWidth <= c.clientWidth + 1) return;
+    const rc = c.getBoundingClientRect(), rb = b.getBoundingClientRect();
+    c.scrollTo({ left: c.scrollLeft + rb.left - rc.left - (c.clientWidth - rb.width) / 2, behavior: suave && !reduced() ? 'smooth' : 'auto' });
+  }, []);
+  useEffect(() => { centrar(montado.current); montado.current = true; }, [activo, centrar]);
+  useEffect(() => {
+    const c = ref.current; if (!c) return;
+    const bordes = () => { const max = c.scrollWidth - c.clientWidth; c.toggleAttribute('data-fl', c.scrollLeft > 2); c.toggleAttribute('data-fr', c.scrollLeft < max - 2); };
+    const rueda = (e: WheelEvent) => {
+      const max = c.scrollWidth - c.clientWidth; if (e.ctrlKey || max <= 1 || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      if ((e.deltaY < 0 && c.scrollLeft <= 0) || (e.deltaY > 0 && c.scrollLeft >= max - 1)) return; // en la punta: que siga la página
+      e.preventDefault(); c.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 16 : 1);
+    };
+    bordes(); c.addEventListener('scroll', bordes, { passive: true }); c.addEventListener('wheel', rueda, { passive: false });
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => { centrar(false); bordes(); });
+    ro?.observe(c); if (c.firstElementChild) ro?.observe(c.firstElementChild);
+    return () => { c.removeEventListener('scroll', bordes); c.removeEventListener('wheel', rueda); ro?.disconnect(); };
+  }, [centrar]);
+  return ref;
+}
+
+/** Todos los días del mes en una fila. Con el teclado: ← → cambian de día, Inicio y Fin van a las puntas.
+ *  Cada casilla tiene un mínimo (--celda: 44 px en celular para el dedo, 40 en tablet, 36 en computadora): si el mes no
+ *  entra, la fila se desplaza de costado (con imán en pantallas táctiles) y se centra sola en el día elegido. */
 function TiraMes({ dias, dia, hoy, dir, porDia, cargando, onDia }: { dias: string[]; dia: string; hoy: string; dir: number; porDia: Map<string, Tarea[]>; cargando: boolean; onDia: (d: string) => void }) {
-  const pill = useSlidePill(dia); const box = useRef<HTMLDivElement>(null);
-  // en pantallas angostas la fila se desplaza sola hasta el día elegido
-  const centrar = (behavior: ScrollBehavior) => { const c = box.current, b = c?.querySelector<HTMLElement>('[data-active=true]'); if (!c || !b || c.scrollWidth <= c.clientWidth + 1) return;
-    c.scrollTo({ left: b.offsetLeft - (c.clientWidth - b.offsetWidth) / 2, behavior }); };
-  useEffect(() => centrar('smooth'), [dia]);
-  useEffect(() => { const c = box.current; if (!c || typeof ResizeObserver === 'undefined') return; const ro = new ResizeObserver(() => centrar('auto')); ro.observe(c); return () => ro.disconnect(); }, []);
+  const pill = useSlidePill(dia); const box = useCarril<HTMLDivElement>(dia);
   const tecla = (e: React.KeyboardEvent) => { const i = dias.indexOf(dia); const j = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? dias.length - 1 : -1;
-    if (j < 0 || j >= dias.length) return; e.preventDefault(); onDia(dias[j]); requestAnimationFrame(() => box.current?.querySelector<HTMLElement>('[data-active=true]')?.focus()); };
-  const cols = { gridTemplateColumns: `repeat(${dias.length}, minmax(0, 1fr))` };
-  return <div ref={box} className="overflow-x-auto pb-1 [scrollbar-width:none]">
-    <div className="min-w-[1320px] px-0.5">
-      <div aria-hidden className="grid gap-1 pb-1.5" style={cols}>{dias.map(d => { const w = fechaDe(d).getDay(); return <span key={d} className={`text-center text-[11px] font-bold ${d === dia ? 'text-brand-700' : w === 0 ? 'text-ink-300' : 'text-ink-400'}`}>{DIA[w]}</span>; })}</div>
-      <div ref={pill as React.RefObject<HTMLDivElement>} onKeyDown={tecla} role="group" aria-label="Días del mes" className="wt-week relative grid gap-1" style={{ ...cols, ['--dx' as string]: `${dir * 40}px` }}>
+    if (j < 0 || j >= dias.length) return; e.preventDefault(); onDia(dias[j]); requestAnimationFrame(() => box.current?.querySelector<HTMLElement>('[data-active=true]')?.focus({ preventScroll: true })); };
+  const cols = { gridTemplateColumns: `repeat(${dias.length}, minmax(var(--celda), 1fr))` };
+  return <div ref={box} className="wt-fade -mx-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [@media(pointer:coarse)]:snap-x">
+    <div className="w-max min-w-full px-0.5 [--celda:44px] md:[--celda:40px] lg:[--celda:36px]">
+      <div aria-hidden className="grid gap-1 pb-1.5 max-md:gap-1.5" style={cols}>{dias.map(d => { const w = fechaDe(d).getDay(); return <span key={d} className={`text-center text-[11px] font-bold ${d === dia ? 'text-brand-700' : w === 0 ? 'text-ink-300' : 'text-ink-400'}`}>{DIA[w]}</span>; })}</div>
+      <div ref={pill as React.RefObject<HTMLDivElement>} onKeyDown={tecla} role="group" aria-label="Días del mes" className="wt-week relative grid gap-1 max-md:gap-1.5" style={{ ...cols, ['--dx' as string]: `${dir * 40}px` }}>
         <span data-pill className={`pointer-events-none invisible absolute left-0 top-0 rounded-[11px] shadow-[0_10px_18px_-9px_rgba(13,91,131,.9)] ${AZUL}`} />
         {dias.map((d, i) => { const fd = fechaDe(d), w = fd.getDay(), on = d === dia, l = porDia.get(d) ?? [];
           return <button key={d} data-col data-active={on} tabIndex={on ? 0 : -1} aria-pressed={on} onClick={() => onDia(d)} style={{ ['--d' as string]: `${i * 8}ms` }}
             aria-label={`${diaNombre(d)}, ${cuantas(l.length)}`} title={`${diaLargo(d)}${d === hoy ? ' · hoy' : ''}\n${l.length ? ESTADOS.map(e => [e, l.filter(t => t.estado === e).length] as const).filter(x => x[1]).map(([e, n]) => `${n} ${n === 1 && e !== 'En curso' ? (e === 'Hecho' ? 'hecha' : 'pendiente') : EN_LISTA[e].toLowerCase()}`).join(' · ') : 'Sin tareas'}`}
-            className={`relative aspect-square min-w-0 rounded-[11px] outline-none ring-inset transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-brand-400 ${on ? 'text-white' : `${w === 0 || w === 6 ? 'bg-ink-50' : 'bg-white'} ${w === 0 ? 'text-ink-400' : 'text-ink-800'} hover:bg-brand-50 ${d === hoy ? 'ring-2 ring-brand-400' : 'ring-1 ring-ink-200 hover:ring-brand-300'}`}`}>
+            className={`relative aspect-square min-w-0 rounded-[11px] outline-none ring-inset transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-brand-400 [@media(pointer:coarse)]:snap-center ${on ? 'text-white' : `${w === 0 || w === 6 ? 'bg-ink-50' : 'bg-white'} ${w === 0 ? 'text-ink-400' : 'text-ink-800'} hover:bg-brand-50 ${d === hoy ? 'ring-2 ring-brand-400' : 'ring-1 ring-ink-200 hover:ring-brand-300'}`}`}>
             <span className={`absolute left-[14%] top-[13%] text-[17px] leading-none max-[1500px]:text-[15px] tabular-nums tracking-tight ${on || d === hoy ? 'font-bold' : 'font-normal'} ${d === hoy && !on ? 'text-brand-700' : ''}`}>{fd.getDate()}</span>
             {!cargando && l.length > 0 && <>
               <span className={`absolute bottom-[24%] right-[14%] text-[11px] font-extrabold leading-none max-[1500px]:text-[10px] tabular-nums ${on ? 'text-white/90' : 'text-brand-600'}`}>{l.length}</span>
@@ -222,15 +255,16 @@ function TiraMes({ dias, dia, hoy, dir, porDia, cargando, onDia }: { dias: strin
   </div>;
 }
 
-/** Sectores de Fábrica: ícono, nombre y cantidad del mes, separados por una línea fina. */
+/** Sectores de Fábrica: ícono, nombre y cantidad del mes, separados por una línea fina. Si no entran, se desplazan de
+ *  costado (bordes desvanecidos) y el elegido queda a la vista. */
 function Sectores({ items, v, set }: { items: { id: string; label: string; icon: LucideIcon; n: number }[]; v: string; set: (v: string) => void }) {
-  const ref = useSlidePill(`${v}|${items.length}`);
-  return <nav data-in aria-label="Sector de Fábrica" className="-mb-3 flex overflow-x-auto px-4 pb-4 pt-3 [scrollbar-width:none]">
-    <div ref={ref as React.RefObject<HTMLDivElement>} className="relative mx-auto flex items-center rounded-full bg-white p-1 ring-1 ring-ink-200 shadow-[0_6px_18px_-12px_rgba(13,91,131,.5)]">
+  const ref = useSlidePill(`${v}|${items.length}`); const carril = useCarril<HTMLElement>(v);
+  return <nav ref={carril} data-in aria-label="Sector de Fábrica" className={`wt-fade -mb-3 flex shrink-0 overflow-x-auto pb-4 pt-3 [scrollbar-width:none] [@media(max-height:800px)]:pb-3 [@media(max-height:800px)]:pt-2 [@media(pointer:coarse)]:snap-x ${GUTTER}`}>
+    <div ref={ref as React.RefObject<HTMLDivElement>} className="relative mx-auto flex shrink-0 items-center rounded-full bg-white p-1 ring-1 ring-ink-200 shadow-[0_6px_18px_-12px_rgba(13,91,131,.5)]">
       <span data-pill className={`pointer-events-none invisible absolute left-0 top-0 rounded-full shadow-[0_8px_18px_-8px_rgba(13,91,131,.8)] ${AZUL}`} />
       {items.map((x, i) => { const on = v === x.id, I = x.icon; const linea = i > 0 && !on && items[i - 1].id !== v;
         return <button key={x.id} data-active={on} aria-pressed={on} onClick={() => set(x.id)} title={`${x.label}\n${cuantas(x.n)} en el mes`}
-          className={`relative flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-[13px] font-bold transition-colors duration-200 ${on ? 'text-white' : 'text-ink-600 hover:text-brand-700'}`}>
+          className={`relative flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[13px] font-bold transition-colors duration-200 max-sm:px-3.5 [@media(pointer:coarse)]:snap-center ${on ? 'text-white' : 'text-ink-600 hover:text-brand-700'}`}>
           <i aria-hidden className={`absolute left-0 top-1/2 h-5 w-px -translate-y-1/2 bg-ink-200 transition-opacity ${linea ? '' : 'opacity-0'}`} />
           <I size={16} strokeWidth={2.2} />{x.label}
           <span className={`grid h-[21px] min-w-[21px] place-items-center rounded-full px-1.5 text-[11px] font-extrabold tabular-nums ${on ? 'bg-white/25 text-white' : 'bg-ink-100 text-ink-500'}`}>{n0(x.n)}</span>
@@ -239,15 +273,18 @@ function Sectores({ items, v, set }: { items: { id: string; label: string; icon:
   </nav>;
 }
 
+/** Estados con su cantidad. En celular ocupan todo el ancho (botones de 40 px); si no entran, se desplazan de costado. */
 function EstadoChips({ v, n, set }: { v: FiltrosTareas['estado']; n: Record<'ALL' | EstadoTarea, number>; set: (v: FiltrosTareas['estado']) => void }) {
-  const ref = useSlidePill(v);
-  return <div ref={ref as React.RefObject<HTMLDivElement>} role="group" aria-label="Estado" className="relative flex items-center gap-0.5 rounded-xl bg-ink-50 p-1 ring-1 ring-ink-200">
-    <span data-pill className={`pointer-events-none invisible absolute left-0 top-0 rounded-[9px] ${AZUL}`} />
-    {(['ALL', ...ESTADOS] as const).map(e => { const on = v === e;
-      return <button key={e} data-active={on} aria-pressed={on} onClick={() => set(on ? 'ALL' : e)} className={`relative flex h-8 items-center gap-2 rounded-[9px] px-3 text-[12.5px] font-bold transition-colors duration-200 ${on ? 'text-white' : 'text-ink-600 hover:text-brand-700'}`}>
-        {e !== 'ALL' && <i className={`h-2 w-2 rounded-full ${on ? 'ring-1 ring-white/70' : ''}`} style={{ background: EST[e].dot }} />}{e === 'ALL' ? 'Todas' : EN_LISTA[e]}
-        <span className={`text-[12px] font-extrabold tabular-nums ${on ? 'text-white/85' : 'text-ink-400'}`}>{n0(n[e])}</span>
-      </button>; })}
+  const ref = useSlidePill(v); const carril = useCarril<HTMLDivElement>(v);
+  return <div ref={carril} className="wt-fade min-w-0 overflow-x-auto rounded-xl [scrollbar-width:none] max-sm:basis-full">
+    <div ref={ref as React.RefObject<HTMLDivElement>} role="group" aria-label="Estado" className="relative flex w-max min-w-full items-center gap-0.5 rounded-xl bg-ink-50 p-1 ring-1 ring-inset ring-ink-200">
+      <span data-pill className={`pointer-events-none invisible absolute left-0 top-0 rounded-[9px] ${AZUL}`} />
+      {(['ALL', ...ESTADOS] as const).map(e => { const on = v === e;
+        return <button key={e} data-active={on} aria-pressed={on} onClick={() => set(on ? 'ALL' : e)} className={`relative flex h-8 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[9px] px-3 text-[12.5px] font-bold transition-colors duration-200 max-sm:h-10 max-sm:flex-1 max-sm:gap-1.5 max-sm:px-2.5 ${on ? 'text-white' : 'text-ink-600 hover:text-brand-700'}`}>
+          {e !== 'ALL' && <i className={`h-2 w-2 shrink-0 rounded-full ${on ? 'ring-1 ring-white/70' : ''}`} style={{ background: EST[e].dot }} />}{e === 'ALL' ? 'Todas' : EN_LISTA[e]}
+          <span className={`text-[12px] font-extrabold tabular-nums ${on ? 'text-white/85' : 'text-ink-400'}`}>{n0(n[e])}</span>
+        </button>; })}
+    </div>
   </div>;
 }
 
@@ -277,10 +314,10 @@ const Sello = () => <svg viewBox="0 0 64 64" role="img" aria-label="Hecha" fill=
  *  sello verde. Sin botones (pedido del usuario, 24 dic 2026): se toca la tarjeta y adentro se cambia el estado o se edita. */
 function Fila({ t, i, sector, ocupado, onAbrir, onEstado }: { t: Tarea; i: number; sector: boolean; ocupado: boolean; onAbrir: () => void; onEstado: (e: EstadoTarea, fecha?: string) => void }) {
   const E = EST[t.estado], Tipo = iconoTipo(t.titulo), hecha = t.estado === 'Hecho', curso = t.estado === 'En curso'; const resp = t.responsable?.trim() ?? ''; const SI = t.sector ? SECTOR_ICON[t.sector] : undefined;
-  const b = 'pointer-events-auto grid h-9 w-9 place-items-center rounded-xl ring-1 transition duration-150 hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 active:scale-90 disabled:opacity-50', manana = diaSiguiente(t.fecha);
+  const b = 'pointer-events-auto grid h-9 w-9 max-sm:h-10 max-sm:w-10 place-items-center rounded-xl ring-1 transition duration-150 hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 active:scale-90 disabled:opacity-50', manana = diaSiguiente(t.fecha);
   return <li data-id={t.id} data-hecha={hecha} className="relative" style={{ ['--d' as string]: `${Math.min(i, 10) * 40}ms` }}>
     <button onClick={onAbrir} title={`${t.titulo}\n${hecha ? 'Tocá para verla o cambiarle el estado' : 'Tocá para verla o editarla'}`}
-      className={`relative flex h-full w-full items-start gap-3.5 overflow-hidden rounded-2xl py-4 pl-5 pr-4 text-left outline-none ring-1 transition duration-200 hover:shadow-[0_16px_30px_-18px_rgba(13,59,85,.6)] focus-visible:ring-2 focus-visible:ring-brand-400 active:scale-[.99] ${curso ? 'bg-gradient-to-br from-blue-50 to-white ring-blue-200' : 'bg-white ring-ink-200 hover:ring-brand-300'}`}>
+      className={`relative flex h-full w-full items-start gap-3.5 overflow-hidden rounded-2xl py-4 pl-5 pr-4 text-left max-sm:gap-3 max-sm:pl-4 max-sm:pr-3 ${hecha ? '' : 'max-sm:pb-[64px]'} outline-none ring-1 transition duration-200 hover:shadow-[0_16px_30px_-18px_rgba(13,59,85,.6)] focus-visible:ring-2 focus-visible:ring-brand-400 active:scale-[.99] ${curso ? 'bg-gradient-to-br from-blue-50 to-white ring-blue-200' : 'bg-white ring-ink-200 hover:ring-brand-300'}`}>
       <span className="absolute inset-y-3 left-0 w-1 rounded-r-full" style={{ background: E.dot }} />
       <span className={`relative grid h-12 w-12 shrink-0 place-items-center rounded-xl ${hecha ? 'bg-ink-100 text-ink-500' : 'bg-gradient-to-br from-[#1A86C8] to-brand-600 text-white shadow-[0_8px_18px_-8px_rgba(20,120,184,.8)]'}`}><Tipo size={21} strokeWidth={2} />
         <span aria-label={`Tarea ${i + 1}`} className="absolute -left-1.5 -top-1.5 grid h-[21px] min-w-[21px] place-items-center rounded-full bg-white px-1 text-[11px] font-extrabold tabular-nums text-brand-700 shadow-[0_2px_6px_rgba(13,59,85,.25)] ring-1 ring-ink-200">{i + 1}</span></span>
@@ -291,7 +328,7 @@ function Fila({ t, i, sector, ocupado, onAbrir, onEstado }: { t: Tarea; i: numbe
           {t.hora && <span className="shrink-0 text-[11.5px] font-semibold tabular-nums text-ink-500">{t.hora}</span>}
         </span>
         <span className={`mt-1 line-clamp-2 min-h-[34px] whitespace-pre-line text-[12.5px] leading-snug ${t.descripcion ? (hecha ? 'text-ink-400' : 'text-ink-600') : 'text-ink-300'}`}>{t.descripcion ?? 'Sin descripción'}</span>
-        <span className={`mt-auto flex min-w-0 items-center gap-1.5 pt-2.5 text-[12px] ${hecha ? '' : 'pr-[126px]'}`}>
+        <span className={`mt-auto flex min-w-0 items-center gap-1.5 pt-2.5 text-[12px] max-sm:flex-wrap max-sm:gap-y-1 ${hecha ? '' : 'pr-[126px] max-sm:pr-0'}`}>
           {resp ? <><span className={`grid h-[23px] w-[23px] shrink-0 place-items-center rounded-full text-[9.5px] font-extrabold ${colorDe(resp)}`}>{iniciales(resp)}</span><span className="truncate font-semibold text-ink-700">{resp}</span></>
             : <><span className="grid h-[23px] w-[23px] shrink-0 place-items-center rounded-full border border-dashed border-ink-300 text-ink-400"><User size={12} /></span><span className="truncate text-ink-400">Sin responsable</span></>}
           {sector && t.sector && <span className="ml-1 inline-flex shrink-0 items-center gap-1 rounded-md bg-brand-50 px-1.5 py-0.5 text-[10.5px] font-bold text-brand-700">{SI && <SI size={12} strokeWidth={2.3} />}{t.sector}</span>}

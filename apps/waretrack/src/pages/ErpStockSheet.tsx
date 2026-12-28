@@ -102,17 +102,17 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy, tarea
 
   /** indicador de la franja: rótulo arriba, número grande (los separadores los pone la franja) */
   const kpi = (l: string, v: React.ReactNode, s?: React.ReactNode, tone = 'text-brand-800') => <div className="min-w-[140px] px-5 py-2.5 text-center max-sm:min-w-[116px] max-sm:px-3"><div className="text-[10px] font-bold uppercase tracking-[0.14em] text-brand-700/60">{l}</div><div className={`mt-0.5 text-[24px] font-light leading-tight tabular-nums tracking-tight ${tone}`}>{v}</div>{s && <div className="truncate text-[10.5px] text-ink-400">{s}</div>}</div>;
-  const ghost = 'flex h-9 items-center gap-1.5 rounded-[12px] px-3 text-[12.5px] font-bold text-brand-700 bg-white ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)] transition hover:text-brand-800 hover:ring-brand-300 active:scale-95 disabled:opacity-40';
+  const ghost = 'flex h-9 max-sm:h-10 items-center gap-1.5 rounded-[12px] px-3 text-[12.5px] font-bold text-brand-700 bg-white ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)] transition hover:text-brand-800 hover:ring-brand-300 active:scale-95 disabled:opacity-40';
   const cols = 4 + (other ? 1 : 0) + (showMinMax ? 1 : 0) + (hasRot ? 6 : 1);
 
   return <>
     <div ref={veil} onClick={onClose} className="absolute inset-0 z-30 bg-[radial-gradient(120%_90%_at_50%_45%,rgba(6,47,68,.14),rgba(6,47,68,.42))]" style={{ visibility: 'hidden' }} />
     <div ref={card} role="dialog" aria-modal="true" aria-label={other ? 'Stock de otros almacenes' : `${vista === 'tareas' ? 'Tareas' : 'Stock'} en ${name}`} className="absolute inset-0 z-40 flex flex-col overflow-hidden bg-white" style={{ visibility: 'hidden' }}>
       {/* cabecera blanca con la letra de la marca (pedido del usuario, 10 dic 2026): sin franja azul ni línea del archivo */}
-      <div className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-3 border-b border-ink-100 bg-gradient-to-b from-[#F6F9FC] to-white px-5 py-3.5 max-md:grid-cols-[auto_1fr_auto]">
+      <div className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-3 border-b border-ink-100 bg-gradient-to-b from-[#F6F9FC] to-white px-5 py-3.5 max-md:grid-cols-[auto_1fr_auto] max-sm:gap-2 max-sm:px-3 max-sm:py-2.5 [@media(max-height:800px)]:py-2.5">
         <div data-in className="justify-self-start"><button onClick={onMap} title="Volver al mapa" className={`group ${ghost}`}><ArrowLeft size={16} className="transition group-hover:-translate-x-0.5" />Mapa</button></div>
-        {tareas ? <div data-in className="flex min-w-0 flex-col items-center gap-2">
-          <div className="max-w-full truncate text-[28px] font-light leading-tight tracking-[-0.01em] text-brand-700/85 max-sm:text-[20px]">{name}</div>
+        {tareas ? <div data-in className="flex min-w-0 flex-col items-center gap-2 max-sm:gap-1.5 md:[@media(max-height:800px)]:flex-row md:[@media(max-height:800px)]:gap-5">
+          <div className="max-w-full truncate text-[28px] font-light leading-tight tracking-[-0.01em] text-brand-700/85 max-sm:text-[20px] [@media(max-height:800px)]:text-[24px] max-sm:[@media(max-height:800px)]:text-[20px]">{name}</div>
           <VistaToggle v={vista} set={elegir} />
         </div> : <div data-in className="min-w-0 text-center">
           <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-brand-700/70">Stock{other ? ' · fuera del mapa' : ''}</div>
@@ -120,7 +120,7 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy, tarea
           {!snap && <div className="text-[11.5px] text-ink-400">{ready ? 'Sin planilla cargada' : 'Buscando la última planilla…'}</div>}
         </div>}
         <div data-in className="flex items-center gap-2 justify-self-end">
-          <button onClick={onClose} aria-label="Cerrar" title="Cerrar (Esc)" className="grid h-9 w-9 place-items-center rounded-[12px] text-ink-500 bg-white ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)] transition hover:text-brand-700 hover:ring-brand-300 active:scale-95"><X size={17} /></button>
+          <button onClick={onClose} aria-label="Cerrar" title="Cerrar (Esc)" className="grid h-9 w-9 max-sm:h-10 max-sm:w-10 place-items-center rounded-[12px] text-ink-500 bg-white ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)] transition hover:text-brand-700 hover:ring-brand-300 active:scale-95"><X size={17} /></button>
         </div>
       </div>
       {vista === 'tareas' && tareas ? <div key="tareas" className="wt-swap flex min-h-0 flex-1 flex-col" style={{ ['--sx' as string]: '-28px' }}><TareasPanel deposito={tareas} conSector={site === 'FAB'} almacenes={almacenes} /></div>
@@ -233,7 +233,7 @@ export function ErpStockSheet({ site, name, ctl, onClose, onMap, onLegacy, tarea
 function VistaToggle({ v, set }: { v: Vista; set: (v: Vista) => void }) {
   const ref = useSlidePill(v);
   const opt = (id: Vista, label: string, Icon: typeof Boxes) => <button role="tab" aria-selected={v === id} data-active={v === id} onClick={() => set(id)}
-    className={`relative flex h-8 items-center gap-1.5 rounded-[9px] px-3.5 text-[12.5px] font-extrabold transition-colors ${v === id ? 'text-white' : 'text-ink-600 hover:text-brand-700'}`}><Icon size={14} />{label}</button>;
+    className={`relative flex h-8 items-center gap-1.5 rounded-[9px] px-3.5 text-[12.5px] font-extrabold transition-colors max-sm:h-9 ${v === id ? 'text-white' : 'text-ink-600 hover:text-brand-700'}`}><Icon size={14} />{label}</button>;
   return <div ref={ref as React.RefObject<HTMLDivElement>} role="tablist" aria-label="Ver tareas o stock" className="relative flex items-center gap-0.5 rounded-[12px] bg-white p-1 ring-1 ring-ink-200 shadow-[0_1px_2px_rgba(19,36,55,.05),0_6px_18px_rgba(19,36,55,.06)]">
     <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-[9px] bg-brand-600 shadow-[0_6px_16px_rgba(13,91,131,.28)]" />
     {opt('tareas', 'Tareas', CalendarDays)}{opt('stock', 'Stock', Boxes)}
