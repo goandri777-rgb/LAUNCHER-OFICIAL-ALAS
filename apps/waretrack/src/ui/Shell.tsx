@@ -1,10 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { CalendarDays, ClipboardList, FileDown, LayoutGrid, Map as MapIcon, Settings, Warehouse, FileSpreadsheet, Truck } from 'lucide-react';
 import { ROUTES_ON, useStore, type Route } from '../data/store';
-import { useYardLog } from '../data/yardLog';
-import { visitStats } from '../domain/visits';
-import { liveTrucks } from '../scene/live';
-import { simNow } from '../scene/sim';
 import type { Scope } from '../domain/types';
 import { CLEAR, EASE, gsap, reduced, useGSAP } from './motion';
 import { afterBoot } from './boot';
@@ -73,19 +69,6 @@ function NavTabs() {
   );
 }
 
-/** Qué muestran los muelles del mapa: camiones registrados o la demostración. Siempre a la vista en el mapa. */
-function YardPill() {
-  const { live, visits } = useYardLog(); const route = useStore(s => s.route); const go = useStore(s => s.go);
-  const [, tick] = useState(0); useEffect(() => { if (!live) return; const id = setInterval(() => tick(k => k + 1), 3000); return () => clearInterval(id); }, [live]);
-  if (route !== 'mapa') return <div aria-hidden />;
-  const s = visitStats(visits, 0), going = live ? liveTrucks(visits.filter(v => v.left), simNow()).length : 0; const n = (k: number, one: string, many: string) => (k === 1 ? one : `${k} ${many}`);
-  const txt = !live ? 'Movimiento de demostración' : !s.muelle && !s.espera && !going ? 'Sin camiones en el patio' : [s.muelle ? `${s.muelle} en muelle` : '', s.espera ? n(s.espera, 'uno en espera', 'en espera') : '', going ? n(going, 'uno saliendo', 'saliendo') : ''].filter(Boolean).join(' · ');
-  const log = ROUTES_ON.includes('camiones'), Tag = log ? 'button' : 'span'; // sin la sección es solo un aviso
-  return <Tag onClick={log ? () => go('camiones') : undefined} title={live ? 'Registro de camiones\nEl mapa muestra los camiones que registraste' : 'Movimiento de demostración\nNo representa camiones reales ni toca el stock'} className={`flex h-9 items-center gap-2 justify-self-end rounded-xl bg-white/95 px-3 text-[12px] font-bold text-ink-700 ring-1 ring-ink-200 transition-colors max-lg:hidden ${log ? 'hover:text-brand-700' : 'cursor-default'}`}>
-    <i className={`h-2 w-2 rounded-full ${live ? 'bg-emerald-500' : 'bg-amber-500'}`} />{live && <span className="text-emerald-700">En vivo</span>}{txt}
-  </Tag>;
-}
-
 /** Cabecera (9 dic 2026; sin barra blanca de fondo, sin campana ni usuario desde el 10 dic): marca · secciones (al centro);
  *  (la fila 2 de indicadores se quitó el 10 dic 2026, pedido del usuario). Sin buscadores, período, categoría ni reloj (pedido: quitar lo innecesario).
  *  Flota sobre el mapa: solo las píldoras reciben clics. Sin el botón MODO DEMO / DATOS REALES (pedido del usuario,
@@ -104,7 +87,8 @@ export function Topbar() {
       <div data-row className="pointer-events-none grid h-[62px] grid-cols-[1fr_auto_1fr] items-center gap-2.5 px-2.5 max-sm:grid-cols-[auto_minmax(0,1fr)_auto] max-sm:gap-1.5 max-sm:px-1.5 [&>*]:pointer-events-auto">
         <Logo className="justify-self-start" />
         <NavTabs />
-        <YardPill />
+        {/* la píldora del patio ("Movimiento de demostración") se quitó a pedido del usuario (28 dic 2026) */}
+        <div aria-hidden />
       </div>
     </header>
   );

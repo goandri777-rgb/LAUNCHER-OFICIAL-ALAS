@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { AlertTriangle, Lock } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import { Count, gsap, reduced } from '../ui/motion';
 import type { CartelTareas, ResumenTareas } from '../data/tareasResumen';
 
@@ -25,12 +25,32 @@ export function resumenTxt(r: ResumenTareas): string {
   if (r.atrasadas) p.push(`${r.atrasadas} ${r.atrasadas === 1 ? 'atrasada' : 'atrasadas'}`);
   return p.join(', ');
 }
+/** Chips de estado del día (28 dic 2026, pedido del usuario: "con chips, no con íconos"). Entran suaves, de a uno. */
+const CHIP = {
+  red: 'bg-[#FEF2F2] text-[#B42318] ring-[#FBD5D1]',
+  green: 'bg-[#ECFDF5] text-[#05704F] ring-[#BCEBD6]',
+  neutral: 'bg-white text-ink-600 ring-[#DCE6EE]',
+} as const;
+const DOT = { red: '#EF4444', green: '#10B981', neutral: '#A8B6C3' } as const;
+const ENTRA = 'wt-row-in .5s cubic-bezier(.16,1,.3,1) both';
+function Chip({ tone, title, i = 0, children }: { tone: keyof typeof CHIP; title?: string; i?: number; children: ReactNode }) {
+  return <span title={title} className={`inline-flex h-[22px] items-center gap-[6px] rounded-full px-[9px] text-[11px] font-semibold tabular-nums ring-1 ring-inset ${CHIP[tone]}`}
+    style={reduced() ? undefined : { animation: ENTRA, animationDelay: `${0.35 + i * 0.07}s` }}>
+    <i aria-hidden className="h-[6px] w-[6px] rounded-full" style={{ background: DOT[tone] }} />{children}
+  </span>;
+}
 function TaskBody({ r }: { r: ResumenTareas }) {
   const W = r.hoy || 1;
-  return <span className="mt-2 flex flex-col gap-2 rounded-xl bg-[#F2F7FA] px-[11px] pb-2.5 pt-[9px] leading-none max-sm:hidden">
-    {r.hoy > 0 ? <>
+  const chips: ReactNode[] = [];
+  if (!r.hoy) chips.push(<Chip key="hoy" tone="neutral" i={chips.length}>Sin tareas hoy</Chip>);
+  if (r.atrasadas > 0) chips.push(<Chip key="atr" tone="red" i={chips.length} title="Tareas de días anteriores que todavía no se terminaron">
+    <Count v={r.atrasadas} fmt={int} />{r.atrasadas === 1 ? ' atrasada' : ' atrasadas'}</Chip>);
+  else chips.push(<Chip key="ok" tone="green" i={chips.length} title="No quedó nada pendiente de días anteriores">Al día</Chip>);
+  return <span className="mt-2 flex flex-col gap-2.5 rounded-xl bg-[#F2F7FA] px-[11px] pb-2.5 pt-[10px] leading-none max-sm:hidden">
+    {r.hoy > 0 && <>
       <span aria-hidden className="flex h-[5px] gap-[2px] overflow-hidden rounded-full bg-[#E1EAF0]">
-        {EST_ROWS.map(([k, , c]) => r[k] > 0 && <i key={k} className="h-full rounded-full transition-[flex-grow] duration-500 ease-out" style={{ flexGrow: r[k] / W, background: c }} />)}
+        {EST_ROWS.map(([k, , c], j) => r[k] > 0 && <i key={k} className="h-full origin-left rounded-full transition-[flex-grow] duration-500 ease-out"
+          style={{ flexGrow: r[k] / W, background: c, ...(reduced() ? null : { animation: 'wt-grow .7s cubic-bezier(.16,1,.3,1) both', animationDelay: `${0.2 + j * 0.08}s` }) }} />)}
       </span>
       <span className="flex justify-between gap-[18px]">
         {EST_ROWS.map(([k, label, c]) => <span key={k} className="flex flex-col gap-[5px]">
@@ -43,9 +63,8 @@ function TaskBody({ r }: { r: ResumenTareas }) {
         <span className="truncate font-medium text-ink-800">{prolijo(r.proxima.titulo)}</span>
         {r.proxima.hora && <span className="shrink-0 tabular-nums text-ink-500">· {r.proxima.hora}</span>}
       </span>}
-    </> : <span className="text-[11px] text-ink-500">{r.atrasadas ? 'Nada cargado para hoy' : 'Nada cargado para hoy · al día'}</span>}
-    {r.atrasadas > 0 && <span className="flex items-center gap-1.5 text-[11px] font-medium text-red-700"><AlertTriangle aria-hidden className="h-3 w-3" strokeWidth={2.2} />
-      {int(r.atrasadas)} {r.atrasadas === 1 ? 'atrasada' : 'atrasadas'} de días anteriores</span>}
+    </>}
+    <span className="flex flex-wrap items-center gap-1.5">{chips}</span>
   </span>;
 }
 

@@ -1,12 +1,13 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StockSheet, type SheetCtl } from './StockSheet';
 import { ErpStockSheet } from './ErpStockSheet';
 import { DEPOSITO_DE, almacenBloqueado, useTareasAcceso } from '../data/tareas';
+import { useCartelTareas, type CartelTareas } from '../data/tareasResumen';
 import { afterBoot } from '../ui/boot';
 import { TransferSheet } from './TransferSheet';
 import { ERP_SITES, erpCodes, erpRowsOf, erpSummary, siteOfCode, useErpStock, type ErpSite, type ErpView } from '../data/erpStock';
 import { ROTS, SUG_HORIZONS, transferSuggestions, type Rot } from '../data/rotation';
-import { Factory } from 'lucide-react';
+import { ChevronRight, Factory } from 'lucide-react';
 import { planOf, propName } from '../scene/yard';
 import { Box, Home, LayoutGrid, Minus, Plus, RotateCcw, RotateCw, Truck, Forklift as ForkliftIcon, ArrowRight, ArrowLeft, Check, MapPin, DoorOpen, User as UserIcon, Sun, Sunset, Moon, Clock3, Table2 } from 'lucide-react';
 import { backToShared, setHomeView, useCamViews, useHasShared, useHomeView, useOnShared, type HomeView } from '../scene/camView';
@@ -204,14 +205,19 @@ export function MapPage({ active = true, inView = true }: { active?: boolean; in
      la barra de botones se centra en el área libre entre ellas (antes, a 1280-1440 px quedaba corrida y encima de la columna
      izquierda) y el minimapa se ubica según dónde quedó la barra */
   const { colW, wide, vw } = useCols();
-  const padL = wide && railNat > 0 ? colW + 16 : 0, padR = wide ? colW + 28 : 0;
+  const padL0 = wide && railNat > 0 ? colW + 16 : 0, padR0 = wide ? colW + 28 : 0;
   const bar = useRef<HTMLDivElement>(null); const [barAt, setBarAt] = useState({ x: 0, top: 0 });
+  // la barra va centrada en la pantalla (pedido del usuario: "centrar bien abajo"); si la columna no deja lugar para el centro
+  // exacto, se corre lo justo para no taparla (lo más cerca posible del centro)
+  const [barW, setBarW] = useState(0); const mitad = barW / 2 + 8; let padL = padL0, padR = padR0;
+  if (barW > 0 && vw - padL0 - padR0 >= 2 * mitad) { const c = Math.min(Math.max(vw / 2, padL0 + mitad), vw - padR0 - mitad), r = Math.min(c - padL0, vw - padR0 - c); padL = Math.round(c - r); padR = Math.round(vw - c - r); }
   useEffect(() => { const el = bar.current, r = root.current; if (!el || !r || typeof ResizeObserver === 'undefined') return;
     const m = () => { const b = r.getBoundingClientRect(); let x = Infinity, t = Infinity; for (const c of el.children) { const q = c.getBoundingClientRect(); if (!q.width) continue; x = Math.min(x, q.left); t = Math.min(t, q.top); }
+      const fila = el.firstElementChild as HTMLElement | null; if (fila) { let w = 0, k = 0; for (const c of fila.children) { const q = (c as HTMLElement).offsetWidth; if (q) { w += q; k++; } } w += Math.max(0, k - 1) * 8; setBarW(o => (o === w ? o : w)); }
       if (x === Infinity) return; const n = { x: Math.round(x - b.left), top: Math.round(b.bottom - t) }; setBarAt(o => (o.x === n.x && o.top === n.top ? o : n)); };
     const ro = new ResizeObserver(m); ro.observe(el); for (const c of el.children) ro.observe(c); ro.observe(r); return () => ro.disconnect(); }, [interior, single]);
   /** minimapa: al pie del área libre; si choca con la barra, encima de ella; si el área libre es muy angosta, no se muestra */
-  const miniL = padL ? padL + 12 : 16, miniUp = miniL + MINI_W + 12 > barAt.x, miniOff = wide && vw - padL - padR < 560;
+  const miniL = padL0 ? padL0 + 12 : 16, miniUp = miniL + MINI_W + 12 > barAt.x, miniOff = wide && vw - padL0 - padR0 < 560;
 
   return (
     <div ref={root} className="relative h-full min-h-[640px] overflow-hidden">
@@ -482,6 +488,67 @@ function Spark({ pts }: { pts: number[] }) {
     <circle cx={lx} cy={ly} r={2.5} fill="#0D5B83" stroke="#fff" strokeWidth={1.5} /></svg>;
 }
 const shares = rotPcts;
+/** Sin la planilla STOCK (28 dic 2026, pedido del usuario: "cómo mejoramos"): en vez de un total de ejemplo, lo que sí es
+ *  real, las tareas de hoy de los tres almacenes (Calendario de tareas), con chips y el avance de cada uno; abajo, un botón
+ *  para cargar la planilla. Sin el Calendario de tareas queda el total de ejemplo, marcado. */
+const SITIO_NOMBRE: Record<ErpSite, string> = { CEN: 'Central', LSB: 'Luque-Sanber', FAB: 'Fábrica' };
+const ENTRA = (i: number) => ({ animation: 'wt-row-in .5s cubic-bezier(.16,1,.3,1) both', animationDelay: `${0.08 + i * 0.06}s` });
+function MiniChip({ tone, children, title }: { tone: 'red' | 'green' | 'neutral' | 'amber'; children: ReactNode; title?: string }) {
+  const c = { red: 'bg-[#FEF2F2] text-[#B42318] ring-[#FBD5D1]', green: 'bg-[#ECFDF5] text-[#05704F] ring-[#BCEBD6]', neutral: 'bg-white text-ink-600 ring-[#DCE6EE]', amber: 'bg-[#FFFBEB] text-[#B45309] ring-[#FCE3B0]' }[tone];
+  const d = { red: '#EF4444', green: '#10B981', neutral: '#A8B6C3', amber: '#F59E0B' }[tone];
+  return <span title={title} className={`inline-flex h-[22px] items-center gap-[6px] rounded-full px-[9px] text-[11px] font-semibold tabular-nums ring-1 ring-inset ${c}`}>
+    <i aria-hidden className="h-[6px] w-[6px] rounded-full" style={{ background: d }} />{children}</span>;
+}
+function SinPlanilla({ units }: { units: number }) {
+  const go = useStore(s => s.go);
+  const cen = useCartelTareas('CEN'), fab = useCartelTareas('FAB'), lsb = useCartelTareas('LSB');
+  const por: Record<ErpSite, CartelTareas | null> = { CEN: cen, FAB: fab, LSB: lsb };
+  const listos = PANEL_ORDER.every(s => por[s]?.r);
+  const cargar = <div className="mt-3 flex items-center justify-between gap-3 border-t border-ink-100 pt-3" style={reduced() ? undefined : ENTRA(5)}>
+    <span className="flex items-center gap-1.5 text-[11px] text-ink-500"><i aria-hidden className="h-[6px] w-[6px] rounded-full bg-amber-400" />Stock sin cargar</span>
+    <button type="button" onClick={() => go('stock')} className="inline-flex h-7 items-center gap-1 rounded-full bg-brand-700 px-3 text-[11px] font-semibold text-white shadow-[0_6px_14px_-8px_rgba(11,95,141,.9)] transition-colors hover:bg-brand-600">Cargar planilla<ChevronRight size={13} strokeWidth={2.4} /></button>
+  </div>;
+  if (!cen) return <div className="p-4"> {/* sin el Calendario de tareas: el total de ejemplo, marcado */}
+    <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-400">Almacenes ALAS</div>
+    <div className="mt-1 flex items-baseline gap-2"><span className="text-[34px] font-light leading-none tabular-nums tracking-tight text-brand-800"><Count v={units} fmt={n0} /></span><span className="text-[11px] text-ink-400">unidades de ejemplo</span><MiniChip tone="amber">Demo</MiniChip></div>
+    {cargar}
+  </div>;
+  const t = PANEL_ORDER.reduce((a, s) => { const r = por[s]?.r; if (r) { a.hoy += r.hoy; a.hechas += r.hechas; a.atr += r.atrasadas; } return a; }, { hoy: 0, hechas: 0, atr: 0 });
+  return <div className="p-4">
+    <div className="flex items-center justify-between gap-2">
+      <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-400">Almacenes ALAS · hoy</span>
+      {cen.demo && <MiniChip tone="amber" title="Tareas inventadas: Waretrack está abierto fuera del launcher">Demo</MiniChip>}
+    </div>
+    <div className="mt-1 flex items-baseline gap-2">
+      {listos ? <><span className="text-[34px] font-light leading-none tabular-nums tracking-tight text-brand-800"><Count v={t.hoy} fmt={n0} /></span><span className="text-[11px] text-ink-400">{t.hoy === 1 ? 'tarea' : 'tareas'} · {n0(t.hechas)} {t.hechas === 1 ? 'hecha' : 'hechas'}</span></>
+        : <span className="text-[13px] leading-[34px] text-ink-500">{cen.error ? 'No se pudieron leer las tareas' : 'Leyendo tareas…'}</span>}
+    </div>
+    {listos && <>
+      <div className="mt-2.5 flex flex-wrap gap-1.5" style={reduced() ? undefined : ENTRA(0)}>
+        {t.atr > 0 ? <MiniChip tone="red" title="Tareas de días anteriores que todavía no se terminaron"><Count v={t.atr} fmt={n0} />{t.atr === 1 ? ' atrasada' : ' atrasadas'}</MiniChip>
+          : <MiniChip tone="green" title="No quedó nada pendiente de días anteriores">Al día</MiniChip>}
+        {!t.hoy && <MiniChip tone="neutral">Sin tareas hoy</MiniChip>}
+      </div>
+      <div className="mt-3 flex flex-col gap-2">
+        {PANEL_ORDER.map((s, i) => { const r = por[s]!.r!; const p = r.hoy ? r.hechas / r.hoy : 0;
+          return <div key={s} className="rounded-xl bg-[#F4F8FB] px-3 py-2.5 ring-1 ring-inset ring-[#E6EEF4]" style={reduced() ? undefined : ENTRA(i + 1)}>
+            <div className="flex items-center justify-between gap-2 text-[12px]">
+              <span className="font-semibold text-ink-800">{SITIO_NOMBRE[s]}</span>
+              <span className="flex items-center gap-2">
+                {r.atrasadas > 0 && <span className="rounded-full bg-[#FEF2F2] px-1.5 text-[10.5px] font-semibold leading-[18px] text-[#B42318] ring-1 ring-inset ring-[#FBD5D1]" title="Atrasadas de días anteriores">{n0(r.atrasadas)} atr.</span>}
+                <span className="tabular-nums text-ink-500"><b className="font-semibold text-ink-900">{n0(r.hechas)}</b>/{n0(r.hoy)}</span>
+              </span>
+            </div>
+            <div aria-hidden className="mt-2 h-[4px] overflow-hidden rounded-full bg-[#E1EAF0]">
+              <div className="h-full origin-left rounded-full bg-[#10B981] transition-[width] duration-500 ease-out" style={{ width: `${Math.round(p * 100)}%`, ...(reduced() ? null : { animation: 'wt-grow .7s cubic-bezier(.16,1,.3,1) both', animationDelay: `${0.2 + i * 0.08}s` }) }} />
+            </div>
+          </div>; })}
+      </div>
+    </>}
+    {cargar}
+  </div>;
+}
+
 function OverviewPanel() {
   const ds = useStore(s => s.ds); const c1 = useWhCtx('CEN'), c2 = useWhCtx('LSB');
   const { erp, rotSnap, info } = useOverview();
@@ -492,11 +559,7 @@ function OverviewPanel() {
   const hist = useSalesHistory(rotSnap, info);
   const all = useMemo(() => { const by = Object.fromEntries(ROTS.map(k => [k, SITES.reduce((a, s) => a + (info[s].rs?.by[k] ?? 0), 0)])) as Record<Rot, number>; return shares(by); }, [info]);
 
-  if (!erp) return <div className="p-4">
-    <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-400">Almacenes ALAS</div>
-    <div className="mt-1 flex items-baseline gap-2"><span className="text-[34px] font-light leading-none tabular-nums tracking-tight text-brand-800"><Count v={demo.CEN + demo.LSB} fmt={n0} /></span><span className="text-[11px] text-ink-400">unidades</span><Pill tone="amber">DEMO</Pill></div>
-    <p className="mt-3 rounded-xl bg-brand-50/70 px-3 py-2.5 text-[11px] text-brand-800 ring-1 ring-brand-100">Datos de ejemplo. Cargá los Excel de la carpeta STOCK en la pestaña <b>Stock</b>.</p>
-  </div>;
+  if (!erp) return <SinPlanilla units={demo.CEN + demo.LSB} />;
 
   const cut = new Date(erp.loadedAt).toLocaleString('es-PY', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   /* Mismo lenguaje que Traslados sugeridos (12 dic 2026, pedido: "que combine con los otros paneles, sin tanto texto"):
