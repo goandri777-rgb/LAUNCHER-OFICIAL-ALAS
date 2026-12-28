@@ -756,7 +756,19 @@
   // Corre fn sin las animaciones de entrada (gsap.from): para refrescos de datos en la misma pantalla
   function sinEntrada(fn) {
     if (!window.gsap) { fn(); return; }
-    var f0 = gsap.from; gsap.from = function (t, v) { return gsap.set(t, { clearProps: (v && v.clearProps) || '' }); };
+    // En vez de gsap.set (que lee el estilo de cada elemento), se limpia directo lo que pedía
+    // clearProps; solo los elementos que GSAP ya conoce pasan por él, para no desarmar su caché.
+    var f0 = gsap.from; gsap.from = function (t, v) {
+      var cp = v && v.clearProps; if (!cp) return null;
+      var conocidos = [];
+      gsap.utils.toArray(t).forEach(function (el) {
+        if (!el || !el.style) return;
+        if (el._gsap) { conocidos.push(el); return; }
+        if (cp === 'all' || cp === true) el.style.cssText = '';
+        else String(cp).split(',').forEach(function (p) { el.style.removeProperty(p.trim().replace(/[A-Z]/g, function (m) { return '-' + m.toLowerCase(); })); });
+      });
+      return conocidos.length ? gsap.set(conocidos, { clearProps: cp }) : null;
+    };
     try { fn(); } finally { gsap.from = f0; }
   }
   // Fundido corto de la zona de contenido, ejecuta el cambio y vuelve a entrar

@@ -30,6 +30,8 @@
   <!-- Canónicos ALAS -->
   <!-- ALAS Motion Kit (shared/alas-vista.js): lo copia el empaquetado del launcher. Si falta, todo funciona igual. -->
   <script src="alas-vista.js"></script>
+  <!-- Las entradas en cascada de GSAP pasan al kit: una sola lectura de la página en vez de una por elemento. -->
+  <script>if (window.ALASVista && ALASVista.acelerarGsap && window.gsap) ALASVista.acelerarGsap(window.gsap);</script>
   <script src="alas-transition.js"></script>
   <script src="ui-protection.js" defer></script>
 </head>
