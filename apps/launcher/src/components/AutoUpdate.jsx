@@ -169,6 +169,9 @@ export default function AutoUpdate() {
 
   // En el login no se muestra aviso: se recarga sola.
   if (!updateReady || !profile) return null
+  // Mismo lenguaje que el saludo de la portada (LauncherHello): Sora, la última palabra en negrita y cada
+  // palabra sube desde atrás de su propia máscara, una detrás de otra (28 dic 2026, pedido del usuario).
+  const palabras = ['Nueva', 'versión', 'del', 'sistema', 'disponible']
   return (
     <div key="au-aviso" role="status" className="au-toast">
       {/* Esquinas curvas que unen la pestaña con el borde de arriba, y un hilo de luz abajo. */}
@@ -176,9 +179,15 @@ export default function AutoUpdate() {
       <span className="au-ear au-ear--r" aria-hidden="true" />
       <span className="au-line" aria-hidden="true" />
       <span className="au-dot" aria-hidden="true" />
-      <p className="au-title">Nueva versión disponible</p>
-      <button type="button" className="au-btn" onClick={() => window.location.reload()}>
-        <RefreshCw size={14} strokeWidth={2.7} /> Actualizar
+      <p className="au-title" aria-label="Nueva versión del sistema disponible">
+        {palabras.map((w, i) => (
+          <span key={w} className="au-w" aria-hidden="true">
+            <span className={i === palabras.length - 1 ? 'au-w-in au-w-b' : 'au-w-in'} style={{ '--i': i }}>{w}</span>
+          </span>
+        ))}
+      </p>
+      <button type="button" className="au-btn" aria-label="Actualizar" onClick={() => window.location.reload()}>
+        <RefreshCw size={14} strokeWidth={2.5} /><span className="au-btn-txt">Actualizar</span>
       </button>
     </div>
   )
