@@ -159,7 +159,8 @@
     var urls = [];
     for (var k = 0; k < list.length; k++) {
       var q = list[k]; if (!q) continue; var out = document.createElement('canvas'); out.width = w * q.r; out.height = h * q.r;
-      out.getContext('2d').drawImage(q.cv, l * q.r, t * q.r, w * q.r, h * q.r, 0, 0, w * q.r, h * q.r); urls.push([out.toDataURL('image/png'), q.r]);
+      // lienzo por CPU: convertirlo a imagen no espera a la placa de video (trababa ~50 ms la primera vez)
+      out.getContext('2d', { willReadFrequently: true }).drawImage(q.cv, l * q.r, t * q.r, w * q.r, h * q.r, 0, 0, w * q.r, h * q.r); urls.push([out.toDataURL('image/png'), q.r]);
     }
     var hs = ' ' + (X - l) + ' ' + (Y - t) + ',default', one = 'url("' + urls[0][0] + '")' + hs;
     var set = urls.map(function (u) { return 'url("' + u[0] + '") ' + u[1] + 'x'; }).join(',');
