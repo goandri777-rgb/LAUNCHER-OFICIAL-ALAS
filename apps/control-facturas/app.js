@@ -1699,6 +1699,9 @@
     ['dragenter', 'dragover'].forEach(function (t) { dz.addEventListener(t, function (e) { e.preventDefault(); dz.classList.add('over'); }); });
     ['dragleave', 'drop'].forEach(function (t) { dz.addEventListener(t, function (e) { e.preventDefault(); dz.classList.remove('over'); }); });
     dz.addEventListener('drop', function (e) { var f2 = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f2) onFile({ target: { files: [f2] } }); });
+    // Pantalla de carga abierta: el lector de Excel baja ahora, en reposo, para estar listo al elegir el archivo
+    var precargar = function () { cargarXLSX().catch(function () {}); };
+    if (window.requestIdleCallback) requestIdleCallback(precargar, { timeout: 1500 }); else setTimeout(precargar, 400);
     if (G) {
       gsap.from('#stage .tbd-toolbar', { opacity: 0, y: -8, duration: .35, ease: 'power2.out', clearProps: 'all' });
       gsap.from('.up-drop', { opacity: 0, y: 18, scale: .98, duration: .55, ease: 'power3.out', clearProps: 'transform,opacity' });
@@ -1788,10 +1791,26 @@
   }
 
   /* ── Carga del Excel (admin) ── */
+  /* El lector de Excel baja solo para subir la planilla (28 dic 2026): cargado siempre, trababa ~75 ms la apertura del módulo.
+     Se pide al entrar a "Actualizar datos", así está listo cuando se elige el archivo. */
+  var XLSX_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', xlsxP = null;
+  function cargarXLSX() {
+    if (typeof XLSX !== 'undefined') return Promise.resolve();
+    if (!xlsxP) xlsxP = new Promise(function (ok, mal) {
+      var s = document.createElement('script'); s.src = XLSX_URL; s.async = true;
+      s.onload = function () { if (typeof XLSX !== 'undefined') ok(); else { xlsxP = null; mal(); } };
+      s.onerror = function () { xlsxP = null; s.remove(); mal(); };
+      document.head.appendChild(s);
+    });
+    return xlsxP;
+  }
   function onFile(ev) {
     var f = ev.target.files[0]; if (!f) return;
-    if (typeof XLSX === 'undefined') { toast('No se pudo cargar el lector de Excel', true); return; }
     showUpload(); setProg(10, 'Leyendo archivo…');
+    cargarXLSX().then(function () { leerPlanilla(f); }, function () { failUpload('No se pudo cargar el lector de Excel. Revisá la conexión y probá de nuevo.'); });
+    if (ev.target && 'value' in ev.target) ev.target.value = '';
+  }
+  function leerPlanilla(f) {
     var r = new FileReader();
     r.onload = function (e) {
       setProg(28, 'Procesando planilla…');
@@ -1823,7 +1842,7 @@
       }, 80);
     };
     r.onerror = function () { failUpload('No se pudo leer el archivo'); };
-    r.readAsArrayBuffer(f); ev.target.value = '';
+    r.readAsArrayBuffer(f);
   }
 
   /* ── Cache local ── */
