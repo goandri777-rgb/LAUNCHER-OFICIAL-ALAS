@@ -186,16 +186,17 @@
   /**
    * Hace entrar `objetivos` desde `inicio` ({ opacity, x, y, scale, scaleX, scaleY, transformOrigin }) hasta como están en la página.
    * opts: { duration (s, 0.5), delay (s), stagger (s | { each | amount, from: 'end'|'center' }), ease (nombre GSAP), onComplete }
-   * Lo que está fuera de la pantalla no se anima (ya queda en su lugar). Devuelve { kill, then }.
+   * En listas largas (más de 12) lo que está fuera de la pantalla no se anima (ya queda en su lugar);
+   * con pocos elementos no se mide nada: medir obliga a calcular la página entera. Devuelve { kill, then }.
    */
   function cascada (objetivos, inicio, opts) {
     opts = opts || {}; inicio = inicio || {}
     var els = lista(objetivos), anims = []
     var listo = new Promise(function (res) {
       if (!els.length || !puede(els[0])) { res(); return }
-      // 1) leer todo junto: un solo cálculo de página
+      // 1) leer todo junto (un solo cálculo de página), y solo si la lista es larga
       var alto = global.innerHeight, ancho = global.innerWidth
-      var vis = els.map(function (el) {
+      var vis = els.length <= 12 ? els.map(function () { return true }) : els.map(function (el) {
         var r = el.getBoundingClientRect()
         return (r.width || r.height) && r.bottom > -40 && r.top < alto + 40 && r.right > -40 && r.left < ancho + 40
       })

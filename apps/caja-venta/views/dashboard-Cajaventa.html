@@ -597,6 +597,8 @@
   onerror="window.__chartJsFailed=true"></script>
 <!-- ALAS Motion Kit (shared/alas-vista.js): lo copia el empaquetado del launcher. Si falta, todo funciona igual sin animar. -->
 <script src="../alas-vista.js"></script>
+<!-- Las entradas en cascada de GSAP pasan al kit: una sola lectura de la página en vez de una por elemento. -->
+<script>if (window.ALASVista && ALASVista.acelerarGsap && window.gsap) ALASVista.acelerarGsap(window.gsap);</script>
 <script src="../js/alas-transition.js?v=20261211-1"></script>
 <script>
   // Sincrónico — corre antes del primer paint, oculta .layout sin flash

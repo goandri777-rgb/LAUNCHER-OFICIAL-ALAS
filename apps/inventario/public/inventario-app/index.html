@@ -119,6 +119,10 @@
 
   <!-- ── Datos + app (orden importa) ────────── -->
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <!-- ALAS Motion Kit (shared/alas-vista.js, lo copia el empaquetado del launcher): las entradas en
+       cascada de GSAP leen la página una sola vez. Si falta, todo sigue igual con GSAP. -->
+  <script src="../alas-vista.js"></script>
+  <script>if (window.ALASVista && ALASVista.acelerarGsap && window.gsap) ALASVista.acelerarGsap(window.gsap);</script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="supabase-config.js"></script>
   <script src="casos-ceco.js"></script>

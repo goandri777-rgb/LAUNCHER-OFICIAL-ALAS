@@ -1567,6 +1567,17 @@
   function entrance() {
     if (!G() || reduce()) return;
     var r = S.root;
+    var K = window.ALASVista && window.ALASVista.cascada ? window.ALASVista : null;
+    if (K) {
+      // Kit: sin leer el estilo de cada elemento (lo que trababa el cambio de pestaña).
+      var pan = r.querySelectorAll('.ci-body .ci-panel');
+      K.cascada(r.querySelector('.ci-head'), { opacity: 0, y: -8 }, { duration: .4, ease: 'power2.out' });
+      K.cascada(r.querySelectorAll('.ci-seg__btn'), { opacity: 0, y: -6 }, { duration: .35, stagger: .06, ease: 'power2.out', delay: .05 });
+      K.cascada(pan[0], { opacity: 0, x: -10 }, { duration: .45, ease: 'power3.out', delay: .08 });
+      K.cascada(pan[1], { opacity: 0, x: 10 }, { duration: .45, ease: 'power3.out', delay: .12 });
+      K.cascada(r.querySelector('.ci-btn-new'), { opacity: 0, scale: .8 }, { duration: .4, ease: 'back.out(2.5)', delay: .28 });
+      return;
+    }
     G().from(r.querySelector('.ci-head'), { opacity: 0, y: -8, duration: .4, ease: 'power2.out', clearProps: 'all' });
     G().from(r.querySelectorAll('.ci-seg__btn'), { opacity: 0, y: -6, duration: .35, stagger: .06, ease: 'power2.out', clearProps: 'all', delay: .05 });
     G().from(r.querySelectorAll('.ci-body .ci-panel')[0], { opacity: 0, x: -10, duration: .45, ease: 'power3.out', clearProps: 'all', delay: .08 });

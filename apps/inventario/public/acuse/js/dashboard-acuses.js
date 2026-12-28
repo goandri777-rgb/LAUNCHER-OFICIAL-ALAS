@@ -3434,10 +3434,15 @@
 
   function playViewEntrance(node) {
     if (!node) return;
-    node.classList.remove('view-enter');
-    void node.offsetWidth;
-    node.classList.add('view-enter');
-    window.setTimeout(() => node.classList.remove('view-enter'), 340);
+    // Sin offsetWidth: forzaba el cálculo de toda la página en cada cambio de vista.
+    // Si la clase ya estaba, se reinicia su animación; si no, ponerla ya la arranca.
+    if (node.classList.contains('view-enter') && node.getAnimations) {
+      node.getAnimations().forEach((a) => { if (a.animationName) { a.cancel(); a.play(); } });
+    } else {
+      node.classList.add('view-enter');
+    }
+    window.clearTimeout(node._viewEnterT);
+    node._viewEnterT = window.setTimeout(() => node.classList.remove('view-enter'), 340);
   }
 
   function resetPanelPages() {

@@ -322,8 +322,11 @@
       // Mostrar dashboard de inmediato (skeleton visible antes del primer API call)
       void showView('dashboard');
       // Entrada en cascada de las tarjetas KPI (solo primera carga)
-      if (window.gsap) {
-        const kpiCards = document.querySelectorAll('.kpi-card');
+      const kpiCards = document.querySelectorAll('.kpi-card');
+      if (kpiCards.length && window.ALASVista && ALASVista.cascada) {
+        // Kit: lee la página una vez y anima con WAAPI (no dispara la transición CSS de transform).
+        ALASVista.cascada(kpiCards, { opacity: 0, y: 16 }, { duration: 0.42, stagger: 0.05, ease: 'power3.out' });
+      } else if (window.gsap) {
         // transition:none mientras GSAP anima: la transición CSS de transform re-interpolaba cada cuadro.
         if (kpiCards.length) gsap.from(kpiCards, { opacity: 0, y: 16, duration: 0.42, stagger: 0.05, ease: 'power3.out',
           onStart() { kpiCards.forEach(c => { c.style.transition = 'none'; }); },
@@ -1068,7 +1071,11 @@
     if (from === target) return;
     if (kpiKey) {
       const card = document.querySelector(`.kpi-card[data-kpi="${kpiKey}"]`);
-      if (card) {
+      if (card && card.animate) {
+        // Pulso sin leer estilos: se suma a lo que ya tenga la tarjeta (hover incluido).
+        card.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.018)' }, { transform: 'scale(1)' }],
+          { duration: 260, easing: 'cubic-bezier(.33,1,.68,1)', composite: 'add' });
+      } else if (card) {
         card.style.transition = 'none';
         gsap.fromTo(card, { scale: 1 }, { scale: 1.018, duration: 0.13, ease: 'power2.out', yoyo: true, repeat: 1,
           onComplete() { gsap.set(card, { clearProps: 'transform' }); card.style.transition = ''; } });
@@ -1095,7 +1102,11 @@
     if (!panel) return;
     const shell = panel.querySelector('.content-panel');
     if (!shell) return;
-    if (full && window.gsap) {
+    if (full && window.ALASVista && ALASVista.cascada) {
+      shell.style.animation = 'none';
+      // El kit crea la animación en el acto: el primer cuadro ya sale en el estado inicial, sin flash.
+      ALASVista.cascada([shell], { opacity: 0, y: 12, scale: 0.996 }, { duration: 0.38, ease: 'power3.out' });
+    } else if (full && window.gsap) {
       shell.style.animation = 'none';
       // gsap.set aplica sincrónicamente (antes del siguiente paint) — evita el flash
       // que causaba fromTo porque este aplicaba el estado inicial en el siguiente rAF
@@ -1925,7 +1936,11 @@
 
     if (panel && !useSoft) {
       const _exitShell = panel.querySelector('.content-panel');
-      if (_exitShell && window.gsap) {
+      if (_exitShell && _exitShell.animate) {
+        // Salida corta con WAAPI: no lee el estilo; el panel se reemplaza enseguida.
+        await _exitShell.animate([{ opacity: 0, transform: 'translateY(-8px)' }],
+          { duration: 120, easing: 'cubic-bezier(.32,0,.67,0)', fill: 'forwards' }).finished.catch(() => {});
+      } else if (_exitShell && window.gsap) {
         await new Promise(r => gsap.to(_exitShell, { opacity: 0, y: -8, duration: 0.12, ease: 'power2.in', onComplete: r }));
       }
       panel.innerHTML = `<div class="content-panel">${renderPanelLoaderMarkup('Cargando datos reales...')}</div>`;
