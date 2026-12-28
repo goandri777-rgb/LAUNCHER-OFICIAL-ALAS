@@ -1,14 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { StockSheet, type SheetCtl } from './StockSheet';
 import { ErpStockSheet } from './ErpStockSheet';
 import { DEPOSITO_DE, almacenBloqueado, useTareasAcceso } from '../data/tareas';
-import { useCartelTareas, type CartelTareas } from '../data/tareasResumen';
 import { afterBoot } from '../ui/boot';
 import { TransferSheet } from './TransferSheet';
 import { ERP_SITES, erpCodes, erpRowsOf, erpSummary, siteOfCode, useErpStock, type ErpSite, type ErpView } from '../data/erpStock';
 import { ROTS, SUG_HORIZONS, transferSuggestions, type Rot } from '../data/rotation';
 import { Factory } from 'lucide-react';
-import { TaskStats, chipsDelDia } from '../scene/tag';
 import { planOf, propName } from '../scene/yard';
 import { Home, LayoutGrid, Minus, Plus, RotateCcw, RotateCw, Truck, Forklift as ForkliftIcon, ArrowRight, ArrowLeft, Check, MapPin, DoorOpen, User as UserIcon, Sun, Sunset, Moon, Clock3, Table2 } from 'lucide-react';
 import { backToShared, useCamViews, useHasShared, useHomeView, useOnShared } from '../scene/camView';
@@ -207,7 +205,10 @@ export function MapPage({ active = true, inView = true }: { active?: boolean; in
      la barra de botones se centra en el área libre entre ellas (antes, a 1280-1440 px quedaba corrida y encima de la columna
      izquierda) y el minimapa se ubica según dónde quedó la barra */
   const { colW, wide, vw } = useCols();
-  const padL0 = wide && railNat > 0 ? colW + 16 : 0, padR0 = wide ? colW + 28 : 0;
+  /* sin planilla de stock no hay panel derecho de resumen (28 dic 2026, pedido del usuario: "quitá del mapa 3D ese panel derecho");
+     el de una selección sigue. El mapa se encuadra con todo el ancho; la selección se abre encima, sin correr la cámara */
+  const conResumen = !!useErpStock(s => s.snap);
+  const padL0 = wide && railNat > 0 ? colW + 16 : 0, padR0 = wide && conResumen ? colW + 28 : 0;
   const bar = useRef<HTMLDivElement>(null); const [barAt, setBarAt] = useState({ x: 0, top: 0 });
   // la barra va centrada en la pantalla (pedido del usuario: "centrar bien abajo"); si la columna no deja lugar para el centro
   // exacto, se corre lo justo para no taparla (lo más cerca posible del centro)
@@ -223,7 +224,7 @@ export function MapPage({ active = true, inView = true }: { active?: boolean; in
 
   return (
     <div ref={root} className="relative h-full overflow-hidden">
-      {/* el mapa 3D en silencio (reglas del mapa: sin sonido); los botones de la interfaz sí hacen el tic ALAS */}<div className="absolute inset-0 isolate" data-sound="off"><WarehouseScene active={drawing} studio={st?.scene} ds={ds} scope={st ? st.scope : scope} intel={intel} interior={interior && !st} visible={visible} status={status} selected={st ? null : sel} onSelect={st ? noSelect : onSelect} cmd={cmd} highlight={highlight} panelRight={editing ? RIGHT_W + 28 : colW + 28} panelLeft={editing ? LEFT_W + 28 : railNat > 0 ? colW + 16 : 0} panelBottom={16} panelTop={90} panelSheet={sheetPanel ? sheetH + 12 : 0} /></div>
+      {/* el mapa 3D en silencio (reglas del mapa: sin sonido); los botones de la interfaz sí hacen el tic ALAS */}<div className="absolute inset-0 isolate" data-sound="off"><WarehouseScene active={drawing} studio={st?.scene} ds={ds} scope={st ? st.scope : scope} intel={intel} interior={interior && !st} visible={visible} status={status} selected={st ? null : sel} onSelect={st ? noSelect : onSelect} cmd={cmd} highlight={highlight} panelRight={editing ? RIGHT_W + 28 : conResumen ? colW + 28 : 0} panelLeft={editing ? LEFT_W + 28 : railNat > 0 ? colW + 16 : 0} panelBottom={16} panelTop={90} panelSheet={sheetPanel ? sheetH + 12 : 0} /></div>
       {/* capa de inteligencia */}
       <div ref={bar} data-oculto={hid} style={{ left: padL, right: padR }} className={`wt-ver pointer-events-none absolute bottom-5 bajo:bottom-3 flex flex-col-reverse items-center gap-2 px-2 ${sheetPanel ? 'max-xl:bottom-[calc(42%+20px)]' : ''} ${hid ? '[&_*]:!pointer-events-none' : '[&>*]:pointer-events-auto'}`}><div className="flex flex-wrap items-center justify-center gap-2"><SceneControls scope={scope} racks={interior} onRacks={single ? undefined : () => { set({ mapSel: null }); setInterior(v => !v); }} onCmd={k => setCmd(c => ({ n: c.n + 1, kind: k }))} /><NightControls /></div>
         {interior && !single && <RackLegend demo={ds.mode === 'demo'} />}
@@ -231,7 +232,7 @@ export function MapPage({ active = true, inView = true }: { active?: boolean; in
       <div data-oculto={hid} className={`wt-ver pointer-events-none absolute inset-0 ${hid ? '[&_*]:!pointer-events-none' : ''}`}><MiniMap ds={ds} left={miniL} bottom={miniUp ? barAt.top + 12 : 20} off={miniOff} /></div>
       {/* las dos columnas centradas a lo alto, del mismo ancho y alto, letra un escalón más chica (pedido del usuario, 11 dic 2026) */}
       <div data-oculto={hid} className="wt-ver pointer-events-none absolute bottom-4 left-4 top-[90px] flex flex-col justify-center max-xl:hidden" style={{ width: colW }}><div ref={rail} className={`max-h-full overflow-y-auto rounded-2xl wt-panel empty:hidden ${hid ? '' : 'pointer-events-auto'}`}><LeftRail onOpen={setTrf} minH={eqH} onNat={setRailNat} fill={sideNat} /></div></div>
-      <div data-oculto={hid} className={`wt-ver pointer-events-none absolute bottom-4 right-4 top-[90px] flex w-[var(--cw)] flex-col justify-center ${sheetPanel ? 'max-xl:inset-x-3 max-xl:bottom-3 max-xl:top-[58%] max-xl:w-auto max-xl:justify-end' : 'max-xl:hidden'}`} style={{ '--cw': colW + 'px' } as React.CSSProperties}>
+      <div data-oculto={hid} className={`wt-ver pointer-events-none absolute bottom-4 right-4 top-[90px] flex w-[var(--cw)] flex-col justify-center ${!sel && !conResumen ? 'hidden' : ''} ${sheetPanel ? 'max-xl:inset-x-3 max-xl:bottom-3 max-xl:top-[58%] max-xl:w-auto max-xl:justify-end' : 'max-xl:hidden'}`} style={{ '--cw': colW + 'px' } as React.CSSProperties}>
       <aside ref={side} aria-label={sel ? 'Detalle de la selección' : 'Resumen de almacenes'} onScroll={e => { scrolled.current = e.currentTarget.scrollTop > 0; }} style={{ minHeight: eqH || undefined }} className={`flex max-h-full flex-col overflow-y-auto rounded-2xl ${sel ? "" : "justify-center"} wt-panel ${hid ? '' : 'pointer-events-auto'}`}>
         <OpenStock.Provider value={openStock}><Enter k={panelKey} from="right">
           {sel ? <Inspector k={sel} onClose={() => set({ mapSel: null })} /> : <OverviewPanel />}
@@ -490,68 +491,15 @@ function Spark({ pts }: { pts: number[] }) {
     <circle cx={lx} cy={ly} r={2.5} fill="#0D5B83" stroke="#fff" strokeWidth={1.5} /></svg>;
 }
 const shares = rotPcts;
-/** Sin la planilla STOCK (28 dic 2026, pedido del usuario: "cómo mejoramos"): en vez de un total de ejemplo, lo que sí es
- *  real, las tareas de hoy de los tres almacenes (Calendario de tareas), con chips y el avance de cada uno; abajo, un botón
- *  para cargar la planilla. Sin el Calendario de tareas queda el total de ejemplo, marcado. */
-const SITIO_NOMBRE: Record<ErpSite, string> = { CEN: 'Central', LSB: 'Luque-Sanber', FAB: 'Fábrica' };
-const ENTRA = (i: number) => ({ animation: 'wt-row-in .5s cubic-bezier(.16,1,.3,1) both', animationDelay: `${0.08 + i * 0.06}s` });
-function MiniChip({ tone, children, title }: { tone: 'red' | 'green' | 'neutral' | 'amber'; children: ReactNode; title?: string }) {
-  const c = { red: 'bg-[#FEF2F2] text-[#B42318] ring-[#FBD5D1]', green: 'bg-[#ECFDF5] text-[#05704F] ring-[#BCEBD6]', neutral: 'bg-white text-ink-600 ring-[#DCE6EE]', amber: 'bg-[#FFFBEB] text-[#B45309] ring-[#FCE3B0]' }[tone];
-  const d = { red: '#EF4444', green: '#10B981', neutral: '#A8B6C3', amber: '#F59E0B' }[tone];
-  return <span title={title} className={`inline-flex h-[22px] shrink-0 items-center gap-[6px] whitespace-nowrap rounded-full px-[9px] text-caption font-semibold leading-none tabular-nums ring-1 ring-inset ${c}`}>
-    <i aria-hidden className="h-[6px] w-[6px] shrink-0 rounded-full" style={{ background: d }} /><span>{children}</span></span>;
-}
-/** Panel Almacenes ALAS sin planilla de stock (28 dic 2026, pedido del usuario: sin el aviso de planilla, chips como los
- *  del cartel y cada almacén con sus tareas completas: barra partida y hechas, en curso y pendientes). La planilla se carga en Stock. */
-function SinPlanilla({ units }: { units: number }) {
-  const cen = useCartelTareas('CEN'), fab = useCartelTareas('FAB'), lsb = useCartelTareas('LSB');
-  const por: Record<ErpSite, CartelTareas | null> = { CEN: cen, FAB: fab, LSB: lsb };
-  const listos = PANEL_ORDER.every(s => por[s]?.r);
-  if (!cen) return <div className="p-4"> {/* sin el Calendario de tareas: el total de ejemplo, marcado */}
-    <div className="text-caption font-bold uppercase tracking-[.04em] text-ink-400">Almacenes ALAS</div>
-    <div className="mt-1 flex items-baseline gap-2"><span className="text-[34px] font-light leading-none tabular-nums tracking-tight text-brand-800"><Count v={units} fmt={n0} /></span><span className="text-caption text-ink-400">unidades de ejemplo</span><MiniChip tone="amber">Demo</MiniChip></div>
-  </div>;
-  const t = PANEL_ORDER.reduce((a, s) => { const r = por[s]?.r; if (r) { a.hoy += r.hoy; a.hechas += r.hechas; a.atr += r.atrasadas; } return a; }, { hoy: 0, hechas: 0, atr: 0 });
-  return <div className="p-4">
-    <div className="flex items-center justify-between gap-2">
-      <span className="text-caption font-bold uppercase tracking-[.04em] text-ink-400">Almacenes ALAS · hoy</span>
-      {cen.demo && <MiniChip tone="amber" title="Tareas inventadas: Waretrack está abierto fuera del launcher">Demo</MiniChip>}
-    </div>
-    <div className="mt-1 flex items-baseline gap-2">
-      {listos ? <><span className="text-[34px] font-light leading-none tabular-nums tracking-tight text-brand-800"><Count v={t.hoy} fmt={n0} /></span><span className="text-caption text-ink-400">{t.hoy === 1 ? 'tarea' : 'tareas'} · {n0(t.hechas)} {t.hechas === 1 ? 'hecha' : 'hechas'}</span></>
-        : <span className="text-body leading-[34px] text-ink-500">{cen.error ? 'No se pudieron leer las tareas' : 'Leyendo tareas…'}</span>}
-    </div>
-    {listos && <>
-      <div className="mt-2.5 flex flex-wrap gap-1.5" style={reduced() ? undefined : ENTRA(0)}>
-        {t.atr > 0 ? <MiniChip tone="red" title="Tareas de días anteriores que todavía no se terminaron"><Count v={t.atr} fmt={n0} />{t.atr === 1 ? ' atrasada' : ' atrasadas'}</MiniChip>
-          : <MiniChip tone="green" title="No quedó nada pendiente de días anteriores">Al día</MiniChip>}
-        {!t.hoy && <MiniChip tone="neutral">Sin tareas hoy</MiniChip>}
-      </div>
-      <div className="mt-3 flex flex-col gap-2">
-        {PANEL_ORDER.map((s, i) => { const r = por[s]!.r!;
-          return <div key={s} className="flex flex-col gap-2.5 rounded-xl bg-[#F2F7FA] px-[11px] pb-2.5 pt-[10px] leading-none ring-1 ring-inset ring-[#E6EEF4]" style={reduced() ? undefined : ENTRA(i + 1)}>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-meta font-semibold text-ink-800">{SITIO_NOMBRE[s]}</span>
-              <span className="flex flex-wrap justify-end gap-1.5">{chipsDelDia(r)}</span>
-            </div>
-            <TaskStats r={r} vacio delay={0.2 + i * 0.08} />
-          </div>; })}
-      </div>
-    </>}
-  </div>;
-}
-
 function OverviewPanel() {
-  const ds = useStore(s => s.ds); const c1 = useWhCtx('CEN'), c2 = useWhCtx('LSB');
   const { erp, rotSnap, info } = useOverview();
   const total = useMemo(() => new Set(SITES.flatMap(s => [...info[s].mats])).size, [info]);
   const salesTotal = salesOf(info);
   const others = useMemo(() => erpCodes(erpRowsOf(erp, 'OTROS')).length, [erp]);
-  const demo = useMemo(() => Object.fromEntries(([['CEN', c1], ['LSB', c2]] as const).map(([wh, c]) => [wh, ds.products.map(p => analyze(c, p)).reduce((a, x) => a + Math.max(0, x.stock.onHand), 0)])) as Record<'CEN' | 'LSB', number>, [ds.products, c1, c2]);
   const hist = useSalesHistory(rotSnap, info);
   const all = useMemo(() => { const by = Object.fromEntries(ROTS.map(k => [k, SITES.reduce((a, s) => a + (info[s].rs?.by[k] ?? 0), 0)])) as Record<Rot, number>; return shares(by); }, [info]);
 
-  if (!erp) return <SinPlanilla units={demo.CEN + demo.LSB} />;
+  if (!erp) return null; // sin planilla no hay resumen (el panel derecho no se muestra)
 
   const cut = new Date(erp.loadedAt).toLocaleString('es-PY', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   /* Mismo lenguaje que Traslados sugeridos (12 dic 2026, pedido: "que combine con los otros paneles, sin tanto texto"):
