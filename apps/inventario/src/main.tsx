@@ -5,6 +5,7 @@ import { SessionProvider } from '@/store/session';
 import { AlasBootLoaderSync } from '@/components/AlasLoader';
 import './index.css';
 import './styles/modelShell.css';
+import './styles/movil.css';
 import { BASE_URL, publicUrl } from '@/lib/basePath';
 import { sincronizarTemaFrames } from '@/lib/temaFrames';
 

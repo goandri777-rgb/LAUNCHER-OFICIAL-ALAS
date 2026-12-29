@@ -125,7 +125,7 @@ export function StockSourcePage() {
     <span className={`h-1.5 w-1.5 rounded-full ${name ? 'bg-emerald-500' : 'bg-ink-300'}`} />{label}{name && at && <span className="font-semibold text-ink-400">{when(at)}</span>}</span>;
 
   return (
-    <section className="mx-auto max-w-[1600px] space-y-3 px-5 pb-8 pt-5">
+    <section className="wt-stk mx-auto max-w-[1600px] space-y-3 px-5 pb-8 pt-5">
       {/* barra superior: título · archivos · actualizar */}
       <div data-anim className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 max-xl:grid-cols-1">
         <div className="flex min-w-0 items-center gap-2">
@@ -139,7 +139,7 @@ export function StockSourcePage() {
             {query && <button onClick={() => setQuery('')} aria-label="Borrar búsqueda" className="text-ink-400 hover:text-ink-700"><X size={14} /></button>}
           </label>
         </div>
-        <div className="flex items-center justify-end gap-2">
+        <div className="wt-stk-acc flex items-center justify-end gap-2">
           <Select label="Código de almacén" placeholder="Almacén" value={storageCode} onChange={setStorageCode} width="w-[130px]" menuWidth="w-[240px]" align="right"
             options={[{ id: '', label: 'Todos los almacenes' }, ...storageOptions.map(([c, n]) => ({ id: c, label: c, n }))]} />
           <Select label="Unidad de medida" placeholder="Unidad" value={unit} onChange={setUnit} width="w-[110px]" menuWidth="w-[200px]" align="right"
@@ -155,15 +155,16 @@ export function StockSourcePage() {
 
       {/* filtros en dos filas alineadas con la tabla (pedido del usuario, 12 dic 2026: "ordenar los filtros, más pro"):
           rótulo a la izquierda, chips al medio y, a la derecha, la reposición de Central y Limpiar */}
-      <div data-anim className="grid grid-cols-[100px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 max-xl:grid-cols-[100px_minmax(0,1fr)]">
+      <div data-anim className="wt-stk-fil grid grid-cols-[100px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 max-xl:grid-cols-[100px_minmax(0,1fr)]">
         <span className={CAP}>Almacén</span>
         <div className="flex"><div ref={gPill as React.RefObject<HTMLDivElement>} className={SEG}>
           <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-[10px] bg-brand-600 shadow-[0_6px_16px_rgba(13,91,131,.28)]" />
           {groups.map(g => chip(g, group === g, <><span className={`transition-colors duration-200 ${group === g ? 'text-white' : 'text-brand-600'}`}>{G_ICON[g]}</span>{groupName(g)}</>, g === 'ALL' ? n0(groupMats.ALL?.m ?? 0) : groupMats[g]?.p, () => { setGroup(g); setStorageCode(''); setUnit(''); },
             g === 'ALL' ? (sitios ? 'Todos tus almacenes\nMateriales distintos de los almacenes que tenés habilitados' : 'Todos los almacenes\nMateriales distintos en la planilla') : `${groupName(g)}\n${n0(groupMats[g]?.m ?? 0)} materiales · ${groupMats[g]?.p} del total`))}
         </div></div>
-        <div className="flex items-center justify-end gap-2 max-xl:col-span-2 max-xl:justify-start">
-          {rot && conCentral && <><span className={`${CAP} mr-1`}>Reponer Central</span>
+        {/* siempre montado (oculto sin análisis): así la píldora de Semana/Mes se ubica al cargar la planilla */}
+        <div className={`${rot ? 'flex' : 'hidden'} items-center justify-end gap-2 max-xl:col-span-2 max-xl:justify-start`}>
+          {conCentral && <><span className={`${CAP} mr-1`}>Reponer Central</span>
             <div ref={hPill as React.RefObject<HTMLDivElement>} className={SEG}>
               <span data-pill className="pointer-events-none invisible absolute left-0 top-0 rounded-[10px] bg-brand-600 shadow-[0_6px_16px_rgba(13,91,131,.28)]" />
               {SUG_HORIZONS.map(h => chip(String(h.id), hz === h.id, h.label, undefined, () => setHz(h.id), `Objetivo ${h.id === 7 ? 'semanal' : 'mensual'}\nCentral cubre ${h.id === 7 ? 'una semana' : 'un mes'} de venta`))}
@@ -189,7 +190,7 @@ export function StockSourcePage() {
 
       <div data-anim className="overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-ink-200/80">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1320px] text-[12.5px]">
+          <table className="wt-stk-tab w-full min-w-[1320px] text-[12.5px]">
             {/* dos niveles: grupo arriba (Stock · Ventas · Central · Valor) y la columna abajo, con un separador fino entre grupos */}
             <thead className="bg-brand-50 text-left text-[10px] font-bold uppercase tracking-[0.12em] text-brand-700/75">
               <tr className="text-[10.5px] text-brand-800"><th colSpan={3} className="pb-0 pl-5 pt-3" />

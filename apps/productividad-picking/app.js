@@ -510,6 +510,7 @@
      [título]          [Total · Ferretería · Hierros]          [mes ▾] [última actualización] [↻]  */
   var TODOS = false;   // "Todos" en el selector de mes: se suman todos los meses cargados
   function periodoLbl() { return TODOS ? 'Todos los meses' : mesLbl(CUR); }
+  function periodoCorto() { return TODOS ? 'Todos' : MESES[+CUR.slice(5, 7) - 1].slice(0, 3) + ' ' + CUR.slice(0, 4); }  // botón del mes en el celular
   function armarTodos() {
     var e = [], r = [], m = [];
     MONTHS.forEach(function (ym) { var c = MCACHE[ym]; if (c) { e = e.concat(c.evs); r = r.concat(c.rows); m = m.concat(c.mot); } });
@@ -533,7 +534,7 @@
       '<button type="button" class="opc-btn" id="opcBtn" aria-haspopup="dialog">' + SV('<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>') + '<span>Filtros</span><b class="opc-btn__n" id="opcBtnN">' + opcActivas() + '</b></button>' +
       '</div>' +
       '<div class="tb3__right">' +
-        '<div class="mpick" id="mPick"><button type="button" class="mpick__btn" id="mPickBtn" aria-haspopup="true" aria-expanded="false">' + IC_CAL + '<span id="mnCur">' + esc(periodoLbl()) + '</span>' + IC_CHEV + '</button></div>' +
+        '<div class="mpick" id="mPick"><button type="button" class="mpick__btn" id="mPickBtn" aria-haspopup="true" aria-expanded="false">' + IC_CAL + '<span id="mnCur" data-corto="' + esc(periodoCorto()) + '">' + esc(periodoLbl()) + '</span>' + IC_CHEV + '</button></div>' +
         chip +
         '<button class="refresh-btn" id="btnRefresh" type="button" title="Refrescar datos">' + IC.refresh + '</button>' +
       '</div></div>';
@@ -2032,13 +2033,13 @@
           var c = semColor(x.pOtif), d = x.dif;
           return '<tr data-ym="' + x.ym + '"' + (x.enCurso ? ' class="cur"' : '') + ' tabindex="0" title="Ver el día por día de ' + MESES[x.i] + '">' +
             '<td><b>' + MESES[x.i] + '</b>' + (x.enCurso ? ' <span class="mm-cur">en curso</span>' : '') + (x.pOtif >= meta && !x.enCurso ? ' <i class="mm-ok"></i>' : '') + '</td>' +
-            '<td class="r">' + nf(x.evaluados) + '</td>' +
-            '<td class="r">' + nf(x.otif) + '</td>' +
-            '<td class="r">' + (x.var == null ? '<span class="mm-d">—</span>' : '<span class="mm-d ' + (x.var >= .05 ? 'up' : x.var <= -.05 ? 'down' : '') + '" title="De ' + pf(x.antP) + ' a ' + pf(x.pOtif) + ' (' + (d >= 0 ? '+' : '−') + nf(Math.abs(d), 1) + ' puntos)">' + (x.var >= 0 ? '+' : '−') + nf(Math.abs(x.var), 1) + '%</span>') + (x.enCurso ? '<small class="mm-al">al día ' + x.hastaDia + '</small>' : '') + '</td>' +
-            '<td class="r">' + (x.faltan ? nf(x.faltan) : '<span class="st-chip ok">En meta</span>') + '</td>' +
+            '<td class="r" data-l="Pedidos">' + nf(x.evaluados) + '</td>' +
+            '<td class="r" data-l="A tiempo y completos">' + nf(x.otif) + '</td>' +
+            '<td class="r" data-l="Var. mes ant.">' + (x.var == null ? '<span class="mm-d">—</span>' : '<span class="mm-d ' + (x.var >= .05 ? 'up' : x.var <= -.05 ? 'down' : '') + '" title="De ' + pf(x.antP) + ' a ' + pf(x.pOtif) + ' (' + (d >= 0 ? '+' : '−') + nf(Math.abs(d), 1) + ' puntos)">' + (x.var >= 0 ? '+' : '−') + nf(Math.abs(x.var), 1) + '%</span>') + (x.enCurso ? '<small class="mm-al">al día ' + x.hastaDia + '</small>' : '') + '</td>' +
+            '<td class="r" data-l="Faltan p/ meta">' + (x.faltan ? nf(x.faltan) : '<span class="st-chip ok">En meta</span>') + '</td>' +
             '<td><div class="mm-bar"><div class="mm-bar__t"><span data-w="' + Math.min(100, x.pOtif || 0).toFixed(1) + '" style="background:' + (x.enCurso ? '#0B4F8A' : c) + '"></span><em style="left:' + meta + '%"></em></div><b style="color:' + (x.enCurso ? '#0B4F8A' : c) + '">' + pf(x.pOtif) + '</b></div></td>' +
-            '<td class="r">' + tiempo(x.cicloMed, true) + '</td>' +
-            '<td class="r"><b>' + pf(x.acum) + '</b></td></tr>';
+            '<td class="r" data-l="Tiempo habitual">' + tiempo(x.cicloMed, true) + '</td>' +
+            '<td class="r" data-l="Acumulado"><b>' + pf(x.acum) + '</b></td></tr>';
         }).join('') + '</tbody></table></div>';
 
     // ── gráficos SVG (12 meses fijos) ──
@@ -2054,7 +2055,7 @@
     }
     function grafico(id, tipo) {
       var host = q('#' + id); if (!host) return;
-      var W = 640, H = 230, L = 40, R = 10, T = 14, B = 26, cw = (W - L - R) / 12, bw = Math.min(30, cw * .56);
+      var W = window.innerWidth <= 640 ? Math.max(260, host.clientWidth) : 640, H = 230, L = 40, R = 10, T = 14, B = 26, cw = (W - L - R) / 12, bw = Math.min(30, cw * .56);
       var maxV = tipo === 'pct' ? 100 : Math.max.apply(null, con.map(function (x) { return x.evaluados; })) * 1.12;
       var minV = tipo === 'pct' ? Math.max(0, Math.floor((Math.min.apply(null, con.map(function (x) { return x.pOtif; }).concat([meta])) - 15) / 10) * 10) : 0;
       var Yp = function (v) { return T + (H - T - B) * (1 - (v - minV) / (maxV - minV || 1)); };
@@ -2064,7 +2065,7 @@
         ticks.map(function (t) { return '<line class="mm-grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + Yp(t).toFixed(1) + '" y2="' + Yp(t).toFixed(1) + '"/><text class="mm-yl" x="' + (L - 6) + '" y="' + (Yp(t) + 3).toFixed(1) + '">' + (tipo === 'pct' ? t + '%' : nf(t)) + '</text>'; }).join('');
       filas.forEach(function (x, i) {
         var cx = L + cw * i + cw / 2;
-        g += '<text class="mm-xl" x="' + cx.toFixed(1) + '" y="' + (H - 8) + '">' + MESES[i].slice(0, 3).toUpperCase() + '</text>';
+        g += '<text class="mm-xl" x="' + cx.toFixed(1) + '" y="' + (H - 8) + '">' + (window.innerWidth <= 640 ? MESES[i].slice(0, 3) : MESES[i].slice(0, 3).toUpperCase()) + '</text>';
         if (x.vacio || !x.evaluados) return;
         if (tipo === 'pct') {
           var y = Yp(x.pOtif), h = Yp(minV) - y;
@@ -4307,7 +4308,7 @@
 
   async function irTodos() {
     TODOS = true;
-    var cur = q('#mnCur'); if (cur) { cur.textContent = periodoLbl(); if (GS) gsap.fromTo(cur, { y: 8, opacity: .2 }, { y: 0, opacity: 1, duration: .3, ease: 'power2.out', clearProps: 'transform,opacity' }); }
+    var cur = q('#mnCur'); if (cur) { cur.textContent = periodoLbl(); cur.dataset.corto = periodoCorto(); if (GS) gsap.fromTo(cur, { y: 8, opacity: .2 }, { y: 0, opacity: 1, duration: .3, ease: 'power2.out', clearProps: 'transform,opacity' }); }
     var faltan = MONTHS.some(function (m) { return !MCACHE[m]; });
     if (!faltan) { conCarga(function () { armarTodos(); renderShell(); }); return; }
     var ld = loaderMes('Todos los meses');
@@ -4317,7 +4318,7 @@
   async function irMes(ym, dir) {
     TODOS = false;
     CUR = ym; DET.solo = null;   // los pedidos elegidos eran de otro mes
-    var cur = q('#mnCur'); if (cur) { cur.textContent = periodoLbl(); if (GS) gsap.fromTo(cur, { y: dir > 0 ? 8 : -8, opacity: .2 }, { y: 0, opacity: 1, duration: .3, ease: 'power2.out', clearProps: 'transform,opacity' }); }
+    var cur = q('#mnCur'); if (cur) { cur.textContent = periodoLbl(); cur.dataset.corto = periodoCorto(); if (GS) gsap.fromTo(cur, { y: dir > 0 ? 8 : -8, opacity: .2 }, { y: 0, opacity: 1, duration: .3, ease: 'power2.out', clearProps: 'transform,opacity' }); }
     if (MCACHE[ym]) { await cargarMes(); renderShell(); return; }
     var ld = loaderMes(mesLbl(ym));
     try { await cargarMes(ld.ir); await ld.fin(); renderShell(); ld.salir(); }

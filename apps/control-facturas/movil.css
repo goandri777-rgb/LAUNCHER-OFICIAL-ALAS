@@ -1,0 +1,225 @@
+/* ═══════════════════════════════════════════════════════════════════
+   Tablero de Facturación · celular (hasta 640 px)
+   Solo ubicación, tamaños y espacios: los colores salen de style.css y
+   noche.css, así el modo noche sigue igual. En PC no se aplica nada.
+   ═══════════════════════════════════════════════════════════════════ */
+@media(max-width:640px){
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  button,a,label,[role=button]{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  #stage{padding:14px 16px calc(92px + env(safe-area-inset-bottom,0px));overflow-x:hidden;overscroll-behavior-y:contain}
+
+  /* ── Menú de abajo: una palabra por botón, todos del mismo ancho ── */
+  .sidebar{padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))}
+  .sidebar__nav{flex:5 1 0;min-width:0}
+  .sidebar__bottom{flex:2 1 0;min-width:0}
+  .sidebar__bottom:has(#navCargar[hidden]){flex:1 1 0}
+  .nav-btn,.nav-btn--back{flex:1 1 0;min-width:0;min-height:52px;margin:0;padding:6px 0 5px;gap:4px;border-radius:12px}
+  .nav-btn[hidden]{display:none}
+  .nav-btn__lbl{display:block;font-size:0;line-height:1;white-space:nowrap}
+  .nav-btn__lbl::after{content:attr(data-corto);font-size:10px;font-weight:700;line-height:1.1;letter-spacing:-.1px}
+  .nav-btn--upload:not(.is-active){background:none;border-color:transparent;box-shadow:none}
+
+  /* ── Encabezado: título + mes en una fila, filtro a todo el ancho ── */
+  .tbd-toolbar,.tbd-toolbar.tb3{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;justify-items:stretch;gap:0 10px;margin-bottom:14px}
+  .tbd-toolbar .tbd-title{grid-column:1;grid-row:1;order:0;min-width:0;overflow:hidden}
+  .tbd-toolbar:not(.tb3) .tbd-title{grid-column:1/-1}
+  .tbd-title h2{font-size:18.5px;line-height:1.2;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tb3__right .refresh-btn{display:none}
+  .tbd-title .sub{display:block;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tbd-title .sub:empty{display:none}
+  .tb3 .mpick{grid-column:2;grid-row:1/span 2;align-self:center}
+  .tb3 .mpick__btn{height:44px;padding:0 12px;gap:7px;border-radius:13px;font-size:0}
+  .tb3 .mpick__btn span::after{content:attr(data-corto);font-size:13px}
+  .mpick__pop{width:min(300px,calc(100vw - 32px));right:0;left:auto}
+  .mpick__m{height:44px;font-size:13.5px}
+  .mpick__yr{width:44px;height:44px}
+  .tbd-toolbar .tb3__right{display:contents}
+  .tbd-toolbar .upd-chip{grid-column:1;grid-row:2;justify-self:start;height:auto;margin-top:4px;padding:0;border:0;background:none;box-shadow:none;font-size:11.5px}
+  .tbd-toolbar.tb3 #scopeSlot{grid-column:1/-1;grid-row:3;width:100%;margin-top:14px}
+  .tbd-toolbar.tb3 #scopeSlot[style*="hidden"]{display:none}
+  #scopeSlot .seg3{display:flex;width:100%}
+  #scopeSlot .seg3__btn{flex:1 1 auto;justify-content:center;height:42px;padding:0 6px;gap:7px;font-size:13.5px}
+
+  /* ── Tarjetas ── */
+  .tbd .card{padding:16px;border-radius:18px}
+  .tbd .p2-h{margin-bottom:12px}
+  .tbd .page.on{display:flex;flex-direction:column;gap:14px}
+  .tbd #pedidos.on{display:flex}
+  .tbd .page.on > *{margin:0}
+
+  /* ── Facturación diaria: total → del día → día por día → resto ── */
+  .tbd .p4,.tbd .p4.fit{gap:14px}
+  .tbd .p4 .p4-l,.tbd .p4.fit .p4-l,.tbd .p4 .p4-r{display:contents}
+  .tbd .p4 .card.hero{order:1}
+  .tbd .p4 .card.accent{order:2}
+  .tbd .p4 .p2-daily{order:3}
+  .tbd .p4 .p2-tiles--g{order:4}
+  .tbd .p4 .p2-alm{order:5}
+
+  .tbd .p4-l .card.hero,.tbd .p4-l .card.accent{padding:18px 16px !important;border-radius:20px}
+  .tbd .p4-l .card.hero h3{justify-content:flex-start;text-align:left;margin:0 0 14px}
+  .tbd .p4 .card.hero .gaugewrap,.tbd .p4-l .card.accent .dz-body{display:grid;grid-template-columns:92px minmax(0,1fr);gap:16px;align-items:center;text-align:left}
+  .tbd .p4-l .card.hero .gauge .pc .v,.tbd .p4-l .card.accent .dz-ring b{font-size:18px !important;letter-spacing:-.5px}
+  .tbd .p4-l .card.hero .gauge .pc .l,.tbd .p4-l .card.accent .dz-ring span{font-size:8px !important;letter-spacing:.3px}
+  .tbd .p4 .card.hero .barwrap{min-width:0 !important;width:100%}
+  .tbd .p4-l .card.hero .med,.tbd .p4-l .card.accent .acc-num{font-size:clamp(18px,5.9vw,24px) !important;white-space:nowrap;letter-spacing:-.7px}
+  .tbd .p4-l .card.hero .barwrap .lbls{display:flex;flex-direction:column;align-items:flex-start;gap:3px;font-size:12.5px !important}
+  .tbd .p4-l .card.hero .barwrap .lbls span:first-child{font-size:14px;font-weight:800;color:#fff}
+
+  .tbd .dz{gap:14px}
+  .tbd .dz-hd{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+  .tbd .dz-main-lbl{display:none}
+  .tbd .dz-objectives{flex-direction:column;align-items:flex-start;gap:3px}
+  .tbd .p4-l .card.accent.is-pending{padding:16px !important}
+  .tbd .p4-l .card.accent.is-pending .acc-pending{display:grid;grid-template-columns:46px minmax(0,1fr);gap:2px 14px;align-items:center;padding:4px 0}
+  .tbd .p4-l .card.accent.is-pending .acc-pending-ic{grid-row:1/span 2}
+  .tbd .acc-pending-t{align-self:end;font-size:15.5px}
+  .tbd .acc-pending-s{align-self:start;max-width:none}
+
+  .tbd .p2-d{grid-template-columns:50px minmax(0,1fr) auto;gap:12px;min-height:38px;padding:5px 0}
+  .tbd .p2-d__f{display:flex;align-items:baseline;gap:5px;font-size:0}
+  .tbd .p2-d__f b{min-width:21px;font-size:14px}
+  .tbd .p2-d__f::after{content:attr(data-corto);font-size:11.5px;font-weight:600}
+  .tbd .p2-d__v{min-width:94px;font-size:13px}
+  .tbd .p2-d.tot{grid-template-columns:1fr auto}
+  .tbd .p2-d.tot > span:nth-child(2){display:none}
+  .tbd .p2-d.tot .p2-d__f{display:block}
+  .tbd .p2-d.tot .p2-d__v{font-size:17px}
+
+  /* Cuatro indicadores: de a dos; pedidos pendientes, a todo el ancho */
+  .tbd .p2-tiles--g{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .tbd .p2-tiles--g .p2-t{align-content:start;padding:14px;border-radius:18px;row-gap:7px}
+  .tbd .p2-tiles--g .p2-t__h{min-height:26px}
+  .tbd .p2-tiles--g .p2-t__h span{font-size:10px;letter-spacing:.3px}
+  .tbd .p2-tiles--g .p2-big{font-size:23px;word-break:normal;white-space:nowrap}
+  .tbd .p2-tiles--g .p2-t > small{font-size:11.5px;line-height:1.35;min-height:31px}
+  .tbd .p2-tiles--g .p2-t > small .alt{display:block;white-space:normal}
+  .tbd .p2-tiles--g .p2-tbar{align-self:end}
+  .tbd .p2-tiles--g .p2-t:nth-child(3),.tbd .p2-tiles--g .p2-t--ped{grid-column:1/-1}
+  .tbd .p2-tiles--g .p2-t:nth-child(3) .p2-t__h,.tbd .p2-tiles--g .p2-t--ped .p2-t__h{min-height:0}
+  .tbd .p2-tiles--g .p2-t:nth-child(3) > small{min-height:0}
+  .tbd .p2-tiles--g .p2-t--ped{display:flex;flex-direction:column;align-items:stretch;gap:9px}
+  .tbd .p2-t--ped .p2-big{font-size:24px}
+  .tbd .p2-ped__f{flex-direction:row;align-items:center;justify-content:space-between;gap:10px;width:100%}
+  .tbd .p2-ped__f small{font-size:12px;line-height:1.35}
+  .tbd .p2-go{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;font-size:13px}
+
+  .tbd .al-g{gap:10px}
+  .tbd .al{flex-wrap:nowrap;display:grid;grid-template-columns:minmax(0,1fr) auto;row-gap:10px;padding:14px}
+  .tbd .al__h{display:flex;align-items:center;gap:9px}
+  .tbd .al__h i{flex:none}
+  .tbd .al .p2-a__b{grid-column:1/-1;margin:0}
+  .tbd .al > b{font-size:clamp(12.5px,3.75vw,15.5px);white-space:nowrap}
+  .tbd .al__h em{padding:2px 7px}
+  .tbd .al-f{gap:0;margin-top:12px;padding-top:4px}
+  .tbd .al-f div{flex-direction:row;align-items:center;justify-content:space-between;gap:10px;min-height:38px}
+  .tbd .al-f div + div{border-top:1px solid var(--linea)}
+
+  /* ── Mes a mes, Pedidos y Días hábiles: indicadores de a dos ── */
+  .tbd .page > .p2-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .tbd .page > .p2-tiles .p2-t{min-width:0;padding:14px;border-radius:18px}
+  .tbd .page > .p2-tiles .p2-t__h{flex-wrap:wrap;gap:8px}
+  .tbd .page > .p2-tiles .p2-t__h span{flex:1;min-width:0;white-space:normal;font-size:10px;line-height:1.25;letter-spacing:.3px}
+  .tbd .page > .p2-tiles .p2-t__v{font-size:21px;letter-spacing:-.5px}
+  .tbd .page > .p2-tiles small,.tbd .page > .p2-tiles .p2-t__s{font-size:11.5px;line-height:1.35}
+  .tbd #mesames > .p2-tiles .p2-t:nth-child(-n+2),.tbd #pedidos > .p2-tiles .p2-t:first-child{grid-column:1/-1}
+  .tbd #mesames > .p2-tiles .p2-t:nth-child(-n+2) .p2-t__v,.tbd #pedidos > .p2-tiles .p2-t:first-child .p2-t__v{font-size:25px}
+  .tbd #mesames > .p2-tiles .p2-t:nth-child(n+3) .p2-c{order:3}
+  .tbd #pedidos > .p2-tiles .p2-t:last-child{grid-column:1/-1}
+
+  .tbd .mm-charts{gap:14px}
+  .tbd .mm-bc{padding:16px 12px 10px;border-radius:18px}
+  .tbd .mm-bc__c{height:230px}
+  .tbd .mm-bc__leg{flex-wrap:wrap}
+
+  /* Tabla mes a mes → una ficha por mes, sin desplazar al costado */
+  .tbd .mm-tbl{overflow:visible}
+  .tbd #tblMM,.tbd #tblMM tbody{display:block}
+  .tbd #tblMM thead{display:none}
+  .tbd #tblMM tbody tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:3px 10px;align-items:center;padding:13px 0;border-bottom:1px solid var(--linea);background:none}
+  .tbd #tblMM tbody tr.cur{margin:0 -10px;padding:13px 10px;border-radius:14px;border-bottom-color:transparent;background:var(--azul-tenue)}
+  .tbd #tblMM tbody td,.tbd #tblMM tbody td.r{display:block;padding:0;border:0;background:none;text-align:left}
+  .tbd #tblMM td[data-l]::before{content:attr(data-l);display:block;font-size:10px;font-weight:700;letter-spacing:.2px;color:var(--gris)}
+  .tbd #tblMM td:nth-child(1){grid-column:1;grid-row:1;font-size:15px}
+  .tbd #tblMM tbody td:nth-child(2){grid-column:2/-1;grid-row:1;text-align:right;font-size:15.5px}
+  .tbd #tblMM td:nth-child(2)::before{display:none}
+  .tbd #tblMM td:nth-child(6){grid-column:1/-1;grid-row:2;padding:5px 0 7px}
+  .tbd #tblMM td:nth-child(6)::before,.tbd #tblMM td:nth-child(4)::before{display:none}
+  .tbd #tblMM td:nth-child(5){grid-column:1;grid-row:3}
+  .tbd #tblMM td:nth-child(3){grid-column:2;grid-row:3}
+  .tbd #tblMM td:nth-child(4){grid-column:3;grid-row:3;text-align:right}
+  .tbd #tblMM td:nth-child(4) .mm-n{display:none}
+  .tbd #tblMM tbody td:nth-child(7){display:none}
+  .tbd #tblMM .mm-cu{min-width:0}
+  .tbd #tblMM tr.tot{margin-top:4px;border:0}
+  .tbd #tblMM tr.tot td{border:0;background:none}
+
+  /* ── Pedidos pendientes ── */
+  .tbd .pq-top{display:block}
+  .tbd .pq-rt{padding:16px}
+  .tbd .pq-fl{min-height:40px}
+  .tbd .pq-fl__s{min-height:36px}
+  .tbd .px-lentes,.tbd .px-fil .pq-seg{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+  .tbd .px-lentes::-webkit-scrollbar,.tbd .px-fil .pq-seg::-webkit-scrollbar{display:none}
+  .tbd .px-lentes > *,.tbd .px-fil .pq-seg > *{flex:none;min-height:40px}
+  .tbd .px-top,.tbd .px-fil{display:flex;flex-direction:column;align-items:stretch;gap:10px}
+  .tbd .px-top > *,.tbd .px-fil > *{min-width:0;max-width:100%;width:100%}
+  .tbd .px-fil .px-chips:empty,.tbd .px-fil > [hidden]{display:none}
+  .tbd .pq-f{display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:0}
+  .tbd .px-q{flex:none;height:46px}
+  .tbd .px-top > *{flex:none}
+  .tbd .px-q input{height:46px}
+  .tbd .px-c--et b,.tbd .px-c--et strong{font-size:clamp(10px,2.95vw,12.5px);letter-spacing:-.35px}
+
+  /* ── Días hábiles: el calendario entra entero ── */
+  .tbd .cf-grid,.tbd .cf-grid > .card{min-width:0}
+  .tbd .cf-grid{grid-template-columns:minmax(0,1fr);gap:14px}
+  .tbd .cf-leg{flex-wrap:wrap}
+  .tbd .cf-leg::after{content:'₲ en millones';font-weight:600}
+  .tbd .cf-cal{grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+  .tbd .cf-dn{font-size:10px;text-align:center;padding:0 0 2px}
+  .tbd .cf-d{min-height:54px;padding:6px 2px;align-items:center;justify-content:center;gap:4px;border-radius:11px}
+  .tbd .cf-d b{font-size:14px;line-height:1}
+  .tbd .cf-d em{max-width:100%;font-size:9.5px;letter-spacing:-.4px}
+  .tbd .cf-d em[data-m]{font-size:0}
+  .tbd .cf-d em[data-m]::after{content:attr(data-m);font-size:10.5px}
+  .tbd .cf-d.fer em[data-m]::after{font-size:9px}
+  .tbd .cf-add{gap:10px}
+  .tbd .cf-add input,.tbd .cf-add input[type=text]{flex:1 1 100%;width:100%;min-width:0;height:46px;box-sizing:border-box}
+  .tbd .cf-add .btn{flex:1 1 auto;min-height:46px;justify-content:center;white-space:normal}
+
+  /* ── Control de facturas (código de barra) ── */
+  .reg-wrap{gap:14px}
+  .reg-monthbar{align-self:stretch;justify-content:space-between;gap:8px}
+  .reg-mbtn{width:44px;height:44px;flex:none}
+  .reg-mlabel{min-width:0}
+  .reg-scan{padding:18px 16px;gap:14px;border-radius:20px}
+  .reg-scan__ico{display:none}
+  .reg-scan__form{flex:1 1 100%;flex-direction:column;align-items:stretch;gap:12px}
+  .reg-scan__field{flex:none}
+  .reg-scan__btn{flex:none;width:100%;justify-content:center;font-size:15.5px}
+  .reg-tablescroll{max-height:none;overflow:visible}
+  .reg-table,.reg-table tbody{display:block}
+  .reg-table thead{display:none}
+  .reg-table tbody tr{display:block}
+  .reg-table tbody tr[data-id]{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;align-items:center;padding:13px 16px;border-top:1px solid var(--linea)}
+  .reg-table tbody tr[data-id] td{padding:0;border:0;min-width:0}
+  .reg-table tbody tr:not([data-id]) td{display:block}
+  .reg-user{font-size:12.5px}
+  .reg-when{font-size:12px}
+  .reg-ufilter__btn{height:46px;justify-content:flex-start}
+  .reg-ufilter__caret{margin-left:auto}
+  .reg-ufilter__menu{width:100%;min-width:0}
+
+  /* ── Campos: 16 px para que el iPhone no agrande la página al escribir ── */
+  input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px !important}
+}
+
+/* Celulares angostos (hasta 359 px) */
+@media(max-width:359px){
+  #stage{padding-left:12px;padding-right:12px}
+  .nav-btn__lbl::after{font-size:9px}
+  #scopeSlot .seg3__btn svg{display:none}
+  .tbd .p4 .card.hero .gaugewrap,.tbd .p4-l .card.accent .dz-body{grid-template-columns:80px minmax(0,1fr);gap:12px}
+  .tbd .p4-l .card.hero .gauge,.tbd .p4-l .card.accent .dz-ring{width:80px !important;height:80px !important}
+}

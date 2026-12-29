@@ -1,0 +1,109 @@
+/* ALAS · Inventario en el celular (29 dic 2026). Va último y solo cambia tamaños,
+   espacios y orden; los colores siguen saliendo de style.css y del modo noche. */
+@media (max-width: 640px) {
+  html.inv-embedded .layout { min-height: 100dvh; }
+  html.inv-embedded .system-shell { height: 100dvh; max-height: 100dvh; }
+
+  /* Barra de arriba: el buscador y los dos botones en una sola línea */
+  html.inv-embedded .stage__topbar { flex-wrap: nowrap; gap: 8px; padding: 10px 16px; min-height: 0; }
+  html.inv-embedded .stage__topbar .brand { display: none; }
+  html.inv-embedded .stage__topbar .breadcrumb { flex: 1 1 auto; min-width: 0; font-size: 12px; }
+  html.inv-embedded .stage__topbar:has(.stage__search:not([style*="none"])) .breadcrumb { display: none; }
+  html.inv-embedded .stage__search { order: 0; flex: 1 1 auto; min-width: 0; height: 46px; }
+  html.inv-embedded .stage__search input { font-size: 16px; }
+  html.inv-embedded .stage__actions { flex: 0 0 auto; gap: 4px; margin: 0; }
+  html.inv-embedded .stage__actions .notif-btn { width: 44px; height: 44px; }
+  html.inv-embedded .notif-dd { position: fixed; left: 16px; right: 16px; top: 64px; width: auto; }
+  html.inv-embedded .stage__body { padding: 14px 16px 18px; }
+
+  /* Usos internos */
+  .btn { min-height: 46px; }
+  .dash-hero { gap: 14px; }
+  .dash-title { font-size: 22px; line-height: 40px; padding-right: 96px; }
+  .dash-hero__month, .dash-hero__ctl { width: 100%; }
+  .dash-hero__ctl { display: grid; grid-template-columns: 2fr 3fr; gap: 10px; }
+  .dash-hero__ctl > .dash-cta { min-width: 0; height: 48px; justify-content: center; padding: 0 8px; white-space: nowrap; }
+  .us-seg { border-radius: 18px; }
+  .us-seg__btn { min-height: 64px; }
+
+  /* Listas → una ficha por material */
+  .inv-table.m-fichas, .inv-table.m-fichas > tbody { display: block; width: 100%; }
+  .inv-table.m-fichas > thead { display: none; }
+  .inv-table.m-fichas > tbody > tr { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 11px 10px; padding: 15px 14px; border-bottom: 1px solid var(--alas-border); }
+  .inv-table.m-fichas > tbody > tr.is-collapsed { display: none; }
+  .inv-table.m-fichas > tbody > tr > td { display: block; grid-column: span 3; min-width: 0; padding: 0; border: 0; text-align: left; font-size: 14px; }
+  .inv-table.m-fichas > tbody > tr > td[colspan] { grid-column: 1 / -1; }
+  .inv-table.m-fichas > tbody > tr > td[data-l]::before { content: attr(data-l); display: block; margin-bottom: 4px; font-size: 10px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; color: var(--alas-text-3); }
+  .inv-table.m-fichas > tbody > tr > td.m-vacia { display: none; }
+  .inv-table.m-fichas td.cell-check { position: absolute; top: 8px; right: 6px; width: 44px; height: 44px; display: grid; place-items: center; z-index: 1; }
+  .inv-table.m-fichas td.cell-check input { width: 22px; height: 22px; }
+  .inv-table.m-fichas td.cell-check:empty { display: none; }
+  .inv-table.m-fichas td.cell-cod { grid-column: 1 / -1; order: -3; padding-right: 44px; }
+  .inv-table.m-fichas td.cell-cod::before, .inv-table.m-fichas td.cell-desc::before { display: none !important; }
+  .inv-table.m-fichas td.cell-cod .cod-txt { font-size: 15px; }
+  .inv-table.m-fichas td.cell-desc { grid-column: 1 / -1; order: -2; font-size: 15px; }
+  .inv-table.m-fichas td.cell-fecha { order: -1; }
+  .inv-table.m-fichas > tbody > tr > :is(.cell-fecha, .cell-num, .cell-muted, .cell-ceco, .cell-sap, .cell-ent) { grid-column: span 2; }
+  .inv-table.m-fichas .badge { padding: 4px 8px; font-size: 10.5px; gap: 4px; }
+  .inv-table.m-fichas .uso-cell { align-items: center; }
+  .inv-table.m-fichas .cell-wrap { min-width: 0; max-width: none; }
+  .inv-table.m-fichas td:has(> .uso-cell), .inv-table.m-fichas td:has(> .cell-wrap--uso) { grid-column: 1 / -1; }
+  .inv-table.m-fichas .copy-btn { width: 36px; height: 36px; opacity: 1; }
+  .inv-table.m-fichas .row-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-start; opacity: 1; }
+  .inv-table.m-fichas td:has(> .row-actions) { grid-column: 1 / -1; }
+  .inv-table.m-fichas .row-actions > * { min-height: 44px; min-width: 44px; }
+  .inv-table.m-fichas .row-date__inner { flex-wrap: wrap; gap: 8px; }
+
+  /* Calendario de inventarios */
+  html.inv-embedded .stage:has(.stage__search[style*="none"]) .stage__topbar { position: absolute; top: 0; right: 0; z-index: 5; padding: 12px 12px 0 0; border: 0; background: none; box-shadow: none; }
+  html.inv-embedded .stage:has(.stage__search[style*="none"]) .breadcrumb { display: none; }
+  html.inv-embedded .stage { position: relative; }
+  html.inv-embedded .stage:has(.ci-root) .stage__body { padding: 0; }
+  .ci-root { padding: 14px 16px 16px; gap: 12px; }
+  .ci-head { gap: 12px; }
+  .ci-head__brand { flex: 1 0 100%; min-height: 40px; padding-right: 100px; }
+  .ci-head__ttl { font-size: 17px; line-height: 1.15; }
+  .ci-head__ic { flex-shrink: 0; width: 40px; height: 40px; }
+  .ci-btn-exp, .ci-btn-new { flex: 1 1 0; height: 46px; justify-content: center; padding: 0 8px; white-space: nowrap; }
+  .ci-seg { overflow: visible; }
+  .ci-seg__btn { flex: 1 1 0; min-width: 0; min-height: 58px; padding: 9px 4px; }
+  .ci-seg__ic { display: none; }
+  .ci-seg__col { width: 100%; }
+  .ci-seg__lbl { white-space: normal; font-size: 10px; line-height: 1.15; letter-spacing: 0.1px; text-align: center; min-height: 23px; display: grid; place-items: center; }
+  .ci-filters { flex-wrap: wrap; gap: 8px; overflow: visible; padding: 12px; }
+  .ci-estados { display: flex; flex: 1 0 100%; border-radius: 12px; }
+  .ci-estados button { flex: 1 1 auto; height: 42px; padding: 0 4px; font-size: 12.5px; }
+  .ci-filters > :not(.ci-estados) { flex: 1 1 auto; }
+  .ci-resp__btn { width: 100%; height: 44px; }
+  .ci-list { padding: 12px; overflow: visible; }
+  /* se desliza la página entera, no una lista chica adentro */
+  html.inv-embedded .stage__body:has(.ci-root) { display: block; overflow-y: auto; }
+  #viewRoot:has(.ci-root) { display: block; }
+  .ci-root { height: auto; min-height: 100%; overflow: visible; }
+  .ci-body { overflow: visible; }
+  .ci-panel, .ci-panel--list { flex: 0 0 auto; height: auto; overflow: visible; }
+  .ci-panel > :first-child { border-radius: 15px 15px 0 0; }
+  /* fila: el estado baja a su propia línea y el nombre se lee entero */
+  .ci-row { flex-wrap: wrap; gap: 10px; padding: 13px 12px 13px 14px; }
+  .ci-row__grip, .ci-row__n { display: none; }
+  .ci-row__main { flex: 1 1 calc(100% - 110px); }
+  .ci-row__ttl { flex-wrap: wrap; white-space: normal; line-height: 1.25; }
+  .ci-row__chev { order: 1; width: 34px; height: 34px; }
+  .ci-badge-st { order: 2; flex: 1 0 100%; justify-content: center; height: 38px; }
+  .ci-modal__h { flex-wrap: wrap; gap: 10px; padding: 14px 16px; }
+  .ci-modal__h h3 { flex: 1 1 calc(100% - 60px); }
+  .ci-modal__h .ci-steps { order: 3; flex: 1 0 100%; margin: 0; }
+  .ci-steps__i { flex: 1 1 0; justify-content: center; min-height: 34px; }
+  .ci-steps__bar { flex: 0 0 14px; }
+  .ci-modal__f .ci-mbtn { min-height: 48px; }
+
+  /* Ventanas de Usos internos: hoja que sube desde abajo */
+  .modal-backdrop { align-items: flex-end; padding: 14px 0 0; }
+  .modal, .modal.modal--ceco, .modal.modal--resumen, .modal--wide { width: 100%; max-width: none; max-height: calc(100dvh - 14px); border-radius: 22px 22px 0 0; }
+  .modal__head { padding: 16px; }
+  .modal__body, .modal--resumen .modal__body { padding: 16px; }
+  .modal__foot { gap: 10px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
+  .modal__foot .btn { flex: 1 1 0; min-width: 0; min-height: 48px; padding: 0 10px; }
+  .modal__close { width: 44px; height: 44px; }
+  .modal :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { font-size: 16px; }
+}

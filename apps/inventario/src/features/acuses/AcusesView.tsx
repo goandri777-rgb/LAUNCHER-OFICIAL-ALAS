@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BarChart3, ClipboardCheck, Clock, type LucideIcon } from 'lucide-react';
 import { useSession } from '@/store/session';
 import { SegStrip } from '@/components/SegStrip';
+import { SegMovil } from '@/components/SegMovil';
 import { publicUrl } from '@/lib/basePath';
 
 // Las vistas de Acuses (iframe del mismo origen) cargan su propio alas-client.js
@@ -67,14 +68,12 @@ export function AcusesView() {
   return (
     <div className="flex flex-col h-full">
       {/* Header del módulo Acuses — título a la izquierda, tabs (segmentado) centrados */}
-      <div className="shrink-0 border-b border-border bg-surface px-3 md:px-5 py-2.5 flex flex-wrap items-center gap-3">
-        <div className="flex items-center gap-2 min-w-0 md:flex-1">
+      <div className="shrink-0 border-b border-border bg-surface px-4 md:px-5 py-2.5 flex flex-wrap items-center gap-3">
+        <div className="hidden md:flex items-center gap-2 min-w-0 md:flex-1">
           <ClipboardCheck className="h-5 w-5 text-brand shrink-0" strokeWidth={2.2} />
           <h1 className="text-base font-bold text-ink">Acuses</h1>
         </div>
-        <select aria-label="Vista de Acuses" value={active} onChange={event => go(event.target.value)} className="md:hidden input h-11 text-base flex-1 min-w-0 max-w-[240px] ml-auto">
-          {TABS.map(tab => <option key={tab.v} value={tab.v}>{tab.label}</option>)}
-        </select>
+        <SegMovil label="Vista de Acuses" items={TABS} value={active} onChange={go} />
         <div className="hidden md:flex md:justify-center shrink-0">
           <SegStrip
             items={TABS.map(tab => ({ value: tab.v, label: tab.label, icon: tab.icon }))}

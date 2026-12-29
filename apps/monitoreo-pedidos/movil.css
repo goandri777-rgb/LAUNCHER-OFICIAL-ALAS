@@ -1,0 +1,200 @@
+/* ALAS · Monitoreo de Pedidos en el celular (29 dic 2026)
+   Solo acomoda tamaños, espacios y orden: los colores (día y noche) siguen en index.html.
+   Fuera del celular quedan ocultas las piezas que agrega movil.js; la PC no cambia. */
+.m-mas,.m-fil,.m-velo{display:none!important}
+@media(max-width:640px){
+  html body{padding:0;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+  body .app{display:block;min-height:100vh;min-height:100dvh;margin:0;border-radius:0;box-shadow:none}
+  body .mainc{min-height:0;padding:0 16px calc(92px + env(safe-area-inset-bottom))}
+  body main{padding:0}
+
+  /* ── Menú de abajo: cuatro secciones y "Más" (se abre hacia arriba con todas) ── */
+  body aside,body aside:hover{position:fixed;inset:auto 0 0 0;z-index:80;width:100%;height:auto;max-height:86vh;padding:6px 8px calc(6px + env(safe-area-inset-bottom));border-radius:0;overflow:hidden auto;box-shadow:0 -6px 20px rgba(8,72,106,.16)}
+  body aside .lg,body aside .sbf{display:none}
+  body #nav,body .ar{display:block;overflow:visible}
+  body #nav .dp{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+  body #nav .dp button{display:none;width:100%;height:52px;min-height:52px;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;border-radius:13px;font-size:0}
+  body #nav .dp button.m-fijo{display:flex!important}
+  body #nav .dp button .nav-btn__lbl{display:none}
+  body #nav .dp button .nav-btn__ico{margin:0}
+  body #nav .dp button::after{content:attr(data-corto);position:static;width:auto;height:auto;background:none;opacity:1;font-size:10.5px;font-weight:700;line-height:1;white-space:nowrap}
+  body aside.m-abierto{padding:20px 14px calc(12px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0}
+  body aside.m-abierto #nav .dp{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  body aside.m-abierto #nav .dp button{display:flex;height:72px;gap:8px;border-radius:16px;background:rgba(255,255,255,.08)}
+  body aside.m-abierto #nav .dp button.on{background:rgba(255,255,255,.24)}
+  body aside.m-abierto #nav .dp button::after{font-size:11.5px}
+  body aside.m-abierto #nav .dp .m-mas{display:none!important}
+  body aside.m-abierto .sbf{display:block;margin-top:14px;padding-top:14px}
+  body aside.m-abierto .sb-upd{width:100%;height:54px;border-radius:14px}
+  body aside.m-abierto .nav-btn__lbl{opacity:1;transform:none}
+  body .m-velo.on{display:block!important;position:fixed;inset:0;z-index:79;background:rgba(8,26,40,.5)}
+
+  /* ── Encabezado ── */
+  body header{gap:12px;margin:0 0 14px;padding:calc(16px + env(safe-area-inset-top)) 0 14px}
+  body header .sbt,body #btnTv{display:none}
+  body header .hl{width:100%}
+  body header h1{font-size:0;line-height:1.15}
+  body header h1 span{display:none}
+  body header h1::after{content:attr(data-sec);font-size:22px;letter-spacing:-.5px}
+  body header .meta{margin-top:5px;font-size:12px;line-height:1.35}
+  body header .acts{width:100%;flex-wrap:nowrap;gap:8px}
+  body header .acts>*{flex:none}
+  body header .acts .mesx{flex:1;min-width:0}
+  body header .acts .mesb{width:100%;height:48px;border-radius:13px}
+  body header .acts .mesb-t{flex:1;min-width:0}
+  body header .acts .mesb-t b{overflow:hidden;text-overflow:ellipsis}
+  body header .acts .fbtn{height:48px;border-radius:13px}
+  body #bTheme{width:48px;height:48px;min-height:48px;padding:0;justify-content:center;border-radius:13px}
+  body #bThemeT{display:none}
+  body .mesp{left:0;right:auto;width:min(300px,calc(100vw - 32px))}
+  body .mesp button{min-height:44px}
+  body .almw{padding:0;min-width:0}
+  body .almw .hseg.almx{width:100%;min-width:0;padding:5px;border-radius:18px}
+  body .almx .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;width:100%;overflow:visible}
+  body .almx .seg button{min-width:0;height:58px;min-height:58px;padding:0 6px;justify-content:center;gap:0;text-align:center}
+  body .almx .almx-ico{display:none}
+  body .almx .almx-l{font-size:10px;letter-spacing:.5px}
+  body .almx .almx-v{font-size:21px}
+
+  /* Campos a 16 px: así el iPhone no agranda la pantalla al tocarlos */
+  body input:not([type=checkbox]):not([type=radio]),body select,body textarea{font-size:16px!important}
+
+  /* ── Piezas que se repiten ── */
+  body .tab{grid-template-columns:minmax(0,1fr);gap:14px}
+  body .box{padding:16px;border-radius:18px}
+  body .box h2{font-size:16px;line-height:1.25}
+  body .box h2 small{flex:1 1 100%;font-size:12.5px;line-height:1.4}
+  body .kpis,body #resKpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  body .kpi{padding:14px;border-radius:16px}
+  body .kpi:last-child:nth-child(odd){grid-column:1/-1}
+  body .kpi .l{font-size:12px;line-height:1.25}
+  body .kpi .v{margin:5px 0 3px;font-size:20px;letter-spacing:-.4px}
+  body .kpi .s{font-size:11.5px;line-height:1.3}
+  body .row-flex{gap:12px;margin-bottom:12px}
+  body .row-flex>.btn.chip,body .acts2{width:100%}
+  body .acts2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  body .acts2>:only-child,body .acts2>.btn:last-of-type:nth-of-type(odd){grid-column:1/-1}
+  body .btn.chip,body .btn.chip.sm{height:46px;min-height:46px;justify-content:center;border-radius:13px;white-space:normal;line-height:1.15;text-align:center}
+  body .btn.more{width:100%}
+  body .leg{gap:8px 14px;font-size:12px}
+  body .leg>span[style]{margin-left:0!important}
+  body .toast{bottom:calc(84px + env(safe-area-inset-bottom));width:max-content;max-width:calc(100vw - 32px)}
+
+  /* Filtros de cada vista: la búsqueda siempre a mano, el resto se despliega */
+  body .filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px;padding:0;border:0;background:none;box-shadow:none}
+  body .filters:not(.m-on)>:not(:has(>input[type=search])){display:none}
+  body .filters:not(.m-on):not(:has(>*>input[type=search])){display:none}
+  body .filters.m-on{padding:14px;border:1px solid var(--line);background:var(--card)}
+  body .filters>*{min-width:0;width:100%;max-width:none}
+  body .filters>:has(>input[type=search]),body .filters>.fck,body .filters>:has(input[type=date]){grid-column:1/-1}
+  body .filters :is(select,input[type=search],input[type=text],input[type=date],.msb){width:100%;min-width:0!important;max-width:none;height:46px;min-height:46px;border-radius:12px}
+  body .filters>:has(input[type=date]){display:flex;flex-wrap:wrap;gap:8px}
+  body .filters:not(.m-on)>:has(input[type=date]):not(:has(>input[type=search])){display:none}
+  body .filters>:has(input[type=date])>label{flex:1 1 100%}
+  body .filters>:has(input[type=date])>div{display:grid!important;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;width:100%}
+  body .filters>:has(input[type=date])>div>select{grid-column:1/-1}
+  body .filters:not(.m-on)>:has(>input[type=search])>label{display:none}
+  body .fck{height:46px}
+  body .m-fil{display:flex!important;align-items:center;justify-content:center;gap:9px;width:100%;height:46px;margin:0;border:1px solid var(--line);border-radius:13px;background:var(--card);color:var(--pri);font:700 14px Inter,system-ui,sans-serif;cursor:pointer}
+  body .m-fil svg{width:18px;height:18px}
+  body .m-fil[aria-expanded=true]{background:color-mix(in srgb,var(--pri) 9%,var(--card));border-color:var(--pri)}
+  body .m-fil b{min-width:22px;height:22px;padding:0 6px;display:grid;place-items:center;border-radius:99px;background:var(--pri);color:#fff;font-size:12px}
+  body .m-fil b[hidden]{display:none}
+  body .msp{position:fixed;inset:auto 0 0 0;z-index:95;max-width:none;min-width:0;margin:0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0;box-shadow:0 0 0 100vmax rgba(8,26,40,.45)}
+  body .msp .msl{max-height:46vh;overscroll-behavior:contain}
+  body .msp input[type=search]{height:46px;min-height:46px}
+  body .msp .msl label{min-height:46px;font-size:15px}
+  body .msp .msa a{height:36px;padding:0 14px;font-size:13px}
+  body .mainc:has(.msp:not([hidden])){position:relative;z-index:90}
+
+  /* ── Tablas → fichas ── */
+  body .tw{max-height:none!important;overflow:visible;border-radius:14px;margin:0 -16px;border-width:1px 0 0;border-radius:0;background:none}
+  body .box:has(.tw){overflow:hidden}
+  body table.m-fichas{display:block;width:100%;min-width:0!important;max-width:none;border:0;border-radius:0;overflow:visible;font-size:14px}
+  body table.m-fichas>:is(thead,colgroup){display:none}
+  body table.m-fichas>:is(tbody,tfoot){display:block;width:100%}
+  body table.m-fichas>:is(tbody,tfoot)>tr{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-flow:row dense;gap:11px 10px;align-items:start;padding:15px 16px;border-bottom:1px solid var(--line)}
+  body table.m-fichas>:is(tbody,tfoot)>tr>td{display:block;position:static!important;grid-column:span 3;width:auto!important;min-width:0!important;max-width:none!important;height:auto;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;text-align:left;white-space:normal;overflow-wrap:anywhere;font-size:14px}
+  body table.m-fichas>:is(tbody,tfoot)>tr>td.n{grid-column:span 2}
+  body table.m-fichas>:is(tbody,tfoot)>tr>td.m-vacia{display:none}
+  body table.m-fichas>:is(tbody,tfoot)>tr>td:is(.m-ancha,.sg,.ds,.ds2){grid-column:1/-1}
+  body table.m-fichas>:is(tbody,tfoot)>tr>td[data-l]::before{content:attr(data-l);display:block;margin-bottom:4px;font-size:10px;font-weight:800;letter-spacing:.35px;line-height:1.2;text-transform:uppercase;white-space:normal;color:var(--gris-2,#8a99a8)}
+  body table.m-fichas td .cnt{display:inline-flex;align-items:center;justify-content:center;height:24px;line-height:1}
+  body table.m-fichas>tbody>tr>td.m-tog{position:absolute!important;left:auto!important;right:6px;top:8px;display:grid;place-items:center;width:44px!important;height:40px}
+  body table.m-fichas>tbody>tr>td.m-tog .tog{width:auto;font-size:20px;line-height:1;color:var(--pri)}
+  body table.m-fichas>:is(tbody,tfoot)>tr>td:first-child:not(.m-tog),body table.m-fichas>tbody>tr>td.m-tog+td{grid-column:1/-1;padding-right:44px!important;font-size:15px;line-height:1.3}
+  body table.m-fichas>:is(tbody,tfoot)>tr>td:first-child:not(.m-tog)::before,body table.m-fichas>tbody>tr>td.m-tog+td::before{display:none!important}
+  body table.m-fichas .vbar{width:100%}
+  body table.m-fichas td :is(select,input[type=date]){width:100%;height:46px;min-height:46px;border-radius:12px}
+  body table.m-fichas .acl{min-width:0;font-size:13px}
+  body table.m-fichas :is(.zb,.cg){min-width:0}
+  body table.m-fichas>tbody>tr.sub-row{display:block;padding:12px;background:var(--soft)}
+  body main table.m-fichas>tbody>tr.sub-row>td:first-child:not(.m-tog),body #mTb>tbody>tr.sub-row>td:first-child:not(.m-tog){padding:0!important}
+  body #tbVe>tbody>tr.vt-lin>td:first-child:not(.m-tog){padding:0!important}
+  body #tbVe tr.vt-lin .ficha,body.nosb #tbVe tr.vt-lin .ficha,body #tbVe tr.vt-lin .lsum{position:static;max-width:none}
+  body #tbVe>tbody td{white-space:normal}
+  body .ficha>div{align-content:start}
+  body main table.m-fichas .acl{padding-left:16px;margin:0;min-width:0!important;max-width:none!important}
+  body main table.m-fichas .acl li{white-space:normal}
+  body table.m-fichas .ds2{min-width:0!important}
+  body table.m-fichas table.inner{border:1px solid var(--line)!important;border-radius:14px;overflow:hidden;background:var(--card)}
+  body table.m-fichas table.inner>tbody>tr{padding:13px 14px;gap:10px}
+  body table.m-fichas table.inner>tbody>tr:last-child{border-bottom:0}
+  body table.m-fichas>tbody>tr.tot{background:color-mix(in srgb,var(--pri) 8%,var(--card))}
+  /* Rutas */
+  body #tbRu>tbody>tr>td:nth-child(2){grid-column:4/-1;grid-row:1}
+  body #tbRu>tbody>tr>td:first-child{grid-column:1/4!important;padding-right:0!important}
+  body #tbRu>tbody>tr>td:nth-child(2)::before{display:none}
+  body #tbRu>tbody>tr.tot>td:first-child{grid-column:1/-1!important;font-size:17px}
+  /* Clientes: la línea de color de la situación queda al costado de la ficha */
+  body #tbCl>tbody>tr>td.f1{font-size:15px}
+  /* Por cliente y por material: los títulos quedan arriba para poder ordenar */
+  body table.pxt.m-fichas>thead{display:block;position:static}
+  body table.pxt.m-fichas>thead>tr{display:flex;gap:8px;overflow-x:auto;padding:12px 16px;background:none;scrollbar-width:none;border-bottom:1px solid var(--line)}
+  body table.pxt.m-fichas>thead>tr::-webkit-scrollbar{display:none}
+  body table.pxt.m-fichas>thead>tr>th{display:none}
+  body table.pxt.m-fichas>thead>tr>th.srt{display:flex;align-items:center;flex:none;position:static;height:40px;padding:0 14px;border:0;border-radius:12px;font-size:12.5px}
+  body .pxcap{position:static;height:auto;min-height:48px;flex-wrap:wrap;gap:6px 10px;padding:10px 12px;margin-bottom:10px}
+  body .pxcap .pxs{margin-left:0;flex:1 1 100%}
+  /* Vendedor → zona → cliente → pedido: el nivel se ve por el fondo y el margen */
+  body #tbVe>tbody>tr>td:first-child{min-width:0!important;padding-left:0!important}
+  body #tbVe>tbody>tr.l1{background:var(--soft)}
+  body #tbVe>tbody>tr.l2{padding-left:26px}
+  body #tbVe>tbody>tr.l3{padding-left:36px}
+  body #tbVe>tbody>tr.l4{padding-left:46px}
+
+  /* ── Pantalla de cargas ── */
+  body .tvbar{display:grid;grid-template-columns:minmax(0,1fr)}
+  body .tvbar .tvr{display:none}
+  body .tvt{font-size:19px;line-height:1.2}
+  body #segB{grid-column:1;grid-row:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;width:100%;overflow:visible}
+  body #segB button{height:44px;min-height:44px;padding:0 6px}
+  body .rp{grid-auto-columns:86%;gap:12px;margin:0 -16px;padding:0 16px 6px;scroll-snap-type:x mandatory;scroll-padding:0 16px;scrollbar-width:none}
+  body .rp::-webkit-scrollbar{display:none}
+  body .rpn{scroll-snap-align:start;border-radius:18px;height:auto;max-height:min(74vh,640px)}
+  body .cr{padding:12px 14px}
+  /* Escanear */
+  body .scbox{gap:12px}
+  body .sclab small{display:block;margin:4px 0 0;line-height:1.4}
+  body .scrow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  body .scrow input{grid-column:1/-1;min-width:0;width:100%;height:60px;font-size:24px!important;border-radius:14px}
+  body .scrow .btn{width:100%;height:50px;min-height:50px;justify-content:center;border-radius:13px}
+  body .ficha{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body .pl{grid-template-columns:minmax(0,1fr)}
+
+  /* ── Ventanas: hoja desde abajo ── */
+  body .modal{align-items:flex-end;padding:0}
+  body .modal .mbox{width:100%;height:92vh;height:92dvh;border-radius:22px 22px 0 0}
+  body .modal .mbox .tw{margin:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  body .mbox .mh{padding:18px 16px 12px}
+  body .mbox .mclose{height:44px}
+  body .mtool{padding:12px 16px}
+  body .mtool .msearch{width:100%;height:46px}
+  body .macts{width:100%;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  body .macts>:only-child{grid-column:1/-1}
+  body .modal .fbox{width:100%;border-radius:22px 22px 0 0}
+  body .fbox .frow{min-height:64px}
+  body .fbox .fx{width:44px;height:44px}
+  body .fbox .ffoot{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+  body .fbox .ffoot .btn{height:50px;justify-content:center;border-radius:13px}
+}

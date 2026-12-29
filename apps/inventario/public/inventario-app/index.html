@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
   <title>ALAS — Inventario</title>
 
   <!-- ── Favicon y PWA ─────────────────────────────────── -->
@@ -23,6 +23,8 @@
   <link rel="stylesheet" href="noche-style.css" />
   <link rel="stylesheet" href="noche-calendario-inventarios.css" />
   <link rel="stylesheet" href="alas-loader.css" />
+  <!-- Vista de celular (tamaños y fichas; los colores salen de las hojas de arriba) -->
+  <link rel="stylesheet" href="movil.css" />
 
   <!-- ── SSO + Transición (SIN defer — antes del primer paint) ── -->
   <script src="alas-transition.js"></script>
@@ -130,6 +132,7 @@
   <script src="inventario-api.js"></script>
   <script src="app.js"></script>
   <script src="calendario-inventarios.js"></script>
+  <script src="movil.js"></script>
 
 </body>
 </html>

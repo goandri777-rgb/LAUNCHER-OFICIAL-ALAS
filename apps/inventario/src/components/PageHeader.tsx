@@ -27,7 +27,7 @@ export function PageHeader({ title, subtitle, actions, center }: PageHeaderProps
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr] items-center gap-3 lg:gap-4 mb-5">
         {titulo}
         <div className="min-w-0 lg:justify-self-center">{center}</div>
-        <div className="flex items-center gap-2 lg:justify-self-end">{actions}</div>
+        <div className="cab-acciones flex items-center gap-2 lg:justify-self-end">{actions}</div>
       </div>
     );
   }

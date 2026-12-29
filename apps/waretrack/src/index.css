@@ -126,3 +126,67 @@
 @media (prefers-reduced-motion: reduce) {
   #root *, #root *::before, #root *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; scroll-behavior: auto !important; }
 }
+
+/* ── Celular (29 dic 2026): Stock y Ajustes. Solo acomodo; en pantallas de más de 640 px no cambia nada. ── */
+@media (max-width: 640px) {
+  .wt-stk { padding: 14px 16px 24px; }
+  .wt-stk label:has(> input:not([type=file])) { height: 46px; }
+  .wt-stk label > input:not([type=file]) { font-size: 16px; }
+  .wt-stk h1 ~ span { white-space: nowrap; overflow: hidden; }
+  .wt-stk h1 ~ span > span:nth-child(n+2) { display: none; }
+  .wt-stk-acc { flex-wrap: wrap; }
+  .wt-stk-acc > :not(label) { flex: 1 1 calc(50% - 4px); min-width: 0; }
+  .wt-stk-acc > :not(label) > button { width: 100%; height: 46px; }
+  .wt-stk-acc > label { flex: 1 0 100%; height: 48px; justify-content: center; font-size: 14px; }
+  .wt-stk-fil { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+  .wt-stk-fil > * { min-width: 0; margin: 0 -16px; padding-inline: 16px; overflow-x: auto; scrollbar-width: none; flex-wrap: wrap; }
+  .wt-stk-fil > span { overflow: visible; padding-inline: 18px; }
+  .wt-stk-fil > div:nth-child(3) > span { flex: 1 0 100%; }
+  .wt-stk-fil > *::-webkit-scrollbar { display: none; }
+
+  /* tabla → una ficha por material */
+  .wt-stk-tab { display: block; min-width: 0; font-size: 14px; }
+  .wt-stk-tab > thead, .wt-stk-tab > colgroup { display: none; }
+  .wt-stk-tab > tbody { display: block; }
+  .wt-stk-tab > tbody > tr { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 11px 10px; padding: 15px 16px; }
+  .wt-stk-tab > tbody > tr > td { grid-column: span 2; min-width: 0; padding: 0; border: 0; background: none; text-align: left; white-space: normal; }
+  .wt-stk-tab > tbody > tr > td[colspan] { grid-column: 1 / -1 !important; }
+  .wt-stk-tab > tbody > tr > td:nth-child(1) { grid-column: 1 / 4; align-self: center; }
+  .wt-stk-tab > tbody > tr > td:nth-child(1):not([colspan]) span { font-size: 14px; }
+  .wt-stk-tab > tbody > tr > td:nth-child(3) { grid-column: 4 / -1; grid-row: 1; justify-self: end; }
+  .wt-stk-tab > tbody > tr > td:nth-child(2):not([colspan]) { grid-column: 1 / -1; }
+  .wt-stk-tab > tbody > tr > td:nth-child(2) > div { max-width: none; white-space: normal; font-size: 15px; }
+  .wt-stk-tab > tbody > tr > td:nth-child(n+4)::before { display: block; margin-bottom: 4px; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #8a99a8; }
+  .wt-stk-tab > tbody > tr > td:nth-child(4)::before { content: 'Libre'; }
+  .wt-stk-tab > tbody > tr > td:nth-child(5)::before { content: 'Bloqueado'; }
+  .wt-stk-tab > tbody > tr > td:nth-child(6)::before { content: 'Rotación'; }
+  .wt-stk-tab > tbody > tr > td:nth-child(7)::before { content: 'Por semana'; }
+  .wt-stk-tab > tbody > tr > td:nth-child(8)::before { content: 'Por mes'; }
+  .wt-stk-tab > tbody > tr > td:nth-child(9) { grid-column: 1 / 5; }
+  .wt-stk-tab > tbody > tr > td:nth-child(9) > div { justify-content: flex-start; }
+  .wt-stk-tab > tbody > tr > td:nth-child(9)::before { content: 'Cobertura en Central'; }
+  .wt-stk-tab > tbody > tr > td:nth-child(10)::before { content: 'Enviar'; }
+  .wt-stk-tab > tbody > tr > td:nth-child(10) > div { align-items: flex-start; }
+  .wt-stk-tab > tbody > tr > td:nth-child(11), .wt-stk-tab > tbody > tr > td:nth-child(12) { grid-column: span 3; }
+  .wt-stk-tab > tbody > tr > td:nth-child(11)::before { content: 'Valor del stock'; }
+  .wt-stk-tab > tbody > tr > td:nth-child(12)::before { content: 'Sobrestock'; }
+
+  /* Ajustes: las secciones arriba en una fila, el mapa en el medio y el panel abajo */
+  .wt-aj { flex-direction: column; gap: 12px; padding-inline: 12px; }
+  .wt-aj > aside { width: 100% !important; }
+  .wt-aj-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 5px; }
+  .wt-aj-nav > div { display: none; }
+  .wt-aj-nav > button { flex-direction: column; justify-content: center; gap: 5px; min-height: 58px; padding: 6px 2px; text-align: center; position: relative; }
+  .wt-aj-nav > button > span:nth-child(2) { flex: 0 0 auto; width: 100%; }
+  .wt-aj-nav > button > span:nth-child(2) > span:first-child { font-size: 11px; line-height: 1.15; }
+  .wt-aj-nav > button > span:nth-child(2) > span:last-child { display: none; }
+  .wt-aj-nav > button > i { position: absolute; top: 7px; right: 10px; }
+  .wt-aj-izq { left: 12px; right: 12px; bottom: auto; width: auto !important; max-height: 36%; }
+  .wt-aj-izq > :not(.wt-aj-nav):not(:only-child) { flex-shrink: 0; }
+  .wt-aj-der { left: 12px; right: 12px; top: auto; bottom: 10px; width: auto !important; height: 46%; overflow-y: auto; overscroll-behavior: contain; border-radius: 16px; }
+  .wt-aj-der > div { flex-shrink: 0; max-height: none; overflow: visible; }
+  .wt-aj-bar { left: 8px !important; right: 8px !important; bottom: calc(46% + 18px); }
+  .wt-aj-bar { justify-content: safe center; }
+  .wt-aj-bar > div { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .wt-aj-bar button { flex-shrink: 0; white-space: nowrap; }
+}

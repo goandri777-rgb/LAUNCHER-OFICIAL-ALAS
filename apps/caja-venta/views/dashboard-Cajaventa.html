@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Caja Ventas - Dashboard</title>
 <link rel="icon" type="image/png" sizes="192x192" href="../assets/icon-192.png">
 <!-- Sesión y datos: alas-api (Cloudflare). Va antes que todo el código de la app. -->
@@ -16,6 +16,7 @@
 <link href="../css/alas-motion.css" rel="stylesheet">
 <link href="../css/dashboard-acuses.css?v=20261224-1" rel="stylesheet">
 <link href="../css/table-motion.css?v=20260512-1" rel="stylesheet">
+<link href="../css/movil.css?v=20261229-1" rel="stylesheet">
 </head>
 <body>
 
@@ -28,23 +29,23 @@
 <div class="sidebar-icons">
         <div class="sidebar-icon" id="btnResumen" onclick="showView('resumen')">
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-          <span class="tooltip">Dashboard Resumen</span>
+          <span class="tooltip" data-corto="Resumen">Dashboard Resumen</span>
         </div>
         <div class="sidebar-icon active" id="btnDashboard" onclick="showDashboardPanel('pendientes')">
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
-          <span class="tooltip">Caja Pedidos</span>
+          <span class="tooltip" data-corto="Pedidos">Caja Pedidos</span>
         </div>
         <div class="sidebar-icon" id="btnCalendario" onclick="showView('calendario')">
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-          <span class="tooltip">Calendario</span>
+          <span class="tooltip" data-corto="Calendario">Calendario</span>
         </div>
         <div class="sidebar-icon" id="btnHistorial" onclick="showView('historial')">
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-          <span class="tooltip">Historial de Acciones</span>
+          <span class="tooltip" data-corto="Historial">Historial de Acciones</span>
         </div>
         <div class="sidebar-icon" id="btnCargarDatos" onclick="showView('cargarDatos')">
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
-          <span class="tooltip">Cargar Datos</span>
+          <span class="tooltip" data-corto="Cargar">Cargar Datos</span>
         </div>
         <div class="sidebar-spacer"></div>
 

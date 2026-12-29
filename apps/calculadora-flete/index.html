@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Calculadora de Flete — ALAS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@700;800&display=swap" rel="stylesheet">
@@ -859,7 +859,7 @@ tfoot .val{font-weight:800;color:var(--primary);font-variant-numeric:tabular-num
 
 .qadd__empty{padding:18px 12px;text-align:center;font-size:13px;font-weight:600;color:#8a99a8}
 .truck-pop__item.kb{background:var(--primary);color:#fff}
-.truck-pop__item.kb svg{color:#fff}
+.truck-pop__item.kb svg,.truck-pop__item.kb .truck-pop__name{color:#fff}
 .truck-pop__item .truck-pop__name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .truck-pop__item mark{background:#fde68a;color:inherit;border-radius:2px;padding:0 1px}
 .truck-pop__item.kb mark,.truck-pop__item.on mark{background:rgba(255,255,255,.26);color:#fff}
@@ -1931,6 +1931,8 @@ tfoot .val{font-weight:800;color:var(--primary);font-variant-numeric:tabular-num
 @media(max-width:760px){.cta-mbd{align-items:flex-end;padding:0}.cta-mbox{width:100%;max-height:90vh;border-radius:22px 22px 0 0}}
 @media (prefers-reduced-motion:reduce){.cta-mbd,.cta-mbox{transition:none}}
 </style>
+<link rel="stylesheet" href="movil.css">
+<script src="movil.js" defer></script>
 </head>
 <body>
 <script src="alas-loader.js" data-auto data-title="Calculadora de Flete"></script>
@@ -1943,35 +1945,35 @@ tfoot .val{font-weight:800;color:var(--primary);font-variant-numeric:tabular-num
   <div class="sidebar-inner">
     <button class="sidebar-item" type="button" data-nav="dash">
       <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg>
-      <span class="label">Reporte General</span>
+      <span class="label" data-corto="Reporte">Reporte General</span>
     </button>
     <button class="sidebar-item" type="button" data-nav="stats">
       <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M3 3v18h18"/><rect x="7" y="11" width="3" height="6" rx="1"/><rect x="12" y="7" width="3" height="10" rx="1"/><rect x="17" y="13" width="3" height="4" rx="1"/></svg>
-      <span class="label">Estadísticas del gasto</span>
+      <span class="label" data-corto="Gastos">Estadísticas del gasto</span>
     </button>
     <button class="sidebar-item is-active" type="button" data-nav="calc">
       <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>
-      <span class="label">Calculadora</span>
+      <span class="label" data-corto="Calcular">Calculadora</span>
     </button>
     <button class="sidebar-item" type="button" data-nav="serv">
       <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="8" width="19" height="11.5" rx="2"/><path d="M8.5 8V6a2 2 0 012-2h3a2 2 0 012 2v2"/><path d="M2.5 13h19"/><path d="M10 13v2.2h4V13"/></svg>
-      <span class="label">Servicios Adicionales</span>
+      <span class="label" data-corto="Servicios">Servicios Adicionales</span>
     </button>
     <button class="sidebar-item" type="button" data-nav="fact">
       <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M5 3h14a1 1 0 011 1v17l-3-2-3 2-3-2-3 2-3-2V4a1 1 0 011-1z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
-      <span class="label">Facturas</span>
+      <span class="label" data-corto="Facturas">Facturas</span>
     </button>
     <button class="sidebar-item" type="button" data-nav="cta">
       <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3" width="17" height="18" rx="2.5"/><path d="M3.5 8.5h17M9.5 8.5V21"/><path d="M13 12.5h4M13 16h3"/></svg>
-      <span class="label">Carga de facturas</span>
+      <span class="label" data-corto="Cuentas">Carga de facturas</span>
     </button>
     <button class="sidebar-item" type="button" data-nav="trans">
       <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M1 3h15v13H1zm15 5h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
-      <span class="label">Transportistas</span>
+      <span class="label" data-corto="Camiones">Transportistas</span>
     </button>
     <button class="sidebar-item" type="button" data-nav="meta">
       <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M6 4h12v5a6 6 0 01-12 0V4zM6 6H3v2a3 3 0 003 3M18 6h3v2a3 3 0 01-3 3"/></svg>
-      <span class="label">Meta Repartidores</span>
+      <span class="label" data-corto="Metas">Meta Repartidores</span>
     </button>
     <div class="sidebar-spacer"></div>
     <div class="sidebar-user" id="ssoUserChip">
@@ -5478,7 +5480,7 @@ function calDayCell(dayNum,iso,list,isToday,isSelected){
       ?'M8 12h.01M12 12h.01M16 12h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z'
       :'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z';
     const incStr=avgInc!==null?avgInc.toFixed(1)+'%':'—';
-    info=`<div class="cal-day-info"><div class="cal-day-info-inner"><svg class="cal-day-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="${iconPath}"/></svg><span class="cal-day-inc">Incidencia ${incStr}</span></div></div>`;
+    info=`<div class="cal-day-info"><div class="cal-day-info-inner"><svg class="cal-day-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="${iconPath}"/></svg><span class="cal-day-inc" data-p="${incStr}">Incidencia ${incStr}</span></div></div>`;
   }
   return`<div class="${cls}" ${attr}><span class="day-num">${dayNum}</span>${info}</div>`;
 }
@@ -9019,7 +9021,7 @@ function showSaveAnim(text){
   #factHost .fac-work__weeks{display:flex;align-items:center;gap:6px;min-width:0;overflow-x:auto;scrollbar-width:none}
   #factHost .fac-work__weeks::-webkit-scrollbar{display:none}
   #factHost .fac-work__weeks .rr-chip{min-height:30px;padding:6px 10px;border:1px solid #dce7ef;border-radius:9px;background:#fff;color:#476077;font-size:10px;font-weight:800;white-space:nowrap;box-shadow:0 1px 3px rgba(24,62,91,.025)}
-  #factHost .fac-work__weeks .rr-chip.on{border-color:#0b6fa8;background:linear-gradient(135deg,#1686c4,#0b5f8d);box-shadow:0 5px 12px rgba(11,95,141,.2)}
+  #factHost .fac-work__weeks .rr-chip.on{color:#fff;border-color:#0b6fa8;background:linear-gradient(135deg,#1686c4,#0b5f8d);box-shadow:0 5px 12px rgba(11,95,141,.2)}
   #factHost .fac-work__kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-bottom:11px}
   #factHost .fac-work__kpi{position:relative;display:flex;align-items:center;gap:11px;min-width:0;min-height:71px;padding:11px 13px;border:1px solid #dfe8f0;border-radius:14px;background:#fff;box-shadow:0 3px 10px rgba(19,55,82,.04)}
   #factHost .fac-work__kpi::before{position:absolute;top:10px;bottom:10px;left:0;width:3px;border-radius:0 3px 3px 0;background:#1686c4;content:""}

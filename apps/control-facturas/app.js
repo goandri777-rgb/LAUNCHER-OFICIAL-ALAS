@@ -505,7 +505,7 @@
   var IC_CAL = '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>';
   var IC_CHEV = '<svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
   var MP_ANIO = null;
-  function mesPickHtml() { return '<div class="mpick" id="mPick"><button type="button" class="mpick__btn" id="mPickBtn" aria-haspopup="true">' + IC_CAL + '<span>' + esc(MESES[D.cur_month - 1] + ' ' + D.cur_year) + '</span>' + IC_CHEV + '</button></div>'; }
+  function mesPickHtml() { return '<div class="mpick" id="mPick"><button type="button" class="mpick__btn" id="mPickBtn" aria-haspopup="true">' + IC_CAL + '<span data-corto="' + esc(MESES[D.cur_month - 1].slice(0, 3) + ' ' + D.cur_year) + '">' + esc(MESES[D.cur_month - 1] + ' ' + D.cur_year) + '</span>' + IC_CHEV + '</button></div>'; }
   function cerrarMeses() {
     var pop = q('#mPick .mpick__pop'); if (!pop) return;
     q('#mPick').classList.remove('open');
@@ -953,7 +953,7 @@
     var WD = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
     S.daily.forEach(function (x) {
       var dt = dOf(x[0]), v = x[1], obj = objBase, ok = obj > 0 && v >= obj; tt += v;
-      h += '<div class="p2-d' + (ok ? ' ok' : '') + '" title="Objetivo del día ₲ ' + fmt(obj) + '"><span class="p2-d__f"><b>' + x[0].slice(8) + '</b>' + WD[dt.getDay()] + '</span>' +
+      h += '<div class="p2-d' + (ok ? ' ok' : '') + '" title="Objetivo del día ₲ ' + fmt(obj) + '"><span class="p2-d__f" data-corto="' + WD[dt.getDay()].slice(0, 3) + '"><b>' + x[0].slice(8) + '</b>' + WD[dt.getDay()] + '</span>' +
         '<span class="p2-d__b"><i data-w="' + (Math.max(0, v) / maxD * 100).toFixed(1) + '"></i><em style="left:' + Math.min(100, obj / maxD * 100).toFixed(1) + '%"></em></span>' +
         '<span class="p2-d__v">' + fmt(v) + '</span></div>';
     });
@@ -1048,7 +1048,7 @@
       animation: { duration: 900, easing: 'easeOutCubic', delay: function (c) { return c.type === 'data' && c.mode === 'default' ? c.dataIndex * 70 + c.datasetIndex * 120 : 0; } },
       plugins: { legend: { display: false }, tooltip: kind ? { enabled: false, mode: 'index', intersect: false, external: tipExt(kind) } : { backgroundColor: 'rgba(11,62,110,.96)', titleColor: '#fff', titleFont: { weight: '800' }, bodyColor: 'rgba(255,255,255,.9)', borderColor: 'rgba(255,255,255,.1)', borderWidth: 1, padding: 11, cornerRadius: 12, boxPadding: 5, usePointStyle: true, filter: function (it) { return it.parsed.y != null; },
         callbacks: { title: function (it) { return D.meses[it[0].dataIndex] + (enCurso && it[0].dataIndex === mi ? ' · en curso' : ''); }, label: function (c) { return ' ' + c.dataset.label + ': ₲ ' + fmt(c.parsed.y); } } } },
-      scales: { x: { grid: { display: false }, border: { display: false }, ticks: { color: '#64748B', font: { size: 10, weight: '700' }, maxRotation: 0, autoSkip: false } }, y: { display: true, beginAtZero: zero, border: { display: false }, grid: { color: '#EEF2F7' }, ticks: { color: '#94A3B8', font: { size: 10 }, maxTicksLimit: 5, callback: function (v) { return fmtM(v); } } } } }; };
+      scales: { x: { grid: { display: false }, border: { display: false }, ticks: Object.assign({ color: '#64748B', font: { size: window.innerWidth <= 640 ? 9 : 10, weight: '700' }, maxRotation: 0, autoSkip: false }, window.innerWidth <= 640 ? { callback: function (v) { var l = String(this.getLabelForValue(v)); return l.charAt(0) + l.slice(1).toLowerCase(); } } : null) }, y: { display: true, beginAtZero: zero, border: { display: false }, grid: { color: '#EEF2F7' }, ticks: { color: '#94A3B8', font: { size: 10 }, maxTicksLimit: 5, callback: function (v) { return fmtM(v); } } } } }; };
     var bajo = function (vals, metas) { return vals.map(function (v, j) { return v != null && metas[j] && v < metas[j] ? '#DC2626' : '#16A34A'; }); };
     // datos de la línea real (sin el mes en curso) + tramo proyectado
     var real = v26.map(function (v, j) { return enCurso && j === mi ? null : v; });
@@ -1098,14 +1098,14 @@
       if (has) ac += v26[r];
       var cmp = cur ? k.mesYoY : v25[r], va = has ? pct(v26[r] - cmp, cmp) : null, cu = has && meta[r] ? pct(v26[r], meta[r]) : null;
       html += '<tr class="' + (cur ? 'cur' : '') + (has ? '' : ' fut') + '"><td><b>' + D.meses[r] + '</b>' + (cur ? '<em class="mm-cur">en curso</em>' : '') + '</td>' +
-        '<td class="r b">' + (has ? fmt(v26[r]) : '–') + '</td><td class="r">' + fmt(v25[r]) + '</td>' +
+        '<td class="r b">' + (has ? fmt(v26[r]) : '–') + '</td><td class="r" data-l="' + (k.y - 1) + '">' + fmt(v25[r]) + '</td>' +
         '<td class="r">' + (va == null ? '–' : '<em class="p2-c ' + (va >= 0.5 ? 'ok' : va <= -0.5 ? 'bad' : 'na') + '">' + fp(va) + '</em>' + (cur ? '<small class="mm-n">al día ' + k.bd_el + '</small>' : '')) + '</td>' +
-        '<td class="r">' + fmt(meta[r]) + '</td>' +
+        '<td class="r" data-l="Meta">' + fmt(meta[r]) + '</td>' +
         '<td>' + (cu == null ? '–' : '<div class="mm-cu"><span class="mm-cu__b"><i class="' + (cur ? 'cur' : est(cu)) + '" data-w="' + Math.min(cu, 100).toFixed(1) + '"></i></span><b class="' + (cur ? '' : est(cu)) + '">' + P(cu) + '</b></div>') + '</td>' +
         '<td class="r">' + (has ? fmt(ac) : '–') + '</td></tr>';
     }
     var totM = meta.reduce(function (x, y) { return x + y; }, 0), tot25 = v25.reduce(function (x, y) { return x + y; }, 0);
-    html += '<tr class="tot"><td><b>Total del año</b></td><td class="r b">' + fmt(ac) + '</td><td class="r">' + fmt(tot25) + '</td><td></td><td class="r">' + fmt(totM) + '</td><td><b>' + P(pct(ac, totM)) + '</b> <small class="mm-n">de la meta anual</small></td><td></td></tr>';
+    html += '<tr class="tot"><td><b>Total del año</b></td><td class="r b">' + fmt(ac) + '</td><td class="r" data-l="' + (k.y - 1) + '">' + fmt(tot25) + '</td><td></td><td class="r" data-l="Meta">' + fmt(totM) + '</td><td><b>' + P(pct(ac, totM)) + '</b> <small class="mm-n">de la meta anual</small></td><td></td></tr>';
     tb.innerHTML = html;
     qa('#tblMM .mm-cu__b i').forEach(function (i2) { if (G) gsap.fromTo(i2, { width: '0%' }, { width: i2.dataset.w + '%', duration: .9, delay: .2, ease: 'power3.out' }); else i2.style.width = i2.dataset.w + '%'; });
     if (G) {
@@ -1625,7 +1625,7 @@
         if (wd === 0) cls += ' dom'; else if (fer) cls += ' fer'; else { cls += ' hab'; if (wd === 6) cls += ' sab'; if (dt <= hoy) cls += ' pas'; }
         if (ds === fmtHoy(hoy)) cls += ' hoy';
         var hol = fer ? holidays.filter(function (x) { return x.date === ds; })[0] : null;
-        h += '<span class="' + cls + '" title="' + (hol ? 'Feriado' + (hol.name ? ': ' + esc(hol.name) : '') : fac[ds] != null ? 'Facturado ₲ ' + fmt(fac[ds]) : '') + '"><b>' + dd + '</b>' + (fac[ds] != null && wd !== 0 ? '<em>₲ ' + fmt(fac[ds]) + '</em>' : fer ? '<em>feriado</em>' : '') + '</span>';
+        h += '<span class="' + cls + '" title="' + (hol ? 'Feriado' + (hol.name ? ': ' + esc(hol.name) : '') : fac[ds] != null ? 'Facturado ₲ ' + fmt(fac[ds]) : '') + '"><b>' + dd + '</b>' + (fac[ds] != null && wd !== 0 ? '<em data-m="' + fmt(Math.round(fac[ds] / 1e6)) + '">₲ ' + fmt(fac[ds]) + '</em>' : fer ? '<em data-m="feriado">feriado</em>' : '') + '</span>';
       }
       cal.innerHTML = h;
       if (G) gsap.from(qa('.cf-d:not(.vac)', cal), { opacity: 0, scale: .85, duration: .3, stagger: .012, ease: 'back.out(1.8)', clearProps: 'transform,opacity' });

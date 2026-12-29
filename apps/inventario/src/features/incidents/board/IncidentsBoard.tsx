@@ -224,7 +224,7 @@ export function IncidentsBoard() {
         {/* Scroll horizontal: cinco columnas no entran en una notebook sin
             apretarlas hasta que la foto deje de servir. Se prefiere arrastrar
             el tablero, que es lo que hace Trello y lo que la gente espera. */}
-        <div className="-mx-1 flex min-h-0 flex-1 gap-3 overflow-x-auto px-1 pb-2">
+        <div className="tablero-movil -mx-1 flex min-h-0 flex-1 gap-3 overflow-x-auto px-1 pb-2">
           {BOARD_COLUMNS.map((col) => (
             <Columna
               key={col.status}
@@ -337,7 +337,7 @@ function FiltroMotivo({
        son la navegación principal de esa pantalla—; acá son cuatro filtros
        cortos, y estirados dejaban un hueco enorme entre el ícono y el número
        que hacía que cada opción se leyera como tres cosas sueltas. */
-    <div className="mb-3">
+    <div className="seg-parejo mb-3">
       <SegStrip
         inline
         items={items}

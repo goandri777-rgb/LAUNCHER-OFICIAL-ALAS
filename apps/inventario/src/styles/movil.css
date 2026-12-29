@@ -1,0 +1,24 @@
+/* ALAS · Inventario en el celular (29 dic 2026): barra de abajo, tablero de
+   incidencias y tablas como fichas. Solo vale por debajo de 768 px. */
+@media (max-width: 767px) {
+  .nav-movil { background: linear-gradient(180deg, #0b5f8d, #084a6f); padding: 4px 6px env(safe-area-inset-bottom); }
+  .nav-movil a { height: 56px; margin: 0 3px; gap: 4px; border-radius: 14px; font-size: 11px; color: rgb(255 255 255 / 78%); }
+  .nav-movil a.active { color: #fff; background: rgb(255 255 255 / 17%); }
+  .nav-movil a svg { width: 21px; height: 21px; }
+
+  .alas-model-topbar { min-height: 56px; padding: 8px 16px; }
+
+  /* Filtro de motivo: los cuatro entran parejos */
+  .seg-parejo > div { display: flex; width: 100%; }
+  .seg-parejo button { flex: 1 1 0; min-width: 0; justify-content: center; padding: 11px 2px; }
+  .seg-parejo button > svg { display: none; }
+  .seg-parejo button > span { flex-direction: column-reverse; gap: 5px; }
+  .seg-parejo button > span > span:first-child { font-size: 10.5px; letter-spacing: 0.2px; }
+  .cab-acciones { width: 100%; }
+  .cab-acciones > button { flex: 1 1 0; height: 46px; justify-content: center; padding-inline: 8px; white-space: nowrap; }
+
+  /* Tablero: una columna por vez, con la siguiente asomando */
+  .tablero-movil { margin-inline: -20px; padding-inline: 20px; scroll-padding-inline: 20px; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .tablero-movil::-webkit-scrollbar { display: none; }
+  .tablero-movil > .board-col { flex: 0 0 86%; scroll-snap-align: start; }
+}

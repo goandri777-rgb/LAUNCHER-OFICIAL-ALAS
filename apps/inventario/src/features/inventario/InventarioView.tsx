@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, Package, ShieldCheck, Boxes, type LucideIcon } from 'lucide-react';
 import { SegStrip } from '@/components/SegStrip';
+import { SegMovil } from '@/components/SegMovil';
 import { publicUrl } from '@/lib/basePath';
 
 interface Tab { v: string; label: string; icon: LucideIcon }
@@ -50,14 +51,12 @@ export function InventarioView() {
 
   return (
     <div className="flex flex-col h-full">
-      <div className="shrink-0 border-b border-border bg-surface px-3 md:px-5 py-2.5 flex flex-wrap items-center gap-3">
-        <div className="flex items-center gap-2 min-w-0 md:flex-1">
+      <div className="shrink-0 border-b border-border bg-surface px-4 md:px-5 py-2.5 flex flex-wrap items-center gap-3">
+        <div className="hidden md:flex items-center gap-2 min-w-0 md:flex-1">
           <Boxes className="h-5 w-5 text-brand shrink-0" strokeWidth={2.2} />
           <h1 className="text-base font-bold text-ink">Inventario</h1>
         </div>
-        <select aria-label="Vista de Inventario" value={active} onChange={e => go(e.target.value)} className="md:hidden input h-11 text-base flex-1 min-w-0 max-w-[240px] ml-auto">
-          {TABS.map(t => <option key={t.v} value={t.v}>{t.label}</option>)}
-        </select>
+        <SegMovil label="Vista de Inventario" items={TABS} value={active} onChange={go} />
         <div className="hidden md:flex md:justify-center shrink-0">
           <SegStrip items={TABS.map(t => ({ value: t.v, label: t.label, icon: t.icon }))} value={active} onChange={go} />
         </div>

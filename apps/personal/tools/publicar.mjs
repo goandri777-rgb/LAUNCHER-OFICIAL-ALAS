@@ -51,6 +51,7 @@ const NAV = `<style>/* ALAS · navegación del módulo (la agrega tools/publicar
 .top-actions>.btn{transform:none!important;opacity:1!important}
 @media (max-width:760px){.alas-seg{overflow-x:auto}.alas-seg button{padding:0 12px;white-space:nowrap}}
 </style>
+<link rel="stylesheet" href="../movil.css">
 <script>/* ALAS · navegación del módulo (la agrega tools/publicar.mjs) */
 (function(){try{var P=window.parent;if(P===window||!P.__alasModOpen)return;
 var me=/\\/fox\\//.test(location.pathname)?'fox':/\\/horarios\\//.test(location.pathname)?'horarios':/\\/bg\\//.test(location.pathname)?'bg':'vacaciones';
@@ -80,6 +81,7 @@ function mark(){var inCfg=cfgO&&cfgO.classList.contains('active');if(cfg)cfg.cla
   if(seg)[].forEach.call(seg.children,function(b){var o=secs.filter(function(x){return x.dataset.view===b.dataset.v;})[0];b.classList.toggle('on',!!o&&o.classList.contains('active'));});}
 new MutationObserver(mark).observe(box,{subtree:true,attributes:true,attributeFilter:['class']});mark();
 }catch(e){}})();</script>
+<script src="../movil.js"></script>
 <script src="../alas-vista.js"></script>
 <script>/* ALAS · movimiento entre secciones (la agrega tools/publicar.mjs) */
 /* ALAS Motion Kit: la sección nueva entra desde el lado del botón tocado. Se SUMA

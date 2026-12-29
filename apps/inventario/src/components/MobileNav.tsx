@@ -21,13 +21,13 @@ export function MobileNav() {
   const itemCls = ({ isActive }: { isActive: boolean }) =>
     cn(
       'flex flex-col items-center justify-center gap-0.5 text-2xs font-semibold transition-colors',
-      isActive ? 'text-brand' : 'text-ink-3',
+      isActive ? 'active' : '',
     );
 
   return (
     <nav
       aria-label="Navegación principal"
-      className="md:hidden fixed bottom-0 inset-x-0 z-40 h-[calc(4rem+env(safe-area-inset-bottom))] bg-surface border-t border-border grid pb-[env(safe-area-inset-bottom)]"
+      className="nav-movil md:hidden fixed bottom-0 inset-x-0 z-40 h-[calc(4rem+env(safe-area-inset-bottom))] bg-surface border-t border-border grid pb-[env(safe-area-inset-bottom)]"
       style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
     >
       {items.map((it) => {

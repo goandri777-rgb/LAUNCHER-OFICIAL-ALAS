@@ -38,7 +38,7 @@ export function SettingsPage() {
   useLayoutEffect(() => { studio.enter(); return () => studio.leave(); }, []);
   // llegó algo nuevo del servidor y no hay nada sin guardar: se edita sobre eso
   useEffect(() => { const s = useStudio.getState(); if (s.open && s.base !== srv.version && !s.saving && !changesOf(s).length) studio.reset(); }, [srv.version]);
-  if (!in3d) return <div className="flex h-full gap-4 px-4 pb-4">
+  if (!in3d) return <div className="wt-aj flex h-full gap-4 px-4 pb-4">
     <aside className="shrink-0 pt-1" style={{ width: LEFT_W }}><Nav tab={tab} /></aside>
     <div className="min-w-0 flex-1 space-y-4 overflow-y-auto pb-6 pr-1 pt-1">
       <PageHead title={tab === 'parametros' ? 'Parámetros' : 'Datos y usuarios'} sub={tab === 'parametros' ? 'Umbrales de análisis, valorización y sectores de cada depósito.' : 'Perfiles, almacenamiento y últimos cambios.'} />
@@ -48,10 +48,10 @@ export function SettingsPage() {
   return <>
     <div className={`fixed inset-0 overflow-hidden transition-opacity duration-300 ${preview ? 'opacity-0' : ''}`}>{!preview && (tab === 'predio' ? <StudioStage editable={editable} /> : <Viewfinder />)}</div>
     {preview ? <PreviewBar /> : <>
-      <aside className="absolute bottom-4 left-4 top-1 flex flex-col gap-3 overflow-y-auto" style={{ width: LEFT_W }}>
+      <aside className="wt-aj-izq absolute bottom-4 left-4 top-1 flex flex-col gap-3 overflow-y-auto" style={{ width: LEFT_W }}>
         <Nav tab={tab} />{tab === 'predio' && editable && <Palette />}{editable && <Archivo />}
       </aside>
-      <aside className="absolute bottom-4 right-4 top-1 flex flex-col gap-3" style={{ width: RIGHT_W }}>
+      <aside className="wt-aj-der absolute bottom-4 right-4 top-1 flex flex-col gap-3" style={{ width: RIGHT_W }}>
         <SaveCard editable={editable} />
         <div data-anim className={`${PANEL} min-h-0 overflow-y-auto p-4`}>{tab === 'predio' ? <Inspector editable={editable} /> : <CameraPanel editable={editable} />}</div>
         {tab === 'predio' && <div data-anim className={`${PANEL} max-h-[38%] shrink-0 overflow-y-auto p-3`}><Avisos editable={editable} /></div>}
@@ -69,7 +69,7 @@ function Llegada({ tab }: { tab: StudioTab }) {
 
 function Nav({ tab }: { tab: StudioTab }) {
   const ch = useStudio(s => changesOf(s).join());
-  return <nav data-anim className={`${PANEL} p-2`} aria-label="Secciones de Ajustes"><div className="px-2.5 pb-1.5 pt-1 text-[22px] font-light tracking-[-0.01em] text-brand-700/80">Ajustes</div>
+  return <nav data-anim className={`wt-aj-nav ${PANEL} p-2`} aria-label="Secciones de Ajustes"><div className="px-2.5 pb-1.5 pt-1 text-[22px] font-light tracking-[-0.01em] text-brand-700/80">Ajustes</div>
     {NAV.map(n => { const on = n.id === tab, dot = (n.id === 'predio' && ch.includes('plano')) || (n.id === 'camara' && (ch.includes('vista') || ch.includes('luz')));
       return <button key={n.id} type="button" aria-current={on ? 'page' : undefined} onClick={() => studio.setTab(n.id)} className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors ${on ? 'bg-brand-600 text-white' : 'text-ink-700 hover:bg-brand-50'}`}>
         <span className={on ? 'text-white' : 'text-brand-600'}>{n.icon}</span><span className="min-w-0 flex-1"><span className="block text-[13px] font-bold leading-tight">{n.label}</span><span className={`block truncate text-[11px] ${on ? 'text-white/75' : 'text-ink-400'}`}>{n.sub}</span></span>
@@ -99,7 +99,7 @@ function SaveCard({ editable }: { editable: boolean }) {
 
 function Toolbar({ tab, editable }: { tab: StudioTab; editable: boolean }) {
   const past = useStudio(s => s.past.length > 0), future = useStudio(s => s.future.length > 0); const moved = useMoved();
-  return <div className="pointer-events-none absolute bottom-4 flex justify-center" style={{ left: LEFT_W + 28, right: RIGHT_W + 28 }}><div data-anim className={`${PANEL} flex items-center gap-0.5 p-1`}>
+  return <div className="wt-aj-bar pointer-events-none absolute bottom-4 flex justify-center" style={{ left: LEFT_W + 28, right: RIGHT_W + 28 }}><div data-anim className={`${PANEL} flex items-center gap-0.5 p-1`}>
     {tab === 'predio' && editable && <><Tool icon={<Undo2 size={16} />} t="Deshacer" k="Ctrl Z" disabled={!past} onClick={studio.undo} /><Tool icon={<Redo2 size={16} />} t="Rehacer" k="Ctrl Y" disabled={!future} onClick={studio.redo} /><Sep /></>}
     <Tool icon={<Minus size={16} />} t={'Alejar\nTambién con la rueda del mouse'} onClick={() => stage.rig?.step(1 / 1.4)} /><Tool icon={<Plus size={16} />} t={'Acercar\nTambién con la rueda del mouse'} onClick={() => stage.rig?.step(1.4)} />
     {tab === 'predio' && <><Sep /><Tool icon={<Scan size={15} />} t="Ver todo el predio" onClick={() => stage.rig?.fly('todo')}>Todo</Tool><Tool icon={<SquareDashed size={15} />} t={'Desde arriba\nPara ubicar con precisión, como en un plano'} onClick={() => stage.rig?.fly('arriba')}>Desde arriba</Tool></>}
