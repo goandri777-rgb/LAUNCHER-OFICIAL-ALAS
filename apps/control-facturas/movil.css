@@ -8,34 +8,31 @@
   button,a,label,[role=button]{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
   #stage{padding:14px 16px calc(92px + env(safe-area-inset-bottom,0px));overflow-x:hidden;overscroll-behavior-y:contain}
 
-  /* ── Menú de abajo: una palabra por botón, todos del mismo ancho ── */
+  /* ── Menú de abajo: solo las vistas; «Actualizar datos» y «Cerrar sesión» quedan para la PC ── */
   .sidebar{padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))}
   .sidebar__nav{flex:5 1 0;min-width:0}
-  .sidebar__bottom{flex:2 1 0;min-width:0}
-  .sidebar__bottom:has(#navCargar[hidden]){flex:1 1 0}
+  .sidebar .sidebar__bottom{display:none}
   .nav-btn,.nav-btn--back{flex:1 1 0;min-width:0;min-height:52px;margin:0;padding:6px 0 5px;gap:4px;border-radius:12px}
   .nav-btn[hidden]{display:none}
   .nav-btn__lbl{display:block;font-size:0;line-height:1;white-space:nowrap}
   .nav-btn__lbl::after{content:attr(data-corto);font-size:10px;font-weight:700;line-height:1.1;letter-spacing:-.1px}
   .nav-btn--upload:not(.is-active){background:none;border-color:transparent;box-shadow:none}
 
-  /* ── Encabezado: título + mes en una fila, filtro a todo el ancho ── */
-  .tbd-toolbar,.tbd-toolbar.tb3{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;justify-items:stretch;gap:0 10px;margin-bottom:14px}
-  .tbd-toolbar .tbd-title{grid-column:1;grid-row:1;order:0;min-width:0;overflow:hidden}
+  /* ── Encabezado: título arriba; abajo la última carga y el mes; filtro a todo el ancho ── */
+  .tbd-toolbar,.tbd-toolbar.tb3{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;justify-items:stretch;gap:8px 10px;margin-bottom:14px}
+  .tbd-toolbar .tbd-title{grid-column:1/-1;grid-row:1;order:0;min-width:0;overflow:hidden}
   .tbd-toolbar:not(.tb3) .tbd-title{grid-column:1/-1}
-  .tbd-title h2{font-size:18.5px;line-height:1.2;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tbd-title h2{font-size:21px;line-height:1.2;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .tb3__right .refresh-btn{display:none}
-  .tbd-title .sub{display:block;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .tbd-title .sub:empty{display:none}
-  .tb3 .mpick{grid-column:2;grid-row:1/span 2;align-self:center}
-  .tb3 .mpick__btn{height:44px;padding:0 12px;gap:7px;border-radius:13px;font-size:0}
-  .tb3 .mpick__btn span::after{content:attr(data-corto);font-size:13px}
+  .tbd-title .sub{display:none}
+  .tb3 .mpick{grid-column:2;grid-row:2;align-self:center}
+  .tb3 .mpick__btn{height:44px;padding:0 11px;gap:6px;border-radius:13px;font-size:12.5px}
   .mpick__pop{width:min(300px,calc(100vw - 32px));right:0;left:auto}
   .mpick__m{height:44px;font-size:13.5px}
   .mpick__yr{width:44px;height:44px}
   .tbd-toolbar .tb3__right{display:contents}
-  .tbd-toolbar .upd-chip{grid-column:1;grid-row:2;justify-self:start;height:auto;margin-top:4px;padding:0;border:0;background:none;box-shadow:none;font-size:11.5px}
-  .tbd-toolbar.tb3 #scopeSlot{grid-column:1/-1;grid-row:3;width:100%;margin-top:14px}
+  .tbd-toolbar .upd-chip{grid-column:1;grid-row:2;justify-self:start;height:auto;margin:0;padding:0;border:0!important;background:none!important;box-shadow:none;font-size:11.5px}
+  .tbd-toolbar.tb3 #scopeSlot{grid-column:1/-1;grid-row:3;width:100%;margin-top:4px}
   .tbd-toolbar.tb3 #scopeSlot[style*="hidden"]{display:none}
   #scopeSlot .seg3{display:flex;width:100%}
   #scopeSlot .seg3__btn{flex:1 1 auto;justify-content:center;height:42px;padding:0 6px;gap:7px;font-size:13.5px}
@@ -76,10 +73,10 @@
   .tbd .acc-pending-t{align-self:end;font-size:15.5px}
   .tbd .acc-pending-s{align-self:start;max-width:none}
 
-  .tbd .p2-d{grid-template-columns:50px minmax(0,1fr) auto;gap:12px;min-height:38px;padding:5px 0}
+  .tbd .p2-d{grid-template-columns:88px minmax(0,1fr) auto;gap:12px;min-height:38px;padding:5px 0}
   .tbd .p2-d__f{display:flex;align-items:baseline;gap:5px;font-size:0}
   .tbd .p2-d__f b{min-width:21px;font-size:14px}
-  .tbd .p2-d__f::after{content:attr(data-corto);font-size:11.5px;font-weight:600}
+  .tbd .p2-d__f::after{content:attr(data-dia);font-size:12px;font-weight:600}
   .tbd .p2-d__v{min-width:94px;font-size:13px}
   .tbd .p2-d.tot{grid-template-columns:1fr auto}
   .tbd .p2-d.tot > span:nth-child(2){display:none}
@@ -89,7 +86,8 @@
   /* Cuatro indicadores: de a dos; pedidos pendientes, a todo el ancho */
   .tbd .p2-tiles--g{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
   .tbd .p2-tiles--g .p2-t{align-content:start;padding:14px;border-radius:18px;row-gap:7px}
-  .tbd .p2-tiles--g .p2-t__h{min-height:26px}
+  .tbd .p2-tiles--g .p2-t__h{min-height:34px;align-items:flex-start}
+  .tbd .p2-tiles--g .p2-t__h > span{line-height:17px}
   .tbd .p2-tiles--g .p2-t__h span{font-size:10px;letter-spacing:.3px}
   .tbd .p2-tiles--g .p2-big{font-size:23px;word-break:normal;white-space:nowrap}
   .tbd .p2-tiles--g .p2-t > small{font-size:11.5px;line-height:1.35;min-height:31px}
@@ -124,16 +122,13 @@
   .tbd .al-f div + div{border-top:1px solid var(--linea)}
 
   /* ── Mes a mes, Pedidos y Días hábiles: indicadores de a dos ── */
-  .tbd .page > .p2-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-  .tbd .page > .p2-tiles .p2-t{min-width:0;padding:14px;border-radius:18px}
-  .tbd .page > .p2-tiles .p2-t__h{flex-wrap:wrap;gap:8px}
-  .tbd .page > .p2-tiles .p2-t__h span{flex:1;min-width:0;white-space:normal;font-size:10px;line-height:1.25;letter-spacing:.3px}
-  .tbd .page > .p2-tiles .p2-t__v{font-size:21px;letter-spacing:-.5px}
-  .tbd .page > .p2-tiles small,.tbd .page > .p2-tiles .p2-t__s{font-size:11.5px;line-height:1.35}
+  .tbd .page > .p2-tiles{border-radius:18px}
+  .tbd .page > .p2-tiles .p2-t{padding:15px 16px}
+  .tbd .page > .p2-tiles .p2-t__v{font-size:20px}
   .tbd #mesames > .p2-tiles .p2-t:nth-child(-n+2),.tbd #pedidos > .p2-tiles .p2-t:first-child{grid-column:1/-1}
-  .tbd #mesames > .p2-tiles .p2-t:nth-child(-n+2) .p2-t__v,.tbd #pedidos > .p2-tiles .p2-t:first-child .p2-t__v{font-size:25px}
-  .tbd #mesames > .p2-tiles .p2-t:nth-child(n+3) .p2-c{order:3}
-  .tbd #pedidos > .p2-tiles .p2-t:last-child{grid-column:1/-1}
+  /* la hora con más monto ya se lee en la ficha del gráfico */
+  .tbd #pedidos > .p2-tiles .p2-t:last-child{display:none}
+  .tbd #mesames > .p2-tiles .p2-t:nth-child(-n+2) .p2-t__v,.tbd #pedidos > .p2-tiles .p2-t:first-child .p2-t__v{font-size:26px}
 
   .tbd .mm-charts{gap:14px}
   .tbd .mm-bc{padding:16px 12px 10px;border-radius:18px}
@@ -174,7 +169,7 @@
   .tbd .cf-leg{flex-wrap:wrap}
   .tbd .cf-leg::after{content:'₲ en millones';font-weight:600}
   .tbd .cf-cal{grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
-  .tbd .cf-dn{font-size:10px;text-align:center;padding:0 0 2px}
+  .tbd .cf-dn{font-size:min(9px,2.3vw);letter-spacing:-.35px;text-transform:none;text-align:center;padding:0 0 2px;white-space:nowrap}
   .tbd .cf-d{min-height:54px;padding:6px 2px;align-items:center;justify-content:center;gap:4px;border-radius:11px}
   .tbd .cf-d b{font-size:14px;line-height:1}
   .tbd .cf-d em{max-width:100%;font-size:9.5px;letter-spacing:-.4px}
@@ -213,6 +208,13 @@
 }
 
 /* Celulares angostos (hasta 359 px) */
+/* Hasta 374 px los importes completos necesitan un poco menos de letra */
+@media(max-width:374px){
+  .tbd .p4-l .card.hero .barwrap .lbls span:first-child{font-size:12.5px}
+  .tbd .p2-tiles--g .p2-t{padding:14px 12px}
+  .tbd .p2-tiles--g .p2-t > small{font-size:11px;letter-spacing:-.2px}
+}
+
 @media(max-width:359px){
   #stage{padding-left:12px;padding-right:12px}
   .nav-btn__lbl::after{font-size:9px}
