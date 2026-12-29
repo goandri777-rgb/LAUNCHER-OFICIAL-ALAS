@@ -3,7 +3,7 @@ import { api, getStoredSession, storeSession, clearStoredSession, SESSION_EXPIRE
 
 // Contexto global de sesión + perfil (rol, estado activo/bloqueado).
 // La sesión la emite alas-api; el perfil se relee del servidor en cada arranque.
-const AuthContext = createContext(null)
+export const AuthContext = createContext(null)
 
 function rememberUser(profile) {
   try {

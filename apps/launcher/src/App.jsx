@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
-import { MotionConfig } from 'framer-motion'
+import { AnimatePresence, MotionConfig } from 'framer-motion'
 import { BrowserRouter, Routes, Route, Link, useLocation } from 'react-router-dom'
 import { AuthProvider, useAuth } from './lib/AuthContext'
 import { AuthGuard, AdminGuard, Splash } from './guards/Guards'
@@ -11,6 +11,7 @@ import ChangePasswordModal from './components/ChangePasswordModal'
 import SettingsModal from './components/SettingsModal'
 import DimLayer from './components/DimLayer'
 import { themeForPath } from './lib/prefs'
+import { cerrarVistaMovil, useVistaMovil } from './lib/vistaMovil'
 import AutoUpdate from './components/AutoUpdate'
 import { useRevealReady } from './lib/reveal'
 import { cargarPanelAdmin, panelAdminListo } from './lib/panelAdmin'
@@ -60,6 +61,19 @@ function PrefetchAdminPanel() {
     return () => clearTimeout(timer)
   }, [canOpen])
   return null
+}
+
+// Vista móvil (Ajustes, solo administrador): se descarga recién cuando se abre.
+const VistaMovil = lazy(() => import('./components/VistaMovil').catch((error) => {
+  console.error(error)
+  return { default: () => { useEffect(() => { cerrarVistaMovil() }, []); return null } }
+}))
+function VistaMovilHost() {
+  const abierta = useVistaMovil()
+  const { profile } = useAuth()
+  const puede = profile?.role === 'admin'
+  useEffect(() => { if (abierta && !puede) cerrarVistaMovil() }, [abierta, puede])
+  return <Suspense fallback={null}><AnimatePresence>{abierta && puede && <VistaMovil key="vm" />}</AnimatePresence></Suspense>
 }
 
 function AdminPanelRoute() {
@@ -132,6 +146,7 @@ export default function App() {
           <TooltipLayer />
           <ChangePasswordModal />
           <SettingsModal />
+          <VistaMovilHost />
           <AutoUpdate />
           <DimLayer />
         </BrowserRouter>

@@ -49,6 +49,8 @@
 }
 .aj-grid { display: grid; gap: 10px; }
 .aj-grid--acc  { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+/* cuatro tarjetas (administrador en la PC): de a dos, sin una suelta */
+.aj-grid--acc:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .aj-grid--pref { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; }
 .aj-cell { display: flex; min-width: 0; }
 
@@ -148,7 +150,7 @@ html[data-theme="night"] .aj-dim { background: rgb(255 255 255 / 0.05); }
   .aj-scrim { place-items: end center; padding: 10px; }
   .aj-dialog { padding: 18px 16px 16px; border-radius: 20px; max-height: calc(100dvh - 20px); overflow-y: auto; }
   .aj-grid--pref { grid-template-columns: 1fr; }
-  .aj-grid--acc { grid-template-columns: 1fr; }
+  .aj-grid--acc, .aj-grid--acc:has(> :nth-child(4):last-child) { grid-template-columns: 1fr; }
   /* Filas compactas: ícono · texto · flecha o interruptor, en una sola línea. */
   .aj-sec { margin-top: 16px; }
   .aj-grid { gap: 8px; }

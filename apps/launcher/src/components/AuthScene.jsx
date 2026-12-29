@@ -63,11 +63,11 @@ function useParteVisible(activo) {
   return teclado
 }
 
-export default function AuthScene({ children, className = '' }) {
+export default function AuthScene({ children, className = '', seguirTeclado = true }) {
   const bgRef = useRef(null)
   useFondoEnFase(bgRef)
   const movil = /(^|\s)is-movil(\s|$)/.test(className)
-  const teclado = useParteVisible(movil)
+  const teclado = useParteVisible(movil && seguirTeclado)
   return (
     <div className={`auth-scene${className ? ` ${className}` : ''}${movil && teclado ? ' is-teclado' : ''}`}>
       <div className="auth-scene-bg" aria-hidden="true" ref={bgRef}>

@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, KeyRound, LayoutGrid, Moon, Settings2, SlidersHorizontal, SunDim, Volume2, VolumeX, X } from 'lucide-react'
+import { ArrowUpRight, KeyRound, LayoutGrid, Moon, Settings2, SlidersHorizontal, Smartphone, SunDim, Volume2, VolumeX, X } from 'lucide-react'
 import { useAuth } from '../lib/AuthContext'
 import { DIM_LEVELS, closeSettings, setPref, usePrefs, useSettingsDialog } from '../lib/prefs'
+import { abrirVistaMovil } from '../lib/vistaMovil'
 import './SettingsModal.css'
 
 // Ajustes (24 dic 2026), en cuadrícula. Arriba, la cuenta: Ordenar hub, Panel administrativo
@@ -25,22 +26,28 @@ const itemV = {
   show: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.34, ease: EASE } },
 }
 
+// En un teléfono la Vista móvil no suma nada: ya se está viendo.
+const esCelular = () => window.matchMedia?.('(max-width: 820px)').matches
+
 export default function SettingsModal() {
   const dialog = useSettingsDialog()
-  return <AnimatePresence>{dialog && <Dialog key="ajustes" actions={dialog} />}</AnimatePresence>
+  return <AnimatePresence>{dialog && <AjustesDialogo key="ajustes" actions={dialog} onClose={closeSettings} />}</AnimatePresence>
 }
 
-function Dialog({ actions }) {
+// Con actions.vistaPrevia se dibuja adentro del celular de VistaMovil.jsx.
+export function AjustesDialogo({ actions, onClose }) {
   const reduce = useReducedMotion()
   const prefs = usePrefs()
   const { profile, openPasswordDialog } = useAuth()
   const isAdmin = profile?.role === 'admin'
   const closeRef = useRef(null)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
 
   useEffect(() => {
     const prev = document.activeElement
     closeRef.current?.focus()
-    const onKey = (e) => { if (e.key === 'Escape') closeSettings() }
+    const onKey = (e) => { if (e.key === 'Escape') onCloseRef.current() }
     window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('keydown', onKey)
@@ -62,7 +69,7 @@ function Dialog({ actions }) {
   return (
     <motion.div
       role="presentation" className="aj-scrim"
-      onMouseDown={(e) => { if (e.target === e.currentTarget) closeSettings() }}
+      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
       transition={{ duration: reduce ? 0 : 0.22 }}
     >
@@ -73,7 +80,7 @@ function Dialog({ actions }) {
             <h2 id="ajustes-title">Ajustes</h2>
             <p>Tu cuenta y las preferencias de este equipo.</p>
           </div>
-          <button ref={closeRef} type="button" onClick={closeSettings} aria-label="Cerrar" className="aj-close">
+          <button ref={closeRef} type="button" onClick={onClose} aria-label="Cerrar" className="aj-close">
             <X />
           </button>
         </motion.header>
@@ -82,14 +89,18 @@ function Dialog({ actions }) {
           <div className="aj-grid aj-grid--acc">
             {actions.onOrderHub && (
               <Action icon={LayoutGrid} title="Ordenar hub" hint="Cambiá el orden de los módulos en la rueda." reduce={reduce}
-                onClick={() => { closeSettings(); actions.onOrderHub() }} />
+                onClick={() => { onClose(); actions.onOrderHub() }} />
             )}
             {isAdmin && (
               <Action as={Link} to="/admin" icon={Settings2} title="Panel administrativo" hint="Usuarios, módulos y permisos." reduce={reduce}
-                onClick={(e) => { closeSettings(); actions.onAdmin?.(e) }} />
+                onClick={(e) => { onClose(); actions.onAdmin?.(e) }} />
             )}
             <Action icon={KeyRound} title="Clave" hint="Cambiar mi contraseña." reduce={reduce}
-              onClick={() => { closeSettings(); openPasswordDialog() }} />
+              onClick={() => { onClose(); openPasswordDialog() }} />
+            {isAdmin && !actions.vistaPrevia && !esCelular() && (
+              <Action icon={Smartphone} title="Vista móvil" hint="Mirá cada pantalla como se ve en el celular." reduce={reduce}
+                onClick={() => { onClose(); abrirVistaMovil() }} />
+            )}
           </div>
         </Section>
 

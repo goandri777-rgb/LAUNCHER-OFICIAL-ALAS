@@ -95,7 +95,8 @@ const roleLabelMap = {
   invitado:   'Invitado',
 }
 
-export default function Login() {
+// vistaPrevia: dibujada en el celular simulado del administrador (VistaMovil.jsx), siempre como en el teléfono.
+export default function Login({ vistaPrevia = false }) {
   const { signIn, loginAsDemo, session, startEntry } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
@@ -130,7 +131,8 @@ export default function Login() {
   const [busy,     setBusy]     = useState(false)
   // En el celular el acceso va en dos pasos: primero el usuario y, al tocar
   // Continuar, la contraseña. Así no aparece de entrada el campo de clave.
-  const movil = useMovil()
+  const anchoMovil = useMovil()
+  const movil = vistaPrevia || anchoMovil
   const [paso, setPaso] = useState('usuario')
   const { saludo, fecha } = useSaludo()
   const cardRef = useRef(null)
@@ -267,7 +269,7 @@ export default function Login() {
   const isLocked = busy || !!lockoutUntil
 
   return (
-    <AuthScene className={movil ? 'is-movil' : ''}>
+    <AuthScene className={movil ? 'is-movil' : ''} seguirTeclado={!vistaPrevia}>
       {/* Celular: la marca y el saludo quedan arriba, sobre la foto, y el
           acceso sube desde abajo como una hoja. Al abrir el teclado la parte de
           arriba se achica y la hoja queda siempre a la vista. */}

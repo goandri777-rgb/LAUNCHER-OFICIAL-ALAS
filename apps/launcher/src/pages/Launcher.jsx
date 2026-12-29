@@ -23,14 +23,14 @@ const EASE = [0.16, 1, 0.3, 1]
 gsap.registerPlugin(Flip)
 
 // El saludo cambia con la hora del equipo del usuario.
-function saludoDeLaHora(d = new Date()) {
+export function saludoDeLaHora(d = new Date()) {
   const h = d.getHours()
   if (h >= 5  && h < 12) return 'Buen día'
   if (h >= 12 && h < 19) return 'Buenas tardes'
   return 'Buenas noches'
 }
 
-const ROLE_LABEL = {
+export const ROLE_LABEL = {
   admin: 'Administrador',
   supervisor: 'Supervisor',
   operador: 'Operador',
@@ -111,7 +111,7 @@ function saveWorkspaceSession(userId, session) {
   }
 }
 
-function loadOrder(userId) {
+export function loadOrder(userId) {
   try {
     return JSON.parse(localStorage.getItem(orderKey(userId)) ?? 'null')
   } catch {
@@ -134,7 +134,7 @@ function groupByState(modules) {
   return [...active, ...blocked, ...inactive]
 }
 
-function applyOrder(modules, savedKeys) {
+export function applyOrder(modules, savedKeys) {
   if (!savedKeys?.length) return groupByState(modules)
   const moduleByKey = Object.fromEntries(modules.map((module) => [module.key, module]))
   const ordered = savedKeys.filter((key) => moduleByKey[key]).map((key) => moduleByKey[key])
@@ -399,9 +399,6 @@ export default function Launcher() {
   const [outgoingWorkspaceTab, setOutgoingWorkspaceTab] = useState(null)
   const [draggingWorkspaceTab, setDraggingWorkspaceTab] = useState(null)
   const [workspaceNotice, setWorkspaceNotice] = useState(null)
-  // Cursor ALAS (lib/cursor.js): aro de "cargando" mientras se autoriza el módulo de la pestaña a la vista.
-  const preparingActive = workspaceTabs.some((tab) => tab.id === activeWorkspaceTab && tab.status === 'preparing')
-  useEffect(() => { window.AlasCursor?.loading(preparingActive) }, [preparingActive])
   const tabSequence = useRef(0)
   // Las funciones async (abrir, reintentar) leen estas refs: sus closures
   // quedarían con pestañas viejas después del await.
