@@ -273,6 +273,25 @@ html[data-theme="night"] .mobile-hub-card-lock { background: #13253a; color: #fd
 html[data-theme="night"] .mobile-hub-card-chip { color: #9fdcff; background: rgb(92 192 247 / 0.10); border-color: rgb(92 192 247 / 0.26); }
 html[data-theme="night"] .mobile-hub-card.is-blocked .mobile-hub-card-chip { color: #fda4af; background: rgb(225 29 72 / 0.12); }
 
+/* Carrusel de módulos del celular */
+html[data-theme="night"] .mcar-card { background: #0f2236; border-color: var(--night-line); box-shadow: 0 26px 56px -22px rgb(0 0 0 / 0.7); }
+html[data-theme="night"] .mcar-card.is-active { border-color: rgb(92 192 247 / 0.55); box-shadow: 0 30px 64px -24px rgb(0 0 0 / 0.75), 0 0 0 1px rgb(92 192 247 / 0.12); }
+html[data-theme="night"] .mcar-card::after { background: rgb(4 16 28 / 0.42); }
+html[data-theme="night"] .mcar-hd { background: linear-gradient(135deg, #1d2e42, #142233); }
+html[data-theme="night"] .mcar-body { background: radial-gradient(120% 80% at 50% 0%, rgb(92 192 247 / 0.10), transparent 60%), #0c1c2d; }
+html[data-theme="night"] .mcar-help { color: var(--night-text-2); }
+html[data-theme="night"] .mcar-foot { background: #0f2236; border-color: var(--night-line); }
+html[data-theme="night"] .mcar-card.st-blocked .mcar-big,
+html[data-theme="night"] .mcar-card.st-inactive .mcar-big { color: #8fb3d1; background: linear-gradient(180deg, #17324c, #10263b); border-color: var(--night-line); }
+html[data-theme="night"] .mcar-card.st-inactive .mcar-big { color: var(--night-accent); }
+html[data-theme="night"] .mcar-lock { background: #13253a; color: #fda4af; border-color: rgb(253 164 175 / 0.35); }
+html[data-theme="night"] .mcar-chip { color: var(--night-text-3); background: rgb(255 255 255 / 0.05); border-color: var(--night-line); }
+html[data-theme="night"] .mcar-card:not(.is-active) .mcar-open { color: var(--night-text-3); background: rgb(255 255 255 / 0.06); }
+html[data-theme="night"] .mcar-arrow { color: var(--night-accent); background: #102438; border-color: var(--night-line); box-shadow: 0 8px 20px -8px rgb(0 0 0 / 0.6); }
+html[data-theme="night"] .mcar-dot::before { background: rgb(255 255 255 / 0.18); }
+html[data-theme="night"] .mcar-dot.on::before { background: var(--night-accent); }
+html[data-theme="night"] .mcar-pos { color: var(--night-text-3); }
+
 /* Ajustes: filas de la cuenta */
 
 /* ── Buscador rápido (Ctrl+K) ────────────────────────────────────────────── */

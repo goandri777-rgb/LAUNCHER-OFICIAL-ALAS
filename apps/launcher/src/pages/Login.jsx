@@ -28,6 +28,13 @@ const pageVariants = {
   exit:    { opacity: 0, y: -12, scale: 0.98, transition: { duration: 0.25, ease: [0.4, 0, 1, 1] } },
 }
 
+// Celular: la hoja sube desde el borde de abajo.
+const sheetVariants = {
+  hidden:  { opacity: 0, y: 70 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.65, ease: EASE } },
+  exit:    { opacity: 0, y: 24, transition: { duration: 0.22, ease: [0.4, 0, 1, 1] } },
+}
+
 /* Cambio entre vistas (selector ↔ contraseña ↔ formulario). Minimalista: lo
    que se va solo se apaga; el avatar elegido VIAJA de la grilla al centro
    (layoutId) mientras la tarjeta se acomoda a su nuevo tamaño (layout), y lo
@@ -61,6 +68,20 @@ const gridVariants = {
 const cardItemVariants = {
   hidden:  { opacity: 0, y: 14 },
   visible: { opacity: 1, y: 0, transition: { duration: 0.55, ease: EASE } },
+}
+
+/* Celular o tableta angosta: misma medida que usa el launcher para su vista móvil. */
+const MOVIL_QUERY = '(max-width: 820px)'
+function useMovil() {
+  const [movil, setMovil] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(MOVIL_QUERY).matches)
+  useEffect(() => {
+    const mq = window.matchMedia?.(MOVIL_QUERY)
+    if (!mq) return undefined
+    const on = () => setMovil(mq.matches)
+    mq.addEventListener?.('change', on)
+    return () => mq.removeEventListener?.('change', on)
+  }, [])
+  return movil
 }
 
 const roleLabelMap = {
@@ -107,6 +128,10 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const [error,    setError]    = useState('')
   const [busy,     setBusy]     = useState(false)
+  // En el celular el acceso va en dos pasos: primero el usuario y, al tocar
+  // Continuar, la contraseña. Así no aparece de entrada el campo de clave.
+  const movil = useMovil()
+  const [paso, setPaso] = useState('usuario')
   const { saludo, fecha } = useSaludo()
   const cardRef = useRef(null)
   // La grilla entra en cascada solo la primera vez; al volver de la contraseña
@@ -242,16 +267,33 @@ export default function Login() {
   const isLocked = busy || !!lockoutUntil
 
   return (
-    <AuthScene>
+    <AuthScene className={movil ? 'is-movil' : ''}>
+      {/* Celular: la marca y el saludo quedan arriba, sobre la foto, y el
+          acceso sube desde abajo como una hoja. Al abrir el teclado la parte de
+          arriba se achica y la hoja queda siempre a la vista. */}
+      {movil && (
+        <motion.div
+          className="auth-movil-top"
+          initial={{ opacity: 0, y: -8 }}
+          animate={{ opacity: 1, y: 0, transition: { duration: 0.6, ease: EASE, delay: 0.1 } }}
+        >
+          <img src="/logo.png" alt="ALAS" className="auth-movil-logo" onError={e => { e.target.style.display = 'none' }} />
+          <span className="auth-movil-hola"><span className="auth-eyebrow-dot" />{saludo} · {fecha}</span>
+        </motion.div>
+      )}
       <motion.div
         className="auth-card"
         layout
-        variants={pageVariants}
+        variants={movil ? sheetVariants : pageVariants}
         initial="hidden"
         animate="visible"
         exit="exit"
         transition={{ layout: LAYOUT_T }}
-        style={{
+        style={movil ? {
+          borderRadius: '28px 28px 0 0',
+          maxWidth: 'none',
+          padding: '26px 20px calc(20px + env(safe-area-inset-bottom, 0px))',
+        } : {
           borderRadius: 30,
           maxWidth: showSelector ? 780 : 430,
           padding: showSelector ? 'clamp(30px, 5vw, 52px) clamp(16px, 4.5vw, 48px) clamp(26px, 4vw, 40px)' : 'clamp(30px, 5vw, 44px) clamp(22px, 5vw, 40px)',
@@ -319,7 +361,7 @@ export default function Login() {
                 reentrada={reentrada}
                 className="acct-add"
                 label="Agregar otra cuenta"
-                onActivate={() => { setIsAddingNew(true); setUsername(''); setPassword(''); setError('') }}
+                onActivate={() => { setIsAddingNew(true); setPaso('usuario'); setUsername(''); setPassword(''); setError('') }}
               >
                 <div className="acct-avatar-wrap">
                   <div className="acct-avatar"><Plus className="acct-plus" style={{ width: 34, height: 34 }} strokeWidth={2.2} /></div>
@@ -399,13 +441,13 @@ export default function Login() {
               <button
                 type="button"
                 className="auth-back"
-                onClick={() => { setIsAddingNew(false); setError('') }}
+                onClick={() => { setIsAddingNew(false); setPaso('usuario'); setError('') }}
                 data-tip="Volver" aria-label="Volver"
               >
                 <ArrowLeft style={{ width: 18, height: 18 }} />
               </button>
             )}
-            <div style={{ textAlign: 'center', marginBottom: 28 }}>
+            <div style={{ textAlign: 'center', marginBottom: movil ? 22 : 28 }}>
               <img src="/logo.png" alt="ALAS" className="auth-logo" onError={e => { e.target.style.display = 'none' }} />
               <div style={{ marginTop: 20 }}>
                 <span className="auth-eyebrow"><span className="auth-eyebrow-dot" />{saludo}</span>
@@ -413,7 +455,7 @@ export default function Login() {
               <h1 className="auth-title" style={{ marginTop: 14, fontSize: 28 }}>
                 Iniciar <span className="auth-title-accent">sesión</span>
               </h1>
-              <p className="auth-sub" style={{ marginTop: 8 }}>Gestión de logística</p>
+              <p className="auth-sub" style={{ marginTop: 8 }}>{movil ? (paso === 'usuario' ? 'Ingresá tu usuario para continuar' : 'Ahora ingresá tu contraseña') : 'Gestión de logística'}</p>
             </div>
 
             {DEMO_MODE ? (
@@ -429,6 +471,60 @@ export default function Login() {
                   <LogIn style={{ width: 16, height: 16 }} /> Entrar al demo
                 </button>
               </div>
+            ) : movil ? (
+              /* Celular, en dos pasos. La contraseña va con el usuario en un
+                 campo oculto para que el administrador de claves del teléfono
+                 lo reconozca y ofrezca completar. */
+              <AnimatePresence mode="wait" initial={false}>
+                {paso === 'usuario' ? (
+                  <motion.form
+                    key="paso-usuario"
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      if (!username.trim()) return
+                      setError('')
+                      setPaso('clave')
+                    }}
+                    style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+                    initial={{ opacity: 0, x: -18 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -18 }}
+                    transition={{ duration: 0.28, ease: EASE }}
+                  >
+                    <LoginField icon={User} type="text" placeholder="Usuario" value={username} onChange={setUsername} enterKeyHint="next" />
+                    <ErrorLine lockoutUntil={lockoutUntil} lockoutSeconds={lockoutSeconds} error={error} />
+                    <button type="submit" className="auth-cta" disabled={!username.trim()}>
+                      Continuar <ArrowRight className="auth-cta-arrow" style={{ width: 16, height: 16 }} />
+                    </button>
+                  </motion.form>
+                ) : (
+                  <motion.form
+                    key="paso-clave"
+                    onSubmit={handleSubmit}
+                    style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+                    initial={{ opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 18 }}
+                    transition={{ duration: 0.28, ease: EASE }}
+                  >
+                    <input className="auth-oculto" type="text" name="username" autoComplete="username" value={username} readOnly tabIndex={-1} aria-hidden="true" />
+                    <div className="auth-quien">
+                      <span className="auth-quien-av" aria-hidden="true">{inicial({ username })}</span>
+                      <span className="auth-quien-nom">{username.trim()}</span>
+                      <button
+                        type="button"
+                        className="auth-quien-cambiar"
+                        onClick={() => { setPaso('usuario'); setPassword(''); setError('') }}
+                      >
+                        Cambiar
+                      </button>
+                    </div>
+                    <LoginField icon={Lock} type="password" placeholder="Contraseña" value={password} onChange={setPassword} autoFocus enterKeyHint="go" />
+                    <ErrorLine lockoutUntil={lockoutUntil} lockoutSeconds={lockoutSeconds} error={error} />
+                    <button type="submit" className="auth-cta" disabled={isLocked}>
+                      {busy
+                        ? <><LoaderCircle style={{ width: 16, height: 16, animation: 'spin 1s linear infinite' }} /> Accediendo…</>
+                        : <>Iniciar sesión <ArrowRight className="auth-cta-arrow" style={{ width: 16, height: 16 }} /></>}
+                    </button>
+                  </motion.form>
+                )}
+              </AnimatePresence>
             ) : (
               <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                 <LoginField icon={User} type="text" placeholder="Usuario" value={username} onChange={setUsername} autoFocus />
@@ -508,7 +604,7 @@ function AccountTile({ children, className = '', label, onActivate, onRemove, re
   )
 }
 
-function LoginField({ icon: Icon, type, placeholder, value, onChange, autoFocus = false }) {
+function LoginField({ icon: Icon, type, placeholder, value, onChange, autoFocus = false, enterKeyHint }) {
   const [focused, setFocused] = useState(false)
   return (
     <div style={{ position: 'relative' }}>
@@ -525,6 +621,11 @@ function LoginField({ icon: Icon, type, placeholder, value, onChange, autoFocus 
         placeholder={placeholder}
         aria-label={placeholder}
         autoFocus={autoFocus}
+        className="auth-input"
+        enterKeyHint={enterKeyHint}
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
         autoComplete={type === 'password' ? 'current-password' : 'username'}
         value={value}
         onChange={e => onChange(e.target.value)}

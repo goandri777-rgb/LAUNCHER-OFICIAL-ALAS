@@ -1977,10 +1977,348 @@ body:has([aria-modal="true"]) .alas-wheel-hub-shine > i { animation-play-state: 
 }
 
 .mobile-hub-scroll {
+  display: flex;
   min-height: 0;
   flex: 1;
-  overflow-y: auto;
-  padding: 4px 16px 24px;
+  flex-direction: column;
+  padding: 0 0 calc(10px + env(safe-area-inset-bottom, 0px));
+}
+
+/* ── Carrusel 3D de módulos (ModuleCarousel.jsx) ──────────────────────────
+   Mismo lenguaje que Transportistas de la Calculadora de flete: tarjeta blanca
+   con cabecera de color, la del frente en azul y las de costado en pizarra,
+   giradas hacia atrás. Solo se mueven transform y opacity. */
+.mcar {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.mcar-view {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+  perspective: 1100px;
+  perspective-origin: 50% 46%;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mcar-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  /* En 3D el escenario queda delante de las tarjetas de atrás: que no se coma el toque. */
+  pointer-events: none;
+}
+
+.mcar-card {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  display: flex;
+  width: min(300px, 76vw);
+  height: min(440px, calc(100% - 24px));
+  min-height: 250px;
+  margin: auto;
+  flex-direction: column;
+  overflow: hidden;
+  cursor: var(--alas-cursor-hand);
+  background: #fff;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 20px;
+  box-shadow: 0 26px 56px -22px rgb(15 23 42 / 0.45);
+  transition: border-color 0.4s cubic-bezier(0.2, 0.7, 0.3, 1);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Velo de las de atrás: capa encima, no filter (un filter rasteriza aparte y
+   emborrona el texto). */
+.mcar-card::after {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  content: '';
+  background: rgb(226 236 246 / 0.34);
+  border-radius: inherit;
+  pointer-events: none;
+  transition: opacity 0.45s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+.mcar-card.is-active { border-color: #5aa9e6; box-shadow: 0 30px 64px -24px rgb(11 95 141 / 0.55); }
+.mcar-card.is-active::after { opacity: 0; }
+.mcar-card:not(.is-active) .mcar-open { pointer-events: none; }
+
+.mcar-hd {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  color: #fff;
+  background: linear-gradient(135deg, #334155, #1e293b);
+}
+
+.mcar-card.is-active .mcar-hd { background: linear-gradient(135deg, #0b5f8d, #1769a3); }
+.mcar-card.is-active.st-blocked .mcar-hd,
+.mcar-card.is-active.st-inactive .mcar-hd { background: linear-gradient(135deg, #475a70, #2c3e52); }
+
+.mcar-hdico {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  place-items: center;
+  background: rgb(255 255 255 / 0.16);
+  border-radius: 12px;
+}
+
+.mcar-hdico svg { width: 22px; height: 22px; stroke-width: 1.9; }
+
+.mcar-hdmeta { min-width: 0; flex: 1; }
+
+.mcar-hdname {
+  margin: 0;
+  overflow: hidden;
+  font-family: 'Sora', sans-serif;
+  font-size: 16.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mcar-hdsub {
+  display: block;
+  margin-top: 3px;
+  color: rgb(255 255 255 / 0.82);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.mcar-body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 18px 16px;
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgb(var(--alas-sky-rgb) / 0.12), transparent 60%),
+    #f8fafc;
+}
+
+.mcar-big {
+  position: relative;
+  display: grid;
+  width: 96px;
+  height: 96px;
+  place-items: center;
+  color: #fff;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0) 50%),
+    radial-gradient(circle at 50% 120%, #0d5a90 0%, #093f6c 55%, #072e50 100%);
+  border: 1px solid rgb(168 218 255 / 0.55);
+  border-radius: 28px;
+  box-shadow: 0 14px 28px -10px rgb(8 52 92 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.18);
+}
+
+.mcar-big > svg { width: 44px; height: 44px; stroke-width: 1.6; }
+
+.mcar-card.st-blocked .mcar-big,
+.mcar-card.st-inactive .mcar-big {
+  color: #5b7590;
+  background: linear-gradient(180deg, #fff, #e8f0f7);
+  border-color: rgb(var(--alas-blue-rgb) / 0.16);
+  box-shadow: 0 10px 22px -12px rgb(var(--alas-navy-rgb) / 0.3);
+}
+
+.mcar-card.st-inactive .mcar-big { color: #2b78b0; }
+
+.mcar-lock {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  color: rgb(var(--alas-rose-rgb));
+  background: #fff;
+  border: 1px solid rgb(var(--alas-rose-rgb) / 0.3);
+  border-radius: 50%;
+}
+
+.mcar-lock svg { width: 15px; height: 15px; }
+
+.mcar-help {
+  max-width: 22ch;
+  margin: 0;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.mcar-foot {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 14px;
+  background: #fff;
+  border-top: 1.5px solid #e2e8f0;
+}
+
+.mcar-open {
+  display: inline-flex;
+  width: 100%;
+  height: 46px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #fff;
+  cursor: var(--alas-cursor-hand);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  background: linear-gradient(135deg, #1686c4, #0b5f8d);
+  border: 0;
+  border-radius: 12px;
+  box-shadow: 0 8px 18px -8px rgb(11 95 141 / 0.6);
+  transition: transform 0.16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mcar-open svg { width: 17px; height: 17px; stroke-width: 2.4; }
+.mcar-open:active { transform: scale(0.97); }
+.mcar-open:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
+.mcar-card:not(.is-active) .mcar-open { color: #64748b; background: #f1f5f9; box-shadow: none; }
+
+/* Acción apagada de los que no se pueden abrir: misma forma que el botón. */
+.mcar-chip {
+  display: inline-flex;
+  width: 100%;
+  height: 46px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: #64748b;
+  font-size: 13.5px;
+  font-weight: 800;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+
+.mcar-chip svg { width: 15px; height: 15px; stroke-width: 2.2; }
+
+.mcar-nav {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 4px 16px 6px;
+}
+
+.mcar-arrow {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  place-items: center;
+  color: var(--brand);
+  cursor: var(--alas-cursor-hand);
+  background: #fff;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 50%;
+  box-shadow: 0 8px 20px -8px rgb(15 23 42 / 0.25);
+  transition: transform 0.16s ease, opacity 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mcar-arrow svg { width: 22px; height: 22px; stroke-width: 2.4; }
+.mcar-arrow:active { transform: scale(0.94); }
+.mcar-arrow:disabled { opacity: 0.4; cursor: default; }
+.mcar-arrow:focus-visible,
+.mcar-dot:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+.mcar-dots {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 2px;
+  overflow: hidden;
+}
+
+/* El punto se ve chico pero el área para tocar es de 24 px. */
+.mcar-dot {
+  position: relative;
+  width: 20px;
+  height: 24px;
+  flex-shrink: 0;
+  padding: 0;
+  cursor: var(--alas-cursor-hand);
+  background: transparent;
+  border: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mcar-dot::before {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  content: '';
+  background: #cbd5e1;
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+  transition: width 0.3s cubic-bezier(0.2, 0.7, 0.3, 1), background-color 0.3s ease;
+}
+
+.mcar-dot.on::before { width: 18px; background: var(--brand); }
+
+.mcar-pos {
+  min-width: 38px;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Muchos módulos: los puntos no entran, queda solo "3 / 12". */
+.mcar-dots:has(.mcar-dot:nth-child(10)) { display: none; }
+
+/* Celulares angostos: los puntos más juntos para que entren los 8. */
+@media (max-width: 380px) {
+  .mcar-nav { gap: 8px; padding-inline: 12px; }
+  .mcar-dot { width: 15px; }
+}
+
+@media (max-height: 600px) {
+  .mcar-card { height: calc(100% - 16px); min-height: 220px; }
+  .mcar-big { width: 72px; height: 72px; border-radius: 22px; }
+  .mcar-big > svg { width: 34px; height: 34px; }
+  .mcar-body { gap: 10px; padding: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mcar-card, .mcar-card::after, .mcar-dot::before { transition: none; }
 }
 
 .mobile-hub-empty {

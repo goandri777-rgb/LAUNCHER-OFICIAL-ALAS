@@ -1,14 +1,13 @@
 import { motion, useReducedMotion } from 'framer-motion'
 import { LogOut, SlidersHorizontal } from 'lucide-react'
-import ModuleGrid from './ModuleGrid'
+import ModuleCarousel from './ModuleCarousel'
 import { openSettings } from '../lib/prefs'
 
 const EASE = [0.22, 1, 0.36, 1]
 
 /**
- * Vista móvil del launcher: saludo + acciones arriba y grilla de módulos con
- * el mismo lenguaje que la rueda de escritorio (azul profundo para los que se
- * pueden abrir, vidrio claro para los no disponibles). Reemplaza al
+ * Vista móvil del launcher: saludo + acciones arriba y los módulos en un
+ * carrusel 3D como el de Transportistas (Calculadora de flete). Reemplaza al
  * CircularLauncher, que en pantallas chicas queda incómodo.
  */
 export default function MobileHub({ profile, modules, onOpen, onSignOut, roleLabel, onAdminNav, saludo }) {
@@ -41,16 +40,16 @@ export default function MobileHub({ profile, modules, onOpen, onSignOut, roleLab
         <span>Gestión de logística</span>
       </motion.div>
 
-      <div className="mobile-hub-scroll">
+      <motion.div className="mobile-hub-scroll" {...enter(0.12)}>
         {modules.length === 0 ? (
           <div className="mobile-hub-empty">
             <p>Sin módulos asignados.</p>
             <p>Pedí acceso al administrador.</p>
           </div>
         ) : (
-          <ModuleGrid modules={modules} onOpen={onOpen} />
+          <ModuleCarousel modules={modules} onOpen={onOpen} />
         )}
-      </div>
+      </motion.div>
     </div>
   )
 }

@@ -29,11 +29,47 @@ function useFondoEnFase(ref) {
   }, [ref])
 }
 
+/** Celular: sigue la parte visible de la pantalla. Cuando sale el teclado,
+ *  --vvh es la altura que queda libre y --vvtop cuánto corrió el iPhone la
+ *  página; así la hoja de acceso queda entera arriba del teclado. Devuelve si
+ *  el teclado está abierto (la parte visible se achicó bastante). */
+function useParteVisible(activo) {
+  const [teclado, setTeclado] = useState(false)
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!activo || !vv) return undefined
+    const root = document.documentElement
+    let alto = Math.max(vv.height, window.innerHeight)
+    let raf = 0
+    const medir = () => {
+      raf = 0
+      alto = Math.max(alto, window.innerHeight)
+      root.style.setProperty('--vvh', `${Math.round(vv.height)}px`)
+      root.style.setProperty('--vvtop', `${Math.round(vv.offsetTop)}px`)
+      setTeclado(vv.height < alto * 0.78)
+    }
+    const pedir = () => { if (!raf) raf = requestAnimationFrame(medir) }
+    medir()
+    vv.addEventListener('resize', pedir)
+    vv.addEventListener('scroll', pedir)
+    return () => {
+      cancelAnimationFrame(raf)
+      vv.removeEventListener('resize', pedir)
+      vv.removeEventListener('scroll', pedir)
+      root.style.removeProperty('--vvh')
+      root.style.removeProperty('--vvtop')
+    }
+  }, [activo])
+  return teclado
+}
+
 export default function AuthScene({ children, className = '' }) {
   const bgRef = useRef(null)
   useFondoEnFase(bgRef)
+  const movil = /(^|\s)is-movil(\s|$)/.test(className)
+  const teclado = useParteVisible(movil)
   return (
-    <div className={`auth-scene${className ? ` ${className}` : ''}`}>
+    <div className={`auth-scene${className ? ` ${className}` : ''}${movil && teclado ? ' is-teclado' : ''}`}>
       <div className="auth-scene-bg" aria-hidden="true" ref={bgRef}>
         <div className="auth-photo"><img src="/predio-alas.webp" alt="" decoding="async" /></div>
         <div className="auth-aurora auth-aurora-1" />
