@@ -1859,21 +1859,60 @@ body:has([aria-modal="true"]) .alas-wheel-hub-shine > i { animation-play-state: 
   overflow: hidden;
 }
 
+/* Una sola línea: insignia de ALAS, saludo y las dos acciones juntas. */
 .mobile-hub-header {
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  justify-content: space-between;
-  padding: 14px 16px 0 20px;
+  gap: 12px;
+  padding: 18px 20px 10px;
 }
 
 .mobile-hub-logo {
-  display: block;
-  width: auto;
-  height: 26px;
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  place-items: center;
+  background: linear-gradient(165deg, #1273ae 0%, #0b4f8a 55%, #083b69 100%);
+  border-radius: 15px;
+  box-shadow: 0 8px 16px -8px rgb(8 52 92 / 0.55);
 }
 
-.mobile-hub-actions { display: flex; gap: 8px; }
+.mobile-hub-logo img { display: block; width: 30px; height: auto; }
+
+.mobile-hub-hello {
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  color: #4a6980;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+/* Solo un nombre larguísimo se recorta, nunca el saludo. */
+.mobile-hub-hello b {
+  display: block;
+  overflow: hidden;
+  color: #0a2c47;
+  font-family: 'Sora', sans-serif;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mobile-hub-actions {
+  display: flex;
+  flex: none;
+  padding: 2px;
+  background: rgb(255 255 255 / 0.85);
+  border: 1px solid rgb(var(--alas-blue-rgb) / 0.12);
+  border-radius: 999px;
+}
 
 .mobile-hub-action {
   display: grid;
@@ -1883,42 +1922,16 @@ body:has([aria-modal="true"]) .alas-wheel-hub-shine > i { animation-play-state: 
   padding: 0;
   color: #36566f;
   cursor: var(--alas-cursor-hand);
-  background: rgb(255 255 255 / 0.85);
-  border: 1px solid rgb(var(--alas-blue-rgb) / 0.12);
+  background: transparent;
+  border: 0;
   border-radius: 50%;
-  transition: transform 160ms ease;
+  transition: transform 160ms ease, background-color 160ms ease;
   -webkit-tap-highlight-color: transparent;
 }
 
-.mobile-hub-action svg { width: 18px; height: 18px; stroke-width: 1.9; }
-.mobile-hub-action:active { transform: scale(0.94); }
-.mobile-hub-action:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-
-.mobile-hub-hello { flex-shrink: 0; padding: 18px 20px 4px; }
-
-/* El saludo en una línea y el nombre en la siguiente; solo un nombre larguísimo se recorta. */
-.mobile-hub-hello h1 {
-  margin: 0;
-  color: #4a6980;
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 1.3;
-}
-
-.mobile-hub-hello h1 b {
-  display: block;
-  overflow: hidden;
-  color: #0a2c47;
-  font-family: 'Sora', sans-serif;
-  font-size: 30px;
-  font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: -0.03em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.mobile-hub-hello p { margin: 2px 0 0; color: #5b7488; font-size: 13px; font-weight: 500; }
+.mobile-hub-action svg { width: 19px; height: 19px; stroke-width: 1.9; }
+.mobile-hub-action:active { background: rgb(var(--alas-blue-rgb) / 0.1); transform: scale(0.94); }
+.mobile-hub-action:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 
 .mobile-hub-scroll {
   display: flex;
@@ -1964,7 +1977,7 @@ body:has([aria-modal="true"]) .alas-wheel-hub-shine > i { animation-play-state: 
 
 .mcar-item {
   width: var(--mcar-w);
-  height: min(100%, 500px);
+  height: min(100%, 540px);
   flex: none;
   scroll-snap-align: center;
   view-timeline: --mcar inline;
@@ -2138,17 +2151,15 @@ body:has([aria-modal="true"]) .alas-wheel-hub-shine > i { animation-play-state: 
   text-align: center;
 }
 
-/* Celulares bajos o acostados: saludo en un renglón y tarjeta compacta. */
+/* Celulares bajos o acostados: tarjeta compacta. */
 @media (max-height: 640px) {
-  .mobile-hub-hello { padding-top: 8px; }
-  .mobile-hub-hello h1 b { font-size: 24px; }
-  .mobile-hub-hello p { display: none; }
+  .mobile-hub-header { padding-block: 10px 4px; }
   .mcar-card { padding: 18px; border-radius: 24px; }
   .mcar-nombre { margin: 12px 0; }
 }
 
 @media (max-height: 460px) {
-  .mobile-hub-hello { display: none; }
+  .mobile-hub-header { padding-block: 6px 0; }
   .mcar-ico { width: 40px; height: 40px; border-radius: 13px; }
   .mcar-nombre { font-size: 20px; }
   .mcar-abrir, .mcar-ayuda { min-height: 44px; }

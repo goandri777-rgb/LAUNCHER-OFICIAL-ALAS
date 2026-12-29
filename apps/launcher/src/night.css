@@ -100,8 +100,7 @@ html[data-theme="night"] .launcher-wave-bottom linearGradient:last-of-type stop:
 html[data-theme="night"] .launcher-wave path[stroke] { stroke: #6cc8ff; stroke-opacity: 0.45; }
 
 /* Logo: el triángulo azul se pierde sobre el fondo oscuro; un halo suave lo separa. */
-html[data-theme="night"] .launcher-brand img,
-html[data-theme="night"] .mobile-hub-logo {
+html[data-theme="night"] .launcher-brand img {
   filter: drop-shadow(0 0 1px rgb(200 232 255 / 0.55)) drop-shadow(0 4px 18px rgb(56 170 240 / 0.28)) brightness(1.18);
 }
 
@@ -245,10 +244,10 @@ html[data-theme="night"] .side-panel-footer button {
 }
 
 /* ── Celular ─────────────────────────────────────────────────────────────── */
-html[data-theme="night"] .mobile-hub-hello h1 { color: #a9c2d6; }
-html[data-theme="night"] .mobile-hub-hello h1 b { color: #fff; }
-html[data-theme="night"] .mobile-hub-hello p { color: var(--night-text-3); }
-html[data-theme="night"] .mobile-hub-action { color: #c3d6e7; background: rgb(255 255 255 / 0.06); border-color: var(--night-line); }
+html[data-theme="night"] .mobile-hub-hello { color: #a9c2d6; }
+html[data-theme="night"] .mobile-hub-hello b { color: #fff; }
+html[data-theme="night"] .mobile-hub-actions { background: rgb(255 255 255 / 0.06); border-color: var(--night-line); }
+html[data-theme="night"] .mobile-hub-action { color: #c3d6e7; }
 html[data-theme="night"] .mobile-hub-empty { color: var(--night-text-3); }
 
 /* Tarjetas de módulos del celular */

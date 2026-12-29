@@ -20,7 +20,8 @@ export default function MobileHub({ profile, modules, onOpen, onSignOut, roleLab
   return (
     <div className="mobile-hub">
       <motion.header className="mobile-hub-header" {...enter(0)}>
-        <img className="mobile-hub-logo" src="/alas_logo.png" alt="ALAS" />
+        <span className="mobile-hub-logo"><img src="/logo-icon-256.png" alt="ALAS" /></span>
+        <h1 className="mobile-hub-hello">{saludo ? <>{saludo}, </> : null}<b>{nombre}</b></h1>
         <div className="mobile-hub-actions">
           {/* Panel administrativo y Clave viven adentro de Ajustes. */}
           <button type="button" onClick={onSettings || (() => openSettings({ onAdmin: onAdminNav }))} aria-label="Ajustes" className="mobile-hub-action">
@@ -32,12 +33,7 @@ export default function MobileHub({ profile, modules, onOpen, onSignOut, roleLab
         </div>
       </motion.header>
 
-      <motion.div className="mobile-hub-hello" {...enter(0.06)}>
-        <h1>{saludo ? <>{saludo}, </> : null}<b>{nombre}</b></h1>
-        {roleLabel && <p>{roleLabel}</p>}
-      </motion.div>
-
-      <motion.div className="mobile-hub-scroll" {...enter(0.12)}>
+      <motion.div className="mobile-hub-scroll" {...enter(0.08)}>
         {modules.length === 0 ? (
           <div className="mobile-hub-empty">
             <p>Sin módulos asignados.</p>
