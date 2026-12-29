@@ -82,12 +82,7 @@
   ".tbd .p4-l .card.hero .gaugewrap",
   ".tbd .p4-l .card.hero .med",
   ".tbd .p4-l .card.hero h3",
-  ".tbd .p4.fit .p4-l .card.hero .gauge",
-  ".tbd .ph-b--p i",
-  ".tbd .ph-l--p i",
-  ".tbd .ph-lee button",
-  ".tbd .ph-lee i.p",
-  ".tbd .ph-tip .mm-tip__r i.p"
+  ".tbd .p4.fit .p4-l .card.hero .gauge"
  ],
  "contenedores": [
   ".reg-scan",

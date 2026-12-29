@@ -39,6 +39,7 @@
 
   /* ── Tarjetas ── */
   .tbd .card{padding:16px;border-radius:18px}
+  .tbd :is(.ph-gc,.ph-lista .ph-tc){padding:0}
   .tbd .p2-h{margin-bottom:12px}
   .tbd .page.on{display:flex;flex-direction:column;gap:14px}
   .tbd #pedidos.on{display:flex}
@@ -125,10 +126,8 @@
   .tbd .page > .p2-tiles{border-radius:18px}
   .tbd .page > .p2-tiles .p2-t{padding:15px 16px}
   .tbd .page > .p2-tiles .p2-t__v{font-size:20px}
-  .tbd #mesames > .p2-tiles .p2-t:nth-child(-n+2),.tbd #pedidos > .p2-tiles .p2-t:first-child{grid-column:1/-1}
-  /* la hora con más monto ya se lee en la ficha del gráfico */
-  .tbd #pedidos > .p2-tiles .p2-t:last-child{display:none}
-  .tbd #mesames > .p2-tiles .p2-t:nth-child(-n+2) .p2-t__v,.tbd #pedidos > .p2-tiles .p2-t:first-child .p2-t__v{font-size:26px}
+  .tbd #mesames > .p2-tiles .p2-t:nth-child(-n+2){grid-column:1/-1}
+  .tbd #mesames > .p2-tiles .p2-t:nth-child(-n+2) .p2-t__v{font-size:26px}
 
   .tbd .mm-charts{gap:14px}
   .tbd .mm-bc{padding:16px 12px 10px;border-radius:18px}

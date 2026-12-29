@@ -468,22 +468,24 @@
     '</section>' +
 
     '<section class="page" id="pedidos">' +
-    '<div class="p2-tiles">' +
-      '<div class="p2-t"><div class="p2-t__h"><i class="gs">₲</i><span>Monto</span></div><b class="p2-t__v">₲ <span id="p2Tot">–</span></b><small id="p2TotS">–</small></div>' +
-      '<div class="p2-t"><div class="p2-t__h"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8L12 3.5 20.5 8v8L12 20.5 3.5 16z"/><path d="M3.5 8L12 12.5 20.5 8M12 12.5v8"/></svg></i><span>SKU</span></div><b class="p2-t__v" id="p2Sku">–</b><small id="p2SkuS">–</small></div>' +
-      '<div class="p2-t"><div class="p2-t__h"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.5h12v19l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></i><span>Pedidos</span></div><b class="p2-t__v" id="p2Ped">–</b><small id="p2PedS">–</small></div>' +
-      '<div class="p2-t"><div class="p2-t__h"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></i><span>Hora con más monto</span></div><b class="p2-t__v" id="p2Pico">–</b><small id="p2PicoS">–</small></div>' +
-    '</div>' +
-    '<div class="card ph" id="phCard">' +
-      '<div class="ph-top"><div class="ph-tit"><h3>Cuánto entró por hora</h3><small id="phSub">–</small></div>' +
-        '<label class="px-q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="pxQ" type="search" placeholder="Buscar cliente, artículo o pedido…" autocomplete="off" aria-label="Buscar en lo pendiente"></label>' +
-        '<div class="pq-seg" id="pqAlm" role="group" aria-label="Almacén"></div></div>' +
+    '<div class="card ph ph-dc">' +
+      '<div class="ph-top"><div class="ph-tit"><h3 id="phDiasT">Qué día entraron</h3></div>' +
+        '<div class="pq-seg" id="pqAlm" role="group" aria-label="Almacén"></div>' +
+        '<label class="px-q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="pxQ" type="search" placeholder="Buscar cliente, artículo o pedido…" autocomplete="off" aria-label="Buscar en lo pendiente"></label></div>' +
       '<div class="ph-ds" id="phDias" role="group" aria-label="Día en que entró el pedido"></div>' +
-      '<div class="ph-lee" id="phLee" aria-live="polite" hidden></div>' +
-      '<div class="ph-g" id="phG"></div>' +
-      '<small class="ph-n">Cuenta los pedidos que siguen sin facturar; los ya facturados no vienen en la planilla. Tocá una hora para ver sus pedidos.</small>' +
+      '<div class="ph-mas" id="phMas" role="group" aria-label="Días anteriores" hidden></div>' +
     '</div>' +
-    '<div class="card ph">' +
+    '<div class="card ph ph-gc" id="phCard">' +
+      '<div class="ph-ms" id="phMed" role="group" aria-label="Qué se muestra en el gráfico">' +
+        '<button type="button" data-k="m"><span>Monto</span><b>₲ <span id="p2Tot">–</span></b><small id="p2TotS">–</small></button>' +
+        '<button type="button" data-k="p"><span>Pedidos</span><b id="p2Ped">–</b><small id="p2PedS">–</small></button>' +
+        '<button type="button" data-k="s"><span>SKU</span><b id="p2Sku">–</b><small id="p2SkuS">–</small></button>' +
+      '</div>' +
+      '<div class="ph-fr"><div class="ph-tit"><h3>A qué hora entraron</h3><small id="phSub">–</small></div><p id="phFrase"></p></div>' +
+      '<div class="ph-g" id="phG"></div>' +
+      '<small class="ph-n">Son los pedidos que siguen sin facturar: los ya facturados no vienen en la planilla.<span> Tocá una hora para ver sus pedidos.</span></small>' +
+    '</div>' +
+    '<div class="card ph ph-tc">' +
       '<div class="ph-top"><div class="ph-tit"><h3>Detalle por hora</h3><span class="px-col__n" id="phCount"></span></div></div>' +
       '<div class="ph-t" id="phT" role="table" aria-label="Pedidos pendientes por hora de entrada"></div>' +
     '</div>' +
@@ -715,7 +717,7 @@
   function toolbarInfo(v) {
     var per = MESES[D.cur_month - 1] + ' ' + D.cur_year;
     if (v === 'mesames') return { t: 'Mes a mes & tendencias', s: 'Comparativa ' + D.cur_year + ' contra ' + (D.cur_year - 1) + ' · metas' };
-    if (v === 'pedidos') return { t: 'Pedidos pendientes', s: 'Cuánto entró por hora: monto, SKU y pedidos' };
+    if (v === 'pedidos') return { t: 'Pedidos pendientes', s: 'Lo que falta facturar, según el día y la hora en que entró' };
     if (v === 'config') return { t: 'Días hábiles & feriados', s: 'Cálculo del mes · ' + per };
     return { t: 'Facturación diaria', s: '' };
   }
@@ -1135,10 +1137,14 @@
   var PX_QUIETO = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   var PH_DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
   var PH_CHEV = '<svg class="px-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
-  var phDia = null, phSel = null, phAbierto = null, phFoco = null, phL = [], phG = {}, phAntes = {}, phQTimer = 0;
+  var PH_VISTA = 6;   // días que se ven uno por uno; los más viejos se juntan en «Anteriores»
+  // phDia: 'todos', 'antes' (los anteriores juntos), 'sin' (sin fecha) o una fecha. phMed: qué dibuja el gráfico (m monto, p pedidos, s SKU).
+  var phDia = 'todos', phMed = 'm', phSel = null, phAbierto = null, phL = [], phG = {}, phAntes = {}, phQTimer = 0;
   function pxVendDe(l) { return esExt(l) ? (l[2] || 'Sin asignar') : (l[3] || 'Sin asignar'); }
   function pxEtapa(l) { var e = String(l[1] || '').trim().toLowerCase(); return e === 'controlado' ? 'co' : e === 'en control' ? 'ec' : 'np'; }
-  function pxDiasDe(l) { return l[4] ? Math.round((dOf(fmtHoy(hoyDate())) - dOf(l[4])) / 864e5) : null; }
+  // Espera contada desde el día de hoy (o la fecha de referencia elegida), no desde el último día facturado.
+  function phDesde(f) { return Math.round((dOf(fmtHoy(hoyOverride || new Date())) - dOf(f)) / 864e5); }
+  function pxDiasDe(l) { return l[4] ? phDesde(l[4]) : null; }
   function pxPl(n, uno, varios) { return fmt(n) + ' ' + (n === 1 ? uno : varios); }
   function pxDias(d) {
     if (d == null || d < 0) return '<span class="px-d na">—</span>';
@@ -1157,6 +1163,9 @@
     L.forEach(function (l) { var k = l[14] || l[15]; g.m += l[7]; g.d[l[9]] = 1; if (k) g.s[k] = 1; });
     return { m: g.m, p: Object.keys(g.d).length, s: Object.keys(g.s).length };
   }
+  function phVal(g, k) { return k === 'm' ? '₲\u00a0' + fmt(g.m) : k === 'p' ? pxPl(g.p, 'pedido', 'pedidos').replace(' ', '\u00a0') : fmt(g.s) + '\u00a0SKU'; }
+  function phOtras() { return ['m', 'p', 's'].filter(function (k) { return k !== phMed; }); }
+  function phCuando(f) { var n = phDesde(f); return n === 0 ? 'hoy' : n === 1 ? 'ayer' : ''; }
   function phDias(L) { var o = {}; L.forEach(function (l) { if (l[19]) o[l[19]] = 1; }); return Object.keys(o).sort().reverse(); }
 
   // Pedidos de una hora: el de mayor monto primero, cada uno se abre para ver sus artículos.
@@ -1167,7 +1176,7 @@
       .sort(function (a, b) { return b.m - a.m; })
       .map(function (p) {
         var l0 = p.l0, e = pxEtapa(l0), quien = [];
-        if (phDia === 'todos' && l0[19]) quien.push('entró ' + phDiaNom(l0[19]).toLowerCase());
+        if (!/^\d/.test(phDia) && l0[19]) quien.push('entró ' + phDiaNom(l0[19]).toLowerCase());
         if (l0[13]) quien.push(esc(l0[13]));
         quien.push(esc(pxVendDe(l0)));
         if (l0[10]) quien.push('control: ' + esc(l0[10]));
@@ -1188,55 +1197,93 @@
       }).join('');
   }
 
-  // Gráfico: una columna por hora con las tres medidas alineadas (monto, SKU y pedidos).
+  // Días: tarjetas iguales, sin correr la fila. La barra compara cada día con el más cargado.
+  function phPintarDias(F, porDia, dias, haySku, ligero) {
+    var ds = q('#phDias'), mas = q('#phMas'), sin = dias.length && phHaySin() ? porDia.sin || [] : null;
+    var ver = dias.length > PH_VISTA + 1 ? dias.slice(0, PH_VISTA) : dias, resto = dias.slice(ver.length);
+    ds.hidden = !dias.length; T('phDiasT', dias.length ? 'Qué día entraron' : 'Buscar en lo pendiente');
+    var X = [['todos', 'Todos', 'los días', '', F]].concat(ver.map(function (f) { return [f, PH_DIAS[dOf(f).getDay()], phFecha(f), phCuando(f), porDia[f] || []]; }));
+    if (resto.length) X.push(['antes', 'Anteriores', pxPl(resto.length, 'día', 'días'), '', phDeResto(porDia, resto)]);
+    if (sin) X.push(['sin', 'Sin fecha', 'en la planilla', '', sin]);
+    X.forEach(function (x) { x.g = phSuma(x[4]); });
+    var mx = Math.max.apply(null, X.slice(1).map(function (x) { return x.g[phMed]; }).concat([1])), enResto = resto.indexOf(phDia) >= 0;
+    ds.style.setProperty('--n', X.length);
+    var mx0 = mas.scrollLeft;
+    ds.innerHTML = X.map(function (x, i) {
+      var on = x[0] === phDia || (x[0] === 'antes' && enResto), otra = phMed === 'p' ? 'm' : 'p';
+      return '<button type="button" data-d="' + x[0] + '" class="' + (on ? 'on' : '') + (x.g.p ? '' : ' cero') + '" aria-pressed="' + on + '">' +
+        '<span class="ph-d__n"><b>' + x[1] + '</b><small>' + x[2] + '</small>' + (x[3] ? '<em>' + x[3] + '</em>' : '') + '</span>' +
+        '<span class="ph-d__v"><b>' + phVal(x.g, phMed) + '</b><small>' + phVal(x.g, otra) + '</small></span>' +
+        '<i aria-hidden="true">' + (i ? '<u style="width:' + (Math.max(0, x.g[phMed]) / mx * 100).toFixed(1) + '%"></u>' : '') + '</i></button>';
+    }).join('');
+    // los días anteriores, uno por uno, solo cuando se eligen
+    var abre = phDia === 'antes' || enResto, estaba = !mas.hidden;
+    mas.hidden = !abre;
+    mas.innerHTML = abre ? resto.map(function (f) {
+      return '<button type="button" data-d="' + f + '" class="' + (f === phDia ? 'on' : '') + '" aria-pressed="' + (f === phDia) + '"><b>' + phDiaNom(f) + '</b> ' + phVal(phSuma(porDia[f] || []), 'p') + '</button>';
+    }).join('') : '';
+    mas.scrollLeft = mx0;
+    if (!pxAnima()) return;
+    if (abre && !estaba) gsap.fromTo(mas, { height: 0, opacity: 0 }, { height: 'auto', opacity: 1, duration: .32, ease: 'power3.out', clearProps: 'height,opacity' });
+    if (!ligero) {
+      gsap.fromTo(qa('button', ds), { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: .4, stagger: .035, ease: 'power3.out', clearProps: 'transform,opacity' });
+      gsap.fromTo(qa('u', ds), { scaleX: 0 }, { scaleX: 1, transformOrigin: '0% 50%', duration: .7, stagger: .035, delay: .2, ease: 'power3.out', clearProps: 'transform' });
+    }
+  }
+  function phHaySin() { return D.ped_lines.some(function (l) { return !l[19]; }); }
+  function phDeResto(porDia, resto) { return resto.reduce(function (a, f) { return a.concat(porDia[f] || []); }, []); }
+
+  // Gráfico: una columna por hora con la medida elegida; debajo de cada hora, las otras dos en texto.
   function phGrafico(horas, haySku, ligero) {
     var box = q('#phG'); if (!box) return;
-    var max = { m: 0, s: 0, p: 0 };
-    horas.forEach(function (h) { var g = phG[h]; if (g) { max.m = Math.max(max.m, g.m); max.s = Math.max(max.s, g.s); max.p = Math.max(max.p, g.p); } });
-    if (!max.p) { box.className = 'ph-g is-vacia'; box.innerHTML = '<div class="pq-empty">No hay pedidos pendientes con estos filtros.</div>'; phAntes = {}; return; }
-    box.className = 'ph-g'; box.style.setProperty('--n', horas.length);
-    var barra = function (k, h, v, txt) {
-      var r = max[k] > 0 ? Math.max(0, v) / max[k] : 0;
-      return '<span class="ph-b ph-b--' + k + (r === 1 ? ' is-max' : '') + (v > 0 ? '' : ' cero') + '"><em>' + (v > 0 ? txt : '') + '</em><i data-id="' + k + h + '" data-r="' + r.toFixed(4) + '" style="--r:' + r.toFixed(4) + '"></i></span>';
-    };
-    box.innerHTML = '<div class="ph-ls" aria-hidden="true"><span class="ph-l--m"><i></i>Monto en guaraníes</span><span class="ph-l--s"><i></i>SKU</span><span class="ph-l--p"><i></i>Pedidos</span></div>' +
-      '<div class="ph-cs">' + horas.map(function (h) {
-        var g = phG[h] || { m: 0, s: 0, p: 0 }, on = phSel === h;
-        return '<button type="button" class="ph-c' + (on ? ' on' : '') + '" data-h="' + h + '"' + (g.p ? '' : ' disabled') + ' aria-pressed="' + on + '" aria-label="' + phHoraNom(h) + ': ₲ ' + fmt(g.m) + ', ' + (haySku ? g.s + ' SKU, ' : '') + pxPl(g.p, 'pedido', 'pedidos') + '">' +
-          barra('m', h, g.m, fmt(g.m)) + barra('s', h, g.s, fmt(g.s)) + barra('p', h, g.p, fmt(g.p)) + '<b>' + pad(h) + '<span>:00</span></b></button>';
-      }).join('') + '</div><div class="ph-tip mm-tip" id="phTip" aria-hidden="true"></div>';
+    var hay = horas.some(function (h) { return phG[h]; });
     phAjustar();
+    if (!hay) { box.classList.add('is-vacia'); box.innerHTML = '<div class="pq-empty">No hay pedidos pendientes con estos filtros.</div>'; phAntes = {}; return; }
+    var mx = Math.max.apply(null, horas.map(function (h) { return phG[h] ? phG[h][phMed] : 0; }).concat([1])), pico = phPico(), ot = phOtras().filter(function (k) { return k !== 's' || haySku; });
+    box.classList.remove('is-vacia'); box.style.setProperty('--n', horas.length);
+    box.innerHTML = '<div class="ph-cs">' + horas.map(function (h) {
+        var g = phG[h] || { m: 0, s: 0, p: 0 }, on = phSel === h, r = Math.max(0, g[phMed]) / mx;
+        return '<button type="button" class="ph-c' + (on ? ' on' : '') + (h === pico ? ' is-max' : '') + '" data-h="' + h + '"' + (g.p ? '' : ' disabled') + ' aria-pressed="' + on + '" aria-label="' + phHoraNom(h) + ': ₲ ' + fmt(g.m) + ', ' + pxPl(g.p, 'pedido', 'pedidos') + (haySku ? ', ' + g.s + ' SKU' : '') + '">' +
+          '<span class="ph-b"><em>' + (g.p ? fmt(g[phMed]) : '') + '</em><i data-h="' + h + '" data-r="' + r.toFixed(4) + '" style="--r:' + r.toFixed(4) + '"></i></span>' +
+          '<b>' + pad(h) + ':00</b><span class="ph-o">' + (g.p ? ot.map(function (k) { return '<small>' + (k === 'm' ? fmt(g.m) : phVal(g, k)) + '</small>'; }).join('') : '') + '</span></button>';
+      }).join('') + '</div>';
     // Las barras crecen desde donde estaban hasta su nuevo alto.
     var bs = qa('.ph-b i', box), ahora = {};
-    bs.forEach(function (i) { ahora[i.dataset.id] = +i.dataset.r; });
+    bs.forEach(function (i) { ahora[i.dataset.h] = +i.dataset.r; });
     if (pxAnima()) {
-      bs.forEach(function (i) {
-        var r = +i.dataset.r, a = ligero ? phAntes[i.dataset.id] || 0 : 0; if (!r || Math.abs(a - r) < .004) return;
-        gsap.fromTo(i, { scaleY: a / r }, { scaleY: 1, transformOrigin: '50% 100%', duration: ligero ? .5 : .8, delay: ligero ? 0 : horas.indexOf(+i.dataset.id.slice(1)) * .03, ease: 'power3.out', clearProps: 'transform' });
+      bs.forEach(function (i, n) {
+        var r = +i.dataset.r, a = ligero ? phAntes[i.dataset.h] || 0 : 0; if (!r || Math.abs(a - r) < .004) return;
+        gsap.fromTo(i, { scaleY: a / r }, { scaleY: 1, transformOrigin: '50% 100%', duration: ligero ? .5 : .8, delay: ligero ? 0 : .15 + n * .03, ease: 'power3.out', clearProps: 'transform' });
       });
-      if (!ligero) gsap.fromTo(qa('.ph-b em', box), { opacity: 0 }, { opacity: 1, duration: .35, delay: .45, ease: 'power1.out', clearProps: 'opacity' });
+      gsap.fromTo(qa('.ph-b em', box), { opacity: 0 }, { opacity: 1, duration: .3, delay: ligero ? .2 : .6, ease: 'power1.out', clearProps: 'opacity' });
     }
     phAntes = ahora;
   }
 
-  // Si los montos completos no entran arriba de cada barra (celular, ventana angosta), se leen en la ficha de la hora elegida.
+  // Los importes van siempre completos: si no entran arriba de cada columna (celular, ventana angosta),
+  // el gráfico pasa a ser la lista de horas con sus barras. Se mide con el importe más largo, así no cambia al filtrar.
+  var phLargo = 0;
   function phAjustar() {
-    var box = q('#phG'), lee = q('#phLee'); if (!box || !lee) return;
-    box.classList.remove('sin-m', 'chico');
-    var c = q('.ph-c', box); if (!c) { lee.hidden = true; return; }
-    var no = function () { var w = c.getBoundingClientRect().width - 4; return qa('.ph-b--m em', box).some(function (e) { return e.offsetWidth > w; }); };
-    if (no()) { box.classList.add('chico'); if (no()) box.classList.add('sin-m'); }
-    lee.hidden = !box.classList.contains('sin-m');
-    phFicha();
+    var pg = q('#pedidos'), box = q('#phG'); if (!pg || !box) return;
+    var w = (q('#phCard').clientWidth - 32) / Math.max(1, phLargo && phLargo.n || 1);
+    if (!(w > 0) || !phLargo) return;
+    pg.classList.toggle('ph-lista', w < phLargo.w * .917 + 3);
+    box.classList.toggle('chico', w < phLargo.w + 6);
   }
-  function phPico() { return Object.keys(phG).map(Number).filter(function (h) { return h >= 0; }).sort(function (a, b) { return phG[b].m - phG[a].m; })[0]; }
-  function phFicha() {
-    var lee = q('#phLee'), h = phFoco != null && phG[phFoco] ? phFoco : phPico(), si = !lee.hidden && h != null;
-    qa('#phG .ph-c').forEach(function (c) { c.classList.toggle('foco', si && +c.dataset.h === h); });
-    if (!si) { lee.innerHTML = ''; return; }
-    var g = phG[h];
-    lee.innerHTML = '<div><small>' + (h === phPico() ? 'La hora con más monto' : 'Hora elegida') + '</small><b>' + phHoraNom(h) + '</b></div><button type="button" data-ver="' + h + '">Ver pedidos</button>' +
-      '<p><span><i class="m"></i>₲ ' + fmt(g.m) + '</span><span><i class="s"></i>' + (g.s ? fmt(g.s) : '—') + ' SKU</span><span><i class="p"></i>' + pxPl(g.p, 'pedido', 'pedidos') + '</span></p>';
+  function phMedir(n) {
+    var c = phMedir.c || (phMedir.c = document.createElement('canvas').getContext('2d')), o = {};
+    c.font = "700 12px Inter, sans-serif";   // la letra del importe más grande (.ph-c.is-max em)
+    D.ped_lines.forEach(function (l) { var h = phHora(l); o[h] = (o[h] || 0) + l[7]; });
+    phLargo = { n: n, w: Math.max.apply(null, Object.keys(o).map(function (h) { return c.measureText(fmt(o[h])).width; }).concat([0])) };
+  }
+  function phPico() { return Object.keys(phG).map(Number).filter(function (h) { return h >= 0; }).sort(function (a, b) { return phG[b][phMed] - phG[a][phMed] || a - b; })[0]; }
+  // Lo que hay que mirar, dicho en una frase: la hora más fuerte o la que se está señalando.
+  function phFrase(sobre) {
+    var tot = phFrase.tot, pico = phPico(), h = sobre != null && phG[sobre] ? sobre : pico, g = phG[h], n = Object.keys(phG).length;
+    if (h == null) { H('phFrase', ''); return; }
+    var pct = phMed === 's' ? '' : ' Es el <b>' + phPct(g[phMed], tot[phMed]) + '</b> ' + (/^\d/.test(phDia) ? 'de ese día.' : phDia === 'todos' && fAlm === 'todos' && !fQ ? 'de todo lo pendiente.' : 'de lo que estás viendo.');
+    var con = phMed === 'm' ? '<b>' + phVal(g, 'm') + '</b> en ' + phVal(g, 'p') : phMed === 'p' ? '<b>' + phVal(g, 'p') + '</b> por ' + phVal(g, 'm') : '<b>' + phVal(g, 's') + '</b> distintos en ' + phVal(g, 'p');
+    H('phFrase', (n === 1 ? 'Todo entró de ' : h === pico ? 'La hora más fuerte: ' : 'De ') + '<b class="h">' + phHoraNom(h).replace(/ /g, '\u00a0') + '</b>, con ' + con + '.' + (n > 1 ? pct : ''));
   }
 
   // Tabla: una fila por hora con movimiento; se abre para ver sus pedidos.
@@ -1245,23 +1292,25 @@
     T('phCount', filas.length ? pxPl(filas.length, 'hora', 'horas') : '');
     if (!filas.length) { box.className = 'ph-t is-vacia'; box.innerHTML = '<div class="pq-empty">No hay pedidos pendientes con estos filtros.</div>'; return; }
     box.className = 'ph-t';
-    var ac = 0, mx = Math.max.apply(null, filas.map(function (h) { return phG[h].m; }).concat([1]));
+    var ac = 0, mx = Math.max.apply(null, filas.map(function (h) { return phG[h].m; }).concat([1])), mk = Math.max.apply(null, filas.map(function (h) { return phG[h][phMed]; }).concat([1])), pico = phPico();
     var sku = function (n) { return haySku ? fmt(n) : '—'; };
     box.innerHTML = '<div class="ph-r ph-r--h" role="row">' + ['Hora', 'Pedidos', 'SKU', 'Monto', '% del total', 'Acumulado'].map(function (x) { return '<span role="columnheader">' + x + '</span>'; }).join('') + '<span></span></div>' +
       filas.map(function (h) {
         var g = phG[h], on = phSel === h; ac += g.m;
-        return '<div class="ph-r' + (on ? ' on' : '') + '" role="row" data-h="' + h + '">' +
-          '<button type="button" class="ph-r__h" role="rowheader" aria-expanded="' + on + '">' + phHoraNom(h) + (g.m === mx && filas.length > 1 ? '<em>pico</em>' : '') + '</button>' +
+        return '<div class="ph-r' + (on ? ' on' : '') + (h === pico ? ' is-max' : '') + '" role="row" data-h="' + h + '">' +
+          '<button type="button" class="ph-r__h" role="rowheader" aria-expanded="' + on + '">' + phHoraNom(h) + (h === pico && filas.length > 1 ? '<em>la más fuerte</em>' : '') + '</button>' +
           '<span role="cell" class="ph-r__p">' + fmt(g.p) + '<small> ' + (g.p === 1 ? 'pedido' : 'pedidos') + '</small></span><span role="cell" class="ph-r__s">' + sku(g.s) + '<small> SKU</small></span>' +
           '<span role="cell" class="ph-r__m">₲ ' + fmt(g.m) + '</span>' +
           '<span role="cell" class="ph-r__b"><i aria-hidden="true"><u style="width:' + (Math.max(0, g.m) / mx * 100).toFixed(1) + '%"></u></i><b>' + phPct(g.m, tot.m) + '</b></span>' +
-          '<span role="cell" class="ph-r__a">₲ ' + fmt(ac) + '</span>' + PH_CHEV + '</div>' + (on ? phDetalle(h) : '');
+          '<span role="cell" class="ph-r__a">₲ ' + fmt(ac) + '</span>' +
+          '<span role="cell" class="ph-r__l"><b>' + phVal(g, phMed) + '</b><i aria-hidden="true"><u style="width:' + (Math.max(0, g[phMed]) / mk * 100).toFixed(1) + '%"></u></i>' +
+            '<small>' + phOtras().filter(function (k) { return k !== 's' || haySku; }).map(function (k) { return '<span>' + phVal(g, k) + '</span>'; }).join('') + '</small>' + (phMed === 's' ? '' : '<em>' + phPct(g[phMed], tot[phMed]) + '</em>') + '</span>' + PH_CHEV + '</div>' + (on ? phDetalle(h) : '');
       }).join('') +
       '<div class="ph-r ph-r--t" role="row"><span role="rowheader" class="ph-r__h">Total</span><span role="cell" class="ph-r__p">' + fmt(tot.p) + '<small> ' + (tot.p === 1 ? 'pedido' : 'pedidos') + '</small></span>' +
         '<span role="cell" class="ph-r__s" title="Artículos distintos: uno que se pidió en varias horas cuenta una sola vez">' + sku(tot.s) + '<small> SKU</small></span><span role="cell" class="ph-r__m">₲ ' + fmt(tot.m) + '</span><span class="ph-r__b"></span><span class="ph-r__a"></span><span></span></div>';
     if (pxAnima() && !ligero) {
       gsap.fromTo(qa('.ph-r', box), { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: .36, stagger: .025, delay: .15, ease: 'power3.out', clearProps: 'transform,opacity' });
-      gsap.fromTo(qa('.ph-r__b u', box), { scaleX: 0 }, { scaleX: 1, transformOrigin: '0% 50%', duration: .7, stagger: .025, delay: .25, ease: 'power3.out', clearProps: 'transform' });
+      gsap.fromTo(qa('.ph-r__b u,.ph-r__l u', box), { scaleX: 0 }, { scaleX: 1, transformOrigin: '0% 50%', duration: .7, stagger: .025, delay: .25, ease: 'power3.out', clearProps: 'transform' });
     }
   }
   function phDetalle(h) {
@@ -1283,22 +1332,17 @@
     if (bajar) fila.scrollIntoView({ behavior: PX_QUIETO ? 'auto' : 'smooth', block: 'center' });
     if (A) gsap.fromTo(xr, bajar ? { opacity: 0 } : { height: 0, opacity: 0 }, bajar ? { opacity: 1, duration: .4, clearProps: 'opacity' } : { height: 'auto', opacity: 1, duration: .42, ease: 'power3.out', clearProps: 'height,opacity' });
   }
-  function phTip(c) {
-    var t = q('#phTip'); if (!t) return;
-    if (!c || !q('#phLee').hidden) { t.style.opacity = 0; return; }
-    var h = +c.dataset.h, g = phG[h]; if (!g) { t.style.opacity = 0; return; }
-    var f = function (k, n, v) { return '<div class="mm-tip__r"><span><i class="' + k + '"></i>' + n + '</span><b>' + v + '</b></div>'; }, tot = phSuma(phL);
-    t.innerHTML = '<div class="mm-tip__t">' + phHoraNom(h) + '</div>' + f('m', 'Monto', '₲ ' + fmt(g.m)) + f('s', 'SKU', g.s ? fmt(g.s) : '—') + f('p', 'Pedidos', fmt(g.p)) +
-      '<div class="mm-tip__r mm-tip__y"><span>Del total</span><b>' + phPct(g.m, tot.m) + '</b></div>';
-    var W = q('#phG').clientWidth, w = t.offsetWidth, x = c.offsetLeft + c.offsetWidth + 10; if (x + w > W) x = c.offsetLeft - w - 10;
-    t.style.left = Math.max(0, x) + 'px'; t.style.top = '30px'; t.style.opacity = 1;
-  }
-
   function phMontar() {
     var card = q('#phCard'); if (!card || card.dataset.ok) return; card.dataset.ok = '1';
-    q('#phDias').addEventListener('click', function (e) {
+    var elegir = function (e) {
       var b = e.target.closest('button[data-d]'); if (!b || b.dataset.d === phDia) return;
-      phDia = b.dataset.d; phSel = phAbierto = phFoco = null; renderPedidos({ ligero: true });
+      phDia = b.dataset.d; phSel = phAbierto = null; renderPedidos({ ligero: true });
+      var n = q('.ph-dc button[data-d="' + phDia + '"]'); if (n && e.detail === 0) n.focus();
+    };
+    q('#phDias').addEventListener('click', elegir); q('#phMas').addEventListener('click', elegir);
+    q('#phMed').addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-k]'); if (!b || b.disabled || b.dataset.k === phMed) return;
+      phMed = b.dataset.k; renderPedidos({ ligero: true });
     });
     var qi = q('#pxQ');
     qi.value = fQTxt;
@@ -1306,14 +1350,13 @@
       clearTimeout(phQTimer);
       phQTimer = setTimeout(function () { fQTxt = qi.value; fQ = pqNorm(fQTxt).trim(); phSel = phAbierto = null; renderPedidos({ ligero: true }); }, 160);
     });
-    var g = q('#phG'), ver = function (e) { phTip(e.target.closest('.ph-c')); };
-    g.addEventListener('click', function (e) { var c = e.target.closest('.ph-c'); if (!c) return; phTip(null); if (q('#phLee').hidden) phAbrir(+c.dataset.h, true); else { phFoco = +c.dataset.h; phFicha(); } });
-    q('#phLee').addEventListener('click', function (e) { var b = e.target.closest('[data-ver]'); if (!b) return; if (phSel === +b.dataset.ver) phSel = null; phAbrir(+b.dataset.ver, true); });
-    var an = 0; if (window.ResizeObserver) new ResizeObserver(function () { var w = g.clientWidth; if (w && w !== an) { an = w; phAjustar(); } }).observe(g);
+    var g = q('#phG'), ver = function (e) { var c = e.target.closest('.ph-c'); phFrase(c && !c.disabled ? +c.dataset.h : null); };
+    g.addEventListener('click', function (e) { var c = e.target.closest('.ph-c'); if (c) phAbrir(+c.dataset.h, true); });
+    var an = 0; if (window.ResizeObserver) new ResizeObserver(function () { var w = card.clientWidth; if (w && w !== an) { an = w; phAjustar(); } }).observe(card);
     g.addEventListener('pointerover', function (e) { if (e.pointerType === 'mouse') ver(e); });
-    g.addEventListener('pointerleave', function () { phTip(null); });
+    g.addEventListener('pointerleave', function () { phFrase(); });
     g.addEventListener('focusin', function (e) { if (e.target.matches(':focus-visible')) ver(e); });
-    g.addEventListener('focusout', function () { phTip(null); });
+    g.addEventListener('focusout', function () { phFrase(); });
     q('#phT').addEventListener('click', function (e) {
       var hp = e.target.closest('.px-p__h');
       if (hp) {
@@ -1346,19 +1389,14 @@
     }
     phMontar();
 
-    // días en que entraron los pedidos: arranca en el último
     var dias = phDias(D.ped_lines), F = pedFiltered(), haySku = D.ped_lines.some(function (l) { return l[14] || l[15]; });
-    if (!dias.length) phDia = 'todos'; else if (phDia !== 'todos' && dias.indexOf(phDia) < 0) phDia = dias[0];
-    var porDia = {}; F.forEach(function (l) { if (l[19]) (porDia[l[19]] = porDia[l[19]] || []).push(l); });
-    var ds = q('#phDias'), sx = ds.scrollLeft;
-    ds.hidden = !dias.length;
-    ds.innerHTML = [['todos', 'Todos', F, 'los días']].concat(dias.map(function (f) { return [f, PH_DIAS[dOf(f).getDay()], porDia[f] || [], phFecha(f)]; })).map(function (x) {
-      var n = phSuma(x[2]).p, on = x[0] === phDia;
-      return '<button type="button" data-d="' + x[0] + '" class="' + (on ? 'on' : '') + (n ? '' : ' cero') + '" aria-pressed="' + on + '"><b>' + x[1] + '</b><small>' + x[3] + '</small><em>' + pxPl(n, 'pedido', 'pedidos') + '</em></button>';
-    }).join('');
-    ds.scrollLeft = sx;
+    if (!haySku && phMed === 's') phMed = 'm';
+    var porDia = {}; F.forEach(function (l) { var f = l[19] || 'sin'; (porDia[f] = porDia[f] || []).push(l); });
+    if (phDia !== 'todos' && dias.indexOf(phDia) < 0 && !(phDia === 'antes' && dias.length > PH_VISTA + 1) && !(phDia === 'sin' && dias.length && phHaySin())) phDia = 'todos';
+    phPintarDias(F, porDia, dias, haySku, ligero);
+    qa('#phMed button').forEach(function (b) { var on = b.dataset.k === phMed; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.disabled = b.dataset.k === 's' && !haySku; });
 
-    phL = phDia === 'todos' ? F : porDia[phDia] || [];
+    phL = phDia === 'todos' ? F : phDia === 'antes' ? phDeResto(porDia, dias.slice(PH_VISTA)) : porDia[phDia] || [];
     var por = {}; phL.forEach(function (l) { var h = phHora(l); (por[h] = por[h] || []).push(l); });
     phG = {}; Object.keys(por).forEach(function (h) { phG[h] = phSuma(por[h]); });
     if (phSel !== null && !phG[phSel]) phSel = phAbierto = null;
@@ -1366,16 +1404,16 @@
     // el eje va siempre de la primera a la última hora con pedidos, así no cambia al pasar de un día a otro
     var hs = D.ped_lines.map(phHora).filter(function (h) { return h >= 0; }), horas = [];
     if (hs.length) for (var h = Math.min.apply(null, hs), fin = Math.max.apply(null, hs); h <= fin; h++) horas.push(h);
+    phMedir(horas.length);
 
-    var tot = phSuma(phL), todo = pedResumen('tot'), pico = phPico();
+    var tot = phSuma(phL), todo = pedResumen('tot'), unDia = /^\d/.test(phDia);
     animCount(q('#p2Tot'), tot.m, fmt, dur); animCount(q('#p2Ped'), tot.p, fmt, dur);
     if (haySku) animCount(q('#p2Sku'), tot.s, fmt, dur); else T('p2Sku', '—');
     T('p2TotS', Math.abs(todo.total - tot.m) < 1 ? 'todo lo pendiente de facturar' : phPct(tot.m, todo.total) + ' de ₲ ' + fmt(todo.total));
-    T('p2PedS', phDia === 'todos' ? 'sin facturar todavía' : 'del ' + phDiaNom(phDia).toLowerCase());
+    T('p2PedS', unDia ? 'del ' + phDiaNom(phDia).toLowerCase() : phDia === 'antes' ? 'de los días anteriores' : phDia === 'sin' ? 'sin fecha de entrada' : 'sin facturar todavía');
     T('p2SkuS', haySku ? 'artículos distintos' : 'esta carga no trae los artículos');
-    T('p2Pico', pico == null ? '—' : phHoraNom(pico)); T('p2PicoS', pico == null ? 'sin pedidos con hora' : '₲ ' + fmt(phG[pico].m) + ' · ' + pxPl(phG[pico].p, 'pedido', 'pedidos'));
-    T('phSub', (phDia === 'todos' ? 'Todos los días' : phDiaNom(phDia)) + (fAlm === 'todos' ? '' : ' · ' + fAlm));
-    phGrafico(horas, haySku, ligero); phTabla(filas, tot, haySku, ligero);
+    T('phSub', (unDia ? phDiaNom(phDia) : phDia === 'antes' ? 'Días anteriores' : phDia === 'sin' ? 'Sin fecha' : 'Todos los días') + (fAlm === 'todos' ? '' : ' · ' + fAlm));
+    phFrase.tot = tot; phFrase(); phGrafico(horas, haySku, ligero); phTabla(filas, tot, haySku, ligero);
   }
 
   /* ── RENDER: CONFIG ── */

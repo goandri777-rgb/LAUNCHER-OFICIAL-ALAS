@@ -18,5 +18,8 @@ generarNoche({
   nombre: 'Control de facturas',
   saltar: medido.saltar,
   contenedores: medido.contenedores,
-  ajustes: '',
+  // De noche la hora más fuerte (y el día elegido) resalta por clara, no por oscura.
+  ajustes: `
+html[data-alas-theme="night"] .tbd :is(.ph-c.is-max i,.ph-r.is-max u,.ph-ds button.on u) { background: #A9D8FB }
+`,
 })
