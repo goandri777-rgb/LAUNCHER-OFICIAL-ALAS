@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { motion, useReducedMotion } from 'framer-motion'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
   AlertCircle, Home, Lock, LogIn, Moon, Plus, RotateCw, Smartphone, Sun, X,
 } from 'lucide-react'
@@ -9,7 +9,7 @@ import { getPrefs, setPref, usePrefs } from '../lib/prefs'
 import { cerrarVistaMovil } from '../lib/vistaMovil'
 import { MODULE_VIEWS, useModules } from '../hooks/useModules'
 import { getModuleIcon } from '../data/icons'
-import { ROLE_LABEL, applyOrder, loadOrder, saludoDeLaHora } from '../pages/Launcher'
+import { ModuleLoader, ROLE_LABEL, applyOrder, loadOrder, saludoDeLaHora } from '../pages/Launcher'
 import Login from '../pages/Login'
 import { WaveTop } from './LauncherWaves'
 import MobileHub from './MobileHub'
@@ -111,7 +111,13 @@ export default function VistaMovil() {
       const m = modRef.current
       if (!m?.src || !e.data || e.source !== frameRef.current?.contentWindow || e.origin !== new URL(m.src).origin) return
       const { type } = e.data
-      if (type === 'alas-module:loader' && e.data.state === 'shown') alModulo('loader', { title: m.name })
+      if (type === 'alas-module:loader' && ['shown', 'hidden', 'error'].includes(e.data.state)) {
+        // La precarga queda arriba hasta que el módulo avisa que terminó de armarse.
+        const carga = e.data.state === 'shown'
+        const mensaje = carga && typeof e.data.message === 'string' ? e.data.message.trim().slice(0, 120) || null : null
+        setMod((x) => (x?.src === m.src ? { ...x, carga, mensaje } : x))
+        if (carga) alModulo('loader', { title: m.name })
+      }
       else if (type === 'alas-module:view' && (MODULE_VIEWS[m.key] || []).includes(e.data.view) && e.data.view !== m.vista) cargarModulo(m, e.data.view)
       else if (type === 'alas-module:need-token' && !renovando && [].concat(e.data.module).includes(m.key)) {
         renovando = true
@@ -133,6 +139,12 @@ export default function VistaMovil() {
     const m = ordenados.find((x) => x.key === id)
     if (m) cargarModulo(m)
   }, [cargarModulo, ordenados])
+  // La X de la pestaña: cierra el módulo y, si estaba a la vista, vuelve al Inicio.
+  const cerrarModulo = useCallback(() => {
+    pedido.current += 1
+    setMod(null)
+    setPantalla('inicio')
+  }, [])
   const recargar = () => {
     setAjustes(false)
     if (mod && pantalla === mod.key) cargarModulo(mod, mod.vista)
@@ -225,7 +237,7 @@ export default function VistaMovil() {
                     {pantalla === 'ingreso' ? <Ingreso /> : (
                       <LauncherMovil
                         profile={profile} modules={ordenados} mod={mod} enModulo={enModulo}
-                        onInicio={() => ir('inicio')} onModulo={ir} onAviso={setAviso}
+                        onInicio={() => ir('inicio')} onModulo={ir} onCerrar={cerrarModulo} onAviso={setAviso}
                         ajustes={ajustes} setAjustes={setAjustes}
                       />
                     )}
@@ -239,13 +251,17 @@ export default function VistaMovil() {
                           referrerPolicy="no-referrer" allow="clipboard-read; clipboard-write"
                         />
                       )}
-                      {mod.estado !== 'listo' && (
-                        <div className="vm-carga" role="status">
-                          {mod.estado === 'error' ? (
-                            <><AlertCircle aria-hidden /><b>{mod.error}</b><button type="button" onClick={recargar}>Reintentar</button></>
-                          ) : <><i aria-hidden /><b>Abriendo {mod.name}…</b></>}
-                        </div>
-                      )}
+                      <AnimatePresence initial={false}>
+                        {(mod.estado !== 'listo' || mod.carga) && (
+                          <ModuleLoader
+                            key="precarga" movil visible={enModulo} reduceMotion={reduce} onRetry={recargar}
+                            tab={{
+                              title: mod.name, error: mod.error, moduleLoader: mod.carga, moduleMessage: mod.mensaje,
+                              status: mod.estado === 'error' ? 'error' : mod.estado === 'listo' ? 'ready' : mod.src ? 'loading' : 'preparing',
+                            }}
+                          />
+                        )}
+                      </AnimatePresence>
                     </div>
                   )}
                 </div>
@@ -316,7 +332,7 @@ function Pantalla({ noche, titulo, children }) {
 }
 
 /** El launcher como lo arma Launcher.jsx en el celular: fondo, pestañas y MobileHub. */
-function LauncherMovil({ profile, modules, mod, enModulo, onInicio, onModulo, onAviso, ajustes, setAjustes }) {
+function LauncherMovil({ profile, modules, mod, enModulo, onInicio, onModulo, onCerrar, onAviso, ajustes, setAjustes }) {
   const navRef = useRef(null)
   const [marca, setMarca] = useState(null)
   useLayoutEffect(() => {
@@ -351,7 +367,7 @@ function LauncherMovil({ profile, modules, mod, enModulo, onInicio, onModulo, on
                 <button type="button" className={`launcher-workspace-tab${enModulo ? ' is-active' : ''}`} onClick={() => onModulo(mod.key)}>
                   <Icono aria-hidden="true" /><span>{mod.name}</span>
                 </button>
-                <span className="launcher-workspace-tab-close" aria-hidden="true"><X /></span>
+                <button type="button" className="launcher-workspace-tab-close" aria-label={`Cerrar ${mod.name}`} onClick={onCerrar}><X aria-hidden="true" /></button>
               </div>
             </div>
           )}

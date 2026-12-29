@@ -1,6 +1,7 @@
 import { motion, useReducedMotion } from 'framer-motion'
 import { LogOut, SlidersHorizontal } from 'lucide-react'
 import ModuleCarousel from './ModuleCarousel'
+import { WaveBottom } from './LauncherWaves'
 import { openSettings } from '../lib/prefs'
 
 const EASE = [0.22, 1, 0.36, 1]
@@ -19,6 +20,8 @@ export default function MobileHub({ profile, modules, onOpen, onSignOut, roleLab
 
   return (
     <div className="mobile-hub">
+      {/* Aérea del predio, como en la portada de la PC. Decorativa. */}
+      <div className="mobile-hub-fondo" aria-hidden="true"><i /><WaveBottom idSuffix="-movil" /></div>
       <motion.header className="mobile-hub-header" {...enter(0)}>
         <span className="mobile-hub-logo"><img src="/logo-icon-256.png" alt="ALAS" /></span>
         <h1 className="mobile-hub-hello">{saludo ? <>{saludo}, </> : null}<b>{nombre}</b></h1>

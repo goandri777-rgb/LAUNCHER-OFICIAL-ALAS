@@ -244,6 +244,14 @@ html[data-theme="night"] .side-panel-footer button {
 }
 
 /* ── Celular ─────────────────────────────────────────────────────────────── */
+html[data-theme="night"] .mobile-hub-fondo > i,
+html[data-theme="night"] .launcher-module-loader.is-movil .launcher-module-loader-photo {
+  background:
+    linear-gradient(180deg, rgb(6 16 28 / 0.86) 0%, rgb(7 24 42 / 0.7) 40%, rgb(6 20 36 / 0.66) 100%),
+    linear-gradient(rgb(26 98 160 / 0.75), rgb(26 98 160 / 0.75)),
+    url('/predio-alas.webp') 30% 100% / cover no-repeat;
+  background-blend-mode: normal, color, normal;
+}
 html[data-theme="night"] .mobile-hub-hello { color: #a9c2d6; }
 html[data-theme="night"] .mobile-hub-hello b { color: #fff; }
 html[data-theme="night"] .mobile-hub-actions { background: rgb(255 255 255 / 0.06); border-color: var(--night-line); }
@@ -311,7 +319,17 @@ html[data-theme="night"] .launcher-workspace-tab-error { color: #fca5a5; }
 
 html[data-theme="night"] .launcher-module-pane,
 html[data-theme="night"] .launcher-module-frame { background: var(--night-1); }
-html[data-theme="night"] .launcher-module-loader { color: var(--night-text); }
+html[data-theme="night"] .launcher-module-loader {
+  color: var(--night-text);
+  background: linear-gradient(165deg, #0a1b2d 0%, #071322 50%, #040b14 100%);
+}
+html[data-theme="night"] .launcher-module-loader-photo img { filter: grayscale(1) brightness(0.62) contrast(1.15); }
+html[data-theme="night"] .launcher-module-loader-photo::after {
+  background:
+    radial-gradient(ellipse 60% 40% at 50% 52%, rgb(5 16 28 / 0.66), transparent 78%),
+    linear-gradient(0deg, rgb(26 98 160 / 0.22), rgb(26 98 160 / 0.22));
+}
+html[data-theme="night"] .alas-ring-loader-hub img { filter: grayscale(1) brightness(0) invert(1); }
 html[data-theme="night"] .launcher-module-loader-stage > strong { color: var(--night-text); }
 html[data-theme="night"] .launcher-module-loader-stage > span { color: var(--night-text-3); }
 html[data-theme="night"] .alas-ring-loader-track { stroke: rgb(120 186 236 / 0.14); }

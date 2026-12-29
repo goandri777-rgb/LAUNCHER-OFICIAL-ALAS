@@ -204,7 +204,8 @@ function syncRingClock(node, finishIntro = false) {
   }
 }
 
-function ModuleLoader({ tab, visible, onRetry, reduceMotion }) {
+// movil: encuadre y onda para la pantalla del celular (también la usa VistaMovil.jsx).
+export function ModuleLoader({ tab, visible, onRetry, reduceMotion, movil = false }) {
   const [slow, setSlow] = useState(false)
   const ringRef = useRef(null)
   const introRef = useRef(false)
@@ -239,7 +240,7 @@ function ModuleLoader({ tab, visible, onRetry, reduceMotion }) {
 
   return (
     <motion.div
-      className={`launcher-module-loader${isError ? ' is-error' : ''}`}
+      className={`launcher-module-loader${isError ? ' is-error' : ''}${movil ? ' is-movil' : ''}`}
       role="status"
       aria-live="polite"
       variants={LOADER_VARIANTS}
@@ -579,8 +580,8 @@ export default function Launcher() {
     }
   }, [kickIndicator])
 
-  useLayoutEffect(() => {
-    kickIndicator(480)
+  // Corre la fila hasta que la pestaña activa se vea entera, con su X.
+  const mostrarPestanaActiva = useCallback(() => {
     const selectedTab = workspaceNavRef.current?.querySelector('.launcher-workspace-tab.is-active')
     const tabList = selectedTab?.closest('.launcher-workspace-tab-list')
     if (!tabList) return
@@ -594,7 +595,12 @@ export default function Launcher() {
     } else if (scrollLeft > 0) {
       tabList.scrollTo({ left: Math.max(0, tabList.scrollLeft - scrollLeft - 8), behavior: reduceMotion ? 'auto' : 'smooth' })
     }
-  }, [activeWorkspaceTab, kickIndicator, reduceMotion])
+  }, [reduceMotion])
+
+  useLayoutEffect(() => {
+    kickIndicator(480)
+    mostrarPestanaActiva()
+  }, [activeWorkspaceTab, kickIndicator, mostrarPestanaActiva])
 
   // Reordenar (Flip) y abrir (la pestaña crece desde ancho 0 y empuja al "+").
   // Sin cleanup a propósito: un cambio de estado (p. ej. "cargando" → "lista")
@@ -637,12 +643,14 @@ export default function Launcher() {
             enteringTab.classList.remove('is-entering')
             gsap.set(enteringTab, { clearProps: 'width,opacity,visibility,marginRight' })
             kickIndicator(120)
+            // Recién ahora mide su ancho final: antes la X quedaba cortada en el celular.
+            mostrarPestanaActiva()
           },
         },
       )
       enteringWorkspaceTweens.current.set(enteringId, tween)
     }
-  }, [workspaceTabs, kickIndicator, reduceMotion])
+  }, [workspaceTabs, kickIndicator, mostrarPestanaActiva, reduceMotion])
 
   // ── Cambio de panel, en el compositor ─────────────────────────────────
   // Inicio nunca se oculta con display:none: queda dibujado debajo de los
@@ -1509,6 +1517,7 @@ export default function Launcher() {
                     tab={tab}
                     visible={activeWorkspaceTab === tab.id || outgoingWorkspaceTab === tab.id}
                     reduceMotion={reduceMotion}
+                    movil={isMobile}
                     onRetry={() => loadWorkspaceTab(tab.id)}
                   />
                 )}

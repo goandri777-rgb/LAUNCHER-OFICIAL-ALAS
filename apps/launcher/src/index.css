@@ -1859,6 +1859,33 @@ body:has([aria-modal="true"]) .alas-wheel-hub-shine > i { animation-play-state: 
   overflow: hidden;
 }
 
+/* Aérea del predio en el celular, detrás del inicio y de la precarga de cada
+   módulo. El tinte azul se mezcla en el mismo dibujo (background-blend-mode), sin
+   filter ni máscaras: se pinta una vez y no pesa al deslizar las tarjetas. */
+.mobile-hub-fondo {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.mobile-hub-fondo > i,
+.launcher-module-loader.is-movil .launcher-module-loader-photo {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgb(240 247 253 / 0.84) 0%, rgb(236 245 252 / 0.6) 36%, rgb(232 243 252 / 0.62) 72%, rgb(236 245 253 / 0.86) 100%),
+    linear-gradient(rgb(52 126 190 / 0.8), rgb(52 126 190 / 0.8)),
+    url('/predio-alas.webp') 30% 100% / cover no-repeat;
+  background-blend-mode: normal, color, normal;
+  -webkit-mask-image: none;
+          mask-image: none;
+}
+.mobile-hub-fondo > i { animation: mobile-hub-fondo 0.9s cubic-bezier(0.33, 1, 0.68, 1) both; }
+.mobile-hub-fondo .launcher-wave-bottom { width: 32%; opacity: 0.85; }
+@keyframes mobile-hub-fondo { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mobile-hub-fondo > i { animation: none; } }
+
 /* Una sola línea: insignia de ALAS, saludo y las dos acciones juntas. */
 .mobile-hub-header {
   display: flex;
@@ -2132,7 +2159,7 @@ body:has([aria-modal="true"]) .alas-wheel-hub-shine > i { animation-play-state: 
   width: 6px;
   height: 6px;
   content: '';
-  background: #b4c5d4;
+  background: #8ea9bf;
   border-radius: 50%;
   transition: transform 240ms ease, background-color 240ms ease;
 }
@@ -2860,8 +2887,12 @@ body.launcher-workspace-reordering {
 }
 .launcher-module-loader-bg .launcher-wave-bottom { width: min(40vw, 720px); opacity: 0.85; }
 @media (max-width: 980px) {
-  .launcher-module-loader-photo { display: none; }
+  .launcher-module-loader:not(.is-movil) .launcher-module-loader-photo { display: none; }
 }
+/* En el celular, la misma foto que el inicio (ver .mobile-hub-fondo). */
+.launcher-module-loader.is-movil .launcher-module-loader-photo img { display: none; }
+.launcher-module-loader.is-movil .launcher-wave-bottom { width: 58%; }
+.launcher-module-loader.is-movil .launcher-module-loader-stage { padding: 0 24px; }
 
 .launcher-module-loader-stage {
   position: relative;
@@ -3089,6 +3120,11 @@ body.launcher-workspace-reordering {
   /* Nombre completo: la pestaña mide lo que mide su texto y la fila se desliza. */
   .launcher-workspace-tab-item { width: auto; }
   .launcher-workspace-tab-item .launcher-workspace-tab span { overflow: visible; }
+  /* Con el dedo no hay hover: la X se ve siempre y tiene lugar para tocarla. */
+  .launcher-workspace-tab-item { padding-right: 2px; }
+  .launcher-workspace-tab-item .launcher-workspace-tab { padding-right: 2px; }
+  .launcher-workspace-tab-close { width: 34px; height: 38px; opacity: 0.6; }
+  .launcher-workspace-tab-close svg { width: 15px; height: 15px; }
   .launcher-launch-notice {
     right: 12px;
     bottom: 12px;

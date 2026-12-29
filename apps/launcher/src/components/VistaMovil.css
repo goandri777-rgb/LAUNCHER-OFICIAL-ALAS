@@ -75,11 +75,6 @@
 .vm-modulo { position: absolute; left: 0; right: 0; bottom: 0; background: #f4f7fa; }
 .vm-modulo[hidden] { display: block; visibility: hidden; pointer-events: none; }
 .is-noche .vm-modulo { background: #0b1826; }
-.vm-carga { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; background: inherit; font-size: 14px; }
-.vm-carga > svg { width: 30px; height: 30px; color: #c2414c; }
-.vm-carga > i { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgb(var(--alas-blue-rgb) / 0.18); border-top-color: var(--brand); animation: vm-gira 0.9s linear infinite; }
-.vm-carga button { height: 44px; padding: 0 20px; border: 0; border-radius: 12px; background: var(--brand); color: #fff; font-size: 14px; font-weight: 700; }
-@keyframes vm-gira { to { transform: rotate(360deg); } }
 .vm-pie { margin: 0; padding: 4px 18px 14px; min-height: 18px; text-align: center; font-size: 12.5px; color: var(--vm-text-3); }
 .vm-pie b { color: var(--vm-text); }
 
