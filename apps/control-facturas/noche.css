@@ -407,8 +407,6 @@ html[data-alas-theme="night"] .tbd .p2-c.bad { background: #321111; border-color
 html[data-alas-theme="night"] .tbd .p2-c.na { background: #13202d; border-color: #2a3b52; color: #8e9bae }
 html[data-alas-theme="night"] .tbd .p2-c.bad i::before,
 html[data-alas-theme="night"] .tbd .h-st.bad i::before { background: rgba(220,38,38,.45) }
-html[data-alas-theme="night"] .tbd .p2-go { background: linear-gradient(135deg,#0B4F8A,#1466B0); color: #fff; box-shadow: 0 6px 14px -6px rgba(11,79,138,.55) }
-html[data-alas-theme="night"] .tbd .p2-go:hover { box-shadow: 0 10px 18px -8px rgba(11,79,138,.6) }
 html[data-alas-theme="night"] .tbd .card.hero::after { background: linear-gradient(100deg,transparent 0%,rgba(255,255,255,.03) 25%,rgba(255,255,255,.10) 50%,rgba(255,255,255,.03) 75%,transparent 100%) }
 html[data-alas-theme="night"] .tbd .card.accent .acc-obj-bar span::after { background: linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent) }
 html[data-alas-theme="night"] .tbd .card.hero .bar span::after { background: linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent) }
@@ -766,6 +764,18 @@ html[data-alas-theme="night"] .tbd .px-mas:focus-visible { outline: 2px solid #2
 @media(max-width:760px) {
   html[data-alas-theme="night"] .tbd .px-c--et::before { color: var(--gris-2) }
 }
+html[data-alas-theme="night"] .tbd .p2-t--ped .pd-n { background: var(--azul-tenue); color: #7dbdf0 }
+html[data-alas-theme="night"] .tbd .p2-t--ped .p2-t__h .pd-n span { color: inherit }
+html[data-alas-theme="night"] .tbd .pd-bar { background: #172331 }
+html[data-alas-theme="night"] .tbd .pd-bar .pd-dep { background: linear-gradient(90deg,#5FA3DD,#2580D4) }
+html[data-alas-theme="night"] .tbd .pd-bar .pd-fab { background: linear-gradient(90deg,#1466B0,#0B4F8A) }
+html[data-alas-theme="night"] .tbd .pd-bar .pd-otr { background: #414f62 }
+html[data-alas-theme="night"] .tbd .pd--dep i { background: linear-gradient(135deg,#2580D4,#5FA3DD) }
+html[data-alas-theme="night"] .tbd .pd--fab i { background: linear-gradient(135deg,#0B4F8A,#1466B0) }
+html[data-alas-theme="night"] .tbd .pd--otr i { background: #414f62 }
+html[data-alas-theme="night"] .tbd .pd > div > span { color: var(--gris) }
+html[data-alas-theme="night"] .tbd .pd em { color: #7dbdf0 }
+html[data-alas-theme="night"] .tbd .pd b { color: var(--alas-text-1) }
 
 /* Ajustes a mano */
 html[data-alas-theme="night"] ::selection { background: rgba(56,189,248,.35); color: #fff; }

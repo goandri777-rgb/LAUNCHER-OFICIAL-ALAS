@@ -268,6 +268,34 @@
     return { ps: ps, wTot: w.tot, wEl: w.el, mesYoYFull: mesYoYFull, yoyExacto: yoyExacto, metaYtd: metaYtd, cumplYtd: cumplYtd, pend: pend, ped: pedStats.pedidos, pendingCutoff: pendingCutoff, faltaMes: faltaMes, cobertura: hasMonthData && faltaMes > 0 ? pct(pend, faltaMes) : null,
       mi: mi, y: y, hasMonthData: hasMonthData, ytdDate: ytdDate, bd_tot: bd_tot, bd_el: bd_el, bd_rest: bd_rest, fact: fact, meta: meta, proyMes: proyMes, proyShape: proyShape, mesYoY: mesYoY, varYoY: varYoY, varDia: varDia, metaAnual: metaAnual, ytd: ytd, proyAnio: proyAnio, daysMonth: bm.days, fds: bm.fds, fer: bm.fer, lastCur: lb.val, lastDate: lb.date, prev: S.prev, label: S.label };
   }
+  // Pendiente por lugar, igual que en Monitoreo de Pedidos: depósito = LDAL (Ferretería), fábrica = LDFA (Hierros), el resto aparte.
+  function pedPorLugar(sc) {
+    var o = { dep: { m: 0, d: {} }, fab: { m: 0, d: {} }, otr: { m: 0, d: {} } };
+    D.ped_lines.forEach(function (l) {
+      if ((sc === 'fer' && l[0] !== 'Ferretería') || (sc === 'hie' && l[0] !== 'Hierros')) return;
+      var x = o[l[0] === 'Ferretería' ? 'dep' : l[0] === 'Hierros' ? 'fab' : 'otr']; x.m += l[7]; x.d[l[9]] = 1;
+    });
+    ['dep', 'fab', 'otr'].forEach(function (e) { o[e].p = Object.keys(o[e].d).length; });
+    return o;
+  }
+  // KPI de pedidos pendientes de la principal: total, cuánto cubre de la meta y el reparto depósito / fábrica.
+  function pintarPendientes(k) {
+    var P = function (v) { return v.toFixed(1).replace('.', ',') + '%'; }, o = pedPorLugar(SCOPE), tot = o.dep.m + o.fab.m + o.otr.m;
+    var cob = q('#kCobLabel');
+    if (cob) {
+      cob.innerHTML = !k.hasMonthData ? 'Corte <b>' + (k.pendingCutoff || 'última carga') + '</b>' : k.cobertura == null ? 'Meta del mes <b>cumplida</b>' : '<b>' + Math.round(k.cobertura) + '%</b> de lo que falta';
+      cob.title = k.hasMonthData && k.cobertura != null ? 'Para la meta del mes faltan ₲ ' + fmt(k.faltaMes) : '';
+    }
+    [['dep', 'Ferretería (LDAL)'], ['fab', 'Hierros (LDFA)'], ['otr', 'Tienda Fábrica, devoluciones y sin asignar']].forEach(function (e) {
+      var x = o[e[0]], caja = q('#pd_' + e[0]);
+      T('pdP_' + e[0], tot ? P(x.m / tot * 100) : '0%'); animCount(q('#pdM_' + e[0]), x.m, fmt, .9);
+      if (caja) { caja.title = e[1] + ' · ' + fmt(x.p) + (x.p === 1 ? ' pedido' : ' pedidos'); caja.classList.toggle('is-cero', !x.m); }
+    });
+    var ot = q('#pd_otr'); if (ot) ot.hidden = !o.otr.m;
+    var bar = q('#pdBar'); if (!bar) return;
+    ['dep', 'fab', 'otr'].forEach(function (e) { var s = bar.querySelector('.pd-' + e), m = Math.max(0, o[e].m); s.style.flexGrow = m; s.hidden = !m; });
+    if (window.gsap) gsap.fromTo(bar, { clipPath: 'inset(0 100% 0 0 round 99px)' }, { clipPath: 'inset(0 0% 0 0 round 99px)', duration: .9, delay: .2, ease: 'power3.out', clearProps: 'clipPath' });
+  }
   function pedResumen(sc) { var L = D.ped_lines; if (sc === 'fer') L = L.filter(function (l) { return l[0] === 'Ferretería'; }); else if (sc === 'hie') L = L.filter(function (l) { return l[0] === 'Hierros'; }); var total = 0, peso = 0, docs = {}; L.forEach(function (l) { total += l[7]; peso += l[6]; docs[l[9]] = 1; }); return { lineas: L.length, pedidos: Object.keys(docs).length, total: total, peso: peso }; }
   // Filtros de Pedidos pendientes: almacén, etapa (el recorrido) y búsqueda.
   // sin: 'et' para calcular el recorrido sin su propio filtro.
@@ -411,10 +439,13 @@
       '<div class="p2-t"><div class="p2-t__h"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16"/><path d="M6 15l4-4 3 3 5-6"/><path d="M15 8h3v3"/></svg></i><span>Cierre estimado del mes</span><em class="p2-c" id="stProy"></em></div><b class="p2-big" id="kProyPct">–</b><div class="p2-tbar"><span id="kProyBar"></span></div><small class="dual" id="kProyLine">₲ <span id="kProy">–</span> al ritmo<span class="alt" id="kProyAlt"></span></small></div>' +
       '<div class="p2-t"><div class="p2-t__h"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 4 8-8"/><path d="M15 8h5v5"/></svg></i><span>Contra el año pasado</span><em class="p2-c" id="stMes"></em></div><b class="p2-big" id="kMesVar">–</b><div class="p2-tbar p2-tbar--x"></div><small id="kMesPrevL">–</small></div>' +
       '<div class="p2-t"><div class="p2-t__h"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></i><span>Meta del año al último cierre</span><em class="p2-c" id="stYtd"></em></div><b class="p2-big" id="kYtdPct">–</b><div class="p2-tbar"><span id="kYtdBar"></span></div><small>₲ <span id="kYtd">–</span> <span id="kYtdNote">facturado</span></small></div>' +
-      '<div class="p2-t p2-t--ped"><div class="p2-t__h"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16l-1.5 11a2 2 0 01-2 1.7H7.5a2 2 0 01-2-1.7z"/><path d="M9 7V5a3 3 0 016 0v2"/></svg></i><span>Pedidos pendientes <b id="pScope"></b></span><em class="p2-c" id="stCob"></em></div>' +
-        '<b class="p2-big">₲ <span id="pgTot">–</span></b><div class="p2-tbar"><span id="kCobBar"></span></div>' +
-        '<div class="p2-ped__f"><small id="kCobLabel"><b id="kCob">–</b> de lo que falta · <span id="pgPed">–</span> pedidos</small>' +
-        '<a href="#" class="p2-go" data-go="pedidos">Ver pedidos <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div></div>' +
+      '<div class="p2-t p2-t--ped"><div class="p2-t__h"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16l-1.5 11a2 2 0 01-2 1.7H7.5a2 2 0 01-2-1.7z"/><path d="M9 7V5a3 3 0 016 0v2"/></svg></i><span>Pedidos pendientes <b id="pScope"></b></span><em class="pd-n"><span id="pgPed">–</span> pedidos</em></div>' +
+        '<div class="pd-top"><b class="p2-big">₲ <span id="pgTot">–</span></b><small class="pd-cob" id="kCobLabel"></small></div>' +
+        '<div class="pd-bar" id="pdBar" role="img" aria-label="Reparto entre depósito y fábrica"><span class="pd-dep"></span><span class="pd-fab"></span><span class="pd-otr"></span></div>' +
+        '<div class="pd-g">' +
+        '<div class="pd pd--dep" id="pd_dep"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M9 21v-6h6v6"/></svg></i><div><span>Depósito <em id="pdP_dep">–</em></span><b><s>₲ </s><span id="pdM_dep">–</span></b></div></div>' +
+        '<div class="pd pd--fab" id="pd_fab"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V10l6 3V10l6 3V7l6 3v11z"/><path d="M7 17h2M12 17h2M17 17h2"/></svg></i><div><span>Fábrica <em id="pdP_fab">–</em></span><b><s>₲ </s><span id="pdM_fab">–</span></b></div></div>' +
+        '<div class="pd pd--otr" id="pd_otr" hidden><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/></svg></i><div><span>Otros <em id="pdP_otr">–</em></span><b><s>₲ </s><span id="pdM_otr">–</span></b></div></div></div></div>' +
     '</div>' +
         '<div class="card p2-alm"><div class="p2-h"><h3>Facturado por almacén</h3></div><div id="almBox"></div></div>' +
     '</div>' +
@@ -922,19 +953,7 @@
     big('kYtdPct', k.cumplYtd, est(k.cumplYtd)); animCount(q('#kYtd'), k.ytd, fmt, 1);
     var ytdNote = q('#kYtdNote'); if (ytdNote) ytdNote.textContent = k.ytdDate ? 'facturado al ' + k.ytdDate.slice(8, 10) + '/' + k.ytdDate.slice(5, 7) : 'facturado';
     var yb = q('#kYtdBar'); if (yb) { yb.className = est(k.cumplYtd); yb.dataset.w = Math.min(k.cumplYtd, 100); }
-    var cbr = q('#kCobBar');
-    var cobLabel = q('#kCobLabel'), cobBar = cbr && cbr.parentNode;
-    if (!k.hasMonthData) {
-      T('kCob', 'Sin cobertura');
-      if (cobBar) cobBar.style.display = 'none';
-      if (cobLabel) cobLabel.innerHTML = '<b id="kCob">Sin cobertura</b> · <span id="pgPed">' + fmt(k.ped) + '</span> pedidos';
-      var pchip = q('#stCob'); if (pchip) { pchip.className = 'p2-c na'; pchip.innerHTML = '<i></i>Corte ' + (k.pendingCutoff || 'última carga'); }
-    } else {
-      if (cobBar) cobBar.style.display = '';
-      if (k.cobertura == null) { T('kCob', '100%'); if (cbr) { cbr.className = 'ok'; cbr.dataset.w = 100; } }
-      else { var cv = k.cobertura; animCount(q('#kCob'), cv, function (v) { return Math.round(v) + '%'; }, 1); if (cbr) { cbr.className = cv >= 100 ? 'ok' : cv >= 60 ? 'warn' : 'bad'; cbr.dataset.w = Math.min(cv, 100); } }
-      if (cobLabel) cobLabel.innerHTML = '<b id="kCob">' + (k.cobertura == null ? '100%' : Math.round(k.cobertura) + '%') + '</b> de lo que falta · <span id="pgPed">' + fmt(k.ped) + '</span> pedidos';
-    }
+    pintarPendientes(k);
     animCount(q('#kCobFalta'), k.faltaMes, fmt, 1); animCount(q('#kCobPend'), k.pend, fmt, 1);
     var chip = function (id, cls, txt) { var c2 = q('#' + id); if (c2) { c2.className = 'p2-c ' + cls; c2.innerHTML = '<i></i>' + txt; } };
     var TX = { ok: 'En meta', warn: 'Cerca', bad: 'Por debajo' };
@@ -945,7 +964,6 @@
       chip('stProy', 'na', 'Esperando carga'); chip('stMes', 'na', 'Sin datos');
     }
     chip('stYtd', est(k.cumplYtd), TX[est(k.cumplYtd)]);
-    if (k.hasMonthData) chip('stCob', k.cobertura == null || k.cobertura >= 100 ? 'ok' : k.cobertura >= 60 ? 'warn' : 'bad', k.cobertura == null || k.cobertura >= 100 ? 'Alcanza' : 'No alcanza');
     qa('#principal .p2-tbar span').forEach(function (sp) { if (G) gsap.fromTo(sp, { width: '0%' }, { width: sp.dataset.w + '%', duration: 1, delay: .25, ease: 'power3.out' }); else sp.style.width = sp.dataset.w + '%'; });
 
     // ── Día por día: barra + marca del objetivo del día (meta ÷ días hábiles, sábado ponderado) ──
@@ -983,7 +1001,6 @@
 
     // ── Pendientes ──
     var g = pedResumen(SCOPE); animCount(q('#pgLin'), g.lineas, fmt, .9); animCount(q('#pgPed'), g.pedidos, fmt, .9); animCount(q('#pgTot'), g.total, fmt, .9); animCount(q('#pgPeso'), g.peso, fmt, .9);
-    qa('#principal [data-go]').forEach(function (a2) { a2.onclick = function (e) { e.preventDefault(); go(a2.dataset.go); }; });
 
     if (G) {
       gsap.from('#principal .p2-t', { opacity: 0, y: 12, duration: .45, stagger: .06, delay: .1, ease: 'power3.out', clearProps: 'transform,opacity' });
