@@ -39,7 +39,10 @@
 
   /* ── Tarjetas ── */
   .tbd .card{padding:16px;border-radius:18px}
-  .tbd :is(.ph-gc,.ph-lista .ph-tc){padding:0}
+  .tbd .card:is(.ph-gc,.ph-tc){padding:0}
+  /* sin barra de desplazamiento a la vista, como en cualquier app del celular */
+  #stage{scrollbar-width:none}
+  #stage::-webkit-scrollbar{display:none}
   .tbd .p2-h{margin-bottom:12px}
   .tbd .page.on{display:flex;flex-direction:column;gap:14px}
   .tbd #pedidos.on{display:flex}
@@ -103,7 +106,7 @@
   .tbd .p2-tiles--g .pd-cob{font-size:12px;min-height:0}
   .tbd .pd-bar{height:8px}
   .tbd .pd-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-  .tbd .pd{align-items:flex-start;gap:10px;padding:12px;border-radius:14px;background:var(--azul-tenue)}
+  .tbd .pd{align-items:flex-start;gap:10px;padding:12px;border-radius:14px}
   .tbd .pd{flex-direction:column}
   .tbd .pd i{display:grid;place-items:center;width:30px;height:30px;margin:0;border-radius:10px;color:#fff}
   .tbd .pd i svg{display:block;width:16px;height:16px}

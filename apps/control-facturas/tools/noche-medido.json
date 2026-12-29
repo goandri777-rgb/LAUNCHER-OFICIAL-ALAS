@@ -82,7 +82,9 @@
   ".tbd .p4-l .card.hero .gaugewrap",
   ".tbd .p4-l .card.hero .med",
   ".tbd .p4-l .card.hero h3",
-  ".tbd .p4.fit .p4-l .card.hero .gauge"
+  ".tbd .p4.fit .p4-l .card.hero .gauge",
+  ".tbd .ph-b em",
+  ".tbd .ph-c.on > b"
  ],
  "contenedores": [
   ".reg-scan",
@@ -100,7 +102,6 @@
   ".tbd .cf-d.pas.sab",
   ".tbd .cf-d.pas:hover",
   ".tbd .cf-leg i.p",
-  ".tbd .co",
   ".tbd .hero",
   ".tbd .mm-cu__b i.cur",
   ".tbd .mm-cur",
