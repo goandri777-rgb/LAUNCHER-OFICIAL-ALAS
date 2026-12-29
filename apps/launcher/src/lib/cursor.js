@@ -1,4 +1,4 @@
-// Cursor ALAS animado (flecha y mano, 23 dic 2026): la misma copia que usan todos los módulos, servida por alas-api
+// Cursor ALAS (flecha y mano): la misma copia que usan todos los módulos, servida por alas-api
 // en /client/alas-cursor.js (services/alas-api/src/client/alas-cursor.js). Solo en una PC con mouse.
 // Hasta que carga (o si no carga) queda el cursor fijo de index.css.
 import { API_URL } from './api'

@@ -12,12 +12,12 @@ const API = 'https://alas-api.example'
 function storage() { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) } }
 
 function env({ fine = true, dataset = {} } = {}) {
-  const appended = [], listeners = {}
+  const appended = [], listeners = {}, clases = new Set(), attrs = {}, imagenes = []
   const el = (tag) => ({ tagName: tag.toUpperCase(), style: {}, dataset: {}, setAttribute() {}, hasAttribute: () => false,
     getContext: () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true } }) })
   const doc = {
     currentScript: { src: API + '/client/alas-client.js', dataset: { module: 'flete', launcher: 'https://launcher.example', ...dataset }, hasAttribute: () => false },
-    referrer: '', visibilityState: 'visible', documentElement: { classList: { add() {}, remove() {} } },
+    referrer: '', visibilityState: 'visible', documentElement: { classList: { add: (c) => clases.add(c), remove: (c) => clases.delete(c) }, setAttribute: (k, v) => { attrs[k] = v }, removeAttribute: (k) => { delete attrs[k] } },
     head: { appendChild: (n) => appended.push(n) }, body: { appendChild: (n) => appended.push(n) },
     getElementById: () => null, createElement: el, addEventListener() {}, elementFromPoint: () => null,
   }
@@ -31,12 +31,12 @@ function env({ fine = true, dataset = {} } = {}) {
     location: { search: '', pathname: '/modulos/flete/', hash: '', replace() {} },
     addEventListener: (t, fn) => { (listeners[t] = listeners[t] || []).push(fn) }, removeEventListener() {}, dispatchEvent: () => true,
     matchMedia: (q) => ({ matches: /pointer: fine/.test(q) ? fine : false, addEventListener() {}, removeEventListener() {} }),
-    Path2D: class {}, getComputedStyle: () => ({ color: 'rgb(0, 0, 0)' }), devicePixelRatio: 1,
+    Image: class { constructor() { imagenes.push(this) } },
     document: doc,
   }
   win.window = win; win.parent = win; win.top = win
   vm.createContext(win)
-  return { win, doc, appended, listeners }
+  return { win, doc, appended, listeners, clases, attrs, imagenes }
 }
 
 test('alas-client pide el cursor en una PC con mouse', () => {
@@ -62,14 +62,26 @@ test('el cursor arranca solo en PC con mouse y expone su API', () => {
   vm.runInContext(CURSOR, pc.win)
   const A = pc.win.AlasCursor
   assert.ok(A && A.active, 'arrancó')
-  assert.ok(pc.appended.some(n => n.tagName === 'CANVAS'), 'dibuja en su lienzo')
-  assert.ok(pc.listeners.pointermove?.length, 'escucha el mouse')
+  assert.ok(!pc.clases.has('ac'), 'espera a que carguen las imágenes')
+  pc.imagenes.forEach(i => i.onload()); assert.ok(pc.clases.has('ac'), 'se pone con las imágenes listas')
+  assert.ok(pc.imagenes.length >= 12 && pc.imagenes.every(i => /^data:image\/png;base64,.{100}/.test(i.src)), 'trae sus figuras')
   for (const f of ['start', 'stop', 'loading', 'hint']) assert.equal(typeof A[f], 'function', f)
   assert.equal(A.loading(true), A); assert.equal(A.hint('link'), A); assert.equal(A.hint(null), A)
-  A.stop(); assert.equal(A.active, false)
+  A.hint('grab'); assert.equal(pc.attrs['data-ac'], 'grab'); A.hint(null); assert.equal(pc.attrs['data-ac'], undefined)
+  A.stop(); assert.equal(A.active, false); assert.ok(!pc.clases.has('ac'))
 
   const tactil = env({ fine: false })
   tactil.doc.currentScript = null
   vm.runInContext(CURSOR, tactil.win)
   assert.equal(tactil.win.AlasCursor.active, false, 'en táctil no se activa')
+})
+
+test('es siempre el cursor del sistema: nunca se esconde ni persigue al mouse', () => {
+  const pc = env()
+  pc.doc.currentScript = null
+  vm.runInContext(CURSOR, pc.win)
+  const css = pc.appended.filter(n => n.tagName === 'STYLE').map(n => n.textContent).join('')
+  assert.ok(css.includes('cursor:url('), 'usa imágenes')
+  assert.ok(!/cursor:\s*none/.test(css), 'sin cursor:none (se congelaba con la página ocupada)')
+  for (const ev of ['pointermove', 'mousemove', 'pointerover', 'scroll']) assert.equal(pc.listeners[ev], undefined, ev)
 })
