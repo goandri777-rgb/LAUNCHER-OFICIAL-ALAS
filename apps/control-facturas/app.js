@@ -268,32 +268,31 @@
     return { ps: ps, wTot: w.tot, wEl: w.el, mesYoYFull: mesYoYFull, yoyExacto: yoyExacto, metaYtd: metaYtd, cumplYtd: cumplYtd, pend: pend, ped: pedStats.pedidos, pendingCutoff: pendingCutoff, faltaMes: faltaMes, cobertura: hasMonthData && faltaMes > 0 ? pct(pend, faltaMes) : null,
       mi: mi, y: y, hasMonthData: hasMonthData, ytdDate: ytdDate, bd_tot: bd_tot, bd_el: bd_el, bd_rest: bd_rest, fact: fact, meta: meta, proyMes: proyMes, proyShape: proyShape, mesYoY: mesYoY, varYoY: varYoY, varDia: varDia, metaAnual: metaAnual, ytd: ytd, proyAnio: proyAnio, daysMonth: bm.days, fds: bm.fds, fer: bm.fer, lastCur: lb.val, lastDate: lb.date, prev: S.prev, label: S.label };
   }
-  // Pendiente por lugar, igual que en Monitoreo de Pedidos: depósito = LDAL (Ferretería), fábrica = LDFA (Hierros), el resto aparte.
+  // Pendiente por lugar, igual que en Monitoreo de Pedidos: depósito = LDAL (Ferretería), fábrica = LDFA (Hierros).
   function pedPorLugar(sc) {
-    var o = { dep: { m: 0, d: {} }, fab: { m: 0, d: {} }, otr: { m: 0, d: {} } };
+    var o = { dep: { m: 0, d: {} }, fab: { m: 0, d: {} } };
     D.ped_lines.forEach(function (l) {
-      if ((sc === 'fer' && l[0] !== 'Ferretería') || (sc === 'hie' && l[0] !== 'Hierros')) return;
-      var x = o[l[0] === 'Ferretería' ? 'dep' : l[0] === 'Hierros' ? 'fab' : 'otr']; x.m += l[7]; x.d[l[9]] = 1;
+      var x = l[0] === 'Ferretería' && sc !== 'hie' ? o.dep : l[0] === 'Hierros' && sc !== 'fer' ? o.fab : null;
+      if (x) { x.m += l[7]; x.d[l[9]] = 1; }
     });
-    ['dep', 'fab', 'otr'].forEach(function (e) { o[e].p = Object.keys(o[e].d).length; });
+    ['dep', 'fab'].forEach(function (e) { o[e].p = Object.keys(o[e].d).length; });
     return o;
   }
   // KPI de pedidos pendientes de la principal: total, cuánto cubre de la meta y el reparto depósito / fábrica.
   function pintarPendientes(k) {
-    var P = function (v) { return v.toFixed(1).replace('.', ',') + '%'; }, o = pedPorLugar(SCOPE), tot = o.dep.m + o.fab.m + o.otr.m;
+    var P = function (v) { return v.toFixed(1).replace('.', ',') + '%'; }, o = pedPorLugar(SCOPE), tot = o.dep.m + o.fab.m;
     var cob = q('#kCobLabel');
     if (cob) {
       cob.innerHTML = !k.hasMonthData ? 'Corte <b>' + (k.pendingCutoff || 'última carga') + '</b>' : k.cobertura == null ? 'Meta del mes <b>cumplida</b>' : '<b>' + Math.round(k.cobertura) + '%</b> de lo que falta';
       cob.title = k.hasMonthData && k.cobertura != null ? 'Para la meta del mes faltan ₲ ' + fmt(k.faltaMes) : '';
     }
-    [['dep', 'Ferretería (LDAL)'], ['fab', 'Hierros (LDFA)'], ['otr', 'Tienda Fábrica, devoluciones y sin asignar']].forEach(function (e) {
+    [['dep', 'Ferretería (LDAL)'], ['fab', 'Hierros (LDFA)']].forEach(function (e) {
       var x = o[e[0]], caja = q('#pd_' + e[0]);
       T('pdP_' + e[0], tot ? P(x.m / tot * 100) : '0%'); animCount(q('#pdM_' + e[0]), x.m, fmt, .9);
       if (caja) { caja.title = e[1] + ' · ' + fmt(x.p) + (x.p === 1 ? ' pedido' : ' pedidos'); caja.classList.toggle('is-cero', !x.m); }
     });
-    var ot = q('#pd_otr'); if (ot) ot.hidden = !o.otr.m;
     var bar = q('#pdBar'); if (!bar) return;
-    ['dep', 'fab', 'otr'].forEach(function (e) { var s = bar.querySelector('.pd-' + e), m = Math.max(0, o[e].m); s.style.flexGrow = m; s.hidden = !m; });
+    ['dep', 'fab'].forEach(function (e) { var s = bar.querySelector('.pd-' + e), m = Math.max(0, o[e].m); s.style.flexGrow = m; s.hidden = !m; });
     if (window.gsap) gsap.fromTo(bar, { clipPath: 'inset(0 100% 0 0 round 99px)' }, { clipPath: 'inset(0 0% 0 0 round 99px)', duration: .9, delay: .2, ease: 'power3.out', clearProps: 'clipPath' });
   }
   function pedResumen(sc) { var L = D.ped_lines; if (sc === 'fer') L = L.filter(function (l) { return l[0] === 'Ferretería'; }); else if (sc === 'hie') L = L.filter(function (l) { return l[0] === 'Hierros'; }); var total = 0, peso = 0, docs = {}; L.forEach(function (l) { total += l[7]; peso += l[6]; docs[l[9]] = 1; }); return { lineas: L.length, pedidos: Object.keys(docs).length, total: total, peso: peso }; }
@@ -441,11 +440,10 @@
       '<div class="p2-t"><div class="p2-t__h"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></i><span>Meta del año al último cierre</span><em class="p2-c" id="stYtd"></em></div><b class="p2-big" id="kYtdPct">–</b><div class="p2-tbar"><span id="kYtdBar"></span></div><small>₲ <span id="kYtd">–</span> <span id="kYtdNote">facturado</span></small></div>' +
       '<div class="p2-t p2-t--ped"><div class="p2-t__h"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16l-1.5 11a2 2 0 01-2 1.7H7.5a2 2 0 01-2-1.7z"/><path d="M9 7V5a3 3 0 016 0v2"/></svg></i><span>Pedidos pendientes <b id="pScope"></b></span><em class="pd-n"><span id="pgPed">–</span> pedidos</em></div>' +
         '<div class="pd-top"><b class="p2-big">₲ <span id="pgTot">–</span></b><small class="pd-cob" id="kCobLabel"></small></div>' +
-        '<div class="pd-bar" id="pdBar" role="img" aria-label="Reparto entre depósito y fábrica"><span class="pd-dep"></span><span class="pd-fab"></span><span class="pd-otr"></span></div>' +
+        '<div class="pd-bar" id="pdBar" role="img" aria-label="Reparto entre depósito y fábrica"><span class="pd-dep"></span><span class="pd-fab"></span></div>' +
         '<div class="pd-g">' +
-        '<div class="pd pd--dep" id="pd_dep"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M9 21v-6h6v6"/></svg></i><div><span>Depósito <em id="pdP_dep">–</em></span><b><s>₲ </s><span id="pdM_dep">–</span></b></div></div>' +
-        '<div class="pd pd--fab" id="pd_fab"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V10l6 3V10l6 3V7l6 3v11z"/><path d="M7 17h2M12 17h2M17 17h2"/></svg></i><div><span>Fábrica <em id="pdP_fab">–</em></span><b><s>₲ </s><span id="pdM_fab">–</span></b></div></div>' +
-        '<div class="pd pd--otr" id="pd_otr" hidden><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/></svg></i><div><span>Otros <em id="pdP_otr">–</em></span><b><s>₲ </s><span id="pdM_otr">–</span></b></div></div></div></div>' +
+        '<div class="pd pd--dep" id="pd_dep"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M9 21v-6h6v6"/></svg></i><div><span>Depósito <em id="pdP_dep">–</em></span><b>₲ <span id="pdM_dep">–</span></b></div></div>' +
+        '<div class="pd pd--fab" id="pd_fab"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V10l6 3V10l6 3V7l6 3v11z"/><path d="M7 17h2M12 17h2M17 17h2"/></svg></i><div><span>Fábrica <em id="pdP_fab">–</em></span><b>₲ <span id="pdM_fab">–</span></b></div></div></div></div>' +
     '</div>' +
         '<div class="card p2-alm"><div class="p2-h"><h3>Facturado por almacén</h3></div><div id="almBox"></div></div>' +
     '</div>' +
