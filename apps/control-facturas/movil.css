@@ -163,21 +163,10 @@
   .tbd #tblMM tr.tot td{border:0;background:none}
 
   /* ── Pedidos pendientes ── */
-  .tbd .pq-top{display:block}
-  .tbd .pq-rt{padding:16px}
-  .tbd .pq-fl{min-height:40px}
-  .tbd .pq-fl__s{min-height:36px}
-  .tbd .px-lentes,.tbd .px-fil .pq-seg{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
-  .tbd .px-lentes::-webkit-scrollbar,.tbd .px-fil .pq-seg::-webkit-scrollbar{display:none}
-  .tbd .px-lentes > *,.tbd .px-fil .pq-seg > *{flex:none;min-height:40px}
-  .tbd .px-top,.tbd .px-fil{display:flex;flex-direction:column;align-items:stretch;gap:10px}
-  .tbd .px-top > *,.tbd .px-fil > *{min-width:0;max-width:100%;width:100%}
-  .tbd .px-fil .px-chips:empty,.tbd .px-fil > [hidden]{display:none}
-  .tbd .pq-f{display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:0}
+
   .tbd .px-q{flex:none;height:46px}
-  .tbd .px-top > *{flex:none}
+
   .tbd .px-q input{height:46px}
-  .tbd .px-c--et b,.tbd .px-c--et strong{font-size:clamp(10px,2.95vw,12.5px);letter-spacing:-.35px}
 
   /* ── Días hábiles: el calendario entra entero ── */
   .tbd .cf-grid,.tbd .cf-grid > .card{min-width:0}
