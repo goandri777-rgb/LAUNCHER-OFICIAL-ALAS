@@ -6,8 +6,8 @@ import { openSettings } from '../lib/prefs'
 const EASE = [0.22, 1, 0.36, 1]
 
 /**
- * Vista móvil del launcher: saludo + acciones arriba y los módulos en un
- * carrusel 3D como el de Transportistas (Calculadora de flete). Reemplaza al
+ * Vista móvil del launcher: logo y acciones arriba, el saludo y los módulos en
+ * tarjetas que se deslizan con el dedo (ModuleCarousel). Reemplaza al
  * CircularLauncher, que en pantallas chicas queda incómodo.
  */
 export default function MobileHub({ profile, modules, onOpen, onSignOut, roleLabel, onAdminNav, onSettings, saludo }) {
@@ -20,24 +20,21 @@ export default function MobileHub({ profile, modules, onOpen, onSignOut, roleLab
   return (
     <div className="mobile-hub">
       <motion.header className="mobile-hub-header" {...enter(0)}>
-        <div className="mobile-hub-hello">
-          <h1>{saludo ? <>{saludo}, </> : null}<b>{nombre}</b></h1>
-          <small><i aria-hidden="true" />{roleLabel || '—'}</small>
-        </div>
+        <img className="mobile-hub-logo" src="/alas_logo.png" alt="ALAS" />
         <div className="mobile-hub-actions">
           {/* Panel administrativo y Clave viven adentro de Ajustes. */}
           <button type="button" onClick={onSettings || (() => openSettings({ onAdmin: onAdminNav }))} aria-label="Ajustes" className="mobile-hub-action">
             <SlidersHorizontal aria-hidden="true" />
           </button>
-          <button type="button" onClick={onSignOut} aria-label="Cerrar sesión" className="mobile-hub-action is-danger">
+          <button type="button" onClick={onSignOut} aria-label="Cerrar sesión" className="mobile-hub-action">
             <LogOut aria-hidden="true" />
           </button>
         </div>
       </motion.header>
 
-      <motion.div className="mobile-hub-brand" {...enter(0.06)}>
-        <img src="/alas_logo.png" alt="ALAS" />
-        <span>Gestión de logística</span>
+      <motion.div className="mobile-hub-hello" {...enter(0.06)}>
+        <h1>{saludo ? <>{saludo}, </> : null}<b>{nombre}</b></h1>
+        {roleLabel && <p>{roleLabel}</p>}
       </motion.div>
 
       <motion.div className="mobile-hub-scroll" {...enter(0.12)}>

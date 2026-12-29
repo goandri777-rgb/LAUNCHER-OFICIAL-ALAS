@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from 'react-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import {
-  AlertCircle, ChevronLeft, ChevronRight, Home, Lock, LogIn, Moon, Plus, RotateCw, Smartphone, Sun, X,
+  AlertCircle, Home, Lock, LogIn, Moon, Plus, RotateCw, Smartphone, Sun, X,
 } from 'lucide-react'
 import { AuthContext, useAuth } from '../lib/AuthContext'
 import { getPrefs, setPref, usePrefs } from '../lib/prefs'
@@ -126,10 +126,6 @@ export default function VistaMovil() {
   }, [alModulo, cargarModulo, openModule])
 
   // ── Recorrido ─────────────────────────────────────────────────────────
-  const pasos = useMemo(
-    () => ['inicio', 'ingreso', ...ordenados.filter((m) => !estadoDe(m)).map((m) => m.key)],
-    [ordenados],
-  )
   const ir = useCallback((id) => {
     setAjustes(false)
     if (id === 'inicio' || id === 'ingreso') { setPantalla(id); return }
@@ -137,7 +133,6 @@ export default function VistaMovil() {
     const m = ordenados.find((x) => x.key === id)
     if (m) cargarModulo(m)
   }, [cargarModulo, ordenados])
-  const mover = (d) => ir(pasos[(pasos.indexOf(pantalla) + d + pasos.length) % pasos.length])
   const recargar = () => {
     setAjustes(false)
     if (mod && pantalla === mod.key) cargarModulo(mod, mod.vista)
@@ -163,7 +158,7 @@ export default function VistaMovil() {
   useLayoutEffect(() => {
     const el = escenaRef.current
     if (!el) return undefined
-    const medir = () => setEscala(Math.min(1, (el.clientHeight - 32) / H, (el.clientWidth - 140) / W))
+    const medir = () => setEscala(Math.min(1, (el.clientHeight - 32) / H, (el.clientWidth - 36) / W))
     medir()
     const ro = new ResizeObserver(medir)
     ro.observe(el)
@@ -218,7 +213,6 @@ export default function VistaMovil() {
         </div>
 
         <div className="vm-escena" ref={escenaRef}>
-          <button type="button" className="vm-flecha" onClick={() => mover(-1)} aria-label="Pantalla anterior"><ChevronLeft aria-hidden /></button>
           <div className="vm-caja" style={{ width: W * escala, height: H * escala }}>
             <motion.div
               className="vm-tel" style={{ width: W, height: H, padding: BORDE, scale: escala, transformOrigin: '0 0' }}
@@ -258,7 +252,6 @@ export default function VistaMovil() {
               </div>
             </motion.div>
           </div>
-          <button type="button" className="vm-flecha" onClick={() => mover(1)} aria-label="Pantalla siguiente"><ChevronRight aria-hidden /></button>
         </div>
         <p className="vm-pie" aria-live="polite">
           {aviso || <><b>{nombrePantalla}</b> · {tam.w} × {tam.h}{escala < 0.995 ? ` · se muestra al ${Math.round(escala * 100)}%` : ''}</>}

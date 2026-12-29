@@ -101,7 +101,7 @@ html[data-theme="night"] .launcher-wave path[stroke] { stroke: #6cc8ff; stroke-o
 
 /* Logo: el triángulo azul se pierde sobre el fondo oscuro; un halo suave lo separa. */
 html[data-theme="night"] .launcher-brand img,
-html[data-theme="night"] .mobile-hub-brand img {
+html[data-theme="night"] .mobile-hub-logo {
   filter: drop-shadow(0 0 1px rgb(200 232 255 / 0.55)) drop-shadow(0 4px 18px rgb(56 170 240 / 0.28)) brightness(1.18);
 }
 
@@ -245,50 +245,17 @@ html[data-theme="night"] .side-panel-footer button {
 }
 
 /* ── Celular ─────────────────────────────────────────────────────────────── */
-html[data-theme="night"] .mobile-hub-hello h1 { color: #c9dcec; }
+html[data-theme="night"] .mobile-hub-hello h1 { color: #a9c2d6; }
 html[data-theme="night"] .mobile-hub-hello h1 b { color: #fff; }
-html[data-theme="night"] .mobile-hub-hello small { color: var(--night-text-3); }
-html[data-theme="night"] .mobile-hub-action {
-  color: var(--night-accent);
-  background: linear-gradient(180deg, #13304a, #0d2135);
-  border-color: var(--night-line);
-  box-shadow: 0 5px 14px rgb(0 0 0 / 0.35);
-}
-html[data-theme="night"] .mobile-hub-action.is-danger { color: #fca5a5; }
-html[data-theme="night"] .mobile-hub-brand span { color: var(--night-accent); }
+html[data-theme="night"] .mobile-hub-hello p { color: var(--night-text-3); }
+html[data-theme="night"] .mobile-hub-action { color: #c3d6e7; background: rgb(255 255 255 / 0.06); border-color: var(--night-line); }
 html[data-theme="night"] .mobile-hub-empty { color: var(--night-text-3); }
-html[data-theme="night"] .mobile-hub-card {
-  border-color: rgb(120 200 255 / 0.32);
-  box-shadow: 0 12px 26px rgb(0 0 0 / 0.45), 0 0 20px rgb(40 150 225 / 0.14), inset 0 1px 0 rgb(255 255 255 / 0.14);
-}
-html[data-theme="night"] .mobile-hub-card.is-inactive {
-  color: #c3d6e7;
-  background: linear-gradient(180deg, #13304a, #0e2337);
-  border-color: var(--night-line);
-  box-shadow: 0 8px 18px rgb(0 0 0 / 0.35);
-}
-html[data-theme="night"] .mobile-hub-card.is-inactive .mobile-hub-card-icon { color: var(--night-accent); }
-html[data-theme="night"] .mobile-hub-card.is-blocked .mobile-hub-card-icon { color: #6f8aa3; }
-html[data-theme="night"] .mobile-hub-card-lock { background: #13253a; color: #fda4af; border-color: rgb(253 164 175 / 0.35); }
-html[data-theme="night"] .mobile-hub-card-chip { color: #9fdcff; background: rgb(92 192 247 / 0.10); border-color: rgb(92 192 247 / 0.26); }
-html[data-theme="night"] .mobile-hub-card.is-blocked .mobile-hub-card-chip { color: #fda4af; background: rgb(225 29 72 / 0.12); }
 
-/* Carrusel de módulos del celular */
-html[data-theme="night"] .mcar-card { background: #0f2236; border-color: var(--night-line); box-shadow: 0 26px 56px -22px rgb(0 0 0 / 0.7); }
-html[data-theme="night"] .mcar-card.is-active { border-color: rgb(92 192 247 / 0.55); box-shadow: 0 30px 64px -24px rgb(0 0 0 / 0.75), 0 0 0 1px rgb(92 192 247 / 0.12); }
-html[data-theme="night"] .mcar-card::after { background: rgb(4 16 28 / 0.42); }
-html[data-theme="night"] .mcar-hd { background: linear-gradient(135deg, #1d2e42, #142233); }
-html[data-theme="night"] .mcar-body { background: radial-gradient(120% 80% at 50% 0%, rgb(92 192 247 / 0.10), transparent 60%), #0c1c2d; }
-html[data-theme="night"] .mcar-help { color: var(--night-text-2); }
-html[data-theme="night"] .mcar-foot { background: #0f2236; border-color: var(--night-line); }
-html[data-theme="night"] .mcar-card.st-blocked .mcar-big,
-html[data-theme="night"] .mcar-card.st-inactive .mcar-big { color: #8fb3d1; background: linear-gradient(180deg, #17324c, #10263b); border-color: var(--night-line); }
-html[data-theme="night"] .mcar-card.st-inactive .mcar-big { color: var(--night-accent); }
-html[data-theme="night"] .mcar-lock { background: #13253a; color: #fda4af; border-color: rgb(253 164 175 / 0.35); }
-html[data-theme="night"] .mcar-chip { color: var(--night-text-3); background: rgb(255 255 255 / 0.05); border-color: var(--night-line); }
-html[data-theme="night"] .mcar-card:not(.is-active) .mcar-open { color: var(--night-text-3); background: rgb(255 255 255 / 0.06); }
-html[data-theme="night"] .mcar-arrow { color: var(--night-accent); background: #102438; border-color: var(--night-line); box-shadow: 0 8px 20px -8px rgb(0 0 0 / 0.6); }
-html[data-theme="night"] .mcar-dot::before { background: rgb(255 255 255 / 0.18); }
+/* Tarjetas de módulos del celular */
+html[data-theme="night"] .mcar-card { background: linear-gradient(165deg, #1069a1 0%, #0b477a 52%, #08335a 100%); box-shadow: 0 18px 28px -18px rgb(0 0 0 / 0.8); }
+html[data-theme="night"] .mcar-card.st-blocked,
+html[data-theme="night"] .mcar-card.st-inactive { background: linear-gradient(165deg, #33485d 0%, #243648 52%, #1a2938 100%); }
+html[data-theme="night"] .mcar-dot::before { background: rgb(255 255 255 / 0.26); }
 html[data-theme="night"] .mcar-dot.on::before { background: var(--night-accent); }
 html[data-theme="night"] .mcar-pos { color: var(--night-text-3); }
 
@@ -334,6 +301,7 @@ html[data-theme="night"] .launcher-workspace-tab svg,
 html[data-theme="night"] .launcher-workspace-new { color: var(--night-accent); }
 html[data-theme="night"] .launcher-home-tab:not(.is-active):hover,
 html[data-theme="night"] .launcher-workspace-tab-item:not(.is-active):hover { color: #fff; }
+html[data-theme="night"] .launcher-workspace-tab.is-active,
 html[data-theme="night"] .launcher-workspace-tab-item.is-active,
 html[data-theme="night"] .launcher-workspace-tab-item.is-active svg { color: #fff; }
 html[data-theme="night"] .launcher-workspace-tab-indicator {

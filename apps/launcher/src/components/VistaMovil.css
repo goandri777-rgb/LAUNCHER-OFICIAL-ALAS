@@ -31,7 +31,7 @@
   transition: background-color 150ms ease, color 150ms ease;
 }
 .vm-item > svg { flex: none; width: 17px; height: 17px; color: var(--vm-text-3); }
-.vm-item > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vm-item > span { flex: 1; min-width: 0; padding: 6px 0; line-height: 1.25; }
 .vm-item:not(:disabled):hover { background: var(--vm-suave); }
 .vm-item[aria-current] { background: var(--brand); color: #fff; }
 .vm-item[aria-current]:hover { background: var(--brand); }
@@ -58,16 +58,11 @@
 }
 .vm-btn svg { width: 16px; height: 16px; color: var(--vm-accent); }
 .vm-btn:hover { border-color: rgb(var(--alas-blue-rgb) / 0.4); }
-.vm-btn:active, .vm-flecha:active { transform: scale(0.96); }
+.vm-btn:active { transform: scale(0.96); }
 .vm-btn--x { width: 38px; padding: 0; justify-content: center; }
 
 /* Teléfono */
-.vm-escena { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 20px; }
-.vm-flecha {
-  flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%;
-  border: 1px solid var(--vm-line); background: var(--dlg-bg, #fff); color: var(--vm-accent); transition: transform 160ms ease;
-}
-.vm-flecha svg { width: 21px; height: 21px; }
+.vm-escena { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
 .vm-caja { flex: none; }
 .vm-tel { box-sizing: border-box; border-radius: 50px; background: #0d1720; box-shadow: 0 0 0 1.5px #33424f, 0 34px 70px -24px rgb(8 30 52 / 0.55); }
 .vm-pantalla { display: flex; flex-direction: column; height: 100%; overflow: hidden; border-radius: 39px; background: #eef4fa; color: #0d2436; }
