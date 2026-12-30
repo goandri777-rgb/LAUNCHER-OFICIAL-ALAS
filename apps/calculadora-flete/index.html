@@ -2540,7 +2540,66 @@ async function dbDeleteTruck(trId){
   const{error}=await sb.from('camiones').delete().eq('id',trId);
   if(error)throw error;
 }
+/* ── Guardado sin pisar a otros ──────────────────
+   Un reparto lleva todas sus líneas juntas en un JSON y lo cargan varias personas a la
+   vez. Guardar la copia de esta pantalla tal cual borraba lo que otro había cargado
+   después de abrirla. Por eso se recuerda cómo estaba cada reparto cuando se leyó
+   (_repBase) y, antes de escribir, se vuelve a leer y se aplica SÓLO lo que cambió acá. */
+const _repBase=new Map();   // id → {c: JSON de las líneas, f: fecha}
+let _repEscrituras=0;       // sube con cada escritura: descarta un refresco que quedó viejo
+function _repAnotar(id,clientes,fecha){const prev=_repBase.get(String(id));_repBase.set(String(id),{c:JSON.stringify(clientes||[]),f:fecha!==undefined?fecha:(prev?prev.f:null)});}
+// Clave de línea: id + número de aparición (hay repartos viejos con ids repetidos).
+function _repIdx(ls){const m=new Map(),n={};(ls||[]).forEach(l=>{if(!l)return;const i=String(l.id);n[i]=(n[i]||0)+1;m.set(i+'#'+n[i],l);});return m;}
+const _repVal=v=>v==null?'':JSON.stringify(v);
+const _repFirma=l=>['trId','tsId','seg','precio','monto','obs','rep','zona'].map(k=>_repVal(l[k])).join('|');
+/* Aplica sobre 'local' (en el lugar, conservando los objetos) lo que otros cambiaron en la
+   base desde 'base'. Lo que cambió esta pantalla manda. Devuelve true si trajo algo. */
+function _repFundir(base,local,remoto){
+  const B=_repIdx(base),L=_repIdx(local),Rm=_repIdx(remoto);let trajo=false;
+  (remoto||[]).forEach(l=>{if(l&&(+l.id||0)>=nextClienteId)nextClienteId=(+l.id)+1;});
+  const copia=l=>{const o=JSON.parse(JSON.stringify(l));Object.keys(o).forEach(k=>{if(k[0]==='_')delete o[k];});return o;};
+  const campos=(...os)=>new Set(os.flatMap(o=>Object.keys(o)).filter(k=>k[0]!=='_'));
+  Rm.forEach((r,k)=>{
+    const b=B.get(k),l=L.get(k);
+    if(!b){                                            // la agregó otra persona
+      if(l){if(_repFirma(l)===_repFirma(r))return;l.id=nextClienteId++;}   // mismo id por casualidad
+      local.push(copia(r));trajo=true;
+    }else if(!l){                                      // se quitó acá: se respeta, salvo que ya la hayan facturado
+      if(r.factura_id!=null&&b.factura_id==null){local.push(copia(r));trajo=true;}
+    }else campos(b,l,r).forEach(c=>{
+      const vb=_repVal(b[c]),vr=_repVal(r[c]);
+      if(vr!==vb&&_repVal(l[c])===vb){if(r[c]===undefined)delete l[c];else l[c]=JSON.parse(JSON.stringify(r[c]));trajo=true;}
+    });
+  });
+  B.forEach((b,k)=>{                                   // la quitó otra persona y acá no se tocó
+    if(Rm.has(k))return;const l=L.get(k);if(!l)return;
+    if([...campos(b,l)].every(c=>_repVal(b[c])===_repVal(l[c]))){const i=local.indexOf(l);if(i>=0){local.splice(i,1);trajo=true;}}
+  });
+  return trajo;
+}
+async function _repLeer(id){const q=await sb.from('repartos').select('id,fecha,clientes').eq('id',id).maybeSingle();if(q.error)throw q.error;return q.data||null;}
+function _repTotales(cl){const m=(cl||[]).reduce((s,c)=>s+(+c.monto||0),0),f=(cl||[]).reduce((s,c)=>s+(+c.precio||0),0);return{monto:m,flete:f,inc:m>0?f/m*100:null};}
+// Trae a 'clientes' lo que otros guardaron en ese reparto. Devuelve lo leído y si hubo cambios.
+async function _repPonerAlDia(id,clientes,base){
+  base=base||_repBase.get(String(id));if(!base)return{fila:null,trajo:false};
+  const fila=await _repLeer(id);if(!fila)return{fila:null,trajo:false};
+  const trajo=_repFundir(JSON.parse(base.c),clientes,fila.clientes||[]);
+  if(trajo&&typeof _cfGetFacturas==='function'&&clientes.some(c=>c&&c.factura_id!=null&&!_facById(c.factura_id)))await _cfGetFacturas(true);
+  return{fila:fila,trajo:trajo,base:base};
+}
 async function dbSaveReparto(snap){
+  _repEscrituras++;
+  if(snap.id!=null){
+    const d=await _repPonerAlDia(snap.id,snap.clientes,snap._base);
+    if(d.fila){
+      const mem=repartos.find(r=>String(r.id)===String(snap.id));
+      if(d.trajo){snap._trajo=true;const t=_repTotales(snap.clientes);snap.totalMonto=t.monto;snap.totalFlete=t.flete;snap.incTotal=t.inc;
+        if(mem){mem.totalMonto=t.monto;mem.totalFlete=t.flete;mem.incTotal=t.inc;}}
+      // Otro le cambió la fecha y acá no se tocó: queda la de la base.
+      if(d.fila.fecha&&d.fila.fecha!==d.base.f&&snap.fechaISO===d.base.f){snap.fechaISO=d.fila.fecha;snap.fecha=isoToDisplay(d.fila.fecha);
+        if(mem){mem.fechaISO=snap.fechaISO;mem.fecha=snap.fecha;}}
+    }
+  }
   const fechaISO=snap.fechaISO||new Date().toISOString().split('T')[0];
   const wk=isoWeekRange(fechaISO);
   const row={
@@ -2556,23 +2615,32 @@ async function dbSaveReparto(snap){
     const{data,error}=await sb.from('repartos').update(row).eq('id',snap.id).select('id');
     if(error)throw error;
     if(!data||!data.length){const err=new Error('La planilla que estabas editando ya no existe.');err.code='REPARTO_NOT_FOUND';throw err;}
+    _repAnotar(snap.id,snap.clientes,fechaISO);
     return data[0].id;
   }else{
     const{data,error}=await sb.from('repartos').insert(row).select('id').single();
-    if(error)throw error;return data.id;
+    if(error)throw error;_repAnotar(data.id,snap.clientes,fechaISO);return data.id;
   }
 }
 async function dbDeleteReparto(id){
+  _repEscrituras++;
+  // Si otra persona cargó líneas en este reparto, se borra lo de esta pantalla y quedan las suyas.
+  const ajenas=[],d=await _repPonerAlDia(id,ajenas);
+  if(d.fila&&ajenas.length){
+    const t=_repTotales(ajenas),u=await sb.from('repartos').update({clientes:ajenas,total_flete:t.flete,total_monto:t.monto,inc_total:t.inc}).eq('id',id).select('id');
+    if(u.error)throw u.error;_repBase.delete(String(id));_repRefAt=0;return;
+  }
   const{error}=await sb.from('repartos').delete().eq('id',id);
-  if(error)throw error;
+  if(error)throw error;_repBase.delete(String(id));
 }
 // Vincula (o desvincula) un reparto con una factura
 async function dbSetRepartoFactura(id,facturaId){const{error}=await sb.from('repartos').update({factura_id:facturaId}).eq('id',id);if(error)throw error;}
 // Guarda el array de clientes de un reparto (usado para setear factura_id POR LÍNEA)
-async function dbUpdateClientes(id,clientes){const{data,error}=await sb.from('repartos').update({clientes:clientes}).eq('id',id).select('id');if(error)throw error;if(!data||!data.length)throw new Error('No se encontró el reparto o no hay permiso para actualizarlo.');}
+async function dbUpdateClientes(id,clientes){_repEscrituras++;await _repPonerAlDia(id,clientes);const{data,error}=await sb.from('repartos').update({clientes:clientes}).eq('id',id).select('id');if(error)throw error;if(!data||!data.length)throw new Error('No se encontró el reparto o no hay permiso para actualizarlo.');_repAnotar(id,clientes);}
 // Actualiza los vínculos por línea y limpia el vínculo viejo de reparto en la misma escritura.
-async function dbUpdateFacturaLinks(id,clientes,repartoFacturaId){const{data,error}=await sb.from('repartos').update({clientes:clientes,factura_id:repartoFacturaId==null?null:repartoFacturaId}).eq('id',id).select('id');if(error)throw error;if(!data||!data.length)throw new Error('No se encontró el reparto o no hay permiso para actualizarlo.');}
+async function dbUpdateFacturaLinks(id,clientes,repartoFacturaId){_repEscrituras++;await _repPonerAlDia(id,clientes);const{data,error}=await sb.from('repartos').update({clientes:clientes,factura_id:repartoFacturaId==null?null:repartoFacturaId}).eq('id',id).select('id');if(error)throw error;if(!data||!data.length)throw new Error('No se encontró el reparto o no hay permiso para actualizarlo.');_repAnotar(id,clientes);}
 async function dbUpdateRepartoMontos(id,cambios){
+  _repEscrituras++;
   const fresh=await sb.from('repartos').select('id,clientes').eq('id',id).single();
   if(fresh.error)throw fresh.error;
   const clientes=JSON.parse(JSON.stringify(Array.isArray(fresh.data.clientes)?fresh.data.clientes:[]));
@@ -2810,6 +2878,53 @@ function _abrirSubzonas(btn,obj,base,seg,onDone,opts){
 }
 
 /* ── Persist (alas-api) ──────────────────────────── */
+function _repDeFila(r){
+  return{
+    id:r.id,fecha:isoToDisplay(r.fecha),fechaISO:r.fecha,
+    tsId:r.transportista_id,tsNombre:r.transportista_nombre,
+    trId:r.camion_id,trDesc:r.camion_descripcion,
+    km:Number(r.km)||0,precio:r.precio||0,tipo:r.tipo,
+    totalFlete:r.total_flete||0,totalMonto:r.total_monto||0,
+    incTotal:r.inc_total!==null?Number(r.inc_total):null,
+    gastoPermitido:r.gasto_permitido||0,diferencia:r.diferencia||0,
+    zona:r.zona||'',factura_id:r.factura_id||null,clientes:r.clientes||[]
+  };
+}
+/* Trae lo que cargaron otros sin recargar la página: al volver a la ventana o entrar al
+   Reporte, como mucho cada 2 minutos y nunca mientras se está editando. Mira desde el
+   primer día del mes anterior para no bajar todo el historial. */
+let _repRefAt=0,_repRefP=null,_rrDet=null;
+const _repLibre=()=>_lastView==='rrep'&&!calWork&&!(_rrDet&&_rrDet.viva()&&_rrDet.ocupada());
+function _repRefrescar(){
+  if(_repRefP||!_repLibre()||Date.now()-_repRefAt<120000)return _repRefP;
+  _repRefP=(async()=>{
+    const h=new Date(),desde=_isoD(new Date(h.getFullYear(),h.getMonth()-1,1)),marca=_repEscrituras;
+    const q=await sb.from('repartos').select('*').gte('fecha',desde).order('id');
+    if(q.error)throw q.error;
+    await _cfGetFacturas(true);
+    if(marca!==_repEscrituras||!_repLibre())return;    // se guardó o se empezó a editar mientras tanto
+    _repRefAt=Date.now();
+    const mem=new Map(repartos.map(r=>[String(r.id),r])),vistos=new Set();let cambio=false;
+    (q.data||[]).forEach(f=>{
+      const id=String(f.id),r=mem.get(id),b=_repBase.get(id);vistos.add(id);
+      if(!r){const n=_repDeFila(f);repartos.push(n);_repAnotar(n.id,n.clientes,n.fechaISO);cambio=true;return;}
+      if(!b)return;
+      const antes=JSON.stringify(f.clientes||[]);
+      const movida=f.fecha!==r.fechaISO||(f.factura_id||null)!==(r.factura_id||null);
+      const trajo=_repFundir(JSON.parse(b.c),r.clientes,f.clientes||[]);
+      if(!trajo&&!movida)return;
+      const n=_repDeFila(f);n.clientes=r.clientes;Object.assign(r,n);
+      _repBase.set(id,{c:antes,f:f.fecha});cambio=true;
+    });
+    for(let i=repartos.length-1;i>=0;i--){const r=repartos[i];
+      if(r.id!=null&&(r.fechaISO||'')>=desde&&!vistos.has(String(r.id))){repartos.splice(i,1);_repBase.delete(String(r.id));cambio=true;}}
+    if(!cambio)return;
+    if(_rrDet&&_rrDet.viva())_rrDet.refrescar();else if(_rrVisible())renderReporteRepartos();
+  })().catch(e=>console.warn('[repartos] sigo con la copia de esta pantalla',e)).finally(()=>{_repRefP=null;});
+  return _repRefP;
+}
+window.addEventListener('focus',()=>_repRefrescar());
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')_repRefrescar();});
 async function loadData(){
   const[tsRes,camRes,repRes,repdRes]=await Promise.all([
     sb.from('transportistas').select('id,nombre').eq('activo',true).order('id'),
@@ -2829,16 +2944,9 @@ async function loadData(){
     transportistas.forEach(ts=>ts.trucks.forEach(tr=>{if(!tr.tipo)tr.tipo='km';}));
   }
   if(!repRes.error&&repRes.data){
-    repartos=repRes.data.map(r=>({
-      id:r.id,fecha:isoToDisplay(r.fecha),fechaISO:r.fecha,
-      tsId:r.transportista_id,tsNombre:r.transportista_nombre,
-      trId:r.camion_id,trDesc:r.camion_descripcion,
-      km:Number(r.km)||0,precio:r.precio||0,tipo:r.tipo,
-      totalFlete:r.total_flete||0,totalMonto:r.total_monto||0,
-      incTotal:r.inc_total!==null?Number(r.inc_total):null,
-      gastoPermitido:r.gasto_permitido||0,diferencia:r.diferencia||0,
-      zona:r.zona||'',factura_id:r.factura_id||null,clientes:r.clientes||[]
-    }));
+    repartos=repRes.data.map(_repDeFila);
+    repartos.forEach(r=>_repAnotar(r.id,r.clientes,r.fechaISO));
+    _repRefAt=Date.now();
   }
   if(!repdRes.error&&repdRes.data)_repartidores=repdRes.data.map(x=>x.nombre);
   if(!_repartidores.length)_repartidores=REPARTIDORES_DEFAULT.slice();
@@ -2918,7 +3026,7 @@ function showView(v){
   if(v==='hist'){setHistView(histViewMode);_cfLoadFac();}
   if(v==='dash')renderReporte();
   if(v==='fact')renderFacturas();
-  if(v==='rrep')renderReporteRepartos();
+  if(v==='rrep'){renderReporteRepartos();_repRefrescar();}
   if(v==='stats')_cfOpenStats();
   if(v==='meta')renderMetaRep();
   if(v==='cta')renderCuentas();
@@ -4366,6 +4474,7 @@ document.getElementById('btnGuardar').addEventListener('click',async()=>{
   // Preservar factura_id de los clientes existentes (un camión nuevo NO hereda la factura)
   const _prevCl={};if(currentReparto.id!=null){const _pr=(repartos||[]).find(r=>r.id===currentReparto.id);if(_pr)(_pr.clientes||[]).forEach(c=>{if(c&&c.id!=null)_prevCl[c.id]=c;});}
   const snap={
+    _base:currentReparto._base||null,
     id:currentReparto.id!==null?currentReparto.id:null,
     fecha:fDisp,fechaISO:fISO,
     // transportista_id/camion_id: el 1er camión (validos, no null) para no chocar con NOT NULL/FK
@@ -4401,6 +4510,10 @@ document.getElementById('btnGuardar').addEventListener('click',async()=>{
       for(let i=repartos.length-1;i>=0;i--)if(String(repartos[i].id)===String(staleId))repartos.splice(i,1);
     }
     snap.id=savedId;
+    delete snap._base;currentReparto._base=_repBase.get(String(savedId))||null;
+    // Líneas que cambió otra persona: se muestran también en la calculadora.
+    if(snap._trajo){currentReparto.clientes=snap.clientes.map(cl=>Object.assign({},cl));renderClientesTable();updateResultCard();}
+    delete snap._trajo;
     if(!isNew&&!recoveredAsNew){
       const idx=repartos.findIndex(r=>r.id===currentReparto.id);
       if(idx>=0)repartos[idx]=snap;else repartos.push(snap);
@@ -4445,7 +4558,7 @@ function loadForEdit(id){
   const r=repartos.find(x=>x.id===id);if(!r)return;
   if(_repTieneVinculoFactura(r)){showToast('Esta planilla tiene una factura vinculada. Eliminá primero la factura si necesitás cambiar sus líneas.');return;}
   // Cada fila del reparto guardado es un camión: {trId, tsId, monto, precio}
-  currentReparto={id:r.id,fecha:r.fechaISO||'',
+  currentReparto={id:r.id,fecha:r.fechaISO||'',_base:_repBase.get(String(r.id))||null,
     clientes:(r.clientes||[]).map(c=>({id:c.id,trId:c.trId||null,tsId:c.tsId||null,seg:c.seg||'local',rep:c.rep||null,zona:c.zona||null,peso:c.peso||0,km:c.km||0,precioKm:c.precioKm||0,fijo:!!c.fijo,flete_manual:c.flete_manual===true,monto:c.monto||0,precio:c.precio||c.gasto||0}))};
   const maxCid=currentReparto.clientes.reduce((m,c)=>Math.max(m,c.id),0);
   if(maxCid>=nextClienteId)nextClienteId=maxCid+1;
@@ -5824,7 +5937,7 @@ async function calSaveEdit(){
     const iT=tM>0?tF/tM*100:null;const gp=Math.round(tM*0.03);const dif=tF-gp;
     r.clientes=newClientes;r.totalMonto=tM;r.totalFlete=tF;r.incTotal=iT;r.gastoPermitido=gp;r.diferencia=dif;
     await dbSaveReparto({id:r.id,fechaISO:fechaDestino,tsId:r.tsId,tsNombre:r.tsNombre,trId:r.trId,trDesc:r.trDesc,km:r.km,precio:r.precio,tipo:r.tipo,totalFlete:tF,totalMonto:tM,incTotal:iT,gastoPermitido:gp,diferencia:dif,zona:r.zona,clientes:newClientes});
-    r.fechaISO=fechaDestino;r.fecha=isoToDisplay(fechaDestino);
+    if(cambioFecha){r.fechaISO=fechaDestino;r.fecha=isoToDisplay(fechaDestino);}
     calEditRepId=null;calWork=null;calWorkFecha='';
     if(cambioFecha){const[yy,mm]=fechaDestino.split('-').map(Number);calYear=yy;calMonth=mm-1;calSelectedDate=fechaDestino;calDayIso=fechaDestino;_calDaySegFilter='todos';_calDayTsFilter='todos';renderCalendar();}
     if(typeof _cfCheckBurst==='function')_cfCheckBurst(cambioFecha?'Fecha y reparto actualizados':'Registrado',true);else showToast(cambioFecha?'Fecha y reparto actualizados ✓':'Guardado ✓');
@@ -7671,6 +7784,8 @@ function showSaveAnim(text){
   .rrm-pd__wk{height:28px;padding:0 10px;border:1.5px solid #dbe4ee;border-radius:8px;background:#fff;font-family:inherit;font-size:11.5px;font-weight:700;color:var(--primary);cursor:pointer;transition:background .16s ease,border-color .16s ease,color .16s ease}
   .rrm-pd__wk:hover{background:var(--primary);border-color:var(--primary);color:#fff}
   .rrm-pd__n{padding:2px 8px;border-radius:99px;background:#eaf4fc;color:#0b5f8d;font-size:11px;font-weight:800;white-space:nowrap}
+  .rrm-pd__n--fac{background:#e9f7ef;color:#127a4b}
+  .rrm-pd__in:disabled{background:#f3f6f9;color:#94a3b8;cursor:not-allowed}
   .rrm-pd__lock{padding:2px 8px;border-radius:99px;background:#e9f7ef;color:#127a4b;font-size:11px;font-weight:800}
   .rrm-x{border:0;background:var(--gray-100,#f1f5f9);color:var(--gray-500,#64748b);width:36px;height:36px;border-radius:11px;font-size:24px;line-height:1;cursor:pointer;flex-shrink:0}
   .rrm-x:hover{background:var(--gray-200,#e2e8f0);color:var(--gray-800,#1e293b)}
@@ -11784,16 +11899,17 @@ function _rrOpenDetail(g,periodLbl,wkObj){
   const pop=el=>{const gs=window.gsap;if(gs&&el&&!reduce())gs.fromTo(el,{scale:1.14},{scale:1,duration:.34,ease:'back.out(2.2)',clearProps:'transform'});};
   // Cabecera: el período es editable mientras la planilla no esté facturada.
   function pdHTML(){
-    const fuera=pFuera();
-    const extra=fuera?'<span class="rrm-pd__n" title="Repartos que entraron de otras semanas al ampliar el período">+'+fuera+' de otras semanas</span>':'';
+    const fuera=pFuera(),yaFac=pFacturados(),edit=isEditing()||_dashEdit;
+    const extra=(fuera?'<span class="rrm-pd__n" title="Repartos que entraron de otras semanas al ampliar el período">+'+fuera+' de otras semanas</span>':'')+
+      (yaFac?'<span class="rrm-pd__n rrm-pd__n--fac" title="Repartos de este período que ya tienen factura: están en su propia planilla">'+yaFac+' ya facturado'+(yaFac===1?'':'s')+'</span>':'');
     if(pLocked()||!pD||!pH)
       return '<div class="rrm-pd">'+pLbl()+(pLocked()?'<span class="rrm-pd__lock" title="La planilla ya está facturada: el período queda firme">Facturada</span>':'')+extra+'</div>';
     return '<div class="rrm-pd rrm-pd--rng">'+
       '<span class="rrm-pd__lbl">Período</span>'+
-      '<input type="date" class="rrm-pd__in" data-pdd value="'+pD+'" aria-label="Período desde">'+
+      '<input type="date" class="rrm-pd__in" data-pdd value="'+pD+'" aria-label="Período desde"'+(edit?' disabled title="Guardá o cancelá los cambios para mover el período"':'')+'>'+
       '<span class="rrm-pd__ar">→</span>'+
-      '<input type="date" class="rrm-pd__in" data-pdh value="'+pH+'" aria-label="Período hasta">'+
-      (pEsSemana()?'':'<button type="button" class="rrm-pd__wk" data-pdweek title="Volver a la semana de la planilla">Volver a la semana</button>')+
+      '<input type="date" class="rrm-pd__in" data-pdh value="'+pH+'" aria-label="Período hasta"'+(edit?' disabled title="Guardá o cancelá los cambios para mover el período"':'')+'>'+
+      (pEsSemana()||edit?'':'<button type="button" class="rrm-pd__wk" data-pdweek title="Volver a la semana de la planilla">Volver a la semana</button>')+
       extra+'</div>';
   }
   // Cada línea del reporte lleva _repId. La identidad del objeto no es estable
@@ -11820,8 +11936,17 @@ function _rrOpenDetail(g,periodLbl,wkObj){
   const pEsSemana=()=>pD===_pWeek.desde&&pH===_pWeek.hasta;
   // Repartos que entraron por ampliar el período (fuera de la semana de la planilla).
   function pFuera(){if(!_pWeek.desde)return 0;return (g.lines||[]).filter(l=>{const f=String(l._fecha||'').slice(0,10);return f&&(f<_pWeek.desde||f>_pWeek.hasta);}).length;}
+  // Repartos de este período que no se listan acá porque ya tienen factura.
+  function pFacturados(){
+    if(!pD||!pH||g.facturaId!=null)return 0;let n=0;
+    (repartos||[]).forEach(r=>{const f=String(r.fechaISO||'').slice(0,10);if(!f||f<pD||f>pH)return;
+      (r.clientes||[]).forEach(cl=>{const own=cl.trId?tsOfTruck(cl.trId):null,nm=(own&&own.n)||cl.tsNombre||'—',id=(own&&own.id)||cl.tsId;
+        if((g.tsId!=null&&id!=null?String(g.tsId)===String(id):_facNorm(nm)===_facNorm(g.ts))&&_facIdDeLinea(cl,r)!=null)n++;});});
+    return n;}
   function setPeriodo(d,h){
     if(!d||!h||pLocked())return;
+    // Mover el período rearma las filas: con un borrador abierto, al guardar se tomaban como quitadas.
+    if(_dashEdit){showToast('Guardá o cancelá los cambios antes de mover el período');render('filter');return;}
     if(d>h){const t=d;d=h;h=t;}
     if(d===pD&&h===pH)return;
     if(work.some(w=>w.edit||w.isNew)){showToast('Guardá o cancelá los cambios antes de mover el período');return;}
@@ -12053,9 +12178,12 @@ function _rrOpenDetail(g,periodLbl,wkObj){
   }
   async function _dashSaveEdit(){const sk=_dashSeg;const alive=(_dashDraft||[]).filter(d=>!d.del);const tseg=d=>d.seg||sk;
     for(const d of alive){const ts=tseg(d);if(ts==='transportadora'){if(!(+d.cant>0)){showToast('Cargá la cantidad de camiones 👀');return;}}else if(ts==='servicios'){if(!(d.obs||'').trim()){showToast('Elegí un servicio en todas las filas 👀');return;}if(!(_dfFlete(d)>0)){showToast('Cargá el flete del servicio en todas las filas 👀');return;}}else if(!d.trId){showToast('Elegí el camión en todas las filas 👀');return;}}
+    // Sólo se quita lo que la persona marcó para quitar: una fila que falta en el borrador no es una baja.
+    const quitadas=new Set((_dashDraft||[]).filter(d=>d.del&&d.uid).map(d=>d.uid));
+    if(alive.some(d=>d.uid&&!work.some(w=>w.uid===d.uid))){showToast('La planilla cambió mientras editabas. Cancelá y volvé a editar.',6000);return;}
     const sbtn=bd.querySelector('[data-dashsave]');if(sbtn){sbtn.disabled=true;sbtn.classList.add('is-loading');sbtn.innerHTML='<span class="rrd-spin"></span>Guardando…';}
     // Actualiza / borra las líneas existentes del segmento en edición (su destino puede ser otro segmento)
-    work.forEach(w=>{if(w.seg!==sk||w.del)return;const d=alive.find(x=>x.uid===w.uid);if(!d){if(!w.isNew)w.del=true;return;}_applyLineToWork(w,d,tseg(d));});
+    work.forEach(w=>{if(w.seg!==sk||w.del)return;const d=alive.find(x=>x.uid===w.uid);if(!d){if(!w.isNew&&quitadas.has(w.uid))w.del=true;return;}_applyLineToWork(w,d,tseg(d));});
     work=work.filter(w=>!(w.seg===sk&&w.isNew&&!alive.some(d=>d.uid===w.uid)));
     // Altas nuevas, cada una en su segmento destino
     alive.filter(d=>!d.uid).forEach(d=>{const w={uid:_wuid++,ref:null,repId:targetRepId(),tsId:d.tsId||(tsObj?tsObj.id:g.tsId),tsNombre:d.tsNombre||g.ts,monto:0,del:false,isNew:true,edit:false};_applyLineToWork(w,d,tseg(d));work.unshift(w);});
@@ -12238,7 +12366,12 @@ function _rrOpenDetail(g,periodLbl,wkObj){
       if(w.seg==='transportadora'){if(!(+w.cant>0)){showToast('En Transportadora cargá la cantidad de camiones 👀');return;}continue;}
       if(w.seg==='servicios'){if(!(w.obs||'').trim()){showToast('Elegí un servicio en todas las filas 👀');return;}if(!(+w.precio>0)){showToast('Cargá el flete del servicio en todas las filas 👀');return;}continue;}
       if(!w.trId){showToast('Elegí el camión en todas las filas 👀');return;}if(w.seg==='interior'&&!w.fijo&&!w.fleteManual&&w.km>0&&w.precioKm>0)w.precio=Math.round(w.km*w.precioKm);}
-    const affected=new Set();
+    const affected=new Set();let hechos=0;
+    // Foto previa: si no se puede guardar, la pantalla vuelve a mostrar lo que está en la base
+    // (antes quedaban a la vista repartos que nunca se habían guardado).
+    const foto=repartos.map(r=>({r:r,campos:Object.assign({},r),arr:(r.clientes||[]).slice(),cl:(r.clientes||[]).map(c=>Object.assign({},c))}));
+    const deshacer=()=>{repartos.length=0;foto.forEach(x=>{Object.assign(x.r,x.campos);x.r.clientes=x.arr;
+      x.arr.forEach((c,i)=>{Object.keys(c).forEach(k=>{if(!(k in x.cl[i]))delete c[k];});Object.assign(c,x.cl[i]);});repartos.push(x.r);});};
     const invoiceEdit=_facDeGrupo(g),invoiceMoveTargets=new Map();
     // Reparto (de esta transportadora) para una fecha dada; crea uno nuevo si no existe.
     const repForDate=(dISO)=>{ if(!dISO)return null;
@@ -12264,9 +12397,19 @@ function _rrOpenDetail(g,periodLbl,wkObj){
       for(const r of affected){if(!r)continue;
         if(!(r.clientes||[]).length){if(r.id!=null&&invoiceEdit&&!invoiceEdit._revision&&r.factura_id!=null){await dbSaveReparto({id:r.id,fechaISO:r.fechaISO,tsId:r.tsId,tsNombre:r.tsNombre,trId:r.trId,trDesc:r.trDesc,km:r.km,precio:r.precio,tipo:r.tipo,totalFlete:0,totalMonto:0,incTotal:null,gastoPermitido:r.gastoPermitido,diferencia:r.diferencia,zona:r.zona,clientes:[]});r.totalFlete=0;r.totalMonto=0;r.incTotal=null;}else{if(r.id!=null)await dbDeleteReparto(r.id);const i=repartos.indexOf(r);if(i>=0)repartos.splice(i,1);}continue;}
         const tM=(r.clientes||[]).reduce((s,c)=>s+(+c.monto||0),0),tF=(r.clientes||[]).reduce((s,c)=>s+(+c.precio||0),0),iT=tM>0?tF/tM*100:null;
-        const savedId=await dbSaveReparto({id:r.id,fechaISO:r.fechaISO,tsId:r.tsId,tsNombre:r.tsNombre,trId:r.trId,trDesc:r.trDesc,km:r.km,precio:r.precio,tipo:r.tipo,totalFlete:tF,totalMonto:tM,incTotal:iT,gastoPermitido:r.gastoPermitido,diferencia:r.diferencia,zona:r.zona,clientes:r.clientes});
+        const datos=()=>({id:r.id,fechaISO:r.fechaISO,tsId:r.tsId,tsNombre:r.tsNombre,trId:r.trId,trDesc:r.trDesc,km:r.km,precio:r.precio,tipo:r.tipo,totalFlete:tF,totalMonto:tM,incTotal:iT,gastoPermitido:r.gastoPermitido,diferencia:r.diferencia,zona:r.zona,clientes:r.clientes});
+        let savedId;
+        try{savedId=await dbSaveReparto(datos());}
+        catch(err){
+          if(!err||err.code!=='REPARTO_NOT_FOUND')throw err;
+          // Otra persona borró ese reparto: se guarda aparte sólo lo que se cargó o cambió acá.
+          const b=_repBase.get(String(r.id));if(b)_repFundir(JSON.parse(b.c),r.clientes,[]);
+          _repBase.delete(String(r.id));
+          if(!r.clientes.length){const i=repartos.indexOf(r);if(i>=0)repartos.splice(i,1);continue;}
+          r.id=null;r.factura_id=null;savedId=await dbSaveReparto(datos());r.id=savedId;
+        }
         if(r._isNew){r.id=savedId;delete r._isNew;}
-        r.totalMonto=tM;r.totalFlete=tF;r.incTotal=iT;}
+        hechos++;const tt=_repTotales(r.clientes);r.totalMonto=tt.monto;r.totalFlete=tt.flete;r.incTotal=tt.inc;}
       if(optimistic){ // la tarjeta ya se movió; sólo cerramos el mini-loader con un check
         if(_pill){const _box=_pill.querySelector('.rre-saving-pill');if(_box){_box.classList.add('ok');_box.innerHTML='<svg class="rre-pill-check" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>Guardado';}const g2=window.gsap;if(g2&&_box){g2.fromTo(_box.querySelector('svg'),{scale:0,rotate:-10},{scale:1,rotate:0,duration:.32,ease:'back.out(2.6)'});g2.to(_box,{opacity:0,y:-8,duration:.3,delay:.85,ease:'power2.in',onComplete:()=>{if(_pill)_pill.remove();}});}else setTimeout(()=>{if(_pill)_pill.remove();},1100);}
         // OJO: no reconstruir work aquí (regeneraría los uid y el DOM ya renderizado
@@ -12297,7 +12440,13 @@ function _rrOpenDetail(g,periodLbl,wkObj){
       if(newRows.length){_camFilter=null;_detQ='';}
       buildWork();render('toggle');
       if(outsideNotice)showToast(outsideNotice,7000);else _rrMiniCheck(); // chip "Registrado" centrado sobre los segmentos
-    }catch(e){console.error(e);showToast('Uy, no pude guardar los cambios');if(_pill)_pill.remove();if(sv){sv.disabled=false;sv.classList.remove('is-loading');if(svOrig!=null)sv.innerHTML=svOrig;}}
+    }catch(e){console.error(e);deshacer();
+      if(hechos){                                    // una parte sí entró: se muestra lo que quedó en la base
+        let ok=true;try{await loadData();}catch(_){ok=false;}
+        if(pD&&pH){const rr=_rrRangeLines(g.ts,pD,pH,g.facturaId,g.tsId),sm=_rrSumLines(rr.lines);g.lines=rr.lines;g.reps=rr.reps;g.monto=sm.monto;g.flete=sm.flete;}
+        buildWork();render('filter');showToast(ok?'Se guardó sólo una parte. Revisá la planilla y cargá lo que falta.':'Se guardó sólo una parte. Recargá la página antes de seguir.',9000);
+      }else{render('filter');showToast('NO SE GUARDÓ. Revisá la conexión, tocá Editar y volvé a Guardar.',9000);}
+      if(_pill)_pill.remove();if(sv){sv.disabled=false;sv.classList.remove('is-loading');if(svOrig!=null)sv.innerHTML=svOrig;}}
   }
   function openRrePick(btn){
     const w=W(btn.dataset.uid);if(!w)return;const kind=btn.dataset.pick;
@@ -12658,6 +12807,8 @@ function _rrOpenDetail(g,periodLbl,wkObj){
     // default ('rows'): re-stagger tras borrar (como el prototipo)
     gs.from(items,{opacity:0,y:15,scale:.95,duration:.4,stagger:.04,ease:'back.out(1.8)',clearProps:'all'});
   }
+  _rrDet={viva:()=>bd.isConnected&&_rrVisible(),ocupada:()=>_dashEdit||_facMode||work.some(w=>w.edit||w.isNew||w.del),
+    refrescar:()=>{if(pD&&pH){const rr=_rrRangeLines(g.ts,pD,pH,g.facturaId,g.tsId),sm=_rrSumLines(rr.lines);g.lines=rr.lines;g.reps=rr.reps;g.monto=sm.monto;g.flete=sm.flete;}buildWork();render('filter');}};
   buildWork();
   render();
 }
@@ -13480,7 +13631,8 @@ async function _svPersistir(reps){
     /* Los totales recalculados tambien van al objeto en memoria: r.totalFlete
        es lo que decide si la factura figura Conciliada o Con diferencia, y
        quedaba con el valor viejo hasta recargar la pagina. */
-    r.totalFlete=tF; r.totalMonto=tM; r.incTotal=tM>0?tF/tM*100:null;
+    const tt=_repTotales(r.clientes);
+    r.totalFlete=tt.flete; r.totalMonto=tt.monto; r.incTotal=tt.inc;
   }
 }
 
