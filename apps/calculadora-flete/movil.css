@@ -150,11 +150,15 @@
   body .gstat-tbl>tbody>tr>td{display:block;padding:0;border:0;font-size:12px;text-align:left}
   body .gstat-tbl>tbody>tr>td:first-child{grid-column:1/4;font-size:14px;white-space:normal}
   body .gstat-tbl>tbody>tr>td[data-l="Gasto"]{grid-column:4;grid-row:1;text-align:right;white-space:nowrap;font-size:14px;font-weight:800}
-  body .gstat-tbl>tbody>tr>td:not(:first-child):not([data-l="Gasto"]){grid-row:2}
+  body .gstat-tbl>tbody>tr>td:where(:not(:first-child):not([data-l="Gasto"])){grid-row:2}
   body .gstat-tbl>tbody>tr>td[data-l="Cam."]::before{content:"Camiones "}
   body .gstat-tbl>tbody>tr>td[data-l="Usos"]::before{content:"Usos "}
-  body .gstat-tbl>tbody>tr>td[data-l="%"]{grid-column:4;text-align:right}
-  body .gstat-tbl>tbody>tr>td[data-l="Usos"]{grid-column:4;text-align:right}
+  body .gstat-tbl>tbody>tr>td[data-l="% del gasto"]{grid-column:1/4;grid-row:3;text-align:left}
+  body .gstat-tbl>tbody>tr>td[data-l="% del gasto"]::after{content:" del gasto"}
+  body .gstat-tbl--cam>tbody>tr>td[data-l="Transportadora"]{grid-column:1/4}
+  body .gstat-tbl--cam>tbody>tr>td:is([data-l="Tipo"],[data-l="Precio"],[data-l="Usos"]){grid-row:3;text-align:left}
+  body .gstat-tbl>tbody>tr>td[data-l="Incidencia"]{grid-column:4;grid-row:2/4;text-align:right}
+  body .gstat-tbl>tbody>tr>td[data-l="Incidencia"]::after{content:"Incidencia";display:block;margin-top:3px;padding-right:10px;font-size:10px;font-weight:700;color:var(--gray-400,#94a3b8)}
   body .gstat-tbl>tbody>tr>td.gstat-empty{grid-column:1/-1}
 
   /* ── Calculadora ── */

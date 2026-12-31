@@ -7234,7 +7234,8 @@ function showSaveAnim(text){
   .gstat-kpi-big{font-family:Sora,Inter,sans-serif;font-size:26px;font-weight:800;color:var(--gray-800);letter-spacing:-.5px;line-height:1.05;font-variant-numeric:tabular-nums}
   .gstat-kpi-sub{font-size:12px;color:var(--gray-400);margin-top:6px;font-weight:600}
   @media(max-width:900px){.gshero__big{font-size:34px}.gshero__r{flex:1 1 100%}.gspark__t{text-align:left}.gsf{flex-wrap:wrap}.gsf__search{flex:1 1 100%}.gsf__sep{display:none}}
-  .gstat-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;align-items:start}
+  .gstat-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:16px;margin-bottom:16px;align-items:start}
+  @media(max-width:1599px){.gstat-grid{grid-template-columns:minmax(0,1fr)}}
   .gstat-card{background:#fff;border:1px solid var(--gray-200);border-radius:16px;padding:16px 18px;box-shadow:0 1px 3px rgba(15,23,42,.04)}
   .gstat-card__h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:13px;font-weight:800;color:var(--gray-800);margin-bottom:14px}
   .gstat-card__note{font-size:10px;font-weight:800;color:var(--gray-400);text-transform:uppercase;letter-spacing:.5px;flex-shrink:0}
@@ -7252,10 +7253,19 @@ function showSaveAnim(text){
   .gstat-tbl th{text-align:left;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--gray-400);padding:0 10px 9px;white-space:nowrap}
   .gstat-tbl th.r,.gstat-tbl td.r{text-align:right}
   .gstat-tbl td{padding:9px 10px;border-top:1px solid var(--gray-100);font-size:12.5px;font-weight:600;color:var(--gray-600);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .gstat-tbl--cam td:nth-child(-n+2){white-space:normal}
   .gstat-td-nm{font-weight:800;color:var(--gray-800)}
   .gstat-tag{display:inline-block;font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px}
   .gstat-tag--km{background:var(--orange-soft,#FFEDD5);color:var(--orange,#F97316)}
   .gstat-tag--fijo{background:var(--accent-soft,#DBEAFE);color:var(--primary)}
+  .incchip{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:76px;padding:4px 10px;border-radius:999px;border:1px solid var(--ib);background:var(--is);color:var(--ic);font-size:11.5px;font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .incchip i{width:6px;height:6px;border-radius:50%;background:currentColor;flex-shrink:0}
+  .incchip--ok{--ic:#047857;--is:#ECFDF5;--ib:#A7F3D0}
+  .incchip--med{--ic:#92600A;--is:#FFFBEB;--ib:#FDE08A}
+  .incchip--alto{--ic:#B4430B;--is:#FFF4EB;--ib:#FDC79B}
+  .incchip--crit{--ic:#B42318;--is:#FEF2F2;--ib:#FBC1BC}
+  .incchip--na{--ic:var(--gray-400);--is:var(--gray-50,#f8fafc);--ib:var(--gray-200)}
+  .incchip--parc{border-style:dashed}
   .gstat-empty{padding:22px;text-align:center;color:var(--gray-400);font-size:12.5px;font-weight:600}
   /* Donut (gasto por segmento) */
   .gd-wrap{display:flex;align-items:center;gap:26px;flex-wrap:wrap}
@@ -7271,7 +7281,7 @@ function showSaveAnim(text){
   .gd-leg-nm{font-weight:700;color:var(--gray-700);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .gd-leg-v{font-weight:800;color:var(--gray-800);font-variant-numeric:tabular-nums}
   .gd-leg-p{font-weight:800;color:var(--gray-400);font-variant-numeric:tabular-nums;min-width:54px;text-align:right}
-  @media(max-width:900px){.gstat-kpis{grid-template-columns:1fr 1fr}.gstat-grid{grid-template-columns:1fr}}
+  @media(max-width:900px){.gstat-kpis{grid-template-columns:1fr 1fr}}
   .cf-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:13px;margin-bottom:16px}
   .cf-kpi{position:relative;display:flex;align-items:center;gap:13px;padding:16px;border:1px solid var(--gray-200,#e2e8f0);border-radius:15px;background:#fff;overflow:hidden}
   .cf-kpi::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px}
@@ -11195,18 +11205,29 @@ function _gastoStats(mk,tsId){
       const sk=c.seg||'local',fl=(+c.precio|| +c.gasto||0),d=r.fechaISO||'';
       total+=fl;if(!seg[sk])seg[sk]={g:0,n:0};seg[sk].g+=fl;seg[sk].n++;plan.add(r.id);
       const tid=c.tsId||0,tsn=c.tsNombre||'—';
-      const T=byTs[tid]||(byTs[tid]={id:tid,nombre:tsn,gasto:0,n:0,km:0,cams:{}});T.gasto+=fl;T.n++;T.km+=+c.km||0;if(c.trDesc)T.cams[c.trDesc]=1;
-      const key=(c.trId||c.trDesc||'—')+'';
-      const C=byCam[key]||(byCam[key]={trId:c.trId||null,trDesc:c.trDesc||'—',tsNombre:tsn,gasto:0,n:0,km:false,precioKm:0,fijo:0,last:''});
+      const T=byTs[tid]||(byTs[tid]={id:tid,nombre:tsn,gasto:0,n:0,km:0,cams:{},iM:0,iF:0,iN:0,iT:0});T.gasto+=fl;T.n++;T.km+=+c.km||0;if(c.trDesc)T.cams[c.trDesc]=1;
+      // Sin camión (servicios): una fila por transportadora, no todas juntas bajo la primera.
+      const conCam=!!(c.trId||c.trDesc),key=conCam?(c.trId||c.trDesc)+'':'sin|'+tid+'|'+sk;
+      const C=byCam[key]||(byCam[key]={trId:c.trId||null,conCam,iM:0,iF:0,iN:0,iT:0,trDesc:c.trDesc||(sk==='servicios'?'Servicios':'Sin camión'),tsNombre:tsn,gasto:0,n:0,km:false,precioKm:0,fijo:0,last:''});
       C.gasto+=fl;C.n++;
+      // Incidencia = flete ÷ monto, solo con las salidas que tienen los dos datos.
+      const mo=+c.monto||0;if(sk!=='servicios'){T.iT++;C.iT++;}
+      if(mo>0&&fl>0)[T,C].forEach(o=>{o.iM+=mo;o.iF+=fl;o.iN++;});
       const esKm=(sk==='interior')&&(+c.km>0&&+c.precioKm>0)&&!c.fijo;
       if(esKm){C.km=true;intGasto+=fl;intKm+=+c.km||0;const pk=+c.precioKm||0;if(pk>0&&d>=C.last){C.precioKm=pk;C.last=d;}}
       else if(d>=C.last){C.fijo=fl;C.last=d;}
     });
   });
   return{seg,total,plan:plan.size,intGasto,intKm,kmProm:intKm>0?intGasto/intKm:0,
-    tsList:Object.values(byTs).map(t=>({id:t.id,nombre:t.nombre,gasto:t.gasto,cam:Object.keys(t.cams).length,km:t.km,n:t.n})).sort((a,b)=>b.gasto-a.gasto),
+    tsList:Object.values(byTs).map(t=>({id:t.id,nombre:t.nombre,gasto:t.gasto,cam:Object.keys(t.cams).length,km:t.km,n:t.n,iM:t.iM,iF:t.iF,iN:t.iN,iT:t.iT})).sort((a,b)=>b.gasto-a.gasto),
     camList:Object.values(byCam).sort((a,b)=>b.gasto-a.gasto)};
+}
+/* Chip de incidencia: misma escala que "Incidencia por transportista" (objetivo 3%). */
+function _incChip(o){
+  if(!(o.iM>0))return '<span class="incchip incchip--na" title="Sin monto cargado">—</span>';
+  const v=o.iF/o.iM,p=Math.round(v*1e4)/100,k=p<=3?['ok','Óptimo']:p<=6?['med','Aceptable']:p<=12?['alto','Elevado']:['crit','Crítico'],parc=o.iN<o.iT;
+  const tip=k[1]+' · Flete '+_gs(o.iF)+' · Monto '+_gs(o.iM)+(parc?' · '+o.iN+' de '+o.iT+' salidas con monto':'');
+  return '<span class="incchip incchip--'+k[0]+(parc?' incchip--parc':'')+'" title="'+esc(tip)+'" aria-label="Incidencia '+_pct(v)+', '+esc(tip)+'"><i></i>'+_pct(v)+'</span>';
 }
 function _cfOpenStats(){
   const host=document.getElementById('statsHost');if(!host)return;
@@ -11276,7 +11297,7 @@ function _cfOpenStats(){
       '<div class="gshero__foot">'+
         hst(_nnum(totalSal),'salidas')+
         hst(_nnum(_cfStatsTs?1:s.tsList.length),_cfStatsTs?'transportadora':'transportadoras')+
-        hst(_nnum(s.camList.length),'camiones')+
+        hst(_nnum(s.camList.filter(c=>c.conCam).length),'camiones')+
         hst(s.kmProm>0?('Gs. '+_nnum(s.kmProm)):'—','promedio /km')+
         hst(totalSal>0?_gs(s.total/totalSal):'—','promedio por salida')+
       '</div>'+
@@ -11306,11 +11327,11 @@ function _cfOpenStats(){
   const nav='<div class="rr-mnav"><button data-statm="-1" aria-label="Mes anterior">‹</button><span>'+_mesLbl(mk)+'</span><button data-statm="1" aria-label="Mes siguiente">›</button><button class="rr-mnav__today" data-stattoday type="button">Hoy</button></div>';
   const card=(t,body,note)=>'<div class="gstat-card"><div class="gstat-card__h">'+t+(note?'<span class="gstat-card__note">'+note+'</span>':'')+'</div>'+body+'</div>';
   const emp='<div class="gstat-empty">Sin datos en este período</div>';
-  const tsRows=s.tsList.map((t,i)=>'<tr class="cf-rowin" style="--i:'+Math.min(i,22)+'"><td class="gstat-td-nm">'+esc(t.nombre)+'</td><td class="r">'+t.cam+'</td><td class="r">'+(t.km>0?(_nnum(t.km)+' km'):'—')+'</td><td class="r">'+_gs(t.gasto)+'</td><td class="r">'+(s.total>0?_pct(t.gasto/s.total):'—')+'</td></tr>').join('')||'<tr><td colspan="5" class="gstat-empty">Sin datos</td></tr>';
-  const camRows=s.camList.map((c,i)=>'<tr class="cf-rowin" style="--i:'+Math.min(i,22)+'"><td class="gstat-td-nm">'+esc(c.trDesc)+'</td><td>'+esc(c.tsNombre)+'</td><td><span class="gstat-tag '+(c.km?'gstat-tag--km':'gstat-tag--fijo')+'">'+(c.km?'Km':'Fijo')+'</span></td><td class="r">'+(c.km?(_nnum(c.precioKm)+' /km'):_gs(c.fijo))+'</td><td class="r">'+c.n+'</td><td class="r">'+_gs(c.gasto)+'</td></tr>').join('')||'<tr><td colspan="6" class="gstat-empty">Sin datos</td></tr>';
+  const tsRows=s.tsList.map((t,i)=>'<tr class="cf-rowin" style="--i:'+Math.min(i,22)+'"><td class="gstat-td-nm">'+esc(t.nombre)+'</td><td class="r">'+t.cam+'</td><td class="r">'+(t.km>0?(_nnum(t.km)+' km'):'—')+'</td><td class="r">'+_gs(t.gasto)+'</td><td class="r">'+(s.total>0?_pct(t.gasto/s.total):'—')+'</td><td class="r">'+_incChip(t)+'</td></tr>').join('')||'<tr><td colspan="6" class="gstat-empty">Sin datos</td></tr>';
+  const camRows=s.camList.map((c,i)=>'<tr class="cf-rowin" style="--i:'+Math.min(i,22)+'"><td class="gstat-td-nm">'+esc(c.trDesc)+'</td><td>'+esc(c.tsNombre)+'</td><td><span class="gstat-tag '+(c.km?'gstat-tag--km':'gstat-tag--fijo')+'">'+(c.km?'Km':'Fijo')+'</span></td><td class="r">'+(c.km?(_nnum(c.precioKm)+' /km'):_gs(c.fijo))+'</td><td class="r">'+c.n+'</td><td class="r">'+_gs(c.gasto)+'</td><td class="r">'+_incChip(c)+'</td></tr>').join('')||'<tr><td colspan="7" class="gstat-empty">Sin datos</td></tr>';
   const lists='<div class="gstat-grid">'+
-    card('Transportadoras','<div class="gstat-tblwrap"><table class="gstat-tbl"><thead><tr><th>Transportadora</th><th class="r">Cam.</th><th class="r">Km total</th><th class="r">Gasto</th><th class="r">%</th></tr></thead><tbody>'+tsRows+'</tbody></table></div>')+
-    card('Camiones · precio utilizado','<div class="gstat-tblwrap"><table class="gstat-tbl"><thead><tr><th>Camión</th><th>Transportadora</th><th>Tipo</th><th class="r">Precio</th><th class="r">Usos</th><th class="r">Gasto</th></tr></thead><tbody>'+camRows+'</tbody></table></div>')+
+    card('Transportadoras','<div class="gstat-tblwrap"><table class="gstat-tbl"><thead><tr><th>Transportadora</th><th class="r">Cam.</th><th class="r">Km total</th><th class="r">Gasto</th><th class="r">% del gasto</th><th class="r">Incidencia</th></tr></thead><tbody>'+tsRows+'</tbody></table></div>','Objetivo 3%')+
+    card('Camiones · precio utilizado','<div class="gstat-tblwrap"><table class="gstat-tbl gstat-tbl--cam"><thead><tr><th>Camión</th><th>Transportadora</th><th>Tipo</th><th class="r">Precio</th><th class="r">Usos</th><th class="r">Gasto</th><th class="r">Incidencia</th></tr></thead><tbody>'+camRows+'</tbody></table></div>','Objetivo 3%')+
   '</div>';
   host.innerHTML='<div class="rep2 gstat">'+
     '<div class="cal-day-topbar"><div class="cal-day-ttl"><h2>Estadísticas del gasto</h2></div><div class="rep2-spacer"></div>'+nav+'</div>'+
