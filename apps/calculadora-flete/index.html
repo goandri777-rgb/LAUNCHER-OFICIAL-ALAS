@@ -7970,6 +7970,26 @@ function showSaveAnim(text){
   .rrd-ktile__cnt--dark{color:#0B5F8D;background:linear-gradient(180deg,#eef6fc,#e3eefb);border:1px solid rgba(37,120,184,.16)}
   .rrd-ktile__cnt--ok{color:#137a48;background:#eaf8f0;border:1px solid #ccebd9}
   .rrd-ktile__cnt--diff{color:#b42318;background:#fff0ef;border:1px solid #f4d2cf}
+  .rrd-ktile__cnt--acep{color:#8a5a0b;background:#fff6e3;border:1px solid #f1dcb8}
+  .rrd-topresumen .rrd-ktile--k-fac::before{background:linear-gradient(90deg,#2578b8,#0B5F8D)}
+  .rrd-topresumen .rrd-ktile--k-fac::after{background:none}
+  .rrd-topresumen .rrd-ktile--k-fac .rrd-ktile__tx b{color:#0B5F8D}
+  .rrd-ktile--dif{--dc:#0B5F8D}.rrd-ktile--dif.is-ok{--dc:#15803d}.rrd-ktile--dif.is-diff{--dc:#c93f38}.rrd-ktile--dif.is-acep{--dc:#a8690c}.rrd-ktile--dif.is-pend{--dc:#64748b}
+  .rrd-ktile.rrd-ktile--dif::before{background:var(--dc)}
+  .rrd-ktile.rrd-ktile--dif .rrd-ktile__tx b{color:var(--dc)}
+  .rrd-ktile--dif .rrd-hdbtn{flex:none;min-height:38px}
+  .cres-ops{display:grid;gap:8px;margin-bottom:12px}
+  .cres-in{margin-bottom:12px}
+  .cres-in[hidden]{display:none}
+  .cres-foot{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+  .cres-foot .cres-rep{margin-right:auto;border:0;background:none;padding:8px 2px;font:inherit;font-size:12.5px;font-weight:700;color:#0B5F8D;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+  .facd-mot--flete{background:#e0f0fb;color:#0B5F8D}.facd-mot--ajuste,.facd-mot--monto{background:#e3f6ea;color:#137a48}.facd-mot--aceptada{background:#fff0d6;color:#8a5a0b}
+  .cf-mbox .facd-hist{margin:14px 0;max-height:min(56vh,460px);overflow:auto}
+  .rr-ci .ci-badge-st.st-dif{background:#fff0ef;color:#b42318;border-color:#f4d2cf}
+  .rrd-seal--acep{border-color:#a8690c;color:#a8690c}
+  #factHost .fac-ledger__status.is-acep{background:#fff6e3;color:#8a5a0b}#factHost .fac-ledger__diff.is-acep{color:#a8690c}
+  #factHost .fac-ledger__view.fac-ledger__view--res{margin-bottom:5px;border-color:#0b5f8d;background:#0b5f8d;color:#fff}#factHost .fac-ledger__view.fac-ledger__view--res:hover{border-color:#084b70;background:#084b70}
+  @media(max-width:560px){.cres-foot button{flex:1 1 100%;min-height:44px}.cres-foot .cres-rep{order:3;margin:0}}
   .rrd-ktile__cnt--big{font-size:12.5px;padding:5px 13px;gap:7px;margin-top:8px;box-shadow:0 2px 6px rgba(11,95,141,.08)}
   .rrd-ktile__cnt--big svg{width:16px;height:16px;fill:none;stroke:currentColor}
   /* Tile "Flete total": sus dos stats (flete + camiones) se anclan a los bordes
@@ -10457,7 +10477,9 @@ const CF_MOTIVOS=[
   {k:'reparto',l:'No coincide el reparto', d:'La factura no corresponde a los repartos vinculados'},
   {k:'fecha',  l:'Cambio por fecha',       d:'La fecha de la factura estaba equivocada'}
 ];
-function _cfMotivo(k){ for(const m of CF_MOTIVOS) if(m.k===k) return m; return null; }
+// Los que escribe el sistema: no se eligen a mano, solo aparecen en el historial.
+const CF_MOTIVOS_SIS={flete:'Reparto corregido',ajuste:'Factura igualada al flete',monto:'Monto de factura corregido',aceptada:'Diferencia aceptada'};
+function _cfMotivo(k){ for(const m of CF_MOTIVOS) if(m.k===k) return m; return CF_MOTIVOS_SIS[k]?{k:k,l:CF_MOTIVOS_SIS[k]}:null; }
 function _cfUsuario(){ try{ const u=window.AlasAuthClient&&window.AlasAuthClient.user; return (u&&(u.name||u.email))||'—'; }catch(_){ return '—'; } }
 // cambios puede venir como array (jsonb) o como texto, según cómo lo devuelva la base.
 function _facCambios(f){ const c=f&&f.cambios; if(!c)return []; if(Array.isArray(c))return c; try{ const p=JSON.parse(c); return Array.isArray(p)?p:[]; }catch(_){ return []; } }
@@ -10748,6 +10770,94 @@ function _facToggle(tr){
   }
   try{er.scrollIntoView({block:'nearest',behavior:'smooth'});}catch(_){}
 }
+/* ── Conciliación: un solo cálculo para la planilla, la lista, Facturas y la impresión ── */
+// Flete de cada factura en una sola pasada (la lista tiene muchas planillas).
+function _facFletes(){const m=new Map();(repartos||[]).forEach(r=>{const cls=r.clientes||[],vinc=cls.some(c=>c&&c.factura_id!=null);cls.forEach(cl=>{if(_lineaFacturaPendiente(cl))return;const fid=cl.factura_id!=null?cl.factura_id:(vinc?null:r.factura_id);if(fid!=null)m.set(String(fid),(m.get(String(fid))||0)+_cfFleteVal(cl));});});return m;}
+function _facFleteTotal(f,fletes){
+  const v=(fletes||_facFletes()).get(String(f.id));if(v!=null)return v;
+  const sd=_facSem(f),l=sd?_facLegacy(f.transportadora_nombre||'',sd,f.transportadora_id):null;
+  return l&&String(l.id)===String(f.id)?_fleteDe(f.transportadora_nombre||'',sd,f.transportadora_id):0;
+}
+// La diferencia aceptada vale para esos dos montos: si después cambia alguno, vuelve a quedar pendiente.
+function _facAceptada(f,flete){const c=_facCambios(f).filter(x=>x&&x.acepta).pop();return c&&Math.round(+c.acepta.flete)===Math.round(flete)&&Math.round(+c.acepta.monto)===Math.round(+f.monto||0)?c:null;}
+function _facConc(f,flete){const gap=Math.round((+f.monto||0)-flete),acep=gap===0?null:_facAceptada(f,flete);return{gap:gap,acep:acep,k:gap===0?'ok':(acep?'acep':'diff'),l:gap===0?'Conciliada':(acep?'Diferencia aceptada':'Con diferencia')};}
+function _cfPedirClave(sub,onOk){
+  const ov=document.createElement('div');ov.className='modal-bd is-open';ov.style.zIndex='9200';
+  ov.innerHTML='<form class="modal-box" role="dialog" aria-modal="true" aria-labelledby="_dashPinTitle" style="max-width:390px"><div class="modal-title" id="_dashPinTitle">Autorizar</div><div class="modal-sub">'+sub+'</div><div class="modal-field"><label for="_dashEditPin">Contraseña</label><input class="modal-input" id="_dashEditPin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="24" aria-describedby="_dashPinError" placeholder="Ingresá la contraseña"><span id="_dashPinError" role="alert" style="display:block;min-height:16px;font-size:11.5px;color:#c9505c;font-weight:700;margin-top:3px"></span></div><div class="modal-actions" style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px"><button class="btn btn-ghost" type="button" data-pin-cancel>Cancelar</button><button class="btn btn-primary" type="submit">Continuar</button></div></form>';
+  document.body.appendChild(ov);
+  const form=ov.querySelector('form'),pin=ov.querySelector('#_dashEditPin'),err=ov.querySelector('#_dashPinError');
+  const close=()=>{document.removeEventListener('keydown',onKey);ov.remove();};
+  const onKey=e=>{if(e.key==='Escape')close();};
+  document.addEventListener('keydown',onKey);
+  ov.addEventListener('click',e=>{if(e.target===ov)close();});
+  ov.querySelector('[data-pin-cancel]').addEventListener('click',close);
+  form.addEventListener('submit',e=>{e.preventDefault();if(pin.value!=='121221'){err.textContent='La contraseña no es correcta.';pin.value='';pin.classList.add('is-err');pin.focus();return;}close();onOk();});
+  pin.addEventListener('input',()=>{err.textContent='';pin.classList.remove('is-err');});
+  setTimeout(()=>pin.focus(),40);
+}
+// Escribe en la factura sin pisar lo que otra persona haya guardado: siempre parte de la fila de la base.
+async function _facRegistrar(id,entrada,campos,montoVisto){
+  const q=await sb.from('fact_facturas').select('*').eq('id',id).maybeSingle();if(q.error)throw q.error;
+  if(!q.data)throw new Error('La factura ya no existe. Actualizá la planilla.');
+  if(montoVisto!=null&&Math.round(+q.data.monto||0)!==Math.round(montoVisto)){await _cfGetFacturas(true);throw Object.assign(new Error('Otra persona cambió esta factura. Ya se actualizó: revisá los montos.'),{cambio:true});}
+  const row=Object.assign({cambios:_facCambios(q.data).concat([Object.assign({ts:new Date().toISOString(),usuario:_cfUsuario()},entrada)])},campos||{});
+  const up=await sb.from('fact_facturas').update(row).eq('id',id).select('id');if(up.error)throw up.error;
+  if(!up.data||!up.data.length)throw new Error('No se pudo actualizar la factura.');
+  const loc=_facById(id);if(loc)Object.assign(loc,q.data,row);
+}
+/* Resolver una diferencia. o: {trasEditar, corregir, onDone}.
+   Se decide por lo que dice la factura del transportista, que es el documento que manda. */
+function _facResolver(f,o){
+  o=o||{};
+  if(!o.trasEditar&&!o.autorizado){_cfPedirClave('Ingresá la contraseña para resolver la diferencia de esta factura.',()=>_facResolver(f,Object.assign({},o,{autorizado:true})));return;}
+  const flete=Math.round(_facFleteTotal(f)),monto=Math.round(+f.monto||0),dif=flete-monto;
+  const fila=(l,v,c)=>'<div class="fcr-row'+(c?' '+c:'')+'"><span>'+l+'</span><b>'+v+'</b></div>';
+  const op=(k,b,s)=>'<button type="button" class="cf-mot" data-res="'+k+'" aria-pressed="false"><span class="cf-mot__chk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg></span><span class="cf-mot__tx"><b>'+b+'</b><span>'+s+'</span></span></button>';
+  const m=_cfModalOpen('<div class="cf-mbox cf-mbox--form" role="dialog" aria-modal="true" aria-labelledby="cres_t">'+
+    '<div class="fcr-hd dif"><span class="fcr-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v5M12 17.5v.01"/><path d="M10.3 3.9L2.4 18a2 2 0 001.7 3h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg></span>'+
+      '<div><h3 id="cres_t">'+(o.trasEditar?'El flete cambió. ¿Qué dice la factura?':'¿Qué dice la factura?')+'</h3><p class="cf-msub">'+_escp(f.transportadora_nombre||'')+' · N.º '+_escp(f.nro||'—')+'</p></div></div>'+
+    '<div class="fcr-box">'+fila('Flete de los repartos',_gs(flete))+fila('Factura en el sistema',_gs(monto))+fila('Diferencia',(dif>0?'+':'−')+_gs(Math.abs(dif)),'dif')+'</div>'+
+    '<div class="cres-ops">'+
+      (flete>0?op('ajuste','Dice '+_gs(flete),'Se corrige el monto y queda conciliada'):'')+
+      op('monto','Dice otro monto','Cargá el monto impreso en la factura')+
+      op('aceptada','Dice '+_gs(monto)+' y la diferencia se acepta','Queda cerrada con tu usuario y el motivo')+'</div>'+
+    '<div class="cres-in" data-in="monto" hidden><div class="cf-fld" data-fld><label for="cres_m">Monto de la factura (Gs.)</label><input id="cres_m" inputmode="numeric" autocomplete="off" placeholder="0"><span class="cf-fld__err"></span></div></div>'+
+    '<div class="cres-in" data-in="nota" hidden><div class="cf-fld" data-fld><label for="cres_n">Motivo</label><input id="cres_n" maxlength="180" autocomplete="off"><span class="cf-fld__err"></span></div></div>'+
+    '<div class="cf-mfoot cres-foot">'+(o.corregir?'<button type="button" class="cres-rep">Corregir el reparto</button>':'')+'<button type="button" class="cancel">Dejar pendiente</button><button type="button" class="ok" disabled>Guardar</button></div></div>');
+  let sel=null,busy=false;const mi=m.$('#cres_m'),ni=m.$('#cres_n'),okB=m.$('button.ok');
+  const val=()=>parseInt(mi.value.replace(/\D/g,''),10)||0;
+  m.bd.querySelectorAll('[data-res]').forEach(b=>b.addEventListener('click',()=>{if(busy)return;sel=b.dataset.res;okB.disabled=false;
+    m.bd.querySelectorAll('[data-res]').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',x===b);});
+    m.$('[data-in="monto"]').hidden=sel!=='monto';m.$('[data-in="nota"]').hidden=sel!=='aceptada';
+    if(sel!=='ajuste')(sel==='monto'?mi:ni).focus();}));
+  mi.addEventListener('input',()=>{const n=val();mi.value=n?_nnum(n):'';_cfClearVal(mi.closest('[data-fld]'));});
+  ni.addEventListener('input',()=>_cfClearVal(ni.closest('[data-fld]')));
+  m.$('.cancel').addEventListener('click',()=>{if(!busy)m.close();});
+  const cr=m.$('.cres-rep');if(cr)cr.addEventListener('click',()=>{if(busy)return;m.close();o.corregir();});
+  okB.addEventListener('click',async()=>{
+    if(busy||!sel)return;
+    const nuevo=sel==='ajuste'?flete:(sel==='monto'?val():monto),nota=sel==='aceptada'?ni.value.trim():'';
+    if(sel==='monto'&&!(nuevo>0)){_cfSetErr(mi.closest('[data-fld]'),'Ingresá el monto de la factura.');mi.focus();return;}
+    if(sel==='monto'&&nuevo===monto){_cfSetErr(mi.closest('[data-fld]'),'Es el mismo monto que ya está cargado.');mi.focus();return;}
+    if(sel==='aceptada'&&!nota){_cfSetErr(ni.closest('[data-fld]'),'Escribí el motivo.');ni.focus();return;}
+    busy=true;okB.disabled=true;okB.classList.add('is-loading');okB.innerHTML='<span class="cf-spin"></span>Guardando…';
+    try{
+      const ids=[...new Set(_facLineas(f).map(x=>x.repId))];if(ids.length)await _facPonerAlDia(ids);
+      const act=_facById(f.id);if(!act)throw new Error('La factura ya no existe. Actualizá la planilla.');
+      if(Math.round(_facFleteTotal(act))!==flete)throw Object.assign(new Error('Otra persona cambió los repartos. Ya se actualizó: revisá los montos.'),{cambio:true});
+      const ts=new Date().toISOString(),cab={motivo_cambio:sel,motivo_nota:nota,cambiada_at:ts};
+      if(sel==='aceptada')await _facRegistrar(f.id,{ts:ts,motivo:sel,nota:nota,acepta:{flete:flete,monto:monto},campos:[{k:'dif',l:'Flete y factura',de:_gs(flete),a:_gs(monto)}]},cab,monto);
+      else await _facRegistrar(f.id,{ts:ts,motivo:sel,nota:'',campos:[{k:'monto',l:'Monto',de:_gs(monto),a:_gs(nuevo)}]},Object.assign({monto:nuevo},cab),monto);
+      const e=_facConc(_facById(f.id),flete);m.close();
+      showToast(e.k==='ok'?'Planilla conciliada.':(e.k==='acep'?'Diferencia aceptada.':'Monto guardado. Queda una diferencia de '+_gs(Math.abs(e.gap))+'.'),5000);
+      if(o.onDone)o.onDone(e);
+    }catch(e){console.error('[resolver diferencia]',e);showToast((e&&e.message)||'No se guardó. Probá de nuevo.',7000);if(e&&e.cambio){m.close();if(o.onDone)o.onDone(null);return;}busy=false;okB.disabled=false;okB.classList.remove('is-loading');okB.textContent='Guardar';}
+  });
+}
+function _facVerHistorial(f){
+  const m=_cfModalOpen('<div class="cf-mbox cf-mbox--form" role="dialog" aria-modal="true"><h3>Historial de la factura</h3><p class="cf-msub">'+_escp(f.transportadora_nombre||'')+' · N.º '+_escp(f.nro||'—')+'</p>'+_facHistHtml(f)+'<div class="cf-mfoot"><button type="button" class="cancel">Cerrar</button></div></div>');
+  m.$('.cancel').addEventListener('click',m.close);
+}
 // Estado de la planilla (transportista + semana) según la factura vinculada
 function _facEstadoDe(ts,semDesde,tsId){
   if(!semDesde)return{k:'proc',l:'En proceso'};
@@ -10905,7 +11015,7 @@ function _facPeriodoItems(facs){
     const raw=_facLineas(f),refs=_facRefsDeLineas(raw),sd=_facSem(f),ts=f.transportadora_nombre||'Sin transportadora';
     let flete=refs.reduce(function(s,x){return s+(+x.flete||0);},0);
     if(!refs.length){const legacy=sd?_facLegacy(ts,sd,f.transportadora_id):null;flete=legacy&&String(legacy.id)===String(f.id)?_fleteDe(ts,sd,f.transportadora_id):0;}
-    const diff=Math.round((+f.monto||0)-flete),estado=!sd?'sin':(diff===0?'ok':'diff');
+    const c=_facConc(f,flete),diff=c.gap,estado=!sd?'sin':c.k;
     return {kind:'factura',key:'fac:'+f.id,fac:f,ts:ts,tsId:f.transportadora_id||null,semDesde:sd,semHasta:f.semana_hasta||(sd?_wkHasta(sd):''),refs:refs,flete:flete,monto:+f.monto||0,diff:diff,estado:estado};
   });
   const pendientes=_planillasDe(_facMes,_facWeek,null,{pendingOnly:true}).map(function(g){
@@ -10913,7 +11023,7 @@ function _facPeriodoItems(facs){
     return {kind:'pendiente',key:'new:'+(g.tsId||_facNorm(g.ts))+'|'+g.semDesde,ts:g.ts,tsId:g.tsId||null,semDesde:g.semDesde,semHasta:g.semHasta,refs:refs,flete:+g.flete||0,monto:0,diff:null,estado:'pendiente'};
   });
   return pendientes.concat(facturadas).sort(function(a,b){
-    const order={pendiente:0,diff:1,sin:2,ok:3};
+    const order={pendiente:0,diff:1,sin:2,acep:3,ok:4};
     return (order[a.estado]-order[b.estado])||String(a.ts).localeCompare(String(b.ts),'es')||String(a.semDesde).localeCompare(String(b.semDesde));
   });
 }
@@ -10947,32 +11057,32 @@ function _facPlanDetalleHtml(item){
     const secundario=isService?(c.detalle||c.almacen||'—'):(c.zona||c.rep||'—');
     return '<tr><td>'+_dmy(x.fechaISO)+'</td><td><b>'+_escp(principal)+'</b><small>'+_escp(secundario)+'</small></td><td><span class="fac-plan__seg fac-plan__seg--'+_escp(sk)+'">'+_escp(SEG[sk]||sk)+'</span></td><td class="r">'+_gs(x.flete)+'</td></tr>';
   }).join('')||'<tr><td colspan="4" class="fac-plan__empty">No hay líneas vinculadas a esta planilla.</td></tr>';
-  return '<div class="fac-plan__detail"><div class="fac-plan__detail-head"><b>Líneas de la planilla</b><span>'+((item.refs||[]).length)+' líneas</span></div><div class="fac-plan__table"><table><thead><tr><th>Fecha</th><th>Camión / servicio</th><th>Segmento</th><th class="r">Flete</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';
+  return '<div class="fac-plan__detail"><div class="fac-plan__detail-head"><b>Líneas de la planilla</b><span>'+((item.refs||[]).length)+' líneas</span></div><div class="fac-plan__table"><table><thead><tr><th>Fecha</th><th>Camión / servicio</th><th>Segmento</th><th class="r">Flete</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+(item.fac?_facHistHtml(item.fac):'')+'</div>';
 }
 function _renderFacturasPlanillas(host,facs){
   const items=_facPeriodoItems(facs),query=_facNorm(_facQ);
-  const byMode=function(item){return _facPlanMode==='todos'||item.estado===_facPlanMode||(_facPlanMode==='diff'&&item.estado==='sin');};
+  const byMode=function(item){return _facPlanMode==='todos'||item.estado===_facPlanMode||(_facPlanMode==='diff'&&item.estado==='sin')||(_facPlanMode==='ok'&&item.estado==='acep');};
   const byQuery=function(item){return !query||_facNorm(item.ts).indexOf(query)>=0||(item.fac&&_facNorm(item.fac.nro).indexOf(query)>=0);};
   const view=items.filter(function(item){return byMode(item)&&byQuery(item);});
-  const pending=items.filter(function(x){return x.estado==='pendiente';}),ok=items.filter(function(x){return x.estado==='ok';}),diff=items.filter(function(x){return x.estado==='diff'||x.estado==='sin';});
+  const pending=items.filter(function(x){return x.estado==='pendiente';}),ok=items.filter(function(x){return x.estado==='ok'||x.estado==='acep';}),acep=ok.filter(function(x){return x.estado==='acep';}).length,diff=items.filter(function(x){return x.estado==='diff'||x.estado==='sin';});
   const facturado=items.filter(function(x){return x.kind==='factura';}).reduce(function(s,x){return s+x.monto;},0);
   const nav='<div class="rr-mnav"><button data-facm="-1" aria-label="Mes anterior">‹</button><span>'+_mesLbl(_facMes)+'</span><button data-facm="1" aria-label="Mes siguiente">›</button><button class="rr-mnav__today" data-factoday type="button">Semana actual</button></div>';
   const weeks=_weeksOfMonth(_facMes),chips='<div class="fac-work__weeks"><button class="rr-chip'+(!_facWeek?' on':'')+'" data-facw="">Mes completo</button>'+weeks.map(function(w){return '<button class="rr-chip'+(_facWeek===w.desde?' on':'')+'" data-facw="'+w.desde+'">'+_shD(w.desde)+'–'+_shD(w.hasta)+'</button>';}).join('')+'</div>';
   const iconDoc='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7a2 2 0 01-2-2V5a2 2 0 012-2z"/><path d="M14 3v6h5M9 13h6M9 17h6"/></svg>';
   const tile=function(cls,label,value,sub){return '<div class="fac-work__kpi '+cls+'"><span>'+iconDoc+'</span><div><small>'+label+'</small><b>'+value+'</b><em>'+sub+'</em></div></div>';};
-  const kpis='<div class="fac-work__kpis">'+tile('is-total','Facturado',_gs(facturado),'facturas del período')+tile('is-pending','Por facturar',pending.length,_gs(pending.reduce(function(s,x){return s+x.flete;},0)))+tile('is-ok','Conciliadas',ok.length,'monto igual al flete')+tile('is-diff','Con diferencia',diff.length,diff.length?'monto vs flete':'sin diferencias')+'</div>';
+  const kpis='<div class="fac-work__kpis">'+tile('is-total','Facturado',_gs(facturado),'facturas del período')+tile('is-pending','Por facturar',pending.length,_gs(pending.reduce(function(s,x){return s+x.flete;},0)))+tile('is-ok','Conciliadas',ok.length,acep?acep+' con diferencia aceptada':'monto igual al flete')+tile('is-diff','Con diferencia',diff.length,diff.length?_gs(diff.reduce(function(s,x){return s+Math.abs(x.diff||0);},0)):'sin diferencias')+'</div>';
   const tabs=[['todos','Todas',items.length],['pendiente','Pendientes',pending.length],['ok','Conciliadas',ok.length],['diff','A revisar',diff.length]].map(function(x){return '<button type="button" class="fac-work__tab'+(_facPlanMode===x[0]?' is-on':'')+'" data-facplanmode="'+x[0]+'"><span>'+x[1]+'</span><b>'+x[2]+'</b></button>';}).join('');
   const rows=view.map(function(item,i){
-    const isPending=item.estado==='pendiente',isOk=item.estado==='ok',isDiff=item.estado==='diff'||item.estado==='sin';
-    const state=isPending?'Pendiente de factura':(isOk?'Conciliada':(item.estado==='sin'?'Sin líneas vinculadas':'Con diferencia'));
+    const isPending=item.estado==='pendiente',isOk=item.estado==='ok',isDiff=item.estado==='diff'||item.estado==='sin',isAcep=item.estado==='acep';
+    const state=isPending?'Pendiente de factura':(isOk?'Conciliada':isAcep?'Dif. aceptada':(item.estado==='sin'?'Sin líneas vinculadas':'Con diferencia'));
     const invoice=item.fac?'<span class="fac-ledger__invoice"><i class="fac-ledger__doc">'+iconDoc+'</i><strong>'+_escp(item.fac.nro||'Sin número')+'<small>'+_dmy(item.fac.fecha)+'</small></strong><button type="button" class="fac-ledger__edit" data-fac-plan-edit="'+i+'" title="Editar número de factura" aria-label="Editar número de factura"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></button></span>':'<span class="fac-ledger__invoice fac-ledger__invoice--pending"><i class="fac-ledger__doc">'+iconDoc+'</i><strong>Sin factura<small>Registro en Reporte de repartos</small></strong></span>';
     const diffTxt=isPending?'—':(isOk?_gs(0):(item.diff>0?'+':'−')+_gs(Math.abs(item.diff||0)));
-    const diffClass=isPending?'is-muted':(isOk?'is-ok':'is-diff');
+    const diffClass=isPending?'is-muted':(isOk?'is-ok':(isAcep?'is-acep':'is-diff'));
     return '<tr class="fac-ledger__row" data-fac-row="'+i+'">'+
-      '<td><span class="fac-ledger__status '+(isPending?'':(isOk?'is-ok':(item.estado==='sin'?'is-sin':'is-diff')))+'">'+state+'</span></td>'+
+      '<td><span class="fac-ledger__status '+(isPending?'':(isOk?'is-ok':isAcep?'is-acep':(item.estado==='sin'?'is-sin':'is-diff')))+'">'+state+'</span></td>'+
       '<td>'+invoice+'</td><td><span class="fac-ledger__carrier">'+_escp(item.ts)+'</span></td><td><span class="fac-ledger__period">'+_dispD(item.semDesde)+' al '+_dispD(item.semHasta)+'</span></td>'+
       '<td class="r"><span class="fac-ledger__lines">'+((item.refs||[]).length)+'</span></td><td class="r"><span class="fac-ledger__money">'+_gs(item.flete)+'</span></td><td class="r"><span class="fac-ledger__money '+(isPending?'is-muted':'')+'">'+(item.fac?_gs(item.monto):'—')+'</span></td><td class="r"><span class="fac-ledger__diff '+diffClass+'">'+diffTxt+'</span></td>'+
-      '<td class="r"><button type="button" class="fac-ledger__view" data-fac-plan-detail="'+i+'">Ver líneas</button></td></tr>';
+      '<td class="r">'+(item.estado==='diff'&&(item.refs||[]).length?'<button type="button" class="fac-ledger__view fac-ledger__view--res" data-fac-resolver="'+i+'">Resolver</button>':'')+'<button type="button" class="fac-ledger__view" data-fac-plan-detail="'+i+'">Ver líneas</button></td></tr>';
   }).join('')||'<tr><td colspan="9"><div class="fac-work__empty"><span>'+iconDoc+'</span><b>No hay planillas en este filtro</b><p>Probá con otra semana o ajustá la búsqueda para consultar otro conjunto de repartos.</p></div></td></tr>';
   const search='<div class="cf-search fac-work__search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input type="text" id="facQ" placeholder="Buscar factura o transportadora…" autocomplete="off" value="'+_escp(_facQ)+'"><button type="button" class="cf-search__clr" id="facQClr" title="Limpiar"'+(_facQ?'':' hidden')+'>×</button></div>';
   host.innerHTML='<div class="fac-work"><header class="fac-work__head"><div class="fac-work__title"><div><span>CONTROL DE FACTURACIÓN</span><h2>Planillas y facturas</h2><p>Consulta de planillas, líneas vinculadas y estado de conciliación.</p></div></div><div class="fac-work__viewtag"><span>'+iconDoc+'</span><div><b>Edición controlada</b><small>Motivo registrado · líneas protegidas</small></div></div></header><div class="fac-work__tools">'+nav+search+'</div><div class="fac-work__period"><span>PERÍODO</span>'+chips+'</div>'+kpis+'<section class="fac-work__board"><div class="fac-work__boardhead"><div class="fac-work__boardtitle"><span>PLANILLAS DEL PERÍODO</span><b>'+view.length+' '+(view.length===1?'planilla':'planillas')+'</b><small>La diferencia compara el monto de factura con el flete de sus líneas.</small></div><div class="fac-work__tabs">'+tabs+'</div></div><div class="fac-work__tablewrap"><table class="fac-ledger"><colgroup><col style="width:126px"><col style="width:184px"><col style="width:170px"><col style="width:182px"><col style="width:64px"><col style="width:132px"><col style="width:132px"><col style="width:132px"><col style="width:90px"></colgroup><thead><tr><th>Estado</th><th>Factura</th><th>Transportadora</th><th>Período</th><th class="r">Líneas</th><th class="r">Flete repartos</th><th class="r">Monto factura</th><th class="r">Diferencia</th><th class="r">Detalle</th></tr></thead><tbody>'+rows+'</tbody></table></div></section></div>';
@@ -10982,6 +11092,7 @@ function _renderFacturasPlanillas(host,facs){
   host.querySelectorAll('[data-facplanmode]').forEach(function(b){b.addEventListener('click',function(){_facPlanMode=b.dataset.facplanmode||'todos';renderFacturas();});});
   const fq=host.querySelector('#facQ'),clear=host.querySelector('#facQClr');if(fq){let timer;fq.addEventListener('input',function(){_facQ=fq.value;clearTimeout(timer);timer=setTimeout(renderFacturas,160);});}if(clear)clear.addEventListener('click',function(){_facQ='';renderFacturas();});
   host.querySelectorAll('[data-fac-plan-edit]').forEach(function(b){b.addEventListener('click',function(e){e.stopPropagation();const item=view[+b.dataset.facPlanEdit];if(item&&item.fac)_cfOpenFacturaModal(item.fac,{focusNro:true,numberOnly:true});});});
+  host.querySelectorAll('[data-fac-resolver]').forEach(function(b){b.addEventListener('click',function(){const item=view[+b.dataset.facResolver];if(item&&item.fac)_facResolver(item.fac,{onDone:function(){renderFacturas();}});});});
   host.querySelectorAll('[data-fac-plan-detail]').forEach(function(b){b.addEventListener('click',function(){const item=view[+b.dataset.facPlanDetail],row=b.closest('.fac-ledger__row');if(!item||!row)return;const current=row.nextElementSibling;if(current&&current.classList.contains('fac-ledger__detail')){current.remove();row.classList.remove('is-open');return;}const detail=document.createElement('tr');detail.className='fac-ledger__detail';detail.innerHTML='<td colspan="9">'+_facPlanDetalleHtml(item)+'</td>';row.after(detail);row.classList.add('is-open');if(window.gsap){const d=detail.querySelector('.fac-plan__detail');if(d)gsap.fromTo(d,{height:0,opacity:0},{height:'auto',opacity:1,duration:.28,ease:'power2.out',clearProps:'height,opacity'});}});});
   if(window.gsap)requestAnimationFrame(function(){if(!host.isConnected)return;gsap.from(host.querySelectorAll('.fac-work__kpi'),{opacity:0,y:9,duration:.32,stagger:.04,ease:'power2.out',clearProps:'all'});gsap.from(_capRows(host.querySelectorAll('.fac-ledger__row')),{opacity:0,y:7,duration:.28,stagger:.018,ease:'power2.out',clearProps:'all'});});
 }
@@ -11768,8 +11879,9 @@ function _renderReporteRepartos(){
     '<button type="button" class="ci-srch__x" data-srchx title="Limpiar búsqueda (Esc)" aria-label="Limpiar búsqueda">'+IC.x+'</button></span></div>';
 
   let rowsH;
+  const _fletes=_facFletes();
   if(!groups.length){rowsH='<div class="ci-empty"><div class="ci-empty__ic">'+IC.truck+'</div><h4>'+(_rrDay?'Sin repartos este día':(_rrWeek?'Sin planillas esta semana':'Sin planillas este mes'))+'</h4><p>Elegí otra fecha o cargá un flete en la Calculadora.</p></div>';}
-  else{rowsH=groups.map((g,i)=>{const st=stOf(g);const facState=_facDeGrupo(g);const facd=st==='realizado';
+  else{rowsH=groups.map((g,i)=>{const st=stOf(g);const facState=_facDeGrupo(g);const facd=st==='realizado',conDif=facd&&_facConc(facState,_facFleteTotal(facState,_fletes)).k==='diff';
     const cam=g.lines.reduce((s,l)=>s+((l.seg||'local')==='transportadora'?(+l.cant||1):1),0);
     // Una planilla con período propio muestra sus fechas reales, sin recortarlas al mes.
     const _pA=g.perDesde||clip(g.semDesde), _pB=g.perHasta||clip(_wkHasta(g.semDesde));
@@ -11797,7 +11909,7 @@ function _renderReporteRepartos(){
             perPill+
           '</div></div>'+
         '<span class="ci-row__amt" title="Flete del período">'+_gs(g.flete)+'</span>'+
-        '<span class="ci-badge-st st-'+st+'">'+(facd?IC.chk+'Facturado':(facState&&facState._revision?'Factura por revisar':'<i class="ci-bdot"></i>Pendiente'))+'</span>'+
+        '<span class="ci-badge-st st-'+(conDif?'dif':st)+'">'+(conDif?'Con diferencia':facd?IC.chk+'Facturado':(facState&&facState._revision?'Factura por revisar':'<i class="ci-bdot"></i>Pendiente'))+'</span>'+
         '<span class="ci-row__chev">'+IC.chevronD+'</span>'+
       '</div>'+
       '<div class="ci-row-exp" hidden></div>'+
@@ -12210,20 +12322,7 @@ function _rrOpenDetail(g,periodLbl,wkObj){
   function _dashBlank(){const isTr=_dashSeg==='transportadora',isServ=_dashSeg==='servicios',tr=(trucks||[])[0]||null,d={k:_dashDK++,uid:null,isNew:true,seg:_dashSeg,trId:(isTr||isServ)?null:(tr?tr.id:null),trDesc:(isTr||isServ)?'':(tr?tr.d:''),tsId:tsObj?tsObj.id:g.tsId,tsNombre:g.ts,rep:'',zona:'',fecha:_defFecha(),km:0,precioKm:0,precio:0,obs:'',almacen:'',detalle:'',cant:1,del:false};d._initial=_dashCellSnapshot(d);return d;}
   async function _dashEnterEdit(sk,autoAdd){const lock=_facDeGrupo(g);if(lock){showToast(lock._revision?'La factura de esta planilla necesita revisión antes de modificarla.':'Esta planilla ya está facturada · no se puede modificar');return;}if(sk==='servicios')await _svCatCargar();_dashAmountOnly=false;_dashSeg=sk;_dashDK=1;_dashSel.clear();_dashDraft=work.filter(w=>!w.del&&w.seg===sk).map(w=>{const sf=sk==='servicios'?_dashServicioCampos(w):null,d={k:_dashDK++,uid:w.uid,isNew:!!w.isNew,seg:w.seg||sk,trId:sk==='servicios'?null:w.trId,trDesc:sk==='servicios'?'':w.trDesc,tsId:w.tsId,tsNombre:w.tsNombre,rep:sk==='servicios'?'':(w.rep||''),zona:sk==='servicios'?'':(w.zona||''),fecha:w.fecha||null,km:+w.km||0,precioKm:+w.precioKm||0,precio:+w.precio||0,fleteManual:!!w.fleteManual,obs:sf?sf.servicio:(w.obs||w.zona||''),almacen:w.almacen||'',detalle:sf?sf.detalle:(w.detalle||''),cant:+w.cant||1,del:false};d._initial=_dashCellSnapshot(d);return d;});_dashEdit=true;if(autoAdd)_dashDraft.push(_dashBlank());render('filter');}
   function _dashEnterAmountEdit(){const fac=_facDeGrupo(g);if(!fac||fac._revision){showToast('La factura de esta planilla necesita revisión antes de modificarla.');return;}_dashAmountOnly=true;_dashEdit=true;_dashSeg='todos';_dashDK=1;_dashSel.clear();_dashDraft=work.filter(w=>!w.del&&!w.isNew).map(w=>{const d={k:_dashDK++,uid:w.uid,seg:w.seg,fecha:String(w.fecha||'').slice(0,10)||null,precio:+w.precio||0,km:+w.km||0,precioKm:+w.precioKm||0,fleteManual:!!w.fleteManual,zona:w.zona||'',del:false};d._initial=_dashCellSnapshot(d);return d;});render('filter');}
-  function _dashRequestAmountEdit(){
-    const ov=document.createElement('div');ov.className='modal-bd is-open';ov.style.zIndex='9200';
-    ov.innerHTML='<form class="modal-box" role="dialog" aria-modal="true" aria-labelledby="_dashPinTitle" style="max-width:390px"><div class="modal-title" id="_dashPinTitle">Autorizar edición</div><div class="modal-sub">Ingresá la contraseña para cambiar montos, km, zonas y fechas de esta factura.</div><div class="modal-field"><label for="_dashEditPin">Contraseña</label><input class="modal-input" id="_dashEditPin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="24" aria-describedby="_dashPinError" placeholder="Ingresá la contraseña"><span id="_dashPinError" role="alert" style="display:block;min-height:16px;font-size:11.5px;color:#c9505c;font-weight:700;margin-top:3px"></span></div><div class="modal-actions" style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px"><button class="btn btn-ghost" type="button" data-pin-cancel>Cancelar</button><button class="btn btn-primary" type="submit">Continuar</button></div></form>';
-    document.body.appendChild(ov);
-    const form=ov.querySelector('form'),pin=ov.querySelector('#_dashEditPin'),err=ov.querySelector('#_dashPinError');
-    const close=()=>{document.removeEventListener('keydown',onKey);ov.remove();};
-    const onKey=e=>{if(e.key==='Escape')close();};
-    document.addEventListener('keydown',onKey);
-    ov.addEventListener('click',e=>{if(e.target===ov)close();});
-    ov.querySelector('[data-pin-cancel]').addEventListener('click',close);
-    form.addEventListener('submit',e=>{e.preventDefault();if(pin.value!=='121221'){err.textContent='La contraseña no es correcta.';pin.value='';pin.classList.add('is-err');pin.focus();return;}close();_dashEnterAmountEdit();});
-    pin.addEventListener('input',()=>{err.textContent='';pin.classList.remove('is-err');});
-    setTimeout(()=>pin.focus(),40);
-  }
+  function _dashRequestAmountEdit(){_cfPedirClave('Ingresá la contraseña para cambiar montos, km, zonas y fechas de esta factura.',_dashEnterAmountEdit);}
   function _dashExitEdit(){_dashEdit=false;_dashAmountOnly=false;_dashDraft=null;_dashSel.clear();render('filter');}
   // Desde "Todos": si hay 1 segmento entra directo; si hay varios, muestra un modal PRO para elegir
   function _dashPickSeg(isAdd){const lock=_facDeGrupo(g);if(lock){showToast(lock._revision?'La factura de esta planilla necesita revisión antes de modificarla.':'Esta planilla ya está facturada · no se puede modificar');return;}const present=SEGL.filter(sk=>work.some(w=>!w.del&&w.seg===sk));if(present.length<=1){_dashEnterEdit(present[0]||'local',isAdd);return;}_openSegModal(present,isAdd);}
@@ -12251,6 +12350,15 @@ function _rrOpenDetail(g,periodLbl,wkObj){
   }
   // Aplica una línea del draft a un work item según el segmento destino (tseg)
   function _applyLineToWork(w,d,tseg){const isTr=tseg==='transportadora',isInt=tseg==='interior',isServ=tseg==='servicios';w.seg=tseg;w.fleteManual=false;if(isTr){w.cant=+d.cant||1;w.precio=+d.precio||0;w.trId=null;w.trDesc=((+d.cant||1)+' '+_camLbl((+d.cant||1)));w.rep=null;w.zona=null;w.km=0;w.precioKm=0;w.fijo=false;w.obs=null;w.almacen=null;w.detalle=null;w.fecha=d.fecha;return;}const km2=isInt&&_dfKm(d);w.trId=isServ?null:d.trId;w.trDesc=isServ?'':d.trDesc;w.tsId=d.tsId||w.tsId;w.tsNombre=d.tsNombre||w.tsNombre;w.rep=isServ?null:(d.rep||'').trim();w.zona=isServ?'':(d.zona||'').trim();w.fecha=d.fecha;w.obs=isServ?((d.obs||'').trim()):'';w.almacen=isServ?((d.almacen||'').trim()||null):null;w.detalle=isServ?((d.detalle||'').trim()||null):null;w.fijo=isInt?!km2:false;w.cant=1;w.monto=isServ?0:w.monto;if(km2){w.km=d.km;w.precioKm=d.precioKm;w.precio=Math.round(d.km*d.precioKm);}else{w.km=0;w.precioKm=0;w.precio=(+d.precio||0)||Math.round((+d.km||0)*(+d.precioKm||0));}}
+  const _trasResolver=()=>{if(bd.isConnected&&_rrVisible()&&_rrDet)_rrDet.refrescar();};
+  // Después de corregir un reparto ya facturado: queda en el historial y, si cambió el flete, se decide qué pasa con la factura.
+  async function _trasEditarFacturada(fac,campos,antes){
+    try{await _facRegistrar(fac.id,{motivo:'flete',nota:'',campos:campos});}
+    catch(e){console.error('[historial de factura]',e);showToast('El cambio se guardó, pero no quedó anotado en el historial.',7000);}
+    const f=_facById(fac.id);if(!f||!bd.isConnected||!_rrVisible())return;
+    _trasResolver();
+    const ahora=_facFleteTotal(f);if(Math.round(ahora)!==Math.round(antes)&&_facConc(f,ahora).k==='diff')_facResolver(f,{trasEditar:true,onDone:_trasResolver});
+  }
   async function _dashSaveAmountEdit(){
     const proposed=(_dashDraft||[]).map(d=>{const w=W(d.uid),precio=Math.max(0,Math.round(+d.precio||0)),zona=String(d.zona||'').trim()||null,fecha=String(d.fecha||'').slice(0,10)||null,int=!!w&&w.seg==='interior',km=int?(+d.km||0):0,precioKm=int?(+d.precioKm||0):0,manual=int&&!!d.fleteManual,originalZona=w?String(w.zona||'').trim()||null:null,originalFecha=w?String(w.fecha||'').slice(0,10)||null:null;return {d:d,w:w,precio:precio,zona:zona,fecha:fecha,priceChanged:!!w&&precio!==Math.round(+w.precio||0),zoneChanged:!!w&&zona!==originalZona,dateChanged:!!w&&fecha!==originalFecha,int:int,km:km,precioKm:precioKm,fijo:!(km>0&&precioKm>0),manual:manual,kmChanged:int&&(km!==(+w.km||0)||precioKm!==(+w.precioKm||0))};});
     if(proposed.some(x=>!x.w||!x.w.ref||x.w.repId==null||x.w.ref.id==null)){showToast('No pude identificar una línea para actualizar. Recargá el detalle.');return;}
@@ -12264,21 +12372,27 @@ function _rrOpenDetail(g,periodLbl,wkObj){
     if(dateChanges.some(x=>!x.fecha||!/^\d{4}-\d{2}-\d{2}$/.test(x.fecha))){showToast('Elegí una fecha válida para cada reparto.');return;}
     if(dateChanges.some(x=>(pD&&x.fecha<pD)||(pH&&x.fecha>pH))){showToast('La fecha debe quedar dentro del período '+pLbl()+'.');return;}
     const fac=_facDeGrupo(g);
+    const _dm=s=>s?s.slice(8,10)+'/'+s.slice(5,7):'—',_km=(k,p)=>k>0?_kmFmt(k)+' km × '+_nnum(p):'sin km',campos=[],antes=fac&&!fac._revision?_facFleteTotal(fac):0;
+    changes.forEach(x=>{const w=x.w,q=_dm(String(w.fecha||'').slice(0,10));
+      if(x.kmChanged)campos.push({k:'km',l:q+' · Km',de:_km(+w.km||0,+w.precioKm||0),a:_km(x.km,x.precioKm)});
+      if(x.priceChanged)campos.push({k:'flete',l:q+' · Flete',de:_gs(w.precio),a:_gs(x.precio)});
+      if(x.zoneChanged)campos.push({k:'zona',l:q+' · Zona',de:w.zona||'—',a:x.zona||'—'});
+      if(x.dateChanged)campos.push({k:'fecha',l:'Fecha',de:q,a:_dm(x.fecha)});});
     if(dateChanges.length&&(!fac||fac._revision||fac.id==null)){showToast('No pude identificar la factura para conservar el vínculo de estas líneas.');return;}
     const sbtn=bd.querySelector('[data-dashsave]');if(sbtn){sbtn.disabled=true;sbtn.classList.add('is-loading');sbtn.innerHTML='<span class="rrd-spin"></span>Guardando…';}
     if(dateChanges.length){
       changes.forEach(x=>{x.w.precio=x.precio;x.w.zona=x.zona||'';x.w.fecha=x.fecha;if(x.int&&(x.priceChanged||x.kmChanged))x.w.fleteManual=x.manual;if(guardaKm(x)){x.w.km=x.km;x.w.precioKm=x.precioKm;x.w.fijo=x.fijo;}if(x.w.ref){if(x.w.ref.factura_id==null)x.w.ref.factura_id=fac.id;if(x.zoneChanged)_setZonas(x.w.ref,x.zona?x.zona.split(ZONA_SEP):[],x.w.seg||'local');}});
-      _dashEdit=false;_dashAmountOnly=false;_dashDraft=null;await save(null,true);return;
+      _dashEdit=false;_dashAmountOnly=false;_dashDraft=null;if(await save(null,true))await _trasEditarFacturada(fac,campos,antes);return;
     }
     try{
       for(const group of groups.values()){
         const result=await dbUpdateRepartoMontos(group.id,group.items);
         const local=repartos.find(r=>String(r.id)===String(group.id));
-        if(local){const localById=new Map((local.clientes||[]).map(c=>[String(c.id),c]));result.clientes.forEach(c=>{const old=localById.get(String(c.id));if(old)Object.assign(old,c);});local.totalFlete=result.totalFlete;local.totalMonto=result.totalMonto;local.incTotal=result.incTotal;}
+        if(local){const localById=new Map((local.clientes||[]).map(c=>[String(c.id),c]));local.clientes=result.clientes.map(c=>{const old=localById.get(String(c.id));if(!old)return JSON.parse(JSON.stringify(c));Object.keys(old).forEach(k=>{if(k[0]!=='_'&&!(k in c))delete old[k];});return Object.assign(old,c);});_repAnotar(group.id,result.clientes);local.totalFlete=result.totalFlete;local.totalMonto=result.totalMonto;local.incTotal=result.incTotal;}
       }
       changes.forEach(x=>{if(x.priceChanged||x.kmChanged){x.w.precio=x.precio;if(x.int)x.w.fleteManual=x.manual;if(x.w.ref){x.w.ref.precio=x.precio;x.w.ref.gasto=x.precio;if(x.int)x.w.ref.flete_manual=x.manual;}}if(guardaKm(x))[x.w,x.w.ref].forEach(o=>{if(o){o.km=x.km;o.precioKm=x.precioKm;o.fijo=x.fijo;}});if(x.zoneChanged){x.w.zona=x.zona||'';if(x.w.ref){x.w.ref.zona=x.zona;x.w.ref.zonas=x.zona?x.zona.split(ZONA_SEP):[];}}});
       g.flete=work.filter(w=>!w.del).reduce((s,w)=>s+(+w.precio||0),0);
-      _dashEdit=false;_dashAmountOnly=false;_dashDraft=null;render('toggle');showToast('Repartos actualizados.');
+      _dashEdit=false;_dashAmountOnly=false;_dashDraft=null;render('toggle');showToast('Repartos actualizados.');if(fac&&!fac._revision)_trasEditarFacturada(fac,campos,antes);
     }catch(e){console.error('[repartos] No se pudieron guardar los cambios',e);showToast('No pude guardar todos los cambios. Recargá el detalle y verificá las líneas.');if(sbtn){sbtn.disabled=false;sbtn.classList.remove('is-loading');sbtn.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg> Guardar';}}
   }
   async function _dashSaveEdit(){const sk=_dashSeg;const alive=(_dashDraft||[]).filter(d=>!d.del);const tseg=d=>d.seg||sk;
@@ -12293,12 +12407,19 @@ function _rrOpenDetail(g,periodLbl,wkObj){
     // Altas nuevas, cada una en su segmento destino
     alive.filter(d=>!d.uid).forEach(d=>{const w={uid:_wuid++,ref:null,repId:targetRepId(),tsId:d.tsId||(tsObj?tsObj.id:g.tsId),tsNombre:d.tsNombre||g.ts,monto:0,del:false,isNew:true,edit:false};_applyLineToWork(w,d,tseg(d));work.unshift(w);});
     _dashEdit=false;_dashDraft=null;await save(null,true);}
-  const _facGapDe=(fac,rows)=>Math.round((+fac.monto||0)-rows.filter(w=>!w.del).reduce((s,w)=>s+(+w.precio||0),0));
-  const _facGapHTML=gap=>gap===0?'<span class="rrd-ktile__cnt rrd-ktile__cnt--ok">Conciliada</span>':'<span class="rrd-ktile__cnt rrd-ktile__cnt--diff">'+(gap>0?'Excede el flete por ':'Flete supera la factura por ')+_gs(Math.abs(gap))+'</span>';
+  // Líneas de la factura que no están en esta pantalla (factura de varias semanas vista por una sola).
+  let _fuera=0;
+  const _fueraDe=fac=>{const ids=new Set(work.map(w=>w.repId+'|'+(w.ref&&w.ref.id)));return _facLineas(fac).filter(x=>!ids.has(x.repId+'|'+x.cl.id)).reduce((s,x)=>s+_cfFleteVal(x.cl),0);};
+  const _concDe=(fac,rows)=>_facConc(fac,_fuera+rows.filter(w=>!w.del).reduce((s,w)=>s+(+w.precio||0),0));
+  const _camTxt=n=>_nnum(n)+' '+(_soloServicios()?(n===1?'servicio':'servicios'):_camLbl(n));
+  function _difTile(fac,e){
+    const IC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 7h14M5 7l-3 7a3.2 3.2 0 006 0zM19 7l-3 7a3.2 3.2 0 006 0zM8 21h8"/></svg>';
+    const k=e?e.k:'pend',val=e?_gs(Math.abs(e.gap)):(fac?'Por revisar':'Pendiente');
+    const chip=!e?'':(k==='ok'?'<span class="rrd-ktile__cnt rrd-ktile__cnt--ok">Conciliada</span>':(k==='acep'?'<span class="rrd-ktile__cnt rrd-ktile__cnt--acep" title="'+_escp((e.acep.usuario||'')+(e.acep.nota?' · '+e.acep.nota:''))+'">Aceptada</span>':'<span class="rrd-ktile__cnt rrd-ktile__cnt--diff">'+(e.gap>0?'La factura es mayor':'El flete es mayor')+'</span>'));
+    return '<div class="rrd-ktile rrd-ktile--total rrd-ktile--dif is-'+k+'"><div class="rrd-total__stat"><span class="rrd-ktile__ic">'+IC+'</span><div class="rrd-ktile__tx"><small>'+(e?'Diferencia':'Estado')+'</small><b>'+val+'</b>'+chip+'</div></div>'+(k==='diff'&&!_dashEdit?'<button type="button" class="rrd-hdbtn rrd-hdbtn--edit" data-resolver>Resolver</button>':'')+'</div>';
+  }
   function _dashResumen(lbl,nLines,nCam,sub){
     const _fg=_facDeGrupo(g);const facReg=_fg&&!_fg._revision?(+_fg.monto||0):null;
-    const _facGap=facReg==null?null:_facGapDe(_fg,dashPreview());
-    const _facExtra=_facGap==null?'':_facGapHTML(_facGap);
     const CLIP='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>';
     const COINS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.66 3.58 3 8 3s8-1.34 8-3V6M4 12v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg>';
     const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>';
@@ -12308,9 +12429,12 @@ function _rrOpenDetail(g,periodLbl,wkObj){
     if(_facMode){const cand=work.filter(w=>!w.del);const selN=cand.filter(w=>_facSel.has(w.uid)).length;const tot=cand.filter(w=>_facSel.has(w.uid)).reduce((s,w)=>s+(+w.precio||0),0);
       const st=(_facMonto>0&&tot===_facMonto)?' ok':(_facMonto>0&&tot>_facMonto?' over':'');
       aprobTile=tile('rrd-ktile--k-aprob rrd-ktile--aprob'+st,CHECK,'Flete aprobado',_gs(tot),'<span class="rrd-ktile__cnt">'+selN+' de '+cand.length+' líneas</span>');}
-    else aprobTile=tile('rrd-ktile--k-aprob'+(facReg!=null?' rrd-ktile--flete':''),CHECK,'Flete aprobado',_gs(facReg!=null?sub:0));
+    // Flete − factura = diferencia. Es lo que se ve siempre fuera del modo aprobación.
+    else return '<div class="rrd-resumen-bar">'+tile('rrd-ktile--k-aprob rrd-ktile--flete',COINS,'Flete total',_gs(sub),'<span class="rrd-ktile__cnt" data-camn>'+_camTxt(nCam)+'</span>')+
+      tile('rrd-ktile--k-fac'+(_fg&&_fg._revision?' rrd-ktile--facrev':''),CLIP,'Factura',facReg!=null?_gs(facReg):(_fg?'Por revisar':'Sin registros'),facReg!=null?'<span class="rrd-ktile__cnt rrd-ktile__cnt--dark">N.º '+_escp(_fg.nro||'—')+'</span>':'')+
+      _difTile(_fg,facReg!=null?_concDe(_fg,dashPreview()):null)+'</div>';
     // 2) Factura — el monto registrado (o en aprobación, el monto capturado)
-    const facTile=tile('rrd-ktile--k-fac'+(!_facMode&&_facGap!=null&&_facGap!==0?' rrd-ktile--facdiff':'')+(!_facMode&&_fg&&_fg._revision?' rrd-ktile--facrev':''),CLIP,'Factura',_facMode?_gs(_facMonto):(facReg!=null?_gs(facReg):(_fg?'Por revisar':'Sin registros')),_facMode?'':_facExtra);
+    const facTile=tile('rrd-ktile--k-fac',CLIP,'Factura',_gs(_facMonto));
     // 3) Flete total + píldora segmentada de camiones por segmento (estilo stat, 1er segmento resaltado)
     const SEGIC={local:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M9 20v-6h6v6"/></svg>',interior:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9l6-3v3l6-3v15"/><path d="M15 21V6l6 3v12"/><path d="M6 12h.01M6 16h.01M12 12h.01M12 16h.01M18 13h.01M18 17h.01"/></svg>',servicios:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 01-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 015.4-5.4l-2.5 2.5-2-2 2.5-2.5z"/></svg>',transportadora:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="6.5" width="11.5" height="8.5" rx="1.5"/><path d="M13 9h3.6l3.9 3.9V15H13z"/><circle cx="5.8" cy="17.5" r="1.7"/><circle cx="17.6" cy="17.5" r="1.7"/></svg>'};
     const _pres=SEGL.filter(sk=>work.some(w=>!w.del&&w.seg===sk));
@@ -12549,6 +12673,7 @@ function _rrOpenDetail(g,periodLbl,wkObj){
       if(newRows.length){_camFilter=null;_detQ='';}
       buildWork();render('toggle');
       if(outsideNotice)showToast(outsideNotice,7000);else _rrMiniCheck(); // chip "Registrado" centrado sobre los segmentos
+      return true;
     }catch(e){console.error(e);deshacer();
       if(hechos){                                    // una parte sí entró: se muestra lo que quedó en la base
         let ok=true;try{await loadData();}catch(_){ok=false;}
@@ -12664,7 +12789,15 @@ function _rrOpenDetail(g,periodLbl,wkObj){
     if(_pdw)_pdw.addEventListener('click',()=>setPeriodo(_pWeek.desde,_pWeek.hasta));
     bd.querySelectorAll('.cancel').forEach(b=>b.addEventListener('click',()=>goBack()));
     bd.querySelectorAll('.cancel-edit').forEach(b=>b.addEventListener('click',()=>{buildWork();render('toggle');}));
-    const pr=bd.querySelector('.print');if(pr)pr.addEventListener('click',()=>{const t=totals();_cfPrint({id:null,tsNombre:g.ts,semanaDesde:pD||(wkObj?wkObj.desde:null),semanaHasta:pH||(wkObj?wkObj.hasta:null),clientes:g.lines,totalMonto:t.m,totalFlete:t.f,incTotal:t.inc,factura_id:(g.facturaId!=null?g.facturaId:null)});});
+    const imprimir=()=>{const t=totals();_cfPrint({id:null,tsNombre:g.ts,semanaDesde:pD||(wkObj?wkObj.desde:null),semanaHasta:pH||(wkObj?wkObj.hasta:null),clientes:g.lines,totalMonto:t.m,totalFlete:t.f,incTotal:t.inc,factura_id:(g.facturaId!=null?g.facturaId:null)});};
+    const resolver=()=>{const f=_facDeGrupo(g);if(f&&!f._revision)_facResolver(f,{corregir:_dashEnterAmountEdit,onDone:_trasResolver});};
+    const pr=bd.querySelector('.print');if(pr)pr.addEventListener('click',()=>{
+      const f=_facDeGrupo(g);if(!f||f._revision||_concDe(f,dashPreview()).k!=='diff'){imprimir();return;}
+      const m=_cfModalOpen('<div class="cf-mbox" style="max-width:430px"><h3>El flete y la factura no coinciden</h3><p class="cf-msub">Si imprimís ahora, la planilla sale con la diferencia a la vista.</p><div class="cf-mfoot"><button type="button" class="cancel">Imprimir igual</button><button type="button" class="ok">Resolver</button></div></div>');
+      m.$('.cancel').addEventListener('click',()=>{m.close();imprimir();});m.$('button.ok').addEventListener('click',()=>{m.close();resolver();});
+    });
+    const rs=bd.querySelector('[data-resolver]');if(rs)rs.addEventListener('click',resolver);
+    const fh=bd.querySelector('[data-fachist]');if(fh)fh.addEventListener('click',()=>{const f=_facDeGrupo(g);if(f&&!f._revision)_facVerHistorial(f);});
     const _rv=bd.querySelector('[data-revfix]');if(_rv)_rv.addEventListener('click',revResolver);
     const editFac=bd.querySelector('[data-rreditfac]');if(editFac)editFac.addEventListener('click',function(){const f=_facDeGrupo(g);if(!f||f._revision)return;_cfOpenFacturaModal(f,{focusNro:true,numberOnly:true,onSaved:function(){render('filter');showToast('Número de factura actualizado; los precios y vínculos de los repartos se conservaron.');}});});
     // Desde el resumen, registrar incluye todas las líneas y calcula el total automáticamente.
@@ -12767,12 +12900,12 @@ function _rrOpenDetail(g,periodLbl,wkObj){
       const preview=dashPreview();
       bd.querySelectorAll('.rrd-segbtn').forEach(b=>{const key=b.dataset.dashseg,items=key==='todos'?preview:preview.filter(w=>w.seg===key),n=items.reduce((s,w)=>s+camCount(w),0),el=b.querySelector('.rrd-segbtn__n');if(el&&el.textContent!==String(n)){el.textContent=n;pop(el);}});
       const current=preview.filter(w=>(_dashSeg==='todos'||(w.seg||'local')===_dashSeg)&&(!_camFilter||camLbl(w)===_camFilter));
-      const stats=bd.querySelectorAll('.rrd-ktile--total .rrd-total__stat .rrd-ktile__tx b');
+      const stats=[bd.querySelector('.rrd-ktile--flete .rrd-ktile__tx b')],camEl=bd.querySelector('[data-camn]');
       const subtotal=current.reduce((s,w)=>s+(+w.precio||0),0),count=current.reduce((s,w)=>s+camCount(w),0);
       if(stats[0]&&stats[0].textContent!==_gs(subtotal)){stats[0].textContent=_gs(subtotal);pop(stats[0]);}
-      if(stats[1]&&stats[1].textContent!==_nnum(count)){stats[1].textContent=_nnum(count);pop(stats[1]);}
-      const fac=_dashAmountOnly?_facDeGrupo(g):null,ft=bd.querySelector('.rrd-ktile--k-fac');
-      if(fac&&!fac._revision&&ft){const gap=_facGapDe(fac,preview),cnt=ft.querySelector('.rrd-ktile__cnt');ft.classList.toggle('rrd-ktile--facdiff',gap!==0);if(cnt)cnt.outerHTML=_facGapHTML(gap);const ap=bd.querySelector('.rrd-ktile--k-aprob .rrd-ktile__tx b');if(ap)ap.textContent=_gs(subtotal);}
+      if(camEl&&camEl.textContent!==_camTxt(count)){camEl.textContent=_camTxt(count);pop(camEl);}
+      const fac=_dashAmountOnly?_facDeGrupo(g):null,dt=bd.querySelector('.rrd-ktile--dif');
+      if(fac&&!fac._revision&&dt)dt.outerHTML=_difTile(fac,_concDe(fac,preview));
     };
     const _updDashFlete=d=>{
       // Planilla facturada: el flete se recalcula con los km y sigue siendo editable (vale lo último que se escribió).
@@ -12832,7 +12965,7 @@ function _rrOpenDetail(g,periodLbl,wkObj){
     bd.classList.toggle('is-editing',editing);
     const t=totals();
     const facData=_facDeGrupo(g),facReg=!!facData,facSaved=!!(facData&&!facData._revision);
-    const facDiff=facSaved?Math.round((+facData.monto||0)-(t.f||0)):null,facConciliada=facSaved&&facDiff===0;
+    _fuera=facSaved?_fueraDe(facData):0;const facConc=facSaved?_concDe(facData,dashPreview()):null,facK=facConc&&facConc.k,facHist=facSaved?_facCambios(facData).length:0;
     const facBtn=(!editing&&!_facMode&&wkObj&&!facReg)?'<button class="rrm-act rrm-act--fac"><svg viewBox="0 0 24 24"><path d="M5 3h14a1 1 0 011 1v17l-3-2-3 2-3-2-3 2-3-2V4a1 1 0 011-1z"/><path d="M12 8v6M9 11h6"/></svg> Registrar factura</button>':'';
     const nCam=totalCam();
     // KPI por segmento: "Flete total" y "Camiones" siguen la pestaña activa (Local / Interior / …)
@@ -12850,7 +12983,7 @@ function _rrOpenDetail(g,periodLbl,wkObj){
     const _conc=(_facMonto>0&&_selTot===_facMonto); // aprobado === factura → conciliado
     const facEditBtn=facSaved?'<button type="button" class="rrm-act rrm-act--editfac" data-rreditfac="1" title="Editar solo el número de factura"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg> Editar Nº</button>':'';
     const acts=(editing||_facMode)?''
-      :facBtn+(facSaved?(facEditBtn+'<button class="rrm-act rrm-act--print ok print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z"/></svg> Imprimir</button>'):'');
+      :facBtn+(facSaved?(facEditBtn+(facHist?'<button type="button" class="rrm-act rrm-act--editfac" data-fachist><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 109-9 9 9 0 00-6.7 3L3 8.3M3 3.5v4.8h4.8M12 7.5V12l3 2"/></svg> Historial</button>':'')+'<button class="rrm-act rrm-act--print ok print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z"/></svg> Imprimir</button>'):'');
     // Modo aprobación: Cancelar + Registrar factura (habilitado al conciliar)
     const _allSel=_cand.length>0&&_cand.every(w=>_facSel.has(w.uid));
     const _selActs=_facMode?'<div class="rrd-selacts"><button class="rrm-act rrm-selall" data-facall="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12l4 4 7-8"/><path d="M12 16l1.6 1.6L22 8"/></svg> '+(_allSel?'Quitar todos':'Aprobar todos')+'</button><button class="rrm-act rrm-selcancel" data-faccancel="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg> Cancelar</button><button class="rrm-act rrm-selgo" data-facregister="1"'+(_conc?'':' disabled')+' title="'+(_conc?'':'Aprobá hasta que el flete coincida con la factura')+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M8 13h4M8 17h3M15 15l2 2 4-4"/></svg> Registrar factura</button></div>':'';
@@ -12863,7 +12996,7 @@ function _rrOpenDetail(g,periodLbl,wkObj){
       '</div>'+
       '<div class="rrd-kpibar rrd-topresumen">'+_dashResumen('General',0,_kpiCam,_kpiSub)+'</div>'+
       revHTML()+
-      '<div class="rrd-bar rrd-bar--center">'+camFilterBar()+(_facMode?_selActs:'')+((facSaved&&!editing&&!_facMode)?'<div class="rrd-sealwrap"><div class="rrd-seal'+(facConciliada?'':' rrd-seal--diff')+'" title="'+(facConciliada?'Factura y flete coinciden':(facDiff>0?'La factura supera al flete por ':'El flete supera a la factura por ')+_gs(Math.abs(facDiff)))+'"><span class="rrd-seal__ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(facConciliada?'3.4':'2.2')+'" stroke-linecap="round" stroke-linejoin="round">'+(facConciliada?'<path d="M20 6L9 17l-5-5"/>':'<path d="M12 8v5m0 3h.01"/><path d="M10.3 3.9L2.6 17.3A2 2 0 004.3 20h15.4a2 2 0 001.7-2.7L13.7 3.9a2 2 0 00-3.4 0Z"/>')+'</svg></span><span class="rrd-seal__tx">'+(facConciliada?'Conciliada':'Con diferencia')+'</span></div></div>':'')+'</div>'+
+      '<div class="rrd-bar rrd-bar--center">'+camFilterBar()+(_facMode?_selActs:'')+((facSaved&&!editing&&!_facMode)?'<div class="rrd-sealwrap"><div class="rrd-seal'+(facK==='ok'?'':' rrd-seal--'+facK)+'"><span class="rrd-seal__ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(facK==='diff'?'2.2':'3.4')+'" stroke-linecap="round" stroke-linejoin="round">'+(facK==='diff'?'<path d="M12 8v5m0 3h.01"/><path d="M10.3 3.9L2.6 17.3A2 2 0 004.3 20h15.4a2 2 0 001.7-2.7L13.7 3.9a2 2 0 00-3.4 0Z"/>':'<path d="M20 6L9 17l-5-5"/>')+'</svg></span><span class="rrd-seal__tx">'+facConc.l+'</span></div></div>':'')+'</div>'+
       '<div class="rrm-body">'+dashBody()+'</div>';
     wire();
     const gs=window.gsap;
@@ -14297,8 +14430,8 @@ function _cfPrint(r){
     const ddc=iso=>iso?String(iso).slice(0,10).split('-').reverse().join('/'):'—';
     /* Con un unico segmento, "REPARTO: X" y su subtotal repiten el total. */
     if(!soloServ)body+='<tr class="grp"><td colspan="'+nCols+'">REPARTO: '+slbl+'</td></tr>';
-    g.forEach(c=>{const fl=(c.precio||c.gasto)||0;sM+=c.monto||0;sF+=fl;
-      const det=sk==='interior'?((+c.km>0)?(_kmFmt(+c.km)+' km × '+_gs(+c.precioKm||0)):'—'):sk==='servicios'?(c.obs?_escp(c.obs):'—'):'—';
+    g.forEach(c=>{const fl=_cfFleteVal(c);sM+=c.monto||0;sF+=fl;
+      const det=sk==='interior'?((+c.km>0)?(_kmFmt(+c.km)+' km'+(Math.round(c.km*c.precioKm)===Math.round(fl)?' × '+_gs(+c.precioKm||0):'')):'—'):sk==='servicios'?(c.obs?_escp(c.obs):'—'):'—';
       if(soloServ)body+='<tr><td>'+ddc(c._fecha)+'</td><td>'+_escp(c.obs||c.zona||'—')+'</td><td>'+_escp(c.detalle||'—')+'</td><td class="r">'+_gs(fl)+'</td></tr>';
       else if(conServicios){const esServicio=sk==='servicios',cam=esServicio?'—':(c.trDesc||'—'),zona=esServicio?'—':(c.zona||'—'),servicio=esServicio?(c.obs||c.zona||'—'):'—',detalle=esServicio?(c.detalle||'—'):det;body+='<tr><td>'+ddc(c._fecha)+'</td><td>'+_escp(cam)+'</td><td>'+_escp(zona)+'</td><td>'+_escp(servicio)+'</td><td>'+_escp(detalle)+'</td><td class="r">'+_gs(fl)+'</td></tr>';}
       else body+='<tr><td>'+ddc(c._fecha)+'</td><td>'+_escp(c.trDesc||'—')+'</td><td>'+_escp(c.zona||'—')+'</td><td>'+det+'</td><td class="r">'+_gs(fl)+'</td></tr>';});
@@ -14306,6 +14439,7 @@ function _cfPrint(r){
     totM+=sM;totF+=sF;totN+=sk==='transportadora'?g.reduce((s,c)=>s+(+c.cant||1),0):g.length;totKm+=g.reduce((s,c)=>s+(+c.km||0),0);
   });
   const logoUrl=new URL('logo-alas-s.a.png',window.location.href).href;
+  const cz=f?_facConc(f,totF):null;
   const wk=r.semanaDesde?{desde:r.semanaDesde,hasta:r.semanaHasta}:((typeof isoWeekRange==='function'&&r.fechaISO)?isoWeekRange(r.fechaISO):null);
   const dd=iso=>iso?iso.split('-').reverse().join('/'):'—';
   const meta=(k,v)=>'<div class="mi"><span>'+k+'</span><b>'+v+'</b></div>';
@@ -14325,7 +14459,7 @@ function _cfPrint(r){
     '<tr class="total"><td colspan="'+(nCols-1)+'">TOTAL GENERAL</td><td class="r">'+_gs(totF)+'</td></tr>'+
     '</tbody></table></div>'+
     '<div class="foot"><div class="firmas">'+firmasHTML+'</div>'+
-    '<div class="resumen"><h3>Resumen</h3><div class="rr"><span>'+(soloServ?'Servicios':'Camiones')+'</span><b>'+totN+'</b></div>'+(totKm>0?'<div class="rr"><span>Km total</span><b>'+_nnum(totKm)+' km</b></div>':'')+'<div class="rr"><span>Flete total</span><b>Gs. '+_nnum(totF)+'</b></div>'+(f?'<div class="rr" style="border-top:1px solid #dde6ef;margin-top:5px;padding-top:6px"><span>Monto factura</span><b>Gs. '+_nnum(f.monto)+'</b></div>':'')+'</div></div>';
+    '<div class="resumen"><h3>Resumen</h3><div class="rr"><span>'+(soloServ?'Servicios':'Camiones')+'</span><b>'+totN+'</b></div>'+(totKm>0?'<div class="rr"><span>Km total</span><b>'+_nnum(totKm)+' km</b></div>':'')+'<div class="rr"><span>Flete total</span><b>Gs. '+_nnum(totF)+'</b></div>'+(f?'<div class="rr" style="border-top:1px solid #dde6ef;margin-top:5px;padding-top:6px"><span>Monto factura</span><b>Gs. '+_nnum(f.monto)+'</b></div>'+(cz.k==='ok'?'':'<div class="rr"><span>'+(cz.k==='acep'?'Diferencia aceptada':'Diferencia')+'</span><b>Gs. '+_nnum(Math.abs(cz.gap))+'</b></div>'):'')+'</div></div>';
   // Impresión 100% confiable: iframe aislado con dimensiones reales fuera de pantalla
   // (un iframe 0x0 no imprime en Chrome). Fallback a ventana nueva si el iframe falla.
   _cfPrintDoc(soloServ?'Planilla de Servicios Adicionales':'Planilla de Reparto de Flete',content);
